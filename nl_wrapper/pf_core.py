@@ -1,0 +1,308 @@
+"""
+Adapter between the story pipeline and the `probability-flow` package.
+
+probability-flow (>=0.3) is the source of truth for all Bayesian-network
+semantics — generation, inference, and the ASPIC+ type conventions.  This
+module is the *single* place the rest of the pipeline touches the package;
+everything else imports its inference / type / d-separation helpers from
+here.
+
+What comes from the package vs. what is plain graph code
+-------------------------------------------------------
+  * run_inference  -> probability-flow.  Posteriors are the package's
+    solver (LoopySolver on a polytree, ExactSolver otherwise), exactly the
+    ground truth the package itself reports.
+  * assign_types   -> the package's role conventions (see generate.py /
+    handle.py): a node is a conclusion iff it has an incoming support or
+    strict edge, otherwise a premise (axiomatic when its prior is 1);
+    an LR<1 edge is an undermine into a premise and a rebut into a
+    conclusion; strict is its own edge kind.  There is no LR==9999
+    sentinel or post-hoc relabelling in the package — we keep 9999 only as
+    the on-disk marker for "strict" and translate it at the boundary.
+  * d_separated_branch_groups / collect_branch_nids -> generic DAG
+    algorithms over the *argument* graph.  These are not BN math; running
+    the package's BN-level d-separation here would fold an undercutter's
+    sub-argument into the branch it attacks (its splice node sits in that
+    branch's compiled cone), whereas the narrative wants undercutters as
+    separate asides.  The d-separation rule itself is the package's own
+    (union-find over upstream cones; see metrics/dseparation.py), applied
+    at the argument level.
+
+The pipeline's on-disk graph stays the legacy dict format
+(ntype/etype/lr/undercutter_id); this module converts to the package's
+native schema only transiently, to build an `Argument` for inference.
+
+Requires Python >=3.11 (probability-flow's floor).
+"""
+from probability_flow.aspic import Argument
+from probability_flow.aspic.argument import _Claim
+from probability_flow.aspic.compile import _reachable
+from probability_flow.aspic.handle import _assign_ids
+from probability_flow.core import LoopySolver
+
+STRICT_LR = 9999  # on-disk marker for a strict (infinite-LR) edge
+
+# legacy <-> native type vocabularies
+_NT_L2N = {"root": "root", "ordinary": "premise",
+           "axiomatic": "axiomatic premise", "conclusion": "conclusion"}
+_ET_L2N = {"defeas": "support/defeas", "rebut": "rebut",
+           "undermine": "undermine", "strict": "strict"}
+_NT_N2L = {v: k for k, v in _NT_L2N.items()}
+_ET_N2L = {v: k for k, v in _ET_L2N.items()}
+
+
+# ── Type assignment (package conventions) ────────────────────────────────
+
+def _is_strict(e):
+    return e.get("etype") == "strict" or e.get("lr") == STRICT_LR
+
+
+def assign_types(nodes, edges):
+    """
+    Re-derive node and edge types from structure, following probability-
+    flow's role conventions.  Mutates nodes/edges in place and returns
+    {"nodes", "edges"} (same contract the pipeline relied on).
+
+    Applied identically when loading a generated graph and when parsing a
+    story, so the two always agree on types — the round-trip check never
+    sees a spurious type mismatch.
+    """
+    nmap = {n["id"]: n for n in nodes}
+    incoming = {n["id"]: [] for n in nodes}
+    for e in edges:
+        if e["target"] in incoming:
+            incoming[e["target"]].append(e)
+
+    # Nodes: conclusion iff it has an incoming support or strict edge;
+    # otherwise a premise (axiomatic when its prior is 1).
+    for n in nodes:
+        if n["ntype"] == "root":
+            continue
+        ie = incoming[n["id"]]
+        if not ie:
+            n["ntype"] = ("axiomatic"
+                          if float(n.get("prior", 0.5)) >= 0.9999
+                          else "ordinary")
+        elif any(_is_strict(e) or e.get("lr", 1.0) >= 1.0 for e in ie):
+            n["ntype"] = "conclusion"
+        else:                       # only LR<1 attacks land here
+            n["ntype"] = "ordinary"
+
+    # Edges: strict; defeas (LR>=1); else undermine into a premise / rebut
+    # into a conclusion (or root).
+    for e in edges:
+        if _is_strict(e):
+            e["etype"] = "strict"
+            e["lr"] = STRICT_LR
+        elif e["lr"] >= 1.0:
+            e["etype"] = "defeas"
+        else:
+            tgt = nmap.get(e["target"])
+            e["etype"] = ("undermine"
+                          if tgt and tgt["ntype"] == "ordinary"
+                          else "rebut")
+    return {"nodes": nodes, "edges": edges}
+
+
+# ── Native <-> legacy conversion ─────────────────────────────────────────
+
+def from_native(native):
+    """A probability-flow Argument.to_dict() payload -> legacy graph dict
+    (with types re-derived by assign_types for pipeline consistency)."""
+    nodes = [{"id": n["id"], "x": 0, "y": 0,
+              "label": n.get("label") or n["id"],
+              "ntype": _NT_N2L[n["type"]],
+              "prior": round(n.get("prior") or 0.5, 4),
+              "desc": n.get("desc") or ""}
+             for n in native["nodes"]]
+    edges = []
+    for i, e in enumerate(native["edges"], 1):
+        strict = e["type"] == "strict"
+        lr = STRICT_LR if strict else round(e["lr"], 4)
+        edge = {"id": f"e{i}", "source": e["source"], "target": e["target"],
+                "etype": _ET_N2L[e["type"]], "lr": lr, "label": ""}
+        ucs = e.get("undercutter_ids") or []
+        if ucs:
+            edge["undercutter_id"] = ucs[0]
+        edges.append(edge)
+    return assign_types(nodes, edges)
+
+
+def _to_native(nodes, edges, *, label_is_id=False):
+    """Legacy graph -> native payload suitable for Argument.from_dict.
+
+    With label_is_id the node labels are set to our ids, so the package's
+    slug-based id assignment hands our ids straight back — letting us map
+    its per-node results to our ids without guessing.
+    """
+    nlist = [{"id": n["id"], "type": _NT_L2N[n["ntype"]],
+              "label": n["id"] if label_is_id else (n.get("label") or n["id"]),
+              "desc": n.get("desc"), "prior": float(n.get("prior", 0.5))}
+             for n in nodes]
+    elist = []
+    for e in edges:
+        et = e["etype"]
+        if et == "strict":
+            lr = None
+        else:
+            lr = float(e["lr"])
+            # from_dict enforces support lr>1 and rebut/undermine 0<lr<1;
+            # nudge the rare exact-boundary value so it never rejects.
+            if et == "defeas" and lr <= 1.0:
+                lr = 1.0 + 1e-9
+            elif et in ("rebut", "undermine") and lr >= 1.0:
+                lr = 1.0 - 1e-9
+        elist.append({"id": f'{e["source"]}->{e["target"]}',
+                      "type": _ET_L2N[et], "label": None,
+                      "source": e["source"], "target": e["target"],
+                      "undercutter_ids": ([e["undercutter_id"]]
+                                          if e.get("undercutter_id") else []),
+                      "lr": lr})
+    root = next(n for n in nodes if n["ntype"] == "root")
+    return {"version": "0.2", "target": root["id"],
+            "nodes": nlist, "edges": elist, "correlations": []}
+
+
+def to_argument(nodes, edges):
+    """Build a probability-flow Argument from a legacy graph."""
+    return Argument.from_dict(_to_native(nodes, edges))
+
+
+# ── Inference (package solver) ───────────────────────────────────────────
+
+def run_inference(nodes, edges):
+    """Posterior P(node=1) for every node, computed by probability-flow.
+    Returns {legacy_id: posterior}.
+
+    Uses LoopySolver directly: it is provably exact on a polytree (the
+    common case) and degrades to approximate belief propagation on a graph
+    with loops (shared parents). This deliberately avoids the package's
+    default ExactSolver fallback for non-polytrees, whose 2**n joint
+    enumeration is infeasible on the larger loopy graphs this pipeline
+    produces.
+    """
+    cyc = find_cycle(nodes, edges)
+    if cyc:
+        raise ValueError("directed cycle, cannot run inference: "
+                         + " -> ".join(cyc))
+    arg = Argument.from_dict(_to_native(nodes, edges, label_is_id=True))
+    claims = [c for c in _reachable(arg.target) if isinstance(c, _Claim)]
+    ids = _assign_ids(claims)                 # Node -> slug(label) == our id
+    if len(set(ids.values())) != len(claims):
+        raise ValueError("node ids are not slug-unique; cannot map "
+                         "inference results back")
+    solver = LoopySolver(arg.bn)
+    return {ids[c]: solver.prob(c, 1) for c in claims}
+
+
+# ── Generic argument-graph structure helpers ─────────────────────────────
+
+def _incoming_map(edges):
+    inc = {}
+    for e in edges:
+        inc.setdefault(e["target"], []).append(e)
+    return inc
+
+
+def _upstream_cone(start, edges, all_ids, *, stop=None):
+    """Nodes reachable upstream from `start` along source->target edges
+    (any edge type; undercutter_id links are NOT followed — undercutters
+    are separate sub-arguments).  Includes `start`; never crosses `stop`."""
+    inc = _incoming_map(edges)
+    seen, stack = set(), [start]
+    while stack:
+        n = stack.pop()
+        if n in seen or n not in all_ids or n == stop:
+            continue
+        seen.add(n)
+        for e in inc.get(n, []):
+            if e["source"] != stop:
+                stack.append(e["source"])
+    return seen
+
+
+def collect_branch_nids(head, edges, all_ids):
+    """All nodes in the branch feeding `head` (its upstream cone)."""
+    return _upstream_cone(head, edges, all_ids)
+
+
+def d_separated_branch_groups(nodes, edges, root_id):
+    """
+    Partition the root's direct parents into d-separated groups, nothing
+    observed: two parents share a group iff their upstream cones overlap
+    (the package's union-find-over-cones rule, applied to the argument
+    graph).  Returns a list of frozensets of parent ids.
+    """
+    all_ids = {n["id"] for n in nodes}
+    parents = list({e["source"] for e in edges if e["target"] == root_id})
+    cones = {p: _upstream_cone(p, edges, all_ids, stop=root_id)
+             for p in parents}
+
+    uf = {p: p for p in parents}
+
+    def find(x):
+        while uf[x] != x:
+            uf[x] = uf[uf[x]]
+            x = uf[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            uf[ra] = rb
+
+    for i in range(len(parents)):
+        for j in range(i + 1, len(parents)):
+            if cones[parents[i]] & cones[parents[j]]:
+                union(parents[i], parents[j])
+
+    groups = {}
+    for p in parents:
+        groups.setdefault(find(p), []).append(p)
+    return [frozenset(members) for members in groups.values()]
+
+
+def find_cycle(nodes, edges):
+    """Return a directed cycle (list of node ids, first == last) over the
+    real source->target edges, or None if the graph is acyclic.
+
+    Used to reject a reconstructed graph BEFORE inference: a directed cycle
+    is an invalid Bayesian network, and handing it to belief propagation
+    wastes time/space (it can't converge) — better to fail fast.
+    undercutter_id references are not directed edges and are ignored.
+    """
+    ids = {n["id"] for n in nodes}
+    adj = {nid: [] for nid in ids}
+    for e in edges:
+        if e["source"] in ids and e["target"] in ids:
+            adj[e["source"]].append(e["target"])
+    WHITE, GRAY, BLACK = 0, 1, 2
+    color = {nid: WHITE for nid in ids}
+    stack = []  # current DFS path
+
+    def dfs(u):
+        color[u] = GRAY
+        stack.append(u)
+        for v in adj[u]:
+            if color[v] == GRAY:                 # back edge -> cycle
+                return stack[stack.index(v):] + [v]
+            if color[v] == WHITE:
+                found = dfs(v)
+                if found:
+                    return found
+        color[u] = BLACK
+        stack.pop()
+        return None
+
+    import sys as _sys
+    _old = _sys.getrecursionlimit()
+    _sys.setrecursionlimit(max(_old, len(ids) + 1000))
+    try:
+        for nid in ids:
+            if color[nid] == WHITE:
+                cyc = dfs(nid)
+                if cyc:
+                    return cyc
+    finally:
+        _sys.setrecursionlimit(_old)
+    return None

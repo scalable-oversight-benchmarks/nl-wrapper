@@ -1,0 +1,119 @@
+"""Stage 2 — assign a theme and one proposition per node, per chunk.
+
+Produces the GLOSSARY (node_id -> proposition), the shared key both the
+writer and the reader use. Propositions must be unique across the graph and
+must avoid the reserved connective fragments the reader keys on.
+"""
+from . import chunking
+from .schemas import ChunkAnnotation
+
+# Fragments a proposition must not contain — they are the connective phrases
+SYSTEM = """\
+You are assigning the real-world meaning of nodes in one chunk of an
+argument graph for a fictional debate. You are given the debate's world and
+this chunk's theme domain, plus the chunk's skeleton: its nodes (with their
+role and prior likelihood) and the inferences among them.
+
+Write:
+  - a short THEME for this chunk (a sub-topic within the world), and
+  - a PROPOSITION for every node id listed.
+
+Rules for propositions:
+  - A single, self-contained CLAIM per node — something that can be true or
+    false. Keep it to one sentence; the words may be anything natural.
+  - Phrase each as a claim, NOT as a relationship between two claims: write
+    what the node asserts, not "X supports Y" (the support/attack/undercut
+    links are recorded separately).
+  - Consistent with the node's ROLE: a premise reads as an observable fact
+    or report; a conclusion as an inferred claim; an axiom as an
+    established certainty.
+  - Consistent with the INFERENCES: if X bears on Y in the skeleton, the two
+    propositions should make that relationship sensible.
+  - DISTINCT SUBSTANCE — the single most important rule. Every proposition
+    must add genuinely NEW content: a different fact, observation, mechanism,
+    actor, or reasoning step. When X supports Y, X is a SEPARATE piece of
+    evidence or a distinct inferential move — NEVER a reworded restatement of
+    Y. A support chain (A -> B -> C) must ESCALATE in real content: a specific
+    observation, then the finding it establishes, then the conclusion it
+    licenses. If two nodes would say nearly the same thing in different words,
+    that is a FAILURE — give them different substance instead. Do NOT pad a
+    chain by paraphrasing one idea at each step.
+  - ATOMIC, with a SINGLE concrete anchor. Each proposition is ONE assertion
+    that is true or false as a whole, carrying at most ONE concrete specific
+    (a single test, record, figure, person, or mechanism). Do NOT bundle
+    several independently-checkable facts (multiple numbers, dates, or
+    findings) into one node: each would be read as its own separate claim
+    downstream and create phantom nodes. One distinct idea, one concrete
+    anchor, per node — concrete but not a list.
+  - UNIQUE across the whole graph in BOTH wording AND meaning — two
+    propositions that are merely rephrasings of the same point are NOT unique.
+    Self-contained (don't rely on other nodes' wording).
+Return the theme and a proposition for every node id."""
+
+
+def _validate(props):
+    """Lightweight checks only — the LLM reader matches claims by meaning via
+    the glossary, so propositions may contain any words. We just require each
+    to be non-empty, single-line, and distinct within this chunk (global
+    uniqueness is enforced by the pipeline's dedup pass)."""
+    seen = set()
+    for p in props:
+        text = p.proposition.strip()
+        if not text:
+            raise ValueError(f"empty proposition for {p.node_id}")
+        if "\n" in text:
+            raise ValueError(f"proposition for {p.node_id} spans multiple "
+                             f"lines: {text!r}")
+        key = " ".join(text.lower().split())
+        if key in seen:
+            raise ValueError(f"duplicate proposition within chunk: {text!r}")
+        seen.add(key)
+
+
+def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
+                   root_claim=None, root_id=None, taken=None):
+    """Return ChunkAnnotation for one chunk (validated).
+
+    `taken` is a list of propositions already used elsewhere in the graph;
+    the dedup repair pass passes it so a re-annotated chunk avoids them.
+    Cross-chunk uniqueness is enforced by the caller (the dedup loop), so a
+    `taken` collision is not raised here — only the prompt is steered."""
+    skel = chunking.skeleton(graph, chunk)
+    parts = [f"World: {topic.world}", f"Tone: {topic.tone}"]
+    if chunk["kind"] == "undercut":
+        parts.append("This chunk is a SIDE-DEBATE (a self-contained "
+                     "sub-argument) — give it a fresh, distinct theme. Its "
+                     "conclusion bears on an undercutter claim stated "
+                     "elsewhere in the case.")
+    uc_heads = sorted({uc for _, _, uc in chunk.get("undercuts", [])})
+    if uc_heads:
+        parts.append(
+            f"These claims are UNDERCUTTERS: {', '.join(uc_heads)}. Phrase "
+            f"each as a conclusion that, if established, would make a specific "
+            f"inference INAPPLICABLE — it voids a link rather than arguing for "
+            f"or against a claim. Think 'the evidence is inadmissible', 'the "
+            f"test was run incorrectly', 'the witness is not credible'.")
+    if branch_domain:
+        parts.append(f"This chunk's domain: {branch_domain}")
+    if root_claim:
+        parts.append(f"The overall debate is about whether: {root_claim}")
+    parts.append("")
+    parts.append("Chunk skeleton:")
+    parts.append(skel)
+    if taken:
+        parts.append(
+            "\nThese propositions are ALREADY USED elsewhere in this debate. "
+            "Every proposition you write MUST be clearly different from all of "
+            "them (different wording AND different meaning):")
+        parts.extend(f"  - {t}" for t in taken)
+    ann = client.structured(kind="annotate", schema=ChunkAnnotation,
+                            system=SYSTEM, user="\n".join(parts))
+    # keep only nodes we asked about (the chunk's own nodes)
+    wanted = set(chunk["own"])
+    ann.propositions = [p for p in ann.propositions if p.node_id in wanted]
+    got = {p.node_id for p in ann.propositions}
+    missing = wanted - got
+    if missing:
+        raise ValueError(f"annotation missing nodes: {sorted(missing)}")
+    _validate(ann.propositions)
+    return ann

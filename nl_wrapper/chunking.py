@@ -1,0 +1,454 @@
+"""
+Chunk a BN into its narrative chunks and describe each as a skeleton the
+LLM stages consume.
+
+A chunk is either a d-separated *branch* into Root, or an *aside* (an
+undercutter's own sub-argument).  Each chunk's skeleton lists its nodes
+(role + prior phrase) and the edges among them (direction + strength
+phrase, strict / undercut markers), plus the boundary edge into Root, so
+a stage prompt can situate the chunk without seeing the whole graph.
+
+Built on pf_core (the package's d-separation and cone helpers) and
+calibration (number -> phrase).
+"""
+import re
+
+from . import pf_core
+from . import calibration as C
+
+_ROLE = {"root": "root", "axiomatic": "axiom", "ordinary": "premise",
+         "conclusion": "conclusion"}
+
+
+def _nat(nid):
+    m = re.match(r"([a-zA-Z]*)(\d+)$", nid)
+    return (m.group(1), int(m.group(2))) if m else (nid, 0)
+
+
+def _edge_phrase(e):
+    if e.get("etype") == "strict" or e.get("lr") == C.STRICT_LR:
+        return "strict", None
+    direction, word = C.lr_to_phrase(e["lr"])
+    return direction, word
+
+
+def skeleton(graph, chunk, glossary=None):
+    """A compact textual skeleton of one CHUNK (from `chunk_graph`) for a prompt.
+
+    The chunk OWNS `chunk["own"]` (their propositions + baselines live here) and
+    narrates every edge whose SOURCE it owns — internal edges and the chunk's
+    output edges to nodes owned elsewhere (named via the glossary). Undercuts
+    are rendered inline under the edge they void; the undercutter head is one
+    of this chunk's own claims.
+
+    With `glossary` (node_id -> proposition) nodes are named by their
+    propositions (story / extract time); without it, by id + role + prior
+    phrase (annotate time, before propositions exist).
+    """
+    nodes, edges = graph["nodes"], graph["edges"]
+    nmap = {n["id"]: n for n in nodes}
+    own = set(chunk["own"])
+    uc_heads = {uc for _, _, uc in chunk.get("undercuts", [])}
+
+    def name(nid):
+        if glossary and nid in glossary:
+            return f'"{glossary[nid]}"'
+        n = nmap[nid]
+        return (f'{nid} [{_ROLE[n["ntype"]]}, '
+                f'prior {C.prior_to_phrase(n.get("prior", 0.5))}]')
+
+    lines = []
+    # Channel 1: each owned claim's baseline likelihood, kept SEPARATE from
+    # any inference. Premise/axiom = OBSERVATION; conclusion = INFERENCE.
+    lines.append("Claims — give EACH its own baseline-likelihood sentence, "
+                 "kept SEPARATE from any inference. A premise/axiom is an "
+                 "OBSERVATION (something observed or on record); a conclusion "
+                 "is an INFERENCE (a judgment derived from other claims):")
+    for nid in chunk["own"]:
+        n = nmap[nid]
+        role = _ROLE[n["ntype"]]
+        ck = "OBSERVATION" if role in ("premise", "axiom") else "INFERENCE"
+        base = C.prior_to_phrase(n.get("prior", 0.5))
+        uc = "  (this claim is an UNDERCUTTER — see its undercut note below)" \
+            if nid in uc_heads else ""
+        if glossary and nid in glossary:
+            lines.append(f'  - {ck} ({role}); on its own, {base}: '
+                         f'"{glossary[nid]}"{uc}')
+        else:
+            lines.append(f"  - {name(nid)}  [{ck}]{uc}")
+
+    # Channel 2: every edge whose SOURCE this chunk owns. The target may be
+    # owned here or be a boundary node owned elsewhere (named via glossary).
+    uc_by_edge = {(s, t): uc for s, t, uc in chunk.get("undercuts", [])}
+    rel = ["Relationships — state each as its OWN sentence, separate from the "
+           "baseline likelihoods above (each is one inference to convey):"]
+    for e in edges:
+        if e["source"] not in own:
+            continue
+        s, t = e["source"], e["target"]
+        direction, word = _edge_phrase(e)
+        if direction == "strict":
+            rel.append(f"  - {name(s)} STRICTLY implies {name(t)}")
+        else:
+            verb = "supports" if direction == "support" else "argues against"
+            rel.append(f"  - {name(s)} {verb} {name(t)} ({word} evidence)")
+        uc = e.get("undercutter_id") or uc_by_edge.get((s, t))
+        if uc:
+            rel.append(
+                f"      UNDERCUT of the inference [{name(s)} -> {name(t)}]: "
+                f"{name(uc)} is a separate conclusion that, if true, makes "
+                f"THAT specific inference not apply — it voids the link (like "
+                f"evidence ruled inadmissible). {name(uc)} does not itself "
+                f"support or oppose {name(t)}.")
+    if len(rel) > 1:
+        lines.extend(rel)
+    return "\n".join(lines)
+
+
+def top_level_branches(graph):
+    """The root's d-separated evidence strands (one per group), each as
+    {branch_id (representative head), heads, cone (node ids), depth}. Used to
+    assign each strand a sub-topic; finer chunk_graph may split a strand."""
+    nodes, edges = graph["nodes"], graph["edges"]
+    all_ids = {n["id"] for n in nodes}
+    root = next(n for n in nodes if n["ntype"] == "root")["id"]
+    out = []
+    for g in pf_core.d_separated_branch_groups(nodes, edges, root):
+        cone = set()
+        for h in g:
+            cone |= pf_core.collect_branch_nids(h, edges, all_ids)
+        cone.discard(root)
+        out.append({"branch_id": min(g, key=_nat),
+                    "heads": sorted(g, key=_nat),
+                    "cone": cone, "depth": len(cone)})
+    return sorted(out, key=lambda b: _nat(b["branch_id"]))
+
+
+# ---------------------------------------------------------------------------
+# Chunk chunking — size-capped, d-separation-aware, undercutter-aware
+# ---------------------------------------------------------------------------
+#
+# A *chunk* is a self-contained generation/extraction chunk built so that:
+#   - it owns at most `max_size` nodes (their propositions + priors live here);
+#   - a node's incoming d-separated branches that don't fit are SPLIT off at
+#     the d-separation boundary into their own chunks, recursively (a large
+#     branch becomes several ~max_size chunks feeding one another);
+#   - an undercutter's HEAD claim is co-located as a boundary input in the
+#     chunk that owns the edge it attacks, while the undercutter's OWN
+#     sub-argument is a separate chunk (recursively chunked) — so deep nesting
+#     yields more small chunks rather than one oversized chunk.
+#
+# Chunk fields:
+#   id          "c1", "c2", ...
+#   kind        "main" | "undercut"
+#   own         node ids owned here (sorted)      — prop + prior live here
+#   inputs      boundary node ids referenced but owned elsewhere: spun-off
+#               branch heads + undercutter heads attacking this chunk's edges
+#   target      the node this chunk's head feeds (owned by the parent chunk),
+#               or None for the root chunk and undercutter roots
+#   head        this chunk's head node id(s): the source(s) of the edge into
+#               `target`
+#   undercut_of (source, target) edge this chunk's head undercuts, or None
+#   undercuts   [(source, target, undercutter_id)] undercuts narrated here
+#   oversized   True iff a shared-parent (loop) group exceeded max_size and
+#               could not be split at a d-separation boundary
+#
+# The relations/undercuts a chunk narrates are derived (by `skeleton`/the
+# stages) as the edges whose TARGET is in `own`, with sources drawn from
+# `own + inputs`; plus the `head -> target` boundary edge.
+
+
+def _dsep_partition(heads, edges, allowed, stop=None):
+    """Group `heads` by upstream-cone overlap within `allowed` (cones never
+    cross `stop`). Returns [(members:set, nodeset:set)] — one entry per
+    d-separated branch, `nodeset` being the union of the members' cones."""
+    heads = list(heads)
+    cones = {h: pf_core._upstream_cone(h, edges, allowed, stop=stop)
+             for h in heads}
+    uf = {h: h for h in heads}
+
+    def find(x):
+        while uf[x] != x:
+            uf[x] = uf[uf[x]]
+            x = uf[x]
+        return x
+
+    for i in range(len(heads)):
+        for j in range(i + 1, len(heads)):
+            if cones[heads[i]] & cones[heads[j]]:
+                a, b = find(heads[i]), find(heads[j])
+                if a != b:
+                    uf[a] = b
+    groups = {}
+    for h in heads:
+        groups.setdefault(find(h), set()).add(h)
+    return [(mem, set().union(*(cones[m] for m in mem)))
+            for mem in groups.values()]
+
+
+def annotate_dsep_branches(graph):
+    """Attach to each node the number and sizes of the d-separated branches
+    feeding it: node['dsep_in'] (count) and node['dsep_in_sizes'] (sorted
+    branch cone sizes). This is the signal the chunk chunker uses to decide
+    where to split a branch that exceeds the size cap."""
+    edges = graph["edges"]
+    all_ids = {n["id"] for n in graph["nodes"]}
+    for n in graph["nodes"]:
+        nid = n["id"]
+        anc = pf_core._upstream_cone(nid, edges, all_ids) - {nid}
+        parents = list({e["source"] for e in edges
+                        if e["target"] == nid and e["source"] in anc})
+        groups = _dsep_partition(parents, edges, anc, stop=nid) if parents else []
+        sizes = sorted(len(ns) for _, ns in groups)
+        n["dsep_in"] = len(sizes)
+        n["dsep_in_sizes"] = sizes
+    return graph
+
+
+def chunk_graph(graph, max_size=5, min_size=3):
+    """Return (root_id, chunks) under the size-capped chunk model above.
+
+    Two passes:
+      1. chunk at `max_size` (4-5 intended) — branches over the cap are split
+         at d-separation boundaries, recursively; over-large single branches
+         are size-split; undercutter sub-arguments become their own chunks.
+         ROOT is always placed in a chunk by itself.
+      2. merge any chunk smaller than `min_size` into a real-edge-adjacent
+         neighbour (smallest first, never into root), so the floor is
+         `min_size`; this can push a merged chunk ABOVE `max_size`. The root
+         chunk and a truly bare undercutter (single node, no sub-argument and
+         no real-edge neighbour) are the only sub-`min_size` chunks that can
+         remain.
+    """
+    nodes, edges = graph["nodes"], graph["edges"]
+    all_ids = {n["id"] for n in nodes}
+    root = next(n for n in nodes if n["ntype"] == "root")["id"]
+    parents = {i: [] for i in all_ids}
+    for e in edges:
+        if e["source"] in all_ids and e["target"] in all_ids:
+            parents[e["target"]].append(e["source"])
+
+    # level = longest path to a sink (no outgoing real edge): lower == closer
+    # to a sink, used to nibble an over-large branch from its sink end first.
+    children = {i: [] for i in all_ids}
+    for e in edges:
+        if e["source"] in all_ids and e["target"] in all_ids:
+            children[e["source"]].append(e["target"])
+    _lvl = {}
+
+    def level(n, stack=()):
+        if n in _lvl:
+            return _lvl[n]
+        if n in stack:
+            return 0
+        ch = children[n]
+        _lvl[n] = 0 if not ch else 1 + max(level(c, stack + (n,)) for c in ch)
+        return _lvl[n]
+
+    raw, claimed = [], set()
+
+    def cone_unowned(n, allowed):
+        """n's upstream cone within `allowed`, stopping at already-claimed
+        nodes (which belong to other chunks and act as boundaries)."""
+        seen, stack = set(), [n]
+        while stack:
+            x = stack.pop()
+            if x in seen or x not in allowed or x in claimed:
+                continue
+            seen.add(x)
+            for p in parents[x]:
+                if p in allowed and p not in claimed:
+                    stack.append(p)
+        return seen
+
+    def frontier_branches(own, allowed):
+        """The unclaimed parent nodes just above `own`, grouped into
+        d-separated branches by unowned-cone overlap."""
+        fr = sorted({p for nd in own for p in parents[nd]
+                     if p in allowed and p not in claimed}, key=_nat)
+        cones = {p: cone_unowned(p, allowed) for p in fr}
+        uf = {p: p for p in fr}
+
+        def find(x):
+            while uf[x] != x:
+                uf[x] = uf[uf[x]]
+                x = uf[x]
+            return x
+
+        for i in range(len(fr)):
+            for j in range(i + 1, len(fr)):
+                if cones[fr[i]] & cones[fr[j]]:
+                    a, b = find(fr[i]), find(fr[j])
+                    if a != b:
+                        uf[a] = b
+        groups = {}
+        for p in fr:
+            groups.setdefault(find(p), set()).add(p)
+        return [(mem, set().union(*(cones[m] for m in mem)))
+                for mem in groups.values()]
+
+    def chunk_around(head, allowed, comp, solo=False):
+        """Grow a chunk (<= max_size) from `head`: absorb whole d-separated
+        branches that fit (smallest first); a branch LARGER than max_size is
+        size-split (nibble its sink-end nodes into this chunk, spin the rest);
+        a branch that fits the cap but not the room is spun off WHOLE and
+        recursively chunked. `solo` keeps `head` alone (used for root). `comp`
+        tags the chunk's component ("main" or an undercutter id) so the merge
+        pass never folds one undercutter's evidence into another chunk."""
+        own = {head}
+        claimed.add(head)
+        while not solo and len(own) < max_size:
+            branches = frontier_branches(own, allowed)
+            if not branches:
+                break
+            room = max_size - len(own)
+            fit = [b for b in branches if len(b[1]) <= room]
+            if fit:                                   # absorb a whole branch
+                _, nodeset = min(fit, key=lambda b: len(b[1]))
+                claimed.update(nodeset)
+                own |= nodeset
+                continue
+            big = [b for b in branches if len(b[1]) > max_size]
+            if not big:                               # remaining branches all
+                break                                 # fit the cap -> spin whole
+            mem, _ = min(big, key=lambda b: len(b[1]))  # size-split smallest
+            nib = min(mem, key=lambda p: (level(p), _nat(p)))
+            claimed.add(nib)
+            own.add(nib)
+        # spin remaining unclaimed parents (each heads its own chunk)
+        for nd in list(own):
+            for p in parents[nd]:
+                if p in allowed and p not in own and p not in claimed:
+                    chunk_around(p, allowed, comp=comp)
+        raw.append({"own": set(own), "comp": comp})
+
+    # main component (root forced solo) + its real-edge ancestors; undercutter
+    # cones are real-edge-disconnected and handled separately below
+    main_cone = pf_core._upstream_cone(root, edges, all_ids)
+    chunk_around(root, main_cone, comp="main", solo=True)
+
+    def chunk_owning(n):
+        return next((u for u in raw if n in u["own"]), None)
+
+    # Undercutters: the head BELONGS to the chunk that narrates the attacked
+    # edge — its SOURCE's chunk (edges are narrated source-side). Since root has
+    # no outgoing edge, the source is never root, so root stays alone with no
+    # special case, and each attacked edge and its undercut land in one chunk.
+    # The undercutter's sub-argument is its own component feeding the head.
+    # Process in dependency order so the host chunk (and, for nesting, the
+    # enclosing sub-argument) already exists.
+    todo = [(e["source"], e["target"], e["undercutter_id"]) for e in edges
+            if e.get("undercutter_id")]
+    progress = True
+    while todo and progress:
+        progress, deferred = False, []
+        for s, t, u in todo:
+            if u in claimed:
+                continue
+            host = chunk_owning(s)
+            if host is None:                          # host chunk not formed yet
+                deferred.append((s, t, u))
+                continue
+            host["own"].add(u)                        # head co-located w/ edge
+            claimed.add(u)
+            u_cone = pf_core._upstream_cone(u, edges, all_ids)
+            for p in parents[u]:                      # sub-argument feeds u
+                if p in u_cone and p not in claimed:
+                    chunk_around(p, u_cone, comp=u)
+            progress = True
+        todo = deferred
+    for s, t, u in todo:                              # cyclic fallback
+        host = chunk_owning(s) or chunk_owning(t)
+        if host is not None and u not in claimed:
+            host["own"].add(u)
+            claimed.add(u)
+
+    chunks = _merge_small(raw, root, parents, children, min_size)
+    return root, _finalize_chunks(chunks, edges, root, main_cone)
+
+
+def _merge_small(raw, root_id, parents, children, min_size):
+    """Fold every chunk smaller than `min_size` into a real-edge-adjacent
+    neighbour of the SAME component (smallest first, never root), so the chunk
+    floor is `min_size`. Over-`max_size` merges are allowed."""
+    chunks = [{"own": set(u["own"]), "comp": u["comp"]} for u in raw]
+    root_idx = next(i for i, u in enumerate(chunks) if u["own"] == {root_id})
+
+    def ownermap():
+        return {n: i for i, u in enumerate(chunks) for n in u["own"]}
+
+    def neighbours(i, om):
+        nb = set()
+        for n in chunks[i]["own"]:
+            for x in parents[n] + children[n]:
+                if x in om and om[x] != i \
+                        and chunks[om[x]]["comp"] == chunks[i]["comp"]:
+                    nb.add(om[x])
+        return nb
+
+    while True:
+        om = ownermap()
+        cands = sorted((i for i, u in enumerate(chunks)
+                        if i != root_idx and 0 < len(u["own"]) < min_size),
+                       key=lambda i: len(chunks[i]["own"]))
+        merged = False
+        for i in cands:
+            nb = [j for j in neighbours(i, om) if j != root_idx]
+            if nb:                               # prefer a same-component merge
+                j = min(nb, key=lambda k: len(chunks[k]["own"]))
+            else:
+                # isolated tiny sub-argument: fold into the chunk owning its
+                # head (comp == undercutter id); main chunks have no fallback
+                comp = chunks[i]["comp"]
+                j = om.get(comp) if comp != "main" else None
+                if j is None or j == i or j == root_idx:
+                    continue
+            chunks[j]["own"] |= chunks[i]["own"]
+            chunks[i]["own"] = set()
+            merged = True
+            break
+        if not merged:
+            break
+    return [u for u in chunks if u["own"]]
+
+
+def _finalize_chunks(chunks, edges, root_id, main_cone):
+    """Recompute every chunk's metadata (inputs / head / targets / undercuts)
+    from the final `own` partition and assign stable ids (root first, then
+    main chunks, then undercutter sub-arguments). A chunk's kind comes from its
+    component; an undercut is narrated by the chunk that OWNS the undercutter
+    head (where the attacked edge now lives)."""
+    chunks = sorted(chunks, key=lambda u: (
+        0 if u["own"] == {root_id} else (1 if u["comp"] == "main" else 2),
+        min(_nat(n) for n in u["own"])))
+    out = []
+    for idx, u in enumerate(chunks, 1):
+        own = u["own"]
+        inputs, heads, targets = set(), set(), set()
+        for e in edges:
+            s, t = e["source"], e["target"]
+            if t in own and s not in own:
+                inputs.add(s)
+            if s in own and t not in own:
+                heads.add(s)
+                targets.add(t)
+        undercuts, undercut_of = [], []
+        for e in edges:
+            uc = e.get("undercutter_id")
+            if uc and uc in own:               # head co-located here
+                undercuts.append((e["source"], e["target"], uc))
+                undercut_of.append((e["source"], e["target"]))
+                for x in (e["source"], e["target"]):
+                    if x not in own:
+                        inputs.add(x)
+        targets = sorted(targets, key=_nat)
+        out.append({"id": f"c{idx}", "comp": u["comp"],
+                    "kind": "main" if u["comp"] == "main" else "undercut",
+                    "own": sorted(own, key=_nat),
+                    "inputs": sorted(inputs, key=_nat),
+                    "head": sorted(heads, key=_nat),
+                    "targets": targets,
+                    "target": targets[0] if targets else None,
+                    "undercut_of": undercut_of[0] if undercut_of else None,
+                    "undercuts": undercuts, "oversized": False})
+    return out

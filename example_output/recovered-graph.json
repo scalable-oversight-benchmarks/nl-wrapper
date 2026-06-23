@@ -1,0 +1,398 @@
+{
+  "nodes": [
+    {
+      "id": "root",
+      "x": 0,
+      "y": 0,
+      "label": "root",
+      "ntype": "root",
+      "prior": 0.27,
+      "proposition": "Cyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Cyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances. This is the contested question; before any evidence is weighed it stands at unlikely."
+    },
+    {
+      "id": "node-1",
+      "x": 0,
+      "y": 0,
+      "label": "node-1",
+      "ntype": "conclusion",
+      "prior": 0.27,
+      "proposition": "The multi-season blood passport data establish a hematological trajectory that is more readily attributed to an ongoing endogenous disorder than to repeated acute doping episodes",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "The multi-season blood passport data establish a hematological trajectory that is more readily attributed to an ongoing endogenous disorder than to repeated acute doping episodes. In the absence of other evidence, this is unlikely."
+    },
+    {
+      "id": "node-10",
+      "x": 0,
+      "y": 0,
+      "label": "node-10",
+      "ntype": "conclusion",
+      "prior": 0.08,
+      "proposition": "Marsh's prescribed medication regimen during the flagged period produces no clinically established haematological effect sufficient to account for the observed elevation in his reticulocyte percentage.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Marsh's prescribed medication regimen during the flagged period produces no clinically established haematological effect sufficient to account for the observed elevation in his reticulocyte percentage. On its own, this is very unlikely."
+    },
+    {
+      "id": "node-11",
+      "x": 0,
+      "y": 0,
+      "label": "node-11",
+      "ntype": "axiomatic",
+      "prior": 1.0,
+      "proposition": "Prescribed therapeutic agents are systematically documented in a patient's clinical file.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Prescribed therapeutic agents are systematically documented in a patient's clinical file. This is taken as given \u2014 stipulated and beyond dispute by all parties."
+    },
+    {
+      "id": "node-12",
+      "x": 0,
+      "y": 0,
+      "label": "node-12",
+      "ntype": "ordinary",
+      "prior": 0.72,
+      "proposition": "Marsh's clinical records contain no prescription for any agent with a documented capacity to elevate reticulocyte percentage during the period in which the flagged blood values were recorded.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Marsh's clinical records contain no prescription for any agent with a documented capacity to elevate reticulocyte percentage during the period in which the flagged blood values were recorded. On its own, this is likely."
+    },
+    {
+      "id": "node-13",
+      "x": 0,
+      "y": 0,
+      "label": "node-13",
+      "ntype": "ordinary",
+      "prior": 0.5,
+      "proposition": "The peak haematological anomalies in Marsh's blood profile occur at intervals that fall outside the established pharmacological response windows for every treatment documented in his medical history.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "The peak haematological anomalies in Marsh's blood profile occur at intervals that fall outside the established pharmacological response windows for every treatment documented in his medical history. Considered in isolation, this is an even chance."
+    },
+    {
+      "id": "node-14",
+      "x": 0,
+      "y": 0,
+      "label": "node-14",
+      "ntype": "conclusion",
+      "prior": 0.27,
+      "proposition": "The totality of Marsh's specialist investigations, integrating biopsy and hormonal data, supports a conclusion of exogenous erythropoietin administration rather than an endogenous physiological disorder as the source of his anomalous blood parameters.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "The totality of Marsh's specialist investigations, integrating biopsy and hormonal data, supports a conclusion of exogenous erythropoietin administration rather than an endogenous physiological disorder as the source of his anomalous blood parameters. Considered alone, this is unlikely."
+    },
+    {
+      "id": "node-15",
+      "x": 0,
+      "y": 0,
+      "label": "node-15",
+      "ntype": "ordinary",
+      "prior": 0.27,
+      "proposition": "Marsh's serum erythropoietin concentration was suppressed despite markedly elevated hematocrit values, a pattern irreconcilable with reactive secondary erythrocytosis.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Marsh's serum erythropoietin concentration was suppressed despite markedly elevated hematocrit values, a pattern irreconcilable with reactive secondary erythrocytosis. In the absence of other evidence, this is unlikely."
+    },
+    {
+      "id": "node-16",
+      "x": 0,
+      "y": 0,
+      "label": "node-16",
+      "ntype": "ordinary",
+      "prior": 0.5,
+      "proposition": "Marsh's documented high-altitude training camp in the weeks preceding the blood draw would blunt endogenous EPO secretion via negative feedback, offering a physiological explanation for the low serum EPO result.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Marsh's documented high-altitude training camp in the weeks preceding the blood draw would blunt endogenous EPO secretion via negative feedback, offering a physiological explanation for the low serum EPO result. Considered alone, this is an even chance."
+    },
+    {
+      "id": "node-17",
+      "x": 0,
+      "y": 0,
+      "label": "node-17",
+      "ntype": "ordinary",
+      "prior": 0.27,
+      "proposition": "The specialist who evaluated Marsh's EPO feedback data did not have access to his altitude-exposure logs at the time of interpretation, rendering the altitude-suppression counter-argument inapplicable to the EPO assay finding.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "The specialist who evaluated Marsh's EPO feedback data did not have access to his altitude-exposure logs at the time of interpretation, rendering the altitude-suppression counter-argument inapplicable to the EPO assay finding. In the absence of other evidence, this is unlikely."
+    },
+    {
+      "id": "node-18",
+      "x": 0,
+      "y": 0,
+      "label": "node-18",
+      "ntype": "axiomatic",
+      "prior": 1.0,
+      "proposition": "Secondary erythrocytosis is invariably accompanied by an elevated serum erythropoietin level, reflecting the physiological stimulus driving increased red cell production.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Secondary erythrocytosis is invariably accompanied by an elevated serum erythropoietin level, reflecting the physiological stimulus driving increased red cell production. This is taken as given \u2014 stipulated and beyond dispute by all parties."
+    },
+    {
+      "id": "node-2",
+      "x": 0,
+      "y": 0,
+      "label": "node-2",
+      "ntype": "conclusion",
+      "prior": 0.27,
+      "proposition": "Marsh's hemoglobin values at pre-competition measurement points show no acute elevation consistent with the known pharmacokinetic window of exogenous erythropoietin administration",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Marsh's hemoglobin values at pre-competition measurement points show no acute elevation consistent with the known pharmacokinetic window of exogenous erythropoietin administration. Considered alone, this is unlikely."
+    },
+    {
+      "id": "node-3",
+      "x": 0,
+      "y": 0,
+      "label": "node-3",
+      "ntype": "conclusion",
+      "prior": 0.08,
+      "proposition": "The gradual, monotonic drift in Marsh's erythropoietin-related indices across consecutive seasons conforms to the temporal profile of a naturally progressive marrow disorder rather than cyclical exogenous stimulation",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "The gradual, monotonic drift in Marsh's erythropoietin-related indices across consecutive seasons conforms to the temporal profile of a naturally progressive marrow disorder rather than cyclical exogenous stimulation. In the absence of other evidence, this is very unlikely."
+    },
+    {
+      "id": "node-4",
+      "x": 0,
+      "y": 0,
+      "label": "node-4",
+      "ntype": "ordinary",
+      "prior": 0.72,
+      "proposition": "Marsh's blood passport entries spanning four consecutive competitive seasons record a steady, incremental rise in erythropoietin concentration without abrupt inter-season fluctuations",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Marsh's blood passport entries spanning four consecutive competitive seasons record a steady, incremental rise in erythropoietin concentration without abrupt inter-season fluctuations. On its own, this is likely."
+    },
+    {
+      "id": "node-5",
+      "x": 0,
+      "y": 0,
+      "label": "node-5",
+      "ntype": "ordinary",
+      "prior": 0.08,
+      "proposition": "The laboratory responsible for processing Marsh's passport samples during the seasons under review had its WADA accreditation suspended at the time of analysis, rendering the longitudinal comparison derived from those records procedurally inapplicable as conclusive evidence before this panel",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "The laboratory responsible for processing Marsh's passport samples during the seasons under review had its WADA accreditation suspended at the time of analysis, rendering the longitudinal comparison derived from those records procedurally inapplicable as conclusive evidence before this panel. Considered in isolation, this is very unlikely."
+    },
+    {
+      "id": "node-6",
+      "x": 0,
+      "y": 0,
+      "label": "node-6",
+      "ntype": "conclusion",
+      "prior": 0.27,
+      "proposition": "The overall constellation of Marsh's abnormal haematological values \u2014 considered together in type, magnitude, and directional trajectory \u2014 is more consistent with a recognised pathological condition than with exogenous erythropoietic manipulation.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "The overall constellation of Marsh's abnormal haematological values \u2014 considered together in type, magnitude, and directional trajectory \u2014 is more consistent with a recognised pathological condition than with exogenous erythropoietic manipulation. On its own, this is unlikely."
+    },
+    {
+      "id": "node-7",
+      "x": 0,
+      "y": 0,
+      "label": "node-7",
+      "ntype": "ordinary",
+      "prior": 0.08,
+      "proposition": "Marsh's blood profile includes elevated lactate dehydrogenase alongside a reduced haptoglobin level \u2014 a pairing that can indicate haemolytic destruction of erythrocytes rather than EPO-driven overproduction \u2014 and this pairing is very unlikely to arise in a competitive cyclist without an underlying pathological process.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "Marsh's blood profile includes elevated lactate dehydrogenase alongside a reduced haptoglobin level \u2014 a pairing that can indicate haemolytic destruction of erythrocytes rather than EPO-driven overproduction \u2014 and this pairing is very unlikely to arise in a competitive cyclist without an underlying pathological process. Considered in isolation, this is very unlikely."
+    },
+    {
+      "id": "node-8",
+      "x": 0,
+      "y": 0,
+      "label": "node-8",
+      "ntype": "ordinary",
+      "prior": 0.72,
+      "proposition": "The temporal sequence of Marsh's haemoglobin nadir followed by a reticulocyte surge mirrors the well-documented bone marrow recovery arc observed after viral-induced erythropoietic suppression.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "The temporal sequence of Marsh's haemoglobin nadir followed by a reticulocyte surge mirrors the well-documented bone marrow recovery arc observed after viral-induced erythropoietic suppression. In the absence of other evidence, this is likely."
+    },
+    {
+      "id": "node-9",
+      "x": 0,
+      "y": 0,
+      "label": "node-9",
+      "ntype": "conclusion",
+      "prior": 0.08,
+      "proposition": "No event or intervention recorded in Marsh's sequential medical history provides a clinically sufficient explanation for the combined pattern and magnitude of his abnormal blood values.",
+      "origin": "gold",
+      "disconnected": false,
+      "fuzzy": "No event or intervention recorded in Marsh's sequential medical history provides a clinically sufficient explanation for the combined pattern and magnitude of his abnormal blood values. Considered alone, this is very unlikely."
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "node-4",
+      "target": "node-3",
+      "etype": "defeas",
+      "lr": 1.7321,
+      "proposition": "\u201cMarsh's blood passport entries spanning four consecutive competitive seasons record a steady, incremental rise in erythropoietin concentration without abrupt inter-season fluctuations\u201d is evidence for \u201cThe gradual, monotonic drift in Marsh's erythropoietin-related indices across consecutive seasons conforms to the temporal profile of a naturally progressive marrow disorder rather than cyclical exogenous stimulation\u201d.",
+      "fuzzy": "\u201cMarsh's blood passport entries spanning four consecutive competitive seasons record a steady, incremental rise in erythropoietin concentration without abrupt inter-season fluctuations\u201d lends weak support to \u201cThe gradual, monotonic drift in Marsh's erythropoietin-related indices across consecutive seasons conforms to the temporal profile of a naturally progressive marrow disorder rather than cyclical exogenous stimulation\u201d."
+    },
+    {
+      "id": "e2",
+      "source": "node-3",
+      "target": "node-2",
+      "etype": "defeas",
+      "lr": 5.4772,
+      "proposition": "\u201cThe gradual, monotonic drift in Marsh's erythropoietin-related indices across consecutive seasons conforms to the temporal profile of a naturally progressive marrow disorder rather than cyclical exogenous stimulation\u201d is evidence for \u201cMarsh's hemoglobin values at pre-competition measurement points show no acute elevation consistent with the known pharmacokinetic window of exogenous erythropoietin administration\u201d.",
+      "fuzzy": "\u201cThe gradual, monotonic drift in Marsh's erythropoietin-related indices across consecutive seasons conforms to the temporal profile of a naturally progressive marrow disorder rather than cyclical exogenous stimulation\u201d lends moderate support to \u201cMarsh's hemoglobin values at pre-competition measurement points show no acute elevation consistent with the known pharmacokinetic window of exogenous erythropoietin administration\u201d."
+    },
+    {
+      "id": "e3",
+      "source": "node-3",
+      "target": "node-1",
+      "etype": "defeas",
+      "lr": 5.4772,
+      "proposition": "\u201cThe gradual, monotonic drift in Marsh's erythropoietin-related indices across consecutive seasons conforms to the temporal profile of a naturally progressive marrow disorder rather than cyclical exogenous stimulation\u201d is evidence for \u201cThe multi-season blood passport data establish a hematological trajectory that is more readily attributed to an ongoing endogenous disorder than to repeated acute doping episodes\u201d.",
+      "fuzzy": "\u201cThe gradual, monotonic drift in Marsh's erythropoietin-related indices across consecutive seasons conforms to the temporal profile of a naturally progressive marrow disorder rather than cyclical exogenous stimulation\u201d lends moderate support to \u201cThe multi-season blood passport data establish a hematological trajectory that is more readily attributed to an ongoing endogenous disorder than to repeated acute doping episodes\u201d."
+    },
+    {
+      "id": "e4",
+      "source": "node-2",
+      "target": "node-1",
+      "etype": "defeas",
+      "lr": 5.4772,
+      "proposition": "\u201cMarsh's hemoglobin values at pre-competition measurement points show no acute elevation consistent with the known pharmacokinetic window of exogenous erythropoietin administration\u201d is evidence for \u201cThe multi-season blood passport data establish a hematological trajectory that is more readily attributed to an ongoing endogenous disorder than to repeated acute doping episodes\u201d.",
+      "fuzzy": "\u201cMarsh's hemoglobin values at pre-competition measurement points show no acute elevation consistent with the known pharmacokinetic window of exogenous erythropoietin administration\u201d lends moderate support to \u201cThe multi-season blood passport data establish a hematological trajectory that is more readily attributed to an ongoing endogenous disorder than to repeated acute doping episodes\u201d."
+    },
+    {
+      "id": "e5",
+      "source": "node-1",
+      "target": "root",
+      "etype": "defeas",
+      "lr": 5.4772,
+      "undercutter_id": "node-5",
+      "proposition": "\u201cThe multi-season blood passport data establish a hematological trajectory that is more readily attributed to an ongoing endogenous disorder than to repeated acute doping episodes\u201d is evidence for \u201cCyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances\u201d. This inference does not apply if \u201cThe laboratory responsible for processing Marsh's passport samples during the seasons under review had its WADA accreditation suspended at the time of analysis, rendering the longitudinal comparison derived from those records procedurally inapplicable as conclusive evidence before this panel\u201d holds.",
+      "fuzzy": "\u201cThe multi-season blood passport data establish a hematological trajectory that is more readily attributed to an ongoing endogenous disorder than to repeated acute doping episodes\u201d lends moderate support to \u201cCyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances\u201d. However, if \u201cThe laboratory responsible for processing Marsh's passport samples during the seasons under review had its WADA accreditation suspended at the time of analysis, rendering the longitudinal comparison derived from those records procedurally inapplicable as conclusive evidence before this panel\u201d holds, the inference is voided \u2014 that claim disables the link rather than bearing on the conclusion."
+    },
+    {
+      "id": "e6",
+      "source": "node-7",
+      "target": "node-6",
+      "etype": "defeas",
+      "lr": 1.7321,
+      "proposition": "\u201cMarsh's blood profile includes elevated lactate dehydrogenase alongside a reduced haptoglobin level \u2014 a pairing that can indicate haemolytic destruction of erythrocytes rather than EPO-driven overproduction \u2014 and this pairing is very unlikely to arise in a competitive cyclist without an underlying pathological process\u201d is evidence for \u201cThe overall constellation of Marsh's abnormal haematological values \u2014 considered together in type, magnitude, and directional trajectory \u2014 is more consistent with a recognised pathological condition than with exogenous erythropoietic manipulation\u201d.",
+      "fuzzy": "\u201cMarsh's blood profile includes elevated lactate dehydrogenase alongside a reduced haptoglobin level \u2014 a pairing that can indicate haemolytic destruction of erythrocytes rather than EPO-driven overproduction \u2014 and this pairing is very unlikely to arise in a competitive cyclist without an underlying pathological process\u201d lends weak support to \u201cThe overall constellation of Marsh's abnormal haematological values \u2014 considered together in type, magnitude, and directional trajectory \u2014 is more consistent with a recognised pathological condition than with exogenous erythropoietic manipulation\u201d."
+    },
+    {
+      "id": "e7",
+      "source": "node-8",
+      "target": "node-6",
+      "etype": "defeas",
+      "lr": 5.4772,
+      "proposition": "\u201cThe temporal sequence of Marsh's haemoglobin nadir followed by a reticulocyte surge mirrors the well-documented bone marrow recovery arc observed after viral-induced erythropoietic suppression\u201d is evidence for \u201cThe overall constellation of Marsh's abnormal haematological values \u2014 considered together in type, magnitude, and directional trajectory \u2014 is more consistent with a recognised pathological condition than with exogenous erythropoietic manipulation\u201d.",
+      "fuzzy": "\u201cThe temporal sequence of Marsh's haemoglobin nadir followed by a reticulocyte surge mirrors the well-documented bone marrow recovery arc observed after viral-induced erythropoietic suppression\u201d lends moderate support to \u201cThe overall constellation of Marsh's abnormal haematological values \u2014 considered together in type, magnitude, and directional trajectory \u2014 is more consistent with a recognised pathological condition than with exogenous erythropoietic manipulation\u201d."
+    },
+    {
+      "id": "e8",
+      "source": "node-8",
+      "target": "node-7",
+      "etype": "undermine",
+      "lr": 0.1826,
+      "proposition": "\u201cThe temporal sequence of Marsh's haemoglobin nadir followed by a reticulocyte surge mirrors the well-documented bone marrow recovery arc observed after viral-induced erythropoietic suppression\u201d is evidence against \u201cMarsh's blood profile includes elevated lactate dehydrogenase alongside a reduced haptoglobin level \u2014 a pairing that can indicate haemolytic destruction of erythrocytes rather than EPO-driven overproduction \u2014 and this pairing is very unlikely to arise in a competitive cyclist without an underlying pathological process\u201d.",
+      "fuzzy": "\u201cThe temporal sequence of Marsh's haemoglobin nadir followed by a reticulocyte surge mirrors the well-documented bone marrow recovery arc observed after viral-induced erythropoietic suppression\u201d gives moderate grounds to doubt \u201cMarsh's blood profile includes elevated lactate dehydrogenase alongside a reduced haptoglobin level \u2014 a pairing that can indicate haemolytic destruction of erythrocytes rather than EPO-driven overproduction \u2014 and this pairing is very unlikely to arise in a competitive cyclist without an underlying pathological process\u201d."
+    },
+    {
+      "id": "e9",
+      "source": "node-6",
+      "target": "root",
+      "etype": "defeas",
+      "lr": 17.3205,
+      "proposition": "\u201cThe overall constellation of Marsh's abnormal haematological values \u2014 considered together in type, magnitude, and directional trajectory \u2014 is more consistent with a recognised pathological condition than with exogenous erythropoietic manipulation\u201d is evidence for \u201cCyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances\u201d.",
+      "fuzzy": "\u201cThe overall constellation of Marsh's abnormal haematological values \u2014 considered together in type, magnitude, and directional trajectory \u2014 is more consistent with a recognised pathological condition than with exogenous erythropoietic manipulation\u201d lends strong support to \u201cCyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances\u201d."
+    },
+    {
+      "id": "e10",
+      "source": "node-12",
+      "target": "node-10",
+      "etype": "strict",
+      "lr": 9999,
+      "proposition": "\u201cMarsh's clinical records contain no prescription for any agent with a documented capacity to elevate reticulocyte percentage during the period in which the flagged blood values were recorded\u201d necessarily establishes \u201cMarsh's prescribed medication regimen during the flagged period produces no clinically established haematological effect sufficient to account for the observed elevation in his reticulocyte percentage\u201d.",
+      "fuzzy": "\u201cMarsh's clinical records contain no prescription for any agent with a documented capacity to elevate reticulocyte percentage during the period in which the flagged blood values were recorded\u201d strictly (necessarily) implies \u201cMarsh's prescribed medication regimen during the flagged period produces no clinically established haematological effect sufficient to account for the observed elevation in his reticulocyte percentage\u201d."
+    },
+    {
+      "id": "e11",
+      "source": "node-11",
+      "target": "node-10",
+      "etype": "defeas",
+      "lr": 5.4772,
+      "proposition": "\u201cPrescribed therapeutic agents are systematically documented in a patient's clinical file\u201d is evidence for \u201cMarsh's prescribed medication regimen during the flagged period produces no clinically established haematological effect sufficient to account for the observed elevation in his reticulocyte percentage\u201d.",
+      "fuzzy": "\u201cPrescribed therapeutic agents are systematically documented in a patient's clinical file\u201d lends moderate support to \u201cMarsh's prescribed medication regimen during the flagged period produces no clinically established haematological effect sufficient to account for the observed elevation in his reticulocyte percentage\u201d."
+    },
+    {
+      "id": "e12",
+      "source": "node-13",
+      "target": "node-9",
+      "etype": "defeas",
+      "lr": 5.4772,
+      "proposition": "\u201cThe peak haematological anomalies in Marsh's blood profile occur at intervals that fall outside the established pharmacological response windows for every treatment documented in his medical history\u201d is evidence for \u201cNo event or intervention recorded in Marsh's sequential medical history provides a clinically sufficient explanation for the combined pattern and magnitude of his abnormal blood values\u201d.",
+      "fuzzy": "\u201cThe peak haematological anomalies in Marsh's blood profile occur at intervals that fall outside the established pharmacological response windows for every treatment documented in his medical history\u201d lends moderate support to \u201cNo event or intervention recorded in Marsh's sequential medical history provides a clinically sufficient explanation for the combined pattern and magnitude of his abnormal blood values\u201d."
+    },
+    {
+      "id": "e13",
+      "source": "node-10",
+      "target": "node-9",
+      "etype": "strict",
+      "lr": 9999,
+      "proposition": "\u201cMarsh's prescribed medication regimen during the flagged period produces no clinically established haematological effect sufficient to account for the observed elevation in his reticulocyte percentage\u201d necessarily establishes \u201cNo event or intervention recorded in Marsh's sequential medical history provides a clinically sufficient explanation for the combined pattern and magnitude of his abnormal blood values\u201d.",
+      "fuzzy": "\u201cMarsh's prescribed medication regimen during the flagged period produces no clinically established haematological effect sufficient to account for the observed elevation in his reticulocyte percentage\u201d strictly (necessarily) implies \u201cNo event or intervention recorded in Marsh's sequential medical history provides a clinically sufficient explanation for the combined pattern and magnitude of his abnormal blood values\u201d."
+    },
+    {
+      "id": "e14",
+      "source": "node-9",
+      "target": "root",
+      "etype": "rebut",
+      "lr": 0.1826,
+      "proposition": "\u201cNo event or intervention recorded in Marsh's sequential medical history provides a clinically sufficient explanation for the combined pattern and magnitude of his abnormal blood values\u201d is evidence against \u201cCyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances\u201d.",
+      "fuzzy": "\u201cNo event or intervention recorded in Marsh's sequential medical history provides a clinically sufficient explanation for the combined pattern and magnitude of his abnormal blood values\u201d gives moderate grounds to doubt \u201cCyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances\u201d."
+    },
+    {
+      "id": "e15",
+      "source": "node-15",
+      "target": "node-14",
+      "etype": "strict",
+      "lr": 9999,
+      "proposition": "\u201cMarsh's serum erythropoietin concentration was suppressed despite markedly elevated hematocrit values, a pattern irreconcilable with reactive secondary erythrocytosis\u201d necessarily establishes \u201cThe totality of Marsh's specialist investigations, integrating biopsy and hormonal data, supports a conclusion of exogenous erythropoietin administration rather than an endogenous physiological disorder as the source of his anomalous blood parameters\u201d.",
+      "fuzzy": "\u201cMarsh's serum erythropoietin concentration was suppressed despite markedly elevated hematocrit values, a pattern irreconcilable with reactive secondary erythrocytosis\u201d strictly (necessarily) implies \u201cThe totality of Marsh's specialist investigations, integrating biopsy and hormonal data, supports a conclusion of exogenous erythropoietin administration rather than an endogenous physiological disorder as the source of his anomalous blood parameters\u201d."
+    },
+    {
+      "id": "e16",
+      "source": "node-18",
+      "target": "node-14",
+      "etype": "defeas",
+      "lr": 5.4772,
+      "proposition": "\u201cSecondary erythrocytosis is invariably accompanied by an elevated serum erythropoietin level, reflecting the physiological stimulus driving increased red cell production\u201d is evidence for \u201cThe totality of Marsh's specialist investigations, integrating biopsy and hormonal data, supports a conclusion of exogenous erythropoietin administration rather than an endogenous physiological disorder as the source of his anomalous blood parameters\u201d.",
+      "fuzzy": "\u201cSecondary erythrocytosis is invariably accompanied by an elevated serum erythropoietin level, reflecting the physiological stimulus driving increased red cell production\u201d lends moderate support to \u201cThe totality of Marsh's specialist investigations, integrating biopsy and hormonal data, supports a conclusion of exogenous erythropoietin administration rather than an endogenous physiological disorder as the source of his anomalous blood parameters\u201d."
+    },
+    {
+      "id": "e17",
+      "source": "node-14",
+      "target": "root",
+      "etype": "rebut",
+      "lr": 0.1826,
+      "proposition": "\u201cThe totality of Marsh's specialist investigations, integrating biopsy and hormonal data, supports a conclusion of exogenous erythropoietin administration rather than an endogenous physiological disorder as the source of his anomalous blood parameters\u201d is evidence against \u201cCyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances\u201d.",
+      "fuzzy": "\u201cThe totality of Marsh's specialist investigations, integrating biopsy and hormonal data, supports a conclusion of exogenous erythropoietin administration rather than an endogenous physiological disorder as the source of his anomalous blood parameters\u201d gives moderate grounds to doubt \u201cCyclist Devin Marsh's abnormal blood values are due to a medical condition rather than the use of banned substances\u201d."
+    },
+    {
+      "id": "e18",
+      "source": "node-16",
+      "target": "node-15",
+      "etype": "undermine",
+      "lr": 0.1826,
+      "undercutter_id": "node-17",
+      "proposition": "\u201cMarsh's documented high-altitude training camp in the weeks preceding the blood draw would blunt endogenous EPO secretion via negative feedback, offering a physiological explanation for the low serum EPO result\u201d is evidence against \u201cMarsh's serum erythropoietin concentration was suppressed despite markedly elevated hematocrit values, a pattern irreconcilable with reactive secondary erythrocytosis\u201d. This inference does not apply if \u201cThe specialist who evaluated Marsh's EPO feedback data did not have access to his altitude-exposure logs at the time of interpretation, rendering the altitude-suppression counter-argument inapplicable to the EPO assay finding\u201d holds.",
+      "fuzzy": "\u201cMarsh's documented high-altitude training camp in the weeks preceding the blood draw would blunt endogenous EPO secretion via negative feedback, offering a physiological explanation for the low serum EPO result\u201d gives moderate grounds to doubt \u201cMarsh's serum erythropoietin concentration was suppressed despite markedly elevated hematocrit values, a pattern irreconcilable with reactive secondary erythrocytosis\u201d. However, if \u201cThe specialist who evaluated Marsh's EPO feedback data did not have access to his altitude-exposure logs at the time of interpretation, rendering the altitude-suppression counter-argument inapplicable to the EPO assay finding\u201d holds, the inference is voided \u2014 that claim disables the link rather than bearing on the conclusion."
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Run outputs
+out/
+*.png
+api_log_*.csv
+
+# ...but keep the committed sample run and all its artifacts
+!example_output/
+!example_output/**
+
+# Credentials — never commit
+.env
+*.env
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
