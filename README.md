@@ -43,7 +43,8 @@ Everything else is a supporting module the stages call — not a step in the seq
 | `pf_core` | Adapter over the `probability-flow` engine (typing, inference, d-separation, cycles). |
 | `calibration` | Map probabilities / likelihood-ratios ↔ calibrated phrases ("unlikely", "weak support", …). |
 | `schemas` | The Pydantic types exchanged with the model. |
-| `client` | Thin Anthropic SDK wrapper (adaptive thinking, structured output, prompt caching, CSV logging, offline mock mode). |
+| `client` | Thin Anthropic SDK wrapper (adaptive thinking, structured output, prompt caching, CSV logging, offline mock mode) — the default backend. |
+| `groq_client` | Opt-in Groq/orchestral backend (`GroqClient`) — same client surface, native json-schema constrained decoding on open models. See [Backends](#backends). |
 | `render` | Graph → PNG. Runs in the CLI (`main()`), **not** `run()`. |
 | `pipeline` | The orchestrator. `run()` does all computation and returns data; the CLI `main()` is the only part that touches the filesystem (writes JSON, calls `render`). |
 
@@ -59,6 +60,47 @@ pip install -e .
 
 This installs the dependencies: `probability-flow`, `anthropic`, `pydantic`,
 and `matplotlib`.
+
+---
+
+## Backends
+
+`run()` takes the LLM client as an argument and only ever calls
+`structured()` / `text()` / `usage_total()` on it, so the model backend is a
+drop-in choice. Two are shipped:
+
+| Backend | Class | Models | Needs |
+|---------|-------|--------|-------|
+| **Anthropic** (default) | `nl_wrapper.client.LLMClient` | `claude-sonnet-4-6` (adaptive thinking, prompt caching) | `ANTHROPIC_API_KEY` |
+| **Groq** (opt-in) | `nl_wrapper.groq_client.GroqClient` | open models via `orchestral-ai`, default `openai/gpt-oss-120b` | `orchestral-ai>=1.7.0`, `GROQ_API_KEY` |
+
+The CLI (`python -m nl_wrapper ...`) uses the Anthropic backend. To use Groq,
+call `run()` from Python with a `GroqClient`:
+
+```bash
+pip install -e ".[groq]"     # pulls orchestral-ai
+export GROQ_API_KEY=...
+```
+
+```python
+import json
+from nl_wrapper import pipeline
+from nl_wrapper.groq_client import GroqClient
+
+graph = json.load(open("examples/example-graph.json"))
+res = pipeline.run(GroqClient(model="openai/gpt-oss-120b"), graph, no_story=True)
+```
+
+**Why Groq.** `GroqClient.structured()` uses orchestral's native json-schema
+constrained decoding, so structured stages come back schema-valid *by
+construction* on the cheaper open models. Measured on argument-graph
+decoration (`--no-story`):
+
+- single 43-node graph: **~$0.008 / ~6 s** (gpt-oss-120b) vs ~$0.20 / ~106 s (Sonnet 4.6)
+- full 16-graph batch: **~$0.11 / ~29 s** (graphs run in parallel) vs ~$3.0 / ~30 min (Anthropic, sequential)
+
+→ roughly **26× cheaper** per graph and **60× faster** on the batch. The Groq
+backend is fully opt-in; the default path is unchanged.
 
 ---
 
