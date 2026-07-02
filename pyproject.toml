@@ -15,6 +15,12 @@ dependencies = [
     "matplotlib>=3.7",
 ]
 
+[project.optional-dependencies]
+# Opt-in Groq/orchestral backend (nl_wrapper.groq_client.GroqClient).
+# `pip install -e ".[groq]"` and set GROQ_API_KEY to use it; the default
+# Anthropic path needs none of this.
+groq = ["orchestral-ai>=1.7.0"]
+
 [project.scripts]
 nl-wrapper = "nl_wrapper.pipeline:main"
 
