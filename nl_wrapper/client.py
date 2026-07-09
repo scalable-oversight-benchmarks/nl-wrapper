@@ -1,25 +1,53 @@
 """
-Thin wrapper around the Anthropic SDK for the story pipeline.
+Unified LLM client for the story pipeline, built on **native orchestral**.
 
-Defaults: claude-sonnet-4-6 with adaptive thinking kept on
-(`thinking={"type":"adaptive"}`) + effort "high", structured stages via
-client.messages.parse() with a Pydantic schema, and a cache_control
-breakpoint on the stable system prefix (a no-op below Sonnet's ~2048-token
-minimum cacheable prefix, which our per-stage system prompts are under).
+ONE client, two providers, selected by ``provider=`` (CLI ``--provider
+{anthropic,groq}``). The *only* per-provider difference is which
+``orchestral.llm`` class is instantiated and the provider-native reasoning
+knob:
 
-Two extras the pipeline needs:
-  * structured(...) returns a validated Pydantic object (or plain text).
-  * a `mock` mode (no API key) that calls a per-call stub so the whole
-    orchestration — schemas, chunking, calibration, compare — is
-    testable offline. Provide stubs via LLMClient(mock=fn) where fn(kind,
-    schema, system, user) -> schema instance / str.
+    anthropic → orchestral.llm.Claude(model="claude-sonnet-4-6")
+                reasoning via  thinking={"type":"adaptive"} + output_config effort
+    groq      → orchestral.llm.Groq(model="openai/gpt-oss-120b")
+                reasoning via  reasoning_effort=<effort>
 
-CSV logging: pass `log_path=...` (or LLM_LOG_CSV env var) to append one row
-per call to a running CSV — full system + user inputs, the full output (and
-thinking text), token usage, stop reason, request id, and duration. The
-header is written once; rows are appended thereafter (thread-safe).
+Everything else — structured (Pydantic) output, free text, running usage/cost,
+CSV logging, and the offline mock — is provider-agnostic and shared.
 
-Real runs require ANTHROPIC_API_KEY in the environment.
+What orchestral gives us natively (so this file no longer hand-rolls it):
+  * Structured output — ``Agent.structured(user, schema)`` returns a validated
+    Pydantic instance. Native json-schema constrained decoding on Groq; a
+    forced-tool fallback (still schema-validated) on Claude.
+  * Prompt caching — handled inside orchestral's Anthropic client; no manual
+    ``cache_control`` breakpoints here. (Groq has no prompt cache; the flag is
+    a no-op there.)
+  * Cost — read straight from orchestral's per-Agent accounting
+    (``Agent.get_total_cost()``); NO hard-coded rate table to keep in sync.
+
+Thinking / effort is NOT a typed param on orchestral's ``Claude``/``Groq``
+classes, so it rides orchestral's **llm-kwargs passthrough**: any kwarg given
+to ``Agent.run(...)`` / ``Agent.structured(...)`` is forwarded into the
+provider ``create()`` call. That is the same mechanism ``reasoning_effort``
+uses. See ``_reasoning_kwargs``.
+
+The pipeline surface (unchanged):
+  * ``structured(*, kind, schema, system, user, cache_system=True)`` → schema
+    instance.
+  * ``text(*, kind, system, user, cache_system=True)`` → str.
+  * ``usage_total()`` → cumulative ``{calls, in, out, cost}``.
+  * a ``mock`` mode (no API key) that calls a per-call stub so the whole
+    orchestration — schemas, chunking, calibration, compare — is testable
+    offline. Provide stubs via ``LLMClient(mock=fn)`` where
+    ``fn(kind, schema, system, user) -> schema instance / str``.
+
+CSV logging: pass ``log_path=...`` (or the ``LLM_LOG_CSV`` env var) to append
+one row per call — provider/model, full system + user inputs, the full output
+(and any thinking text), token usage, cost, and duration. The header is written
+once; rows are appended thereafter (thread-safe).
+
+Real runs need the selected provider's key in the environment
+(``ANTHROPIC_API_KEY`` for anthropic, ``GROQ_API_KEY`` for groq); the client
+errors clearly at construction if it is missing.
 """
 from __future__ import annotations
 
@@ -30,68 +58,136 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Type
 
-MODEL = "claude-sonnet-4-6"   # thinking stays on (adaptive) — see structured()/text()
+# provider -> its default model + the env var holding its key. The orchestral
+# llm class itself is resolved lazily in _resolve_llm_cls (keeps `import
+# nl_wrapper` cheap and avoids importing orchestral in mock/offline runs).
+PROVIDERS = {
+    "anthropic": {"default_model": "claude-sonnet-4-6", "env_key": "ANTHROPIC_API_KEY"},
+    "groq": {"default_model": "openai/gpt-oss-120b", "env_key": "GROQ_API_KEY"},
+}
+DEFAULT_PROVIDER = "anthropic"
 
 LOG_FIELDS = [
-    "timestamp", "kind", "mode", "model", "output_kind",
-    "input_tokens", "output_tokens", "cache_read_tokens",
-    "cache_creation_tokens", "stop_reason", "request_id", "duration_s",
+    "timestamp", "kind", "mode", "provider", "model", "output_kind",
+    "input_tokens", "output_tokens", "cost", "duration_s",
     "system", "user", "output", "thinking",
 ]
 
 
-def _usage(resp):
-    u = getattr(resp, "usage", None)
-    if u is None:
-        return {}
-    return {
-        "input_tokens": getattr(u, "input_tokens", None),
-        "output_tokens": getattr(u, "output_tokens", None),
-        "cache_read_tokens": getattr(u, "cache_read_input_tokens", None),
-        "cache_creation_tokens": getattr(u, "cache_creation_input_tokens", None),
-    }
-
-
-def _thinking_text(resp):
+def _last_usage(agent):
+    """Best-effort ``(input, output)`` token split from the agent's last
+    response. orchestral records a provider-shaped ``tokens`` dict on each
+    response's ``Usage`` (e.g. ``{"input": ...}`` on Groq, ``{"prompt_tokens":
+    ...}`` on Anthropic); read the most recent one. Returns ``(0, 0)`` if the
+    provider didn't report usage."""
     try:
-        return "".join(b.thinking for b in resp.content
+        for msg in reversed(agent.context.messages):
+            tokens = getattr(getattr(msg, "usage", None), "tokens", None)
+            if tokens:
+                tin = tokens.get("input") or tokens.get("prompt_tokens") or 0
+                tout = tokens.get("output") or tokens.get("completion_tokens") or 0
+                return int(tin), int(tout)
+    except Exception:
+        pass
+    return 0, 0
+
+
+def _thinking_text(agent):
+    """Best-effort provider thinking/reasoning text from the last raw response
+    (Anthropic emits ``thinking`` content blocks). Empty string when absent."""
+    try:
+        content = getattr(agent.llm.last_raw_response, "content", None) or []
+        return "".join(getattr(b, "thinking", "") for b in content
                        if getattr(b, "type", None) == "thinking")
     except Exception:
         return ""
 
 
 class LLMClient:
-    def __init__(self, *, model: str = MODEL, effort: str = "medium",
+    """One orchestral-backed client for both providers.
+
+    Args:
+        provider: ``"anthropic"`` (default) or ``"groq"``. Selects which
+            ``orchestral.llm`` class backs every call.
+        model: provider-hosted model id; defaults to the provider's sweet-spot
+            model (``claude-sonnet-4-6`` / ``openai/gpt-oss-120b``).
+        effort: reasoning effort, mapped to the provider-native knob (Anthropic
+            adaptive-thinking ``output_config`` effort; Groq ``reasoning_effort``).
+        mock: offline stub ``fn(kind, schema, system, user)``; when set, no API
+            key is required and no provider is contacted.
+        max_tokens: max output tokens per call.
+        log_path: CSV path for per-call logging (falls back to ``LLM_LOG_CSV``).
+    """
+
+    def __init__(self, *, provider: str = DEFAULT_PROVIDER,
+                 model: Optional[str] = None, effort: str = "medium",
                  mock: Optional[Callable[..., Any]] = None,
                  max_tokens: int = 16000,
                  log_path: Optional[str] = None):
-        self.model = model
+        if provider not in PROVIDERS:
+            raise ValueError(
+                f"unknown provider {provider!r}; choose from "
+                f"{sorted(PROVIDERS)}")
+        self.provider = provider
+        self.model = model or PROVIDERS[provider]["default_model"]
         self.effort = effort
         self.max_tokens = max_tokens
         self._mock = mock
         self.log_path = log_path or os.environ.get("LLM_LOG_CSV")
         self._log_lock = threading.Lock()
-        self._totals = {"calls": 0, "in": 0, "out": 0}
-        self._client = None
+        self._totals = {"calls": 0, "in": 0, "out": 0, "cost": 0.0}
+        self._llm_cls = None
         if mock is None:
-            import anthropic
-            # raises clearly if no credentials are configured. Extra retries
-            # ride out transient disconnects (e.g. a "Server disconnected"
-            # APIConnectionError).
-            self._client = anthropic.Anthropic(max_retries=5)
+            key = PROVIDERS[provider]["env_key"]
+            if not os.environ.get(key):
+                raise RuntimeError(
+                    f"{key} is not set. Export it (or load it via the "
+                    f"pipeline's --env-file) to use the {provider!r} provider, "
+                    f"or construct LLMClient(mock=...) for offline runs.")
+            self._llm_cls = self._resolve_llm_cls(provider)
+
+    @staticmethod
+    def _resolve_llm_cls(provider: str):
+        # Imported lazily so `import nl_wrapper` stays cheap and offline/mock
+        # runs never need orchestral installed.
+        from orchestral.llm import Claude, Groq
+        return {"anthropic": Claude, "groq": Groq}[provider]
+
+    def _agent(self, system: str):
+        # A fresh Agent per call: Agents are cheap and hold per-call
+        # conversation state, so concurrent calls (the pipeline fans stages out
+        # across a thread pool) never share mutable model state.
+        from orchestral import Agent
+        return Agent(llm=self._llm_cls(model=self.model), system_prompt=system)
+
+    def _reasoning_kwargs(self) -> dict:
+        """Provider-native reasoning/effort knob, passed via orchestral's
+        llm-kwargs passthrough (forwarded into the provider ``create()``)."""
+        if self.provider == "anthropic":
+            return {"thinking": {"type": "adaptive"},
+                    "output_config": {"effort": self.effort},
+                    "max_tokens": self.max_tokens}
+        # groq (and other open models): the gpt-oss reasoning knob
+        return {"reasoning_effort": self.effort,
+                "max_tokens": self.max_tokens}
 
     # ── running usage / cost ─────────────────────────────────────────────
-    def _accrue(self, usage):
+    def _accrue(self, agent) -> None:
+        tin, tout = _last_usage(agent)
         with self._log_lock:
             self._totals["calls"] += 1
-            self._totals["in"] += usage.get("input_tokens") or 0
-            self._totals["out"] += usage.get("output_tokens") or 0
+            self._totals["in"] += tin
+            self._totals["out"] += tout
+            # cost from orchestral's per-Agent accounting; a fresh Agent per
+            # call means get_total_cost() is exactly this call's cost.
+            self._totals["cost"] += float(agent.get_total_cost())
 
     def usage_total(self):
-        """Cumulative {calls, in, out, cost} so far (Sonnet 4.6 pricing)."""
-        t = dict(self._totals)
-        t["cost"] = t["in"] * 3.0 / 1e6 + t["out"] * 15.0 / 1e6
-        return t
+        """Cumulative ``{calls, in, out, cost}`` across all calls so far. ``cost``
+        is USD from orchestral's per-Agent accounting (accurate per provider/
+        model, no hard-coded rate table)."""
+        with self._log_lock:
+            return dict(self._totals)
 
     # ── CSV logging ──────────────────────────────────────────────────────
     def _log(self, **row):
@@ -99,6 +195,8 @@ class LLMClient:
             return
         row.setdefault("timestamp",
                        datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        row.setdefault("provider", self.provider)
+        row.setdefault("model", self.model)
         full = {k: row.get(k, "") for k in LOG_FIELDS}
         with self._log_lock:
             d = os.path.dirname(self.log_path)
@@ -112,53 +210,35 @@ class LLMClient:
                     w.writeheader()
                 w.writerow(full)
 
-    def _sys_blocks(self, system, cache_system):
-        blocks = [{"type": "text", "text": system}]
-        if cache_system:
-            blocks[0]["cache_control"] = {"type": "ephemeral"}
-        return blocks
-
     # ── structured (Pydantic) ────────────────────────────────────────────
     def structured(self, *, kind: str, schema: Type, system: str, user: str,
                    cache_system: bool = True):
-        """Return a validated `schema` instance for one call.
+        """Return a validated ``schema`` instance for one call.
 
-        `kind` is a free label used for logging and to route mock stubs.
+        ``kind`` is a free label used for logging and to route mock stubs.
+        ``cache_system`` is accepted for interface parity; prompt caching is
+        handled natively by orchestral (Anthropic) and a no-op elsewhere.
         """
         start = time.monotonic()
         if self._mock is not None:
             out = self._mock(kind=kind, schema=schema, system=system, user=user)
-            self._accrue({})
-            self._log(kind=kind, mode="mock", model=self.model,
-                      output_kind="structured", system=system, user=user,
-                      output=_to_text(out),
+            with self._log_lock:
+                self._totals["calls"] += 1
+            self._log(kind=kind, mode="mock", output_kind="structured",
+                      system=system, user=user, output=_to_text(out),
                       duration_s=round(time.monotonic() - start, 3))
             return out
-        # parse() accepts output_config (effort) and output_format (the
-        # json schema) together and merges them.
-        resp = self._client.messages.parse(
-            model=self.model,
-            max_tokens=self.max_tokens,
-            thinking={"type": "adaptive"},
-            output_config={"effort": self.effort},
-            system=self._sys_blocks(system, cache_system),
-            messages=[{"role": "user", "content": user}],
-            output_format=schema,
-        )
-        out = resp.parsed_output
-        self._accrue(_usage(resp))
-        self._log(kind=kind, mode="api", model=self.model,
-                  output_kind="structured", system=system, user=user,
+        agent = self._agent(system)
+        out = agent.structured(user, schema, **self._reasoning_kwargs())
+        self._accrue(agent)
+        tin, tout = _last_usage(agent)
+        self._log(kind=kind, mode="api", output_kind="structured",
+                  system=system, user=user,
                   output=(out.model_dump_json() if out is not None else ""),
-                  thinking=_thinking_text(resp),
-                  stop_reason=getattr(resp, "stop_reason", None),
-                  request_id=getattr(resp, "_request_id", None),
-                  duration_s=round(time.monotonic() - start, 3),
-                  **_usage(resp))
-        if out is None:
-            raise RuntimeError(
-                f"{kind}: model did not return schema-valid output "
-                f"(stop_reason={resp.stop_reason})")
+                  thinking=_thinking_text(agent),
+                  input_tokens=tin, output_tokens=tout,
+                  cost=float(agent.get_total_cost()),
+                  duration_s=round(time.monotonic() - start, 3))
         return out
 
     # ── free text ────────────────────────────────────────────────────────
@@ -167,29 +247,23 @@ class LLMClient:
         start = time.monotonic()
         if self._mock is not None:
             out = self._mock(kind=kind, schema=None, system=system, user=user)
-            self._accrue({})
-            self._log(kind=kind, mode="mock", model=self.model,
-                      output_kind="text", system=system, user=user,
-                      output=out,
+            with self._log_lock:
+                self._totals["calls"] += 1
+            self._log(kind=kind, mode="mock", output_kind="text",
+                      system=system, user=user, output=out,
                       duration_s=round(time.monotonic() - start, 3))
             return out
-        resp = self._client.messages.create(
-            model=self.model,
-            max_tokens=self.max_tokens,
-            thinking={"type": "adaptive"},
-            output_config={"effort": self.effort},
-            system=self._sys_blocks(system, cache_system),
-            messages=[{"role": "user", "content": user}],
-        )
-        out = "".join(b.text for b in resp.content if b.type == "text")
-        self._accrue(_usage(resp))
-        self._log(kind=kind, mode="api", model=self.model, output_kind="text",
+        agent = self._agent(system)
+        msg = agent.run(user, **self._reasoning_kwargs())
+        out = getattr(msg, "text", None) or str(msg)
+        self._accrue(agent)
+        tin, tout = _last_usage(agent)
+        self._log(kind=kind, mode="api", output_kind="text",
                   system=system, user=user, output=out,
-                  thinking=_thinking_text(resp),
-                  stop_reason=getattr(resp, "stop_reason", None),
-                  request_id=getattr(resp, "_request_id", None),
-                  duration_s=round(time.monotonic() - start, 3),
-                  **_usage(resp))
+                  thinking=_thinking_text(agent),
+                  input_tokens=tin, output_tokens=tout,
+                  cost=float(agent.get_total_cost()),
+                  duration_s=round(time.monotonic() - start, 3))
         return out
 
 
@@ -201,12 +275,7 @@ def _to_text(out):
     return str(out)
 
 
-def default_client(**kw) -> LLMClient:
-    """Real client if ANTHROPIC_API_KEY is set, else a clear error unless a
-    mock is supplied."""
-    if kw.get("mock") is None and not (os.environ.get("ANTHROPIC_API_KEY")
-                                       or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-        raise RuntimeError(
-            "No ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN set. Either export "
-            "credentials, or construct LLMClient(mock=...) for offline runs.")
-    return LLMClient(**kw)
+def default_client(*, provider: str = DEFAULT_PROVIDER, **kw) -> LLMClient:
+    """Construct an ``LLMClient`` for ``provider``, erroring clearly if that
+    provider's key is missing (unless a ``mock`` is supplied)."""
+    return LLMClient(provider=provider, **kw)
