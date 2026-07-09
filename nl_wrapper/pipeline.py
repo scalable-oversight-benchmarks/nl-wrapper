@@ -17,6 +17,7 @@ import argparse
 import json
 import random
 import time
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
@@ -94,15 +95,13 @@ def _norm(s):
     return " ".join(s.lower().split())
 
 
-def _dedup_glossary(client, graph, chunks, annotations, topic, root_id,
-                    node2domain, workers, max_passes=2):
-    """Global node-prose uniqueness across chunks. Parallel annotate can let
-    two chunks emit the same proposition, and identical prose is unrecoverable
-    for the reader. First chunk (in order) keeps a proposition; later chunks
-    that clash are
-    re-annotated against a 'taken' list. Raises if still colliding.
+def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2):
+    """Global node-prose uniqueness across chunks. Parallel annotate can let two
+    chunks emit the same proposition, and identical prose is unrecoverable for
+    the reader. First chunk (in order) keeps a proposition; later chunks that
+    clash are re-annotated via `reannotate(cid, taken)` (the caller binds each
+    chunk's mode-specific boundary context). Raises if still colliding.
     Returns (annotations, n_chunks_reannotated)."""
-    by_id = {c["id"]: c for c in chunks}
     repaired = 0
     for _ in range(max_passes + 1):
         seen, colliding = {}, set()
@@ -119,15 +118,126 @@ def _dedup_glossary(client, graph, chunks, annotations, topic, root_id,
         taken = sorted({p.proposition for c in chunks
                         if c["id"] not in colliding
                         for p in annotations[c["id"]].propositions})
-        redo = _parallel(
-            {cid: (lambda cid=cid: annotate.annotate_chunk(
-                client, graph, by_id[cid], topic,
-                branch_domain=_domain_for(by_id[cid], node2domain),
-                root_claim=topic.root_claim, root_id=root_id, taken=taken))
-             for cid in colliding}, workers)
+        redo = _parallel({cid: (lambda cid=cid: reannotate(cid, taken))
+                          for cid in colliding}, workers)
         annotations.update(redo)
     raise RuntimeError("could not make all node propositions unique after "
                        "re-annotation; tighten the dedup prompt or graph")
+
+
+def _seams(graph, owner):
+    """Boundary edges (source and target owned by different chunks), as
+    (source_node, target_node) — the seams between adjacent chunks."""
+    return [(e["source"], e["target"]) for e in graph["edges"]
+            if owner[e["source"]] != owner[e["target"]]]
+
+
+def _chunk_levels(chunks, downstream):
+    """Longest-path distance from each chunk to the Root chunk along feed edges
+    (a chunk feeds the chunks its edges point INTO, i.e. toward Root). Level 0 =
+    chunks with no downstream (Root). Computed by relaxation, so it is correct
+    for arbitrary DAG shape — a chunk that feeds two others gets 1 + the max of
+    their levels, and a chunk fed by two others is referenced by both — and is
+    cycle-safe (bounded to `len(chunks)` passes, so an accidental directed loop
+    can't hang or misorder past the cap). A chunk always outranks every chunk it
+    feeds, so its targets are all annotated in earlier waves."""
+    level = {c["id"]: 0 for c in chunks}
+    for _ in range(len(chunks)):
+        changed = False
+        for cid in level:
+            ds = downstream.get(cid, ())
+            new = 0 if not ds else 1 + max(level[d] for d in ds)
+            if new > level[cid]:
+                level[cid], changed = new, True
+        if not changed:
+            break
+    return level
+
+
+def _annotate_waves(client, graph, chunks, topic, root_id, node2domain, workers):
+    """Waves mode: annotate chunks outward from Root. Each chunk is handed ONLY
+    the propositions of the claims directly across its outgoing boundary (its
+    `targets`, already written in earlier waves) — not the whole glossary — so
+    its nodes connect to real neighbouring text without the prompt growing with
+    graph size. Root's proposition is the fixed root_claim (its chunk isn't
+    annotated). Returns (annotations, reannotate, n_waves)."""
+    from .schemas import ChunkAnnotation, NodeProp
+    owner = {nid: c["id"] for c in chunks for nid in c["own"]}
+    by_id = {c["id"]: c for c in chunks}
+    downstream = defaultdict(set)                  # chunk -> chunks it feeds
+    for s, t in _seams(graph, owner):
+        downstream[owner[s]].add(owner[t])
+    level = _chunk_levels(chunks, downstream)
+
+    waves = defaultdict(list)
+    for c in chunks:
+        waves[level[c["id"]]].append(c)
+
+    def boundary_ctx(chunk, known):
+        # only the claims just outside this chunk's boundary that it points to
+        return {t: known[t] for t in chunk["targets"] if t in known}
+
+    root_cid = owner[root_id]
+    known = {root_id: topic.root_claim}            # fixed; not annotated
+    annotations = {root_cid: ChunkAnnotation(
+        theme="root", propositions=[NodeProp(node_id=root_id,
+                                             proposition=topic.root_claim)])}
+    n_waves = 0
+    for lvl in sorted(waves):
+        wave = [c for c in waves[lvl] if c["id"] != root_cid]
+        if not wave:
+            continue
+        n_waves += 1
+        snap = dict(known)                         # this wave's targets are all in snap
+        res = _parallel({c["id"]: (lambda c=c, snap=snap:
+            annotate.annotate_chunk(
+                client, graph, c, topic,
+                branch_domain=_domain_for(c, node2domain),
+                root_claim=topic.root_claim, root_id=root_id,
+                context_props=boundary_ctx(c, snap))) for c in wave}, workers)
+        annotations.update(res)
+        for c in wave:
+            for p in res[c["id"]].propositions:
+                known[p.node_id] = p.proposition
+
+    def reannotate(cid, taken):
+        return annotate.annotate_chunk(
+            client, graph, by_id[cid], topic,
+            branch_domain=_domain_for(by_id[cid], node2domain),
+            root_claim=topic.root_claim, root_id=root_id, taken=taken,
+            context_props=boundary_ctx(by_id[cid], known))
+
+    return annotations, reannotate, n_waves
+
+
+def _annotate_plan(client, graph, chunks, topic, root_id, node2domain, workers):
+    """Plan mode: plan chunk themes + seam descriptors in ONE call, then annotate
+    every chunk in parallel with that coordination (seams get a shared link
+    descriptor both sides honour). Returns (annotations, reannotate, n_seams)."""
+    theme_of, seam_of = annotate.plan_annotation(client, graph, chunks, topic,
+                                                 node2domain)
+    owner = {nid: c["id"] for c in chunks for nid in c["own"]}
+    by_id = {c["id"]: c for c in chunks}
+    hints = defaultdict(list)
+    for s, t in _seams(graph, owner):
+        desc = seam_of.get((s, t))
+        if desc:
+            hints[owner[s]].append((s, t, "out", desc))
+            hints[owner[t]].append((t, s, "in", desc))
+
+    def _ann(c, taken=None):
+        return annotate.annotate_chunk(
+            client, graph, c, topic, branch_domain=_domain_for(c, node2domain),
+            root_claim=topic.root_claim, root_id=root_id, taken=taken,
+            chunk_theme=theme_of.get(c["id"]), seam_hints=hints.get(c["id"]))
+
+    annotations = _parallel({c["id"]: (lambda c=c: _ann(c)) for c in chunks},
+                            workers)
+
+    def reannotate(cid, taken):
+        return _ann(by_id[cid], taken=taken)
+
+    return annotations, reannotate, len(seam_of)
 
 
 def _build_glossary(chunks, annotations, topic, root_id):
@@ -140,7 +250,8 @@ def _build_glossary(chunks, annotations, topic, root_id):
 
 
 def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
-        tol=0.2, max_rounds=1, concurrency=8, no_story=False, log=print):
+        tol=0.2, max_rounds=1, concurrency=8, no_story=False,
+        annotate_mode="waves", cot=False, log=print):
     root_id, chunks = chunking.chunk_graph(graph)
     by_id = {c["id"]: c for c in chunks}
     owner = {nid: c["id"] for c in chunks for nid in c["own"]}
@@ -170,22 +281,28 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
           for h in topic.branch_hints),
     ])
 
-    # ── Stage 2: annotate (parallel) + global node-prose dedup ────────────
-    annotations = _parallel(
-        {c["id"]: (lambda c=c: annotate.annotate_chunk(
-            client, graph, c, topic, branch_domain=_domain_for(c, node2domain),
-            root_claim=topic.root_claim, root_id=root_id)) for c in chunks},
-        concurrency)
-    annotations, repaired = _dedup_glossary(client, graph, chunks,
-                                            annotations, topic, root_id,
-                                            node2domain, concurrency)
+    # ── Stage 2: annotate (mode-specific boundary coherence) + dedup ──────
+    if annotate_mode == "waves":
+        annotations, reannotate, n = _annotate_waves(
+            client, graph, chunks, topic, root_id, node2domain, concurrency)
+        mode_line = f"mode: waves — annotated Root→out in {n} wave(s)"
+    elif annotate_mode == "plan":
+        annotations, reannotate, n = _annotate_plan(
+            client, graph, chunks, topic, root_id, node2domain, concurrency)
+        mode_line = f"mode: plan — {n} seam descriptor(s), then parallel"
+    else:
+        raise ValueError(f"unknown annotate_mode {annotate_mode!r} "
+                         f"(expected 'plan' or 'waves')")
+    annotations, repaired = _dedup_glossary(chunks, annotations, reannotate,
+                                            concurrency)
     glossary = _build_glossary(chunks, annotations, topic, root_id)
     # the gold graph is fully determined once the glossary exists (input graph +
     # canonical propositions + gold priors/LRs) — enrich it now, after annotate.
     gold = describe.enrich(graph, glossary)
     sample = [p.proposition for c in chunks
               for p in annotations[c["id"]].propositions][:3]
-    rep.stage("Stage 2/5 · annotate chunks (parallel) → glossary", [
+    rep.stage("Stage 2/5 · annotate chunks → glossary", [
+        mode_line,
         f"annotated {len(chunks)} chunks → {len(glossary) - 1} node "
         f"propositions",
         (f"dedup: {repaired} chunk(s) re-annotated for uniqueness"
@@ -206,14 +323,18 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                 "story": None, "recovered": None, "diagnostics": {},
                 "ok": None, "report": [], "usage": usage}
 
+    # explicit CoT (opt-in via `cot=True` / --cot): writer plans-then-writes and
+    # the reader reasons before extracting — meant for models without adaptive
+    # thinking. OFF by default; the default path is unchanged for every model.
+
     def _story(cid, feedback=None):
         return writer.write_chunk(
             client, graph, by_id[cid], glossary, topic, root_id=root_id,
-            feedback=feedback)
+            feedback=feedback, cot=cot)
 
     def _extract(cid):
         # the BLIND reader: only the section prose — discovers the claims.
-        return reader.extract(client, sections[cid])
+        return reader.extract(client, sections[cid], cot=cot)
 
     def _align(cid):
         # scoring-side: map THIS chunk's discovered claims to gold nodes, cached
@@ -226,6 +347,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                           for c in chunks}, concurrency)
     wc = sorted(len(sections[c["id"]].split()) for c in chunks)
     rep.stage("Stage 3/5 · write chunk prose (parallel)", [
+        f"CoT scaffolding: {'on (--cot)' if cot else 'off'}",
         f"{len(sections)} sections, {sum(wc)} words total "
         f"(min {wc[0]}, max {wc[-1]}, ~{sum(wc) // len(wc)} avg)",
     ])
@@ -355,7 +477,8 @@ def oracle_mock(graph):
     import re
     from .schemas import (TopicCore, BranchPlan, BranchHint, ChunkAnnotation,
                          NodeProp, DiscoveredGraph, DiscoveredClaim, Relation,
-                         Alignment, ClaimMatch)
+                         Alignment, ClaimMatch, AnnotationPlan, ChunkTheme,
+                         SeamHint, StorySection)
     nmap = {n["id"]: n for n in graph["nodes"]}
 
     def prop(nid):
@@ -375,6 +498,16 @@ def oracle_mock(graph):
                 BranchHint(branch_id=b["branch_id"],
                            domain=f"domain {b['branch_id']}")
                 for b in chunking.top_level_branches(graph)])
+        if kind == "plan":
+            _, chs = chunking.chunk_graph(graph)
+            own = {n: c["id"] for c in chs for n in c["own"]}
+            seams = [(e["source"], e["target"]) for e in graph["edges"]
+                     if own.get(e["source"]) != own.get(e["target"])]
+            return AnnotationPlan(
+                chunks=[ChunkTheme(chunk_id=c["id"], theme=f"theme {c['id']}")
+                        for c in chs],
+                seams=[SeamHint(source=s, target=t, descriptor=f"link {s}->{t}")
+                       for s, t in seams])
         if kind == "annotate":
             ids = [nid for nid in nmap if f"{nid} [" in user]
             return ChunkAnnotation(theme="(mock theme)",
@@ -385,7 +518,9 @@ def oracle_mock(graph):
             # encode the section as the gold ids it references (own + boundary
             # targets), which the writer's skeleton names as "claim <id> holds"
             ids = list(dict.fromkeys(re.findall(r"claim (\S+) holds", user)))
-            return "SECTION_NODES: " + " ".join(ids)
+            prose = "SECTION_NODES: " + " ".join(ids)
+            # CoT writer expects a StorySection (schema set); plain path wants str
+            return StorySection(plan="(mock)", prose=prose) if schema else prose
         if kind == "assemble":
             return "(mock assembled story)"
         if kind == "extract":
@@ -458,6 +593,16 @@ def main():
                          "(no story.md / recovered-graph.json / recovered-graph.png)")
     ap.add_argument("--concurrency", type=int, default=8,
                     help="max parallel API calls per stage wave")
+    ap.add_argument("--annotate-mode", choices=["waves", "plan"], default="waves",
+                    help="how adjacent chunks are kept thematically connected: "
+                         "'waves' (default) annotates Root→out, feeding each "
+                         "chunk only its boundary neighbours' real text (exact); "
+                         "'plan' pre-plans chunk themes + seam link descriptors "
+                         "then annotates fully in parallel")
+    ap.add_argument("--cot", action="store_true",
+                    help="opt-in explicit chain-of-thought (writer plans first, "
+                         "reader reasons first) for models without adaptive "
+                         "thinking. OFF by default.")
     ap.add_argument("--topic", default=None,
                     help="seed the debate from a topics.py topic id")
     ap.add_argument("--seed", type=int, default=None,
@@ -474,6 +619,10 @@ def main():
                          "openai/gpt-oss-120b (cheap/fast open models). Reads "
                          "the provider's key from the env (ANTHROPIC_API_KEY / "
                          "GROQ_API_KEY); errors clearly if it's missing.")
+    ap.add_argument("--model", default=None,
+                    help="override the provider's default model id (e.g. "
+                         "claude-haiku-4-5-20251001). Models without adaptive "
+                         "thinking are called plainly.")
     ap.add_argument("--mock", action="store_true",
                     help="offline oracle mock (no API key needed)")
     ap.add_argument("--log", dest="log_path", default=None,
@@ -500,9 +649,10 @@ def main():
                   f"{seed_topic['root_claim']}", flush=True)
     run_ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     log_path = args.log_path or str(Path(args.out) / f"api_log_{run_ts}.csv")
-    client = (LLMClient(provider=args.provider, mock=oracle_mock(graph),
-                        log_path=log_path)
+    client = (LLMClient(provider=args.provider, model=args.model,
+                        mock=oracle_mock(graph), log_path=log_path)
               if args.mock else default_client(provider=args.provider,
+                                               model=args.model,
                                                log_path=log_path))
 
     # flushing log so per-stage updates stream live (e.g. when backgrounded)
@@ -512,7 +662,8 @@ def main():
     res = run(client, graph, seed_topic=seed_topic,
               domain_hint=args.domain_hint, tone_hint=args.tone_hint,
               tol=args.tol, max_rounds=args.max_rounds,
-              concurrency=args.concurrency, no_story=args.no_story, log=stream)
+              concurrency=args.concurrency, no_story=args.no_story,
+              annotate_mode=args.annotate_mode, cot=args.cot, log=stream)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

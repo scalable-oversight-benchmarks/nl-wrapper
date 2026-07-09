@@ -45,6 +45,25 @@ class ChunkAnnotation(BaseModel):
     propositions: List[NodeProp]
 
 
+# ── Stage 2 (plan mode): coordinate chunk themes + seams before annotating ──
+class ChunkTheme(BaseModel):
+    chunk_id: str
+    theme: str              # this chunk's sub-topic (distinct from neighbours,
+                            # adjacent across seams)
+
+
+class SeamHint(BaseModel):
+    source: str             # boundary edge's source node id (owned by one chunk)
+    target: str             # its target node id (owned by another chunk)
+    descriptor: str         # what the source->target link is about (both chunks
+                            # honour it so the seam reads as connected)
+
+
+class AnnotationPlan(BaseModel):
+    chunks: List[ChunkTheme]
+    seams: List[SeamHint]
+
+
 # ── Stage 4: extraction (the BLIND reader) ────────────────────────────────
 # The reader gets ONLY the section prose — no glossary, no node ids. It
 # DISCOVERS the claims the text states, labels them locally (C1, C2, …), and
@@ -65,8 +84,19 @@ class DiscoveredClaim(BaseModel):
 
 
 class DiscoveredGraph(BaseModel):
+    # CoT scratchpad, filled FIRST — used to elicit reasoning on models without
+    # adaptive thinking (Haiku/Groq). Ignored downstream; optional so models
+    # with thinking can leave it empty.
+    reasoning: str = ""
     claims: List[DiscoveredClaim]
     relations: List[Relation]
+
+
+# ── Stage 3 (CoT writer): plan-then-prose for models without adaptive thinking
+class StorySection(BaseModel):
+    plan: str               # CoT: each claim's baseline; each inference's
+                            # direction + strict/defeasible; each undercut
+    prose: str              # the section prose (the only field used downstream)
 
 
 # alignment (scoring-side): map a discovered claim to a gold node by meaning

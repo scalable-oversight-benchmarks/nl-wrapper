@@ -7,6 +7,7 @@ dropping nothing, flipping nothing — while writing flowing prose.
 """
 from . import chunking
 from . import calibration as C
+from .schemas import StorySection
 
 SYSTEM = """\
 You are writing one section of a debate narrative. You are given a set of
@@ -47,9 +48,28 @@ Hard requirements — the section is rejected if any is violated:
     "very likely", never "certain".
   - TWO SEPARATE CHANNELS. A claim's baseline likelihood and the strength of
     an inference are DIFFERENT quantities — keep them in separate sentences.
-    Give each claim its own standalone-likelihood statement, and state each
-    inference ("that A holds makes B <more/less> credible") in its own
-    sentence. Do NOT fuse them: avoid "it is likely that A, which is strong
+    Give EACH listed claim its own standalone-likelihood statement, and state
+    each inference ("that A holds makes B <more/less> credible") in its own
+    sentence.
+      * The standalone statement must be UNCONDITIONAL — the plain likelihood
+        that the claim is simply TRUE, on its own, with NOTHING attached: no
+        "…to arise by chance", no "…in a doping scenario", no "…given the other
+        evidence", no "…if X holds", no purpose and no scenario. The instant you
+        qualify the likelihood with a condition, a purpose, or another claim, a
+        reader reads it as the STRENGTH OF AN INFERENCE, not the claim's prior,
+        and the prior is LOST. BAD: "on its own, the timing is very unlikely to
+        arise by chance in a doping scenario" (that is an inference about
+        doping). GOOD: "on its own, the timing anomaly is very unlikely." — and
+        then, in a SEPARATE sentence, "if it holds, it counts strongly against
+        doping."
+      * This applies to EVERY claim, including an intermediate one that is both
+        supported by other claims AND itself supports/attacks a further claim.
+        Being an inferential hub does NOT exempt a claim — give it one clean,
+        isolated baseline sentence of its own, kept apart from every link
+        running into or out of it. The most entangled claim (one with both an
+        incoming and an outgoing inference) is exactly where this bare baseline
+        gets dropped or fused — do NOT drop it there.
+    Do NOT fuse the two channels: avoid "it is likely that A, which is strong
     evidence for B" — instead write two clauses, e.g. "On its own, A is
     unlikely. But if A does hold, it counts strongly toward B." This lets a
     reader recover a claim's prior independently of how it is used as evidence.
@@ -92,8 +112,24 @@ CALIBRATION VOCABULARY
 """ % C.vocabulary_block()
 
 
+_COT_PLAN = (
+    "First fill `plan` (a private scratchpad — NOT part of the story): go "
+    "through the skeleton item by item and, for EACH, note how you will render "
+    "it faithfully —\n"
+    "  1. every CLAIM: its own standalone baseline likelihood (unconditional), "
+    "kept in a separate sentence from any inference;\n"
+    "  2. every INFERENCE: its direction (supports / argues-against) AND whether "
+    "it is STRICT ('necessarily implies') or defeasible — a strict link must "
+    "read as necessity, never as mere support or (worse) an attack;\n"
+    "  3. every UNDERCUT: which exact X->Y link it voids;\n"
+    "  4. a count check: the number of assertable statements in your prose will "
+    "equal the number of listed claims — list them to be sure.\n"
+    "Then write the section in `prose`, following your plan. The reader sees "
+    "ONLY `prose`; make every item above recoverable from it.")
+
+
 def write_chunk(client, graph, chunk, glossary, topic, *, root_id=None,
-                feedback=None):
+                feedback=None, cot=False):
     skel = chunking.skeleton(graph, chunk, glossary=glossary)
     parts = [f"World: {topic.world}", f"Tone: {topic.tone}", ""]
     is_root_section = root_id is not None and chunk["own"] == [root_id]
@@ -117,6 +153,12 @@ def write_chunk(client, graph, chunk, glossary, topic, *, root_id=None,
                      "round-trip extraction. Fix exactly these problems while "
                      "keeping everything else:")
         parts.append(feedback)
+    if cot:
+        # models without adaptive thinking: plan-then-prose (structured), the
+        # `plan` field carrying the reasoning adaptive thinking would do.
+        parts.append("\n" + _COT_PLAN)
+        return client.structured(kind="story", schema=StorySection,
+                                 system=SYSTEM, user="\n".join(parts)).prose
     parts.append("\nWrite the section now as prose only.")
     return client.text(kind="story", system=SYSTEM, user="\n".join(parts))
 

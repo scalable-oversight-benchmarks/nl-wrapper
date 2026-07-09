@@ -67,12 +67,27 @@ CALIBRATION VOCABULARY
 """ % C.vocabulary_block()
 
 
-def extract(client, section_text):
+_COT_READ = (
+    "\n\nFirst fill `reasoning` (a private scratchpad, not scored): work through "
+    "the passage before answering. (a) List each atomic claim it asserts and the "
+    "standalone likelihood it gives that claim. (b) Then, for EVERY pair of "
+    "those claims the passage relates, state the relation in words and classify "
+    "it: is it SUPPORT, ATTACK, a STRICT/necessary implication, or an UNDERCUT "
+    "that voids a link? Do not miss a stated relation, and do not turn a "
+    "necessity ('necessarily', 'entails', 'guarantees') into a mere "
+    "support/attack. Only then fill `claims` and `relations` to match your "
+    "reasoning.")
+
+
+def extract(client, section_text, *, cot=False):
     """Blind discovery from one section's prose. Returns a DiscoveredGraph
-    with locally-labelled claims + relations among those labels."""
+    with locally-labelled claims + relations among those labels. `cot=True`
+    (models without adaptive thinking) demands an explicit reasoning pass first."""
     user = (f"PASSAGE:\n{section_text}\n\n"
             f"Identify the claims it states (each with a local label and a "
             f"baseline likelihood) and the relations among them.")
+    if cot:
+        user += _COT_READ
     return client.structured(kind="extract", schema=DiscoveredGraph,
                              system=READER_SYSTEM, user=user)
 

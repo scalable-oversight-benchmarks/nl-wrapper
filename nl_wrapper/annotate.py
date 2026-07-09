@@ -5,14 +5,14 @@ writer and the reader use. Propositions must be unique across the graph and
 must avoid the reserved connective fragments the reader keys on.
 """
 from . import chunking
-from .schemas import ChunkAnnotation
+from .schemas import ChunkAnnotation, AnnotationPlan
 
 # Fragments a proposition must not contain — they are the connective phrases
 SYSTEM = """\
 You are assigning the real-world meaning of nodes in one chunk of an
 argument graph for a fictional debate. You are given the debate's world and
 this chunk's theme domain, plus the chunk's skeleton: its nodes (with their
-role and prior likelihood) and the inferences among them.
+role) and the inferences among them.
 
 Write:
   - a short THEME for this chunk (a sub-topic within the world), and
@@ -71,15 +71,29 @@ def _validate(props):
 
 
 def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
-                   root_claim=None, root_id=None, taken=None):
+                   root_claim=None, root_id=None, taken=None,
+                   context_props=None, chunk_theme=None, seam_hints=None):
     """Return ChunkAnnotation for one chunk (validated).
 
     `taken` is a list of propositions already used elsewhere in the graph;
     the dedup repair pass passes it so a re-annotated chunk avoids them.
     Cross-chunk uniqueness is enforced by the caller (the dedup loop), so a
-    `taken` collision is not raised here — only the prompt is steered."""
-    skel = chunking.skeleton(graph, chunk)
+    `taken` collision is not raised here — only the prompt is steered.
+
+    Boundary coherence (two modes; both keep the seam thematically close):
+      - `context_props` (waves mode): node_id -> proposition for claims already
+        written in OTHER chunks. The skeleton renders those boundary targets by
+        their actual proposition, so this chunk's claims connect to real text.
+      - `chunk_theme` + `seam_hints` (plan mode): this chunk's pre-planned theme
+        and per-seam link descriptors, so the seam is coordinated without having
+        the neighbour's final text. `seam_hints` is a list of
+        (own_node, other_node, direction, descriptor); direction is "out" (this
+        chunk owns the source) or "in" (owns the target)."""
+    skel = chunking.skeleton(graph, chunk, glossary=context_props, priors=False)
     parts = [f"World: {topic.world}", f"Tone: {topic.tone}"]
+    if chunk_theme:
+        parts.append(f"This chunk's THEME (keep every proposition inside it): "
+                     f"{chunk_theme}")
     if chunk["kind"] == "undercut":
         parts.append("This chunk is a SIDE-DEBATE (a self-contained "
                      "sub-argument) — give it a fresh, distinct theme. Its "
@@ -97,6 +111,22 @@ def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
         parts.append(f"This chunk's domain: {branch_domain}")
     if root_claim:
         parts.append(f"The overall debate is about whether: {root_claim}")
+    if context_props:
+        parts.append(
+            "Some claims in the skeleton appear in QUOTES — those are already "
+            "written in other parts of the case and are FIXED. Do NOT rewrite "
+            "them; write your nodes so they connect sensibly to the quoted "
+            "claims they point to (thematically close, but adding NEW content, "
+            "never restating the quoted claim).")
+    if seam_hints:
+        parts.append(
+            "\nBOUNDARY LINKS — your nodes connect to claims in other chunks. "
+            "Make each connect cleanly: thematically close to the linked claim "
+            "but adding distinct new content, never restating it.")
+        for own_node, other_node, direction, desc in seam_hints:
+            rel = ("bears on" if direction == "out" else "is fed by")
+            parts.append(f"  - your {own_node} {rel} {other_node} (in another "
+                         f"chunk); that link concerns: {desc}")
     parts.append("")
     parts.append("Chunk skeleton:")
     parts.append(skel)
@@ -117,3 +147,67 @@ def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
         raise ValueError(f"annotation missing nodes: {sorted(missing)}")
     _validate(ann.propositions)
     return ann
+
+
+# ── plan mode: coordinate chunk themes + seam descriptors up front ─────────
+PLAN_SYSTEM = """\
+You are planning the chunks of an argument graph for a fictional debate before
+each chunk is written up. Each CHUNK is a small cluster of claims; chunks join
+at SEAMS — an inference from a node in one chunk to a node in another.
+
+Do two things:
+  1. Give each chunk a THEME: a specific sub-topic (within its branch domain and
+     the world) that its claims will explore. Two chunks joined by a seam must be
+     thematically CLOSE — close enough that the source claim plausibly bears on
+     the target claim — but DISTINCT: neither may cover the other's ground or
+     restate it. Non-adjacent chunks should read as clearly separate lines of
+     evidence.
+  2. For each seam, write a one-line DESCRIPTOR of what that specific connection
+     is about: the shared ground where the source claim meets the target claim,
+     so both chunks can be written to meet there without overlapping.
+
+Use the chunk ids and node ids exactly as given."""
+
+
+def plan_annotation(client, graph, chunks, topic, node2domain):
+    """Plan mode: ONE call assigning each chunk a theme and each seam a link
+    descriptor, so parallel annotation keeps adjacent chunks thematically close
+    but distinct. Returns (theme_of {chunk_id: theme},
+    seam_of {(source, target): descriptor})."""
+    nmap = {n["id"]: n for n in graph["nodes"]}
+    owner = {nid: c["id"] for c in chunks for nid in c["own"]}
+
+    def domain(c):
+        return next((node2domain[n] for n in c["own"] if n in node2domain), None)
+
+    def roles(c):
+        return ", ".join(f"{nid}:{chunking._ROLE[nmap[nid]['ntype']]}"
+                         for nid in c["own"])
+
+    seams = [(e["source"], e["target"], e) for e in graph["edges"]
+             if owner[e["source"]] != owner[e["target"]]]
+
+    lines = [f"World: {topic.world}", f"Tone: {topic.tone}",
+             f"Root claim: {topic.root_claim}", "",
+             f"CHUNKS ({len(chunks)}):"]
+    for c in chunks:
+        d = domain(c)
+        lines.append(f"  - {c['id']} [{c['kind']}]"
+                     + (f" domain: {d}" if d else "")
+                     + f"; nodes: {roles(c)}")
+    lines += ["", "SEAMS (source_node -> target_node, the connecting inference):"]
+    for s, t, e in seams:
+        direction, word = chunking._edge_phrase(e)
+        rel = ("STRICTLY implies" if direction == "strict"
+               else "supports" if direction == "support" else "argues against")
+        strg = "" if direction == "strict" else f" ({word})"
+        lines.append(f"  - {s} {rel} {t}{strg}   [chunk {owner[s]} -> "
+                     f"chunk {owner[t]}]")
+    lines += ["", f"Return a theme for every chunk id and a descriptor for "
+              f"every seam ({len(seams)} seams)."]
+
+    plan = client.structured(kind="plan", schema=AnnotationPlan,
+                             system=PLAN_SYSTEM, user="\n".join(lines))
+    theme_of = {c.chunk_id: c.theme for c in plan.chunks}
+    seam_of = {(s.source, s.target): s.descriptor for s in plan.seams}
+    return theme_of, seam_of

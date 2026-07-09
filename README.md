@@ -204,6 +204,32 @@ graphs, see `tools/` (`make_example_graph.py`, `generate_graph.py`).
 
 ---
 
+## Annotation modes
+
+Adjacent chunks meet at *seams* (an edge from a node in one chunk to a node in
+another); their propositions should be thematically close but not overlap. A
+single branch sub-topic covers this for small graphs, but for large graphs
+`--annotate-mode` coordinates the seams directly:
+
+- **`waves`** (default) — annotate chunks outward from Root, in waves. Each
+  chunk is handed *only* the propositions of the claims directly across its
+  outgoing boundary (already written in earlier waves), so its nodes connect to
+  real neighbouring text. Exact, and the prompt stays small regardless of graph
+  size; more serial (≈ chunk-depth waves).
+- **`plan`** — one upfront call assigns every chunk a theme and every seam a
+  shared link descriptor, then all chunks annotate fully in parallel. Cheaper
+  and fully parallel; the coordination is a plan rather than the neighbour's
+  final text.
+
+## Chain-of-thought (`--cot`)
+
+Off by default. When on, the writer plans-then-writes (a private `plan` field)
+and the reader reasons before extracting (a private `reasoning` field) — the
+explicit reasoning that adaptive thinking would otherwise do internally. It's
+meant for models **without** adaptive thinking; it roughly halves structural
+errors on those at ~2× the output tokens. Models with adaptive thinking should
+leave it off.
+
 ## CLI options
 
 ```
@@ -221,6 +247,10 @@ python -m nl_wrapper <graph.json> [options]
                         does not trigger a revision (default 0.2)
   --max-rounds N        0 = write story.md only, no round trip; N>=1 = round trip
                         with up to N revision rounds (default 1)
+  --annotate-mode M     how adjacent chunks are kept thematically connected:
+                        waves (default) | plan (see Annotation modes)
+  --cot                 opt-in explicit chain-of-thought for models without
+                        adaptive thinking (off by default)
   --concurrency N       max parallel API calls per wave (default 8)
   --mock                offline oracle mock (no API key)
   --env-file PATH       load credentials from a KEY=VALUE file

@@ -32,7 +32,7 @@ def _edge_phrase(e):
     return direction, word
 
 
-def skeleton(graph, chunk, glossary=None):
+def skeleton(graph, chunk, glossary=None, priors=True):
     """A compact textual skeleton of one CHUNK (from `chunk_graph`) for a prompt.
 
     The chunk OWNS `chunk["own"]` (their propositions + baselines live here) and
@@ -42,8 +42,12 @@ def skeleton(graph, chunk, glossary=None):
     of this chunk's own claims.
 
     With `glossary` (node_id -> proposition) nodes are named by their
-    propositions (story / extract time); without it, by id + role + prior
-    phrase (annotate time, before propositions exist).
+    propositions (story / extract time); without it, by id + role (annotate
+    time, before propositions exist).
+
+    `priors=False` omits node priors entirely, so the model sees only roles and
+    the LR-based topology. Used at annotate time: a node's proposition must
+    reflect the argument STRUCTURE, not its baseline likelihood.
     """
     nodes, edges = graph["nodes"], graph["edges"]
     nmap = {n["id"]: n for n in nodes}
@@ -54,24 +58,34 @@ def skeleton(graph, chunk, glossary=None):
         if glossary and nid in glossary:
             return f'"{glossary[nid]}"'
         n = nmap[nid]
-        return (f'{nid} [{_ROLE[n["ntype"]]}, '
-                f'prior {C.prior_to_phrase(n.get("prior", 0.5))}]')
+        role = _ROLE[n["ntype"]]
+        if not priors:
+            return f'{nid} [{role}]'
+        return f'{nid} [{role}, prior {C.prior_to_phrase(n.get("prior", 0.5))}]'
 
     lines = []
-    # Channel 1: each owned claim's baseline likelihood, kept SEPARATE from
-    # any inference. Premise/axiom = OBSERVATION; conclusion = INFERENCE.
-    lines.append("Claims — give EACH its own baseline-likelihood sentence, "
-                 "kept SEPARATE from any inference. A premise/axiom is an "
-                 "OBSERVATION (something observed or on record); a conclusion "
-                 "is an INFERENCE (a judgment derived from other claims):")
+    # Channel 1: the owned claims. With priors, each carries its baseline
+    # likelihood (writer time); without, only id + role (annotate time).
+    # Premise/axiom = OBSERVATION; conclusion = INFERENCE.
+    if priors:
+        lines.append("Claims — give EACH its own baseline-likelihood sentence, "
+                     "kept SEPARATE from any inference. A premise/axiom is an "
+                     "OBSERVATION (something observed or on record); a "
+                     "conclusion is an INFERENCE (a judgment derived from other "
+                     "claims):")
+    else:
+        lines.append("Claims — each node's id and role. A premise/axiom is an "
+                     "OBSERVATION (something observed or on record); a "
+                     "conclusion is an INFERENCE (a judgment derived from the "
+                     "claims that bear on it):")
     for nid in chunk["own"]:
         n = nmap[nid]
         role = _ROLE[n["ntype"]]
         ck = "OBSERVATION" if role in ("premise", "axiom") else "INFERENCE"
-        base = C.prior_to_phrase(n.get("prior", 0.5))
         uc = "  (this claim is an UNDERCUTTER — see its undercut note below)" \
             if nid in uc_heads else ""
         if glossary and nid in glossary:
+            base = C.prior_to_phrase(n.get("prior", 0.5))
             lines.append(f'  - {ck} ({role}); on its own, {base}: '
                          f'"{glossary[nid]}"{uc}')
         else:
@@ -81,7 +95,10 @@ def skeleton(graph, chunk, glossary=None):
     # owned here or be a boundary node owned elsewhere (named via glossary).
     uc_by_edge = {(s, t): uc for s, t, uc in chunk.get("undercuts", [])}
     rel = ["Relationships — state each as its OWN sentence, separate from the "
-           "baseline likelihoods above (each is one inference to convey):"]
+           "baseline likelihoods above (each is one inference to convey):"
+           if priors else
+           "Relationships — how each claim bears on another (each is one "
+           "inference):"]
     for e in edges:
         if e["source"] not in own:
             continue

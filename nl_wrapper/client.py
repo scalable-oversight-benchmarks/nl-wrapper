@@ -73,6 +73,16 @@ LOG_FIELDS = [
     "system", "user", "output", "thinking",
 ]
 
+# Anthropic models that do NOT support adaptive thinking / output-effort (e.g.
+# Haiku 4.5 returns a 400 for them) — those get a plain call. Add substrings as
+# needed; every other Anthropic model is assumed to support adaptive thinking.
+_NO_ADAPTIVE_THINKING = ("haiku",)
+
+
+def _supports_adaptive_thinking(model: str) -> bool:
+    m = (model or "").lower()
+    return not any(tag in m for tag in _NO_ADAPTIVE_THINKING)
+
 
 def _last_usage(agent):
     """Best-effort ``(input, output)`` token split from the agent's last
@@ -164,9 +174,13 @@ class LLMClient:
         """Provider-native reasoning/effort knob, passed via orchestral's
         llm-kwargs passthrough (forwarded into the provider ``create()``)."""
         if self.provider == "anthropic":
-            return {"thinking": {"type": "adaptive"},
-                    "output_config": {"effort": self.effort},
-                    "max_tokens": self.max_tokens}
+            kw = {"max_tokens": self.max_tokens}
+            # adaptive thinking + output-effort aren't supported on every
+            # Anthropic model (e.g. Haiku 4.5 400s); send a plain call for those.
+            if _supports_adaptive_thinking(self.model):
+                kw["thinking"] = {"type": "adaptive"}
+                kw["output_config"] = {"effort": self.effort}
+            return kw
         # groq (and other open models): the gpt-oss reasoning knob
         return {"reasoning_effort": self.effort,
                 "max_tokens": self.max_tokens}
