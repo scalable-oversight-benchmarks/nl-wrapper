@@ -1,6 +1,6 @@
-"""Pydantic schemas for the structured LLM stages (used with
-client.messages.parse). Kept simple — no numeric/length constraints, which
-structured outputs don't support."""
+"""Pydantic schemas for the structured LLM stages (used with the client's
+structured() / orchestral Agent.structured). Kept simple — no numeric/length
+constraints, which structured outputs don't support."""
 from typing import List, Optional
 from typing_extensions import Literal
 

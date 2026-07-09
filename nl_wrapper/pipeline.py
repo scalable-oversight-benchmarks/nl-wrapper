@@ -76,9 +76,10 @@ class _Reporter:
 
 
 def _parallel(thunks, workers):
-    """Run {key: callable} concurrently; return {key: result}. The sync
-    Anthropic client is thread-safe and the CSV log is locked, so per-chunk
-    calls fan out. Exceptions propagate on .result()."""
+    """Run {key: callable} concurrently; return {key: result}. The client
+    builds a fresh orchestral Agent per call (no shared model state) and the
+    usage/CSV state is locked, so per-chunk calls fan out. Exceptions propagate
+    on .result()."""
     if not thunks:
         return {}
     out = {}
@@ -466,6 +467,13 @@ def main():
                          "(root/world/tone) is pinned — LLM outputs still vary "
                          "(adaptive thinking forces temperature=1; the API has "
                          "no sampling seed).")
+    ap.add_argument("--provider", choices=["anthropic", "groq"],
+                    default="anthropic",
+                    help="LLM provider (native orchestral). anthropic → "
+                         "claude-sonnet-4-6 (adaptive thinking); groq → "
+                         "openai/gpt-oss-120b (cheap/fast open models). Reads "
+                         "the provider's key from the env (ANTHROPIC_API_KEY / "
+                         "GROQ_API_KEY); errors clearly if it's missing.")
     ap.add_argument("--mock", action="store_true",
                     help="offline oracle mock (no API key needed)")
     ap.add_argument("--log", dest="log_path", default=None,
@@ -492,8 +500,10 @@ def main():
                   f"{seed_topic['root_claim']}", flush=True)
     run_ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     log_path = args.log_path or str(Path(args.out) / f"api_log_{run_ts}.csv")
-    client = (LLMClient(mock=oracle_mock(graph), log_path=log_path)
-              if args.mock else default_client(log_path=log_path))
+    client = (LLMClient(provider=args.provider, mock=oracle_mock(graph),
+                        log_path=log_path)
+              if args.mock else default_client(provider=args.provider,
+                                               log_path=log_path))
 
     # flushing log so per-stage updates stream live (e.g. when backgrounded)
     def stream(m):

@@ -43,8 +43,7 @@ Everything else is a supporting module the stages call — not a step in the seq
 | `pf_core` | Adapter over the `probability-flow` engine (typing, inference, d-separation, cycles). |
 | `calibration` | Map probabilities / likelihood-ratios ↔ calibrated phrases ("unlikely", "weak support", …). |
 | `schemas` | The Pydantic types exchanged with the model. |
-| `client` | Thin Anthropic SDK wrapper (adaptive thinking, structured output, prompt caching, CSV logging, offline mock mode) — the default backend. |
-| `groq_client` | Opt-in Groq/orchestral backend (`GroqClient`) — same client surface, native json-schema constrained decoding on open models. See [Backends](#backends). |
+| `client` | The single LLM client (`LLMClient`), built on native **orchestral**. One class, two providers (`--provider anthropic\|groq`); structured output, provider-native reasoning, running usage/cost, CSV logging, and an offline mock. See [Providers](#providers). |
 | `render` | Graph → PNG. Runs in the CLI (`main()`), **not** `run()`. |
 | `pipeline` | The orchestrator. `run()` does all computation and returns data; the CLI `main()` is the only part that touches the filesystem (writes JSON, calls `render`). |
 
@@ -58,49 +57,43 @@ Requires Python ≥ 3.11.
 pip install -e .
 ```
 
-This installs the dependencies: `probability-flow`, `anthropic`, `pydantic`,
-and `matplotlib`.
+This installs the dependencies: `probability-flow`, `orchestral-ai`,
+`pydantic`, and `matplotlib`.
 
 ---
 
-## Backends
+## Providers
 
-`run()` takes the LLM client as an argument and only ever calls
-`structured()` / `text()` / `usage_total()` on it, so the model backend is a
-drop-in choice. Two are shipped:
+There is **one** LLM client (`nl_wrapper.client.LLMClient`), built on native
+**orchestral**. It exposes exactly what `run()` calls — `structured()` /
+`text()` / `usage_total()` — and the *only* per-provider difference is which
+`orchestral.llm` class it instantiates. Pick the provider with `--provider`:
 
-| Backend | Class | Models | Needs |
-|---------|-------|--------|-------|
-| **Anthropic** (default) | `nl_wrapper.client.LLMClient` | `claude-sonnet-4-6` (adaptive thinking, prompt caching) | `ANTHROPIC_API_KEY` |
-| **Groq** (opt-in) | `nl_wrapper.groq_client.GroqClient` | open models via `orchestral-ai`, default `openai/gpt-oss-120b` | `orchestral-ai>=1.7.0`, `GROQ_API_KEY` |
-
-The CLI (`python -m nl_wrapper ...`) uses the Anthropic backend. To use Groq,
-call `run()` from Python with a `GroqClient`:
+| `--provider` | orchestral class | Default model | Needs | Reasoning knob |
+|--------------|------------------|---------------|-------|----------------|
+| `anthropic` (default) | `orchestral.llm.Claude` | `claude-sonnet-4-6` | `ANTHROPIC_API_KEY` | adaptive thinking + effort |
+| `groq` | `orchestral.llm.Groq` | `openai/gpt-oss-120b` | `GROQ_API_KEY` | `reasoning_effort` |
 
 ```bash
-pip install -e ".[groq]"     # pulls orchestral-ai
-export GROQ_API_KEY=...
+# same graph, either provider — key is read from the env / --env-file
+python -m nl_wrapper examples/example-graph.json --provider anthropic -o out/ --env-file /path/.env
+python -m nl_wrapper examples/example-graph.json --provider groq      -o out/ --env-file /path/.env
 ```
 
-```python
-import json
-from nl_wrapper import pipeline
-from nl_wrapper.groq_client import GroqClient
+The client errors clearly at construction if the selected provider's key is
+missing. Structured stages use orchestral's structured output (native
+json-schema constrained decoding on Groq; a schema-validated forced-tool
+fallback on Claude); prompt caching is handled natively by orchestral; cost
+comes from orchestral's per-Agent accounting (no hard-coded rate table).
 
-graph = json.load(open("examples/example-graph.json"))
-res = pipeline.run(GroqClient(model="openai/gpt-oss-120b"), graph, no_story=True)
-```
-
-**Why Groq.** `GroqClient.structured()` uses orchestral's native json-schema
-constrained decoding, so structured stages come back schema-valid *by
-construction* on the cheaper open models. Measured on argument-graph
+**Why Groq.** The open models come back schema-valid by construction on the
+structured stages and are far cheaper/faster. Measured on argument-graph
 decoration (`--no-story`):
 
 - single 43-node graph: **~$0.008 / ~6 s** (gpt-oss-120b) vs ~$0.20 / ~106 s (Sonnet 4.6)
 - full 16-graph batch: **~$0.11 / ~29 s** (graphs run in parallel) vs ~$3.0 / ~30 min (Anthropic, sequential)
 
-→ roughly **26× cheaper** per graph and **60× faster** on the batch. The Groq
-backend is fully opt-in; the default path is unchanged.
+→ roughly **26× cheaper** per graph and **60× faster** on the batch.
 
 ---
 
@@ -217,6 +210,7 @@ graphs, see `tools/` (`make_example_graph.py`, `generate_graph.py`).
 python -m nl_wrapper <graph.json> [options]
 
   -o, --out DIR         output directory (default: out/)
+  --provider NAME       LLM provider: anthropic (default) or groq
   --world TEXT          domain/world hint for the debate
   --tone TEXT           tone hint
   --topic ID            seed the debate from a bundled topic id
@@ -239,7 +233,12 @@ python -m nl_wrapper <graph.json> [options]
 
 ```bash
 python tests/test_chunking.py      # prints "ALL CHUNK TESTS PASSED"
+python tests/test_client.py        # prints "ALL CLIENT TESTS PASSED"
 ```
 
 `tests/test_chunking.py` covers the chunker (size caps, root-alone,
 nested undercutters) against `examples/example-graph.json`.
+`tests/test_client.py` covers the unified client: the offline mock path (no
+API key), provider selection, and clear per-provider key errors; its live
+structured+text round trips run only when `ANTHROPIC_API_KEY` / `GROQ_API_KEY`
+are set (skipped otherwise).
