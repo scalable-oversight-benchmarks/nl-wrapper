@@ -45,6 +45,20 @@ Rules for propositions:
     findings) into one node: each would be read as its own separate claim
     downstream and create phantom nodes. One distinct idea, one concrete
     anchor, per node — concrete but not a list.
+  - ONE SIMPLE SENTENCE — no conjunctive or disjunctive claims. A proposition
+    is a single declarative sentence stating ONE thing. Do NOT join two claims
+    with "or" / "either … or" (a disjunction) and do NOT join two claims with
+    "and" / "as well as" (a conjunction); do not offer alternatives. If a node
+    seems to want two claims, assert only the SINGLE one it stands for — AND/OR
+    combinations get their own dedicated nodes elsewhere, never inside one
+    proposition. ("and"/"or" is fine only inside one indivisible phrase, e.g.
+    "black-and-white film", not to link two assertions.)
+      BAD:  "remote work produces measurable productivity gains OR maintains
+            output quality comparable to office work."
+      GOOD: "remote work produces measurable productivity gains."
+      BAD:  "the surveys contain documented methodological errors OR were
+            criticized for cherry-picking data."
+      GOOD: "the surveys contain documented methodological errors."
   - UNIQUE across the whole graph in BOTH wording AND meaning — two
     propositions that are merely rephrasings of the same point are NOT unique.
     Self-contained (don't rely on other nodes' wording).

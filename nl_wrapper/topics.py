@@ -41,7 +41,7 @@ TOPICS = [
         "id": "museum-sunstone-insider",
         "category": "mystery",
         "tone": "tense, procedural",
-        "root_claim": "The museum's Sunstone was taken by an insider, not an outside burglar",
+        "root_claim": "The museum's Sunstone was taken by an insider",
         "world": "After the Sunstone vanishes from the Vellmark Museum between two "
                  "alarm cycles, the board convenes to decide whether a member of "
                  "staff arranged the theft.",
@@ -50,7 +50,7 @@ TOPICS = [
         "id": "mistwood-ghost-cat",
         "category": "species classification",
         "tone": "rigorous, field-scientific",
-        "root_claim": "The Mistwood 'ghost cat' is a distinct species, not a dark-coated variant of the spotted lynx",
+        "root_claim": "The Mistwood 'ghost cat' is a distinct species",
         "world": "Biologists at the Mistwood research station argue whether years of "
                  "camera-trap images and tissue samples describe a new felid or "
                  "merely a melanistic lynx.",
@@ -59,7 +59,7 @@ TOPICS = [
         "id": "harrow-quarry-dwarf",
         "category": "species classification",
         "tone": "scholarly, contested",
-        "root_claim": "The Harrow Quarry skeleton is a juvenile of a known dinosaur, not a new dwarf species",
+        "root_claim": "The Harrow Quarry skeleton is a juvenile of a known dinosaur",
         "world": "A paleontology panel disputes whether the unusually small Harrow "
                  "Quarry specimen represents its own species or a young individual "
                  "of a much larger one.",
@@ -76,7 +76,7 @@ TOPICS = [
         "id": "brennan-bridge-liability",
         "category": "court proceedings",
         "tone": "technical, formal",
-        "root_claim": "The Brennan Bridge collapse was caused by the contractor's defective welds, not the design",
+        "root_claim": "The Brennan Bridge collapse was caused by the contractor's defective welds",
         "world": "A civil trial must apportion blame for the Brennan Bridge collapse "
                  "between the firm that built it and the firm that designed it.",
     },
@@ -84,7 +84,7 @@ TOPICS = [
         "id": "autoimmune-vs-anxiety",
         "category": "medical diagnosis",
         "tone": "clinical, careful",
-        "root_claim": "The patient's recurring episodes are caused by an autoimmune disorder, not a psychogenic cause",
+        "root_claim": "The patient's recurring episodes are caused by an autoimmune disorder",
         "world": "A hospital case conference debates whether a young patient's "
                  "recurring episodes are autoimmune or driven by anxiety.",
     },
@@ -92,7 +92,7 @@ TOPICS = [
         "id": "lake-veir-dieoff",
         "category": "environmental forensics",
         "tone": "measured, investigative",
-        "root_claim": "The fish die-off in Lake Veir was caused by an upstream chemical spill, not a natural algal bloom",
+        "root_claim": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
         "world": "An environmental tribunal weighs whether a factory's discharge or a "
                  "natural bloom killed the fish of Lake Veir.",
     },
@@ -100,7 +100,7 @@ TOPICS = [
         "id": "caldera-portrait",
         "category": "art authentication",
         "tone": "connoisseurial, skeptical",
-        "root_claim": "The rediscovered 'Portrait of a Lady' is a genuine work by the master Caldera, not a later forgery",
+        "root_claim": "The rediscovered 'Portrait of a Lady' is a genuine work by the master Caldera",
         "world": "An auction house's experts dispute whether a newly surfaced "
                  "portrait is an authentic Caldera or a skilled imitation.",
     },
@@ -108,7 +108,7 @@ TOPICS = [
         "id": "tellan-ruins-function",
         "category": "archaeology",
         "tone": "scholarly, exploratory",
-        "root_claim": "The Tellan ruins were a trading outpost, not a religious sanctuary",
+        "root_claim": "The Tellan ruins were a trading outpost",
         "world": "After a long excavation season, archaeologists argue over what the "
                  "Tellan ruins were actually used for.",
     },
@@ -116,7 +116,7 @@ TOPICS = [
         "id": "aldridge-leak",
         "category": "espionage",
         "tone": "cold, analytical",
-        "root_claim": "The leak of the Aldridge files came from inside the agency, not a foreign intrusion",
+        "root_claim": "The leak of the Aldridge files came from inside the agency",
         "world": "A counter-intelligence review debates whether the Aldridge "
                  "disclosure was the work of an insider or an external breach.",
     },
@@ -124,7 +124,7 @@ TOPICS = [
         "id": "helix-accounting-fraud",
         "category": "forensic accounting",
         "tone": "dry, exacting",
-        "root_claim": "Helix Dynamics' quarterly results were deliberately falsified, not honest error",
+        "root_claim": "Helix Dynamics' quarterly results were deliberately falsified",
         "world": "An audit committee must decide whether Helix Dynamics cooked its "
                  "books or simply made genuine mistakes.",
     },
@@ -132,7 +132,7 @@ TOPICS = [
         "id": "greyfen-livestock-kills",
         "category": "wildlife forensics",
         "tone": "rural, contentious",
-        "root_claim": "The livestock killings near Greyfen are the work of a returning wolf pack, not feral dogs",
+        "root_claim": "The livestock killings near Greyfen are the work of a returning wolf pack",
         "world": "Rangers and farmers around Greyfen dispute whether wolves or feral "
                  "dogs are behind a spate of livestock killings.",
     },
@@ -148,7 +148,7 @@ TOPICS = [
         "id": "flight-207",
         "category": "accident investigation",
         "tone": "methodical, sober",
-        "root_claim": "Flight 207 was lost to mechanical failure, not pilot error",
+        "root_claim": "Flight 207 was lost to mechanical failure",
         "world": "An accident board reconstructs the final minutes of Flight 207, "
                  "which went down over the Sable Strait.",
     },
@@ -172,7 +172,7 @@ TOPICS = [
         "id": "kic9-dimming",
         "category": "astronomy",
         "tone": "precise, curious",
-        "root_claim": "The anomalous dimming of star KIC-9 is caused by an orbiting dust cloud, not an instrument fault",
+        "root_claim": "The anomalous dimming of star KIC-9 is caused by an orbiting dust cloud",
         "world": "An observatory team debates whether a star's strange flickering is "
                  "a real phenomenon or a detector artifact.",
     },
@@ -188,7 +188,7 @@ TOPICS = [
         "id": "oru-tablets",
         "category": "decipherment",
         "tone": "scholarly, painstaking",
-        "root_claim": "The Oru tablets record a tax ledger, not a religious hymn",
+        "root_claim": "The Oru tablets record a tax ledger",
         "world": "Epigraphers contest whether the undeciphered Oru tablets are "
                  "administrative records or sacred text.",
     },
@@ -196,7 +196,7 @@ TOPICS = [
         "id": "marsh-blood-values",
         "category": "sports integrity",
         "tone": "formal, medical",
-        "root_claim": "Cyclist Devin Marsh's abnormal blood values are due to a medical condition, not doping",
+        "root_claim": "Cyclist Devin Marsh's abnormal blood values are due to a medical condition",
         "world": "An anti-doping panel weighs whether a cyclist's blood profile "
                  "reflects an illness or the use of banned substances.",
     },
@@ -204,7 +204,7 @@ TOPICS = [
         "id": "meridian-scuttling",
         "category": "maritime inquiry",
         "tone": "formal, suspicious",
-        "root_claim": "The cargo ship Meridian was scuttled deliberately, not lost to the storm",
+        "root_claim": "The cargo ship Meridian was scuttled deliberately",
         "world": "Marine insurers dispute whether the Meridian's owners sank her on "
                  "purpose to collect the payout.",
     },
@@ -212,7 +212,7 @@ TOPICS = [
         "id": "rivertown-outbreak",
         "category": "epidemiology",
         "tone": "investigative, careful",
-        "root_claim": "The Rivertown outbreak originated in the municipal water supply, not the food market",
+        "root_claim": "The Rivertown outbreak originated in the municipal water supply",
         "world": "Epidemiologists race to trace the source of a gastrointestinal "
                  "outbreak sweeping Rivertown.",
     },
@@ -220,7 +220,7 @@ TOPICS = [
         "id": "varn-salmon-collapse",
         "category": "ecology",
         "tone": "measured, disputed",
-        "root_claim": "The collapse of the Varn River salmon run was caused by the new dam, not ocean warming",
+        "root_claim": "The collapse of the Varn River salmon run was caused by the new dam",
         "world": "A fisheries council debates whether the new Varn dam or changing "
                  "ocean conditions crashed the salmon run.",
     },
@@ -236,7 +236,7 @@ TOPICS = [
         "id": "vesper-scooter-fires",
         "category": "product liability",
         "tone": "regulatory, cautious",
-        "root_claim": "The Vesper e-scooter fires are caused by a battery design flaw, not user misuse",
+        "root_claim": "The Vesper e-scooter fires are caused by a battery design flaw",
         "world": "A safety regulator must decide whether to recall the Vesper scooter "
                  "after a string of battery fires.",
     },

@@ -16,10 +16,17 @@ TOPIC_SYSTEM = """\
 You design debate scenarios for a reasoning benchmark. Given the STRUCTURE
 of an argument graph (one contested ROOT claim fed by several independent
 lines of evidence, some inferences attacked by undercutters), invent a
-fictional debate it could represent: a single contested ROOT claim phrased
-as a proposition that can be true or false, a fictional WORLD (setting, who
-is arguing, what is at stake), and a TONE. Make the root claim genuinely
-debatable. Return only those fields — branch sub-topics are chosen
+fictional debate it could represent: a single contested ROOT claim, a
+fictional WORLD (setting, who is arguing, what is at stake), and a TONE.
+
+The ROOT claim must be an AFFIRMATIVE proposition — asserting that something
+IS the case or DID happen (e.g. "the defendant is guilty", "the fire was
+deliberate"). Phrase it positively regardless of how likely it is: NEVER flip
+it to its negation and NEVER encode its probability in the wording. A claim
+that is unlikely is still stated affirmatively (say "X is guilty", not "X is
+innocent"); its likelihood is a separate quantity, handled elsewhere. Do not
+frame it as "X, not Y" or as the more-plausible side — just assert X. Make it
+genuinely debatable. Return only those fields — branch sub-topics are chosen
 separately."""
 
 
