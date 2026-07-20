@@ -128,6 +128,49 @@ _COT_PLAN = (
     "ONLY `prose`; make every item above recoverable from it.")
 
 
+def _conjunction_block(chunk, glossary, root_id=None):
+    """Prompt block for a chunk that narrates conjunctive (noisy-AND) groups.
+    The AND itself lives in the conclusion's PROPOSITION (annotate writes it
+    as a conditional over the member propositions), so the writer only has to
+    keep that conditional intact and not undermine it with per-member support
+    sentences. None when the chunk has no conjunctions, so conjunction-free
+    prompts are byte-identical to before."""
+    groups = chunk.get("conjunctions") or []
+    if not groups:
+        return None
+
+    def q(nid):
+        return f'"{glossary.get(nid, nid)}"'
+
+    lines = [
+        "CONJUNCTIVE CONCLUSIONS. The conclusion(s) below are AND-gated: "
+        "each one's own proposition already states its joint condition "
+        "(\"... if ... are all true\"), enumerating its member claims. Rules:",
+        "  - Assert each such conclusion EXACTLY ONCE, keeping its "
+        "conditional wording intact — the condition IS the structure a later "
+        "reader must recover; do not paraphrase the members out of it.",
+        "  - Do NOT add separate per-member support sentences (no \"A "
+        "supports X\") — the members bear on the conclusion ONLY through the "
+        "stated joint condition.",
+        "  - The members and the conclusion still each get their own "
+        "standalone baseline sentence, as usual.",
+        "",
+    ]
+    for g in groups:
+        if root_id is not None and g["target"] == root_id:
+            # the root claim is fixed prose and carries no condition — state
+            # the joint rule once, in the prose, instead
+            srcs = ", ".join(q(s) for s in g["sources"])
+            lines.append(f"  - The central claim {q(g['target'])} is AND-"
+                         f"gated but its wording is fixed: state ONCE, in "
+                         f"one sentence, that it holds if {srcs} are all "
+                         f"true.")
+        else:
+            lines.append(f"  - {q(g['target'])}   [members: "
+                         f"{', '.join(q(s) for s in g['sources'])}]")
+    return "\n".join(lines)
+
+
 def write_chunk(client, graph, chunk, glossary, topic, *, root_id=None,
                 feedback=None, cot=False):
     skel = chunking.skeleton(graph, chunk, glossary=glossary)
@@ -148,6 +191,10 @@ def write_chunk(client, graph, chunk, glossary, topic, *, root_id=None,
                      "brief digression.")
     parts.append("Claims and inferences for this section:")
     parts.append(skel)
+    conj = _conjunction_block(chunk, glossary, root_id)
+    if conj:
+        parts.append("")
+        parts.append(conj)
     if feedback:
         parts.append("\nREVISION NEEDED — the previous draft did not survive "
                      "round-trip extraction. Fix exactly these problems while "

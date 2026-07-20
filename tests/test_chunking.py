@@ -143,8 +143,76 @@ def test_nested():
     print("[nested] OK — nesting; undercutter heads OWNED by attacked-edge chunk")
 
 
+
+
+# 4. conjunctions: a noisy-AND source set is an ATOMIC narration unit
+def test_conjunctions():
+    # deep enough that plain d-sep chunking would tear a/b apart: without the
+    # cluster union each conjunct + its 3-node chain is its own branch.
+    nodes = [_root("root")] + [_node(x) for x in
+             ["t", "a", "a1", "a2", "b", "b1", "b2"]]
+    edges = [_e("t", "root"),
+             _e("a1", "a"), _e("a2", "a1"),
+             _e("b1", "b"), _e("b2", "b1")]
+    graph = {"nodes": nodes, "edges": edges,
+             "conjunctions": [{"sources": ["a", "b"], "target": "t",
+                               "lr": 6.0, "leak": 0.05, "rule": None}]}
+    root, chunks = B.chunk_graph(graph, max_size=5)
+    print("\n[conj]")
+    show(chunks)
+    check(graph, chunks, root, label="conj")
+    owner = {n: c for c in chunks for n in c["own"]}
+    assert owner["a"] is owner["b"], "conjunct heads split across chunks"
+    assert owner["t"] is owner["a"], \
+        "conjunction target must be co-owned with its members (non-root)"
+    host = owner["a"]
+    assert host["conjunctions"] and \
+        set(host["conjunctions"][0]["sources"]) == {"a", "b"}, host
+    # every chunk knows its conjunctions field (empty list elsewhere)
+    assert all("conjunctions" in c for c in chunks)
+    print("[conj] OK — atomic source set; group narrated by its owner chunk")
+
+    # boundary metadata: group straight into root (owned elsewhere) — the
+    # source chunk heads into the target; root's chunk sees sources as inputs
+    nodes2 = [_root("root")] + [_node(x) for x in ["a", "b", "a1", "b1"]]
+    edges2 = [_e("a1", "a"), _e("b1", "b")]
+    graph2 = {"nodes": nodes2, "edges": edges2,
+              "conjunctions": [{"sources": ["a", "b"], "target": "root",
+                                "lr": 4.0, "leak": 0.0, "rule": "joint rule"}]}
+    root2, chunks2 = B.chunk_graph(graph2, max_size=5)
+    show(chunks2)
+    check(graph2, chunks2, root2, label="conj-root")
+    owner2 = {n: c for c in chunks2 for n in c["own"]}
+    src = owner2["a"]
+    assert owner2["a"] is owner2["b"]
+    assert "root" in src["targets"] and {"a", "b"} <= set(src["head"]), src
+    rc = owner2["root"]
+    assert {"a", "b"} <= set(rc["inputs"]), rc
+    print("[conj-root] OK — conj links drive heads/targets/inputs metadata")
+
+    # overlapping groups chain into ONE atomic cluster: {a,b}=>t1, {b,c}=>t2
+    nodes3 = [_root("root")] + [_node(x) for x in ["t1", "t2", "a", "b", "c"]]
+    edges3 = [_e("t1", "root"), _e("t2", "root")]
+    graph3 = {"nodes": nodes3, "edges": edges3,
+              "conjunctions": [
+                  {"sources": ["a", "b"], "target": "t1", "lr": 3.0,
+                   "leak": 0.0, "rule": None},
+                  {"sources": ["b", "c"], "target": "t2", "lr": 3.0,
+                   "leak": 0.0, "rule": None}]}
+    root3, chunks3 = B.chunk_graph(graph3, max_size=5)
+    show(chunks3)
+    check(graph3, chunks3, root3, label="conj-overlap")
+    owner3 = {n: c for c in chunks3 for n in c["own"]}
+    assert owner3["a"] is owner3["b"] is owner3["c"], \
+        "overlapping conjunctions must co-own transitively"
+    assert owner3["t1"] is owner3["t2"] is owner3["a"], \
+        "non-root targets join the atomic cluster"
+    print("[conj-overlap] OK — overlapping groups form one atomic cluster")
+
+
 if __name__ == "__main__":
     test_split()
     test_example()
     test_nested()
+    test_conjunctions()
     print("\nALL CHUNK TESTS PASSED")

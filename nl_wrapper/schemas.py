@@ -83,6 +83,15 @@ class DiscoveredClaim(BaseModel):
     likelihood: str         # a phrase from the calibration vocabulary
 
 
+class JointRelation(BaseModel):
+    """A conjunctive (noisy-AND) inference the passage states: the sources
+    establish the target ONLY TOGETHER — one joint inference, not N
+    independent supports."""
+    source_ids: List[str]   # LOCAL labels of ALL member claims (>= 2)
+    target_id: str          # LOCAL label of the jointly-established conclusion
+    strength: Optional[str] = None       # calibration strength word, if stated
+
+
 class DiscoveredGraph(BaseModel):
     # CoT scratchpad, filled FIRST — used to elicit reasoning on models without
     # adaptive thinking (Haiku/Groq). Ignored downstream; optional so models
@@ -90,6 +99,8 @@ class DiscoveredGraph(BaseModel):
     reasoning: str = ""
     claims: List[DiscoveredClaim]
     relations: List[Relation]
+    # joint/conjunctive inferences (empty when the passage states none)
+    conjunctions: List[JointRelation] = []
 
 
 # ── Stage 3 (CoT writer): plan-then-prose for models without adaptive thinking

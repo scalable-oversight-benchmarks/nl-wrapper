@@ -9,7 +9,8 @@ comparison here is by id, not by proposition matching.
 Checks, in order:
   1. structure  — same node set; every edge present, none flipped/added/
      removed; node types preserved; edge direction (support/attack/strict)
-     preserved; undercut attachments preserved.
+     preserved; undercut attachments preserved; conjunctive (noisy-AND)
+     groups preserved as sets of (member set, target).
   2. prior bins — every prior lands in the original's calibration bin (LR
      magnitude is not checked — only direction, above).
   3. root posterior — |P_orig[root] - P_recovered[root]| <= tol (via pf_core).
@@ -43,6 +44,9 @@ def compare(original, recovered, *, tol=0.2):
     rec_gold_nodes = [n for n in recovered["nodes"] if n["id"] not in inv_ids]
     rec_gold_edges = [e for e in recovered["edges"]
                       if e["source"] not in inv_ids and e["target"] not in inv_ids]
+    rec_gold_conjs = [c for c in recovered.get("conjunctions", [])
+                      if c["target"] not in inv_ids
+                      and not (set(c["sources"]) & inv_ids)]
     spurious_edges = [e for e in recovered["edges"]
                       if e["source"] in inv_ids or e["target"] in inv_ids]
 
@@ -125,6 +129,25 @@ def compare(original, recovered, *, tol=0.2):
     else:
         good(f"all {len(o_uc)} undercut attachments preserved")
 
+    # conjunctive (noisy-AND) groups: gate on the SET of (member set, target)
+    # — a group read back as independent supports, a missing group, or an
+    # invented one all fail here. Group lr magnitude is not gated (same
+    # policy as edges).
+    def _cset(conjs):
+        return {(frozenset(c["sources"]), c["target"]) for c in conjs}
+
+    o_cj = _cset(original.get("conjunctions") or [])
+    r_cj = _cset(rec_gold_conjs)
+
+    def _fmt(cs):
+        return sorted("&".join(sorted(m)) + "=>" + t for m, t in cs)
+
+    if o_cj != r_cj:
+        fail(f"conjunction groups differ: only-original={_fmt(o_cj - r_cj)} "
+             f"only-recovered={_fmt(r_cj - o_cj)}")
+    else:
+        good(f"all {len(o_cj)} conjunction group(s) preserved")
+
     # ── reconstruction quality (INFORMATIONAL — measured, not gated) ─────
     # The blind reader can discover claims/links the gold graph doesn't have
     # (writer flavor that reads as claims) or leave nodes stranded. We surface
@@ -145,7 +168,10 @@ def compare(original, recovered, *, tol=0.2):
     # belief propagation can't converge on it, so we detect it up front and
     # never run inference on a cyclic graph.
     report.append("Acyclicity")
-    cyc = pf_core.find_cycle(rec_gold_nodes, rec_gold_edges)
+    cyc = pf_core.find_cycle(
+        rec_gold_nodes,
+        rec_gold_edges + [{"source": s, "target": c["target"]}
+                          for c in rec_gold_conjs for s in c["sources"]])
     if cyc:
         fail("recovered graph has a directed cycle: " + " -> ".join(cyc)
              + " — skipping inference")
@@ -158,15 +184,20 @@ def compare(original, recovered, *, tol=0.2):
     # (the cycle already failed structurally above).
     report.append("Root posterior")
     root = next(n["id"] for n in original["nodes"] if n["ntype"] == "root")
+    # the gold ground truth includes any conjunctive (noisy-AND) groups; the
+    # recovered side carries none yet (conjunction recovery is reading-side
+    # work and is not gated here).
     P_o = pf_core.run_inference(copy.deepcopy(original["nodes"]),
-                                copy.deepcopy(original["edges"]))
+                                copy.deepcopy(original["edges"]),
+                                copy.deepcopy(original.get("conjunctions")))
     if cyc:
         report.append(f"  root: original {P_o[root]:.4f}  recovered n/a "
                       f"(cyclic — inference skipped)")
     else:
         try:
             P_r = pf_core.run_inference(copy.deepcopy(rec_gold_nodes),
-                                        copy.deepcopy(rec_gold_edges))
+                                        copy.deepcopy(rec_gold_edges),
+                                        copy.deepcopy(rec_gold_conjs))
             pr = P_r.get(root, float("nan"))
             d = abs(P_o[root] - pr)
             if d > tol:

@@ -126,10 +126,13 @@ def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2):
 
 
 def _seams(graph, owner):
-    """Boundary edges (source and target owned by different chunks), as
-    (source_node, target_node) — the seams between adjacent chunks."""
-    return [(e["source"], e["target"]) for e in graph["edges"]
-            if owner[e["source"]] != owner[e["target"]]]
+    """Boundary links (source and target owned by different chunks), as
+    (source_node, target_node) — the seams between adjacent chunks. Includes
+    conjunction (noisy-AND) links: each source of a group feeds its target."""
+    links = [(e["source"], e["target"]) for e in graph["edges"]]
+    links += [(s, c["target"]) for c in graph.get("conjunctions") or []
+              for s in c["sources"]]
+    return [(s, t) for s, t in links if owner[s] != owner[t]]
 
 
 def _chunk_levels(chunks, downstream):
@@ -478,7 +481,7 @@ def oracle_mock(graph):
     from .schemas import (TopicCore, BranchPlan, BranchHint, ChunkAnnotation,
                          NodeProp, DiscoveredGraph, DiscoveredClaim, Relation,
                          Alignment, ClaimMatch, AnnotationPlan, ChunkTheme,
-                         SeamHint, StorySection)
+                         SeamHint, StorySection, JointRelation)
     nmap = {n["id"]: n for n in graph["nodes"]}
 
     def prop(nid):
@@ -542,7 +545,15 @@ def oracle_mock(graph):
                 rels.append(Relation(source_id=e["source"], target_id=e["target"],
                                      kind=k_, strength=strength,
                                      undercutter_id=uc if uc in ids else None))
-            return DiscoveredGraph(claims=claims, relations=rels)
+            joints = [JointRelation(source_ids=sorted(c["sources"]),
+                                    target_id=c["target"],
+                                    strength=(C.lr_to_phrase(c["lr"])[1]
+                                              if c.get("lr") else "moderate"))
+                      for c in graph.get("conjunctions") or []
+                      if c["target"] in ids
+                      and all(s in ids for s in c["sources"])]
+            return DiscoveredGraph(claims=claims, relations=rels,
+                                   conjunctions=joints)
         if kind == "align":
             keys = re.findall(r"^\s*(\S+::\S+):", user, re.M)
             return Alignment(matches=[
@@ -703,7 +714,11 @@ def main():
                               if n["id"] not in inv_ids],
                     "edges": [e for e in recovered["edges"]
                               if e["source"] not in inv_ids
-                              and e["target"] not in inv_ids]}
+                              and e["target"] not in inv_ids],
+                    "conjunctions": [c for c in
+                                     recovered.get("conjunctions", [])
+                                     if c["target"] not in inv_ids
+                                     and not (set(c["sources"]) & inv_ids)]}
         out_title = (f"Recovered (gold-aligned) — {diag.get('spurious_nodes', 0)} "
                      f"spurious nodes, {diag.get('dangling_edges', 0)} dangling, "
                      f"{diag.get('disconnected_gold', 0)}g/"

@@ -108,4 +108,10 @@ def enrich(graph, glossary=None):
             e, prop_of.get(e["source"], e["source"]),
             prop_of.get(e["target"], e["target"]), up)
         edges.append(m)
-    return {"nodes": nodes, "edges": edges}
+    out = {"nodes": nodes, "edges": edges}
+    # conjunctive (noisy-AND) groups: preserved verbatim — their NL rendering
+    # is not templated here (the joint inference is narrated by the pipeline's
+    # prompt stages, not by this deterministic enricher).
+    if graph.get("conjunctions"):
+        out["conjunctions"] = [dict(c) for c in graph["conjunctions"]]
+    return out

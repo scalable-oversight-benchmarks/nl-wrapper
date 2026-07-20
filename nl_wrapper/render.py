@@ -57,7 +57,11 @@ def _briefed(graph):
 
 
 def render(graph, out_path, *, title=None, layout="radial", brief=False):
-    if pf_core.find_cycle(graph["nodes"], graph["edges"]):
+    conjs = graph.get("conjunctions")
+    cyc_edges = list(graph["edges"]) + [
+        {"source": s, "target": c["target"]}
+        for c in conjs or [] for s in c["sources"]]
+    if pf_core.find_cycle(graph["nodes"], cyc_edges):
         # the package's layout/compile can't handle a directed cycle
         raise ValueError("graph has a directed cycle; cannot render")
     # display the proposition (the NL claim) when present, else the label/id
@@ -66,7 +70,8 @@ def render(graph, out_path, *, title=None, layout="radial", brief=False):
         n["label"] = n.get("proposition") or n.get("label") or n["id"]
     if brief:
         graph = _briefed(graph)
-    arg = pf_core.to_argument(graph["nodes"], graph["edges"])
+    # the package renderer draws conjunctions natively ("&" edges into the gate)
+    arg = pf_core.to_argument(graph["nodes"], graph["edges"], conjs)
     # LoopySolver: exact on a polytree, approximate on loops; avoids the
     # ExactSolver fallback the package's own marginals() would trigger.
     m = LoopySolver(arg.bn).marginals(None)

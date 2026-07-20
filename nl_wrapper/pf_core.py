@@ -57,11 +57,14 @@ def _is_strict(e):
     return e.get("etype") == "strict" or e.get("lr") == STRICT_LR
 
 
-def assign_types(nodes, edges):
+def assign_types(nodes, edges, conjunctions=None):
     """
     Re-derive node and edge types from structure, following probability-
     flow's role conventions.  Mutates nodes/edges in place and returns
     {"nodes", "edges"} (same contract the pipeline relied on).
+
+    `conjunctions` (optional): the graph's noisy-AND groups; a conjunction
+    target has incoming joint support, so it types as a conclusion.
 
     Applied identically when loading a generated graph and when parsing a
     story, so the two always agree on types — the round-trip check never
@@ -72,14 +75,18 @@ def assign_types(nodes, edges):
     for e in edges:
         if e["target"] in incoming:
             incoming[e["target"]].append(e)
+    conj_targets = {c["target"] for c in (conjunctions or [])}
 
-    # Nodes: conclusion iff it has an incoming support or strict edge;
-    # otherwise a premise (axiomatic when its prior is 1).
+    # Nodes: conclusion iff it has an incoming support or strict edge (a
+    # conjunction is joint support); otherwise a premise (axiomatic when its
+    # prior is 1).
     for n in nodes:
         if n["ntype"] == "root":
             continue
         ie = incoming[n["id"]]
-        if not ie:
+        if n["id"] in conj_targets:
+            n["ntype"] = "conclusion"
+        elif not ie:
             n["ntype"] = ("axiomatic"
                           if float(n.get("prior", 0.5)) >= 0.9999
                           else "ordinary")
@@ -125,10 +132,20 @@ def from_native(native):
         if ucs:
             edge["undercutter_id"] = ucs[0]
         edges.append(edge)
-    return assign_types(nodes, edges)
+    # conjunctive (noisy-AND) support groups: NOT pairwise edges — carried as
+    # their own top-level array, mirroring the native schema.
+    conjunctions = [{"sources": list(c["sources"]), "target": c["target"],
+                     "lr": None if c.get("lr") is None else round(c["lr"], 4),
+                     "leak": float(c.get("leak", 0.0)),
+                     "rule": c.get("rule")}
+                    for c in native.get("conjunctions") or []]
+    g = assign_types(nodes, edges, conjunctions)
+    if conjunctions:
+        g["conjunctions"] = conjunctions
+    return g
 
 
-def _to_native(nodes, edges, *, label_is_id=False):
+def _to_native(nodes, edges, conjunctions=None, *, label_is_id=False):
     """Legacy graph -> native payload suitable for Argument.from_dict.
 
     With label_is_id the node labels are set to our ids, so the package's
@@ -158,19 +175,32 @@ def _to_native(nodes, edges, *, label_is_id=False):
                       "undercutter_ids": ([e["undercutter_id"]]
                                           if e.get("undercutter_id") else []),
                       "lr": lr})
+    clist = []
+    for c in conjunctions or []:
+        lr = c.get("lr")
+        if lr is not None:
+            # support_all enforces lr > 1 (conjunctive support); nudge the
+            # rare exact-boundary value so from_dict never rejects.
+            lr = float(lr)
+            if lr <= 1.0:
+                lr = 1.0 + 1e-9
+        clist.append({"target": c["target"], "sources": list(c["sources"]),
+                      "lr": lr, "leak": float(c.get("leak", 0.0)),
+                      "rule": c.get("rule")})
     root = next(n for n in nodes if n["ntype"] == "root")
-    return {"version": "0.2", "target": root["id"],
-            "nodes": nlist, "edges": elist, "correlations": []}
+    return {"version": "0.3", "target": root["id"],
+            "nodes": nlist, "edges": elist, "correlations": [],
+            "conjunctions": clist}
 
 
-def to_argument(nodes, edges):
+def to_argument(nodes, edges, conjunctions=None):
     """Build a probability-flow Argument from a legacy graph."""
-    return Argument.from_dict(_to_native(nodes, edges))
+    return Argument.from_dict(_to_native(nodes, edges, conjunctions))
 
 
 # ── Inference (package solver) ───────────────────────────────────────────
 
-def run_inference(nodes, edges):
+def run_inference(nodes, edges, conjunctions=None):
     """Posterior P(node=1) for every node, computed by probability-flow.
     Returns {legacy_id: posterior}.
 
@@ -181,11 +211,17 @@ def run_inference(nodes, edges):
     enumeration is infeasible on the larger loopy graphs this pipeline
     produces.
     """
-    cyc = find_cycle(nodes, edges)
+    # cycle check over real edges PLUS conjunction links (each source->target
+    # of a noisy-AND group is a directed dependency for the BN).
+    cyc_edges = list(edges) + [{"source": s, "target": c["target"]}
+                               for c in conjunctions or []
+                               for s in c["sources"]]
+    cyc = find_cycle(nodes, cyc_edges)
     if cyc:
         raise ValueError("directed cycle, cannot run inference: "
                          + " -> ".join(cyc))
-    arg = Argument.from_dict(_to_native(nodes, edges, label_is_id=True))
+    arg = Argument.from_dict(_to_native(nodes, edges, conjunctions,
+                                        label_is_id=True))
     claims = [c for c in _reachable(arg.target) if isinstance(c, _Claim)]
     ids = _assign_ids(claims)                 # Node -> slug(label) == our id
     if len(set(ids.values())) != len(claims):

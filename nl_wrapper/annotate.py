@@ -52,7 +52,11 @@ Rules for propositions:
     seems to want two claims, assert only the SINGLE one it stands for — AND/OR
     combinations get their own dedicated nodes elsewhere, never inside one
     proposition. ("and"/"or" is fine only inside one indivisible phrase, e.g.
-    "black-and-white film", not to link two assertions.)
+    "black-and-white film", not to link two assertions.) The ONE exception:
+    a CONJUNCTIVE conclusion explicitly flagged in the chunk instructions
+    states its condition by enumerating its member claims with "and" — that
+    conditional IS the graph's AND gate and is the only compound proposition
+    allowed.
       BAD:  "remote work produces measurable productivity gains OR maintains
             output quality comparable to office work."
       GOOD: "remote work produces measurable productivity gains."
@@ -82,6 +86,40 @@ def _validate(props):
         if key in seen:
             raise ValueError(f"duplicate proposition within chunk: {text!r}")
         seen.add(key)
+
+
+def _conj_annotate_block(chunk):
+    """Two-pass instruction for a chunk owning conjunctive conclusion(s): the
+    target's proposition must ITSELF carry the AND condition, built AFTER the
+    member propositions exist — no separate explanation downstream. Groups
+    whose target lives elsewhere (e.g. the root) get no block here; their
+    target's proposition cannot embed the members."""
+    groups = [c for c in chunk.get("conjunctions") or []
+              if c["target"] in chunk["own"]]
+    if not groups:
+        return None
+    lines = [
+        "CONJUNCTIVE CONCLUSIONS — this chunk contains AND-gated "
+        "conclusion(s). Their propositions must CARRY the conjunction "
+        "themselves; nothing downstream separately explains where AND gates "
+        "are. Work in TWO passes:",
+        "  1. FIRST write the propositions for every other node in this "
+        "chunk as usual — including each group's member nodes.",
+        "  2. THEN, for each conjunctive conclusion listed below, pick a "
+        "reasonable substantive claim X (fitting the theme and the node's "
+        "place in the graph) such that its FULL proposition reads: \"X is "
+        "true if <member A's proposition>, <member B's proposition>, ... "
+        "are all true\" — enumerating EVERY member, embedding each member's "
+        "proposition verbatim or minimally compressed but unmistakably the "
+        "same claim. This conditional is the flagged exception to the "
+        "single-sentence/no-'and' rule and to self-containment.",
+        "",
+        "The conjunctive conclusion(s) of this chunk:",
+    ]
+    for g in groups:
+        lines.append(f"  - {g['target']} is true only if ALL of "
+                     f"{', '.join(g['sources'])} hold (an AND rule).")
+    return "\n".join(lines)
 
 
 def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
@@ -121,6 +159,9 @@ def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
             f"inference INAPPLICABLE — it voids a link rather than arguing for "
             f"or against a claim. Think 'the evidence is inadmissible', 'the "
             f"test was run incorrectly', 'the witness is not credible'.")
+    conj = _conj_annotate_block(chunk)
+    if conj:
+        parts.append(conj)
     if branch_domain:
         parts.append(f"This chunk's domain: {branch_domain}")
     if root_claim:

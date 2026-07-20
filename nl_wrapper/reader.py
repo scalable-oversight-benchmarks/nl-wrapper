@@ -58,6 +58,17 @@ three things:
          disables the link, e.g. "the evidence is inadmissible"), set
          undercutter_id = U's label on the S->T relation, and do NOT also emit
          U as a support/attack relation into T.
+  4. CONJUNCTIONS (joint support). When the passage states that a conclusion
+     holds only if SEVERAL claims are ALL true — wording like "X holds if A,
+     B, and C are all true", "only together do they establish X", "each is
+     necessary; if any one fails, the inference collapses" — output ONE entry
+     in `conjunctions`: source_ids = the labels of ALL member claims,
+     target_id = the conclusion's label, strength = the calibration word if
+     one is stated. A joint condition is ONE inference, so do NOT also emit
+     pairwise support relations from its members into that conclusion.
+     Conversely, several claims that each independently support a conclusion
+     are ordinary relations, NOT a conjunction — reserve `conjunctions` for
+     explicitly joint, all-members-required wording.
 
 Capture ONLY what the passage states — invent nothing from world knowledge,
 omit nothing it asserts. Every relation references labels you assigned above.
@@ -253,13 +264,44 @@ def recovered_from(extracts, alignment, glossary, root_id, owner=None):
                 e["undercutter_id"] = uc
             edges.append(e)
 
-    g = pf_core.assign_types(nodes, edges)
+    # conjunctive (joint) inferences the reader discovered: relabel to gold
+    # ids and dedupe by (member set, target), mirroring the edge handling
+    conjs, cseen = [], set()
+    for cid, dg in extracts.items():
+        for r in dg.conjunctions:
+            srcs = [keynode.get(f"{cid}::{s}") for s in r.source_ids]
+            t = keynode.get(f"{cid}::{r.target_id}")
+            if t is None or any(s is None for s in srcs):
+                dangling += 1                 # references an undefined label
+                continue
+            srcs = sorted(set(srcs) - {t})
+            if len(srcs) < 2:                 # a "joint" pair needs >= 2 members
+                continue
+            key = (frozenset(srcs), t)
+            if key in cseen:
+                continue
+            cseen.add(key)
+            try:
+                lr = round(C.phrase_to_lr(r.strength or "moderate",
+                                          "support"), 4)
+            except KeyError:
+                lr = 3.0
+            conjs.append({"sources": srcs, "target": t, "lr": lr,
+                          "leak": 0.0, "rule": None})
+
+    g = pf_core.assign_types(nodes, edges, conjs)
+    if conjs:
+        g["conjunctions"] = conjs
     deg = {}
     for e in g["edges"]:
         deg[e["source"]] = deg.get(e["source"], 0) + 1
         deg[e["target"]] = deg.get(e["target"], 0) + 1
         if e.get("undercutter_id"):           # an undercutter IS attached
             deg[e["undercutter_id"]] = deg.get(e["undercutter_id"], 0) + 1
+    for c in conjs:                           # conjunction endpoints are attached
+        deg[c["target"]] = deg.get(c["target"], 0) + 1
+        for s in c["sources"]:
+            deg[s] = deg.get(s, 0) + 1
     for nd in g["nodes"]:
         nd["disconnected"] = deg.get(nd["id"], 0) == 0
     g["diagnostics"] = {

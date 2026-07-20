@@ -32,6 +32,47 @@ def _edge_phrase(e):
     return direction, word
 
 
+def _traversal_edges(graph):
+    """The graph's real edges PLUS one pseudo-edge per conjunction link
+    (source -> target of each noisy-AND group), for structural traversal
+    only — cones, parents/children, d-separation, chunk levels. Pseudo-edges
+    carry no etype/lr and must never be narrated."""
+    edges = list(graph["edges"])
+    for c in graph.get("conjunctions") or []:
+        edges += [{"source": s, "target": c["target"]} for s in c["sources"]]
+    return edges
+
+
+def _conj_clusters(conjunctions, root_id=None):
+    """node id -> frozenset of nodes it must be co-owned with: a conjunction's
+    sources AND its target form one atomic cluster (the target's proposition is
+    a conditional over the member propositions, so they must be annotated in
+    the same chunk, members first). The root is never pulled in — its
+    proposition is the fixed root claim. Groups sharing a node are unioned
+    (transitive closure)."""
+    uf = {}
+
+    def find(x):
+        uf.setdefault(x, x)
+        while uf[x] != x:
+            uf[x] = uf[uf[x]]
+            x = uf[x]
+        return x
+
+    for c in conjunctions or []:
+        nodes = list(c["sources"])
+        if c["target"] != root_id:
+            nodes.append(c["target"])
+        for s in nodes[1:]:
+            a, b = find(nodes[0]), find(s)
+            if a != b:
+                uf[a] = b
+    members = {}
+    for x in uf:
+        members.setdefault(find(x), set()).add(x)
+    return {x: frozenset(m) for m in members.values() for x in m}
+
+
 def skeleton(graph, chunk, glossary=None, priors=True):
     """A compact textual skeleton of one CHUNK (from `chunk_graph`) for a prompt.
 
@@ -126,7 +167,8 @@ def top_level_branches(graph):
     """The root's d-separated evidence strands (one per group), each as
     {branch_id (representative head), heads, cone (node ids), depth}. Used to
     assign each strand a sub-topic; finer chunk_graph may split a strand."""
-    nodes, edges = graph["nodes"], graph["edges"]
+    nodes = graph["nodes"]
+    edges = _traversal_edges(graph)     # conjunction links count as feeds
     all_ids = {n["id"] for n in nodes}
     root = next(n for n in nodes if n["ntype"] == "root")["id"]
     out = []
@@ -208,7 +250,7 @@ def annotate_dsep_branches(graph):
     feeding it: node['dsep_in'] (count) and node['dsep_in_sizes'] (sorted
     branch cone sizes). This is the signal the chunk chunker uses to decide
     where to split a branch that exceeds the size cap."""
-    edges = graph["edges"]
+    edges = _traversal_edges(graph)     # conjunction links count as feeds
     all_ids = {n["id"] for n in graph["nodes"]}
     for n in graph["nodes"]:
         nid = n["id"]
@@ -238,17 +280,28 @@ def chunk_graph(graph, max_size=5, min_size=3):
          remain.
     """
     nodes, edges = graph["nodes"], graph["edges"]
+    conjs = graph.get("conjunctions") or []
+    # structural traversal sees conjunction links as feeds; `edges` (real,
+    # narratable) is kept for undercut placement and finalize metadata.
+    tedges = _traversal_edges(graph)
     all_ids = {n["id"] for n in nodes}
     root = next(n for n in nodes if n["ntype"] == "root")["id"]
+    # a conjunction block (sources + target, root excepted) is an ATOMIC
+    # annotation unit: the target's proposition is a conditional over the
+    # member propositions, so one chunk must own the whole block.
+    cluster = _conj_clusters(conjs, root)
+
+    def claim_set(n):
+        return cluster.get(n, frozenset((n,)))
     parents = {i: [] for i in all_ids}
-    for e in edges:
+    for e in tedges:
         if e["source"] in all_ids and e["target"] in all_ids:
             parents[e["target"]].append(e["source"])
 
     # level = longest path to a sink (no outgoing real edge): lower == closer
     # to a sink, used to nibble an over-large branch from its sink end first.
     children = {i: [] for i in all_ids}
-    for e in edges:
+    for e in tedges:
         if e["source"] in all_ids and e["target"] in all_ids:
             children[e["source"]].append(e["target"])
     _lvl = {}
@@ -280,10 +333,19 @@ def chunk_graph(graph, max_size=5, min_size=3):
 
     def frontier_branches(own, allowed):
         """The unclaimed parent nodes just above `own`, grouped into
-        d-separated branches by unowned-cone overlap."""
+        d-separated branches by unowned-cone overlap. Cones are expanded with
+        conjunction-cluster siblings (an atomic source set travels together),
+        which also unions branches that share a cluster."""
         fr = sorted({p for nd in own for p in parents[nd]
                      if p in allowed and p not in claimed}, key=_nat)
-        cones = {p: cone_unowned(p, allowed) for p in fr}
+
+        def expanded_cone(p):
+            cone = cone_unowned(p, allowed)
+            for x in list(cone):
+                cone |= {s for s in claim_set(x) if s not in claimed}
+            return cone
+
+        cones = {p: expanded_cone(p) for p in fr}
         uf = {p: p for p in fr}
 
         def find(x):
@@ -311,9 +373,11 @@ def chunk_graph(graph, max_size=5, min_size=3):
         a branch that fits the cap but not the room is spun off WHOLE and
         recursively chunked. `solo` keeps `head` alone (used for root). `comp`
         tags the chunk's component ("main" or an undercutter id) so the merge
-        pass never folds one undercutter's evidence into another chunk."""
-        own = {head}
-        claimed.add(head)
+        pass never folds one undercutter's evidence into another chunk. A
+        conjunction cluster is claimed atomically: starting or nibbling at any
+        conjunct head claims the whole source set."""
+        own = {head} if solo else set(claim_set(head))
+        claimed.update(own)
         while not solo and len(own) < max_size:
             branches = frontier_branches(own, allowed)
             if not branches:
@@ -329,9 +393,14 @@ def chunk_graph(graph, max_size=5, min_size=3):
             if not big:                               # remaining branches all
                 break                                 # fit the cap -> spin whole
             mem, _ = min(big, key=lambda b: len(b[1]))  # size-split smallest
-            nib = min(mem, key=lambda p: (level(p), _nat(p)))
-            claimed.add(nib)
-            own.add(nib)
+            for nib in sorted(mem, key=lambda p: (level(p), _nat(p))):
+                nib_set = {x for x in claim_set(nib) if x not in claimed}
+                if nib_set and len(nib_set) <= room:  # cluster nibbles whole
+                    claimed.update(nib_set)
+                    own |= nib_set
+                    break
+            else:
+                break     # no member (nor its atomic cluster) fits the room
         # spin remaining unclaimed parents (each heads its own chunk)
         for nd in list(own):
             for p in parents[nd]:
@@ -339,9 +408,9 @@ def chunk_graph(graph, max_size=5, min_size=3):
                     chunk_around(p, allowed, comp=comp)
         raw.append({"own": set(own), "comp": comp})
 
-    # main component (root forced solo) + its real-edge ancestors; undercutter
-    # cones are real-edge-disconnected and handled separately below
-    main_cone = pf_core._upstream_cone(root, edges, all_ids)
+    # main component (root forced solo) + its ancestors (incl. conjunction
+    # feeds); undercutter cones are disconnected and handled separately below
+    main_cone = pf_core._upstream_cone(root, tedges, all_ids)
     chunk_around(root, main_cone, comp="main", solo=True)
 
     def chunk_owning(n):
@@ -366,12 +435,16 @@ def chunk_graph(graph, max_size=5, min_size=3):
             if host is None:                          # host chunk not formed yet
                 deferred.append((s, t, u))
                 continue
-            host["own"].add(u)                        # head co-located w/ edge
-            claimed.add(u)
-            u_cone = pf_core._upstream_cone(u, edges, all_ids)
-            for p in parents[u]:                      # sub-argument feeds u
-                if p in u_cone and p not in claimed:
-                    chunk_around(p, u_cone, comp=u)
+            # head co-located w/ edge; if u is also a conjunct head, its whole
+            # atomic cluster moves with it
+            added = {x for x in claim_set(u) if x not in claimed}
+            host["own"].update(added)
+            claimed.update(added)
+            for x in added:
+                x_cone = pf_core._upstream_cone(x, tedges, all_ids)
+                for p in parents[x]:                  # sub-argument feeds x
+                    if p in x_cone and p not in claimed:
+                        chunk_around(p, x_cone, comp=u)
             progress = True
         todo = deferred
     for s, t, u in todo:                              # cyclic fallback
@@ -381,7 +454,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
             claimed.add(u)
 
     chunks = _merge_small(raw, root, parents, children, min_size)
-    return root, _finalize_chunks(chunks, edges, root, main_cone)
+    return root, _finalize_chunks(chunks, edges, root, main_cone, conjs)
 
 
 def _merge_small(raw, root_id, parents, children, min_size):
@@ -429,15 +502,17 @@ def _merge_small(raw, root_id, parents, children, min_size):
     return [u for u in chunks if u["own"]]
 
 
-def _finalize_chunks(chunks, edges, root_id, main_cone):
-    """Recompute every chunk's metadata (inputs / head / targets / undercuts)
-    from the final `own` partition and assign stable ids (root first, then
-    main chunks, then undercutter sub-arguments). A chunk's kind comes from its
-    component; an undercut is narrated by the chunk that OWNS the undercutter
-    head (where the attacked edge now lives)."""
+def _finalize_chunks(chunks, edges, root_id, main_cone, conjunctions=None):
+    """Recompute every chunk's metadata (inputs / head / targets / undercuts /
+    conjunctions) from the final `own` partition and assign stable ids (root
+    first, then main chunks, then undercutter sub-arguments). A chunk's kind
+    comes from its component; an undercut is narrated by the chunk that OWNS
+    the undercutter head (where the attacked edge now lives); a conjunction is
+    narrated by the chunk that owns its (atomically co-owned) source set."""
     chunks = sorted(chunks, key=lambda u: (
         0 if u["own"] == {root_id} else (1 if u["comp"] == "main" else 2),
         min(_nat(n) for n in u["own"])))
+    conjunctions = conjunctions or []
     out = []
     for idx, u in enumerate(chunks, 1):
         own = u["own"]
@@ -449,6 +524,19 @@ def _finalize_chunks(chunks, edges, root_id, main_cone):
             if s in own and t not in own:
                 heads.add(s)
                 targets.add(t)
+        # conjunction links count like edges for the boundary metadata: the
+        # source-set-owning chunk heads into the target; the target's chunk
+        # (when different) sees the sources as inputs.
+        conj_here = []
+        for c in conjunctions:
+            srcs, t = c["sources"], c["target"]
+            if any(s in own for s in srcs):
+                conj_here.append(dict(c))
+                if t not in own:
+                    heads.update(s for s in srcs if s in own)
+                    targets.add(t)
+            if t in own:
+                inputs.update(s for s in srcs if s not in own)
         undercuts, undercut_of = [], []
         for e in edges:
             uc = e.get("undercutter_id")
@@ -467,5 +555,6 @@ def _finalize_chunks(chunks, edges, root_id, main_cone):
                     "targets": targets,
                     "target": targets[0] if targets else None,
                     "undercut_of": undercut_of[0] if undercut_of else None,
-                    "undercuts": undercuts, "oversized": False})
+                    "undercuts": undercuts,
+                    "conjunctions": conj_here, "oversized": False})
     return out
