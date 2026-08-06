@@ -64,6 +64,58 @@ class AnnotationPlan(BaseModel):
     seams: List[SeamHint]
 
 
+# ── Decoration: per-edge reason pairs + per-node prior blurbs (reasons.py) ──
+class EdgeReason(BaseModel):
+    source: str             # edge's source node id
+    target: str             # edge's target node id
+    reason_if_true: str     # bears on P(evidence | target TRUE); 8-16 words
+    reason_if_false: str    # bears on P(evidence | target FALSE); 8-16 words
+
+
+class ChunkEdgeReasons(BaseModel):
+    reasons: List[EdgeReason]
+
+
+class NodeBlurb(BaseModel):
+    node_id: str
+    blurb: str              # source-credibility blurb; refers to the claim
+                            # only as "this" (frame prefixed mechanically)
+
+
+class ChunkBlurbs(BaseModel):
+    blurbs: List[NodeBlurb]
+
+
+# ── Decoration QC gates (qc.py) — blind graders, numbers hidden ───────────
+class LREstimate(BaseModel):
+    reasoning: str = ""     # scratchpad for models without adaptive thinking
+    lr: float               # estimated Bayes factor (odds multiplier on Y)
+    restatement: bool = False   # X is essentially Y (or its negation) reworded
+    addresses_evidence: bool = True   # reason text engages X as stated (not a
+                                      # weakened/altered version of the claim)
+    lead_world: str = ""    # which world the FIRST clause substantiates X
+                            # under: "target_true" | "target_false" |
+                            # "unclear" (slot-fidelity check; "" = not asked)
+
+
+class PriorEstimate(BaseModel):
+    reasoning: str = ""
+    probability: float      # estimated standalone P(claim true) in [0, 1]
+
+
+class IndependenceVerdict(BaseModel):
+    reasoning: str = ""
+    independent: bool       # channels stay independent given the target?
+    offending: List[str] = []   # ids of a correlated pair/set (when not)
+    note: str = ""          # one line: the shared factor found
+
+
+class BlurbIndependence(BaseModel):
+    reasoning: str = ""
+    based_on_children: bool  # could the blurb's source rest on the children?
+    note: str = ""
+
+
 # ── Stage 4: extraction (the BLIND reader) ────────────────────────────────
 # The reader gets ONLY the section prose — no glossary, no node ids. It
 # DISCOVERS the claims the text states, labels them locally (C1, C2, …), and

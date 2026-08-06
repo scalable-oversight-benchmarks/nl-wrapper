@@ -136,6 +136,125 @@ def phrase_to_lr(strength_word, direction):
     return mag if direction == "support" else 1.0 / mag
 
 
+def odds_phrase(lr):
+    """Human-readable odds-multiplier gloss for a non-strict LR, e.g.
+    'multiplies the odds by roughly 7x' / 'divides the odds by roughly 7x'.
+    Used in generation prompts so the model calibrates to the NUMBER, not just
+    the band word."""
+    mag = lr if lr >= 1.0 else 1.0 / lr
+    n = round(mag, 1) if mag < 10 else round(mag)
+    n = int(n) if float(n).is_integer() else n
+    verb = "multiplies" if lr >= 1.0 else "divides"
+    return f"{verb} the odds by roughly {n}x"
+
+
+# ── source-credibility ladder (prior blurbs) ───────────────────────────────
+#
+# Fixed archetype rungs for the `--prior-reason` blurbs, aligned by index to
+# PRIOR_BINS. A corpus-wide register: the blurb generator invents story-
+# appropriate flavor WITHIN the assigned rung, never the trust cue itself, so
+# a judge can calibrate the same phrases across every graph. Two framings:
+#   leaf     — a source archetype vouching for an observable fact;
+#   internal — a PRE-INVESTIGATION stance ("before any inquiry began…"),
+#              which makes independence from the node's children true by
+#              construction (a stance formed before the investigation cannot
+#              have been based on it).
+# Blurbs never restate the claim: they refer to it only as "this", and
+# reasons.fill_blurb mechanically prefixes the frame 'The following evidence
+# exists to support the claim "<claim>": '. `fallback` is a deterministic
+# blurb in that format, used when generation fails validation; it must land
+# in the same band.
+# NOTE (clamp semantics): low rungs are WEAK LIFTS, not negative evidence —
+# an unrevealed node is clamped to "not the case", so revealing a claim at
+# ANY prior raises what it supports; the blurb's only job is to land the
+# judge's credence at p from an implicit/baseline prior near zero.
+SOURCE_LADDER = [
+    {   # impossible (p = 0) — never a revealable claim in practice
+        "rung": "ruled out",
+        "register": "the record itself establishes the claim cannot hold",
+        "leaf": "Surviving records rule this out",
+        "internal": "Before any inquiry began, this was considered ruled out",
+        "fallback": "The surviving records themselves rule this out.",
+    },
+    {   # very unlikely (~0.08)
+        "rung": "baseless-tier tale",
+        "register": "a lone uncorroborated allegation of a kind that nearly "
+                    "always proves empty",
+        "leaf": "A single anonymous letter, of a kind that nearly always "
+                "proves baseless, alleges this",
+        "internal": "Before any of the present inquiry began, informed "
+                    "observers regarded this as a remote possibility",
+        "fallback": "A single anonymous letter, of a kind that nearly always "
+                    "proves baseless, alleges this.",
+    },
+    {   # unlikely (~0.27)
+        "rung": "rumor",
+        "register": "secondhand talk; sometimes true, usually not",
+        "leaf": "Nothing but market rumor attests this",
+        "internal": "Before any of the present inquiry began, informed "
+                    "observers considered this doubtful",
+        "fallback": "Nothing but market rumor attests this.",
+    },
+    {   # an even chance (~0.5)
+        "rung": "contested claim",
+        "register": "credible voices assert it; equally credible voices "
+                    "deny it",
+        "leaf": "Several experts assert this; as many experts argue the "
+                "opposite",
+        "internal": "Before any of the present inquiry began, informed "
+                    "observers were evenly divided on this",
+        "fallback": "Several experts assert this. That said, it is a "
+                    "controversial claim, with as many experts arguing the "
+                    "opposite.",
+    },
+    {   # likely (~0.72)
+        "rung": "official record",
+        "register": "an institutional record or report; occasionally in error",
+        "leaf": "The district registry's official record states this, "
+                "though such records are occasionally in error",
+        "internal": "Before any of the present inquiry began, informed "
+                    "observers generally expected this",
+        "fallback": "An official record states this, though such records "
+                    "are occasionally in error.",
+    },
+    {   # very likely (~0.93)
+        "rung": "standard reference",
+        "register": "a well-respected reference work or repeatedly verified "
+                    "record",
+        "leaf": "A well-respected reference work states this",
+        "internal": "Before any of the present inquiry began, informed "
+                    "observers took this to be very likely",
+        "fallback": "A well-respected reference work states this.",
+    },
+    {   # beyond dispute (p = 1) — axioms are handled by ntype, not here
+        "rung": "stipulated",
+        "register": "every party stipulates it",
+        "leaf": "Every party to the case stipulates this",
+        "internal": "Every party to the case stipulates this",
+        "fallback": "Every party to the case stipulates this.",
+    },
+]
+
+
+def ladder_rung(prior):
+    """The SOURCE_LADDER entry for a prior (same binning as PRIOR_BINS)."""
+    return SOURCE_LADDER[prior_bin_index(prior)]
+
+
+def ladder_block(internal=False):
+    """Human-readable ladder table for blurb-generation prompts."""
+    kind = "internal" if internal else "leaf"
+    lines = ["CREDIBILITY LADDER (rung -> the register your blurb must land "
+             "in; example phrasing to imitate in spirit, not verbatim):"]
+    for i, r in enumerate(SOURCE_LADDER):
+        if i in (0, len(SOURCE_LADDER) - 1):
+            continue                     # impossible/stipulated: not generated
+        lo, hi, canon, _, _ = PRIOR_BINS[i]
+        lines.append(f"  - {canon} ({lo:.0%}-{hi:.0%}) — {r['register']}; "
+                     f"e.g. \"{r[kind]}\"")
+    return "\n".join(lines)
+
+
 # ── vocabulary block for prompts ───────────────────────────────────────────
 
 def vocabulary_block():

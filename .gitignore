@@ -16,6 +16,17 @@ out/
 *.png
 api_log_*.csv
 
+# Pytest
+.pytest_cache/
+pytest-cache-files-*/
+
+# Working notes
+MANUAL_AUDIT.md
+REVISION_PLAN.md
+
+# Editor temp files
+*.tmp.*
+
 # ...but keep the committed sample run and all its artifacts
 !example_output/
 !example_output/**

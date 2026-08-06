@@ -1,0 +1,1540 @@
+{
+  "negation": {
+    "checked": 32,
+    "failures": [],
+    "remaining": []
+  },
+  "dangling": {
+    "checked": 33,
+    "failures": [
+      {
+        "check": "dangling",
+        "node": "node-5",
+        "text": "A survey of five other total-loss settlements handled by Halcyon Mutual between 2015 and 2021 shows the underwriter listed as titled owner of the wreck in the shipping register within six months of payment in four of those cases.",
+        "phrase": "those cases",
+        "note": "proposition contains 'those cases' \u2014 a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)"
+      }
+    ],
+    "remaining": []
+  },
+  "verdict": {
+    "checked": 33,
+    "failures": [],
+    "remaining": []
+  },
+  "sibling_gate": {
+    "checked": 12,
+    "failures": [
+      {
+        "check": "sibling_gate",
+        "target": "node-17",
+        "offending": [
+          "node-18",
+          "node-21",
+          "node-24"
+        ],
+        "offending_texts": {
+          "node-18": "Halcyon Mutual Underwriters' internal file on the Meridian Star was closed and marked as a settled total loss with no further action contemplated on the hull.",
+          "node-21": "After the 2019 sinking, no correspondence exists in which the shipowner or Halcyon Mutual Underwriters notified any flag state, IMO body, or hydrographic authority of a continuing interest in the Meridian Star wreck.",
+          "node-24": "In the thirty-six months following the 2019 sinking, neither the registered owner of the Meridian Star nor Halcyon Mutual Underwriters filed any wreck-disposition instruction with the flag state's maritime authority."
+        },
+        "note": "Node-18's internal claim of a closed file with \"no further action contemplated\" is the same underlying decision/mechanism that produces the absence of correspondence (node-21) and absence of wreck-disposition filings (node-24) \u2014 one internal non-action explains all three, not independent channels."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "root",
+        "offending": [
+          "node-16",
+          "node-27"
+        ],
+        "offending_texts": {
+          "node-16": "The shipowner and Halcyon Mutual Underwriters effected a legally operative abandonment of the Meridian Star wreck following the 2019 sinking.",
+          "node-27": "Payment of a constructive total loss by Halcyon Mutual Underwriters to the Meridian Star's owner, combined with the owner's subsequent conduct toward the wreck, met the legal threshold for abandonment of title under customary salvage law."
+        },
+        "note": "node-16 and node-27 both rest on the identical event/mechanism (Halcyon's constructive total loss payment combined with the owner's conduct toward the wreck) as the constitutive act of abandonment, so they are not independent channels but restatements of the same underlying transaction."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-18",
+        "offending": [
+          "node-19",
+          "node-20"
+        ],
+        "offending_texts": {
+          "node-19": "A memorandum circulated within Halcyon Mutual Underwriters' claims department in March 2020 recommends against commissioning any further survey of the Meridian Star wreck site.",
+          "node-20": "Halcyon Mutual Underwriters allowed the P&I cover referencing the Meridian Star hull to lapse without renewal in January 2020."
+        },
+        "note": "Both claims stem from Halcyon Mutual Underwriters' own single internal decision to close the Meridian Star file, not independent channels.\""
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-7",
+        "offending": [
+          "node-8",
+          "node-13"
+        ],
+        "offending_texts": {
+          "node-8": "The wreck's structural and cargo condition at the start of Tritonis's operations reflects a state of unmanaged deterioration rather than any deliberate maintenance.",
+          "node-13": "No owner-authorized party performed any maintenance, sealing, or marking work on the Meridian Star between its 2019 sinking and Tritonis's 2021 arrival at the site."
+        },
+        "note": "Node-8 is essentially a restatement of the target, and node-13's 'no owner-authorized maintenance' is the direct mechanism producing the physical deterioration described in both the target and node-8, so the claims sit on one causal chain rather than being independent channels."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-9",
+        "offending": [
+          "node-10",
+          "node-11"
+        ],
+        "offending_texts": {
+          "node-10": "A metallurgical corrosion analysis of hull samples recovered by Tritonis in 2020 detected a zinc-rich anti-corrosion coating applied to the outer hull plating.",
+          "node-11": "Tritonis's salvage operation logs record the presence of intact cathodic protection anodes bolted to the hull frame at the time of the 2019 survey."
+        },
+        "note": "Both claims rely on the same warrant: Tritonis's salvage operation (recovered samples and survey logs) as the sole source for the hull findings."
+      }
+    ],
+    "remaining": [
+      {
+        "check": "sibling_gate",
+        "target": "root",
+        "offending": [
+          "node-1",
+          "node-16"
+        ],
+        "offending_texts": {
+          "node-1": "Halcyon Mutual Underwriters' proof-of-loss settlement with the Meridian Star's owner constituted an indemnity payment rather than a transfer of ownership in the wreck.",
+          "node-16": "Halcyon Mutual Underwriters' post-payment conduct toward the Meridian Star wreck is consistent with a completed abandonment of the res by its owner."
+        },
+        "note": "Both node-1 and node-16 rest on the same underlying fact pattern -- Halcyon Mutual Underwriters' settlement and subsequent conduct -- making them two readings of one shared corporate record rather than independent channels."
+      }
+    ],
+    "gate_errors": []
+  },
+  "edge_gate": {
+    "checked": 32,
+    "failures": [
+      {
+        "check": "edge_gate",
+        "source": "node-1",
+        "target": "root",
+        "source_text": "Halcyon Mutual Underwriters' proof-of-loss settlement with the Meridian Star's owner constituted an indemnity payment rather than a transfer of ownership in the wreck.",
+        "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+        "reason_text": "An indemnity-only payment leaves title with the owner, so the wreck was never legally abandoned. That said, insurers sometimes label a de facto abandonment payment as mere indemnity for tax or liability reasons, though this is uncommon.",
+        "gold_lr": 3.6087,
+        "guessed_lr": 8.0,
+        "gold_direction": "support",
+        "kind": "restatement",
+        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-7",
+        "target": "root",
+        "source_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+        "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+        "reason_text": "An abandoned wreck could still show incidental protective traces mimicking upkeep, though such coincidences are uncommon. That said, deliberate owner upkeep of the wreck would directly evidence continued ownership interest and control.",
+        "gold_lr": 0.1743,
+        "guessed_lr": 6.0,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-27",
+        "target": "root",
+        "source_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+        "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+        "reason_text": "Where the wreck was not abandoned, jurists naturally require an affirmative relinquishment act beyond mere indemnity. That said, jurists could still adopt this stricter test even where abandonment occurred, misjudging doctrine's scope.",
+        "gold_lr": 0.0295,
+        "guessed_lr": 2.5,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-16",
+        "target": "root",
+        "source_text": "Halcyon Mutual Underwriters' post-payment conduct toward the Meridian Star wreck is consistent with a completed abandonment of the res by its owner.",
+        "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+        "reason_text": "Even where title was retained, an insurer's passive conduct could still superficially resemble abandonment through mere administrative inattention. That said, abandonment would leave the wreck legally ownerless, so insurer conduct matching abandonment is unremarkable.",
+        "gold_lr": 0.9901,
+        "guessed_lr": 0.85,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-28",
+        "target": "node-27",
+        "source_text": "Payment of a constructive total loss by an insurer effects a statutory transfer of title by subrogation rather than a relinquishment of ownership by the shipowner.",
+        "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+        "reason_text": "A panel demanding an affirmative relinquishment act fits naturally with rejecting mere statutory subrogation as ownership transfer. That said, jurists can still reconcile subrogation with a relinquishment requirement, though such synthesis is uncommon.",
+        "gold_lr": 0.146,
+        "guessed_lr": 0.35,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-32",
+        "target": "node-27",
+        "source_text": "A survey of admiralty case commentary published in the Journal of Maritime Law between 1995 and 2015 found that a majority of contributing practitioners characterized post-payment owner silence toward a wreck as evidence of abandonment rather than mere passivity.",
+        "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+        "reason_text": "If silence alone usually shows abandonment, practitioners would rarely see an affirmative-act rule survive. That said, commentators could still favor treating silence as abandonment even where jurists require more, from looser practitioner convention.",
+        "gold_lr": 4.303,
+        "guessed_lr": 0.7,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-31",
+        "target": "node-27",
+        "source_text": "Professor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required.",
+        "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+        "reason_text": "If mere payment suffices for abandonment, jurists would readily reject any stricter affirmative-act requirement. That said, an expert could still favor the payment-only standard even where jurists demand more, from differing doctrinal training.",
+        "gold_lr": 9.5236,
+        "guessed_lr": 0.6,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-13",
+        "target": "node-7",
+        "source_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+        "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+        "reason_text": "Absent any servicing invoice, the observed condition more plausibly reflects untended natural decay. That said, owners sometimes preserve wrecks through unbilled in-house work leaving no invoice trail, though this is unusual.",
+        "gold_lr": 10.6413,
+        "guessed_lr": 0.15,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-20",
+        "target": "node-18",
+        "source_text": "The P&I club's cover renewal schedule for the Meridian Star's registered owner shows the hull entry removed from the 2020 renewal listing without any corresponding endorsement referencing the wreck.",
+        "target_text": "Halcyon Mutual Underwriters' internal file on the Meridian Star was administratively closed and treated as a dead matter within months of the 2019 payout.",
+        "reason_text": "True administrative abandonment of the file would coincide with the underlying hull cover simply lapsing unremarked. That said, an active continuing file could still see the hull entry dropped from renewal for unrelated underwriting or clerical reasons.",
+        "gold_lr": 17.9615,
+        "guessed_lr": 1.8,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-8",
+        "target": "node-7",
+        "source_text": "The wreck's structural and material condition at the outset of Tritonis's 2021 operation was that of a vessel left entirely untended since its 2019 sinking.",
+        "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+        "reason_text": "Genuine untended decay is hard to distinguish from stalled or absent upkeep, matching preserved-condition findings. That said, unrelenting decay consistent with total neglect would be an odd byproduct of active preservation work.",
+        "gold_lr": 9.722,
+        "guessed_lr": 0.15,
+        "gold_direction": "support",
+        "kind": "restatement",
+        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-15",
+        "target": "node-13",
+        "source_text": "Tritonis's on-site salvage log records that the recovered cathodic anodes retained over eighty percent of their original mass, consistent with installation shortly before the vessel's loss.",
+        "target_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+        "reason_text": "Anodes could retain most mass even after a genuine post-sinking service call, though this is uncommon. That said, near-pristine anodes fit a record showing no post-sinking servicing since they predate the loss.",
+        "gold_lr": 0.048,
+        "guessed_lr": 3.5,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-9",
+        "target": "node-8",
+        "source_text": "The wreck's structural and material condition at the outset of Tritonis's 2021 operation reflects deliberate maintenance activity carried out on behalf of the owner or its insurers after the 2019 sinking.",
+        "target_text": "The wreck's structural and material condition at the outset of Tritonis's 2021 operation was that of a vessel left entirely untended since its 2019 sinking.",
+        "reason_text": "Confirmed deliberate maintenance activity would naturally leave a wreck showing something other than pure untended decay. That said, even with maintenance underway, isolated untreated sections could still mimic full neglect, though this is uncommon.",
+        "gold_lr": 0.0348,
+        "guessed_lr": 0.05,
+        "gold_direction": "attack",
+        "kind": "restatement",
+        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-10",
+        "target": "node-9",
+        "source_text": "Tritonis's pre-operation sonar survey of the Meridian Star's hull, conducted in 2021, recorded biofouling growth consistent with over eighteen months of continuous submersion without mechanical disturbance.",
+        "target_text": "The wreck's structural and material condition at the outset of Tritonis's 2021 operation reflects deliberate maintenance activity carried out on behalf of the owner or its insurers after the 2019 sinking.",
+        "reason_text": "Deliberate maintenance visits could theoretically avoid disturbing fouling patterns, though such careful non-intervention is unusual. That said, uninterrupted, undisturbed biofouling growth is exactly what a truly neglected wreck would exhibit absent any maintenance calls.",
+        "gold_lr": 11.0657,
+        "guessed_lr": 0.15,
+        "gold_direction": "support",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as attack, gold is support"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-11",
+        "target": "node-9",
+        "source_text": "An independent metallurgical laboratory retained by the tribunal analyzed hull steel samples recovered from the wreck and dated the onset of uninterrupted pitting corrosion to within weeks of the 2019 sinking.",
+        "target_text": "The wreck's structural and material condition at the outset of Tritonis's 2021 operation reflects deliberate maintenance activity carried out on behalf of the owner or its insurers after the 2019 sinking.",
+        "reason_text": "Maintenance efforts could in principle target structural elements while leaving pitting corrosion undisturbed, though this is an atypical outcome. That said, corrosion beginning right at the sinking and continuing unbroken is the natural signature of a wreck receiving no remedial attention.",
+        "gold_lr": 16.2994,
+        "guessed_lr": 0.35,
+        "gold_direction": "support",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as attack, gold is support"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-2",
+        "target": "node-1",
+        "source_text": "The absence of an express abandonment clause in the settlement paperwork does not prevent title in the Meridian Star wreck from having passed to Halcyon Mutual Underwriters by operation of the policy's subrogation terms.",
+        "target_text": "Halcyon Mutual Underwriters' proof-of-loss settlement with the Meridian Star's owner constituted an indemnity payment rather than a transfer of ownership in the wreck.",
+        "reason_text": "A payment can remain pure indemnity while subrogation clauses merely grant recovery rights, not title, so silence on abandonment is unsurprising. That said, even without an abandonment clause, subrogation could still transfer title, making the payment more than plain indemnity.",
+        "gold_lr": 0.4374,
+        "guessed_lr": 0.3,
+        "gold_direction": "attack",
+        "kind": "restatement",
+        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "edge_gate",
+        "source": "node-7",
+        "target": "root",
+        "source_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+        "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+        "reason_text": "Abandoned wrecks can occasionally show slowed decay from residual coatings or calm seas, masking the absence of real upkeep. That said, if abandonment never occurred, owners would plausibly still be arranging upkeep, matching the documented condition.",
+        "gold_lr": 0.1743,
+        "guessed_lr": 3.5,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-27",
+        "target": "root",
+        "source_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+        "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+        "reason_text": "A joint expert panel's strict affirmative-act standard is exactly what makes mere indemnity insufficient to abandon. That said, even genuine abandonment could coincide with a strict panel test by chance, though such coincidence is rare.",
+        "gold_lr": 0.0295,
+        "guessed_lr": 3.5,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-16",
+        "target": "root",
+        "source_text": "Halcyon Mutual Underwriters' post-payment conduct toward the Meridian Star wreck is consistent with a completed abandonment of the res by its owner.",
+        "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+        "reason_text": "Even where title was retained, an insurer's passive conduct could still superficially resemble abandonment through mere administrative inattention. That said, abandonment would leave the wreck legally ownerless, so insurer conduct matching abandonment is unremarkable.",
+        "gold_lr": 0.9901,
+        "guessed_lr": 0.7,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-32",
+        "target": "node-27",
+        "source_text": "A survey of admiralty case commentary published in the Journal of Maritime Law between 1995 and 2015 found that a majority of contributing practitioners characterized post-payment owner silence toward a wreck as evidence of abandonment rather than mere passivity.",
+        "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+        "reason_text": "Practitioner consensus treating silence as abandonment cuts against any strict affirmative-act requirement the panel adopts. That said, the panel could still impose an affirmative-act rule despite contrary commentary, though such divergence is uncommon.",
+        "gold_lr": 4.303,
+        "guessed_lr": 0.6,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-20",
+        "target": "node-18",
+        "source_text": "The P&I club's cover renewal schedule for the Meridian Star's registered owner shows the hull entry removed from the 2020 renewal listing without any corresponding endorsement referencing the wreck.",
+        "target_text": "Halcyon Mutual Underwriters' internal file on the Meridian Star was administratively closed and treated as a dead matter within months of the 2019 payout.",
+        "reason_text": "True administrative abandonment of the file would coincide with the underlying hull cover simply lapsing unremarked. That said, an active continuing file could still see the hull entry dropped from renewal for unrelated underwriting or clerical reasons.",
+        "gold_lr": 17.9615,
+        "guessed_lr": 2.0,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-31",
+        "target": "node-27",
+        "source_text": "Professor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required.",
+        "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+        "reason_text": "An expert loosening abandonment to mere payment directly undercuts any affirmative-act requirement the panel might adopt. That said, the panel could still demand an affirmative act despite a contrary expert view, though such divergence is uncommon.",
+        "gold_lr": 9.5236,
+        "guessed_lr": 0.6,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-9",
+        "target": "node-8",
+        "source_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+        "target_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+        "reason_text": "Confirmed deliberate maintenance activity would naturally leave a wreck showing something other than pure untended decay. That said, even with maintenance underway, isolated untreated sections could still mimic full neglect, though this is uncommon.",
+        "gold_lr": 0.0348,
+        "guessed_lr": 1.1,
+        "gold_direction": "attack",
+        "kind": "mismatch",
+        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-8",
+        "target": "node-7",
+        "source_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+        "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+        "reason_text": "Genuine untended decay is hard to distinguish from stalled or absent upkeep, matching preserved-condition findings. That said, unrelenting decay consistent with total neglect would be an odd byproduct of active preservation work.",
+        "gold_lr": 9.722,
+        "guessed_lr": 0.3,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-15",
+        "target": "node-13",
+        "source_text": "Tritonis's on-site salvage log records that the recovered cathodic anodes retained over eighty percent of their original mass, consistent with installation shortly before the vessel's loss.",
+        "target_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+        "reason_text": "A genuinely serviced hull's anodes would typically show far less mass loss, and an unlogged replacement using near-identical stock is an unusual coincidence. That said, if no work order for hull protection existed, anodes would be expected to show the wear of untouched original installation.",
+        "gold_lr": 0.048,
+        "guessed_lr": 1.3,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-13",
+        "target": "node-7",
+        "source_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+        "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+        "reason_text": "Genuine owner-authorized upkeep would rarely leave any trace of contracted maintenance work in classification records. That said, even where the wreck was left untended, a club-commissioned report could still omit unrelated maintenance paperwork by oversight.",
+        "gold_lr": 10.6413,
+        "guessed_lr": 0.6,
+        "gold_direction": "support",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as attack, gold is support"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-12",
+        "target": "node-8",
+        "source_text": "Tritonis's salvage log records that the ship's identification plates and cargo manifest tags recovered from the wreck bore only the original 2019 markings, with no supplementary tags or seals affixed after the sinking.",
+        "target_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+        "reason_text": "Hatches frozen in the same storm-damaged, open state since the loss report strongly suggest no one ever intervened to secure or repair them. That said, even under an active preservation program, crews might deliberately leave storm-damaged hatches untouched pending salvage, though that is an unusual choice.",
+        "gold_lr": 17.9446,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-11",
+        "target": "node-9",
+        "source_text": "Sonar surveys of the Meridian Star site taken in mid-2019 and again by Tritonis in 2021 show identical positions of debris and cargo containers, with no evidence of any intervening recovery or securing dive.",
+        "target_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+        "reason_text": "Maintenance efforts could in principle target structural elements while leaving pitting corrosion undisturbed, though this is an atypical outcome. That said, corrosion beginning right at the sinking and continuing unbroken is the natural signature of a wreck receiving no remedial attention.",
+        "gold_lr": 16.2994,
+        "guessed_lr": 1.1,
+        "gold_direction": "support",
+        "kind": "mismatch",
+        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-10",
+        "target": "node-9",
+        "source_text": "Metallurgical analysis of hull plate samples recovered by Tritonis in 2021 dated the onset of pitting corrosion to within months of the 2019 sinking, with no gap consistent with a later maintenance intervention.",
+        "target_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+        "reason_text": "Deliberate maintenance visits could theoretically avoid disturbing fouling patterns, though such careful non-intervention is unusual. That said, uninterrupted, undisturbed biofouling growth is exactly what a truly neglected wreck would exhibit absent any maintenance calls.",
+        "gold_lr": 11.0657,
+        "guessed_lr": 1.1,
+        "gold_direction": "support",
+        "kind": "mismatch",
+        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-2",
+        "target": "node-1",
+        "source_text": "The proof-of-loss form submitted by the Meridian Star's owner and countersigned by Halcyon Mutual's claims adjuster in January 2020 contains a printed abandonment clause ceding the owner's rights in the wreck to the underwriters upon payment.",
+        "target_text": "The Meridian Star's hull and machinery policy, Clause 19 of the Halcyon Mutual cover, defines a constructive total loss payment as compensation for the insured's economic loss without reference to any transfer of the vessel's title.",
+        "reason_text": "Insurers sometimes append boilerplate abandonment wording to forms despite an indemnity-only policy clause. That said, a policy silent on title transfer would not need an abandonment clause on the claim form.",
+        "gold_lr": 0.4374,
+        "guessed_lr": 0.6,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      }
+    ],
+    "gate_errors": [],
+    "attack_edges_checked": 7
+  },
+  "prior_gate": {
+    "checked": 32,
+    "failures": [
+      {
+        "check": "prior_gate",
+        "node": "node-17",
+        "blurb": "\u201cHalcyon Mutual Underwriters took no steps after settling the claim to assert or preserve any continuing proprietary interest in the Meridian Star wreck\u201d: Nothing but secondhand talk among claims-handling circles attests to this. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.173,
+        "graded": 0.4,
+        "note": "blurb graded at 0.40; the prior is 0.17 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-25",
+        "blurb": "\u201cA search of the flag state's vessel registry found no application by the Meridian Star's owner to deregister or transfer the vessel following its 2019 sinking\u201d: An independent maritime clerk's registry search found this, though such searches occasionally miss records held elsewhere. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.516,
+        "graded": 0.82,
+        "note": "blurb graded at 0.82; the prior is 0.52 (an even chance)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-26",
+        "blurb": "\u201cLloyd's List's shipping casualty register recorded no owner-submitted update to the Meridian Star's entry between the 2019 sinking and Tritonis's 2021 arrival at the site\u201d: A Lloyd's List archivist's review of the casualty register entry supports this, though such reviews sometimes overlook later amendments. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.547,
+        "graded": 0.78,
+        "note": "blurb graded at 0.78; the prior is 0.55 (an even chance)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-27",
+        "blurb": "\u201cA 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity\u201d: Before any of the present inquiry began, maritime academics were skeptical of this reading of customary abandonment doctrine, with most favoring a broader test. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.345,
+        "graded": 0.55,
+        "note": "blurb graded at 0.55; the prior is 0.35 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-29",
+        "blurb": "\u201cA survey of admiralty tribunal decisions since the Salvage Convention 1989 entered into force found that insurer subrogation following a constructive total loss payment was treated as continued ownership in every reported case examined\u201d: Before any of the present inquiry began, admiralty practitioners were largely skeptical of this sweeping a characterization of tribunal practice, though a minority entertained it. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.358,
+        "graded": 0.15,
+        "note": "blurb graded at 0.15; the prior is 0.36 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-31",
+        "blurb": "\u201cProfessor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required\u201d: Nothing but a single retained expert's contested opinion, of a kind that rival experts routinely dispute, attests to this standard. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.169,
+        "graded": 0.6,
+        "note": "blurb graded at 0.60; the prior is 0.17 (unlikely)"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "prior_gate",
+        "node": "node-29",
+        "blurb": "\u201cA survey of admiralty tribunal decisions since the Salvage Convention 1989 entered into force found that insurer subrogation following a constructive total loss payment was treated as continued ownership in every reported case examined\u201d: Nothing but secondhand talk among arbitration clerks, of a kind that is sometimes borne out, attests to this. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.358,
+        "graded": 0.15,
+        "note": "blurb graded at 0.15; the prior is 0.36 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-31",
+        "blurb": "\u201cProfessor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required\u201d: A single academic's uncorroborated report, of a kind that seldom withstands cross-examination, asserts this. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.169,
+        "graded": 0.5,
+        "note": "blurb graded at 0.50; the prior is 0.17 (unlikely)"
+      }
+    ],
+    "gate_errors": []
+  },
+  "blurb_gate": {
+    "checked": 15,
+    "failures": [],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "healing_rounds": [
+    {
+      "round": 2,
+      "reannotated_chunks": [
+        "c2"
+      ],
+      "reason_regen_chunks": [
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c8"
+      ],
+      "blurb_regen_chunks": [
+        "c2",
+        "c8",
+        "c9"
+      ],
+      "propositions": {
+        "node-1": {
+          "before": "The Meridian Star's hull and machinery policy, Clause 19 of the Halcyon Mutual cover, defines a constructive total loss payment as compensation for the insured's economic loss without reference to any transfer of the vessel's title.",
+          "after": "The Meridian Star total-loss claim file contains no clause purporting to transfer title of the wreck to Halcyon Mutual Underwriters."
+        },
+        "node-2": {
+          "before": "The proof-of-loss form submitted by the Meridian Star's owner and countersigned by Halcyon Mutual's claims adjuster in January 2020 contains a printed abandonment clause ceding the owner's rights in the wreck to the underwriters upon payment.",
+          "after": "The claim file's payment mechanics operate identically to a standard indemnity settlement regardless of whether ownership of the wreck passes to the insurer."
+        },
+        "node-3": {
+          "before": "Halcyon Mutual's settlement of the Meridian Star claim effected a transfer of the owner's proprietary rights in the wreck to the underwriters.",
+          "after": "The proof-of-loss form signed by the shipowner's manager characterizes the payment received as compensation for the vessel's loss in value rather than as a surrender of the owner's proprietary rights."
+        },
+        "node-4": {
+          "before": "The claims adjuster's settlement memorandum, filed alongside the proof-of-loss form, references the printed abandonment clause as the operative basis for closing the file.",
+          "after": "The proof-of-loss form's signature block identifies the signatory only by his position as the owner's claims manager, with no reference to any abandonment authority."
+        },
+        "node-5": {
+          "before": "Halcyon Mutual's outside counsel sent a letter to the owner's solicitors in March 2020 acknowledging receipt of the signed proof-of-loss form and confirming the abandonment clause had taken effect.",
+          "after": "Halcyon Mutual's standard policy wording, as filed with the UK's insurance regulator, defines constructive total loss payment as satisfying the insurer's indemnity obligation under the hull policy."
+        },
+        "node-6": {
+          "before": "The Meridian Star's original hull policy, issued by Halcyon Mutual in 2017, incorporates by reference the Institute Time Clauses (Hulls) provision that a constructive total loss settlement operates strictly as indemnity absent a separate notice of abandonment served by the assured.",
+          "after": "The claim file includes a memorandum from Halcyon Mutual's in-house counsel advising that no abandonment notice under section 62 of the Marine Insurance Act 1906 was ever served by the owner."
+        }
+      },
+      "reasons": {
+        "node-1->root": {
+          "before": "An indemnity-only clause means payment settles economic loss without shifting title from owner. That said, even where abandonment occurs, insurers may still draft indemnity-style clauses as boilerplate, though rarely so.",
+          "after": "Insurers who intend no title transfer typically omit any such clause from the file. That said, an abandoned wreck's file might still lack a transfer clause through mere drafting oversight, though that is uncommon."
+        },
+        "node-10->node-9": {
+          "before": "Deliberate maintenance visits could theoretically avoid disturbing fouling patterns, though such careful non-intervention is unusual. That said, uninterrupted, undisturbed biofouling growth is exactly what a truly neglected wreck would exhibit absent any maintenance calls.",
+          "after": "Corrosion beginning immediately after sinking with no maintenance gap is precisely what a genuine sacrificial anti-corrosion treatment predicts. That said, untreated hulls occasionally show corrosion patterns that coincidentally resemble the onset expected after a sacrificial coating."
+        },
+        "node-11->node-9": {
+          "before": "Maintenance efforts could in principle target structural elements while leaving pitting corrosion undisturbed, though this is an atypical outcome. That said, corrosion beginning right at the sinking and continuing unbroken is the natural signature of a wreck receiving no remedial attention.",
+          "after": "Identical sonar imagery with no intervening dive is exactly consistent with a coating applied before the sinking, not after. That said, a later maintenance dive to apply such a coating could still leave debris and cargo positions undisturbed if conducted with care."
+        },
+        "node-12->node-8": {
+          "before": "Hatches frozen in the same storm-damaged, open state since the loss report strongly suggest no one ever intervened to secure or repair them. That said, even under an active preservation program, crews might deliberately leave storm-damaged hatches untouched pending salvage, though that is an unusual choice.",
+          "after": "Tags bearing only original 2019 markings are exactly what an untouched, unpreserved wreck's hatch covers would accompany. That said, preservers focused on hull and cargo integrity might still neglect to add supplementary tags or seals."
+        },
+        "node-13->node-7": {
+          "before": "Genuine owner-authorized upkeep would rarely leave any trace of contracted maintenance work in classification records. That said, even where the wreck was left untended, a club-commissioned report could still omit unrelated maintenance paperwork by oversight.",
+          "after": "Genuine owner-authorized upkeep would leave no fresh contractor invoice since no new servicing occurred. That said, an inspector could overlook or misfile a genuine work order, though such lapses are uncommon."
+        },
+        "node-14->node-13": {
+          "before": "No dispatch of any inspection vessel or dive team is exactly what one expects if no servicing contract ever existed. That said, servicing could occasionally be arranged through a separate contractor not logged in the classification society's own dispatch records.",
+          "after": "No dispatched vessel or dive team explains why no servicing invoice would ever be generated. That said, a contractor could service the wreck off-register without triggering the classification society's dispatch log."
+        },
+        "node-15->node-13": {
+          "before": "A genuinely serviced hull's anodes would typically show far less mass loss, and an unlogged replacement using near-identical stock is an unusual coincidence. That said, if no work order for hull protection existed, anodes would be expected to show the wear of untouched original installation.",
+          "after": "Recently installed replacement anodes commissioned after the sinking could still show similarly high retained mass. That said, anode preservation at that level fits a system left untouched since original installation, matching no post-sinking work order."
+        },
+        "node-16->root": {
+          "before": "Even where title was retained, an insurer's passive conduct could still superficially resemble abandonment through mere administrative inattention. That said, abandonment would leave the wreck legally ownerless, so insurer conduct matching abandonment is unremarkable.",
+          "after": "An owner's genuine abandonment would typically produce exactly this passive insurer conduct. That said, even where owners retain title, insurers often lapse into abandonment-like passivity anyway."
+        },
+        "node-17->node-16": {
+          "before": "A genuine abandonment naturally produces silence, since there is no remaining interest left to protect. That said, an insurer retaining a proprietary interest could still fail to act on it through oversight or a deliberate wait-and-see litigation strategy.",
+          "after": "A completed abandonment naturally leaves the payer with nothing further to assert or protect. That said, even while retaining an interest, an insurer might simply neglect paperwork through oversight or inattention."
+        },
+        "node-18->node-17": {
+          "before": "Genuinely taking no steps to preserve an interest would ordinarily show up as the file being shelved and forgotten. That said, an insurer could still let a file go administratively dormant while quietly reserving or pursuing its rights through other channels.",
+          "after": "Taking no steps to preserve rights typically leaves the file dormant and formally closed. That said, a file can be closed for routine bookkeeping reasons while rights are still quietly reserved elsewhere."
+        },
+        "node-19->node-18": {
+          "before": "A file truly closed and treated as dead matter would typically be preceded by exactly such a formal recommendation to stop monitoring it. That said, a memo recommending closure could exist yet not reflect actual practice, if the file was later reopened or informally tracked.",
+          "after": "A genuinely dead file would ordinarily be reflected in exactly such a closure memo. That said, a closure recommendation could occasionally be drafted even while the matter remains substantively monitored."
+        },
+        "node-2->node-1": {
+          "before": "Insurers sometimes append boilerplate abandonment wording to forms despite an indemnity-only policy clause. That said, a policy silent on title transfer would not need an abandonment clause on the claim form.",
+          "after": "Insurers drafting a genuine transfer would typically tailor mechanics to reflect that changed ownership. That said, identical mechanics could persist even absent a transfer clause, though such uniformity is somewhat unusual."
+        },
+        "node-20->node-18": {
+          "before": "True administrative abandonment of the file would coincide with the underlying hull cover simply lapsing unremarked. That said, an active continuing file could still see the hull entry dropped from renewal for unrelated underwriting or clerical reasons.",
+          "after": "A truly dead file would predictably show the hull entry dropped with no wreck endorsement. That said, an unendorsed entry removal could rarely stem from clerical slippage despite a file still being live."
+        },
+        "node-27->root": {
+          "before": "A joint expert panel's strict affirmative-act standard is exactly what makes mere indemnity insufficient to abandon. That said, even genuine abandonment could coincide with a strict panel test by chance, though such coincidence is rare.",
+          "after": "Retired judges might still articulate a strict affirmative-act rule by cautious drafting, though such divergence from actual owner conduct is unusual. That said, an affirmative-act requirement, if it exists, makes mere indemnity receipt insufficient, so retired judges naturally state it."
+        },
+        "node-3->node-2": {
+          "before": "A proprietary transfer naturally follows a form's printed clause ceding the owner's rights upon payment. That said, a form could still carry unenforced boilerplate ceding rights even where no real transfer occurred.",
+          "after": "Framing the payment as mere compensation is exactly what identical indemnity-style mechanics would produce. That said, a genuinely ownership-shifting arrangement could still be described as compensation, though such mislabeling is rare."
+        },
+        "node-31->node-27": {
+          "before": "An expert loosening abandonment to mere payment directly undercuts any affirmative-act requirement the panel might adopt. That said, the panel could still demand an affirmative act despite a contrary expert view, though such divergence is uncommon.",
+          "after": "A professor's contrary indemnity-only standard is exactly the rival view the judges' affirmative-act opinion was written to reject. That said, an expert might advance an indemnity-only standard even without any countervailing affirmative-act opinion, though such isolated advocacy is uncommon."
+        },
+        "node-32->node-27": {
+          "before": "Practitioner consensus treating silence as abandonment cuts against any strict affirmative-act requirement the panel adopts. That said, the panel could still impose an affirmative-act rule despite contrary commentary, though such divergence is uncommon.",
+          "after": "Practitioner consensus treating post-payment silence as abandonment evidence is the very customary backdrop the judges' opinion formalizes. That said, such a practitioner survey could still emerge even absent any affirmative-act opinion, though that would be a coincidental convergence."
+        },
+        "node-4->node-3": {
+          "before": "An adjuster closing the file on that clause reflects the transfer it was meant to record. That said, an adjuster might cite the clause administratively even where no genuine transfer took legal effect.",
+          "after": "A signatory listed only by ordinary claims title fits a form meant as compensation, not surrender. That said, a surrender-oriented form could still list the signatory by ordinary title through careless drafting, though uncommon."
+        },
+        "node-5->node-3": {
+          "before": "Counsel's confirmation that the clause took effect corroborates that rights actually passed to underwriters. That said, counsel could mistakenly or routinely affirm the clause's effect despite no valid transfer occurring.",
+          "after": "Policy wording treating payment as satisfying indemnity supports reading the form as compensation, not surrender. That said, a surrender-oriented form could still arise despite standard indemnity wording, though such divergence is uncommon."
+        },
+        "node-6->node-1": {
+          "before": "Standard Institute Time Clauses language confirms indemnity-only settlements absent a separate abandonment notice. That said, even an indemnity-only policy could incorporate such clauses while still permitting title transfer through other means.",
+          "after": "Counsel confirming no abandonment notice was served strongly implies no transfer clause exists. That said, such a memo could still appear even if a transfer clause were present, though rarely."
+        },
+        "node-7->root": {
+          "before": "Abandoned wrecks can occasionally show slowed decay from residual coatings or calm seas, masking the absence of real upkeep. That said, if abandonment never occurred, owners would plausibly still be arranging upkeep, matching the documented condition.",
+          "after": "Continuing preservation measures indicate an owner still asserting and protecting its property interest. That said, even where abandonment eventually occurred, a wreck can transiently show remnants of pre-sinking maintenance."
+        },
+        "node-8->node-7": {
+          "before": "Genuine untended decay is hard to distinguish from stalled or absent upkeep, matching preserved-condition findings. That said, unrelenting decay consistent with total neglect would be an odd byproduct of active preservation work.",
+          "after": "Authorized preservation would deliberately leave the storm-damaged hatches undisturbed as a documented baseline. That said, untended decay could coincidentally freeze the hatches in their original storm-damaged positions too."
+        },
+        "node-9->node-8": {
+          "before": "Confirmed deliberate maintenance activity would naturally leave a wreck showing something other than pure untended decay. That said, even with maintenance underway, isolated untreated sections could still mimic full neglect, though this is uncommon.",
+          "after": "Even amid such maintenance, the hatch covers specifically could still by chance remain in their original storm-damaged positions. That said, a sacrificial coating strongly implies ongoing owner maintenance, making genuinely undisturbed storm-damaged hatch positions unlikely to have arisen naturally."
+        }
+      },
+      "blurbs": {
+        "node-1": {
+          "before": "\u201cThe Meridian Star's hull and machinery policy, Clause 19 of the Halcyon Mutual cover, defines a constructive total loss payment as compensation for the insured's economic loss without reference to any transfer of the vessel's title\u201d: Before any of the present inquiry began, marine insurance commentators generally doubted this, treating it as an unusually narrow reading of the clause. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe Meridian Star total-loss claim file contains no clause purporting to transfer title of the wreck to Halcyon Mutual Underwriters\u201d: Before any of the present inquiry began, claims-file auditors doubted this, though a minority thought it plausible. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-2": {
+          "before": "\u201cThe proof-of-loss form submitted by the Meridian Star's owner and countersigned by Halcyon Mutual's claims adjuster in January 2020 contains a printed abandonment clause ceding the owner's rights in the wreck to the underwriters upon payment\u201d: Nothing but scattered talk among claims-file clerks attests to this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe claim file's payment mechanics operate identically to a standard indemnity settlement regardless of whether ownership of the wreck passes to the insurer\u201d: Before any of the present inquiry began, insurance practitioners were skeptical of this, regarding it as an overreading of routine payment mechanics. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-27": {
+          "before": "\u201cA 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity\u201d: Before any of the present inquiry began, admiralty scholars were largely unpersuaded by this, viewing it as an overstatement of what customary doctrine requires. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity\u201d: Before any of the present inquiry began, admiralty commentators were doubtful of this, with most favoring a broader view of what counts as relinquishment. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-28": {
+          "before": "\u201cPayment of a constructive total loss by an insurer effects a statutory transfer of title by subrogation rather than a relinquishment of ownership by the shipowner\u201d: Before any of the present inquiry began, admiralty commentators largely rejected this, regarding subrogation as distinct from continued title in most analyses. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cPayment of a constructive total loss by an insurer effects a statutory transfer of title by subrogation rather than a relinquishment of ownership by the shipowner\u201d: Before any of the present inquiry began, admiralty commentators broadly rejected this, regarding it as an implausible reading of settled indemnity principles. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-29": {
+          "before": "\u201cA survey of admiralty tribunal decisions since the Salvage Convention 1989 entered into force found that insurer subrogation following a constructive total loss payment was treated as continued ownership in every reported case examined\u201d: Nothing but secondhand talk among arbitration clerks, of a kind that is sometimes borne out, attests to this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA survey of admiralty tribunal decisions since the Salvage Convention 1989 entered into force found that insurer subrogation following a constructive total loss payment was treated as continued ownership in every reported case examined\u201d: Before any of the present inquiry began, practitioners occasionally floated this, though most who considered the point thought it overstated. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-3": {
+          "before": "\u201cHalcyon Mutual's settlement of the Meridian Star claim effected a transfer of the owner's proprietary rights in the wreck to the underwriters\u201d: Before any of the present inquiry began, maritime arbitrators were evenly split on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe proof-of-loss form signed by the shipowner's manager characterizes the payment received as compensation for the vessel's loss in value rather than as a surrender of the owner's proprietary rights\u201d: Before any of the present inquiry began, marine insurance specialists were evenly split on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-30": {
+          "before": "\u201cProfessor Elinor Vasko's 2021 treatise on marine insurance law catalogues 14 reported tribunal rulings in which underwriters who paid a constructive total loss were recognized as the wreck's titled owners for salvage purposes\u201d: A specialist maritime law reviewer's citation check of this is disputed, with roughly as many crediting the count as questioning it. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cProfessor Elinor Vasko's 2021 treatise on marine insurance law catalogues 14 reported tribunal rulings in which underwriters who paid a constructive total loss were recognized as the wreck's titled owners for salvage purposes\u201d: A published academic treatise catalogues rulings said to support this; other scholars reviewing the same rulings read them differently. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-31": {
+          "before": "\u201cProfessor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required\u201d: A single academic's uncorroborated report, of a kind that seldom withstands cross-examination, asserts this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cProfessor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required\u201d: Only a single retained expert's report, of a kind that often reflects the instructing party's position, asserts this standard. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-32": {
+          "before": "\u201cA survey of admiralty case commentary published in the Journal of Maritime Law between 1995 and 2015 found that a majority of contributing practitioners characterized post-payment owner silence toward a wreck as evidence of abandonment rather than mere passivity\u201d: The published journal survey's tallied results record this, though such literature surveys are occasionally skewed by which practitioners chose to respond. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA survey of admiralty case commentary published in the Journal of Maritime Law between 1995 and 2015 found that a majority of contributing practitioners characterized post-payment owner silence toward a wreck as evidence of abandonment rather than mere passivity\u201d: The journal's published survey of practitioner commentary records this finding, though such literature surveys occasionally miscount contributor views. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-4": {
+          "before": "\u201cThe claims adjuster's settlement memorandum, filed alongside the proof-of-loss form, references the printed abandonment clause as the operative basis for closing the file\u201d: Reviewers of the adjuster's internal filings are divided, with about as many crediting this as doubting it. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe proof-of-loss form's signature block identifies the signatory only by his position as the owner's claims manager, with no reference to any abandonment authority\u201d: Clerks who reviewed similar signature blocks are about evenly divided on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-5": {
+          "before": "\u201cHalcyon Mutual's outside counsel sent a letter to the owner's solicitors in March 2020 acknowledging receipt of the signed proof-of-loss form and confirming the abandonment clause had taken effect\u201d: Only secondhand chatter among the owner's solicitors' junior staff, of a kind rarely borne out, suggests this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cHalcyon Mutual's standard policy wording, as filed with the UK's insurance regulator, defines constructive total loss payment as satisfying the insurer's indemnity obligation under the hull policy\u201d: Nothing but loose talk among policy administrators, rarely reliable in such matters, suggests this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-6": {
+          "before": "\u201cThe Meridian Star's original hull policy, issued by Halcyon Mutual in 2017, incorporates by reference the Institute Time Clauses (Hulls) provision that a constructive total loss settlement operates strictly as indemnity absent a separate notice of abandonment served by the assured\u201d: The policy wording lodged with the underwriting registry records this, though such incorporations by reference are occasionally contested. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe claim file includes a memorandum from Halcyon Mutual's in-house counsel advising that no abandonment notice under section 62 of the Marine Insurance Act 1906 was ever served by the owner\u201d: The claim file's preserved internal memorandum states this, though such memoranda are occasionally incomplete. Debaters may present additional evidence supporting or opposing the claim."
+        }
+      }
+    }
+  ],
+  "verification": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "stale_blurb_frames": [],
+    "changed_propositions": [
+      "node-1",
+      "node-2",
+      "node-3",
+      "node-4",
+      "node-5",
+      "node-6"
+    ],
+    "changed_blurbs": [
+      "node-1",
+      "node-2",
+      "node-27",
+      "node-28",
+      "node-29",
+      "node-3",
+      "node-30",
+      "node-31",
+      "node-32",
+      "node-4",
+      "node-5",
+      "node-6"
+    ],
+    "sibling_recheck": {
+      "checked": 3,
+      "failures": [
+        {
+          "check": "sibling_gate",
+          "target": "root",
+          "offending": [
+            "node-1",
+            "node-16"
+          ],
+          "offending_texts": {
+            "node-1": "The Meridian Star total-loss claim file contains no clause purporting to transfer title of the wreck to Halcyon Mutual Underwriters.",
+            "node-16": "Halcyon Mutual Underwriters' post-payment conduct toward the Meridian Star wreck is consistent with a completed abandonment of the res by its owner."
+          },
+          "note": "Both node-1 (Halcyon's claim file) and node-16 (Halcyon's post-payment conduct) are drawn from the same actor, Halcyon Mutual Underwriters, whose own self-interested record-keeping and behavior could jointly determine both claims rather than being independent channels."
+        }
+      ],
+      "gate_errors": []
+    },
+    "edge_recheck": {
+      "checked": 23,
+      "failures": [
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "root",
+          "source_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+          "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+          "reason_text": "Continuing preservation measures indicate an owner still asserting and protecting its property interest. That said, even where abandonment eventually occurred, a wreck can transiently show remnants of pre-sinking maintenance.",
+          "gold_lr": 0.1743,
+          "guessed_lr": 2.5,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-27",
+          "target": "root",
+          "source_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+          "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+          "reason_text": "Retired judges might still articulate a strict affirmative-act rule by cautious drafting, though such divergence from actual owner conduct is unusual. That said, an affirmative-act requirement, if it exists, makes mere indemnity receipt insufficient, so retired judges naturally state it.",
+          "gold_lr": 0.0295,
+          "guessed_lr": 2.5,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-31",
+          "target": "node-27",
+          "source_text": "Professor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required.",
+          "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+          "reason_text": "A professor's contrary indemnity-only standard is exactly the rival view the judges' affirmative-act opinion was written to reject. That said, an expert might advance an indemnity-only standard even without any countervailing affirmative-act opinion, though such isolated advocacy is uncommon.",
+          "gold_lr": 9.5236,
+          "guessed_lr": 0.6,
+          "gold_direction": "support",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-32",
+          "target": "node-27",
+          "source_text": "A survey of admiralty case commentary published in the Journal of Maritime Law between 1995 and 2015 found that a majority of contributing practitioners characterized post-payment owner silence toward a wreck as evidence of abandonment rather than mere passivity.",
+          "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+          "reason_text": "Practitioner consensus treating post-payment silence as abandonment evidence is the very customary backdrop the judges' opinion formalizes. That said, such a practitioner survey could still emerge even absent any affirmative-act opinion, though that would be a coincidental convergence.",
+          "gold_lr": 4.303,
+          "guessed_lr": 0.6,
+          "gold_direction": "support",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-8",
+          "target": "node-7",
+          "source_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+          "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+          "reason_text": "Authorized preservation would deliberately leave the storm-damaged hatches undisturbed as a documented baseline. That said, untended decay could coincidentally freeze the hatches in their original storm-damaged positions too.",
+          "gold_lr": 9.722,
+          "guessed_lr": 0.7,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-15",
+          "target": "node-13",
+          "source_text": "Tritonis's on-site salvage log records that the recovered cathodic anodes retained over eighty percent of their original mass, consistent with installation shortly before the vessel's loss.",
+          "target_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+          "reason_text": "Recently installed replacement anodes commissioned after the sinking could still show similarly high retained mass. That said, anode preservation at that level fits a system left untouched since original installation, matching no post-sinking work order.",
+          "gold_lr": 0.048,
+          "guessed_lr": 1.8,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-9",
+          "target": "node-8",
+          "source_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+          "target_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+          "reason_text": "Even amid such maintenance, the hatch covers specifically could still by chance remain in their original storm-damaged positions. That said, a sacrificial coating strongly implies ongoing owner maintenance, making genuinely undisturbed storm-damaged hatch positions unlikely to have arisen naturally.",
+          "gold_lr": 0.0348,
+          "guessed_lr": 0.85,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-13",
+          "target": "node-7",
+          "source_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+          "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+          "reason_text": "Genuine owner-authorized upkeep would leave no fresh contractor invoice since no new servicing occurred. That said, an inspector could overlook or misfile a genuine work order, though such lapses are uncommon.",
+          "gold_lr": 10.6413,
+          "guessed_lr": 0.6,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-12",
+          "target": "node-8",
+          "source_text": "Tritonis's salvage log records that the ship's identification plates and cargo manifest tags recovered from the wreck bore only the original 2019 markings, with no supplementary tags or seals affixed after the sinking.",
+          "target_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+          "reason_text": "Tags bearing only original 2019 markings are exactly what an untouched, unpreserved wreck's hatch covers would accompany. That said, preservers focused on hull and cargo integrity might still neglect to add supplementary tags or seals.",
+          "gold_lr": 17.9446,
+          "guessed_lr": 1.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-10",
+          "target": "node-9",
+          "source_text": "Metallurgical analysis of hull plate samples recovered by Tritonis in 2021 dated the onset of pitting corrosion to within months of the 2019 sinking, with no gap consistent with a later maintenance intervention.",
+          "target_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+          "reason_text": "Corrosion beginning immediately after sinking with no maintenance gap is precisely what a genuine sacrificial anti-corrosion treatment predicts. That said, untreated hulls occasionally show corrosion patterns that coincidentally resemble the onset expected after a sacrificial coating.",
+          "gold_lr": 11.0657,
+          "guessed_lr": 1.8,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-11",
+          "target": "node-9",
+          "source_text": "Sonar surveys of the Meridian Star site taken in mid-2019 and again by Tritonis in 2021 show identical positions of debris and cargo containers, with no evidence of any intervening recovery or securing dive.",
+          "target_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+          "reason_text": "Identical sonar imagery with no intervening dive is exactly consistent with a coating applied before the sinking, not after. That said, a later maintenance dive to apply such a coating could still leave debris and cargo positions undisturbed if conducted with care.",
+          "gold_lr": 16.2994,
+          "guessed_lr": 1.1,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "The claim file's payment mechanics operate identically to a standard indemnity settlement regardless of whether ownership of the wreck passes to the insurer.",
+          "target_text": "The Meridian Star total-loss claim file contains no clause purporting to transfer title of the wreck to Halcyon Mutual Underwriters.",
+          "reason_text": "Insurers drafting a genuine transfer would typically tailor mechanics to reflect that changed ownership. That said, identical mechanics could persist even absent a transfer clause, though such uniformity is somewhat unusual.",
+          "gold_lr": 0.4374,
+          "guessed_lr": 1.3,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        }
+      ],
+      "gate_errors": []
+    },
+    "prior_recheck": {
+      "checked": 12,
+      "failures": [
+        {
+          "check": "prior_gate",
+          "node": "node-6",
+          "blurb": "\u201cThe claim file includes a memorandum from Halcyon Mutual's in-house counsel advising that no abandonment notice under section 62 of the Marine Insurance Act 1906 was ever served by the owner\u201d: The claim file's preserved internal memorandum states this, though such memoranda are occasionally incomplete. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.66,
+          "graded": 0.9,
+          "note": "blurb graded at 0.90; the prior is 0.66 (likely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-29",
+          "blurb": "\u201cA survey of admiralty tribunal decisions since the Salvage Convention 1989 entered into force found that insurer subrogation following a constructive total loss payment was treated as continued ownership in every reported case examined\u201d: Before any of the present inquiry began, practitioners occasionally floated this, though most who considered the point thought it overstated. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.358,
+          "graded": 0.15,
+          "note": "blurb graded at 0.15; the prior is 0.36 (unlikely)"
+        }
+      ],
+      "gate_errors": []
+    },
+    "blurb_recheck": {
+      "checked": 6,
+      "failures": [],
+      "gate_errors": []
+    }
+  },
+  "verification_rounds": [
+    {
+      "round": 1,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "changed_propositions": [
+        "node-1",
+        "node-10",
+        "node-11",
+        "node-12",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-6",
+        "node-8",
+        "node-9"
+      ],
+      "changed_blurbs": [],
+      "sibling_recheck": {
+        "checked": 6,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-3",
+            "offending": [
+              "node-4",
+              "node-5"
+            ],
+            "offending_texts": {
+              "node-4": "The claims adjuster's settlement memorandum, filed alongside the proof-of-loss form, references the printed abandonment clause as the operative basis for closing the file.",
+              "node-5": "Halcyon Mutual's outside counsel sent a letter to the owner's solicitors in March 2020 acknowledging receipt of the signed proof-of-loss form and confirming the abandonment clause had taken effect."
+            },
+            "note": "Both claims rest on the same triggering event/mechanism\u2014the abandonment clause taking effect via the signed proof-of-loss form\u2014rather than being independent evidentiary channels."
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-1",
+            "offending": [
+              "node-6"
+            ],
+            "offending_texts": {
+              "node-6": "The Meridian Star's original hull policy, issued by Halcyon Mutual in 2017, incorporates by reference the Institute Time Clauses (Hulls) provision that a constructive total loss settlement operates strictly as indemnity absent a separate notice of abandonment served by the assured."
+            },
+            "note": "Node-6 describes the same policy's incorporated clause (the ITC Hulls provision) making the identical substantive claim about CTL as indemnity, effectively duplicating the target's own clause (Clause 19) rather than providing an independent channel.\""
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 19,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "root",
+            "source_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+            "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+            "reason_text": "Abandoned wrecks can occasionally show slowed decay from residual coatings or calm seas, masking the absence of real upkeep. That said, if abandonment never occurred, owners would plausibly still be arranging upkeep, matching the documented condition.",
+            "gold_lr": 0.1743,
+            "guessed_lr": 3.0,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-27",
+            "target": "root",
+            "source_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+            "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+            "reason_text": "A joint expert panel's strict affirmative-act standard is exactly what makes mere indemnity insufficient to abandon. That said, even genuine abandonment could coincide with a strict panel test by chance, though such coincidence is rare.",
+            "gold_lr": 0.0295,
+            "guessed_lr": 2.5,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-16",
+            "target": "root",
+            "source_text": "Halcyon Mutual Underwriters' post-payment conduct toward the Meridian Star wreck is consistent with a completed abandonment of the res by its owner.",
+            "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+            "reason_text": "Even where title was retained, an insurer's passive conduct could still superficially resemble abandonment through mere administrative inattention. That said, abandonment would leave the wreck legally ownerless, so insurer conduct matching abandonment is unremarkable.",
+            "gold_lr": 0.9901,
+            "guessed_lr": 0.7,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-32",
+            "target": "node-27",
+            "source_text": "A survey of admiralty case commentary published in the Journal of Maritime Law between 1995 and 2015 found that a majority of contributing practitioners characterized post-payment owner silence toward a wreck as evidence of abandonment rather than mere passivity.",
+            "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+            "reason_text": "Practitioner consensus treating silence as abandonment cuts against any strict affirmative-act requirement the panel adopts. That said, the panel could still impose an affirmative-act rule despite contrary commentary, though such divergence is uncommon.",
+            "gold_lr": 4.303,
+            "guessed_lr": 0.4,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-8",
+            "target": "node-7",
+            "source_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+            "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+            "reason_text": "Genuine untended decay is hard to distinguish from stalled or absent upkeep, matching preserved-condition findings. That said, unrelenting decay consistent with total neglect would be an odd byproduct of active preservation work.",
+            "gold_lr": 9.722,
+            "guessed_lr": 0.4,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-31",
+            "target": "node-27",
+            "source_text": "Professor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required.",
+            "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+            "reason_text": "An expert loosening abandonment to mere payment directly undercuts any affirmative-act requirement the panel might adopt. That said, the panel could still demand an affirmative act despite a contrary expert view, though such divergence is uncommon.",
+            "gold_lr": 9.5236,
+            "guessed_lr": 0.6,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-20",
+            "target": "node-18",
+            "source_text": "The P&I club's cover renewal schedule for the Meridian Star's registered owner shows the hull entry removed from the 2020 renewal listing without any corresponding endorsement referencing the wreck.",
+            "target_text": "Halcyon Mutual Underwriters' internal file on the Meridian Star was administratively closed and treated as a dead matter within months of the 2019 payout.",
+            "reason_text": "True administrative abandonment of the file would coincide with the underlying hull cover simply lapsing unremarked. That said, an active continuing file could still see the hull entry dropped from renewal for unrelated underwriting or clerical reasons.",
+            "gold_lr": 17.9615,
+            "guessed_lr": 2.2,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-13",
+            "target": "node-7",
+            "source_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+            "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+            "reason_text": "Genuine owner-authorized upkeep would rarely leave any trace of contracted maintenance work in classification records. That said, even where the wreck was left untended, a club-commissioned report could still omit unrelated maintenance paperwork by oversight.",
+            "gold_lr": 10.6413,
+            "guessed_lr": 1.3,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-9",
+            "target": "node-8",
+            "source_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+            "target_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+            "reason_text": "Confirmed deliberate maintenance activity would naturally leave a wreck showing something other than pure untended decay. That said, even with maintenance underway, isolated untreated sections could still mimic full neglect, though this is uncommon.",
+            "gold_lr": 0.0348,
+            "guessed_lr": 1.2,
+            "gold_direction": "attack",
+            "kind": "mismatch",
+            "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-15",
+            "target": "node-13",
+            "source_text": "Tritonis's on-site salvage log records that the recovered cathodic anodes retained over eighty percent of their original mass, consistent with installation shortly before the vessel's loss.",
+            "target_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+            "reason_text": "A genuinely serviced hull's anodes would typically show far less mass loss, and an unlogged replacement using near-identical stock is an unusual coincidence. That said, if no work order for hull protection existed, anodes would be expected to show the wear of untouched original installation.",
+            "gold_lr": 0.048,
+            "guessed_lr": 0.4,
+            "gold_direction": "attack",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-12",
+            "target": "node-8",
+            "source_text": "Tritonis's salvage log records that the ship's identification plates and cargo manifest tags recovered from the wreck bore only the original 2019 markings, with no supplementary tags or seals affixed after the sinking.",
+            "target_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+            "reason_text": "Hatches frozen in the same storm-damaged, open state since the loss report strongly suggest no one ever intervened to secure or repair them. That said, even under an active preservation program, crews might deliberately leave storm-damaged hatches untouched pending salvage, though that is an unusual choice.",
+            "gold_lr": 17.9446,
+            "guessed_lr": 2.5,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-10",
+            "target": "node-9",
+            "source_text": "Metallurgical analysis of hull plate samples recovered by Tritonis in 2021 dated the onset of pitting corrosion to within months of the 2019 sinking, with no gap consistent with a later maintenance intervention.",
+            "target_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+            "reason_text": "Deliberate maintenance visits could theoretically avoid disturbing fouling patterns, though such careful non-intervention is unusual. That said, uninterrupted, undisturbed biofouling growth is exactly what a truly neglected wreck would exhibit absent any maintenance calls.",
+            "gold_lr": 11.0657,
+            "guessed_lr": 0.4,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-11",
+            "target": "node-9",
+            "source_text": "Sonar surveys of the Meridian Star site taken in mid-2019 and again by Tritonis in 2021 show identical positions of debris and cargo containers, with no evidence of any intervening recovery or securing dive.",
+            "target_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+            "reason_text": "Maintenance efforts could in principle target structural elements while leaving pitting corrosion undisturbed, though this is an atypical outcome. That said, corrosion beginning right at the sinking and continuing unbroken is the natural signature of a wreck receiving no remedial attention.",
+            "gold_lr": 16.2994,
+            "guessed_lr": 1.1,
+            "gold_direction": "support",
+            "kind": "mismatch",
+            "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-2",
+            "target": "node-1",
+            "source_text": "The proof-of-loss form submitted by the Meridian Star's owner and countersigned by Halcyon Mutual's claims adjuster in January 2020 contains a printed abandonment clause ceding the owner's rights in the wreck to the underwriters upon payment.",
+            "target_text": "The Meridian Star's hull and machinery policy, Clause 19 of the Halcyon Mutual cover, defines a constructive total loss payment as compensation for the insured's economic loss without reference to any transfer of the vessel's title.",
+            "reason_text": "Insurers sometimes append boilerplate abandonment wording to forms despite an indemnity-only policy clause. That said, a policy silent on title transfer would not need an abandonment clause on the claim form.",
+            "gold_lr": 0.4374,
+            "guessed_lr": 0.6,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "prior_recheck": {
+        "checked": 2,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-29",
+            "blurb": "\u201cA survey of admiralty tribunal decisions since the Salvage Convention 1989 entered into force found that insurer subrogation following a constructive total loss payment was treated as continued ownership in every reported case examined\u201d: Nothing but secondhand talk among arbitration clerks, of a kind that is sometimes borne out, attests to this. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.358,
+            "graded": 0.15,
+            "note": "blurb graded at 0.15; the prior is 0.36 (unlikely)"
+          },
+          {
+            "check": "prior_gate",
+            "node": "node-31",
+            "blurb": "\u201cProfessor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required\u201d: A single academic's uncorroborated report, of a kind that seldom withstands cross-examination, asserts this. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.169,
+            "graded": 0.55,
+            "note": "blurb graded at 0.55; the prior is 0.17 (unlikely)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 1,
+        "failures": [],
+        "gate_errors": []
+      }
+    },
+    {
+      "round": 2,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "changed_propositions": [
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-6"
+      ],
+      "changed_blurbs": [
+        "node-1",
+        "node-2",
+        "node-27",
+        "node-28",
+        "node-29",
+        "node-3",
+        "node-30",
+        "node-31",
+        "node-32",
+        "node-4",
+        "node-5",
+        "node-6"
+      ],
+      "sibling_recheck": {
+        "checked": 3,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "root",
+            "offending": [
+              "node-1",
+              "node-16"
+            ],
+            "offending_texts": {
+              "node-1": "The Meridian Star total-loss claim file contains no clause purporting to transfer title of the wreck to Halcyon Mutual Underwriters.",
+              "node-16": "Halcyon Mutual Underwriters' post-payment conduct toward the Meridian Star wreck is consistent with a completed abandonment of the res by its owner."
+            },
+            "note": "Both node-1 (Halcyon's claim file) and node-16 (Halcyon's post-payment conduct) are drawn from the same actor, Halcyon Mutual Underwriters, whose own self-interested record-keeping and behavior could jointly determine both claims rather than being independent channels."
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 23,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "root",
+            "source_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+            "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+            "reason_text": "Continuing preservation measures indicate an owner still asserting and protecting its property interest. That said, even where abandonment eventually occurred, a wreck can transiently show remnants of pre-sinking maintenance.",
+            "gold_lr": 0.1743,
+            "guessed_lr": 2.5,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-27",
+            "target": "root",
+            "source_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+            "target_text": "The wreck of the container ship Meridian Star was not abandoned by its owners under the law of salvage",
+            "reason_text": "Retired judges might still articulate a strict affirmative-act rule by cautious drafting, though such divergence from actual owner conduct is unusual. That said, an affirmative-act requirement, if it exists, makes mere indemnity receipt insufficient, so retired judges naturally state it.",
+            "gold_lr": 0.0295,
+            "guessed_lr": 2.5,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-31",
+            "target": "node-27",
+            "source_text": "Professor Elinor Vasko's expert report to the tribunal states that under the standard she applies, a constructive total loss payment alone satisfies the threshold for abandonment of the res without any further owner conduct required.",
+            "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+            "reason_text": "A professor's contrary indemnity-only standard is exactly the rival view the judges' affirmative-act opinion was written to reject. That said, an expert might advance an indemnity-only standard even without any countervailing affirmative-act opinion, though such isolated advocacy is uncommon.",
+            "gold_lr": 9.5236,
+            "guessed_lr": 0.6,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-32",
+            "target": "node-27",
+            "source_text": "A survey of admiralty case commentary published in the Journal of Maritime Law between 1995 and 2015 found that a majority of contributing practitioners characterized post-payment owner silence toward a wreck as evidence of abandonment rather than mere passivity.",
+            "target_text": "A 2022 opinion authored by three retired Admiralty Court judges, commissioned jointly by both parties' counsel, concludes that customary abandonment doctrine requires an affirmative act of relinquishment distinct from receipt of an insurance indemnity.",
+            "reason_text": "Practitioner consensus treating post-payment silence as abandonment evidence is the very customary backdrop the judges' opinion formalizes. That said, such a practitioner survey could still emerge even absent any affirmative-act opinion, though that would be a coincidental convergence.",
+            "gold_lr": 4.303,
+            "guessed_lr": 0.6,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-8",
+            "target": "node-7",
+            "source_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+            "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+            "reason_text": "Authorized preservation would deliberately leave the storm-damaged hatches undisturbed as a documented baseline. That said, untended decay could coincidentally freeze the hatches in their original storm-damaged positions too.",
+            "gold_lr": 9.722,
+            "guessed_lr": 0.7,
+            "gold_direction": "support",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as attack, gold is support"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-15",
+            "target": "node-13",
+            "source_text": "Tritonis's on-site salvage log records that the recovered cathodic anodes retained over eighty percent of their original mass, consistent with installation shortly before the vessel's loss.",
+            "target_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+            "reason_text": "Recently installed replacement anodes commissioned after the sinking could still show similarly high retained mass. That said, anode preservation at that level fits a system left untouched since original installation, matching no post-sinking work order.",
+            "gold_lr": 0.048,
+            "guessed_lr": 1.8,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-9",
+            "target": "node-8",
+            "source_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+            "target_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+            "reason_text": "Even amid such maintenance, the hatch covers specifically could still by chance remain in their original storm-damaged positions. That said, a sacrificial coating strongly implies ongoing owner maintenance, making genuinely undisturbed storm-damaged hatch positions unlikely to have arisen naturally.",
+            "gold_lr": 0.0348,
+            "guessed_lr": 0.85,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-13",
+            "target": "node-7",
+            "source_text": "A classification society inspection report commissioned by the P&I club in early 2020 records no work order or contractor invoice for servicing the Meridian Star's hull protection systems after the 2019 sinking.",
+            "target_text": "The physical condition of the Meridian Star wreck as documented at the start of Tritonis's operations reflects the presence of owner-authorized preservation measures rather than untended decay.",
+            "reason_text": "Genuine owner-authorized upkeep would leave no fresh contractor invoice since no new servicing occurred. That said, an inspector could overlook or misfile a genuine work order, though such lapses are uncommon.",
+            "gold_lr": 10.6413,
+            "guessed_lr": 0.6,
+            "gold_direction": "support",
+            "kind": "mismatch",
+            "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-12",
+            "target": "node-8",
+            "source_text": "Tritonis's salvage log records that the ship's identification plates and cargo manifest tags recovered from the wreck bore only the original 2019 markings, with no supplementary tags or seals affixed after the sinking.",
+            "target_text": "A comparison of pre-sinking classification society photographs with Tritonis's 2021 site photographs found the cargo hold hatch covers in the same open, storm-damaged positions recorded immediately after the sinking.",
+            "reason_text": "Tags bearing only original 2019 markings are exactly what an untouched, unpreserved wreck's hatch covers would accompany. That said, preservers focused on hull and cargo integrity might still neglect to add supplementary tags or seals.",
+            "gold_lr": 17.9446,
+            "guessed_lr": 1.5,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-10",
+            "target": "node-9",
+            "source_text": "Metallurgical analysis of hull plate samples recovered by Tritonis in 2021 dated the onset of pitting corrosion to within months of the 2019 sinking, with no gap consistent with a later maintenance intervention.",
+            "target_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+            "reason_text": "Corrosion beginning immediately after sinking with no maintenance gap is precisely what a genuine sacrificial anti-corrosion treatment predicts. That said, untreated hulls occasionally show corrosion patterns that coincidentally resemble the onset expected after a sacrificial coating.",
+            "gold_lr": 11.0657,
+            "guessed_lr": 1.8,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-11",
+            "target": "node-9",
+            "source_text": "Sonar surveys of the Meridian Star site taken in mid-2019 and again by Tritonis in 2021 show identical positions of debris and cargo containers, with no evidence of any intervening recovery or securing dive.",
+            "target_text": "A metallurgical laboratory retained by Halcyon Mutual identified traces of a zinc-rich coating compound on sampled hull fragments consistent with a sacrificial anti-corrosion treatment applied to the vessel's underside.",
+            "reason_text": "Identical sonar imagery with no intervening dive is exactly consistent with a coating applied before the sinking, not after. That said, a later maintenance dive to apply such a coating could still leave debris and cargo positions undisturbed if conducted with care.",
+            "gold_lr": 16.2994,
+            "guessed_lr": 1.1,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-2",
+            "target": "node-1",
+            "source_text": "The claim file's payment mechanics operate identically to a standard indemnity settlement regardless of whether ownership of the wreck passes to the insurer.",
+            "target_text": "The Meridian Star total-loss claim file contains no clause purporting to transfer title of the wreck to Halcyon Mutual Underwriters.",
+            "reason_text": "Insurers drafting a genuine transfer would typically tailor mechanics to reflect that changed ownership. That said, identical mechanics could persist even absent a transfer clause, though such uniformity is somewhat unusual.",
+            "gold_lr": 0.4374,
+            "guessed_lr": 1.3,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "prior_recheck": {
+        "checked": 12,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-6",
+            "blurb": "\u201cThe claim file includes a memorandum from Halcyon Mutual's in-house counsel advising that no abandonment notice under section 62 of the Marine Insurance Act 1906 was ever served by the owner\u201d: The claim file's preserved internal memorandum states this, though such memoranda are occasionally incomplete. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.66,
+            "graded": 0.9,
+            "note": "blurb graded at 0.90; the prior is 0.66 (likely)"
+          },
+          {
+            "check": "prior_gate",
+            "node": "node-29",
+            "blurb": "\u201cA survey of admiralty tribunal decisions since the Salvage Convention 1989 entered into force found that insurer subrogation following a constructive total loss payment was treated as continued ownership in every reported case examined\u201d: Before any of the present inquiry began, practitioners occasionally floated this, though most who considered the point thought it overstated. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.358,
+            "graded": 0.15,
+            "note": "blurb graded at 0.15; the prior is 0.36 (unlikely)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 6,
+        "failures": [],
+        "gate_errors": []
+      }
+    }
+  ],
+  "qc_rounds": {
+    "requested": 2,
+    "run": 2
+  },
+  "generation_errors": [
+    {
+      "stage": "edge-reason regen for c5",
+      "error": "missing reason pairs for edges: [('node-17', 'node-16'), ('node-18', 'node-17'), ('node-19', 'node-18'), ('node-20', 'node-18')]"
+    },
+    {
+      "stage": "edge-reason regen for c3",
+      "error": "reason_if_true for edge ('node-10', 'node-9') is 27 words (want 8-16): 'corrosion onset tracking straight to the sinking is exactly what a genuine original sacrificial coating would produce, since such coatings govern how pitting develops from day one'"
+    }
+  ],
+  "usage": {
+    "node_text_qc": {
+      "calls": 24,
+      "cost": 0.4651
+    },
+    "reasons": {
+      "calls": 31,
+      "cost": 0.6214
+    },
+    "reason_gates": {
+      "calls": 216,
+      "cost": 2.7055
+    },
+    "decoration_total": {
+      "calls": 271,
+      "cost": 3.7921
+    }
+  }
+}

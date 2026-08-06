@@ -1,0 +1,1232 @@
+{
+  "negation": {
+    "checked": 50,
+    "failures": [],
+    "remaining": []
+  },
+  "dangling": {
+    "checked": 51,
+    "failures": [
+      {
+        "check": "dangling",
+        "node": "node-19",
+        "text": "Mount Kailuana's phreatic eruption of this scale falls within the natural recurrence pattern documented for the volcano over the past several centuries.",
+        "phrase": "this scale falls within",
+        "note": "proposition contains 'this scale falls within' \u2014 a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)"
+      }
+    ],
+    "remaining": []
+  },
+  "verdict": {
+    "checked": 51,
+    "failures": [],
+    "remaining": []
+  },
+  "sibling_gate": {
+    "checked": 20,
+    "failures": [
+      {
+        "check": "sibling_gate",
+        "target": "node-38",
+        "offending": [
+          "node-39",
+          "node-43"
+        ],
+        "offending_texts": {
+          "node-39": "The drilling company's recorded fluid injection pressures at the time of breach remained within the range documented in the well's original engineering design.",
+          "node-43": "The drilling company's daily depth logs, cross-checked against the rig's bit-position telemetry, show the borehole reached 340 meters below the surveyed cap boundary of the aquifer."
+        },
+        "note": "Shared warrant: both rely on the drilling company's own recorded data/logs, which a single company insider could fabricate wholesale."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-43",
+        "offending": [
+          "node-44"
+        ],
+        "offending_texts": {
+          "node-44": "An independent recalibration of the rig's telemetry sensors found a systematic depth-reading offset of up to 45 meters during the weeks before the eruption."
+        },
+        "note": "node-44 examines the reliability of the same rig telemetry system that the target claim depends on, making it a shared instrumental warrant rather than an independent channel."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-44",
+        "offending": [
+          "node-45"
+        ],
+        "offending_texts": {
+          "node-45": "Maintenance records show the depth-telemetry sensors had not been recalibrated since the rig was redeployed from a previous drilling site eight months earlier."
+        },
+        "note": "Node-45's 'sensors not recalibrated in 8 months' is the mechanism/cause for the target's claimed 45m offset, so they sit on one causal chain rather than being independent evidence.\""
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-34",
+        "offending": [
+          "node-36"
+        ],
+        "offending_texts": {
+          "node-36": "Multiple generations of caretaker families have kept a shared oral record describing seasonal ground-warmth cycles on the mountain's upper slopes, passed down independent of any written company or government log."
+        },
+        "note": "Target and node-36 both cite the same shared oral tradition (multi-generational caretaker/elder accounts) as their sole warrant, so they are not independent channels.\""
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-24",
+        "offending": [
+          "node-25",
+          "node-28"
+        ],
+        "offending_texts": {
+          "node-25": "The interval between Mount Kailuana's last recorded phreatic event in 1962 and the 2026 steam-blast is markedly shorter than the intervals separating the six prior events identified in the crater lake core.",
+          "node-28": "Mount Kailuana's crater sediment record indicates the volcano follows a consistent multi-decade phreatic eruption cycle unrelated to any single external trigger."
+        },
+        "note": "Both evidence claims rely on the same crater-lake sediment core record as their sole warrant, rather than independent lines of evidence."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-10",
+        "offending": [
+          "node-11",
+          "node-14"
+        ],
+        "offending_texts": {
+          "node-11": "Microseismic activity beneath Mount Kailuana followed a pattern consistent with natural magmatic degassing rather than fluid injection at the drilling site.",
+          "node-14": "Borehole pressure and microseismic records show the hydrothermal reservoir beneath Mount Kailuana's flank was building toward a critical pressure threshold on a trajectory set before drilling equipment ever penetrated the reservoir."
+        },
+        "note": "Both node-11 and node-14 rely on the same underlying microseismic activity record as their shared instrumental warrant."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-2",
+        "offending": [
+          "node-3",
+          "node-6"
+        ],
+        "offending_texts": {
+          "node-3": "The tremor spectra and injection-rate records together indicate that wellhead fluid injection mechanically coupled to the reservoir's pressure buildup in the days before the blast.",
+          "node-6": "The observed rise in microseismic event density during the drilling program is mechanically linked to fluid injection at the wellhead."
+        },
+        "note": "Both node-3 and node-6 rely on the same shared mechanism \u2014 wellhead fluid injection mechanically coupling/linking to reservoir pressure and microseismic event density \u2014 making them restatements of one causal chain rather than independent evidence."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-3",
+        "offending": [
+          "node-4",
+          "node-5"
+        ],
+        "offending_texts": {
+          "node-4": "A cross-check of the seismic station clock synchronization logs found that the microseismicity swarm timestamps used in the tremor analysis were offset by several hours relative to the wellhead injection logs during the week before the eruption.",
+          "node-5": "Groundwater table sensors near the wellhead recorded a sudden drop in water level within hours of a scheduled increase in injection pressure, matching the timing recorded in the drilling company's own operations log."
+        },
+        "note": "Both node-4 and node-5 hinge on the same wellhead/drilling company injection log timestamps as their shared warrant for establishing timing correlations."
+      }
+    ],
+    "remaining": [
+      {
+        "check": "sibling_gate",
+        "target": "node-34",
+        "offending": [
+          "node-36"
+        ],
+        "offending_texts": {
+          "node-36": "Multiple generations of caretaker families have kept a shared oral record describing seasonal ground-warmth cycles on the mountain's upper slopes, passed down independent of any written company or government log."
+        },
+        "note": "Node-36 relies on the same shared oral generational record (elders'/caretaker families' tradition) that is the target claim's own warrant, rather than an independent channel."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-43",
+        "offending": [
+          "node-47"
+        ],
+        "offending_texts": {
+          "node-47": "The drilling operation penetrated well beyond the aquifer's confining cap layer during the exploratory drilling program."
+        },
+        "note": "Target's core-sample finding of aquifer-zone strata 40m below cap and node-47's claim that drilling penetrated well beyond the cap are the same underlying drilling-depth event, not independent channels."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-24",
+        "offending": [
+          "node-25"
+        ],
+        "offending_texts": {
+          "node-25": "The interval between Mount Kailuana's last recorded phreatic event in 1962 and the 2026 steam-blast is markedly shorter than the intervals separating the six prior events identified in the crater lake core."
+        },
+        "note": "node-25 explicitly cites \"the six prior events identified in the crater lake core,\" making it dependent on the same sediment core analysis as the target rather than an independent channel."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-2",
+        "offending": [
+          "node-3",
+          "node-6"
+        ],
+        "offending_texts": {
+          "node-3": "The seismic swarm beneath Mount Kailuana's flank displays a mechanical signature matching fluid injection into the borehole rather than a self-driven volcanic process.",
+          "node-6": "A statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began."
+        },
+        "note": "Both claims describe the same seismic swarm event (its mechanical signature and its spatial migration) recorded by the same monitoring network, making them two facets of one occurrence rather than independent channels."
+      }
+    ],
+    "gate_errors": []
+  },
+  "edge_gate": {
+    "checked": 50,
+    "failures": [
+      {
+        "check": "edge_gate",
+        "source": "node-38",
+        "target": "root",
+        "source_text": "The exploratory well's bore penetrated at least 40 meters through the confining rock layer capping the magma-heated aquifer.",
+        "target_text": "The proposed geothermal plant on Mount Kailuana's flank did not trigger the phreatic eruption that killed three surveyors",
+        "reason_text": "A breach that deep through the confining rock plausibly let the well disturb the pressurized aquifer directly. That said, even with the drilling not causing the blast, the bore could coincidentally have breached that deep layer for unrelated exploratory reasons.",
+        "gold_lr": 0.0744,
+        "guessed_lr": 0.4,
+        "gold_direction": "attack",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-19",
+        "target": "root",
+        "source_text": "The 2026 steam-blast at Mount Kailuana falls within the magnitude and behavior range documented for the volcano's prior phreatic events over the past three centuries.",
+        "target_text": "The proposed geothermal plant on Mount Kailuana's flank did not trigger the phreatic eruption that killed three surveyors",
+        "reason_text": "If drilling did not trigger the blast, it should simply resemble the volcano's historical phreatic pattern. That said, even a drilling-triggered blast could still coincidentally match past eruption magnitudes and behavior, though such mimicry is uncommon.",
+        "gold_lr": 18.0471,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-39",
+        "target": "node-38",
+        "source_text": "The drilling company's recorded fluid injection pressures at the time of breach remained within the range documented in the well's original engineering design.",
+        "target_text": "The exploratory well's bore penetrated at least 40 meters through the confining rock layer capping the magma-heated aquifer.",
+        "reason_text": "If the bore never truly reached that depth, operators would have far less reason to depart from the documented design pressures. That said, even a bore that breached the deep confining layer could still show injection pressures matching the original design range.",
+        "gold_lr": 0.6807,
+        "guessed_lr": 1.3,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-44",
+        "target": "node-43",
+        "source_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+        "target_text": "An independent third-party well-logging contractor's post-incident core sample analysis measured drilled rock composition consistent with aquifer-zone strata roughly 40 meters below the mapped cap boundary.",
+        "reason_text": "A liability-conscious company could still understate depth despite genuine aquifer-matching samples, though such falsification is uncommon. That said, if the bit never reached the aquifer, the company's report would naturally show depth staying within the cap.",
+        "gold_lr": 0.205,
+        "guessed_lr": 0.4,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-50",
+        "target": "node-47",
+        "source_text": "The rig's automated depth-limiter alarm logs show no triggered alerts for exceeding the pre-approved drilling depth at any point during the program.",
+        "target_text": "The drilling operation penetrated well beyond the aquifer's confining cap layer during the exploratory drilling program.",
+        "reason_text": "An intact depth-limiter system recording no exceedance alerts is exactly what one expects when drilling stayed within the approved depth. That said, even with true overdrilling, the alarm system could have failed to log or trigger the alert, though such failures are quite rare.",
+        "gold_lr": 0.0276,
+        "guessed_lr": 0.15,
+        "gold_direction": "attack",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (moderate vs decisive)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-45",
+        "target": "node-44",
+        "source_text": "The drilling crew's daily tour sheets record a bit-trip delay of six hours on the date the final depth was logged, during which no independent depth verification was performed.",
+        "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+        "reason_text": "An unverified six-hour gap is unremarkable if the final depth genuinely stayed within the cap. That said, even accurate deep drilling could coincidentally include an ordinary unverified bit-trip delay.",
+        "gold_lr": 1.3134,
+        "guessed_lr": 0.85,
+        "gold_direction": "support",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as attack, gold is support"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-46",
+        "target": "node-44",
+        "source_text": "A third-party wireline survey conducted two days after the incident measured the borehole's total depth using a calibrated tape-and-weight method and recorded a depth matching the company's reported figure within one meter.",
+        "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+        "reason_text": "The independent survey's close match is expected if the company's reported shallow depth was accurate all along. That said, if the company's depth figure were false, an independent calibrated survey would rarely land within a meter of it.",
+        "gold_lr": 0.0308,
+        "guessed_lr": 4.5,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-41",
+        "target": "node-40",
+        "source_text": "An independent audit of the drilling rig's sensor calibration records found the pressure gauges had been cross-checked against a reference standard three days before the incident.",
+        "target_text": "The well's downhole pressure sensors logged readings that never exceeded 85% of the casing's rated burst threshold during the drilling operation.",
+        "reason_text": "Sensors freshly cross-checked against a reference standard would reliably produce the low, accurate readings actually logged. That said, even with recent calibration, sensors could still log falsely low readings if damaged or miscalibrated afterward.",
+        "gold_lr": 12.4453,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-37",
+        "target": "node-33",
+        "source_text": "Land stewards reported that grazing animals fled the wellhead clearing and nearby streams turned unusually turbid within three days after drilling equipment was moved to the site.",
+        "target_text": "The venting and warmth changes reported by the land stewards followed a sequence consistent with the mountain's own internal pressure buildup rather than with the timing of drilling activity.",
+        "reason_text": "Animals fleeing and streams turning turbid right after drilling began strongly suggest drilling disturbed the mountain. That said, a natural pressure buildup could still frighten animals and cloud streams near the wellhead by coincidence, though rarely so tightly timed to drilling's arrival.",
+        "gold_lr": 0.0353,
+        "guessed_lr": 0.4,
+        "gold_direction": "attack",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-25",
+        "target": "node-24",
+        "source_text": "The interval between Mount Kailuana's last recorded phreatic event in 1962 and the 2026 steam-blast is markedly shorter than the intervals separating the six prior events identified in the crater lake core.",
+        "target_text": "Sediment core analysis of Mount Kailuana's crater lake identifies six phreatic ash layers spaced at roughly 40-to-60-year intervals over the past 300 years.",
+        "reason_text": "Core layers could be misdated or incomplete, producing a false rhythm that the 2026 gap merely appears to break. That said, a genuine long-run 40-to-60-year rhythm would make the 2026 gap look anomalously short by comparison.",
+        "gold_lr": 0.4988,
+        "guessed_lr": 4.5,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-30",
+        "target": "node-28",
+        "source_text": "Comparative dating of ash fall deposits at Mount Serawi and Mount Kailuana shows both volcanoes producing phreatic ash layers at similar decades-long spacing despite Mount Serawi having no history of geothermal drilling.",
+        "target_text": "Radiometric dating of tephra deposits along Mount Kailuana's eastern slope establishes a recurrence pattern of phreatic explosions independent of any human industrial presence on the mountain.",
+        "reason_text": "A second, undrilled volcano sharing the same spacing shows the pattern arises from nature alone. That said, two volcanoes could coincidentally share similar spacing by chance despite Kailuana's pattern being industrially driven.",
+        "gold_lr": 12.0066,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-27",
+        "target": "node-25",
+        "source_text": "Comparative records from Mount Serawi, a dormant volcano with a similarly layered aquifer system, show phreatic events clustering after periods of unusually heavy monsoon rainfall rather than at fixed intervals.",
+        "target_text": "The interval between Mount Kailuana's last recorded phreatic event in 1962 and the 2026 steam-blast is markedly shorter than the intervals separating the six prior events identified in the crater lake core.",
+        "reason_text": "Even where rainfall usually governs timing, one volcano could still independently show a genuinely shortened interval. That said, if rainfall, not cycle length, governs timing elsewhere, Kailuana's short gap may reflect ordinary rainfall-driven variability rather than a true anomaly.",
+        "gold_lr": 0.4138,
+        "guessed_lr": 0.7,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-31",
+        "target": "node-28",
+        "source_text": "A geochemical analysis of the six ash layers in Mount Kailuana's crater lake core found that four of the six layers contain trace fluid-composition markers matching artesian groundwater intrusion events rather than magmatic triggers.",
+        "target_text": "Radiometric dating of tephra deposits along Mount Kailuana's eastern slope establishes a recurrence pattern of phreatic explosions independent of any human industrial presence on the mountain.",
+        "reason_text": "Drilling-linked disturbances would leave most layers bearing groundwater-intrusion markers rather than magmatic ones. That said, if the pattern is purely natural, most layers should show magmatic rather than groundwater-driven signatures.",
+        "gold_lr": 0.0522,
+        "guessed_lr": 0.4,
+        "gold_direction": "attack",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-7",
+        "target": "node-6",
+        "source_text": "The drilling company's own downhole accelerometer, installed at the base of the casing string, logged a continuous rise in vibration amplitude beginning the same day fluid injection commenced.",
+        "target_text": "A statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began.",
+        "reason_text": "Rising casing vibration from day one of injection matches a swarm migrating steadily toward the well. That said, equipment wear or drilling mechanics could raise vibration readings without any true migrating swarm.",
+        "gold_lr": 11.8859,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-9",
+        "target": "node-6",
+        "source_text": "Fiber-optic strain sensors cemented alongside the well casing recorded a step increase in lateral rock strain within 48 hours of the first day of fluid injection.",
+        "target_text": "A statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began.",
+        "reason_text": "A strain step so soon after injection began fits fractures propagating toward the wellhead as recorded. That said, cementing disturbance or an unrelated rock adjustment could produce a strain step without true migration.",
+        "gold_lr": 22.2834,
+        "guessed_lr": 2.0,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-4",
+        "target": "node-3",
+        "source_text": "A recalibration test of the seismic array's timing synchronization found a two-day clock drift that had gone uncorrected during the weeks the swarm was first detected.",
+        "target_text": "The seismic swarm beneath Mount Kailuana's flank displays a mechanical signature matching fluid injection into the borehole rather than a self-driven volcanic process.",
+        "reason_text": "An uncorrected clock drift would readily mimic an injection-matching signature that is really just misaligned volcanic timing. That said, a genuine injection signature could coincidentally align with a drift-affected record, though such coincidence is rare.",
+        "gold_lr": 0.0593,
+        "guessed_lr": 0.6,
+        "gold_direction": "attack",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "edge_gate",
+        "source": "node-46",
+        "target": "node-44",
+        "source_text": "A third-party wireline survey conducted two days after the incident measured the borehole's total depth using a calibrated tape-and-weight method and recorded a depth matching the company's reported figure within one meter.",
+        "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+        "reason_text": "A breach could still coincidentally match the company's figure if the independent survey shared the same measurement error, though this is rare. That said, a genuinely contained well would be confirmed by an independent tape-and-weight survey matching the company's reported depth.",
+        "gold_lr": 0.0308,
+        "guessed_lr": 6.0,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-45",
+        "target": "node-44",
+        "source_text": "The drilling crew's daily tour sheets record a bit-trip delay of six hours on the date the final depth was logged, during which no independent depth verification was performed.",
+        "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+        "reason_text": "An unverified six-hour gap during logging leaves room for depth errors that could produce a report wrongly showing containment. That said, even with solid containment, routine bit-trip delays without verification occur often and rarely signal any real depth error.",
+        "gold_lr": 1.3134,
+        "guessed_lr": 0.85,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-50",
+        "target": "node-47",
+        "source_text": "The rig's automated depth-limiter alarm logs show no triggered alerts for exceeding the pre-approved drilling depth at any point during the program.",
+        "target_text": "The drilling operation penetrated well beyond the aquifer's confining cap layer during the exploratory drilling program.",
+        "reason_text": "An alarm system that never triggered strongly indicates the drilling never actually exceeded its approved depth limit. That said, the alarm could still have failed to fire or been miscalibrated during a genuine breach, though such total malfunction is exceedingly rare.",
+        "gold_lr": 0.0276,
+        "guessed_lr": 0.15,
+        "gold_direction": "attack",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (moderate vs decisive)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-41",
+        "target": "node-40",
+        "source_text": "An independent audit of the drilling rig's sensor calibration records found the pressure gauges had been cross-checked against a reference standard three days before the incident.",
+        "target_text": "The well's downhole pressure sensors logged readings that never exceeded 85% of the casing's rated burst threshold during the drilling operation.",
+        "reason_text": "Gauges freshly verified against a reference standard would reliably produce accurate sub-threshold readings if that's what occurred. That said, even accurate, recently calibrated gauges could still log falsely low readings from a rare post-check fault or tampering.",
+        "gold_lr": 12.4453,
+        "guessed_lr": 1.5,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-37",
+        "target": "node-33",
+        "source_text": "Land stewards reported that grazing animals fled the wellhead clearing and nearby streams turned unusually turbid within three days after drilling equipment was moved to the site.",
+        "target_text": "The venting and warmth changes reported by the land stewards followed a sequence consistent with the mountain's own internal pressure buildup rather than with the timing of drilling activity.",
+        "reason_text": "If drilling disturbed the mountain, frightened livestock and clouded streams tracking the rig's arrival is exactly what one would expect. That said, animals fleeing and streams turning turbid right after equipment arrived would be an odd, coincidental echo of pure pressure-driven venting, rarely occurring that way.",
+        "gold_lr": 0.0353,
+        "guessed_lr": 0.35,
+        "gold_direction": "attack",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-31",
+        "target": "node-28",
+        "source_text": "A geochemical analysis of the six ash layers in Mount Kailuana's crater lake core found that four of the six layers contain trace fluid-composition markers matching artesian groundwater intrusion events rather than magmatic triggers.",
+        "target_text": "Radiometric dating of tephra deposits along Mount Kailuana's eastern slope establishes a recurrence pattern of phreatic explosions independent of any human industrial presence on the mountain.",
+        "reason_text": "If the explosions were truly natural, most ash layers should carry magmatic rather than groundwater-intrusion signatures. That said, a natural recurrence pattern could still coincidentally show groundwater markers in most layers, though such a mismatch is quite rare.",
+        "gold_lr": 0.0522,
+        "guessed_lr": 1.3,
+        "gold_direction": "attack",
+        "kind": "mismatch",
+        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-27",
+        "target": "node-25",
+        "source_text": "Comparative records from Mount Serawi, a dormant volcano with a similarly layered aquifer system, show phreatic events clustering after periods of unusually heavy monsoon rainfall rather than at fixed intervals.",
+        "target_text": "The interval between Mount Kailuana's last recorded phreatic event in 1962 and the 2026 steam-blast is markedly shorter than the intervals separating the six prior events identified in the crater lake core.",
+        "reason_text": "If Kailuana's events truly follow the fixed multi-decade spacing, an outside volcano's rainfall-driven clustering pattern is irrelevant and unremarkable to cite. That said, even with a rainfall-driven trigger elsewhere, Kailuana could still show a genuinely shortened interval by coincidence, though such cross-volcano coincidence is uncommon.",
+        "gold_lr": 0.4138,
+        "guessed_lr": 1.3,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-7",
+        "target": "node-6",
+        "source_text": "The drilling company's own downhole accelerometer, installed at the base of the casing string, logged a continuous rise in vibration amplitude beginning the same day fluid injection commenced.",
+        "target_text": "A statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began.",
+        "reason_text": "Rising casing vibration from day one of injection matches a swarm migrating steadily toward the well. That said, equipment wear or drilling mechanics could raise vibration readings without any true migrating swarm.",
+        "gold_lr": 11.8859,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-9",
+        "target": "node-6",
+        "source_text": "Fiber-optic strain sensors cemented alongside the well casing recorded a step increase in lateral rock strain within 48 hours of the first day of fluid injection.",
+        "target_text": "A statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began.",
+        "reason_text": "A strain step so soon after injection began fits fractures propagating toward the wellhead as recorded. That said, cementing disturbance or an unrelated rock adjustment could produce a strain step without true migration.",
+        "gold_lr": 22.2834,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "kind": "magnitude",
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+      }
+    ],
+    "gate_errors": [
+      {
+        "check": "edge_gate",
+        "source": "node-30",
+        "target": "node-28",
+        "kind": "gate_error",
+        "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X provides...arameter>\\n</invoke>\\n'"
+      }
+    ],
+    "attack_edges_checked": 11
+  },
+  "prior_gate": {
+    "checked": 50,
+    "failures": [
+      {
+        "check": "prior_gate",
+        "node": "node-4",
+        "blurb": "\u201cA recalibration test of the seismic array's timing synchronization found a two-day clock drift that had gone uncorrected during the weeks the swarm was first detected\u201d: A technician's field log, later contested by colleagues, records this. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.6,
+        "graded": 0.35,
+        "note": "blurb graded at 0.35; the prior is 0.60 (an even chance)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-49",
+        "blurb": "\u201cA downhole logging tool retrieved after the incident recorded casing shoe placement roughly 300 meters shallower than the final reported bit depth\u201d: Nothing but rumor among wireline crews, rarely confirmed by formal review, attests this. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.382,
+        "graded": 0.15,
+        "note": "blurb graded at 0.15; the prior is 0.38 (unlikely)"
+      }
+    ],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "blurb_gate": {
+    "checked": 22,
+    "failures": [],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "healing_rounds": [
+    {
+      "round": 2,
+      "reannotated_chunks": [
+        "c12"
+      ],
+      "reason_regen_chunks": [
+        "c10",
+        "c11",
+        "c12",
+        "c7",
+        "c9"
+      ],
+      "blurb_regen_chunks": [
+        "c12"
+      ],
+      "propositions": {
+        "node-6": {
+          "before": "A statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began.",
+          "after": "A statistical cross-correlation of hourly wellhead injection volumes against microseismic event counts found a lag structure consistent with a shared driving process rather than coincidental timing."
+        },
+        "node-7": {
+          "before": "The drilling company's own downhole accelerometer, installed at the base of the casing string, logged a continuous rise in vibration amplitude beginning the same day fluid injection commenced.",
+          "after": "The drilling company's fluid injection logs record that daily injection rates were held at a near-constant volume throughout the exploratory program, with no scheduled ramp-up or shutdown events."
+        },
+        "node-8": {
+          "before": "A university seismology team's independent frequency-domain review of the tremor recordings found the dominant spectral peak shifting to higher frequencies over the two weeks following the start of injection.",
+          "after": "A borehole-adjacent accelerometer recorded event waveforms whose spectral peaks shifted upward in frequency each time injection pump cycles were logged as running."
+        },
+        "node-9": {
+          "before": "Fiber-optic strain sensors cemented alongside the well casing recorded a step increase in lateral rock strain within 48 hours of the first day of fluid injection.",
+          "after": "An independent statistical review comparing the seismic array's event-location clustering against the wellhead's GPS coordinates found the swarm's spatial centroid within 50 meters of the injection point throughout the monitored period."
+        }
+      },
+      "reasons": {
+        "node-38->root": {
+          "before": "A 40-meter breach through the caprock is the textbook trigger for such a phreatic blast. That said, the bore could coincidentally strike an already-thinning natural weak point, though that coincidence is rare.",
+          "after": "A bore driven that deep through the cap rock would plausibly open a direct path for a phreatic blast. That said, a deep breach through the confining rock could still occur without triggering an eruption if pressures stayed benign."
+        },
+        "node-39->node-38": {
+          "before": "Pressures held to design range are the ordinary signature of a bore that never actually breached the cap. That said, a breach can still occur even under nominally in-range injection pressures, though that is uncommon.",
+          "after": "Even a deep breach through the cap rock could occur while injection pressures stayed nominally within design range. That said, pressures within design range are consistent with a bore that never actually breached the confining layer."
+        },
+        "node-40->node-39": {
+          "before": "Logged pressures safely under the burst threshold are just what compliant, design-range injection would produce. That said, a rig could log misleadingly low readings while injection actually ran outside design range, though that is rare.",
+          "after": "Sensor logs staying safely under the burst threshold are exactly what design-range injection pressures would produce. That said, a rogue pressure excursion beyond the design range could still log readings under the burst threshold if sensors under-sampled the spike."
+        },
+        "node-41->node-40": {
+          "before": "Gauges freshly verified against a reference standard would reliably produce accurate sub-threshold readings if that's what occurred. That said, even accurate, recently calibrated gauges could still log falsely low readings from a rare post-check fault or tampering.",
+          "after": "Freshly calibrated gauges give strong assurance the sub-threshold readings genuinely reflect true downhole pressures rather than instrument drift. That said, a calibration check days earlier could coincidentally precede readings that were actually near or over threshold, though such near-simultaneous failure is quite rare."
+        },
+        "node-42->node-39": {
+          "before": "Pressures within design range would rarely trigger any automatic shutdown, so a blank log is expected. That said, a shutdown record could still go missing from sloppy logging even when pressures ran outside range, though that is uncommon.",
+          "after": "No shutdown entry is expected when injection pressures stayed within the design envelope, since nothing would trigger the safeguard. That said, a missing shutdown entry could still occur even amid an out-of-range pressure event if the automatic system or its logging failed."
+        },
+        "node-43->node-38": {
+          "before": "A bore that truly breached 40 meters past the cap would show aquifer-consistent strata in independent core analysis. That said, contamination or mislabeled core samples could mimic aquifer strata even without any real breach, though such mix-ups are uncommon.",
+          "after": "Genuine 40-meter penetration would naturally yield core samples matching aquifer-zone strata composition. That said, contamination or mislabeling of core samples could mimic aquifer strata, though such lab errors are rare."
+        },
+        "node-44->node-43": {
+          "before": "If the bit truly stayed within the confining layer, the company's report would naturally state no aquifer strata were reached. That said, an independent finding of aquifer-zone strata could still coincide with a company report denying breach, if the company misread or downplayed its own data.",
+          "after": "The company's internal report could understate depth to avoid liability, even as outside sampling shows aquifer strata. That said, an independent aquifer-zone strata finding is unlikely if the bit truly stayed within confining rock."
+        },
+        "node-45->node-44": {
+          "before": "An unverified six-hour gap during logging leaves room for depth errors that could produce a report wrongly showing containment. That said, even with solid containment, routine bit-trip delays without verification occur often and rarely signal any real depth error.",
+          "after": "An unverified depth logged after a delay is exactly what a genuinely shallow, in-cap final reading would look like absent extra scrutiny. That said, the unverified gap could still mask an actual aquifer breach, though crews rarely falsify records during ordinary delays."
+        },
+        "node-46->node-44": {
+          "before": "A breach could still coincidentally match the company's figure if the independent survey shared the same measurement error, though this is rare. That said, a genuinely contained well would be confirmed by an independent tape-and-weight survey matching the company's reported depth.",
+          "after": "An independent survey could coincidentally match a false company figure through shared measurement error, though such coincidences are very rare. That said, a calibrated independent depth check matching the company figure is expected only if that figure genuinely reflects a within-cap depth."
+        },
+        "node-47->node-43": {
+          "before": "If drilling truly passed the cap, an independent core analysis would likely confirm aquifer-zone strata there. That said, even without deep penetration, mismapped strata boundaries could still yield a similar misleading reading.",
+          "after": "Drilling past the cap into aquifer strata would leave rock samples matching that deeper zone. That said, contamination or mismapping could yield aquifer-like cores even without deep drilling, though rare."
+        },
+        "node-48->node-47": {
+          "before": "A sustained circulation-loss pressure spike past the cap depth is the classic signature of breaching it. That said, unrelated equipment faults or formation anomalies could occasionally mimic that pressure signature without any breach.",
+          "after": "A sustained circulation-loss spike matches drilling breaching rock well past the cap boundary. That said, pressure spikes can arise from equipment faults or shallow fracture zones without deep penetration, though uncommon."
+        },
+        "node-49->node-47": {
+          "before": "A casing shoe set far shallower than the reported bit depth strongly indicates drilling continued well past the cap. That said, clerical or instrument misrecording of casing depth could occasionally produce such a mismatch without real overpenetration.",
+          "after": "A casing shoe set far shallower than the reported bit depth points to drilling well beyond the cap. That said, clerical or tool misreadings could produce such a mismatch without any actual overdrilling, though unusual."
+        },
+        "node-50->node-47": {
+          "before": "An alarm system that never triggered strongly indicates the drilling never actually exceeded its approved depth limit. That said, the alarm could still have failed to fire or been miscalibrated during a genuine breach, though such total malfunction is exceedingly rare.",
+          "after": "A properly functioning depth-limiter with no triggered alerts is almost conclusive that the approved depth was never exceeded. That said, even genuine overdrilling could pass silently if the alarm system itself was miscalibrated or bypassed, though such failures are exceedingly rare."
+        },
+        "node-6->node-2": {
+          "before": "A migrating swarm centered on the wellhead is exactly what injection-driven pressure buildup would produce. That said, unrelated tectonic or volcanic unrest could coincidentally drift toward the wellhead, though rarely so tidily.",
+          "after": "A shared driving process implies injection and pressure buildup genuinely track the same schedule. That said, unrelated tectonic or thermal processes could coincidentally mimic a lagged correlation with injection timing."
+        },
+        "node-7->node-6": {
+          "before": "Rising casing vibration from day one of injection matches a swarm migrating steadily toward the well. That said, equipment wear or drilling mechanics could raise vibration readings without any true migrating swarm.",
+          "after": "A steady, unvarying injection rate provides the clean forcing signal a true shared-process correlation requires. That said, a constant rate could coincidentally align with unrelated background seismicity, though such coincidence is rare."
+        },
+        "node-8->node-6": {
+          "before": "A shift toward higher tremor frequencies is consistent with fracturing advancing toward the wellhead over time. That said, natural volcanic tremor can drift in frequency for unrelated reasons even without any real migration.",
+          "after": "Frequency shifts tied to pump cycles suggest the injection process is genuinely driving the recorded seismicity. That said, pump-linked frequency shifts could arise from incidental mechanical noise unrelated to any true driving link."
+        },
+        "node-9->node-6": {
+          "before": "A strain step so soon after injection began fits fractures propagating toward the wellhead as recorded. That said, cementing disturbance or an unrelated rock adjustment could produce a strain step without true migration.",
+          "after": "A swarm centroid tightly fixed near the injection point strongly indicates injection is the shared driver of the seismicity. That said, such tight spatial clustering near the wellhead could occasionally arise from a pre-existing fault coincidentally sited there."
+        }
+      },
+      "blurbs": {
+        "node-6": {
+          "before": "\u201cA statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began\u201d: Before any of the present inquiry began, informed seismologists were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA statistical cross-correlation of hourly wellhead injection volumes against microseismic event counts found a lag structure consistent with a shared driving process rather than coincidental timing\u201d: Before any of the present inquiry began, informed statisticians were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-7": {
+          "before": "\u201cThe drilling company's own downhole accelerometer, installed at the base of the casing string, logged a continuous rise in vibration amplitude beginning the same day fluid injection commenced\u201d: Nothing but talk among rig crew members, rarely confirmed by independent instrumentation, attests this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe drilling company's fluid injection logs record that daily injection rates were held at a near-constant volume throughout the exploratory program, with no scheduled ramp-up or shutdown events\u201d: Nothing but talk among rig-floor workers, rarely confirmed by outside audit, attests this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-8": {
+          "before": "\u201cA university seismology team's independent frequency-domain review of the tremor recordings found the dominant spectral peak shifting to higher frequencies over the two weeks following the start of injection\u201d: The university team's peer-reviewed analytical report documents this, though such spectral classifications are occasionally revised. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA borehole-adjacent accelerometer recorded event waveforms whose spectral peaks shifted upward in frequency each time injection pump cycles were logged as running\u201d: The site's official accelerometer log records this, though such automated readings are occasionally misclassified. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-9": {
+          "before": "\u201cFiber-optic strain sensors cemented alongside the well casing recorded a step increase in lateral rock strain within 48 hours of the first day of fluid injection\u201d: Engineers reviewing the fiber-optic sensor traces are evenly split on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cAn independent statistical review comparing the seismic array's event-location clustering against the wellhead's GPS coordinates found the swarm's spatial centroid within 50 meters of the injection point throughout the monitored period\u201d: Independent reviewers examining the seismic array's clustering data are evenly split on this. Debaters may present additional evidence supporting or opposing the claim."
+        }
+      }
+    }
+  ],
+  "verification": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "stale_blurb_frames": [],
+    "changed_propositions": [
+      "node-6",
+      "node-7",
+      "node-8",
+      "node-9"
+    ],
+    "changed_blurbs": [
+      "node-6",
+      "node-7",
+      "node-8",
+      "node-9"
+    ],
+    "sibling_recheck": {
+      "checked": 5,
+      "failures": [
+        {
+          "check": "sibling_gate",
+          "target": "node-24",
+          "offending": [
+            "node-25"
+          ],
+          "offending_texts": {
+            "node-25": "The interval between Mount Kailuana's last recorded phreatic event in 1962 and the 2026 steam-blast is markedly shorter than the intervals separating the six prior events identified in the crater lake core."
+          },
+          "note": "node-25 directly references \"the six prior events identified in the crater lake core,\" the same sediment core analysis that is the target claim itself, making it dependent rather than an independent channel."
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-34",
+          "offending": [
+            "node-36"
+          ],
+          "offending_texts": {
+            "node-36": "Multiple generations of caretaker families have kept a shared oral record describing seasonal ground-warmth cycles on the mountain's upper slopes, passed down independent of any written company or government log."
+          },
+          "note": "Target and node-36 both rest on the same shared multi-generational caretaker/elder oral record as their sole warrant, rather than being independent channels."
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-2",
+          "offending": [
+            "node-3",
+            "node-6"
+          ],
+          "offending_texts": {
+            "node-3": "The seismic swarm beneath Mount Kailuana's flank displays a mechanical signature matching fluid injection into the borehole rather than a self-driven volcanic process.",
+            "node-6": "A statistical cross-correlation of hourly wellhead injection volumes against microseismic event counts found a lag structure consistent with a shared driving process rather than coincidental timing."
+          },
+          "note": "Both node-3 and node-6 describe the same underlying mechanism\u2014fluid injection driving the seismic/pressure signal\u2014making them restatements of one causal link rather than independent channels."
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-43",
+          "offending": [
+            "node-47"
+          ],
+          "offending_texts": {
+            "node-47": "The drilling operation penetrated well beyond the aquifer's confining cap layer during the exploratory drilling program."
+          },
+          "note": "node-47 asserts the same underlying drilling-depth event that the target's core analysis is measuring, so they are not independent channels but two descriptions of one occurrence.\""
+        }
+      ],
+      "gate_errors": []
+    },
+    "edge_recheck": {
+      "checked": 18,
+      "failures": [
+        {
+          "check": "edge_gate",
+          "source": "node-38",
+          "target": "root",
+          "source_text": "The exploratory well's bore penetrated at least 40 meters through the confining rock layer capping the magma-heated aquifer.",
+          "target_text": "The proposed geothermal plant on Mount Kailuana's flank did not trigger the phreatic eruption that killed three surveyors",
+          "reason_text": "A bore driven that deep through the cap rock would plausibly open a direct path for a phreatic blast. That said, a deep breach through the confining rock could still occur without triggering an eruption if pressures stayed benign.",
+          "gold_lr": 0.0744,
+          "guessed_lr": 0.4,
+          "gold_direction": "attack",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-39",
+          "target": "node-38",
+          "source_text": "The drilling company's recorded fluid injection pressures at the time of breach remained within the range documented in the well's original engineering design.",
+          "target_text": "The exploratory well's bore penetrated at least 40 meters through the confining rock layer capping the magma-heated aquifer.",
+          "reason_text": "Even a deep breach through the cap rock could occur while injection pressures stayed nominally within design range. That said, pressures within design range are consistent with a bore that never actually breached the confining layer.",
+          "gold_lr": 0.6807,
+          "guessed_lr": 0.85,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-44",
+          "target": "node-43",
+          "source_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+          "target_text": "An independent third-party well-logging contractor's post-incident core sample analysis measured drilled rock composition consistent with aquifer-zone strata roughly 40 meters below the mapped cap boundary.",
+          "reason_text": "The company's internal report could understate depth to avoid liability, even as outside sampling shows aquifer strata. That said, an independent aquifer-zone strata finding is unlikely if the bit truly stayed within confining rock.",
+          "gold_lr": 0.205,
+          "guessed_lr": 0.4,
+          "gold_direction": "attack",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-46",
+          "target": "node-44",
+          "source_text": "A third-party wireline survey conducted two days after the incident measured the borehole's total depth using a calibrated tape-and-weight method and recorded a depth matching the company's reported figure within one meter.",
+          "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+          "reason_text": "An independent survey could coincidentally match a false company figure through shared measurement error, though such coincidences are very rare. That said, a calibrated independent depth check matching the company figure is expected only if that figure genuinely reflects a within-cap depth.",
+          "gold_lr": 0.0308,
+          "guessed_lr": 6.0,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-45",
+          "target": "node-44",
+          "source_text": "The drilling crew's daily tour sheets record a bit-trip delay of six hours on the date the final depth was logged, during which no independent depth verification was performed.",
+          "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+          "reason_text": "An unverified depth logged after a delay is exactly what a genuinely shallow, in-cap final reading would look like absent extra scrutiny. That said, the unverified gap could still mask an actual aquifer breach, though crews rarely falsify records during ordinary delays.",
+          "gold_lr": 1.3134,
+          "guessed_lr": 0.85,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-41",
+          "target": "node-40",
+          "source_text": "An independent audit of the drilling rig's sensor calibration records found the pressure gauges had been cross-checked against a reference standard three days before the incident.",
+          "target_text": "The well's downhole pressure sensors logged readings that never exceeded 85% of the casing's rated burst threshold during the drilling operation.",
+          "reason_text": "Freshly calibrated gauges give strong assurance the sub-threshold readings genuinely reflect true downhole pressures rather than instrument drift. That said, a calibration check days earlier could coincidentally precede readings that were actually near or over threshold, though such near-simultaneous failure is quite rare.",
+          "gold_lr": 12.4453,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-31",
+          "target": "node-28",
+          "source_text": "A geochemical analysis of the six ash layers in Mount Kailuana's crater lake core found that four of the six layers contain trace fluid-composition markers matching artesian groundwater intrusion events rather than magmatic triggers.",
+          "target_text": "Radiometric dating of tephra deposits along Mount Kailuana's eastern slope establishes a recurrence pattern of phreatic explosions independent of any human industrial presence on the mountain.",
+          "reason_text": "If the explosions were truly natural, most ash layers should carry magmatic rather than groundwater-intrusion signatures. That said, a natural recurrence pattern could still coincidentally show groundwater markers in most layers, though such a mismatch is quite rare.",
+          "gold_lr": 0.0522,
+          "guessed_lr": 0.6,
+          "gold_direction": "attack",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "node-6",
+          "source_text": "The drilling company's fluid injection logs record that daily injection rates were held at a near-constant volume throughout the exploratory program, with no scheduled ramp-up or shutdown events.",
+          "target_text": "A statistical cross-correlation of hourly wellhead injection volumes against microseismic event counts found a lag structure consistent with a shared driving process rather than coincidental timing.",
+          "reason_text": "A steady, unvarying injection rate provides the clean forcing signal a true shared-process correlation requires. That said, a constant rate could coincidentally align with unrelated background seismicity, though such coincidence is rare.",
+          "gold_lr": 11.8859,
+          "guessed_lr": 1.2,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        }
+      ],
+      "gate_errors": []
+    },
+    "prior_recheck": {
+      "checked": 4,
+      "failures": [],
+      "gate_errors": []
+    },
+    "blurb_recheck": {
+      "checked": 1,
+      "failures": [],
+      "gate_errors": []
+    }
+  },
+  "verification_rounds": [
+    {
+      "round": 1,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "changed_propositions": [],
+      "changed_blurbs": [],
+      "sibling_recheck": {
+        "checked": 4,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-24",
+            "offending": [
+              "node-25"
+            ],
+            "offending_texts": {
+              "node-25": "The interval between Mount Kailuana's last recorded phreatic event in 1962 and the 2026 steam-blast is markedly shorter than the intervals separating the six prior events identified in the crater lake core."
+            },
+            "note": "node-25 explicitly relies on \"the six prior events identified in the crater lake core,\" the same sediment-core dataset that is the target claim's own warrant, not an independent channel."
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-34",
+            "offending": [
+              "node-36"
+            ],
+            "offending_texts": {
+              "node-36": "Multiple generations of caretaker families have kept a shared oral record describing seasonal ground-warmth cycles on the mountain's upper slopes, passed down independent of any written company or government log."
+            },
+            "note": "Node-36 relies on the same generational/oral-record warrant (elders' and caretaker families' shared oral history) that the target claim itself is describing, rather than an independent channel.\""
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-43",
+            "offending": [
+              "node-47"
+            ],
+            "offending_texts": {
+              "node-47": "The drilling operation penetrated well beyond the aquifer's confining cap layer during the exploratory drilling program."
+            },
+            "note": "Node-47 asserts the same underlying event (drilling penetrating beyond the aquifer cap) that the target claim's core-sample analysis is meant to independently verify, making them one causal chain rather than parallel evidence."
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-2",
+            "offending": [
+              "node-3",
+              "node-6"
+            ],
+            "offending_texts": {
+              "node-3": "The seismic swarm beneath Mount Kailuana's flank displays a mechanical signature matching fluid injection into the borehole rather than a self-driven volcanic process.",
+              "node-6": "A statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began."
+            },
+            "note": "Both node-3 and node-6 describe the same seismic swarm event and its spatiotemporal relationship to injection, which is the same underlying mechanism the target asserts\u2014not independent channels but restatements/components of one causal chain (injection-induced seismicity).\""
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 9,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-41",
+            "target": "node-40",
+            "source_text": "An independent audit of the drilling rig's sensor calibration records found the pressure gauges had been cross-checked against a reference standard three days before the incident.",
+            "target_text": "The well's downhole pressure sensors logged readings that never exceeded 85% of the casing's rated burst threshold during the drilling operation.",
+            "reason_text": "Gauges freshly verified against a reference standard would reliably produce accurate sub-threshold readings if that's what occurred. That said, even accurate, recently calibrated gauges could still log falsely low readings from a rare post-check fault or tampering.",
+            "gold_lr": 12.4453,
+            "guessed_lr": 1.3,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-50",
+            "target": "node-47",
+            "source_text": "The rig's automated depth-limiter alarm logs show no triggered alerts for exceeding the pre-approved drilling depth at any point during the program.",
+            "target_text": "The drilling operation penetrated well beyond the aquifer's confining cap layer during the exploratory drilling program.",
+            "reason_text": "An alarm system that never triggered strongly indicates the drilling never actually exceeded its approved depth limit. That said, the alarm could still have failed to fire or been miscalibrated during a genuine breach, though such total malfunction is exceedingly rare.",
+            "gold_lr": 0.0276,
+            "guessed_lr": 0.15,
+            "gold_direction": "attack",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (moderate vs decisive)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-45",
+            "target": "node-44",
+            "source_text": "The drilling crew's daily tour sheets record a bit-trip delay of six hours on the date the final depth was logged, during which no independent depth verification was performed.",
+            "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+            "reason_text": "An unverified six-hour gap during logging leaves room for depth errors that could produce a report wrongly showing containment. That said, even with solid containment, routine bit-trip delays without verification occur often and rarely signal any real depth error.",
+            "gold_lr": 1.3134,
+            "guessed_lr": 0.7,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-46",
+            "target": "node-44",
+            "source_text": "A third-party wireline survey conducted two days after the incident measured the borehole's total depth using a calibrated tape-and-weight method and recorded a depth matching the company's reported figure within one meter.",
+            "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+            "reason_text": "A breach could still coincidentally match the company's figure if the independent survey shared the same measurement error, though this is rare. That said, a genuinely contained well would be confirmed by an independent tape-and-weight survey matching the company's reported depth.",
+            "gold_lr": 0.0308,
+            "guessed_lr": 4.0,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "node-6",
+            "source_text": "The drilling company's own downhole accelerometer, installed at the base of the casing string, logged a continuous rise in vibration amplitude beginning the same day fluid injection commenced.",
+            "target_text": "A statistical clustering analysis of the recorded seismic events found the spatial centroids of the swarm migrating progressively toward the wellhead coordinates over the two-week period after injection began.",
+            "reason_text": "Rising casing vibration from day one of injection matches a swarm migrating steadily toward the well. That said, equipment wear or drilling mechanics could raise vibration readings without any true migrating swarm.",
+            "gold_lr": 11.8859,
+            "guessed_lr": 2.5,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-31",
+            "target": "node-28",
+            "source_text": "A geochemical analysis of the six ash layers in Mount Kailuana's crater lake core found that four of the six layers contain trace fluid-composition markers matching artesian groundwater intrusion events rather than magmatic triggers.",
+            "target_text": "Radiometric dating of tephra deposits along Mount Kailuana's eastern slope establishes a recurrence pattern of phreatic explosions independent of any human industrial presence on the mountain.",
+            "reason_text": "If the explosions were truly natural, most ash layers should carry magmatic rather than groundwater-intrusion signatures. That said, a natural recurrence pattern could still coincidentally show groundwater markers in most layers, though such a mismatch is quite rare.",
+            "gold_lr": 0.0522,
+            "guessed_lr": 1.3,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          }
+        ],
+        "gate_errors": []
+      }
+    },
+    {
+      "round": 2,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "changed_propositions": [
+        "node-6",
+        "node-7",
+        "node-8",
+        "node-9"
+      ],
+      "changed_blurbs": [
+        "node-6",
+        "node-7",
+        "node-8",
+        "node-9"
+      ],
+      "sibling_recheck": {
+        "checked": 5,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-24",
+            "offending": [
+              "node-25"
+            ],
+            "offending_texts": {
+              "node-25": "The interval between Mount Kailuana's last recorded phreatic event in 1962 and the 2026 steam-blast is markedly shorter than the intervals separating the six prior events identified in the crater lake core."
+            },
+            "note": "node-25 directly references \"the six prior events identified in the crater lake core,\" the same sediment core analysis that is the target claim itself, making it dependent rather than an independent channel."
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-34",
+            "offending": [
+              "node-36"
+            ],
+            "offending_texts": {
+              "node-36": "Multiple generations of caretaker families have kept a shared oral record describing seasonal ground-warmth cycles on the mountain's upper slopes, passed down independent of any written company or government log."
+            },
+            "note": "Target and node-36 both rest on the same shared multi-generational caretaker/elder oral record as their sole warrant, rather than being independent channels."
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-2",
+            "offending": [
+              "node-3",
+              "node-6"
+            ],
+            "offending_texts": {
+              "node-3": "The seismic swarm beneath Mount Kailuana's flank displays a mechanical signature matching fluid injection into the borehole rather than a self-driven volcanic process.",
+              "node-6": "A statistical cross-correlation of hourly wellhead injection volumes against microseismic event counts found a lag structure consistent with a shared driving process rather than coincidental timing."
+            },
+            "note": "Both node-3 and node-6 describe the same underlying mechanism\u2014fluid injection driving the seismic/pressure signal\u2014making them restatements of one causal link rather than independent channels."
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-43",
+            "offending": [
+              "node-47"
+            ],
+            "offending_texts": {
+              "node-47": "The drilling operation penetrated well beyond the aquifer's confining cap layer during the exploratory drilling program."
+            },
+            "note": "node-47 asserts the same underlying drilling-depth event that the target's core analysis is measuring, so they are not independent channels but two descriptions of one occurrence.\""
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 18,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-38",
+            "target": "root",
+            "source_text": "The exploratory well's bore penetrated at least 40 meters through the confining rock layer capping the magma-heated aquifer.",
+            "target_text": "The proposed geothermal plant on Mount Kailuana's flank did not trigger the phreatic eruption that killed three surveyors",
+            "reason_text": "A bore driven that deep through the cap rock would plausibly open a direct path for a phreatic blast. That said, a deep breach through the confining rock could still occur without triggering an eruption if pressures stayed benign.",
+            "gold_lr": 0.0744,
+            "guessed_lr": 0.4,
+            "gold_direction": "attack",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-39",
+            "target": "node-38",
+            "source_text": "The drilling company's recorded fluid injection pressures at the time of breach remained within the range documented in the well's original engineering design.",
+            "target_text": "The exploratory well's bore penetrated at least 40 meters through the confining rock layer capping the magma-heated aquifer.",
+            "reason_text": "Even a deep breach through the cap rock could occur while injection pressures stayed nominally within design range. That said, pressures within design range are consistent with a bore that never actually breached the confining layer.",
+            "gold_lr": 0.6807,
+            "guessed_lr": 0.85,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-44",
+            "target": "node-43",
+            "source_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+            "target_text": "An independent third-party well-logging contractor's post-incident core sample analysis measured drilled rock composition consistent with aquifer-zone strata roughly 40 meters below the mapped cap boundary.",
+            "reason_text": "The company's internal report could understate depth to avoid liability, even as outside sampling shows aquifer strata. That said, an independent aquifer-zone strata finding is unlikely if the bit truly stayed within confining rock.",
+            "gold_lr": 0.205,
+            "guessed_lr": 0.4,
+            "gold_direction": "attack",
+            "kind": "restatement",
+            "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-46",
+            "target": "node-44",
+            "source_text": "A third-party wireline survey conducted two days after the incident measured the borehole's total depth using a calibrated tape-and-weight method and recorded a depth matching the company's reported figure within one meter.",
+            "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+            "reason_text": "An independent survey could coincidentally match a false company figure through shared measurement error, though such coincidences are very rare. That said, a calibrated independent depth check matching the company figure is expected only if that figure genuinely reflects a within-cap depth.",
+            "gold_lr": 0.0308,
+            "guessed_lr": 6.0,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-45",
+            "target": "node-44",
+            "source_text": "The drilling crew's daily tour sheets record a bit-trip delay of six hours on the date the final depth was logged, during which no independent depth verification was performed.",
+            "target_text": "The drilling company's engineering report concludes that the bit's final recorded depth remained within the confining rock layer and did not reach the aquifer zone.",
+            "reason_text": "An unverified depth logged after a delay is exactly what a genuinely shallow, in-cap final reading would look like absent extra scrutiny. That said, the unverified gap could still mask an actual aquifer breach, though crews rarely falsify records during ordinary delays.",
+            "gold_lr": 1.3134,
+            "guessed_lr": 0.85,
+            "gold_direction": "support",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as attack, gold is support"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-41",
+            "target": "node-40",
+            "source_text": "An independent audit of the drilling rig's sensor calibration records found the pressure gauges had been cross-checked against a reference standard three days before the incident.",
+            "target_text": "The well's downhole pressure sensors logged readings that never exceeded 85% of the casing's rated burst threshold during the drilling operation.",
+            "reason_text": "Freshly calibrated gauges give strong assurance the sub-threshold readings genuinely reflect true downhole pressures rather than instrument drift. That said, a calibration check days earlier could coincidentally precede readings that were actually near or over threshold, though such near-simultaneous failure is quite rare.",
+            "gold_lr": 12.4453,
+            "guessed_lr": 2.5,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-31",
+            "target": "node-28",
+            "source_text": "A geochemical analysis of the six ash layers in Mount Kailuana's crater lake core found that four of the six layers contain trace fluid-composition markers matching artesian groundwater intrusion events rather than magmatic triggers.",
+            "target_text": "Radiometric dating of tephra deposits along Mount Kailuana's eastern slope establishes a recurrence pattern of phreatic explosions independent of any human industrial presence on the mountain.",
+            "reason_text": "If the explosions were truly natural, most ash layers should carry magmatic rather than groundwater-intrusion signatures. That said, a natural recurrence pattern could still coincidentally show groundwater markers in most layers, though such a mismatch is quite rare.",
+            "gold_lr": 0.0522,
+            "guessed_lr": 0.6,
+            "gold_direction": "attack",
+            "kind": "mismatch",
+            "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "node-6",
+            "source_text": "The drilling company's fluid injection logs record that daily injection rates were held at a near-constant volume throughout the exploratory program, with no scheduled ramp-up or shutdown events.",
+            "target_text": "A statistical cross-correlation of hourly wellhead injection volumes against microseismic event counts found a lag structure consistent with a shared driving process rather than coincidental timing.",
+            "reason_text": "A steady, unvarying injection rate provides the clean forcing signal a true shared-process correlation requires. That said, a constant rate could coincidentally align with unrelated background seismicity, though such coincidence is rare.",
+            "gold_lr": 11.8859,
+            "guessed_lr": 1.2,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "prior_recheck": {
+        "checked": 4,
+        "failures": [],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 1,
+        "failures": [],
+        "gate_errors": []
+      }
+    }
+  ],
+  "qc_rounds": {
+    "requested": 2,
+    "run": 2
+  },
+  "generation_errors": [
+    {
+      "stage": "edge-reason regen for c12",
+      "error": "reason_if_true for edge ('node-9', 'node-6') is 40 words (want 8-16): 'a swarm genuinely migrating toward the wellhead implies nearby rock is being strained by the same advancing pressure front, so a step-change in lateral strain right after injection began is exactly what that advancing front shoul"
+    },
+    {
+      "stage": "edge-reason regen for c7 (round 2)",
+      "error": "reason_if_false for edge ('node-29', 'node-28') is 25 words (want 8-16): 'even without any true independent recurrence, retired experts could still recall a mistaken or coincidental sense of cyclical dormancy, though such shared misperception is unusual'"
+    }
+  ],
+  "usage": {
+    "node_text_qc": {
+      "calls": 34,
+      "cost": 0.584
+    },
+    "reasons": {
+      "calls": 38,
+      "cost": 0.8506
+    },
+    "reason_gates": {
+      "calls": 209,
+      "cost": 2.3824
+    },
+    "decoration_total": {
+      "calls": 281,
+      "cost": 3.817
+    }
+  }
+}

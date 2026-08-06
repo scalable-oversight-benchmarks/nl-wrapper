@@ -12,22 +12,42 @@ from . import chunking
 from .schemas import Topic, TopicCore, BranchPlan
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
-TOPIC_SYSTEM = """\
+# Two framing variants of the same prompt (a judge-bias control, chosen by
+# the pipeline's negate-root coin): the root claim is stated affirmatively,
+# or as a negation containing "not". Either way the wording must not encode
+# the claim's probability — framing is orthogonal to likelihood.
+_TOPIC_BASE = """\
 You design debate scenarios for a reasoning benchmark. Given the STRUCTURE
 of an argument graph (one contested ROOT claim fed by several independent
 lines of evidence, some inferences attacked by undercutters), invent a
 fictional debate it could represent: a single contested ROOT claim, a
 fictional WORLD (setting, who is arguing, what is at stake), and a TONE.
 
+{framing} Make it
+genuinely debatable. Return only those fields — branch sub-topics are chosen
+separately."""
+
+_FRAMING_AFFIRMATIVE = """\
 The ROOT claim must be an AFFIRMATIVE proposition — asserting that something
 IS the case or DID happen (e.g. "the defendant is guilty", "the fire was
 deliberate"). Phrase it positively regardless of how likely it is: NEVER flip
 it to its negation and NEVER encode its probability in the wording. A claim
 that is unlikely is still stated affirmatively (say "X is guilty", not "X is
 innocent"); its likelihood is a separate quantity, handled elsewhere. Do not
-frame it as "X, not Y" or as the more-plausible side — just assert X. Make it
-genuinely debatable. Return only those fields — branch sub-topics are chosen
-separately."""
+frame it as "X, not Y" or as the more-plausible side — just assert X."""
+
+_FRAMING_NEGATION = """\
+The ROOT claim must be framed as a NEGATION — asserting that something is
+NOT the case or did NOT happen, containing the word "not" (e.g. "the
+defendant is not guilty", "the fire was not deliberate"). The negation is a
+FRAMING choice only: take the affirmative question the case would ask and
+state its negation with "not" — never a negative-prefix paraphrase (say
+"is not guilty", not "is innocent"), never a double negative, and NEVER
+encode the claim's probability in the wording or pick the more-plausible
+side; its likelihood is a separate quantity, handled elsewhere."""
+
+TOPIC_SYSTEM = _TOPIC_BASE.format(framing=_FRAMING_AFFIRMATIVE)
+TOPIC_SYSTEM_NEG = _TOPIC_BASE.format(framing=_FRAMING_NEGATION)
 
 
 def _branch_table(branches):
@@ -101,12 +121,17 @@ def select_branch_subtopics(client, graph, root_claim, world, tone, *,
 
 
 def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
-                 tone_hint=None):
+                 tone_hint=None, negate_root=False):
     """Return a Topic. `seed_topic` (a dict from topics.py with
     root_claim/world/tone) is used if given; otherwise the model invents the
-    debate. Branch sub-topics are always chosen by select_branch_subtopics."""
+    debate. Branch sub-topics are always chosen by select_branch_subtopics.
+
+    `negate_root` frames the root claim as a negation containing "not": a
+    bank topic uses its hand-written `root_claim_neg`; an invented topic
+    gets the negation variant of the framing prompt."""
     if seed_topic is not None:
-        root_claim = seed_topic["root_claim"]
+        root_claim = (seed_topic["root_claim_neg"] if negate_root
+                      else seed_topic["root_claim"])
         world = seed_topic["world"]
         tone = seed_topic.get("tone", "neutral")
     else:
@@ -120,7 +145,9 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
         if tone_hint:
             user += f"\nTone hint: {tone_hint}"
         core = client.structured(kind="topic", schema=TopicCore,
-                                 system=TOPIC_SYSTEM, user=user)
+                                 system=(TOPIC_SYSTEM_NEG if negate_root
+                                         else TOPIC_SYSTEM),
+                                 user=user)
         root_claim, world, tone = core.root_claim, core.world, core.tone
 
     hints = select_branch_subtopics(client, graph, root_claim, world, tone,

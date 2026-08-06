@@ -68,10 +68,30 @@ PROVIDERS = {
 DEFAULT_PROVIDER = "anthropic"
 
 LOG_FIELDS = [
-    "timestamp", "kind", "mode", "provider", "model", "output_kind",
-    "input_tokens", "output_tokens", "cost", "duration_s",
+    "timestamp", "kind", "context", "mode", "provider", "model",
+    "output_kind", "input_tokens", "output_tokens", "cost", "duration_s",
     "system", "user", "output", "thinking",
 ]
+
+
+def csv_log_row(path, lock, row):
+    """Append one row to a per-call CSV log (shared by the sync and batch
+    clients). Creates the file with a header on first write; multiline
+    prompt/output text is safe (csv quoting)."""
+    row.setdefault("timestamp",
+                   datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    full = {k: row.get(k, "") for k in LOG_FIELDS}
+    with lock:
+        d = os.path.dirname(path)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        new = not os.path.exists(path)
+        with open(path, "a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=LOG_FIELDS,
+                               extrasaction="ignore")
+            if new:
+                w.writeheader()
+            w.writerow(full)
 
 # Anthropic models that do NOT support adaptive thinking / output-effort (e.g.
 # Haiku 4.5 returns a 400 for them) — those get a plain call. Add substrings as
@@ -113,6 +133,32 @@ def _thinking_text(agent):
         return ""
 
 
+def _repair_structured(schema: Type, err: Exception):
+    """Deterministic salvage of an orchestral ``StructuredOutputError``.
+
+    orchestral's forced-tool structured path (used on Claude) occasionally gets
+    the payload DOUBLE-ENCODED: the model calls the schema-tool with the whole
+    object serialized as a JSON string — either as the entire argument payload
+    or stuffed under a single key (e.g. ``{"propositions": '{"theme": ...}'}``).
+    The error object carries the full raw payload in ``.raw``; if any string in
+    it parses as JSON that validates against ``schema``, return that instance.
+    Costs no API call. Returns None when nothing salvages (caller re-raises).
+    """
+    import json as _json
+    raw = getattr(err, "raw", None)
+    candidates = []
+    if isinstance(raw, str):
+        candidates.append(raw)
+    elif isinstance(raw, dict):
+        candidates.extend(v for v in raw.values() if isinstance(v, str))
+    for cand in candidates:
+        try:
+            return schema.model_validate(_json.loads(cand))
+        except Exception:
+            continue
+    return None
+
+
 class LLMClient:
     """One orchestral-backed client for both providers.
 
@@ -144,6 +190,7 @@ class LLMClient:
         self.max_tokens = max_tokens
         self._mock = mock
         self.log_path = log_path or os.environ.get("LLM_LOG_CSV")
+        self._context = ""       # free label stamped on every logged call
         self._log_lock = threading.Lock()
         self._totals = {"calls": 0, "in": 0, "out": 0, "cost": 0.0}
         self._llm_cls = None
@@ -204,25 +251,19 @@ class LLMClient:
             return dict(self._totals)
 
     # ── CSV logging ──────────────────────────────────────────────────────
+    def set_context(self, label):
+        """Stamp subsequent logged calls with a pipeline stage/round label
+        (e.g. "decorate:4-edge-gate", "heal:2") so call logs can be analyzed
+        per stage and per QC round."""
+        self._context = str(label)
+
     def _log(self, **row):
         if not self.log_path:
             return
-        row.setdefault("timestamp",
-                       datetime.now(timezone.utc).isoformat(timespec="seconds"))
         row.setdefault("provider", self.provider)
         row.setdefault("model", self.model)
-        full = {k: row.get(k, "") for k in LOG_FIELDS}
-        with self._log_lock:
-            d = os.path.dirname(self.log_path)
-            if d:
-                os.makedirs(d, exist_ok=True)
-            new = not os.path.exists(self.log_path)
-            with open(self.log_path, "a", newline="", encoding="utf-8") as f:
-                w = csv.DictWriter(f, fieldnames=LOG_FIELDS,
-                                   extrasaction="ignore")
-                if new:
-                    w.writeheader()
-                w.writerow(full)
+        row.setdefault("context", self._context)
+        csv_log_row(self.log_path, self._log_lock, row)
 
     # ── structured (Pydantic) ────────────────────────────────────────────
     def structured(self, *, kind: str, schema: Type, system: str, user: str,
@@ -243,10 +284,21 @@ class LLMClient:
                       duration_s=round(time.monotonic() - start, 3))
             return out
         agent = self._agent(system)
-        out = agent.structured(user, schema, **self._reasoning_kwargs())
+        mode = "api"
+        try:
+            out = agent.structured(user, schema, **self._reasoning_kwargs())
+        except Exception as e:
+            from orchestral.llm.base.structured import StructuredOutputError
+            if not isinstance(e, StructuredOutputError):
+                raise
+            out = _repair_structured(schema, e)
+            if out is None:
+                self._accrue(agent)   # the failed calls still cost money
+                raise
+            mode = "api-repaired"     # double-encoded payload, salvaged locally
         self._accrue(agent)
         tin, tout = _last_usage(agent)
-        self._log(kind=kind, mode="api", output_kind="structured",
+        self._log(kind=kind, mode=mode, output_kind="structured",
                   system=system, user=user,
                   output=(out.model_dump_json() if out is not None else ""),
                   thinking=_thinking_text(agent),

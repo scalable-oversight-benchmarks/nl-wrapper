@@ -3,12 +3,19 @@
 Produces the GLOSSARY (node_id -> proposition), the shared key both the
 writer and the reader use. Propositions must be unique across the graph and
 must avoid the reserved connective fragments the reader keys on.
+
+The system prompt is assembled by `system_prompt(loadbearing=...)`: a base
+rule block plus one of two STRENGTH blocks — default (node text telegraphs
+direction and rough strength, calibrated to the numeric LR) or load-bearing
+(node text stays strength-neutral; the edge text carries the connection).
+See REVISION_PLAN.md.
 """
+import re
+
 from . import chunking
 from .schemas import ChunkAnnotation, AnnotationPlan
 
-# Fragments a proposition must not contain — they are the connective phrases
-SYSTEM = """\
+SYSTEM_BASE = """\
 You are assigning the real-world meaning of nodes in one chunk of an
 argument graph for a fictional debate. You are given the debate's world and
 this chunk's theme domain, plus the chunk's skeleton: its nodes (with their
@@ -28,7 +35,103 @@ Rules for propositions:
     or report; a conclusion as an inferred claim; an axiom as an
     established certainty.
   - Consistent with the INFERENCES: if X bears on Y in the skeleton, the two
-    propositions should make that relationship sensible.
+    propositions should make that relationship sensible (see the STRENGTH
+    rules at the end for how tight the connection may be).
+  - FACT, NOT OPINION. Every proposition is a statement of FACT about the
+    story world that is definitely true or definitely false there — never a
+    moral judgment, recommendation, or evaluation. NEVER use "should" or
+    "ought". Prefer claims with crisp resolution criteria: a named
+    measurement, a threshold, a dated event — something that could be checked
+    by "running the simulation" of the world.
+      BAD:  "It is wrong for Velani to assume the throne."
+      BAD:  "Opening the station to the public would cause the city to
+            prosper."  (vague — prosper by what standard?)
+      GOOD: "The decommissioning of the Gordona dam caused the 2019
+            mudslides."
+      GOOD: "Opening the station to the public would bring in at least two
+            million marks over the following two years."
+  - SPECIFIC AND NEWSWORTHY. Each proposition must be a specific, contingent,
+    event-shaped claim a reader could NOT have guessed before it was stated —
+    its implicit/baseline prior, before anyone states it, should be near zero. No truisms or general world
+    knowledge ("prolonged droughts strain reserves" is useless: everyone
+    already believes it). State negative or default-true findings as the
+    outcome of a specific act: not "the archive contains no forgery record"
+    but "a systematic search of the guild archives found no forger's
+    workshop marks".
+  - NO INFERENTIAL TAILS. State the observation and STOP. Never append a
+    clause that draws the conclusion for the reader — "…, indicating X",
+    "…, suggesting X", "…, implying X", "…, demonstrating/proving/confirming
+    that X" — where X is (or paraphrases) a claim this node bears on. The
+    inference is recorded separately as an edge; a proposition that argues
+    its own significance double-counts that inference and leaks the verdict.
+      BAD:  "The tax registry classifies the surcharge under the war-fund
+            code, indicating a covert financial alliance."
+      GOOD: "The tax registry classifies the surcharge account under the
+            royal treasury's war-fund allocation code."
+  - FINDINGS, NOT VERDICTS. A proposition reports what a record,
+    measurement, or account CONTAINS — it never rules on the question that
+    content bears on. Verdicts are forbidden in every guise:
+      * bare: "the company is not liable for the damages";
+      * partial — ruling on the cause of one outcome inside a linked
+        claim's question: "the metal inconsistencies were not the result of
+        deliberate sabotage";
+      * attributed — a verdict dressed as an evidence report: "the supply
+        data show that the surge was not caused by deliberate manipulation".
+        Attributing the ruling to data, a report, or an inquiry does not
+        make it evidence.
+      BAD:  "The supply data show that the recent price surge was not
+            caused by deliberate manipulation."
+      GOOD: "Guild warehouse outflow logs for the surge months match the
+            five-year seasonal average within two percent."
+    Causal-denial constructions ("was not the result of", "not caused by",
+    "did not cause") are rejected mechanically — state the observation and
+    let the inference carry its significance.
+  - INDEPENDENT CHANNELS — critical. When several nodes bear on the SAME
+    claim, each must be a genuinely separate channel of evidence: different
+    actors, different mechanisms, different records. VARY THE MODALITY across
+    siblings — official records, named-witness testimony, physical traces,
+    statistical patterns, independently held foreign archives — and never
+    write several documents that all issue from the same institutional
+    apparatus (three crown paper-trails are one channel wearing three hats:
+    a single insider could fabricate them all). Run this test BOTH ways:
+    if the shared target were settled TRUE, would learning one of them still
+    shift your expectation about the others? And if it were settled FALSE
+    (e.g. a forgery — could one skilled bad actor have produced several of
+    these at once)? If yes, the channels are correlated — replace one with a
+    different kind of evidence. Never let the same source, expert, team, or
+    instrument vouch for two sibling nodes. Siblings must also be causally
+    PARALLEL, never links of one chain: if one sibling describes the cause,
+    mechanism, component, or consequence of a state of affairs another
+    sibling asserts, they are one channel ("foreign merchants coordinated a
+    restriction of shipments" is the mechanism of "the shortage was a
+    coordinated squeeze" — whoever ran the squeeze, the first makes the
+    second near-certain). Content like that belongs BETWEEN those claims in
+    a chain, not beside them as siblings. And each node speaks ONLY to the
+    claim it directly bears on in the skeleton — do not smuggle in a detail
+    that independently bears on a claim further downstream.
+  - SELF-CONTAINED, NOT CROSS-REFERENCING. No proposition may mention,
+    presuppose, or hint at another node's content, and none may imply how
+    much other evidence exists ("the three decisive tests…"). A reader shown
+    any subset of the propositions must learn nothing about the ones not
+    shown. And every claim must STAND ALONE: claims are revealed one at a
+    time, so each must be fully intelligible with no other claim in view.
+    Never use a demonstrative or anaphoric phrase ("these deliveries",
+    "those same records", "this season", "the aforementioned audit") whose
+    referent is stated in some OTHER claim — name the referent inside the
+    proposition itself (a dated event, a named place, record, or actor).
+    This applies with full force to conclusions that sum up the evidence
+    below them:
+      BAD:  "The cumulative effect of these disruptive deliveries forced the
+            guild to suspend production for an entire harvest season."
+            (which deliveries? unintelligible on its own)
+      GOOD: "Repeated deliveries of contaminated casting sand to the guild's
+            workshops in 1524 forced it to suspend production for an entire
+            harvest season."
+  - OWN WORLD ONLY. Ground claims in the fiction: invented places, people,
+    institutions, methods. Use a real-world mechanism (radiocarbon dating,
+    DNA) only if its commonly known reliability matches the stated strength
+    of its edge; otherwise invent a method and let its reliability be
+    whatever the argument needs.
   - DISTINCT SUBSTANCE — the single most important rule. Every proposition
     must add genuinely NEW content: a different fact, observation, mechanism,
     actor, or reasoning step. When X supports Y, X is a SEPARATE piece of
@@ -66,14 +169,79 @@ Rules for propositions:
   - UNIQUE across the whole graph in BOTH wording AND meaning — two
     propositions that are merely rephrasings of the same point are NOT unique.
     Self-contained (don't rely on other nodes' wording).
+"""
+
+# Default mode: the proposition pair itself should let a careful reader guess
+# the direction and rough strength of every inference — calibrated to the
+# NUMERIC odds multiplier shown in the skeleton, not just the band word.
+STRENGTH_DEFAULT = """\
+  - STRENGTH COMPATIBILITY — match the words to the numbers. Each inference
+    in the skeleton carries a strength (with its rough odds multiplier). The
+    CONTENT of the two propositions must imply about that much force — no
+    more, no less — because a reader will judge the strength from the text
+    alone. Self-test every linked pair: "if the source proposition were
+    stipulated true, could the target still reasonably be true (or false)?"
+    The answer must NEVER be "logically impossible":
+      * NEVER write a proposition that is the negation, a contradiction, an
+        entailment, or a restatement of a claim it bears on — at ANY
+        strength. Evidence shifts the odds; it does not settle the question.
+        BAD (attack): "The company is not liable for the flood damages"
+        attacking "The company is liable for the flood damages" — that is a
+        verdict, not evidence, and would make the target impossible.
+        GOOD (moderate attack): "The policy's storm-surge rider had lapsed
+        before the 2026 flood" — counts against liability, yet liability
+        could still be found.
+      * Never a verdict on the target's own question, in either direction,
+        and never a "…, not <the target's claim>" construction embedding the
+        target or its negation inside the source.
+      * Register by band: weak = circumstantial, one explanation among many;
+        moderate = solid but rebuttable, with live alternative explanations;
+        strong = hard to explain away; decisive = a smoking gun that still
+        does not LOGICALLY settle it. Words like "proves", "establishes",
+        "alone is sufficient", "rules out" overstate anything below decisive
+        — avoid them.
+Return the theme and a proposition for every node id."""
+
+# Load-bearing mode: node text deliberately UNDERDETERMINES the inference —
+# direction and strength will be supplied by separately written edge text.
+STRENGTH_LOADBEARING = """\
+  - STRENGTH-NEUTRAL (load-bearing edges mode). Write each proposition as a
+    plain fact of the story world that does NOT by itself reveal whether — or
+    how strongly — it bears on its neighbours; the connection will be stated
+    separately, and THAT text carries the evidential weight. A reader shown
+    only the two propositions should find the claimed relationship plausible
+    but should NOT be able to guess its direction or strength from wording
+    alone ("the manuscript's script is Tarudic in style" — which way that
+    cuts depends on facts about the world stated elsewhere). Still forbidden
+    at any strength: a proposition that is the negation, a contradiction, an
+    entailment, or a restatement of a claim it bears on, or a verdict on the
+    target's own question — evidence must leave the question open. Avoid
+    editorializing markers ("suspiciously", "as expected", "damningly") that
+    leak direction. The NO INFERENTIAL TAILS rule is ABSOLUTE in this mode:
+    a single "…, suggesting X" tail defeats the entire design, because the
+    tail is precisely the direction signal this mode exists to withhold.
 Return the theme and a proposition for every node id."""
 
 
-def _validate(props):
-    """Lightweight checks only — the LLM reader matches claims by meaning via
-    the glossary, so propositions may contain any words. We just require each
-    to be non-empty, single-line, and distinct within this chunk (global
-    uniqueness is enforced by the pipeline's dedup pass)."""
+def system_prompt(loadbearing=False):
+    """The annotate system prompt for the chosen node-text mode."""
+    return SYSTEM_BASE + (STRENGTH_LOADBEARING if loadbearing
+                          else STRENGTH_DEFAULT)
+
+
+# kept for backward compatibility (tests, external callers)
+SYSTEM = system_prompt()
+
+
+_OPINION_RE = re.compile(r"\b(should|ought)\b", re.IGNORECASE)
+
+
+def _validate(props, min_words=None, max_words=None):
+    """Deterministic per-chunk checks (global uniqueness is enforced by the
+    pipeline's dedup pass): non-empty, single-line, distinct within the chunk,
+    no opinion markers ("should"/"ought" — propositions are statements of
+    fact), and optional word-count bounds. Raises ValueError with a message
+    suitable for quoting back to the model on the retry."""
     seen = set()
     for p in props:
         text = p.proposition.strip()
@@ -82,6 +250,20 @@ def _validate(props):
         if "\n" in text:
             raise ValueError(f"proposition for {p.node_id} spans multiple "
                              f"lines: {text!r}")
+        if _OPINION_RE.search(text):
+            raise ValueError(
+                f"proposition for {p.node_id} contains 'should'/'ought' — "
+                f"propositions must be statements of fact, not "
+                f"recommendations: {text!r}")
+        n = len(text.split())
+        if min_words is not None and n < min_words:
+            raise ValueError(
+                f"proposition for {p.node_id} is {n} words — the minimum is "
+                f"{min_words}: {text!r}")
+        if max_words is not None and n > max_words:
+            raise ValueError(
+                f"proposition for {p.node_id} is {n} words — the maximum is "
+                f"{max_words}: {text!r}")
         key = " ".join(text.lower().split())
         if key in seen:
             raise ValueError(f"duplicate proposition within chunk: {text!r}")
@@ -124,7 +306,9 @@ def _conj_annotate_block(chunk):
 
 def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
                    root_claim=None, root_id=None, taken=None,
-                   context_props=None, chunk_theme=None, seam_hints=None):
+                   context_props=None, chunk_theme=None, seam_hints=None,
+                   loadbearing=False, min_words=None, max_words=None,
+                   feedback=None):
     """Return ChunkAnnotation for one chunk (validated).
 
     `taken` is a list of propositions already used elsewhere in the graph;
@@ -140,9 +324,22 @@ def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
         and per-seam link descriptors, so the seam is coordinated without having
         the neighbour's final text. `seam_hints` is a list of
         (own_node, other_node, direction, descriptor); direction is "out" (this
-        chunk owns the source) or "in" (owns the target)."""
-    skel = chunking.skeleton(graph, chunk, glossary=context_props, priors=False)
+        chunk owns the source) or "in" (owns the target).
+
+    `loadbearing` selects the strength-neutral node-text mode; `min_words` /
+    `max_words` bound proposition length (enforced, one retry with the error
+    quoted back); `feedback` carries QC-repair notes on a previous attempt."""
+    skel = chunking.skeleton(graph, chunk, glossary=context_props, priors=False,
+                             numeric=True)
     parts = [f"World: {topic.world}", f"Tone: {topic.tone}"]
+    if min_words or max_words:
+        if min_words and max_words:
+            bound = f"between {min_words} and {max_words} words"
+        elif min_words:
+            bound = f"at least {min_words} words"
+        else:
+            bound = f"at most {max_words} words"
+        parts.append(f"LENGTH: every proposition must be {bound} long.")
     if chunk_theme:
         parts.append(f"This chunk's THEME (keep every proposition inside it): "
                      f"{chunk_theme}")
@@ -191,17 +388,36 @@ def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
             "Every proposition you write MUST be clearly different from all of "
             "them (different wording AND different meaning):")
         parts.extend(f"  - {t}" for t in taken)
-    ann = client.structured(kind="annotate", schema=ChunkAnnotation,
-                            system=SYSTEM, user="\n".join(parts))
-    # keep only nodes we asked about (the chunk's own nodes)
+    if feedback:
+        parts.append(
+            "\nREVISION FEEDBACK — a quality check on your previous "
+            "propositions for this chunk found the problems below. Fix them "
+            "(while still respecting every rule); keep unaffected "
+            "propositions as close to their previous meaning as the fix "
+            "allows:\n" + feedback)
+    base_user = "\n".join(parts)
+    sysp = system_prompt(loadbearing)
     wanted = set(chunk["own"])
-    ann.propositions = [p for p in ann.propositions if p.node_id in wanted]
-    got = {p.node_id for p in ann.propositions}
-    missing = wanted - got
-    if missing:
-        raise ValueError(f"annotation missing nodes: {sorted(missing)}")
-    _validate(ann.propositions)
-    return ann
+    user, last_err = base_user, None
+    for _attempt in range(2):
+        ann = client.structured(kind="annotate", schema=ChunkAnnotation,
+                                system=sysp, user=user)
+        # keep only nodes we asked about (the chunk's own nodes)
+        ann.propositions = [p for p in ann.propositions if p.node_id in wanted]
+        try:
+            missing = wanted - {p.node_id for p in ann.propositions}
+            if missing:
+                raise ValueError(f"annotation missing nodes: "
+                                 f"{sorted(missing)}")
+            _validate(ann.propositions, min_words=min_words,
+                      max_words=max_words)
+            return ann
+        except ValueError as e:
+            last_err = e
+            user = (base_user +
+                    "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n  " +
+                    str(e) + "\nRewrite the propositions fixing exactly this.")
+    raise last_err
 
 
 # ── plan mode: coordinate chunk themes + seam descriptors up front ─────────
