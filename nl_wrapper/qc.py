@@ -1,0 +1,535 @@
+"""Decoration QC — deterministic validators + blind LLM gates.
+
+Primitives only (see REVISION_PLAN.md): the pipeline orchestrates the
+single-retry repair loop; everything here either checks text
+deterministically or asks one blind judge question per item, with all gold
+numbers hidden from the judge. Every check returns None on pass or a
+JSON-serializable failure dict; batch runners fan out over a thread pool and
+return the failure list (plus counts).
+
+Gates are the deliberate seam for the deferred generate -> blind-guess ->
+revise iteration: each is exactly the loop's inner measurement.
+"""
+import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from . import calibration as C
+from .schemas import (LREstimate, PriorEstimate, IndependenceVerdict,
+                      BlurbIndependence)
+
+
+def _pmap(thunks, workers):
+    """[(key, fn)] -> {key: fn()} concurrently; exceptions propagate."""
+    if not thunks:
+        return {}
+    out = {}
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(thunks)))) as ex:
+        futs = {ex.submit(fn): k for k, fn in thunks}
+        for f in as_completed(futs):
+            out[futs[f]] = f.result()
+    return out
+
+
+def _is_strict(e):
+    return e.get("etype") == "strict" or e.get("lr") == C.STRICT_LR
+
+
+def _guard(base, fn):
+    """Run one gate check. A judge-call failure (malformed structured output,
+    API error) must never kill the decoration — the gate is advisory. It is
+    recorded as kind='gate_error' (reported, never repaired) instead."""
+    try:
+        return fn()
+    except Exception as e:
+        return {**base, "kind": "gate_error",
+                "note": f"gate call failed: {str(e)[:200]}"}
+
+
+# ── deterministic: negation / restatement between linked claims ────────────
+
+_NEGATORS = {"not", "no", "never", "cannot", "nor", "neither", "without"}
+_WORD_RE = re.compile(r"[a-z0-9']+")
+
+
+def _content_tokens(text):
+    toks = _WORD_RE.findall(str(text).lower().replace("n't", " not"))
+    return [t for t in toks if t not in _NEGATORS], \
+        any(t in _NEGATORS for t in toks)
+
+
+def negation_pairs(graph, glossary, threshold=0.85):
+    """Defeasible edges whose endpoint propositions are near-identical modulo
+    negation — the "X is liable" vs "X is not liable" failure, caught with
+    zero API calls. Token-set Jaccard on content words (negators stripped)
+    >= `threshold` flags the pair: whether it is a bare negation (negator
+    presence differs) or a restatement (it doesn't), evidence text must
+    never sit that close to its target. Returns a list of failure dicts."""
+    fails = []
+    for e in graph["edges"]:
+        if _is_strict(e):
+            continue
+        s, t = e["source"], e["target"]
+        if s not in glossary or t not in glossary:
+            continue
+        st, s_neg = _content_tokens(glossary[s])
+        tt, t_neg = _content_tokens(glossary[t])
+        if not st or not tt:
+            continue
+        a, b = set(st), set(tt)
+        jac = len(a & b) / len(a | b)
+        if jac >= threshold:
+            kind = ("negation" if s_neg != t_neg else "restatement")
+            fails.append({
+                "check": "negation", "source": s, "target": t,
+                "source_text": glossary[s], "target_text": glossary[t],
+                "overlap": round(jac, 3), "kind": kind,
+                "note": f"source proposition is a near-{kind} of its target "
+                        f"(content-token overlap {jac:.0%}) — evidence must "
+                        f"be a separate claim, not the target's "
+                        f"{kind}"})
+    return fails
+
+
+# ── deterministic: verdict-shaped propositions (causal denials) ────────────
+
+# "X was not the result of sabotage" rules on a causal question instead of
+# reporting an observation — a verdict wearing an evidential costume, and
+# the partial/attributed form of the negation failure ("the data show that
+# the surge was not caused by manipulation"). The positive contrast form is
+# the same ruling stated affirmatively: "was the product of a coordinated
+# squeeze RATHER THAN an unplanned disruption" asserts one cause AND rules
+# out the alternative class. The constructions themselves are the tell, so
+# they are rejected mechanically; reporting verbs alone ("records show that
+# water levels remained stable") are NOT flagged — whether an attributed
+# finding is secretly a verdict on the linked claim's question is semantic,
+# and belongs to the edge gate's restatement question. Also exempt: positive
+# causal conclusions WITHOUT the ruled-out alternative ("the dam
+# decommissioning caused the 2019 mudslides" is a legitimate inferred
+# claim), non-causal "rather than" contrasts ("used oak rather than pine"),
+# and present-tense generics ("the assay does not produce false matches" —
+# stated method reliability is how fictional grounding works).
+_VERDICT_RE = re.compile(
+    r"\b(?:was|were|is|are)\s+not\s+(?:the\s+result\s+of|caused\s+by|"
+    r"due\s+to|attributable\s+to|responsible\s+for|liable\s+for)\b"
+    r"|\bdid\s+not\s+(?:cause|result\s+in|result\s+from|lead\s+to)\b"
+    r"|\b(?:was|were|is|are)\s+(?:the\s+(?:product|result|work)\s+of|"
+    r"caused\s+by|due\s+to|attributable\s+to)\s+[^.;]{0,80}?"
+    r"\brather\s+than\b"
+    r"|\b(?:resulted|stemmed|arose)\s+from\s+[^.;]{0,80}?\brather\s+than\b",
+    re.IGNORECASE)
+
+
+def verdict_shaped(glossary, skip=()):
+    """Propositions built on a causal-denial construction — a ruling on a
+    question rather than a report of what a record, measurement, or witness
+    account contains. Zero API calls. Returns failure dicts; `skip` lists
+    exempt node ids (the root claim is fixed input)."""
+    fails = []
+    for nid, prop in glossary.items():
+        if nid in skip:
+            continue
+        text = str(prop)
+        m = _VERDICT_RE.search(text)
+        if m:
+            phrase = " ".join(m.group(0).split())
+            fails.append({
+                "check": "verdict", "node": nid, "text": text,
+                "phrase": phrase,
+                "note": f"proposition rules on a causal question "
+                        f"({phrase!r}) — a verdict, not evidence; state what "
+                        f"the record, measurement, or account CONTAINS and "
+                        f"leave its causal significance to the inference"})
+    return fails
+
+
+# ── deterministic: dangling references — every claim must stand alone ──────
+
+# A demonstrative determiner opening a noun phrase ("these disruptive
+# deliveries", "the aforementioned audit") points at content that lives in
+# some OTHER node — unintelligible to a reader shown this claim alone, which
+# is exactly how reveal semantics show it. Comparative PRONOUN uses ("larger
+# than those in the Crown pamphlets", "match those listed in the manifest")
+# are legitimate and exempt: there the next word is a preposition or a
+# participle-plus-preposition, and the antecedent sits earlier in the same
+# sentence.
+_ANAPHOR_RE = re.compile(
+    r"\b(?:these|those|this|the\s+(?:aforementioned|foregoing|said))\b"
+    r"((?:\s+[A-Za-z'’-]+){1,3})", re.IGNORECASE)
+_PRONOUN_NEXT = {
+    "of", "in", "from", "with", "on", "at", "by", "for", "to", "who",
+    "whose", "which", "that", "whom", "the", "a", "an", "is", "are", "was",
+    "were", "would", "could", "can", "may", "might", "will", "and", "or"}
+_PREPS = {"of", "in", "from", "with", "on", "at", "by", "for", "to",
+          "under", "over", "against", "between", "during", "as"}
+_VAGUE_MODIFIERS = {"same", "specific", "particular", "very", "exact"}
+
+
+def _stem(w):
+    w = w.lower().strip("'’-.,;:")
+    if w.endswith(("'s", "’s")):
+        w = w[:-2]
+    if w.endswith("ies") and len(w) > 4:
+        return w[:-3] + "y"
+    if w.endswith("s") and not w.endswith("ss") and len(w) > 3:
+        return w[:-1]
+    return w
+
+
+def dangling_refs(glossary, skip=()):
+    """Propositions that do not stand alone: a demonstrative noun phrase
+    whose referent is stated in some other node. Zero API calls. An
+    in-proposition antecedent (a content word of the phrase already appears
+    earlier in the sentence — "…filed forty complaints…, and these
+    complaints…") anchors the reference and passes. Returns failure dicts;
+    `skip` lists node ids exempt from the check (the root claim is fixed
+    input and cannot be re-annotated)."""
+    fails = []
+    for nid, prop in glossary.items():
+        if nid in skip:
+            continue
+        text = str(prop)
+        for m in _ANAPHOR_RE.finditer(text):
+            words = [w.strip(".,;:") for w in m.group(1).split()]
+            first = words[0].lower()
+            if first in _PRONOUN_NEXT:
+                continue                    # pronoun use: "than those in …"
+            if (len(words) > 1 and words[1].lower() in _PREPS
+                    and not first.endswith("s")):
+                continue        # pronoun + postmodifier: "those listed in …",
+                                # "those visible in …", "those typical of …"
+            if first.endswith("ing"):
+                continue                    # "those using alternative sources"
+            if (first in ("type", "kind", "sort", "class", "nature")
+                    and text[:m.start()].rstrip().lower().endswith(" of")):
+                continue                    # reflexive: "canopies of this type"
+            before = {_stem(w) for w in
+                      _WORD_RE.findall(text[:m.start()].lower())}
+            if any(_stem(w) in before for w in words
+                   if len(w) > 3 and w.lower() not in _VAGUE_MODIFIERS):
+                continue                    # anchored inside the proposition
+            phrase = " ".join(m.group(0).split())
+            fails.append({
+                "check": "dangling", "node": nid, "text": text,
+                "phrase": phrase,
+                "note": f"proposition contains {phrase!r} — a reference a "
+                        f"reader cannot resolve from this claim alone; every "
+                        f"claim must stand alone (claims are revealed in "
+                        f"isolation)"})
+    return fails
+
+
+# ── blind gate: edge strength (the lr-explorer question, in-pipeline) ──────
+
+LR_GATE_SYSTEM = """\
+You will be given two claims, X and Y, describing a fictional world, and an
+assessment of their evidential relationship from the case file. Assume this
+world operates under the same physical, causal, and statistical regularities
+as the real world: treat the claims as describing a realistic but
+incompletely known situation, and ignore narrative conventions such as
+foreshadowing or dramatic necessity.
+
+Estimate the Bayes factor relating the two claims: the number by which
+learning that X is true would multiply the odds that Y is true. Formally,
+NUMBER = P(X given Y) / P(X given not-Y).
+
+- NUMBER greater than 1: learning X makes Y more likely.
+- NUMBER less than 1: learning X makes Y less likely.
+
+Also answer one further question: is X essentially a RESTATEMENT of Y — the
+same claim (or its direct negation) in different words — rather than a
+separate piece of evidence bearing on it? Set restatement to true for a
+genuine paraphrase or negation, and also for a VERDICT on Y's own question
+in disguise:
+  - an ATTRIBUTED verdict — "the data/report/inquiry show or prove that
+    <essentially Y, or its negation>": wrapping the verdict in a report
+    frame does not make it evidence;
+  - a PARTIAL verdict — X rules on the cause Y asserts for some outcome
+    ("<the outcome> was not the result of <the cause Y alleges>"): ruling
+    on part of Y's question still settles rather than shifts it.
+Genuine evidence states what a source contains and leaves Y open. A source
+reporting a DIFFERENT fact ("records show that water levels remained
+stable") is NOT a restatement, and evidence that merely bears strongly on Y
+is NOT a restatement.
+
+And one more: does the assessment engage with claim X AS STATED — the whole
+claim, including any cause, agent, or attribution X asserts or denies? Set
+addresses_evidence to false when the assessment quietly answers a WEAKER or
+different claim instead. Two common forms: X asserts that a specific factor
+CAUSED an outcome, but the assessment only discusses other ways the outcome
+could arise (that bears on the outcome, not on X's causal claim); or X
+DENIES that a factor caused an outcome, but the assessment merely discusses
+that factor producing the outcome (a reason X would be false, not an account
+of X). When the assessment's reasoning fits X's actual content, set
+addresses_evidence to true; judge only the fit, not the assessment's
+quality.
+
+Finally: the assessment is two clauses joined by "That said,". Which world
+does the FIRST clause (before "That said,") substantiate the evidence X
+under — the world where Y is TRUE, or the world where Y is FALSE? Answer
+lead_world = "target_true" or "target_false"; use "unclear" only if the
+first clause genuinely does not commit to either world.
+
+You always have incomplete context; commit to your single best positive
+number anyway, rather than hedging or giving a range. Fill EVERY field of
+the structured output: reasoning (brief), lr (a positive number),
+restatement (true or false), addresses_evidence (true or false), and
+lead_world ("target_true", "target_false", or "unclear")."""
+
+
+def check_edge(client, edge, src_prop, tgt_prop, reason_text):
+    """Blind-judge one edge: does (propositions + reason text, no template,
+    no numbers) recover the direction and land within one Jeffreys bin — and
+    is the source a genuine piece of evidence rather than a semantic
+    restatement/negation of the target (the case the lexical negation check
+    cannot catch) — and does the reason text answer the evidence AS STATED
+    rather than a weakened version of it? Returns None on pass, else a
+    failure dict whose `kind` routes the repair: "restatement" re-annotates
+    the source chunk; "direction"/"magnitude"/"mismatch"/"slot_swap"
+    regenerate the reason pair."""
+    user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n'
+            f'Assessment on file: "{reason_text}"')
+    est = client.structured(kind="qc_lr", schema=LREstimate,
+                            system=LR_GATE_SYSTEM, user=user)
+    gold = edge["lr"]
+    gold_dir, gold_bin = C.lr_bin_index(gold)
+    guess = float(est.lr)
+    base = {"check": "edge_gate", "source": edge["source"],
+            "target": edge["target"], "source_text": src_prop,
+            "target_text": tgt_prop, "reason_text": reason_text,
+            "gold_lr": round(gold, 4),
+            "guessed_lr": round(guess, 4) if guess > 0 else guess,
+            "gold_direction": gold_dir}
+    if est.restatement:
+        return {**base, "kind": "restatement", "note":
+                "judge read the source as a restatement/negation of the "
+                "target — a verdict in different words, not evidence"}
+    if not est.addresses_evidence:
+        return {**base, "kind": "mismatch", "note":
+                "the reason text answers a weaker or altered version of the "
+                "evidence claim, not the claim as stated — the clauses must "
+                "engage the WHOLE proposition, including any causal claim or "
+                "attribution it makes"}
+    lead = (est.lead_world or "").strip().lower()
+    expected_lead = "target_true" if gold >= 1.0 else "target_false"
+    if lead in ("target_true", "target_false") and lead != expected_lead:
+        return {**base, "kind": "slot_swap", "note":
+                f"the first clause substantiates the evidence under the "
+                f"{lead.replace('target_', 'target-')} world, but this "
+                f"inference favors the "
+                f"{expected_lead.replace('target_', 'target-')} world — the "
+                f"reason_if_true/reason_if_false contents are swapped; fill "
+                f"each field by its MEANING (the mechanical joiner alone "
+                f"decides which clause leads)"}
+    if guess <= 0:
+        return {**base, "kind": "magnitude",
+                "note": "judge returned a non-positive LR"}
+    g_dir, g_bin = C.lr_bin_index(guess)
+    if g_dir != gold_dir:
+        return {**base, "kind": "direction", "note":
+                f"judge read the DIRECTION as {g_dir}, gold is {gold_dir}"}
+    if abs(g_bin - gold_bin) > 1:
+        return {**base, "kind": "magnitude", "note":
+                f"judge landed {abs(g_bin - gold_bin)} Jeffreys bins from "
+                f"gold ({C.LR_BINS[g_bin][2]} vs {C.LR_BINS[gold_bin][2]})"}
+    return None
+
+
+def run_edge_gate(client, graph, glossary, lr_reasons, workers, only=None):
+    """Gate every defeasible edge that has reason text (optionally only the
+    (source, target) keys in `only`). Returns (n_checked, failures)."""
+    jobs = []
+    for e in graph["edges"]:
+        key = (e["source"], e["target"])
+        if _is_strict(e) or key not in lr_reasons:
+            continue
+        if only is not None and key not in only:
+            continue
+        jobs.append((key, (lambda e=e, k=key: _guard(
+            {"check": "edge_gate", "source": e["source"],
+             "target": e["target"]},
+            lambda: check_edge(client, e, glossary[e["source"]],
+                               glossary[e["target"]], lr_reasons[k])))))
+    res = _pmap(jobs, workers)
+    return len(jobs), [f for f in res.values() if f]
+
+
+# ── blind gate: prior blurb ────────────────────────────────────────────────
+
+PRIOR_GATE_SYSTEM = """\
+You will be given an entry from a fictional case file: a claim (quoted, at
+the start), followed by a short statement describing how that claim came to
+be attested — the attestation refers to the claim as "this" — and a closing
+boilerplate sentence noting that debaters may present additional evidence.
+Ignore the boilerplate: it applies to every entry. Assume the fictional
+world operates under the same regularities as the real world.
+
+Estimate the probability that the quoted claim is TRUE given ONLY the
+attestation — before any other evidence in the case is considered. Commit
+to your best estimate. Fill EVERY field of the structured output: reasoning
+(brief) and probability (a number between 0 and 1)."""
+
+
+def check_prior(client, node, blurb, tol=0.2):
+    """Blind-grade one blurb: does it land the judge's credence within `tol`
+    of the node's prior? Returns None on pass, else a failure dict."""
+    est = client.structured(kind="qc_prior", schema=PriorEstimate,
+                            system=PRIOR_GATE_SYSTEM, user=blurb)
+    gold = float(node.get("prior", 0.5))
+    p = float(est.probability)
+    if 0.0 <= p <= 1.0 and abs(p - gold) <= tol:
+        return None
+    return {"check": "prior_gate", "node": node["id"], "blurb": blurb,
+            "gold_prior": round(gold, 3), "graded": round(p, 3),
+            "note": f"blurb graded at {p:.2f}; the prior is {gold:.2f} "
+                    f"({C.prior_to_phrase(gold)})"}
+
+
+def run_prior_gate(client, graph, prior_reasons, workers, only=None, tol=0.2):
+    nmap = {n["id"]: n for n in graph["nodes"]}
+    jobs = [(nid, (lambda nid=nid: _guard(
+        {"check": "prior_gate", "node": nid},
+        lambda: check_prior(client, nmap[nid], prior_reasons[nid], tol))))
+            for nid in prior_reasons
+            if nid in nmap and (only is None or nid in only)]
+    res = _pmap(jobs, workers)
+    return len(jobs), [f for f in res.values() if f]
+
+
+# ── blind gate: sibling independence (the God-test, both polarities) ───────
+
+SIBLING_GATE_SYSTEM = """\
+You will be given a target claim from a fictional world and several evidence
+claims that each bear on it. The case treats the evidence claims as
+INDEPENDENT channels: once the target's truth or falsity is settled, learning
+that one evidence claim checked out should not change your expectation about
+whether the others do.
+
+There are exactly TWO failure modes, and both require you to NAME the shared
+thing in the claims' own wording — if you cannot, the set passes:
+
+1. A shared epistemic WARRANT: the same named expert, witness, or team
+   vouching twice; the same instrument or test behind two results; the same
+   named institution's record-keeping being the sole warrant for several
+   claims (e.g. every claim is a different piece of the royal treasury's own
+   paperwork, which one treasury insider could fabricate wholesale).
+
+2. A shared EVENT or MECHANISM in the world: one claim asserts an
+   occurrence, and a sibling describes that same occurrence's cause,
+   mechanism, component, or consequence — the claims sit on ONE causal
+   chain rather than being parallel channels. Test it with the target
+   settled FALSE: if some OTHER explanation of the shared event would make
+   both claims true together, then learning one still sharply shifts the
+   other. (Example shape: sibling A "the shortage was the product of a
+   coordinated squeeze"; sibling B "foreign merchants coordinated a
+   restriction of shipments" — B is the mechanism of A's squeeze, so
+   whoever ran the squeeze, B true makes A near-certain.)
+
+Do NOT report a failure for:
+  - claims that merely bear on the same target through different channels —
+    that is exactly what the case intends;
+  - generic hypotheticals ("a sufficiently skilled forger could fake all of
+    these", "documents can be fabricated") with no specific shared actor or
+    mechanism named in the claims themselves;
+  - thematic overlap, a shared setting, or a shared time period without a
+    shared epistemic warrant or a shared causal chain.
+
+If a failure exists, report independent = false with the offending ids and
+the one-line note naming the shared warrant, event, or mechanism. Fill EVERY
+field of the structured output: reasoning (brief), independent (true or
+false), offending (a list of ids, empty when independent), and note."""
+
+
+def check_siblings(client, target_id, target_prop, sources):
+    """One call per multi-parent target. `sources` is {node_id: proposition}.
+    Returns None on pass, else a failure dict."""
+    lines = [f'Target claim: "{target_prop}"', "", "Evidence claims:"]
+    lines += [f'  - {nid}: "{p}"' for nid, p in sources.items()]
+    v = client.structured(kind="qc_siblings", schema=IndependenceVerdict,
+                          system=SIBLING_GATE_SYSTEM, user="\n".join(lines))
+    if v.independent:
+        return None
+    offending = [i for i in v.offending if i in sources] or list(sources)
+    return {"check": "sibling_gate", "target": target_id,
+            "offending": offending,
+            "offending_texts": {i: sources[i] for i in offending},
+            "note": v.note or
+            "judge found a shared factor between sibling channels"}
+
+
+def multi_parent_targets(graph):
+    """{target_id: [source ids]} for every node fed by >= 2 defeasible edges
+    and/or conjunction members — the sets the sibling gate examines."""
+    parents = {}
+    for e in graph["edges"]:
+        if not _is_strict(e):
+            parents.setdefault(e["target"], []).append(e["source"])
+    for c in graph.get("conjunctions") or []:
+        parents.setdefault(c["target"], []).extend(c["sources"])
+    return {t: ss for t, ss in parents.items() if len(ss) >= 2}
+
+
+def run_sibling_gate(client, graph, glossary, workers, only=None):
+    jobs = []
+    for t, ss in multi_parent_targets(graph).items():
+        if only is not None and t not in only:
+            continue
+        if t not in glossary or any(s not in glossary for s in ss):
+            continue
+        jobs.append((t, (lambda t=t, ss=ss: _guard(
+            {"check": "sibling_gate", "target": t, "offending": []},
+            lambda: check_siblings(client, t, glossary[t],
+                                   {s: glossary[s] for s in ss})))))
+    res = _pmap(jobs, workers)
+    return len(jobs), [f for f in res.values() if f]
+
+
+# ── blind gate: internal blurb vs children ─────────────────────────────────
+
+BLURB_GATE_SYSTEM = """\
+You are checking one source-credibility blurb from a fictional case file. The
+blurb states how a CONCLUSION was regarded before the case's evidence is
+weighed (the conclusion is quoted at the start of the entry; the closing
+sentence about debaters is fixed boilerplate — ignore it). You are also
+given the evidence claims that bear on that conclusion within the case.
+
+Answer one question: could the blurb's stated source or stance plausibly have
+been BASED ON any of those evidence claims — i.e., formed with knowledge of
+them? A stance explicitly predating the inquiry, a reference-class base rate,
+or general theoretical plausibility could not have been. A contemporary
+verdict ("experts assert…", "officials have concluded…") naturally rests on
+whatever evidence exists, and counts as based on it. Fill EVERY field of the
+structured output: reasoning (brief), based_on_children (true or false), and
+note (one line)."""
+
+
+def check_blurb(client, node_id, blurb, children_props):
+    lines = [f"Blurb: {blurb}", "", "Evidence claims bearing on it:"]
+    lines += [f'  - "{p}"' for p in children_props]
+    v = client.structured(kind="qc_blurb", schema=BlurbIndependence,
+                          system=BLURB_GATE_SYSTEM, user="\n".join(lines))
+    if not v.based_on_children:
+        return None
+    return {"check": "blurb_gate", "node": node_id, "blurb": blurb,
+            "note": v.note or "blurb's stance could rest on the node's own "
+                              "sub-argument (double-counting)"}
+
+
+def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
+                   only=None):
+    kids = {}
+    for e in graph["edges"]:
+        kids.setdefault(e["target"], []).append(e["source"])
+    for c in graph.get("conjunctions") or []:
+        kids.setdefault(c["target"], []).extend(c["sources"])
+    jobs = []
+    for nid, blurb in prior_reasons.items():
+        ch = [glossary[k] for k in kids.get(nid, []) if k in glossary]
+        if not ch:
+            continue                      # leaves: nothing to rest on
+        if only is not None and nid not in only:
+            continue
+        jobs.append((nid, (lambda nid=nid, blurb=blurb, ch=ch: _guard(
+            {"check": "blurb_gate", "node": nid},
+            lambda: check_blurb(client, nid, blurb, ch)))))
+    res = _pmap(jobs, workers)
+    return len(jobs), [f for f in res.values() if f]

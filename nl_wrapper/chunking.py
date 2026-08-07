@@ -73,7 +73,7 @@ def _conj_clusters(conjunctions, root_id=None):
     return {x: frozenset(m) for m in members.values() for x in m}
 
 
-def skeleton(graph, chunk, glossary=None, priors=True):
+def skeleton(graph, chunk, glossary=None, priors=True, numeric=False):
     """A compact textual skeleton of one CHUNK (from `chunk_graph`) for a prompt.
 
     The chunk OWNS `chunk["own"]` (their propositions + baselines live here) and
@@ -89,6 +89,11 @@ def skeleton(graph, chunk, glossary=None, priors=True):
     `priors=False` omits node priors entirely, so the model sees only roles and
     the LR-based topology. Used at annotate time: a node's proposition must
     reflect the argument STRUCTURE, not its baseline likelihood.
+
+    `numeric=True` adds the odds multiplier to each defeasible edge line
+    ("moderate evidence -- if established, it multiplies the odds by roughly
+    7x"), so the model calibrates to the actual LR, not just the band word.
+    Used at annotate/reason time; the story writer path stays words-only.
     """
     nodes, edges = graph["nodes"], graph["edges"]
     nmap = {n["id"]: n for n in nodes}
@@ -149,7 +154,11 @@ def skeleton(graph, chunk, glossary=None, priors=True):
             rel.append(f"  - {name(s)} STRICTLY implies {name(t)}")
         else:
             verb = "supports" if direction == "support" else "argues against"
-            rel.append(f"  - {name(s)} {verb} {name(t)} ({word} evidence)")
+            strength = f"{word} evidence"
+            if numeric:
+                strength += (f" — if established, it "
+                             f"{C.odds_phrase(e['lr'])}")
+            rel.append(f"  - {name(s)} {verb} {name(t)} ({strength})")
         uc = e.get("undercutter_id") or uc_by_edge.get((s, t))
         if uc:
             rel.append(

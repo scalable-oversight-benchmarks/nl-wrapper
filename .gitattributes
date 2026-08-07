@@ -1,0 +1,12 @@
+# Line-ending normalisation.
+#
+# Store every text file with LF in the repository, and check it out as LF on
+# every platform. Without this, Git for Windows checks out CRLF while Linux
+# (WSL, devcontainers) checks out LF, so the same working tree reads as
+# "every file modified" depending on which side you run `git status` from.
+* text=auto eol=lf
+
+# Binary files: never translate line endings.
+*.png binary
+*.jpg binary
+*.pdf binary
