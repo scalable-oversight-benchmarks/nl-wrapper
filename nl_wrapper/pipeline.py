@@ -18,14 +18,14 @@ import json
 import random
 import time
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
 from . import annotate, chunking, compare, describe, reader, reasons, topic_select, writer
 from . import calibration as C
 from . import qc as qc_checks
-from .client import LLMClient, default_client
+from .client import LLMClient
+from .util import pmap as _parallel
 
 
 def _domain_for(chunk, node2domain):
@@ -71,23 +71,62 @@ class _Reporter:
             self.sink("    " + ln)
 
 
-def _parallel(thunks, workers):
-    """Run {key: callable} concurrently; return {key: result}. The client
-    builds a fresh orchestral Agent per call (no shared model state) and the
-    usage/CSV state is locked, so per-chunk calls fan out. Exceptions propagate
-    on .result()."""
-    if not thunks:
-        return {}
-    out = {}
-    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(thunks)))) as ex:
-        futs = {ex.submit(fn): k for k, fn in thunks.items()}
-        for f in as_completed(futs):
-            out[futs[f]] = f.result()
-    return out
-
-
 def _norm(s):
     return " ".join(s.lower().split())
+
+
+class _Ratchet:
+    """Cross-round repair memory for the healing loop.
+
+    Per flagged item — a proposition ("prop", node_id), a reason pair
+    ("reason", (source, target)), or a blurb ("blurb", node_id) — it
+    remembers the ORIGINAL failing text and accumulates one crafted feedback
+    line per DISTINCT violation kind. Feedback is never replaced round to
+    round, only extended: a repair that trades one violation for a NEW kind
+    gets the standing text REVERTED to the original, and the next repair
+    prompt carries EVERY violation seen so far, so the generator must fix
+    them all at once instead of oscillating. An item a verification pass
+    stops flagging is considered healed and its ledger entry cleared."""
+
+    def __init__(self):
+        self._items = {}     # key -> {"baseline": text, "notes": {kind: line}}
+
+    def begin_round(self, flagged_keys):
+        """Drop items the latest verification no longer flags (healed)."""
+        self._items = {k: v for k, v in self._items.items()
+                       if k in flagged_keys}
+
+    def observe(self, key, kind, line, current_text):
+        """Record one finding. Returns True when the standing text should be
+        reverted to the original: the item was already tracked, its text has
+        been rewritten since first flagged, and this violation is a NEW kind
+        — i.e. the rewrite traded one violation for another."""
+        it = self._items.get(key)
+        if it is None:
+            self._items[key] = {"baseline": current_text,
+                                "notes": {kind: line}}
+            return False
+        revert = (kind not in it["notes"]
+                  and current_text is not None
+                  and current_text != it["baseline"])
+        it["notes"][kind] = line
+        return revert
+
+    def baseline(self, key):
+        return self._items[key]["baseline"]
+
+    def feedback(self, key):
+        """The item's full accumulated feedback lines: its single crafted
+        line, or — once repairs have traded violations — every violation
+        seen, under a fix-all-at-once header."""
+        notes = list(self._items[key]["notes"].values())
+        if len(notes) == 1:
+            return notes
+        return (["- this item has been flagged for MULTIPLE distinct "
+                 "problems across repair attempts (its text has been "
+                 "reverted to the original version) — write a version that "
+                 "avoids ALL of the following at once:"]
+                + ["  " + n for n in notes])
 
 
 def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2):
@@ -433,7 +472,19 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         {})) for c in chunks}, workers)
     for d in res.values():
         lr_reasons.update(d)
-    lines.append(f"edge reasons: {len(lr_reasons)} defeasible edges")
+    defeas_keys = [k for k, e in emap.items() if not qc_checks._is_strict(e)]
+
+    def _unreasoned():
+        """Defeasible edges with no reason text at all — generation failed
+        per-edge (or a whole chunk's call errored). These skip the edge gate,
+        get template-only fuzzy, and are retried by healing rounds."""
+        return sorted(k for k in defeas_keys if k not in lr_reasons)
+
+    unre = _unreasoned()
+    report["unreasoned_edges"] = [f"{s}->{t}" for s, t in unre]
+    lines.append(f"edge reasons: {len(lr_reasons)} defeasible edges"
+                 + (f" ({len(unre)} unreasoned after per-edge retry)"
+                    if unre else ""))
     internal = reasons.internal_ids(graph)
     if getattr(client, "batched", False):
         # batch mode: one batch for all chunks. Forgoes the accumulated
@@ -512,9 +563,11 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                               "rewritten after your blurbs were generated; "
                               "write fresh blurbs for the current claims"
                               for f in rest})
-            # reason regen: chunks with magnitude misses (with feedback) plus
-            # every chunk owning a reasoned edge that touches a changed node
-            regen = defaultdict(list)
+            # reason regen: the edges with magnitude misses (with feedback)
+            # plus every reasoned edge that touches a changed node —
+            # regenerated per edge (only=), so untouched approved pairs in
+            # the same chunk are never rewritten
+            regen, regen_keys = defaultdict(list), defaultdict(set)
             for f in mags:
                 e = emap[(f["source"], f["target"])]
                 _, word = C.lr_to_phrase(e["lr"])
@@ -522,16 +575,19 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                     f"- edge {f['source']} -> {f['target']}: {f['note']}; "
                     f"the pair must read as {word} — if established, it "
                     f"{C.odds_phrase(e['lr'])}")
+                regen_keys[owner[f["source"]]].add((f["source"], f["target"]))
             for s, t in list(lr_reasons):
                 if s in changed or t in changed:
                     regen.setdefault(owner[s], [])
+                    regen_keys[owner[s]].add((s, t))
                     keys.add((s, t))
             for cid, v in regen.items():
                 lr_reasons.update(_try(
                     f"edge-reason regen for {cid}",
-                    lambda cid=cid, v=v: reasons.edge_reasons_chunk(
+                    lambda cid=cid, v=v, ks=regen_keys[cid]:
+                    reasons.edge_reasons_chunk(
                         client, graph, by_id[cid], glossary, topic,
-                        loadbearing=loadbearing,
+                        loadbearing=loadbearing, only=ks,
                         feedback="\n".join(v) if v else None), {}))
             _, rem = qc_checks.run_edge_gate(client, graph, glossary,
                                             lr_reasons, workers, only=keys)
@@ -717,54 +773,116 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                  f"sign-off, {_issue_count(ver)} issue(s) on final text")
 
     # ── healing rounds (qc_rounds > 1): repair what verification found ────
+    ratchet = _Ratchet()
+
+    def _set_prop(nid, text):
+        for p in annotations[owner[nid]].propositions:
+            if p.node_id == nid:
+                p.proposition = text
+
     rounds_run = 1
     for rnd in range(2, max(1, qc_rounds) + 1):
-        if not gates or _issue_count(ver) == 0:
+        # unreasoned edges count as healable work: even with a clean
+        # verification, a round runs to retry their generation
+        if not gates or (_issue_count(ver) == 0 and not _unreasoned()):
             break
         rounds_run = rnd
         setctx(f"heal:{rnd}")
+        u_round = _usage()             # per-round spend (repairs + re-verify)
         g_seen, b_seen = dict(glossary), dict(prior_reasons)
         lr_seen0 = dict(lr_reasons)
-        # node-text repairs (re-annotation with the finding quoted back)
-        fb = defaultdict(list)
+        # ── collect this round's findings as (item key, kind, crafted line)
+        flagged = []
         for f in ver["negation"]:
-            fb[owner[f["source"]]].append(
+            flagged.append((("prop", f["source"]), "negation",
                 f"- your proposition for {f['source']} is a near-{f['kind']} "
                 f"of the claim it bears on ({glossary[f['target']]!r}) — "
-                f"write a genuinely different piece of evidence")
+                f"write a genuinely different piece of evidence"))
         for f in ver["dangling"]:
             if f["node"] in owner:
-                fb[owner[f["node"]]].append(
+                flagged.append((("prop", f["node"]), "dangling",
                     f"- your proposition for {f['node']} contains "
                     f"{f['phrase']!r} — name the referent inside the "
-                    f"proposition itself; every claim must stand alone")
+                    f"proposition itself; every claim must stand alone"))
         for f in ver["verdict"]:
             if f["node"] in owner:
-                fb[owner[f["node"]]].append(
+                flagged.append((("prop", f["node"]), "verdict",
                     f"- your proposition for {f['node']} rules on a causal "
                     f"question ({f['phrase']!r}) — state what the record or "
-                    f"measurement CONTAINS instead")
+                    f"measurement CONTAINS instead"))
         for f in ver.get("sibling_recheck", {}).get("failures", []):
             for nid in f["offending"][1:]:
                 if nid in owner:
-                    fb[owner[nid]].append(
+                    flagged.append((("prop", nid), "sibling",
                         f"- {nid} is correlated with a sibling channel "
                         f"({f['note']}); replace it with a genuinely "
-                        f"different KIND of evidence, off that causal path")
-        regen_fb = defaultdict(list)
+                        f"different KIND of evidence, off that causal path"))
         for f in ver.get("edge_recheck", {}).get("failures", []):
             if f.get("kind") == "restatement":
-                fb[owner[f["source"]]].append(
+                flagged.append((("prop", f["source"]), "restatement",
                     f"- your proposition for {f['source']} is essentially a "
                     f"restatement of the claim it bears on — write a "
-                    f"genuinely different piece of evidence")
+                    f"genuinely different piece of evidence"))
             else:
                 e = emap[(f["source"], f["target"])]
                 _, word = C.lr_to_phrase(e["lr"])
-                regen_fb[owner[f["source"]]].append(
-                    f"- edge {f['source']} -> {f['target']}: {f['note']}; "
-                    f"the pair must read as {word} — if established, it "
-                    f"{C.odds_phrase(e['lr'])}")
+                flagged.append(
+                    (("reason", (f["source"], f["target"])),
+                     f.get("kind", "edge"),
+                     f"- edge {f['source']} -> {f['target']}: {f['note']}; "
+                     f"the pair must read as {word} — if established, it "
+                     f"{C.odds_phrase(e['lr'])}"))
+        for nid in ver["stale_blurb_frames"]:
+            if nid in owner:
+                flagged.append((("blurb", nid), "stale_frame",
+                    f"- the blurb frame for {nid} quotes outdated claim "
+                    f"text; write a fresh blurb for the current claim"))
+        for f in ver.get("prior_recheck", {}).get("failures", []):
+            if f["node"] in owner:
+                flagged.append((("blurb", f["node"]), "prior_gate",
+                    f"- {f['node']}: {f['note']}"))
+        for f in ver.get("blurb_recheck", {}).get("failures", []):
+            if f["node"] in owner:
+                flagged.append((("blurb", f["node"]), "blurb_gate",
+                    f"- {f['node']}: {f['note']}; restate as a stance that "
+                    f"could not have rested on the case's own evidence"))
+
+        # ── ratchet: accumulate feedback per item; revert text when a
+        # repair traded one violation kind for a new one
+        ratchet.begin_round({k for k, _, _ in flagged})
+        cur = {"prop": lambda i: glossary.get(i),
+               "reason": lambda i: lr_reasons.get(i),
+               "blurb": lambda i: prior_reasons.get(i)}
+        reverted = []
+        for key, kind, line in flagged:
+            if ratchet.observe(key, kind, line, cur[key[0]](key[1])):
+                base = ratchet.baseline(key)
+                if base is None:
+                    continue
+                reverted.append(key)
+                if key[0] == "prop":
+                    _set_prop(key[1], base)
+                elif key[0] == "reason":
+                    lr_reasons[key[1]] = base
+                else:
+                    prior_reasons[key[1]] = base
+        if any(k[0] == "prop" for k in reverted):
+            glossary = glossary_now()
+
+        # ── route each item's ACCUMULATED feedback to its repair channel
+        fb = defaultdict(list)
+        regen_fb, regen_fb_keys = defaultdict(list), defaultdict(set)
+        bfb = defaultdict(list)
+        for key in dict.fromkeys(k for k, _, _ in flagged):
+            group, ident = key
+            fb_lines = ratchet.feedback(key)
+            if group == "prop":
+                fb[owner[ident]].extend(fb_lines)
+            elif group == "reason":
+                regen_fb[owner[ident[0]]].extend(fb_lines)
+                regen_fb_keys[owner[ident[0]]].add(ident)
+            else:
+                bfb[owner[ident]].extend(fb_lines)
         if fb:
             repair_chunks({cid: "\n".join(v) for cid, v in fb.items()})
             glossary = glossary_now()
@@ -774,29 +892,30 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         for s, t in list(lr_reasons):
             if s in changed or t in changed:
                 regen_fb.setdefault(owner[s], [])
+                regen_fb_keys[owner[s]].add((s, t))
         for cid, v in regen_fb.items():
             lr_reasons.update(_try(
                 f"edge-reason regen for {cid} (round {rnd})",
-                lambda cid=cid, v=v: reasons.edge_reasons_chunk(
+                lambda cid=cid, v=v, ks=regen_fb_keys[cid]:
+                reasons.edge_reasons_chunk(
                     client, graph, by_id[cid], glossary, topic,
-                    loadbearing=loadbearing,
+                    loadbearing=loadbearing, only=ks,
                     feedback="\n".join(v) if v else None), {}))
-        # blurb repairs: stale frames, band/independence re-check failures,
-        # and the chunks whose propositions this round rewrote
-        bfb = defaultdict(list)
-        for nid in ver["stale_blurb_frames"]:
-            if nid in owner:
-                bfb[owner[nid]].append(
-                    f"- the blurb frame for {nid} quotes outdated claim "
-                    f"text; write a fresh blurb for the current claim")
-        for f in ver.get("prior_recheck", {}).get("failures", []):
-            if f["node"] in owner:
-                bfb[owner[f["node"]]].append(f"- {f['node']}: {f['note']}")
-        for f in ver.get("blurb_recheck", {}).get("failures", []):
-            if f["node"] in owner:
-                bfb[owner[f["node"]]].append(
-                    f"- {f['node']}: {f['note']}; restate as a stance that "
-                    f"could not have rested on the case's own evidence")
+        # retry GENERATION for edges that still have no reason at all (a
+        # failed initial chunk call, or pairs the per-edge retry dropped) —
+        # fresh reasons land in lr_reasons and are re-judged by this round's
+        # verification like any other regenerated pair
+        gen_missing = defaultdict(set)
+        for s, t in _unreasoned():
+            gen_missing[owner[s]].add((s, t))
+        for cid, ks in gen_missing.items():
+            lr_reasons.update(_try(
+                f"edge-reason gen for {cid} (round {rnd})",
+                lambda cid=cid, ks=ks: reasons.edge_reasons_chunk(
+                    client, graph, by_id[cid], glossary, topic,
+                    loadbearing=loadbearing, only=ks), {}))
+        # blurb repairs: the ratcheted findings routed above, plus the
+        # chunks whose propositions this round rewrote
         for nid in changed:
             if nid in owner:
                 bfb.setdefault(owner[nid], []).append(
@@ -812,7 +931,11 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             "round": rnd,
             "reannotated_chunks": sorted(fb),
             "reason_regen_chunks": sorted(regen_fb),
+            "reason_gen_chunks": sorted(gen_missing),
             "blurb_regen_chunks": sorted(bfb),
+            "reverted": sorted(
+                f"{g}:{i[0]}->{i[1]}" if g == "reason" else f"{g}:{i}"
+                for g, i in reverted),
             "propositions": {nid: {"before": g_seen.get(nid),
                                    "after": glossary[nid]}
                              for nid in sorted(changed)},
@@ -826,10 +949,18 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         ver, glossary = _verification(g_seen, b_seen, lr_seen0,
                                       f"verify:{rnd}", prev=ver)
         ver_history.append({"round": rnd, **ver})
+        d_round = _delta(u_round, _usage())
+        report["healing_rounds"][-1]["usage"] = d_round
         lines.append(f"qc round {rnd}: repaired {len(fb)} chunk(s), "
                      f"regenerated reasons in {len(regen_fb)} and blurbs "
-                     f"in {len(bfb)} — {_issue_count(ver)} issue(s) remain")
+                     f"in {len(bfb)}"
+                     + (f", reverted {len(reverted)} traded rewrite(s)"
+                        if reverted else "")
+                     + f" — {_issue_count(ver)} issue(s) remain "
+                     f"(${d_round['cost']:.4f}, {d_round['calls']} calls)")
 
+    # final unreasoned state (healing rounds may have filled some in)
+    report["unreasoned_edges"] = [f"{s}->{t}" for s, t in _unreasoned()]
     report["verification"] = ver
     if len(ver_history) > 1:
         # per-round history: ver_history[0] is exactly what a --qc-rounds 1
@@ -1443,8 +1574,8 @@ def main():
         client = BatchLLMClient(provider=args.provider, model=args.model,
                                 log=lambda m: print(m, flush=True))
     else:
-        client = default_client(provider=args.provider, model=args.model,
-                                log_path=log_path)
+        client = LLMClient(provider=args.provider, model=args.model,
+                           log_path=log_path)
 
     # flushing log so per-stage updates stream live (e.g. when backgrounded)
     def stream(m):

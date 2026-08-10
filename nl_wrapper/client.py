@@ -31,9 +31,8 @@ provider ``create()`` call. That is the same mechanism ``reasoning_effort``
 uses. See ``_reasoning_kwargs``.
 
 The pipeline surface (unchanged):
-  * ``structured(*, kind, schema, system, user, cache_system=True)`` → schema
-    instance.
-  * ``text(*, kind, system, user, cache_system=True)`` → str.
+  * ``structured(*, kind, schema, system, user)`` → schema instance.
+  * ``text(*, kind, system, user)`` → str.
   * ``usage_total()`` → cumulative ``{calls, in, out, cost}``.
   * a ``mock`` mode (no API key) that calls a per-call stub so the whole
     orchestration — schemas, chunking, calibration, compare — is testable
@@ -266,13 +265,12 @@ class LLMClient:
         csv_log_row(self.log_path, self._log_lock, row)
 
     # ── structured (Pydantic) ────────────────────────────────────────────
-    def structured(self, *, kind: str, schema: Type, system: str, user: str,
-                   cache_system: bool = True):
+    def structured(self, *, kind: str, schema: Type, system: str, user: str):
         """Return a validated ``schema`` instance for one call.
 
         ``kind`` is a free label used for logging and to route mock stubs.
-        ``cache_system`` is accepted for interface parity; prompt caching is
-        handled natively by orchestral (Anthropic) and a no-op elsewhere.
+        Prompt caching is handled natively by orchestral on Anthropic (and
+        does not exist on Groq) — there is no per-call knob.
         """
         start = time.monotonic()
         if self._mock is not None:
@@ -308,8 +306,7 @@ class LLMClient:
         return out
 
     # ── free text ────────────────────────────────────────────────────────
-    def text(self, *, kind: str, system: str, user: str,
-             cache_system: bool = True) -> str:
+    def text(self, *, kind: str, system: str, user: str) -> str:
         start = time.monotonic()
         if self._mock is not None:
             out = self._mock(kind=kind, schema=None, system=system, user=user)
@@ -341,7 +338,6 @@ def _to_text(out):
     return str(out)
 
 
-def default_client(*, provider: str = DEFAULT_PROVIDER, **kw) -> LLMClient:
-    """Construct an ``LLMClient`` for ``provider``, erroring clearly if that
-    provider's key is missing (unless a ``mock`` is supplied)."""
-    return LLMClient(provider=provider, **kw)
+# kept as an alias for external callers (notebooks); construct LLMClient
+# directly in new code
+default_client = LLMClient

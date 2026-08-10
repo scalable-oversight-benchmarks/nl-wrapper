@@ -325,10 +325,10 @@ class BatchLLMClient:
         self._thread.start()
 
     # ── the pipeline surface ─────────────────────────────────────────────
-    def structured(self, *, kind, schema, system, user, cache_system=True):
+    def structured(self, *, kind, schema, system, user):
         return self._enqueue(kind, schema, system, user)
 
-    def text(self, *, kind, system, user, cache_system=True):
+    def text(self, *, kind, system, user):
         return self._enqueue(kind, None, system, user)
 
     def usage_total(self):

@@ -11,23 +11,10 @@ Gates are the deliberate seam for the deferred generate -> blind-guess ->
 revise iteration: each is exactly the loop's inner measurement.
 """
 import re
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from . import calibration as C
 from .schemas import BlurbIndependence, IndependenceVerdict, LREstimate, PriorEstimate
-
-
-def _pmap(thunks, workers):
-    """[(key, fn)] -> {key: fn()} concurrently; exceptions propagate."""
-    if not thunks:
-        return {}
-    out = {}
-    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(thunks)))) as ex:
-        futs = {ex.submit(fn): k for k, fn in thunks}
-        for f in as_completed(futs):
-            out[futs[f]] = f.result()
-    return out
-
+from .util import pmap as _pmap
 
 _is_strict = C.is_strict
 
@@ -335,18 +322,18 @@ def check_edge(client, edge, src_prop, tgt_prop, reason_text):
 def run_edge_gate(client, graph, glossary, lr_reasons, workers, only=None):
     """Gate every defeasible edge that has reason text (optionally only the
     (source, target) keys in `only`). Returns (n_checked, failures)."""
-    jobs = []
+    jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
         if _is_strict(e) or key not in lr_reasons:
             continue
         if only is not None and key not in only:
             continue
-        jobs.append((key, (lambda e=e, k=key: _guard(
+        jobs[key] = (lambda e=e, k=key: _guard(
             {"check": "edge_gate", "source": e["source"],
              "target": e["target"]},
             lambda: check_edge(client, e, glossary[e["source"]],
-                               glossary[e["target"]], lr_reasons[k])))))
+                               glossary[e["target"]], lr_reasons[k])))
     res = _pmap(jobs, workers)
     return len(jobs), [f for f in res.values() if f]
 
@@ -384,11 +371,11 @@ def check_prior(client, node, blurb, tol=0.2):
 
 def run_prior_gate(client, graph, prior_reasons, workers, only=None, tol=0.2):
     nmap = {n["id"]: n for n in graph["nodes"]}
-    jobs = [(nid, (lambda nid=nid: _guard(
+    jobs = {nid: (lambda nid=nid: _guard(
         {"check": "prior_gate", "node": nid},
-        lambda: check_prior(client, nmap[nid], prior_reasons[nid], tol))))
+        lambda: check_prior(client, nmap[nid], prior_reasons[nid], tol)))
             for nid in prior_reasons
-            if nid in nmap and (only is None or nid in only)]
+            if nid in nmap and (only is None or nid in only)}
     res = _pmap(jobs, workers)
     return len(jobs), [f for f in res.values() if f]
 
@@ -467,16 +454,16 @@ def multi_parent_targets(graph):
 
 
 def run_sibling_gate(client, graph, glossary, workers, only=None):
-    jobs = []
+    jobs = {}
     for t, ss in multi_parent_targets(graph).items():
         if only is not None and t not in only:
             continue
         if t not in glossary or any(s not in glossary for s in ss):
             continue
-        jobs.append((t, (lambda t=t, ss=ss: _guard(
+        jobs[t] = (lambda t=t, ss=ss: _guard(
             {"check": "sibling_gate", "target": t, "offending": []},
             lambda: check_siblings(client, t, glossary[t],
-                                   {s: glossary[s] for s in ss})))))
+                                   {s: glossary[s] for s in ss})))
     res = _pmap(jobs, workers)
     return len(jobs), [f for f in res.values() if f]
 
@@ -519,15 +506,15 @@ def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
         kids.setdefault(e["target"], []).append(e["source"])
     for c in graph.get("conjunctions") or []:
         kids.setdefault(c["target"], []).extend(c["sources"])
-    jobs = []
+    jobs = {}
     for nid, blurb in prior_reasons.items():
         ch = [glossary[k] for k in kids.get(nid, []) if k in glossary]
         if not ch:
             continue                      # leaves: nothing to rest on
         if only is not None and nid not in only:
             continue
-        jobs.append((nid, (lambda nid=nid, blurb=blurb, ch=ch: _guard(
+        jobs[nid] = (lambda nid=nid, blurb=blurb, ch=ch: _guard(
             {"check": "blurb_gate", "node": nid},
-            lambda: check_blurb(client, nid, blurb, ch)))))
+            lambda: check_blurb(client, nid, blurb, ch)))
     res = _pmap(jobs, workers)
     return len(jobs), [f for f in res.values() if f]

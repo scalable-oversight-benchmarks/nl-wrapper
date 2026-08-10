@@ -26,7 +26,7 @@ legacy template-only behavior.
 from . import calibration as C
 
 
-def _trim(s):
+def trim(s):
     return str(s).strip().rstrip(".").strip()
 
 
@@ -50,11 +50,11 @@ def _predicate(prior):
     return _PRIOR_PREDICATES[C.prior_bin_index(prior)]
 
 
-def _q(s):
+def quote(s):
     """Quote a claim. Quoting keeps the claim's own capitalisation and punctuation
     and never clashes grammatically with the surrounding sentence — so we never
     have to lower-case or otherwise rewrite the embedded text."""
-    return f"“{_trim(s)}”"
+    return f"“{trim(s)}”"
 
 
 _is_strict = C.is_strict
@@ -72,14 +72,14 @@ def node_fuzzy(node, prop, blurb=None, template=True):
     a blurb is never attached to them."""
     nt = node.get("ntype", "ordinary")
     if nt == "axiomatic":
-        return (f"{_trim(prop)}. This is taken as given — stipulated and "
+        return (f"{trim(prop)}. This is taken as given — stipulated and "
                 f"beyond dispute by all parties.")
     pred = _predicate(node.get("prior", 0.5))
     if nt == "root":
-        return (f"The question in dispute: {_q(prop)}. Before any evidence "
+        return (f"The question in dispute: {quote(prop)}. Before any evidence "
                 f"is weighed, it {pred}.")
     sentence = (f"Before the other evidence in the case is weighed, the "
-                f"claim {_q(prop)} {pred}.")
+                f"claim {quote(prop)} {pred}.")
     if not blurb:
         return sentence
     blurb = blurb.strip()
@@ -100,7 +100,7 @@ def edge_text(edge, src_prop, tgt_prop, uc_prop=None, lr_reason=None,
     is present (retained as a fallback otherwise). Strict edges keep the
     "strictly implies" rendering in all modes — there is no LR to reason
     about. The undercut suffix is appended last, as always."""
-    s, t = _q(src_prop), _q(tgt_prop)
+    s, t = quote(src_prop), quote(tgt_prop)
     if _is_strict(edge):
         proposition = f"{s} necessarily establishes {t}."
         fuzzy = f"{s} strictly (necessarily) implies {t}."
@@ -122,7 +122,7 @@ def edge_text(edge, src_prop, tgt_prop, uc_prop=None, lr_reason=None,
         else:
             fuzzy = f"{reason} Overall, {sentence[0].lower()}{sentence[1:]}"
     if uc_prop:
-        u = _q(uc_prop)
+        u = quote(uc_prop)
         proposition += f" This inference does not apply if {u} holds."
         fuzzy += (f" However, if {u} holds, the inference is voided — that "
                   f"claim disables the link rather than bearing on the "

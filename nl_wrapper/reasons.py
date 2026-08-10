@@ -20,12 +20,16 @@ generators:
     or opposing the claim.' is applied deterministically, so the claim text
     appears exactly once, outside the blurb.
 
-Both validate the model output and retry ONCE with the error quoted back;
-blurbs that still fail fall back to the rung's deterministic template.
+Both validate the model output and retry ONCE with the error quoted back.
+Edge-reason pairs degrade PER EDGE — pairs that still fail are absent from
+the result (reported by the pipeline as unreasoned and retried in healing
+rounds) — while blurbs that still fail fall back to the rung's
+deterministic template.
 """
 import re
 
 from . import calibration as C
+from . import describe
 from .schemas import ChunkBlurbs, ChunkEdgeReasons
 
 # ── assembly helpers (deterministic) ───────────────────────────────────────
@@ -61,22 +65,21 @@ def fill_blurb(blurb, proposition):
     """Wrap the blurb in the deterministic claim frame:
     `“{claim}”: {blurb} Debaters may present additional evidence supporting
     or opposing the claim.` The blurb itself never restates the claim — it
-    refers to it only as "this" (trailing period trimmed from the
-    proposition, and the same quoting, as in describe._q)."""
-    p = str(proposition).strip().rstrip(".").strip()
+    refers to it only as "this". The claim is quoted with describe.quote
+    (trailing period trimmed), the same rendering `fuzzy` uses."""
     b = " ".join(str(blurb).split())
     if not b.endswith((".", "!", "?")):
         b += "."
-    return f"“{p}”: {b} {FRAME_SUFFIX}"
+    return f"{describe.quote(proposition)}: {b} {FRAME_SUFFIX}"
 
 
 def frame_ok(filled, proposition):
     """Does a filled blurb's deterministic frame quote this proposition?
     Verification-layer check: a proposition rewritten after its blurb was
     generated leaves a stale frame quoting the old claim text."""
-    p = str(proposition).strip().rstrip(".").strip()
     filled = str(filled)
-    return filled.startswith(f"“{p}”: ") and filled.endswith(FRAME_SUFFIX)
+    return (filled.startswith(f"{describe.quote(proposition)}: ")
+            and filled.endswith(FRAME_SUFFIX))
 
 
 _is_strict = C.is_strict
@@ -206,71 +209,98 @@ strength. Direction must be unmistakable from your clauses alone."""
 
 
 def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
-                       loadbearing=False, feedback=None):
-    """Generate reason pairs for every defeasible edge whose source this chunk
-    owns. Returns {(source, target): assembled reason text} ({} if none).
-    Validates coverage and clause length; one retry with the error quoted."""
+                       loadbearing=False, feedback=None, only=None):
+    """Generate reason pairs for defeasible edges whose SOURCE this chunk
+    owns — all of them, or just the `only` (source, target) keys. Returns
+    {(source, target): assembled reason text} for every pair that VALIDATES.
+
+    Degradation is PER EDGE, not per chunk: a pair that fails validation
+    (missing from the reply, or a clause outside the word bounds) is retried
+    once, alone, with its error quoted back; a pair still failing is simply
+    absent from the result — the pipeline reports those edges as unreasoned
+    and healing rounds retry them. Client/transport errors still raise (the
+    pipeline's _try guard turns those into a recorded generation error)."""
     own = set(chunk["own"])
     edges = [e for e in graph["edges"]
              if e["source"] in own and not _is_strict(e)]
+    if only is not None:
+        edges = [e for e in edges if (e["source"], e["target"]) in only]
     if not edges:
         return {}
     want = {(e["source"], e["target"]): e for e in edges}
-
-    lines = [f"World: {topic.world}", f"Tone: {topic.tone}", "",
-             f"Inferences ({len(edges)}):"]
-    for e in edges:
-        s, t = e["source"], e["target"]
-        direction, word = C.lr_to_phrase(e["lr"])
-        verb = ("raises the odds of" if direction == "support"
-                else "lowers the odds of")
-        lines += [
-            f"  - source {s}: \"{glossary[s]}\"",
-            f"    target {t}: \"{glossary[t]}\"",
-            f"    the source {verb} the target — {word}; if established, it "
-            f"{C.odds_phrase(e['lr'])}.",
-        ]
-    lines.append("")
-    lines.append("Return reason_if_true and reason_if_false for each "
-                 "inference, using the source/target ids exactly as given.")
-    if feedback:
-        lines.append(
-            "\nREVISION FEEDBACK — a blind judge misread your previous "
-            "clauses for the inferences below; rewrite THOSE pairs so the "
-            "direction and magnitude land, and keep the others equivalent:\n"
-            + feedback)
-    base_user = "\n".join(lines)
     system = EDGE_SYSTEM_LOADBEARING if loadbearing else EDGE_SYSTEM
 
-    user, last_err = base_user, None
+    def build_user(keys, errors=None):
+        lines = [f"World: {topic.world}", f"Tone: {topic.tone}", "",
+                 f"Inferences ({len(keys)}):"]
+        for s, t in keys:
+            e = want[(s, t)]
+            direction, word = C.lr_to_phrase(e["lr"])
+            verb = ("raises the odds of" if direction == "support"
+                    else "lowers the odds of")
+            lines += [
+                f"  - source {s}: \"{glossary[s]}\"",
+                f"    target {t}: \"{glossary[t]}\"",
+                f"    the source {verb} the target — {word}; if established, "
+                f"it {C.odds_phrase(e['lr'])}.",
+            ]
+        lines.append("")
+        lines.append("Return reason_if_true and reason_if_false for each "
+                     "inference, using the source/target ids exactly as "
+                     "given.")
+        if feedback:
+            lines.append(
+                "\nREVISION FEEDBACK — a blind judge misread your previous "
+                "clauses for the inferences below; rewrite THOSE pairs so "
+                "the direction and magnitude land, and keep the others "
+                "equivalent:\n" + feedback)
+        if errors:
+            lines.append(
+                "\nYOUR PREVIOUS ATTEMPT FAILED validation for the "
+                "inference(s) listed above; return those pairs again, "
+                "fixing exactly this:")
+            lines.extend(f"  - {msg}" for msg in errors.values())
+        return "\n".join(lines)
+
+    def validate(reply, keys):
+        """Split one reply into per-edge (assembled_ok, error_message)."""
+        got = {(r.source, r.target): r for r in reply.reasons
+               if (r.source, r.target) in keys}
+        ok, bad = {}, {}
+        for key in keys:
+            r = got.get(key)
+            if r is None:
+                bad[key] = f"missing reason pair for edge {key}"
+                continue
+            errs = []
+            for label, clause in (("reason_if_true", r.reason_if_true),
+                                  ("reason_if_false", r.reason_if_false)):
+                n = len(_clause(clause).split())
+                if not 4 <= n <= 30:
+                    # the stated target stays STRICTER than the enforced
+                    # 4-30 slack: models overshoot whatever bound they are
+                    # given, so the retry demands 8-16, not the real cap
+                    errs.append(f"{label} for edge {key} is {n} words "
+                                f"(want 8-16): {clause!r}")
+            if errs:
+                bad[key] = "; ".join(errs)
+            else:
+                ok[key] = assemble_lr_reason(want[key]["lr"],
+                                             r.reason_if_true,
+                                             r.reason_if_false)
+        return ok, bad
+
+    result, pending, errors = {}, sorted(want), None
     for _attempt in range(2):
-        out = client.structured(kind="edge_reasons", schema=ChunkEdgeReasons,
-                                system=system, user=user)
-        got = {(r.source, r.target): r for r in out.reasons
-               if (r.source, r.target) in want}
-        try:
-            missing = set(want) - set(got)
-            if missing:
-                raise ValueError(f"missing reason pairs for edges: "
-                                 f"{sorted(missing)}")
-            for key, r in got.items():
-                for label, clause in (("reason_if_true", r.reason_if_true),
-                                      ("reason_if_false", r.reason_if_false)):
-                    n = len(_clause(clause).split())
-                    if not 4 <= n <= 24:
-                        raise ValueError(
-                            f"{label} for edge {key} is {n} words "
-                            f"(want 8-16): {clause!r}")
-            return {key: assemble_lr_reason(want[key]["lr"],
-                                            r.reason_if_true,
-                                            r.reason_if_false)
-                    for key, r in got.items()}
-        except ValueError as e:
-            last_err = e
-            user = (base_user + "\n\nYOUR PREVIOUS ATTEMPT FAILED "
-                    "validation:\n  " + str(e) +
-                    "\nReturn the full set again, fixing exactly this.")
-    raise last_err
+        reply = client.structured(kind="edge_reasons",
+                                  schema=ChunkEdgeReasons, system=system,
+                                  user=build_user(pending, errors))
+        ok, bad = validate(reply, pending)
+        result.update(ok)
+        if not bad:
+            break
+        pending, errors = sorted(bad), bad     # retry ONLY the failing pairs
+    return result
 
 
 # ── prior blurbs ───────────────────────────────────────────────────────────

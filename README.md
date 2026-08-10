@@ -276,6 +276,8 @@ reason gates, so the QC layer's cost is visible per run.
 Message Batches / Groq Batch API) at **50% of standard token prices** — no
 orchestral involvement; the `nl_wrapper.batch_client.BatchLLMClient` talks
 to the providers directly with the same `structured()`/`text()` surface.
+It needs the batch extras (`pip install -e ".[batch]"` — the `anthropic`
+SDK for Anthropic, `requests` for Groq).
 Calls block until their batch lands, so each thread-parallel pipeline stage
 coalesces into one batch automatically; the trade is wall time (one batch
 round trip per sequential stage — typically minutes each, provider window

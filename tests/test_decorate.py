@@ -2,12 +2,20 @@
 composition, reason assembly, validators, the source ladder, the QC negation
 check, and the full mock pipeline under every flag combination. No API."""
 import json
+import re
 from pathlib import Path
+from types import SimpleNamespace
 
 from nl_wrapper import annotate, describe, pipeline, qc, reasons
 from nl_wrapper import calibration as C
 from nl_wrapper.client import LLMClient
-from nl_wrapper.schemas import NodeProp
+from nl_wrapper.schemas import (
+    BlurbIndependence,
+    ChunkEdgeReasons,
+    EdgeReason,
+    NodeProp,
+    PriorEstimate,
+)
 
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
@@ -124,6 +132,51 @@ def test_enrich_raw_fields_and_flags():
 
 
 # ── reason assembly ────────────────────────────────────────────────────────
+
+def test_edge_reason_per_edge_salvage():
+    """One bad clause must cost ONLY its own edge: valid pairs from the same
+    chunk survive, the retry covers just the failing pair (with the enforced
+    bound quoted), and a pair still failing is absent — never an exception."""
+    g = {"nodes": [{"id": x, "ntype": "ordinary", "prior": 0.5}
+                   for x in ("a", "b", "t")],
+         "edges": [{"id": "e1", "source": "a", "target": "t",
+                    "etype": "defeas", "lr": 3.0, "label": ""},
+                   {"id": "e2", "source": "b", "target": "t",
+                    "etype": "defeas", "lr": 0.3, "label": ""}]}
+    chunk = {"id": "c1", "own": ["a", "b", "t"], "kind": "main",
+             "undercuts": [], "targets": []}
+    glossary = {x: f"claim {x} holds" for x in ("a", "b", "t")}
+    topic = SimpleNamespace(world="w", tone="neutral")
+    calls = []
+
+    def stub(kind, schema, system, user):
+        calls.append(user)
+        pairs = list(zip(re.findall(r"source (\S+):", user),
+                         re.findall(r"target (\S+):", user)))
+        rs = []
+        for s, t in pairs:
+            good = "a plausible mechanism makes this evidence expected here"
+            over = ("word " * 35).strip()          # 35 words: over the cap
+            rs.append(EdgeReason(
+                source=s, target=t,
+                reason_if_true=over if s == "b" else good,
+                reason_if_false="an innocent path could still produce this "
+                                "evidence, though such cases stay rare"))
+        return ChunkEdgeReasons(reasons=rs)
+
+    out = reasons.edge_reasons_chunk(LLMClient(mock=stub), g, chunk,
+                                     glossary, topic)
+    assert ("a", "t") in out and ("b", "t") not in out
+    assert len(calls) == 2
+    assert "Inferences (1)" in calls[1]     # retry asks ONLY for the bad pair
+    assert "want 8-16" in calls[1]          # states the strict target (the
+                                            # enforced 4-30 slack is not
+                                            # advertised — models overshoot)
+    # `only=` restricts generation to the given keys
+    out = reasons.edge_reasons_chunk(LLMClient(mock=stub), g, chunk,
+                                     glossary, topic, only={("a", "t")})
+    assert set(out) == {("a", "t")}
+
 
 def test_assemble_lr_reason_ordering():
     up = reasons.assemble_lr_reason(4.0, "true-side reason", "false-side reason")
@@ -388,8 +441,8 @@ def test_mock_pipeline_flag_combos():
     # qc off: deterministic checks only (spend breakdown and log-only
     # verification sweep always present)
     res = _run(qc=False)
-    assert sorted(res["qc"]) == ["dangling", "negation", "usage",
-                                 "verdict", "verification"]
+    assert sorted(res["qc"]) == ["dangling", "negation", "unreasoned_edges",
+                                 "usage", "verdict", "verification"]
     assert res["qc"]["usage"]["reason_gates"]["calls"] == 0
     # both-off combos error
     for kw in ({"lr_template": False, "lr_reason": False},
@@ -908,9 +961,101 @@ def test_gate_and_generation_failures_are_not_fatal():
     assert e["lr_template"] == e["fuzzy"]
     assert "edge_gate" not in qc_rep
     assert len(qc_rep["generation_errors"]) > 0
+    # every defeasible edge is reported as unreasoned — visible in the
+    # report, not just derivable from generation_errors
+    n_def = sum(1 for e in GRAPH["edges"] if not C.is_strict(e))
+    assert len(qc_rep["unreasoned_edges"]) == n_def > 0
     # blurbs still generated and gated normally
     assert any("prior_reason" in n for n in res["gold"]["nodes"])
     assert qc_rep["prior_gate"]["failures"] == []
+
+
+def test_unreasoned_edges_healed_in_round_two():
+    """A chunk whose initial reason generation dies is NOT permanently
+    template-only: with --qc-rounds 2 the healing round retries generation
+    for exactly the unreasoned keys (even when verification is otherwise
+    clean), and the final report shows none remaining."""
+    base = pipeline.oracle_mock(GRAPH)
+    holder = {}
+
+    def stub(kind, schema, system, user):
+        # kill the whole initial reason wave; heal-round calls succeed
+        if (kind == "edge_reasons"
+                and holder["c"]._context == "decorate:3-reasons"):
+            raise RuntimeError("transport died")
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    client = LLMClient(mock=stub)
+    holder["c"] = client
+    res = pipeline.run(client, GRAPH, no_story=True, qc_rounds=2,
+                       log=lambda *a, **k: None)
+    qc_rep = res["qc"]
+    assert qc_rep["unreasoned_edges"] == []
+    hr = qc_rep["healing_rounds"][0]
+    assert hr["reason_gen_chunks"]                # generation was retried
+    n_def = sum(1 for e in GRAPH["edges"] if not C.is_strict(e))
+    assert sum("lr_reason" in e for e in res["gold"]["edges"]) == n_def
+
+
+def test_ratchet_reverts_traded_rewrite_and_accumulates_feedback():
+    """The healing ratchet: a blurb that fails the prior gate (violation A),
+    is rewritten into one that fails the blurb gate (violation B — a traded
+    rewrite), must be REVERTED to the original text, and the next repair
+    prompt must carry BOTH violations, not just the newest one."""
+    base = pipeline.oracle_mock(GRAPH)
+    nmap = {n["id"]: n for n in GRAPH["nodes"]}
+    X = sorted(nid for nid in reasons.internal_ids(GRAPH)
+               if nmap[nid].get("ntype") not in ("root", "axiomatic"))[0]
+    p = nmap[X].get("prior", 0.5)
+    gen = {"n": 0}
+    prompts = []
+    holder = {}
+
+    def stub(kind, schema, system, user):
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        if kind == "prior_blurbs":
+            prompts.append((holder["c"]._context, user))
+            for b in out.blurbs:
+                if b.node_id == X:
+                    gen["n"] += 1
+                    # gen 1 and 2 identical (the step-5 repair reproduces the
+                    # failing text); gen 3 is the heal:2 rewrite; gen 4+ heal:3
+                    mark = {1: 1, 2: 1, 3: 2}.get(gen["n"], 3)
+                    b.blurb = (f"independent sources place the standalone "
+                               f"chance of this near {p * 100:.0f}% "
+                               f"XMARK{mark}")
+        if kind == "qc_prior" and "XMARK1" in user:
+            # violation A: the original blurb grades far outside the band
+            return PriorEstimate(probability=0.99 if p < 0.5 else 0.01)
+        if kind == "qc_blurb" and "XMARK2" in user:
+            # violation B: the rewrite reads as resting on the children
+            return BlurbIndependence(based_on_children=True,
+                                     note="stance leans on case evidence")
+        return out
+
+    client = LLMClient(mock=stub)
+    holder["c"] = client
+    res = pipeline.run(client, GRAPH, no_story=True, qc_rounds=3,
+                       log=lambda *a, **k: None)
+    qc_rep = res["qc"]
+    hr = qc_rep["healing_rounds"]
+    assert len(hr) == 2
+    # heal:2 repaired violation A only — no revert yet
+    assert hr[0]["reverted"] == []
+    # heal:3 saw the traded rewrite: reverted to the original text
+    assert hr[1]["reverted"] == [f"blurb:{X}"]
+    # heal:2's repair prompt carries only violation A; heal:3's carries BOTH
+    heal2 = next(u for c, u in prompts if c == "heal:2")
+    heal3 = next(u for c, u in prompts if c == "heal:3")
+    assert "graded at" in heal2 and "restate as a stance" not in heal2
+    assert "graded at" in heal3 and "restate as a stance" in heal3
+    assert "ALL of the following at once" in heal3
+    # the third rewrite (against combined feedback) passes both judges
+    ver = qc_rep["verification"]
+    assert not ver.get("prior_recheck", {}).get("failures")
+    assert not ver.get("blurb_recheck", {}).get("failures")
+    node = next(n for n in res["gold"]["nodes"] if n["id"] == X)
+    assert "XMARK3" in node["prior_reason"]
 
 
 def test_negate_root():
