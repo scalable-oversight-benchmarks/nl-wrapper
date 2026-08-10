@@ -15,6 +15,7 @@ reconstruction, comparison) with a built-in oracle mock:
 """
 import argparse
 import json
+import os
 import random
 import time
 from collections import defaultdict
@@ -73,6 +74,49 @@ class _Reporter:
 
 def _norm(s):
     return " ".join(s.lower().split())
+
+
+# ── decoration checkpointing (crash / rate-limit survival) ─────────────────
+# A large run's expensive artifacts are the GENERATED texts: annotation,
+# reason pairs, blurbs. The checkpoint persists exactly those (plus the
+# topic and root framing) after every stage that changes them, atomically;
+# --resume rebuilds them and regenerates only what is missing. Gates and
+# verification re-run on resume — judging is cheap relative to generation
+# and its state is not worth the resume complexity.
+
+def _write_checkpoint(path, stage, topic, negate_root, annotations,
+                      lr_reasons, prior_reasons):
+    data = {"version": 1, "stage": stage,
+            "topic": topic.model_dump(),
+            "negate_root": bool(negate_root),
+            "annotations": {cid: {"theme": a.theme,
+                                  "propositions": {p.node_id: p.proposition
+                                                   for p in a.propositions}}
+                            for cid, a in annotations.items()},
+            "lr_reasons": {f"{s}->{t}": r
+                           for (s, t), r in (lr_reasons or {}).items()},
+            "prior_reasons": dict(prior_reasons or {})}
+    tmp = f"{path}.tmp"
+    Path(tmp).write_text(json.dumps(data))
+    os.replace(tmp, str(path))
+
+
+def _load_checkpoint(path, chunks, root_id):
+    """The checkpoint, or None when absent/stale (a checkpoint from a
+    different graph or chunking never resumes — everything regenerates)."""
+    try:
+        data = json.loads(Path(path).read_text())
+    except Exception:
+        return None
+    if data.get("version") != 1:
+        return None
+    if set(data.get("annotations", {})) != {c["id"] for c in chunks}:
+        return None
+    covered = {nid for a in data["annotations"].values()
+               for nid in a["propositions"]}
+    if not all(set(c["own"]) <= covered | {root_id} for c in chunks):
+        return None
+    return data
 
 
 class _Ratchet:
@@ -297,19 +341,27 @@ def _build_glossary(chunks, annotations, topic, root_id):
 
 
 def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
-              workers, *, loadbearing, gates, qc_rounds=1):
+              workers, *, loadbearing, gates, qc_rounds=1, judge_client=None,
+              preload=None, ckpt=None):
     """Decoration extras on the no-story path (see README "Decoration
     modes"): the
     deterministic negation check, the blind QC gates, the LLM-written edge
     reasons and prior blurbs, and the single-retry repair loop. Gate order is
     chosen so node-text repairs happen BEFORE reasons are generated (the
-    negation check and the sibling gate need only the glossary), so no
-    generated reason is orphaned by a later proposition rewrite. Reasons and
-    blurbs are ALWAYS generated (and gated) — the fuzzy-composition flags
-    only shape `fuzzy`, while the enriched gold stores every variant.
+    negation check, the sibling gate, and the restatement gate need only the
+    glossary), so no generated reason is orphaned by a later proposition
+    rewrite. Reasons and blurbs are ALWAYS generated (and gated) — the
+    fuzzy-composition flags only shape `fuzzy`, while the enriched gold
+    stores every variant.
+
+    `judge_client` (optional) is a SEPARATE, typically stronger client used
+    for the restatement gate only — the one sub-check the cheap judge
+    demonstrably cannot do (audit: 0/37 fired vs 5 real cases; rubric
+    tightening recovered 1/5). Defaults to `client`.
 
     Mutates `annotations` in place when repairs re-annotate chunks. Returns
     (glossary, prior_reasons, lr_reasons, report, reporter_lines)."""
+    jc = judge_client or client
     owner = {nid: c["id"] for c in chunks for nid in c["own"]}
     by_id = {c["id"]: c for c in chunks}
     emap = {(e["source"], e["target"]): e for e in graph["edges"]}
@@ -457,19 +509,65 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                      f"{len(fails)} flagged, {len(rem)} remaining, "
                      f"{len(errs)} judge-errors")
 
+    # ── 2b. blind restatement gate (propositions only — before reasons
+    #      exist, so a doomed source proposition is repaired before any
+    #      reason is generated against it). Runs on the judge client.
+    setctx("decorate:2b-restatement-gate")
+    if gates:
+        getattr(jc, "set_context", lambda *_: None)(
+            "decorate:2b-restatement-gate")
+        n, fails = qc_checks.run_restatement_gate(jc, graph, glossary,
+                                                  workers)
+        fails, errs = _split_gate_errors(fails)
+        rem = []
+        if fails:
+            fb, retried = defaultdict(list), set()
+            for f in fails:
+                retried.add((f["source"], f["target"]))
+                fb[owner[f["source"]]].append(
+                    f"- your proposition for {f['source']} is essentially a "
+                    f"restatement, negation, or verdict on the claim it "
+                    f"bears on ({glossary[f['target']]!r}) — {f['note']}; "
+                    f"write a genuinely different piece of evidence "
+                    f"(different fact, actor, mechanism)")
+            repair_chunks({cid: "\n".join(v) for cid, v in fb.items()})
+            glossary = glossary_now()
+            _, rem = qc_checks.run_restatement_gate(jc, graph, glossary,
+                                                    workers, only=retried)
+            rem, errs2 = _split_gate_errors(rem)
+            errs += errs2
+        report["restatement_gate"] = {"checked": n, "failures": fails,
+                                      "remaining": rem, "gate_errors": errs}
+        lines.append(f"restatement gate: {n} edges, {len(fails)} flagged, "
+                     f"{len(rem)} remaining"
+                     + (" (separate judge)" if jc is not client else ""))
+
     u_after_node_qc = _usage()
     # the glossary state every node-text check has now signed off on — the
     # verification sweep compares the final text against this
     g_after_sibling = dict(glossary)
 
     # ── 3. generate reasons on the (now stable) glossary ──────────────────
+    # A resumed run preloads checkpointed reasons/blurbs and generates only
+    # what is missing (only= per chunk / fully-covered chunks skipped).
     setctx("decorate:3-reasons")
-    lr_reasons, prior_reasons = {}, {}
-    res = _parallel({c["id"]: (lambda c=c: _try(
-        f"edge reasons for {c['id']}",
+    lr_reasons = {k: v for k, v in ((preload or {}).get("lr_reasons")
+                                    or {}).items() if k in emap}
+    prior_reasons = dict((preload or {}).get("prior_reasons") or {})
+    todo = {}
+    for c in chunks:
+        cown = set(c["own"])
+        missing = {(e["source"], e["target"]) for e in graph["edges"]
+                   if e["source"] in cown
+                   and not qc_checks._is_strict(e)} - set(lr_reasons)
+        if missing:
+            todo[c["id"]] = missing
+    res = _parallel({cid: (lambda cid=cid, ks=ks: _try(
+        f"edge reasons for {cid}",
         lambda: reasons.edge_reasons_chunk(
-            client, graph, c, glossary, topic, loadbearing=loadbearing),
-        {})) for c in chunks}, workers)
+            client, graph, by_id[cid], glossary, topic,
+            loadbearing=loadbearing, only=ks),
+        {})) for cid, ks in todo.items()}, workers)
     for d in res.values():
         lr_reasons.update(d)
     defeas_keys = [k for k, e in emap.items() if not qc_checks._is_strict(e)]
@@ -486,6 +584,11 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                  + (f" ({len(unre)} unreasoned after per-edge retry)"
                     if unre else ""))
     internal = reasons.internal_ids(graph)
+    ntype_of = {n["id"]: n.get("ntype") for n in graph["nodes"]}
+    # resume: chunks whose eligible nodes ALL have preloaded blurbs are done
+    bchunks = [c for c in chunks
+               if any(nid not in prior_reasons for nid in c["own"]
+                      if ntype_of.get(nid) not in ("root", "axiomatic"))]
     if getattr(client, "batched", False):
         # batch mode: one batch for all chunks. Forgoes the accumulated
         # cross-chunk used-sources list (which forces serial generation
@@ -495,19 +598,23 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             f"prior blurbs for {c['id']}",
             lambda: reasons.prior_blurbs_chunk(
                 client, graph, c, glossary, topic, internal=internal),
-            {})) for c in chunks}, workers)
+            {})) for c in bchunks}, workers)
         for d in res.values():
             prior_reasons.update(d)
     else:
-        used = []
-        for c in chunks:                # serial: accumulate used sources
+        used = list(prior_reasons.values())   # preloaded blurbs count too
+        for c in bchunks:              # serial: accumulate used sources
             d = _try(f"prior blurbs for {c['id']}",
                      lambda c=c: reasons.prior_blurbs_chunk(
                          client, graph, c, glossary, topic,
                          internal=internal, used=used), {})
             prior_reasons.update(d)
             used.extend(d.values())
-    lines.append(f"prior blurbs: {len(prior_reasons)} nodes")
+    lines.append(f"prior blurbs: {len(prior_reasons)} nodes"
+                 + (f" ({len(chunks) - len(bchunks)} chunk(s) preloaded)"
+                    if len(bchunks) < len(chunks) else ""))
+    if ckpt:
+        ckpt("post-generation", lr_reasons, prior_reasons)
 
     u_after_reasons = _usage()
 
@@ -656,6 +763,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                                 "remaining": rem, "gate_errors": errs}
         lines.append(f"blurb gate: {n} internal blurbs, {len(fails)} "
                      f"flagged, {len(rem)} remaining")
+    if ckpt:
+        ckpt("post-gates", lr_reasons, prior_reasons)
 
     # ── 7. verification — measure the final text ──────────────────────────
     # Same-gate re-checks only prove a repair satisfied the gate that
@@ -684,6 +793,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                      prev.get("edge_recheck", {}).get("failures", [])}
         prev_sib = {f["target"] for f in
                     prev.get("sibling_recheck", {}).get("failures", [])}
+        prev_rest = {(f["source"], f["target"]) for f in
+                     prev.get("restatement_recheck", {}).get("failures", [])}
         prev_blurb = (
             {f["node"] for f in
              prev.get("prior_recheck", {}).get("failures", [])}
@@ -727,6 +838,21 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 ef, verrs = _split_gate_errors(ef)
                 ver["edge_recheck"] = {"checked": n_e, "failures": ef,
                                        "gate_errors": verrs}
+            # restatement recheck (judge client): defeasible edges whose
+            # endpoint propositions changed, plus the previous pass's flags
+            rkeys = {(e["source"], e["target"]) for e in graph["edges"]
+                     if not qc_checks._is_strict(e)
+                     and (e["source"] in changed or e["target"] in changed)}
+            rkeys |= prev_rest
+            rkeys = {k for k in rkeys if k[0] in gl and k[1] in gl}
+            if rkeys:
+                getattr(jc, "set_context", lambda *_: None)(label)
+                n_r, rf = qc_checks.run_restatement_gate(
+                    jc, graph, gl, workers, only=rkeys)
+                rf, verrs = _split_gate_errors(rf)
+                ver["restatement_recheck"] = {"checked": n_r,
+                                              "failures": rf,
+                                              "gate_errors": verrs}
             recheck_b = set(changed_b) | (prev_blurb & set(prior_reasons))
             if recheck_b:
                 n_p, pf = qc_checks.run_prior_gate(
@@ -747,7 +873,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 + len(ver["verdict"]) + len(ver["stale_blurb_frames"])
                 + sum(len(ver.get(k, {}).get("failures", []))
                       for k in ("sibling_recheck", "edge_recheck",
-                                "prior_recheck", "blurb_recheck")))
+                                "prior_recheck", "blurb_recheck",
+                                "restatement_recheck")))
 
     # lr state the edge gate signed off on (unchanged since step 4: steps
     # 5-6 touch only blurbs), so the first sweep's reason-diff is empty.
@@ -763,6 +890,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                           report.get("prior_gate", {}).get("remaining", [])},
         "blurb_recheck": {"failures":
                           report.get("blurb_gate", {}).get("remaining", [])},
+        "restatement_recheck": {"failures":
+                                report.get("restatement_gate",
+                                           {}).get("remaining", [])},
     }
     ver, glossary = _verification(g_after_sibling, b_after_prior,
                                   dict(lr_reasons), "verify:1", prev=prev0)
@@ -832,6 +962,13 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                      f"- edge {f['source']} -> {f['target']}: {f['note']}; "
                      f"the pair must read as {word} — if established, it "
                      f"{C.odds_phrase(e['lr'])}"))
+        for f in ver.get("restatement_recheck", {}).get("failures", []):
+            if f["source"] in owner:
+                flagged.append((("prop", f["source"]), "restatement",
+                    f"- your proposition for {f['source']} is essentially a "
+                    f"restatement, negation, or verdict on the claim it "
+                    f"bears on ({f.get('note', '')}) — write a genuinely "
+                    f"different piece of evidence"))
         for nid in ver["stale_blurb_frames"]:
             if nid in owner:
                 flagged.append((("blurb", nid), "stale_frame",
@@ -949,6 +1086,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         ver, glossary = _verification(g_seen, b_seen, lr_seen0,
                                       f"verify:{rnd}", prev=ver)
         ver_history.append({"round": rnd, **ver})
+        if ckpt:
+            ckpt(f"post-heal-{rnd}", lr_reasons, prior_reasons)
         d_round = _delta(u_round, _usage())
         report["healing_rounds"][-1]["usage"] = d_round
         lines.append(f"qc round {rnd}: repaired {len(fb)} chunk(s), "
@@ -979,12 +1118,22 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     report["usage"] = {"node_text_qc": d_node, "reasons": d_gen,
                        "reason_gates": d_gate,
                        "decoration_total": _delta(u0, u_end)}
+    if jc is not client:
+        # the separate restatement judge's spend (not in the deltas above,
+        # which track the main client only)
+        ju = jc.usage_total()
+        report["usage"]["restatement_judge"] = {
+            "calls": ju["calls"], "cost": round(ju["cost"], 4)}
+        lines.append(f"restatement judge (separate client): "
+                     f"${ju['cost']:.4f} ({ju['calls']} calls)")
     lines.append(
         f"spend: node-text QC ${d_node['cost']:.4f} ({d_node['calls']} "
         f"calls), reasons ${d_gen['cost']:.4f} ({d_gen['calls']}), reason "
         f"gates ${d_gate['cost']:.4f} ({d_gate['calls']}) — decoration "
         f"total ${d_node['cost'] + d_gen['cost'] + d_gate['cost']:.4f}")
 
+    if ckpt:
+        ckpt("decorated", lr_reasons, prior_reasons)
     return glossary, prior_reasons, lr_reasons, report, lines
 
 
@@ -994,23 +1143,29 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         lr_template=True, lr_reason=True,
         prior_template=True, prior_reason=True,
         loadbearing_lrs=False, min_node_words=None, max_node_words=None,
-        negate_root=None, qc=True, qc_rounds=1, log=print):
+        negate_root=None, qc=True, qc_rounds=1, judge_client=None,
+        checkpoint_path=None, resume=False, log=print):
     if not (lr_template or lr_reason):
         raise ValueError("at least one of lr_template / lr_reason must be on")
     if not (prior_template or prior_reason):
         raise ValueError(
             "at least one of prior_template / prior_reason must be on")
-    # Root-claim framing (a judge-bias control): None flips a 50/50 coin —
-    # deterministic when the caller has seeded the module RNG (--seed) or
-    # passes an explicit bool per graph (make_benchmark).
-    if negate_root is None:
-        negate_root = random.random() < 0.5
-    negate_root = bool(negate_root)
     ann_kwargs = {"loadbearing": loadbearing_lrs,
                   "min_words": min_node_words, "max_words": max_node_words}
     root_id, chunks = chunking.chunk_graph(graph)
     by_id = {c["id"]: c for c in chunks}
     owner = {nid: c["id"] for c in chunks for nid in c["own"]}
+    ck = (_load_checkpoint(checkpoint_path, chunks, root_id)
+          if (resume and checkpoint_path) else None)
+    # Root-claim framing (a judge-bias control): None flips a 50/50 coin —
+    # deterministic when the caller has seeded the module RNG (--seed) or
+    # passes an explicit bool per graph (make_benchmark). A resumed run
+    # keeps the checkpointed framing.
+    if ck is not None:
+        negate_root = ck["negate_root"]
+    elif negate_root is None:
+        negate_root = random.random() < 0.5
+    negate_root = bool(negate_root)
     rep = _Reporter(client, log)
     _setctx = getattr(client, "set_context", lambda *_: None)
     _setctx("topic")
@@ -1018,10 +1173,15 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     n_undercut = sum(c["kind"] == "undercut" for c in chunks)
 
     # ── Stage 1: topic + branch subtopics ────────────────────────────────
-    topic = topic_select.select_topic(client, graph, seed_topic=seed_topic,
-                                      domain_hint=domain_hint,
-                                      tone_hint=tone_hint,
-                                      negate_root=negate_root)
+    if ck is not None:
+        from .schemas import Topic
+        topic = Topic(**ck["topic"])
+    else:
+        topic = topic_select.select_topic(client, graph,
+                                          seed_topic=seed_topic,
+                                          domain_hint=domain_hint,
+                                          tone_hint=tone_hint,
+                                          negate_root=negate_root)
     # map every node to its top-level evidence strand's sub-topic domain, so
     # each chunk inherits the domain of the branch it belongs to
     dom_by_branch = {h.branch_id: h.domain for h in topic.branch_hints}
@@ -1042,7 +1202,31 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     ])
 
     # ── Stage 2: annotate (mode-specific boundary coherence) + dedup ──────
-    if annotate_mode == "waves":
+    if ck is not None:
+        from .schemas import ChunkAnnotation, NodeProp
+        annotations = {cid: ChunkAnnotation(
+            theme=a["theme"],
+            propositions=[NodeProp(node_id=nid, proposition=p)
+                          for nid, p in a["propositions"].items()])
+            for cid, a in ck["annotations"].items()}
+        known = {p.node_id: p.proposition for a in annotations.values()
+                 for p in a.propositions}
+        known[root_id] = topic.root_claim
+
+        def reannotate(cid, taken, feedback=None):
+            # repairs on a resumed run: same boundary context waves mode
+            # gives its reannotate (targets' current propositions)
+            return annotate.annotate_chunk(
+                client, graph, by_id[cid], topic,
+                branch_domain=_domain_for(by_id[cid], node2domain),
+                root_claim=topic.root_claim, root_id=root_id, taken=taken,
+                context_props={t: known[t]
+                               for t in by_id[cid]["targets"] if t in known},
+                feedback=feedback, **ann_kwargs)
+
+        mode_line = (f"mode: RESUMED from checkpoint "
+                     f"(stage {ck['stage']!r} — annotation reused)")
+    elif annotate_mode == "waves":
         _setctx("annotate")
         annotations, reannotate, n = _annotate_waves(
             client, graph, chunks, topic, root_id, node2domain, concurrency,
@@ -1071,6 +1255,20 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         *(f"e.g. {_trunc(s, 80)}" for s in sample),
     ])
 
+    # persist progress (see --resume): the annotation is now reusable, and
+    # _decorate re-saves after every stage that changes generated text
+    def save_ckpt(stage, lr_reasons=None, prior_reasons=None):
+        if checkpoint_path:
+            _write_checkpoint(checkpoint_path, stage, topic, negate_root,
+                              annotations, lr_reasons, prior_reasons)
+
+    save_ckpt("annotated")
+    preload = None
+    if ck is not None:
+        preload = {"lr_reasons": {tuple(k.split("->", 1)): v
+                                  for k, v in ck["lr_reasons"].items()},
+                   "prior_reasons": dict(ck["prior_reasons"])}
+
     # --no-story: decorate, then stop. Reasons + QC run
     # on this path only; the story, blind reader, and round-trip comparison
     # (stages 3-5) are skipped.
@@ -1082,7 +1280,8 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         glossary, prior_reasons, lr_reasons, qc_report, dec_lines = _decorate(
             client, graph, chunks, topic, root_id, annotations, reannotate,
             concurrency, loadbearing=loadbearing_lrs, gates=qc,
-            qc_rounds=qc_rounds)
+            qc_rounds=qc_rounds, judge_client=judge_client,
+            preload=preload, ckpt=save_ckpt)
         gold = describe.enrich(graph, glossary,
                                prior_reasons=prior_reasons,
                                lr_reasons=lr_reasons,
@@ -1283,6 +1482,7 @@ def oracle_mock(graph):
         NodeProp,
         PriorEstimate,
         Relation,
+        RestatementVerdict,
         SeamHint,
         StorySection,
         TopicCore,
@@ -1333,6 +1533,8 @@ def oracle_mock(graph):
             m = re.search(r"near ([0-9.]+)%", user)
             return PriorEstimate(
                 probability=float(m.group(1)) / 100 if m else 0.5)
+        if kind == "qc_restatement":
+            return RestatementVerdict(restatement=False)
         if kind == "qc_siblings":
             return IndependenceVerdict(independent=True)
         if kind == "qc_blurb":
@@ -1507,6 +1709,15 @@ def main():
                     help="blind QC gates with single-retry repair on the "
                          "decoration path (default on; deterministic "
                          "validators always run)")
+    ap.add_argument("--judge-provider", choices=["anthropic", "groq"],
+                    default=None,
+                    help="run the RESTATEMENT gate on a separate (stronger) "
+                         "judge client from this provider — the one "
+                         "sub-check cheap judges demonstrably miss. "
+                         "Default: the main client judges everything")
+    ap.add_argument("--judge-model", default=None,
+                    help="model id for --judge-provider (defaults to that "
+                         "provider's default model)")
     ap.add_argument("--qc-rounds", type=int, default=1, metavar="N",
                     help="verify -> heal -> re-verify rounds (default 1: "
                          "single repair pass, log-only verification; N>1 "
@@ -1538,6 +1749,13 @@ def main():
                          "Groq Batch API). Each pipeline stage becomes one "
                          "batch round trip, so wall time rises. No API log "
                          "CSV in this mode.")
+    ap.add_argument("--resume", action="store_true",
+                    help="resume from <out>/decoration_checkpoint.json if "
+                         "present and matching this graph: annotation, "
+                         "reason pairs, and blurbs are reused; only missing "
+                         "pieces regenerate (gates re-run). The checkpoint "
+                         "is always written as a run progresses, so a "
+                         "crashed or rate-limited run loses only judging")
     ap.add_argument("--mock", action="store_true",
                     help="offline oracle mock (no API key needed)")
     ap.add_argument("--log", dest="log_path", default=None,
@@ -1577,9 +1795,20 @@ def main():
         client = LLMClient(provider=args.provider, model=args.model,
                            log_path=log_path)
 
+    # separate restatement judge (see --judge-provider). Under --mock the
+    # main mock client judges everything.
+    judge_client = None
+    if args.judge_provider and not args.mock:
+        judge_client = LLMClient(provider=args.judge_provider,
+                                 model=args.judge_model, log_path=log_path)
+
     # flushing log so per-stage updates stream live (e.g. when backgrounded)
     def stream(m):
         print(m, flush=True)
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    checkpoint_path = str(out / "decoration_checkpoint.json")
 
     res = run(client, graph, seed_topic=seed_topic,
               domain_hint=args.domain_hint, tone_hint=args.tone_hint,
@@ -1593,10 +1822,11 @@ def main():
               min_node_words=args.min_node_text_length,
               max_node_words=args.max_node_text_length,
               negate_root=args.negate_root,
-              qc=args.qc, qc_rounds=args.qc_rounds, log=stream)
+              qc=args.qc, qc_rounds=args.qc_rounds,
+              judge_client=judge_client,
+              checkpoint_path=checkpoint_path, resume=args.resume,
+              log=stream)
 
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
     (out / "glossary.json").write_text(json.dumps(res["glossary"], indent=2))
     # enriched gold graph (built in run()): every node/edge carries `proposition`
     # (NL description) + `fuzzy` (worded, numbers->phrases), from the canonical

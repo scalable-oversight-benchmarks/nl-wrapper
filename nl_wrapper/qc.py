@@ -13,7 +13,13 @@ revise iteration: each is exactly the loop's inner measurement.
 import re
 
 from . import calibration as C
-from .schemas import BlurbIndependence, IndependenceVerdict, LREstimate, PriorEstimate
+from .schemas import (
+    BlurbIndependence,
+    IndependenceVerdict,
+    LREstimate,
+    PriorEstimate,
+    RestatementVerdict,
+)
 from .util import pmap as _pmap
 
 _is_strict = C.is_strict
@@ -230,11 +236,25 @@ in disguise:
     frame does not make it evidence;
   - a PARTIAL verdict — X rules on the cause Y asserts for some outcome
     ("<the outcome> was not the result of <the cause Y alleges>"): ruling
-    on part of Y's question still settles rather than shifts it.
-Genuine evidence states what a source contains and leaves Y open. A source
-reporting a DIFFERENT fact ("records show that water levels remained
-stable") is NOT a restatement, and evidence that merely bears strongly on Y
-is NOT a restatement.
+    on part of Y's question still settles rather than shifts it;
+  - an explicit PROBABILITY RULING on Y's question ("<finding> reduced the
+    likelihood that <Y's cause> was responsible") — weighing Y is the
+    reader's job; a claim that performs the weighing is a verdict.
+Apply the FRAME-STRIP TEST before answering: delete X's reporting frame —
+the "records show / logs indicate / a panel found / sensors measured"
+wrapper and any instrument or source attribution — and look at the claim
+that remains. If the residual asserts, negates, or rules on the SAME state
+of affairs Y asserts (the same event, the same cause, the same quantity Y
+turns on), with nothing left a reader could learn beyond Y's truth value,
+set restatement to true: the frame never rescues it. "Sensors recorded
+<the very event Y asserts>" and "logs indicate <the negation of what Y
+asserts>" are verdicts wearing instrument costumes.
+Genuine evidence states what a source contains and leaves Y open. The
+boundary test: X reports a genuinely DIFFERENT fact when its frame-stripped
+content would still be informative to someone who already knew whether Y is
+true ("records show that water levels remained stable" tells you something
+about the world either way). Such a claim is NOT a restatement, and
+evidence that merely bears strongly on Y is NOT a restatement.
 
 And one more: does the assessment engage with claim X AS STATED — the whole
 claim, including any cause, agent, or attribution X asserts or denies? Set
@@ -338,6 +358,89 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers, only=None):
     return len(jobs), [f for f in res.values() if f]
 
 
+# ── blind gate: restatement (propositions only — the split-out check) ──────
+# Runs on `judge_client` when the pipeline has one: the audit showed the
+# cheap judge NEVER fires this sub-check inside the edge gate (0 of 37, vs
+# 5 real cases), and rubric tightening alone recovered only 1 of 5. The
+# check needs only the two propositions — no reason text — so a stronger
+# judge costs ~300 tokens per defeasible edge. It also covers edges the
+# edge gate cannot see (unreasoned ones).
+
+RESTATEMENT_SYSTEM = """\
+You will be given two claims from a fictional debate case file: an evidence
+claim X and a target claim Y that the case records X as bearing on. Assume
+the world operates under the same physical, causal, and statistical
+regularities as the real world.
+
+Answer ONE question: is X a RESTATEMENT of Y rather than a separate piece
+of evidence — the same claim (or its direct negation) in different words,
+or a verdict on Y's own question in disguise? The species to catch:
+  - a PARAPHRASE or NEGATION of Y;
+  - an ATTRIBUTED verdict — "the data/records/logs/inquiry show or indicate
+    <essentially Y, or its negation>": the reporting frame does not make a
+    verdict into evidence;
+  - a PARTIAL verdict — X rules on the cause or agency Y asserts for some
+    outcome ("<the outcome> was not the result of <the cause Y alleges>");
+  - a PROBABILITY RULING — X states that some finding raised or reduced the
+    likelihood of the very question Y poses.
+
+Apply the FRAME-STRIP TEST: delete X's reporting frame — the "records
+show / logs indicate / a panel found / sensors measured" wrapper and any
+instrument or source attribution — and look at the claim that remains. If
+that residual asserts, negates, or rules on the SAME state of affairs Y
+asserts (the same event, the same cause, the same quantity Y turns on),
+with nothing left a reader could learn beyond Y's truth value, X is a
+restatement: the frame never rescues it.
+
+The boundary: X is genuine evidence when its frame-stripped content would
+still be informative to someone who already knew whether Y is true
+("records show that water levels remained stable" says something about the
+world either way). Such a claim is NOT a restatement, however strongly it
+bears on Y.
+
+Fill EVERY field of the structured output: reasoning (brief), restatement
+(true or false), and note (one line naming the shared state of affairs when
+true; empty otherwise)."""
+
+
+def check_restatement(client, edge, src_prop, tgt_prop):
+    """Blind-judge one edge's PROPOSITIONS for restatement. Returns None on
+    pass, else a failure dict with kind="restatement" (same routing key the
+    edge gate uses: the SOURCE proposition is the problem)."""
+    user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
+    v = client.structured(kind="qc_restatement", schema=RestatementVerdict,
+                          system=RESTATEMENT_SYSTEM, user=user)
+    if not v.restatement:
+        return None
+    return {"check": "restatement_gate", "kind": "restatement",
+            "source": edge["source"], "target": edge["target"],
+            "source_text": src_prop, "target_text": tgt_prop,
+            "note": v.note or "source is the target (or its negation/"
+                              "verdict) in different words"}
+
+
+def run_restatement_gate(client, graph, glossary, workers, only=None):
+    """Judge every defeasible edge's proposition pair (reason text not
+    needed, so unreasoned edges are covered too). `only` restricts to the
+    given (source, target) keys. Returns (n_checked, failures)."""
+    jobs = {}
+    for e in graph["edges"]:
+        key = (e["source"], e["target"])
+        if _is_strict(e):
+            continue
+        if only is not None and key not in only:
+            continue
+        if e["source"] not in glossary or e["target"] not in glossary:
+            continue
+        jobs[key] = (lambda e=e, k=key: _guard(
+            {"check": "restatement_gate", "source": e["source"],
+             "target": e["target"]},
+            lambda: check_restatement(client, e, glossary[e["source"]],
+                                      glossary[e["target"]])))
+    res = _pmap(jobs, workers)
+    return len(jobs), [f for f in res.values() if f]
+
+
 # ── blind gate: prior blurb ────────────────────────────────────────────────
 
 PRIOR_GATE_SYSTEM = """\
@@ -409,9 +512,21 @@ thing in the claims' own wording — if you cannot, the set passes:
    restriction of shipments" — B is the mechanism of A's squeeze, so
    whoever ran the squeeze, B true makes A near-certain.)
 
+   SCOPE LIMIT on failure mode 2 — the shared occurrence must be stated in
+   a SIBLING, never in the TARGET. Every sibling is evidence ABOUT the
+   target, so all of them necessarily concern the target's own asserted
+   event or state; several different observations, records, or
+   measurements OF that event (a sensor reading, a log entry, a witness
+   account of the same shutdown) are the INTENDED parallel channels, not
+   one causal chain. "These claims all describe the same event" is a
+   failure only when that event is asserted by one of the SIBLINGS — if
+   the only shared thing is the event the target itself asserts, the set
+   passes.
+
 Do NOT report a failure for:
   - claims that merely bear on the same target through different channels —
-    that is exactly what the case intends;
+    including several independent observations, records, or measurements
+    of the target's own event — that is exactly what the case intends;
   - generic hypotheticals ("a sufficiently skilled forger could fake all of
     these", "documents can be fabricated") with no specific shared actor or
     mechanism named in the claims themselves;
@@ -479,10 +594,24 @@ given the evidence claims that bear on that conclusion within the case.
 
 Answer one question: could the blurb's stated source or stance plausibly have
 been BASED ON any of those evidence claims — i.e., formed with knowledge of
-them? A stance explicitly predating the inquiry, a reference-class base rate,
-or general theoretical plausibility could not have been. A contemporary
-verdict ("experts assert…", "officials have concluded…") naturally rests on
-whatever evidence exists, and counts as based on it. Fill EVERY field of the
+them? Decide in this order — content, then timing, then availability:
+1. CONTENT first: if the stance's own wording cites or paraphrases the
+   specific content of an evidence claim — the record, reading, or finding
+   that claim reports (whatever timing the stance asserts) — it is based
+   on the children: answer true. Merely concerning the same topic, actors,
+   or event as the evidence does NOT count; every stance about the claim
+   naturally shares its subject matter.
+2. TIMING is otherwise decisive, judged from the blurb AS WRITTEN: a stance
+   the blurb explicitly dates BEFORE the case's inquiry or evidence existed
+   ("before any of the present inquiry began…") could NOT have been formed
+   with knowledge of them — answer false. Do not substitute a hypothetical
+   better-informed source: that the records would have been AVAILABLE to
+   someone is not the question; availability is not use, and the blurb's
+   dating is part of the stipulated fiction. Reference-class base rates and
+   general theoretical plausibility are likewise could-not-have-been.
+3. Only an UNDATED or contemporary stance ("experts assert…", "officials
+   have concluded…") naturally rests on whatever evidence exists, and
+   counts as based on it. Fill EVERY field of the
 structured output: reasoning (brief), based_on_children (true or false), and
 note (one line)."""
 

@@ -103,6 +103,14 @@ class PriorEstimate(BaseModel):
     probability: float      # estimated standalone P(claim true) in [0, 1]
 
 
+class RestatementVerdict(BaseModel):
+    """Split-out restatement check (propositions only, no reason text) —
+    run on a stronger judge model than the numeric gates."""
+    reasoning: str = ""
+    restatement: bool       # X is Y (or its negation/verdict) in disguise
+    note: str = ""          # one line naming the shared state of affairs
+
+
 class IndependenceVerdict(BaseModel):
     reasoning: str = ""
     independent: bool       # channels stay independent given the target?

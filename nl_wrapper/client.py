@@ -57,6 +57,8 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Type
 
+from .util import call_with_retries
+
 # provider -> its default model + the env var holding its key. The orchestral
 # llm class itself is resolved lazily in _resolve_llm_cls (keeps `import
 # nl_wrapper` cheap and avoids importing orchestral in mock/offline runs).
@@ -177,7 +179,7 @@ class LLMClient:
     def __init__(self, *, provider: str = DEFAULT_PROVIDER,
                  model: Optional[str] = None, effort: str = "medium",
                  mock: Optional[Callable[..., Any]] = None,
-                 max_tokens: int = 16000,
+                 max_tokens: int = 16000, max_retries: int = 5,
                  log_path: Optional[str] = None):
         if provider not in PROVIDERS:
             raise ValueError(
@@ -187,6 +189,7 @@ class LLMClient:
         self.model = model or PROVIDERS[provider]["default_model"]
         self.effort = effort
         self.max_tokens = max_tokens
+        self.max_retries = max_retries
         self._mock = mock
         self.log_path = log_path or os.environ.get("LLM_LOG_CSV")
         self._context = ""       # free label stamped on every logged call
@@ -215,6 +218,15 @@ class LLMClient:
         # across a thread pool) never share mutable model state.
         from orchestral import Agent
         return Agent(llm=self._llm_cls(model=self.model), system_prompt=system)
+
+    def _note_retry(self, kind):
+        """A backoff logger for call_with_retries — a large run should say
+        it is riding out a rate limit, not look hung."""
+        def note(attempt, delay, exc):
+            print(f"[retry {attempt}/{self.max_retries}] {kind} "
+                  f"({self.provider}/{self.model}): {str(exc)[:120]} — "
+                  f"backing off {delay:.1f}s", flush=True)
+        return note
 
     def _reasoning_kwargs(self) -> dict:
         """Provider-native reasoning/effort knob, passed via orchestral's
@@ -281,12 +293,22 @@ class LLMClient:
                       system=system, user=user, output=_to_text(out),
                       duration_s=round(time.monotonic() - start, 3))
             return out
-        agent = self._agent(system)
         mode = "api"
+        holder: dict = {}
+
+        def _once():
+            # fresh Agent per attempt: a failed attempt's conversation state
+            # must never leak into the retry
+            holder["agent"] = self._agent(system)
+            return holder["agent"].structured(user, schema,
+                                              **self._reasoning_kwargs())
+
         try:
-            out = agent.structured(user, schema, **self._reasoning_kwargs())
+            out = call_with_retries(_once, retries=self.max_retries,
+                                    on_retry=self._note_retry(kind))
         except Exception as e:
             from orchestral.llm.base.structured import StructuredOutputError
+            agent = holder.get("agent")
             if not isinstance(e, StructuredOutputError):
                 raise
             out = _repair_structured(schema, e)
@@ -294,6 +316,7 @@ class LLMClient:
                 self._accrue(agent)   # the failed calls still cost money
                 raise
             mode = "api-repaired"     # double-encoded payload, salvaged locally
+        agent = holder["agent"]
         self._accrue(agent)
         tin, tout = _last_usage(agent)
         self._log(kind=kind, mode=mode, output_kind="structured",
@@ -316,9 +339,16 @@ class LLMClient:
                       system=system, user=user, output=out,
                       duration_s=round(time.monotonic() - start, 3))
             return out
-        agent = self._agent(system)
-        msg = agent.run(user, **self._reasoning_kwargs())
-        out = getattr(msg, "text", None) or str(msg)
+        holder: dict = {}
+
+        def _once():
+            holder["agent"] = self._agent(system)
+            msg = holder["agent"].run(user, **self._reasoning_kwargs())
+            return getattr(msg, "text", None) or str(msg)
+
+        out = call_with_retries(_once, retries=self.max_retries,
+                                on_retry=self._note_retry(kind))
+        agent = holder["agent"]
         self._accrue(agent)
         tin, tout = _last_usage(agent)
         self._log(kind=kind, mode="api", output_kind="text",

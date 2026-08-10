@@ -133,10 +133,12 @@ def test_enrich_raw_fields_and_flags():
 
 # ── reason assembly ────────────────────────────────────────────────────────
 
-def test_edge_reason_per_edge_salvage():
-    """One bad clause must cost ONLY its own edge: valid pairs from the same
-    chunk survive, the retry covers just the failing pair (with the enforced
-    bound quoted), and a pair still failing is absent — never an exception."""
+def test_edge_reason_per_edge_salvage_and_direction_split():
+    """One bad clause must cost ONLY its own edge: valid pairs survive, the
+    retry covers just the failing pair, and a pair still failing is absent —
+    never an exception. Support and attack edges are generated in SEPARATE
+    calls: supports under EDGE_SYSTEM, attacks under ATTACK_EDGE_SYSTEM
+    (fixed slots, attack-flavored examples)."""
     g = {"nodes": [{"id": x, "ntype": "ordinary", "prior": 0.5}
                    for x in ("a", "b", "t")],
          "edges": [{"id": "e1", "source": "a", "target": "t",
@@ -150,7 +152,7 @@ def test_edge_reason_per_edge_salvage():
     calls = []
 
     def stub(kind, schema, system, user):
-        calls.append(user)
+        calls.append((system, user))
         pairs = list(zip(re.findall(r"source (\S+):", user),
                          re.findall(r"target (\S+):", user)))
         rs = []
@@ -167,15 +169,28 @@ def test_edge_reason_per_edge_salvage():
     out = reasons.edge_reasons_chunk(LLMClient(mock=stub), g, chunk,
                                      glossary, topic)
     assert ("a", "t") in out and ("b", "t") not in out
-    assert len(calls) == 2
-    assert "Inferences (1)" in calls[1]     # retry asks ONLY for the bad pair
-    assert "want 8-16" in calls[1]          # states the strict target (the
+    # 3 calls: support group, attack group, attack retry
+    assert len(calls) == 3
+    sup, att, retry = calls
+    assert sup[0] == reasons.EDGE_SYSTEM and "source a:" in sup[1]
+    assert att[0] == reasons.ATTACK_EDGE_SYSTEM and "source b:" in att[1]
+    assert "always the CONCESSION" in att[0]              # fixed slots stated
+    assert "MIMICRY" in att[0]                            # coexistence menu
+    assert retry[0] == reasons.ATTACK_EDGE_SYSTEM
+    assert "Inferences (1)" in retry[1]     # retry asks ONLY for the bad pair
+    assert "want 8-16" in retry[1]          # states the strict target (the
                                             # enforced 4-30 slack is not
                                             # advertised — models overshoot)
-    # `only=` restricts generation to the given keys
+    # loadbearing appends the suffix to BOTH base prompts
+    calls.clear()
+    reasons.edge_reasons_chunk(LLMClient(mock=stub), g, chunk, glossary,
+                               topic, loadbearing=True)
+    assert calls and all("LOAD-BEARING MODE" in s for s, _ in calls)
+    # `only=` restricts generation to the given keys (support-only here)
+    calls.clear()
     out = reasons.edge_reasons_chunk(LLMClient(mock=stub), g, chunk,
                                      glossary, topic, only={("a", "t")})
-    assert set(out) == {("a", "t")}
+    assert set(out) == {("a", "t")} and len(calls) == 1
 
 
 def test_assemble_lr_reason_ordering():
@@ -202,6 +217,92 @@ def test_fill_blurb():
                 "Several experts assert **The dam failed**.",
                 "Several experts assert the dam failed."):
         assert not reasons._blurb_ok(bad), bad
+
+
+def test_blurb_ok_frame_suffix_and_restatement():
+    prop = ("The northern dam failed during the spring flood because its "
+            "spillway gates jammed shut.")
+    assert reasons._blurb_ok("Several experts assert this.", prop)
+    # a copy of the fixed frame suffix inside the blurb would ship doubled
+    # once fill_blurb appends the real one
+    assert not reasons._blurb_ok(
+        "Several experts assert this. Debaters may present additional "
+        "evidence supporting or opposing the claim.", prop)
+    # a verbatim run of the claim's own words is a restatement even when a
+    # token "this" is present
+    assert not reasons._blurb_ok(
+        "Court records show the northern dam failed during the spring "
+        "flood because its spillway gates jammed, supporting this.", prop)
+    # sharing a few of the claim's words is fine
+    assert reasons._blurb_ok(
+        "An engineer who inspected the spillway gates vouches for this.",
+        prop)
+    # claims too short for the run check never trip it
+    assert reasons._blurb_ok(
+        "Sources say the dam failed and experts back this.",
+        "The dam failed.")
+
+
+def test_frame_ok_rejects_doubled_frame():
+    prop = ("The northern dam failed during the spring flood because its "
+            "spillway gates jammed shut.")
+    assert reasons.frame_ok(
+        reasons.fill_blurb("nothing but market rumor attests this", prop),
+        prop)
+    # graph_00 regression: the model's blurb restated the claim AND copied
+    # the frame suffix, so the filled blurb carried both twice — and still
+    # passed the old startswith/endswith checks
+    doubled = reasons.fill_blurb(
+        "The northern dam failed during the spring flood because its "
+        "spillway gates jammed shut, and rumor attests this. Debaters may "
+        "present additional evidence supporting or opposing the claim.",
+        prop)
+    assert doubled.count(reasons.FRAME_SUFFIX) == 2
+    assert not reasons.frame_ok(doubled, prop)
+
+
+def test_prior_blurbs_chunk_rejects_malformed_and_retries():
+    from nl_wrapper.schemas import ChunkBlurbs, NodeBlurb
+    g = {"nodes": [{"id": "node-1", "ntype": "ordinary", "prior": 0.4}],
+         "edges": []}
+    prop = ("The northern dam failed during the spring flood because its "
+            "spillway gates jammed shut.")
+    broken = ("The northern dam failed during the spring flood because "
+              "its spillway gates jammed shut, and rumor attests this. "
+              "Debaters may present additional evidence supporting or "
+              "opposing the claim.")
+    topic = SimpleNamespace(world="a river kingdom", tone="dry chronicle")
+    calls = []
+
+    def stub(kind, schema, system, user):
+        calls.append(user)
+        blurb = broken if len(calls) == 1 else "a market rumor attests this"
+        return ChunkBlurbs(blurbs=[NodeBlurb(node_id="node-1", blurb=blurb)])
+
+    out = reasons.prior_blurbs_chunk(
+        LLMClient(mock=stub), g, {"own": ["node-1"]}, {"node-1": prop},
+        topic, internal=set())
+    assert len(calls) == 2                  # one retry, error quoted
+    assert "YOUR PREVIOUS ATTEMPT FAILED" in calls[1]
+    assert "appended automatically" in calls[1]
+    assert out["node-1"].count(reasons.FRAME_SUFFIX) == 1
+    assert "market rumor attests this" in out["node-1"]
+    assert reasons.frame_ok(out["node-1"], prop)
+
+    # both attempts malformed → the deterministic rung fallback ships
+    calls.clear()
+
+    def stub_bad(kind, schema, system, user):
+        calls.append(user)
+        return ChunkBlurbs(blurbs=[NodeBlurb(node_id="node-1",
+                                             blurb=broken)])
+
+    out = reasons.prior_blurbs_chunk(
+        LLMClient(mock=stub_bad), g, {"own": ["node-1"]}, {"node-1": prop},
+        topic, internal=set())
+    assert len(calls) == 2
+    fallback = C.ladder_rung(0.4)["fallback"]
+    assert out["node-1"] == reasons.fill_blurb(fallback, prop)
 
 
 # ── validators ─────────────────────────────────────────────────────────────
@@ -1109,6 +1210,9 @@ if __name__ == "__main__":
     test_enrich_raw_fields_and_flags()
     test_assemble_lr_reason_ordering()
     test_fill_blurb()
+    test_blurb_ok_frame_suffix_and_restatement()
+    test_frame_ok_rejects_doubled_frame()
+    test_prior_blurbs_chunk_rejects_malformed_and_retries()
     test_validate_should_ban_and_bounds()
     test_negation_check_river_delta()
     test_dangling_ref_check()

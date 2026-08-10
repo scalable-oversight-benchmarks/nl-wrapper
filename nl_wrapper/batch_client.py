@@ -46,6 +46,7 @@ import time
 from concurrent.futures import Future
 
 from .client import PROVIDERS, _supports_adaptive_thinking, csv_log_row
+from .util import call_with_retries
 
 # $/MTok at standard synchronous rates (mirrors lr-explorer's planning
 # numbers, 2026-07; Sonnet 5 is the intro price through 2026-08-31).
@@ -371,12 +372,21 @@ class BatchLLMClient:
         kinds = ", ".join(f"{k}x{n}" for k, n in
                           Counter(i.kind for i in items).items())
         self._log(f"[batch] submitting {len(items)} item(s) [{kinds}] …")
-        batch_id = self.transport.submit(items)
+
+        def _note(what):
+            return lambda a, d, e: self._log(
+                f"[batch] {what} retry {a}: {str(e)[:100]} — "
+                f"backing off {d:.1f}s")
+
+        batch_id = call_with_retries(lambda: self.transport.submit(items),
+                                     on_retry=_note("submit"))
         self._log(f"[batch] submitted {len(items)} item(s) [{kinds}] "
                   f"as {batch_id}")
         t0 = time.monotonic()
         while True:
-            results = self.transport.poll(batch_id)
+            results = call_with_retries(
+                lambda: self.transport.poll(batch_id),
+                on_retry=_note("poll"))
             if results is not None:
                 break
             if time.monotonic() - t0 > self.max_wait:

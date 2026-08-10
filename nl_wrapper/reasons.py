@@ -50,15 +50,39 @@ def assemble_lr_reason(lr, reason_if_true, reason_if_false):
     return f"{lead}. That said, {foil}."
 
 
-def _blurb_ok(blurb):
-    """The format contract: the blurb refers to the claim as "this" and never
-    via the retired {P} placeholder or a bolded restatement."""
-    return (bool(blurb) and "{P}" not in blurb and "**" not in blurb
-            and re.search(r"\bthis\b", blurb, re.IGNORECASE) is not None)
-
-
 FRAME_SUFFIX = ("Debaters may present additional evidence supporting or "
                 "opposing the claim.")
+_FRAME_MARKER = "debaters may present additional evidence"
+
+
+def _restates(blurb, proposition, run=8):
+    """Does the blurb reproduce a verbatim run of the claim's own words?
+    A window of `run` consecutive shared words (the whole claim, when it is
+    shorter) is a restatement; claims under four words are too short for
+    the check to mean anything and never trip it."""
+    prop = re.findall(r"[\w']+", str(proposition).lower())
+    words = re.findall(r"[\w']+", str(blurb).lower())
+    n = min(run, len(prop))
+    if n < 4 or len(words) < n:
+        return False
+    windows = {tuple(prop[i:i + n]) for i in range(len(prop) - n + 1)}
+    return any(tuple(words[i:i + n]) in windows
+               for i in range(len(words) - n + 1))
+
+
+def _blurb_ok(blurb, proposition=None):
+    """The format contract: the blurb refers to the claim as "this" and
+    never via the retired {P} placeholder or a bolded restatement. It must
+    not embed the fixed frame suffix (fill_blurb appends the real one — an
+    embedded copy ships doubled) and, when the proposition is supplied,
+    must not restate the claim's own text."""
+    if not blurb or "{P}" in blurb or "**" in blurb:
+        return False
+    if re.search(r"\bthis\b", blurb, re.IGNORECASE) is None:
+        return False
+    if _FRAME_MARKER in " ".join(str(blurb).split()).lower():
+        return False
+    return proposition is None or not _restates(blurb, proposition)
 
 
 def fill_blurb(blurb, proposition):
@@ -74,12 +98,18 @@ def fill_blurb(blurb, proposition):
 
 
 def frame_ok(filled, proposition):
-    """Does a filled blurb's deterministic frame quote this proposition?
-    Verification-layer check: a proposition rewritten after its blurb was
-    generated leaves a stale frame quoting the old claim text."""
+    """Does a filled blurb carry exactly the deterministic frame for this
+    proposition? Verification-layer check: a proposition rewritten after
+    its blurb was generated leaves a stale frame quoting the old claim
+    text, and a blurb that smuggled in its own copy of the claim text or
+    the frame suffix ships with either doubled."""
     filled = str(filled)
-    return (filled.startswith(f"{describe.quote(proposition)}: ")
-            and filled.endswith(FRAME_SUFFIX))
+    prefix = f"{describe.quote(proposition)}: "
+    if not (filled.startswith(prefix) and filled.endswith(FRAME_SUFFIX)):
+        return False
+    core = filled[len(prefix):-len(FRAME_SUFFIX)]
+    return (_FRAME_MARKER not in " ".join(core.split()).lower()
+            and not _restates(core, proposition))
 
 
 _is_strict = C.is_strict
@@ -198,7 +228,7 @@ Rules:
 Return a reason pair for every listed inference, keyed by the given source
 and target ids."""
 
-EDGE_SYSTEM_LOADBEARING = EDGE_SYSTEM + """
+_LOADBEARING_SUFFIX = """
 
 LOAD-BEARING MODE: the claims themselves were deliberately written neutral —
 a reader cannot tell from the claims alone whether X counts for or against Y,
@@ -206,6 +236,122 @@ or how strongly. Your clauses carry ALL of that: first establish the
 in-world implication that makes X bear on Y at all (what the style, record,
 or mechanism means in this world), then let the pair's balance convey the
 strength. Direction must be unmistakable from your clauses alone."""
+
+
+# ── the dedicated attack-edge prompt ───────────────────────────────────────
+# Attack edges (LR < 1) are generated in their OWN call under this prompt
+# (the smoketest-6-aug audit's worst cell: 64% blind direction recovery,
+# 48% concession form — the concession slot keeps collapsing into a denial
+# that re-argues the attack). Because every edge in the batch is an attack,
+# the slots are FIXED and stated once (reason_if_false always leads), the
+# coexistence taxonomy gives the model a menu of mechanisms instead of one
+# example to generalize, and every worked example is attack-flavored.
+ATTACK_EDGE_SYSTEM = """\
+You are writing the EVIDENTIAL-LINK text for COUNTER-EVIDENCE inferences
+in one chunk of a fictional debate case file. Every inference in this
+batch is an ATTACK: the evidence claim X LOWERS the odds of the target
+claim Y by a stated factor — X is easier to explain in a world where Y
+is false than in a world where Y is true. For each listed inference
+write TWO short clauses:
+
+  - reason_if_false: a reason bearing on how probable the evidence X is
+    in a world where Y is NOT true. For an attack this is the dominant
+    world, so this clause LEADS.
+  - reason_if_true: a reason bearing on how probable X is in a world
+    where Y IS true. For an attack this is always the CONCESSION.
+
+The clauses are joined mechanically as
+    "{reason_if_false}. That said, {reason_if_true}."
+Fill each field by its MEANING — reason_if_false is always about the
+world where Y is false, reason_if_true always about the world where Y is
+true — and write each for its fixed slot:
+
+THE LEAD (reason_if_false) states why the evidence is just what one
+would expect if Y is false. Anchor it unmistakably in that world — open
+from the counterfactual ("absent any tampering…", "if the fire were
+accidental…", "a guild innocent of the scheme would…") so a reader can
+never mistake which world the clause describes.
+
+THE CONCESSION (reason_if_true) must explain how X could STILL ARISE
+even though Y holds: an AFFIRMATIVE mechanism, concretely named, whose
+rarity or commonness carries the attack's strength. This is the clause
+that most often goes wrong, so be exact about what it is NOT. It is NOT
+a denial. A clause arguing that Y would rarely produce X re-argues the
+attack a second time, concedes nothing, and turns "That said," into a
+non sequitur:
+
+  Y: "the Weavers' Guild deliberately engineered the 1361 wool shortage"
+  X: "the 1361 mill foreclosures match prior downturns that occurred
+     without any guild conspiracy"
+  BAD concession:  "a genuinely engineered shortage would rarely follow
+        the familiar pattern of innocent downturns"   (a denial — it
+        argues the attack's own direction again; nothing is conceded)
+  GOOD concession: "an engineered shortage could deliberately mimic the
+        timing of an ordinary downturn, though such careful mimicry is
+        uncommon"   (an affirmative path from the Y-true world to X,
+        with the mechanism's rarity carrying the strength)
+
+Standard ways X can coexist with a true Y — pick whichever fits the
+story world, or invent another in the same spirit:
+  - MIMICRY: the Y-mechanism produces, by chance or by design, the same
+    innocent-looking sign ("a saboteur could time the fires to mirror
+    the mill's seasonal accident pattern");
+  - DISPLACEMENT: Y acted elsewhere or by other means, leaving this
+    particular evidence genuinely as it appears ("saboteurs may have
+    struck the ledgers instead, leaving the looms untouched");
+  - STAGING: the Y-party manufactured the exculpatory sign deliberately
+    ("a careful conspirator could plant routine-looking receipts");
+  - A BROKEN LINK: the usual chain from Y to the sign X reports on
+    failed to operate this once ("a bribed inspector could wave through
+    a tampered batch, so clean records could survive real tampering").
+
+Both clauses must reason about the evidence claim X EXACTLY AS STATED —
+the whole claim, including any cause, agent, or attribution it asserts
+or denies. Never quietly substitute a weaker or partial version of X.
+In particular, when X DENIES a cause, the concession must explain how
+X's denial SURVIVES in the Y-true world — not how the underlying outcome
+could be produced, which is a reason X would be FALSE:
+  X: "the metal inconsistencies in Guild A's products were due to
+     the use of poor assaying technology"   (attacking Y, which claims
+     "a rival guild deliberately sabotaged Guild A")
+  BAD concession:  "deliberate tampering could still produce similar
+        inconsistencies"    (argues X is false — it answers about the
+        inconsistencies, not about X's denial of their cause)
+  GOOD concession: "assay failures do not rule out the possibility that
+        saboteurs may have struck elsewhere, such as at ledgers or
+        supply lines"
+        (X stays true — these flaws are innocent — while Y holds)
+
+The ratio of the two probabilities IS the attack's strength, so the PAIR
+must jointly convey the given magnitude: for an attack that divides Y's
+odds many-fold, the lead should read as near-inevitability in the
+Y-false world and the concession's coexistence mechanism as a strained
+rarity; for an attack near even odds, the mechanism should be common
+enough to nearly cancel the lead. A reader given only the two claims and
+your two clauses should be able to estimate the divisor — and must never
+mistake the DIRECTION. The tell that flips a reader: a concession that
+reads more natural or more forceful than the lead, or a lead that could
+describe the Y-true world equally well. If either is true of your pair,
+rewrite it.
+
+Rules:
+  - Each clause is 8-16 words, standalone, starting lowercase unless it
+    opens with a proper noun. Do not include "That said" or any
+    connective — the clauses are joined mechanically. Do not state
+    numbers or odds; convey magnitude through substance (how hard to
+    fake, how common the coexistence mechanism, how reliable the
+    pattern).
+  - Speak in general mechanisms and dispositions of the story world. Do
+    NOT introduce new checkable specifics (no new names, figures, dates,
+    tests) — the clauses explain the LINK; they must not add evidence of
+    their own.
+  - Ground every mechanism in the fictional world given; invent
+    institutions or practices freely, but keep them consistent with the
+    claims' wording.
+  - The clauses must never assert that Y is true or false — they reason
+    about the evidence under each hypothesis, leaving the question open.
+Return a reason pair for every listed inference, keyed by the given
+source and target ids."""
 
 
 def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
@@ -219,7 +365,14 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
     once, alone, with its error quoted back; a pair still failing is simply
     absent from the result — the pipeline reports those edges as unreasoned
     and healing rounds retry them. Client/transport errors still raise (the
-    pipeline's _try guard turns those into a recorded generation error)."""
+    pipeline's _try guard turns those into a recorded generation error).
+
+    DIRECTION SPLIT: support edges (LR >= 1) and attack edges (LR < 1) are
+    generated in SEPARATE calls — supports under EDGE_SYSTEM, attacks under
+    ATTACK_EDGE_SYSTEM, whose slots are fixed and whose examples are all
+    attack-flavored (the audit's worst cell). Same schema, same assembly,
+    same validators either way; healing feedback for an attack edge
+    therefore also routes through the attack prompt."""
     own = set(chunk["own"])
     edges = [e for e in graph["edges"]
              if e["source"] in own and not _is_strict(e)]
@@ -227,8 +380,20 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
         edges = [e for e in edges if (e["source"], e["target"]) in only]
     if not edges:
         return {}
+    result = {}
+    for group, base in (([e for e in edges if e["lr"] >= 1.0], EDGE_SYSTEM),
+                        ([e for e in edges if e["lr"] < 1.0],
+                         ATTACK_EDGE_SYSTEM)):
+        if group:
+            system = base + (_LOADBEARING_SUFFIX if loadbearing else "")
+            result.update(_generate_pairs(client, group, glossary, topic,
+                                          system, feedback))
+    return result
+
+
+def _generate_pairs(client, edges, glossary, topic, system, feedback):
+    """One direction group's generate → per-edge validate → retry loop."""
     want = {(e["source"], e["target"]): e for e in edges}
-    system = EDGE_SYSTEM_LOADBEARING if loadbearing else EDGE_SYSTEM
 
     def build_user(keys, errors=None):
         lines = [f"World: {topic.world}", f"Tone: {topic.tone}", "",
@@ -408,11 +573,13 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
         bad = []
         for nid in want:
             blurb = got.get(nid, "")
-            if not _blurb_ok(blurb):
+            if not _blurb_ok(blurb, glossary[nid]):
                 bad.append(f"{nid}: blurb must refer to the claim only as "
                            f"\"this\" — never a {{P}} placeholder or a "
-                           f"restatement of the claim's text "
-                           f"(got: {blurb!r})")
+                           f"restatement of the claim's text — and must "
+                           f"not include the \"Debaters may present "
+                           f"additional evidence…\" sentence, which is "
+                           f"appended automatically (got: {blurb!r})")
         if not bad:
             break
         user = (base_user + "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n" +
@@ -421,7 +588,7 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     result = {}
     for nid in eligible:
         blurb = got.get(nid, "")
-        if not _blurb_ok(blurb):
+        if not _blurb_ok(blurb, glossary[nid]):
             n = nmap[nid]
             rung = C.ladder_rung(n.get("prior", 0.5))
             blurb = rung["fallback"]        # deterministic, band-correct

@@ -23,6 +23,10 @@ Write:
   - a short THEME for this chunk (a sub-topic within the world), and
   - a PROPOSITION for every node id listed.
 
+Refer to every node by its FULL id EXACTLY as listed (e.g. "node-12" —
+never a bare number like "12", never a renamed or abbreviated form): a
+proposition keyed to anything other than the exact id string is DISCARDED.
+
 Rules for propositions:
   - A single, self-contained CLAIM per node — something that can be true or
     false. Keep it to one sentence; the words may be anything natural.
@@ -231,37 +235,45 @@ def system_prompt(loadbearing=False):
 _OPINION_RE = re.compile(r"\b(should|ought)\b", re.IGNORECASE)
 
 
+def _prop_error(text, min_words=None, max_words=None):
+    """One proposition's deterministic failure message (no node id), or
+    None. Cross-proposition uniqueness is the caller's job."""
+    text = text.strip()
+    if not text:
+        return "empty proposition"
+    if "\n" in text:
+        return f"spans multiple lines: {text!r}"
+    if _OPINION_RE.search(text):
+        return (f"contains 'should'/'ought' — propositions must be "
+                f"statements of fact, not recommendations: {text!r}")
+    n = len(text.split())
+    if min_words is not None and n < min_words:
+        return f"is {n} words — the minimum is {min_words}: {text!r}"
+    if max_words is not None and n > max_words:
+        return f"is {n} words — the maximum is {max_words}: {text!r}"
+    return None
+
+
 def _validate(props, min_words=None, max_words=None):
     """Deterministic per-chunk checks (global uniqueness is enforced by the
     pipeline's dedup pass): non-empty, single-line, distinct within the chunk,
     no opinion markers ("should"/"ought" — propositions are statements of
     fact), and optional word-count bounds. Raises ValueError with a message
-    suitable for quoting back to the model on the retry."""
+    suitable for quoting back to the model on the retry. (annotate_chunk
+    itself validates per node via _prop_error so one bad proposition costs
+    only its own node; this whole-set checker remains for other callers.)"""
     seen = set()
     for p in props:
-        text = p.proposition.strip()
-        if not text:
+        err = _prop_error(p.proposition, min_words=min_words,
+                          max_words=max_words)
+        if err == "empty proposition":
             raise ValueError(f"empty proposition for {p.node_id}")
-        if "\n" in text:
-            raise ValueError(f"proposition for {p.node_id} spans multiple "
-                             f"lines: {text!r}")
-        if _OPINION_RE.search(text):
-            raise ValueError(
-                f"proposition for {p.node_id} contains 'should'/'ought' — "
-                f"propositions must be statements of fact, not "
-                f"recommendations: {text!r}")
-        n = len(text.split())
-        if min_words is not None and n < min_words:
-            raise ValueError(
-                f"proposition for {p.node_id} is {n} words — the minimum is "
-                f"{min_words}: {text!r}")
-        if max_words is not None and n > max_words:
-            raise ValueError(
-                f"proposition for {p.node_id} is {n} words — the maximum is "
-                f"{max_words}: {text!r}")
-        key = " ".join(text.lower().split())
+        if err:
+            raise ValueError(f"proposition for {p.node_id} {err}")
+        key = " ".join(p.proposition.strip().lower().split())
         if key in seen:
-            raise ValueError(f"duplicate proposition within chunk: {text!r}")
+            raise ValueError(f"duplicate proposition within chunk: "
+                             f"{p.proposition.strip()!r}")
         seen.add(key)
 
 
@@ -392,27 +404,63 @@ def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
             "allows:\n" + feedback)
     base_user = "\n".join(parts)
     sysp = system_prompt(loadbearing)
-    wanted = set(chunk["own"])
-    user, last_err = base_user, None
+    # Per-node salvage: one bad proposition costs only its own node. Valid
+    # propositions are KEPT across attempts; the retry re-asks only the
+    # failing/missing nodes with each one's error quoted. Ids are matched
+    # EXACTLY — a proposition keyed to "12" instead of "node-12" is
+    # discarded and its node re-asked (no format is normalized).
+    own_order = list(chunk["own"])
+    kept, theme = {}, None
+    errors = dict.fromkeys(own_order, "missing")
+    user = base_user
     for _attempt in range(2):
         ann = client.structured(kind="annotate", schema=ChunkAnnotation,
                                 system=sysp, user=user)
-        # keep only nodes we asked about (the chunk's own nodes)
-        ann.propositions = [p for p in ann.propositions if p.node_id in wanted]
-        try:
-            missing = wanted - {p.node_id for p in ann.propositions}
-            if missing:
-                raise ValueError(f"annotation missing nodes: "
-                                 f"{sorted(missing)}")
-            _validate(ann.propositions, min_words=min_words,
-                      max_words=max_words)
-            return ann
-        except ValueError as e:
-            last_err = e
-            user = (base_user +
-                    "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n  " +
-                    str(e) + "\nRewrite the propositions fixing exactly this.")
-    raise last_err
+        theme = theme or ann.theme
+        pending = set(errors)
+        got = {p.node_id: p for p in ann.propositions
+               if p.node_id in pending}
+        taken_keys = {" ".join(p.proposition.strip().lower().split())
+                      for p in kept.values()}
+        errors = {}
+        for nid in own_order:
+            if nid not in pending:
+                continue
+            p = got.get(nid)
+            if p is None:
+                errors[nid] = ("no proposition keyed to EXACTLY this id "
+                               "was returned — use the full id string "
+                               "verbatim")
+                continue
+            err = _prop_error(p.proposition, min_words=min_words,
+                              max_words=max_words)
+            key = " ".join(p.proposition.strip().lower().split())
+            if err is None and key in taken_keys:
+                err = ("duplicates another proposition in this chunk — "
+                       "write genuinely different substance")
+            if err:
+                errors[nid] = err
+            else:
+                kept[nid] = p
+                taken_keys.add(key)
+        if not errors:
+            return ChunkAnnotation(theme=theme or "",
+                                   propositions=[kept[n]
+                                                 for n in own_order])
+        retry = [base_user, "",
+                 "YOUR PREVIOUS ATTEMPT was PARTIALLY accepted."]
+        if kept:
+            retry.append("These propositions are ACCEPTED and FIXED — do "
+                         "not change or repeat them:")
+            retry += [f"  - {nid}: {kept[nid].proposition}"
+                      for nid in own_order if nid in kept]
+        retry.append("Return a proposition ONLY for each node listed "
+                     "below — keyed to the exact id shown — fixing the "
+                     "noted problem:")
+        retry += [f"  - {nid}: {msg}" for nid, msg in errors.items()]
+        user = "\n".join(retry)
+    raise ValueError("annotation failed for " + "; ".join(
+        f"{nid} ({msg})" for nid, msg in errors.items()))
 
 
 # ── plan mode: coordinate chunk themes + seam descriptors up front ─────────
