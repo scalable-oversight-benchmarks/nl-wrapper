@@ -5,8 +5,8 @@ calibrated strength), and must express every prior, edge, undercut and
 strict rule using the shared calibration vocabulary — adding nothing,
 dropping nothing, flipping nothing — while writing flowing prose.
 """
-from . import chunking
 from . import calibration as C
+from . import chunking
 from .schemas import StorySection
 
 SYSTEM = """\

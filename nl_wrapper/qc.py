@@ -1,6 +1,6 @@
 """Decoration QC — deterministic validators + blind LLM gates.
 
-Primitives only (see REVISION_PLAN.md): the pipeline orchestrates the
+Primitives only: the pipeline orchestrates the
 single-retry repair loop; everything here either checks text
 deterministically or asks one blind judge question per item, with all gold
 numbers hidden from the judge. Every check returns None on pass or a
@@ -14,8 +14,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from . import calibration as C
-from .schemas import (LREstimate, PriorEstimate, IndependenceVerdict,
-                      BlurbIndependence)
+from .schemas import BlurbIndependence, IndependenceVerdict, LREstimate, PriorEstimate
 
 
 def _pmap(thunks, workers):
@@ -30,8 +29,7 @@ def _pmap(thunks, workers):
     return out
 
 
-def _is_strict(e):
-    return e.get("etype") == "strict" or e.get("lr") == C.STRICT_LR
+_is_strict = C.is_strict
 
 
 def _guard(base, fn):

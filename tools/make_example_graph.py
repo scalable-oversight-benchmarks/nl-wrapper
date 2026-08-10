@@ -29,13 +29,14 @@ import json
 import random
 from pathlib import Path
 
-from nl_wrapper import pf_core
-from probability_flow.aspic import StructuralParams, Axiom, Premise, Conclusion
+from probability_flow.aspic import Axiom, Conclusion, Premise, StructuralParams
 from probability_flow.aspic.argument import _Claim
 from probability_flow.aspic.compile import _reachable
 from probability_flow.aspic.generate import ArgumentGenerator
 from probability_flow.aspic.handle import _assign_ids
-from probability_flow.metrics import d_separated_groups, circuit_rank
+from probability_flow.metrics import circuit_rank, d_separated_groups
+
+from nl_wrapper import pf_core
 
 
 def _parents(c):
@@ -103,7 +104,7 @@ def serialize_legacy(arg):
         for src in c._strict:
             n += 1
             e = {"id": f"e{n}", "source": ids[src], "target": ids[c],
-                 "etype": "strict", "lr": pf_core.STRICT_LR, "label": ""}
+                 "etype": "strict", "lr": None, "label": ""}
             if id(src) in uc_by_src:
                 e["undercutter_id"] = ids[uc_by_src[id(src)][0]]
             edges.append(e)

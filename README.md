@@ -31,7 +31,7 @@ To test that honestly, the reader never sees the graph. It rebuilds the Bayesian
 | 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, root always alone in a chunk, undercutter heads co-located with the edge they attack). |
 | 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's root claim, world, tone, and per-branch sub-topics. |
 | 2 | Annotate | `annotate` | Per chunk, write a one-line **proposition** for every node → the glossary. |
-| 2.5 | Decorate (`--no-story` only) | `reasons`, `qc` | LLM-written edge reason pairs + prior blurbs, deterministic validators, and blind QC gates with single-retry repair (see [Decoration modes](#decoration-modes) and `REVISION_PLAN.md`). |
+| 2.5 | Decorate (`--no-story` only) | `reasons`, `qc` | LLM-written edge reason pairs + prior blurbs, deterministic validators, and blind QC gates with single-retry repair (see [Decoration modes](#decoration-modes)). |
 | 3 | Write | `writer` | Per chunk, write faithful prose encoding every prior, edge, undercut and strict rule using a shared calibration vocabulary, then assemble the sections into the story. |
 | 4 | Read (blind) | `reader` | From the prose **only**, discover claims + relations, then align them to gold nodes (scoring-side). |
 | 5 | Compare | `compare` | Gate the round-trip on the gold subgraph: structure (nodes/edges/types/direction/undercuts), prior bins, acyclicity, and the root posterior (\|Δ\| ≤ `--tol`); flag spurious / dangling / disconnected artifacts (informational). |
@@ -223,8 +223,7 @@ the two `lr_*template` variants carry the undercut suffix exactly as `fuzzy`
 would; the raw `lr_reason` never does.) A `qc_report.json` records what the
 QC layer checked, flagged, repaired, and left — plus a `usage` section
 splitting the decoration spend (calls + $) into node-text QC / reasons /
-reason gates, so the QC layer's cost is visible per run. See
-`REVISION_PLAN.md` for the full contract.
+reason gates, so the QC layer's cost is visible per run.
 
 - **`--lr-template`** — the deterministic strength sentence ("… being true
   would lend moderate support to …").

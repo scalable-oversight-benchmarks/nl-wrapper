@@ -1,10 +1,11 @@
-"""Offline checks for the decoration revision (REVISION_PLAN.md): describe
+"""Offline checks for the decoration revision: describe
 composition, reason assembly, validators, the source ladder, the QC negation
 check, and the full mock pipeline under every flag combination. No API."""
 import json
 from pathlib import Path
 
-from nl_wrapper import annotate, calibration as C, describe, pipeline, qc, reasons
+from nl_wrapper import annotate, describe, pipeline, qc, reasons
+from nl_wrapper import calibration as C
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import NodeProp
 
@@ -64,7 +65,7 @@ def test_edge_text_composition():
 def test_enrich_raw_fields_and_flags():
     glossary = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}
     e0 = next(e for e in GRAPH["edges"]
-              if e.get("etype") != "strict" and e.get("lr") != C.STRICT_LR)
+              if not C.is_strict(e))
     key = (e0["source"], e0["target"])
     nid = e0["source"]
     kw = dict(prior_reasons={nid: "A rumor says **claim**"},
@@ -117,7 +118,7 @@ def test_enrich_raw_fields_and_flags():
         GRAPH, glossary, prior_reasons=None, lr_reasons=None)
     plain = describe.enrich(GRAPH, glossary)
     for e in plain["edges"]:
-        if e.get("etype") != "strict" and e.get("lr") != C.STRICT_LR:
+        if not C.is_strict(e):
             assert e["lr_template"] == e["fuzzy"]
             assert "lr_reason" not in e and "lr_reason_and_template" not in e
 
@@ -295,6 +296,20 @@ def test_ladder_and_odds():
     assert "rumor" in block and "beyond dispute" not in block
 
 
+def test_is_strict_both_schemas():
+    # legacy schema: etype is the marker; strict edges carry lr None
+    assert C.is_strict({"etype": "strict", "lr": None})
+    assert C.is_strict({"etype": "strict", "lr": 9999})  # old files: etype decides
+    assert not C.is_strict({"etype": "defeas", "lr": 3.0})
+    assert not C.is_strict({"etype": "defeas", "lr": 9999})  # retired sentinel
+    # native (probability-flow to_dict) edges: type "strict", lr None
+    assert C.is_strict({"type": "strict", "lr": None})
+    assert not C.is_strict({"type": "support/defeas", "lr": 1.85})
+    assert not C.is_strict({"type": "rebut", "lr": 0.3})
+    # a bare structural pseudo-edge (no type/lr keys) is not strict
+    assert not C.is_strict({"source": "a", "target": "b"})
+
+
 # ── annotate prompt modes ──────────────────────────────────────────────────
 
 def test_system_prompt_modes():
@@ -306,7 +321,6 @@ def test_system_prompt_modes():
                    "SPECIFIC AND NEWSWORTHY", "OWN WORLD ONLY",
                    "FINDINGS, NOT VERDICTS", "STAND ALONE"):
         assert common in default and common in load, common
-    assert annotate.SYSTEM == default   # backward-compat alias
 
 
 # ── full mock pipeline, flag combos ────────────────────────────────────────
@@ -321,7 +335,7 @@ def test_mock_pipeline_defaults():
     res = _run()
     gold, qc_rep = res["gold"], res["qc"]
     n_def = sum(1 for e in GRAPH["edges"]
-                if e.get("etype") != "strict" and e.get("lr") != C.STRICT_LR)
+                if not C.is_strict(e))
     assert sum("lr_reason" in e for e in gold["edges"]) == n_def
     n_eligible = sum(1 for n in GRAPH["nodes"]
                      if n["ntype"] not in ("root", "axiomatic"))
@@ -401,7 +415,7 @@ def test_repair_paths_and_loadbearing():
                     "etype": "defeas", "lr": 0.2, "label": ""}]}
     base = pipeline.oracle_mock(g)
     seen_systems, lr_calls = [], []
-    from nl_wrapper.schemas import ChunkAnnotation, PriorEstimate, LREstimate
+    from nl_wrapper.schemas import ChunkAnnotation, LREstimate, PriorEstimate
 
     def stub(kind, schema, system, user):
         if kind == "annotate":
@@ -657,7 +671,7 @@ def test_blurb_regrade_and_healing_rounds():
                     "etype": "defeas", "lr": 3.0, "label": ""},
                    {"id": "e2", "source": "node-2", "target": "node-1",
                     "etype": "defeas", "lr": 2.0, "label": ""}]}
-    from nl_wrapper.schemas import ChunkBlurbs, NodeBlurb, BlurbIndependence
+    from nl_wrapper.schemas import BlurbIndependence, ChunkBlurbs, NodeBlurb
 
     def make_stub():
         base = pipeline.oracle_mock(g)
@@ -769,7 +783,8 @@ def test_call_log_contexts():
     """Every LLM call lands in the log_path CSV with full prompt/response
     and a stage/round context label — including healing-round calls."""
     import csv as csvmod
-    import tempfile, os
+    import os
+    import tempfile
     g = {"nodes": [
             {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
              "desc": "", "x": 0, "y": 0},
@@ -888,7 +903,7 @@ def test_gate_and_generation_failures_are_not_fatal():
     assert not any("lr_reason_and_template" in e
                    for e in res["gold"]["edges"])
     e = next(e for e in res["gold"]["edges"]
-             if e.get("etype") != "strict" and e.get("lr") != C.STRICT_LR)
+             if not C.is_strict(e))
     assert "would lend" in e["fuzzy"] or "grounds to doubt" in e["fuzzy"]
     assert e["lr_template"] == e["fuzzy"]
     assert "edge_gate" not in qc_rep
@@ -904,6 +919,7 @@ def test_negate_root():
     of the framing prompt, and the choice is reported in the result. Bank
     invariant: every topic carries both framings, distinguished by "not"."""
     import re
+
     from nl_wrapper import topics
     for t in topics.TOPICS:
         assert re.search(r"\bnot\b", t["root_claim_neg"]), t["id"]

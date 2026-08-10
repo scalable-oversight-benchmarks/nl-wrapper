@@ -22,15 +22,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
-from . import chunking
+from . import annotate, chunking, compare, describe, reader, reasons, topic_select, writer
 from . import calibration as C
-from . import compare
-from . import reader
-from . import writer
-from . import topic_select
-from . import annotate
-from . import describe
-from . import reasons
 from . import qc as qc_checks
 from .client import LLMClient, default_client
 
@@ -266,7 +259,8 @@ def _build_glossary(chunks, annotations, topic, root_id):
 
 def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
               workers, *, loadbearing, gates, qc_rounds=1):
-    """Decoration extras on the no-story path (see REVISION_PLAN.md): the
+    """Decoration extras on the no-story path (see README "Decoration
+    modes"): the
     deterministic negation check, the blind QC gates, the LLM-written edge
     reasons and prior blurbs, and the single-retry repair loop. Gate order is
     chosen so node-text repairs happen BEFORE reasons are generated (the
@@ -946,7 +940,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         *(f"e.g. {_trunc(s, 80)}" for s in sample),
     ])
 
-    # --no-story: decorate, then stop. Reasons + QC (see REVISION_PLAN.md) run
+    # --no-story: decorate, then stop. Reasons + QC run
     # on this path only; the story, blind reader, and round-trip comparison
     # (stages 3-5) are skipped.
     if no_story:
@@ -979,7 +973,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
 
     # story path: the gold graph is the input graph + canonical propositions +
     # gold priors/LRs, described template-only (decoration extras are a
-    # no-story feature; see REVISION_PLAN.md).
+    # no-story feature).
     gold = describe.enrich(graph, glossary)
 
     # explicit CoT (opt-in via `cot=True` / --cot): writer plans-then-writes and
@@ -1049,12 +1043,12 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         ok, report = compare.compare(graph, recovered, tol=tol)
         n_disc, n_match, undisc, invented = reader.alignment_stats(
             extracts, alignment, glossary)
-        fails = [l for l in report if l.startswith("  FAIL")]
+        fails = [ln for ln in report if ln.startswith("  FAIL")]
         # the root-posterior gate fails the run but does NOT trigger a revision
         # (exact priors/LRs aren't pinned, so a rewrite won't reliably move it).
         # Everything else — structure AND prior-bin misses — triggers a rewrite.
-        delta_fails = [l for l in fails if "root posterior" in l]
-        revise_fails = [l for l in fails if l not in delta_fails]
+        delta_fails = [ln for ln in fails if "root posterior" in ln]
+        revise_fails = [ln for ln in fails if ln not in delta_fails]
         dg = recovered.get("diagnostics", {})
         rep.stage(f"Stage 4/5 · blind extract + align + compare — round {rnd}", [
             f"{n_disc} claims discovered → aligned to {n_match}/{len(glossary)} "
@@ -1136,13 +1130,32 @@ def oracle_mock(graph):
     text (labels == gold ids) and the alignment stub maps them back, so the
     discovery → align → recover plumbing is exercised end to end."""
     import re
-    from .schemas import (TopicCore, BranchPlan, BranchHint, ChunkAnnotation,
-                         NodeProp, DiscoveredGraph, DiscoveredClaim, Relation,
-                         Alignment, ClaimMatch, AnnotationPlan, ChunkTheme,
-                         SeamHint, StorySection, JointRelation,
-                         ChunkEdgeReasons, EdgeReason, ChunkBlurbs, NodeBlurb,
-                         LREstimate, PriorEstimate, IndependenceVerdict,
-                         BlurbIndependence)
+
+    from .schemas import (
+        Alignment,
+        AnnotationPlan,
+        BlurbIndependence,
+        BranchHint,
+        BranchPlan,
+        ChunkAnnotation,
+        ChunkBlurbs,
+        ChunkEdgeReasons,
+        ChunkTheme,
+        ClaimMatch,
+        DiscoveredClaim,
+        DiscoveredGraph,
+        EdgeReason,
+        IndependenceVerdict,
+        JointRelation,
+        LREstimate,
+        NodeBlurb,
+        NodeProp,
+        PriorEstimate,
+        Relation,
+        SeamHint,
+        StorySection,
+        TopicCore,
+    )
     nmap = {n["id"]: n for n in graph["nodes"]}
     elr = {(e["source"], e["target"]): e.get("lr")
            for e in graph["edges"]}
@@ -1238,7 +1251,7 @@ def oracle_mock(graph):
             for e in graph["edges"]:
                 if e["source"] not in ids or e["target"] not in ids:
                     continue
-                if e.get("etype") == "strict" or e.get("lr") == C.STRICT_LR:
+                if C.is_strict(e):
                     k_, strength = "strict", None
                 else:
                     direction, strength = C.lr_to_phrase(e["lr"])
@@ -1316,7 +1329,7 @@ def main():
                     help="opt-in explicit chain-of-thought (writer plans first, "
                          "reader reasons first) for models without adaptive "
                          "thinking. OFF by default.")
-    # decoration flags (no-story path; see REVISION_PLAN.md)
+    # decoration flags (no-story path; see README "Decoration modes")
     ap.add_argument("--lr-template", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="include the deterministic strength sentence in edge "
@@ -1392,8 +1405,8 @@ def main():
                     help="route all calls through the provider's batch API "
                          "at 50%% token cost (Anthropic Message Batches / "
                          "Groq Batch API). Each pipeline stage becomes one "
-                         "batch round trip, so wall time rises; see "
-                         "REVISION_PLAN.md. No API log CSV in this mode.")
+                         "batch round trip, so wall time rises. No API log "
+                         "CSV in this mode.")
     ap.add_argument("--mock", action="store_true",
                     help="offline oracle mock (no API key needed)")
     ap.add_argument("--log", dest="log_path", default=None,

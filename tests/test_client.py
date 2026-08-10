@@ -17,9 +17,8 @@ Layers:
 """
 import os
 
-from nl_wrapper.client import LLMClient, PROVIDERS, DEFAULT_PROVIDER
+from nl_wrapper.client import DEFAULT_PROVIDER, PROVIDERS, LLMClient
 from nl_wrapper.schemas import ChunkAnnotation, NodeProp
-
 
 # ── offline ────────────────────────────────────────────────────────────────
 

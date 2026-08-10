@@ -17,9 +17,9 @@ import argparse
 import json
 from pathlib import Path
 
+from probability_flow.aspic import DifficultyTargets, StructuralParams, generate
+
 from nl_wrapper import pf_core
-from probability_flow.aspic import (generate, StructuralParams,
-                                    DifficultyTargets)
 
 
 def main():

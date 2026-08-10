@@ -219,7 +219,7 @@
       "source": "node-15",
       "target": "node-14",
       "etype": "strict",
-      "lr": 9999,
+      "lr": null,
       "label": ""
     },
     {
@@ -244,7 +244,7 @@
       "source": "node-10",
       "target": "node-9",
       "etype": "strict",
-      "lr": 9999,
+      "lr": null,
       "label": ""
     },
     {
@@ -260,7 +260,7 @@
       "source": "node-12",
       "target": "node-10",
       "etype": "strict",
-      "lr": 9999,
+      "lr": null,
       "label": ""
     },
     {

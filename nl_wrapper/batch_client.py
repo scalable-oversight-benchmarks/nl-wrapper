@@ -114,7 +114,7 @@ class AnthropicBatchTransport:
     """Anthropic Message Batches via the `anthropic` SDK."""
 
     def __init__(self, model, effort="medium", max_tokens=16000, log=None):
-        import anthropic                     # lazy: not needed offline
+        import anthropic  # lazy: not needed offline
         if not os.environ.get("ANTHROPIC_API_KEY"):
             raise RuntimeError("ANTHROPIC_API_KEY is not set")
         self.client = anthropic.Anthropic()
@@ -187,7 +187,7 @@ class GroqBatchTransport:
 
     def __init__(self, model, effort="medium", max_tokens=16000,
                  completion_window="24h", log=None):
-        import requests                      # lazy
+        import requests  # lazy
         self._requests = requests
         self.api_key = os.environ.get("GROQ_API_KEY")
         if not self.api_key:

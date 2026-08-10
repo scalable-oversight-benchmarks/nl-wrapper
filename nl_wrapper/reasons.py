@@ -1,7 +1,8 @@
 """Decoration stage — LLM-written edge-reason pairs and prior blurbs.
 
 Runs AFTER annotation (the glossary exists), on the decoration path only
-(see REVISION_PLAN.md). Two per-chunk generators:
+(the --no-story pipeline; see README "Decoration modes"). Two per-chunk
+generators:
 
   * `edge_reasons_chunk` — for every defeasible edge whose SOURCE the chunk
     owns, a two-clause reason pair (`reason_if_true` / `reason_if_false`,
@@ -25,8 +26,7 @@ blurbs that still fail fall back to the rung's deterministic template.
 import re
 
 from . import calibration as C
-from .schemas import ChunkEdgeReasons, ChunkBlurbs
-
+from .schemas import ChunkBlurbs, ChunkEdgeReasons
 
 # ── assembly helpers (deterministic) ───────────────────────────────────────
 
@@ -79,8 +79,7 @@ def frame_ok(filled, proposition):
     return filled.startswith(f"“{p}”: ") and filled.endswith(FRAME_SUFFIX)
 
 
-def _is_strict(e):
-    return e.get("etype") == "strict" or e.get("lr") == C.STRICT_LR
+_is_strict = C.is_strict
 
 
 def internal_ids(graph):

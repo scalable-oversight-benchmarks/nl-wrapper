@@ -24,10 +24,11 @@ from pathlib import Path
 
 os.environ.setdefault("MPLBACKEND", "Agg")   # headless
 
-from . import pf_core
-from probability_flow.core import LoopySolver
 from probability_flow.aspic.argument import _Claim
 from probability_flow.aspic.compile import _reachable
+from probability_flow.core import LoopySolver
+
+from . import pf_core
 
 
 def _brief(label, max_words=6, max_chars=44):

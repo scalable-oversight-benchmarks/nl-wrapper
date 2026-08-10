@@ -9,7 +9,7 @@ Two steps:
     branch's depth — the model handles this (no hardcoded domain pools).
 """
 from . import chunking
-from .schemas import Topic, TopicCore, BranchPlan
+from .schemas import BranchPlan, Topic, TopicCore
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
 # Two framing variants of the same prompt (a judge-bias control, chosen by

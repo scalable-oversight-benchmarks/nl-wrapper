@@ -13,8 +13,8 @@ calibration (number -> phrase).
 """
 import re
 
-from . import pf_core
 from . import calibration as C
+from . import pf_core
 
 _ROLE = {"root": "root", "axiomatic": "axiom", "ordinary": "premise",
          "conclusion": "conclusion"}
@@ -26,7 +26,7 @@ def _nat(nid):
 
 
 def _edge_phrase(e):
-    if e.get("etype") == "strict" or e.get("lr") == C.STRICT_LR:
+    if C.is_strict(e):
         return "strict", None
     direction, word = C.lr_to_phrase(e["lr"])
     return direction, word
@@ -218,8 +218,6 @@ def top_level_branches(graph):
 #               `target`
 #   undercut_of (source, target) edge this chunk's head undercuts, or None
 #   undercuts   [(source, target, undercutter_id)] undercuts narrated here
-#   oversized   True iff a shared-parent (loop) group exceeded max_size and
-#               could not be split at a d-separation boundary
 #
 # The relations/undercuts a chunk narrates are derived (by `skeleton`/the
 # stages) as the edges whose TARGET is in `own`, with sources drawn from
@@ -257,8 +255,8 @@ def _dsep_partition(heads, edges, allowed, stop=None):
 def annotate_dsep_branches(graph):
     """Attach to each node the number and sizes of the d-separated branches
     feeding it: node['dsep_in'] (count) and node['dsep_in_sizes'] (sorted
-    branch cone sizes). This is the signal the chunk chunker uses to decide
-    where to split a branch that exceeds the size cap."""
+    branch cone sizes). A diagnostic/analysis helper (used by external
+    scripts and tests); `chunk_graph` computes its splits independently."""
     edges = _traversal_edges(graph)     # conjunction links count as feeds
     all_ids = {n["id"] for n in graph["nodes"]}
     for n in graph["nodes"]:
@@ -565,5 +563,5 @@ def _finalize_chunks(chunks, edges, root_id, main_cone, conjunctions=None):
                     "target": targets[0] if targets else None,
                     "undercut_of": undercut_of[0] if undercut_of else None,
                     "undercuts": undercuts,
-                    "conjunctions": conj_here, "oversized": False})
+                    "conjunctions": conj_here})
     return out

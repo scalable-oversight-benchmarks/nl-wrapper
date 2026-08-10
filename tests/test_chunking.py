@@ -1,6 +1,7 @@
 """Offline checks for chunking.chunk_graph (no API)."""
 import json
 from pathlib import Path
+
 from nl_wrapper import chunking as B
 
 
@@ -105,7 +106,8 @@ def test_split():
 
 # 2. canonical example graph
 def test_example():
-    graph = json.loads((Path(__file__).resolve().parent.parent / "examples" / "example-graph.json").read_text())
+    graph = json.loads((Path(__file__).resolve().parent.parent
+                        / "examples" / "example-graph.json").read_text())
     B.annotate_dsep_branches(graph)
     root, chunks = B.chunk_graph(graph, max_size=5)
     print("\n[example]")

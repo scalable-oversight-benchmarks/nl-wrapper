@@ -11,7 +11,7 @@ The assembly itself is DETERMINISTIC, so one function serves the GOLD graph
 (propositions from the glossary, gold priors/LRs) and the RECOVERED graph
 (the reader's own propositions and recovered priors/LRs). On the decoration
 path the pipeline may additionally supply LLM-written components (see
-reasons.py and REVISION_PLAN.md): `prior_reasons` (node source-credibility
+reasons.py): `prior_reasons` (node source-credibility
 blurbs) and `lr_reasons` (edge reason pairs). The composition flags
 (`prior_template` / `lr_template` / `prior_reason` / `lr_reason`) pick what
 `fuzzy` is assembled from; INDEPENDENTLY of them, every composed variant is
@@ -57,8 +57,7 @@ def _q(s):
     return f"“{_trim(s)}”"
 
 
-def _is_strict(e):
-    return e.get("etype") == "strict" or e.get("lr") == C.STRICT_LR
+_is_strict = C.is_strict
 
 
 def node_fuzzy(node, prop, blurb=None, template=True):

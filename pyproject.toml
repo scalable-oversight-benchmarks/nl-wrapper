@@ -22,3 +22,20 @@ nl-wrapper = "nl_wrapper.pipeline:main"
 
 [tool.setuptools]
 packages = ["nl_wrapper"]
+
+# same lint contract as probability-flow
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# tools/ holds dev-only scripts (not shipped in the wheel); wide data/config
+# tables, title strings and printed rows read better unwrapped.
+"tools/**" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["nl_wrapper"]

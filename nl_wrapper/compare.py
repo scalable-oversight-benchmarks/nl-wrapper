@@ -17,12 +17,10 @@ Checks, in order:
 """
 import copy
 
-from . import pf_core
 from . import calibration as C
+from . import pf_core
 
-
-def _is_strict(e):
-    return e.get("etype") == "strict" or e.get("lr") == C.STRICT_LR
+_is_strict = C.is_strict
 
 
 def compare(original, recovered, *, tol=0.2):

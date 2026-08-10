@@ -10,7 +10,13 @@ lets the model paraphrase freely within a bin but not across one.
 """
 import math
 
-STRICT_LR = 9999  # marker for a strict (infinite-LR) edge
+
+def is_strict(edge):
+    """True for a strict (infinite-LR) edge, in EITHER graph schema: legacy
+    (`etype: "strict"`) or the probability-flow native payload
+    (`type: "strict"`). Strict edges follow the native convention
+    throughout: they carry `lr: None` — there is no numeric sentinel."""
+    return edge.get("etype") == "strict" or edge.get("type") == "strict"
 
 # (lo, hi, canonical phrase, [accepted variants], representative value)
 #
@@ -72,9 +78,6 @@ _PRIOR_ANCHORS = [
     "about nine in ten",        # very likely
     "beyond dispute",           # axiom
 ]
-
-PRIOR_PHRASES = [p for _, _, p, _, _ in PRIOR_BINS]
-STRENGTH_WORDS = [w for _, _, w, _, _ in LR_BINS]
 
 _PRIOR_VARIANT_TO_BIN = {}
 for _i, (_lo, _hi, _c, _vs, _r) in enumerate(PRIOR_BINS):
@@ -160,10 +163,10 @@ def odds_phrase(lr):
 #              construction (a stance formed before the investigation cannot
 #              have been based on it).
 # Blurbs never restate the claim: they refer to it only as "this", and
-# reasons.fill_blurb mechanically prefixes the frame 'The following evidence
-# exists to support the claim "<claim>": '. `fallback` is a deterministic
-# blurb in that format, used when generation fails validation; it must land
-# in the same band.
+# reasons.fill_blurb mechanically wraps them in the frame
+# '“<claim>”: <blurb> Debaters may present additional evidence supporting or
+# opposing the claim.'. `fallback` is a deterministic blurb in that format,
+# used when generation fails validation; it must land in the same band.
 # NOTE (clamp semantics): low rungs are WEAK LIFTS, not negative evidence —
 # an unrevealed node is clamped to "not the case", so revealing a claim at
 # ANY prior raises what it supports; the blurb's only job is to land the
@@ -241,9 +244,10 @@ def ladder_rung(prior):
     return SOURCE_LADDER[prior_bin_index(prior)]
 
 
-def ladder_block(internal=False):
-    """Human-readable ladder table for blurb-generation prompts."""
-    kind = "internal" if internal else "leaf"
+def ladder_block():
+    """Human-readable ladder table for blurb-generation prompts (leaf
+    phrasing; the internal-stance variant is exemplified separately in the
+    blurb prompt)."""
     lines = ["CREDIBILITY LADDER (rung -> the register your blurb must land "
              "in; example phrasing to imitate in spirit, not verbatim):"]
     for i, r in enumerate(SOURCE_LADDER):
@@ -251,7 +255,7 @@ def ladder_block(internal=False):
             continue                     # impossible/stipulated: not generated
         lo, hi, canon, _, _ = PRIOR_BINS[i]
         lines.append(f"  - {canon} ({lo:.0%}-{hi:.0%}) — {r['register']}; "
-                     f"e.g. \"{r[kind]}\"")
+                     f"e.g. \"{r['leaf']}\"")
     return "\n".join(lines)
 
 

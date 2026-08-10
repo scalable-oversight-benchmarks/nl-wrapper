@@ -9,7 +9,7 @@ is what makes the round trip a real faithfulness test: structure must come
 from the text, not from a handed-over claim list.
 """
 from . import calibration as C
-from .schemas import DiscoveredGraph, Alignment
+from .schemas import Alignment, DiscoveredGraph
 
 READER_SYSTEM = """\
 You are reconstructing an argument from one passage of a debate. Using ONLY
@@ -248,8 +248,9 @@ def recovered_from(extracts, alignment, glossary, root_id, owner=None):
             seen.add((s, t))
             n += 1
             if r.kind == "strict":
-                lr = C.STRICT_LR
+                et, lr = "strict", None      # native convention: no sentinel
             else:
+                et = "defeas"
                 direction = "support" if r.kind == "support" else "attack"
                 try:
                     lr = round(C.phrase_to_lr(r.strength or "moderate",
@@ -257,7 +258,7 @@ def recovered_from(extracts, alignment, glossary, root_id, owner=None):
                 except KeyError:
                     lr = 3.0 if direction == "support" else 0.33
             e = {"id": f"e{n}", "source": s, "target": t,
-                 "etype": "defeas", "lr": lr, "label": ""}
+                 "etype": et, "lr": lr, "label": ""}
             uc = keynode.get(f"{cid}::{r.undercutter_id}") \
                 if r.undercutter_id else None
             if uc and uc != s and uc != t:

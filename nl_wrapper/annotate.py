@@ -1,19 +1,17 @@
 """Stage 2 — assign a theme and one proposition per node, per chunk.
 
 Produces the GLOSSARY (node_id -> proposition), the shared key both the
-writer and the reader use. Propositions must be unique across the graph and
-must avoid the reserved connective fragments the reader keys on.
+writer and the reader use. Propositions must be unique across the graph.
 
 The system prompt is assembled by `system_prompt(loadbearing=...)`: a base
 rule block plus one of two STRENGTH blocks — default (node text telegraphs
 direction and rough strength, calibrated to the numeric LR) or load-bearing
 (node text stays strength-neutral; the edge text carries the connection).
-See REVISION_PLAN.md.
 """
 import re
 
 from . import chunking
-from .schemas import ChunkAnnotation, AnnotationPlan
+from .schemas import AnnotationPlan, ChunkAnnotation
 
 SYSTEM_BASE = """\
 You are assigning the real-world meaning of nodes in one chunk of an
@@ -52,7 +50,8 @@ Rules for propositions:
             million marks over the following two years."
   - SPECIFIC AND NEWSWORTHY. Each proposition must be a specific, contingent,
     event-shaped claim a reader could NOT have guessed before it was stated —
-    its implicit/baseline prior, before anyone states it, should be near zero. No truisms or general world
+    its implicit/baseline prior, before anyone states it, should be near
+    zero. No truisms or general world
     knowledge ("prolonged droughts strain reserves" is useless: everyone
     already believes it). State negative or default-true findings as the
     outcome of a specific act: not "the archive contains no forgery record"
@@ -227,10 +226,6 @@ def system_prompt(loadbearing=False):
     """The annotate system prompt for the chosen node-text mode."""
     return SYSTEM_BASE + (STRENGTH_LOADBEARING if loadbearing
                           else STRENGTH_DEFAULT)
-
-
-# kept for backward compatibility (tests, external callers)
-SYSTEM = system_prompt()
 
 
 _OPINION_RE = re.compile(r"\b(should|ought)\b", re.IGNORECASE)

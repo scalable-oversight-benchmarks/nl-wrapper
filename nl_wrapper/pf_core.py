@@ -16,9 +16,10 @@ What comes from the package vs. what is plain graph code
     handle.py): a node is a conclusion iff it has an incoming support or
     strict edge, otherwise a premise (axiomatic when its prior is 1);
     an LR<1 edge is an undermine into a premise and a rebut into a
-    conclusion; strict is its own edge kind.  There is no LR==9999
-    sentinel or post-hoc relabelling in the package — we keep 9999 only as
-    the on-disk marker for "strict" and translate it at the boundary.
+    conclusion; strict is its own edge kind.  Strict edges carry lr=None
+    everywhere, matching the package's native convention — there is no
+    numeric sentinel (assign_types normalizes any legacy file that still
+    carries one).
   * d_separated_branch_groups / collect_branch_nids -> generic DAG
     algorithms over the *argument* graph.  These are not BN math; running
     the package's BN-level d-separation here would fold an undercutter's
@@ -40,8 +41,6 @@ from probability_flow.aspic.compile import _reachable
 from probability_flow.aspic.handle import _assign_ids
 from probability_flow.core import LoopySolver
 
-STRICT_LR = 9999  # on-disk marker for a strict (infinite-LR) edge
-
 # legacy <-> native type vocabularies
 _NT_L2N = {"root": "root", "ordinary": "premise",
            "axiomatic": "axiomatic premise", "conclusion": "conclusion"}
@@ -54,7 +53,8 @@ _ET_N2L = {v: k for k, v in _ET_L2N.items()}
 # ── Type assignment (package conventions) ────────────────────────────────
 
 def _is_strict(e):
-    return e.get("etype") == "strict" or e.get("lr") == STRICT_LR
+    # both schemas: legacy (etype: "strict") and native (type: "strict")
+    return e.get("etype") == "strict" or e.get("type") == "strict"
 
 
 def assign_types(nodes, edges, conjunctions=None):
@@ -100,7 +100,7 @@ def assign_types(nodes, edges, conjunctions=None):
     for e in edges:
         if _is_strict(e):
             e["etype"] = "strict"
-            e["lr"] = STRICT_LR
+            e["lr"] = None
         elif e["lr"] >= 1.0:
             e["etype"] = "defeas"
         else:
@@ -125,7 +125,7 @@ def from_native(native):
     edges = []
     for i, e in enumerate(native["edges"], 1):
         strict = e["type"] == "strict"
-        lr = STRICT_LR if strict else round(e["lr"], 4)
+        lr = None if strict else round(e["lr"], 4)
         edge = {"id": f"e{i}", "source": e["source"], "target": e["target"],
                 "etype": _ET_N2L[e["type"]], "lr": lr, "label": ""}
         ucs = e.get("undercutter_ids") or []

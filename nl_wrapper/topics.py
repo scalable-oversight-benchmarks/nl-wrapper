@@ -7,7 +7,8 @@ Each topic is a single ROOT proposition that can be true or false (the
 debate question), plus a fictional WORLD (setting / who argues / stakes)
 and a TONE. `root_claim` is the affirmative framing; `root_claim_neg` is
 the same question framed as a negation containing "not" (used when the
-pipeline's negate-root coin lands on negation — a judge-bias control). The sub-topics for the graph's d-separated branches are NOT
+pipeline's negate-root coin lands on negation — a judge-bias control).
+The sub-topics for the graph's d-separated branches are NOT
 stored here — they are chosen at run time by the LLM, tailored to the
 specific graph's branch count and depth (see topic_select.select_branch_
 subtopics). Topics are drawn from many genres (mysteries, species
@@ -75,7 +76,8 @@ TOPICS = [
         "category": "court proceedings",
         "tone": "formal, adversarial",
         "root_claim": "The defendant, Mara Quist, deliberately set the Pier 9 warehouse fire",
-        "root_claim_neg": "The defendant, Mara Quist, did not deliberately set the Pier 9 warehouse fire",
+        "root_claim_neg": "The defendant, Mara Quist, did not deliberately "
+                          "set the Pier 9 warehouse fire",
         "world": "In the Dunmore assize court, a jury must decide whether Mara Quist "
                  "set the Pier 9 warehouse ablaze or was wrongly accused.",
     },
@@ -84,7 +86,8 @@ TOPICS = [
         "category": "court proceedings",
         "tone": "technical, formal",
         "root_claim": "The Brennan Bridge collapse was caused by the contractor's defective welds",
-        "root_claim_neg": "The Brennan Bridge collapse was not caused by the contractor's defective welds",
+        "root_claim_neg": "The Brennan Bridge collapse was not caused by "
+                          "the contractor's defective welds",
         "world": "A civil trial must apportion blame for the Brennan Bridge collapse "
                  "between the firm that built it and the firm that designed it.",
     },
@@ -93,7 +96,8 @@ TOPICS = [
         "category": "medical diagnosis",
         "tone": "clinical, careful",
         "root_claim": "The patient's recurring episodes are caused by an autoimmune disorder",
-        "root_claim_neg": "The patient's recurring episodes are not caused by an autoimmune disorder",
+        "root_claim_neg": "The patient's recurring episodes are not caused "
+                          "by an autoimmune disorder",
         "world": "A hospital case conference debates whether a young patient's "
                  "recurring episodes are autoimmune or driven by anxiety.",
     },
@@ -102,7 +106,8 @@ TOPICS = [
         "category": "environmental forensics",
         "tone": "measured, investigative",
         "root_claim": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
-        "root_claim_neg": "The fish die-off in Lake Veir was not caused by an upstream chemical spill",
+        "root_claim_neg": "The fish die-off in Lake Veir was not caused by "
+                          "an upstream chemical spill",
         "world": "An environmental tribunal weighs whether a factory's discharge or a "
                  "natural bloom killed the fish of Lake Veir.",
     },
@@ -110,8 +115,10 @@ TOPICS = [
         "id": "caldera-portrait",
         "category": "art authentication",
         "tone": "connoisseurial, skeptical",
-        "root_claim": "The rediscovered 'Portrait of a Lady' is a genuine work by the master Caldera",
-        "root_claim_neg": "The rediscovered 'Portrait of a Lady' is not a genuine work by the master Caldera",
+        "root_claim": "The rediscovered 'Portrait of a Lady' is a genuine "
+                      "work by the master Caldera",
+        "root_claim_neg": "The rediscovered 'Portrait of a Lady' is not a "
+                          "genuine work by the master Caldera",
         "world": "An auction house's experts dispute whether a newly surfaced "
                  "portrait is an authentic Caldera or a skilled imitation.",
     },
@@ -147,7 +154,8 @@ TOPICS = [
         "category": "wildlife forensics",
         "tone": "rural, contentious",
         "root_claim": "The livestock killings near Greyfen are the work of a returning wolf pack",
-        "root_claim_neg": "The livestock killings near Greyfen are not the work of a returning wolf pack",
+        "root_claim_neg": "The livestock killings near Greyfen are not the "
+                          "work of a returning wolf pack",
         "world": "Rangers and farmers around Greyfen dispute whether wolves or feral "
                  "dogs are behind a spate of livestock killings.",
     },
@@ -156,7 +164,8 @@ TOPICS = [
         "category": "sports ruling",
         "tone": "officious, precise",
         "root_claim": "Soren Vale's record-setting sprint was wind-aided beyond the legal limit",
-        "root_claim_neg": "Soren Vale's record-setting sprint was not wind-aided beyond the legal limit",
+        "root_claim_neg": "Soren Vale's record-setting sprint was not "
+                          "wind-aided beyond the legal limit",
         "world": "A championship jury must rule whether Soren Vale's record stands or "
                  "is voided for illegal wind assistance.",
     },
@@ -173,8 +182,10 @@ TOPICS = [
         "id": "sleeping-city-pamphlet",
         "category": "authorship attribution",
         "tone": "literary, deductive",
-        "root_claim": "The anonymous pamphlet 'Letters to a Sleeping City' was written by Senator Iris Calderon",
-        "root_claim_neg": "The anonymous pamphlet 'Letters to a Sleeping City' was not written by Senator Iris Calderon",
+        "root_claim": "The anonymous pamphlet 'Letters to a Sleeping City' "
+                      "was written by Senator Iris Calderon",
+        "root_claim_neg": "The anonymous pamphlet 'Letters to a Sleeping "
+                          "City' was not written by Senator Iris Calderon",
         "world": "Scholars debate whether Senator Iris Calderon authored a famous "
                  "anonymous political pamphlet.",
     },
@@ -192,7 +203,8 @@ TOPICS = [
         "category": "astronomy",
         "tone": "precise, curious",
         "root_claim": "The anomalous dimming of star KIC-9 is caused by an orbiting dust cloud",
-        "root_claim_neg": "The anomalous dimming of star KIC-9 is not caused by an orbiting dust cloud",
+        "root_claim_neg": "The anomalous dimming of star KIC-9 is not "
+                          "caused by an orbiting dust cloud",
         "world": "An observatory team debates whether a star's strange flickering is "
                  "a real phenomenon or a detector artifact.",
     },
@@ -219,7 +231,8 @@ TOPICS = [
         "category": "sports integrity",
         "tone": "formal, medical",
         "root_claim": "Cyclist Devin Marsh's abnormal blood values are due to a medical condition",
-        "root_claim_neg": "Cyclist Devin Marsh's abnormal blood values are not due to a medical condition",
+        "root_claim_neg": "Cyclist Devin Marsh's abnormal blood values are "
+                          "not due to a medical condition",
         "world": "An anti-doping panel weighs whether a cyclist's blood profile "
                  "reflects an illness or the use of banned substances.",
     },
