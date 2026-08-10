@@ -9,8 +9,8 @@ observable in smoketest-6-aug/v0 and benchmarks/benchmark-1/v0/rebuild.py:
      pin the ROOT PRIOR (default 0.5) and re-tune the LRs with the package's
      exact value optimizer to hit the target posterior — the evidence comes
      from the graph, not the prior.
-  2. DECORATE via the nl-wrapper pipeline (--no-story path): propositions,
-     blurbs, reason pairs, blind QC gates; root framing alternates
+  2. DECORATE via the nl-wrapper main pipeline: propositions, blurbs,
+     reason pairs, blind QC gates; root framing alternates
      affirmative/negation per graph (a judge-bias control) unless overridden.
   3. PACKAGE the "superset" gold graph per graph — the raw native generator
      JSON with every decoration field grafted onto its nodes and edges — plus
@@ -335,8 +335,9 @@ def build_graph(idx, seed, target, negate_root, root, args, log):
         client = LLMClient(provider=args.provider, model=args.model,
                            log_path=str(outdir / "llm_log.csv"))
     res = pipeline.run(
-        client, legacy, no_story=True, negate_root=negate_root,
-        concurrency=args.concurrency, lr_template=args.lr_template,
+        client, legacy, negate_root=negate_root,
+        concurrency=args.concurrency, fuzzy=(args.mode == "fuzzy"),
+        lr_template=args.lr_template,
         lr_reason=args.lr_reason, prior_template=args.prior_template,
         prior_reason=args.prior_reason, loadbearing_lrs=args.loadbearing_lrs,
         min_node_words=args.min_node_text_length,
@@ -426,6 +427,11 @@ def main():
     ap.add_argument("--loadbearing-lrs", action="store_true")
     ap.add_argument("--min-node-text-length", type=int, default=None)
     ap.add_argument("--max-node-text-length", type=int, default=None)
+    ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"],
+                    default="fuzzy",
+                    help="'fuzzy' (default) = full decoration; 'nonfuzzy' "
+                         "= proposition core only (no blurbs/reasons or "
+                         "their gates; template-only fuzzy)")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True)
     ap.add_argument("--qc-rounds", type=int, default=2)
@@ -480,7 +486,8 @@ def main():
             "loadbearing_lrs": args.loadbearing_lrs,
             "min_node_words": args.min_node_text_length,
             "max_node_words": args.max_node_text_length,
-            "qc": args.qc, "qc_rounds": args.qc_rounds},
+            "qc": args.qc, "qc_rounds": args.qc_rounds,
+            "mode": args.mode},
         "decoration_batch": args.batch,
         "lr_tuner": _TUNER["used"],
         "targets": targets, "negate_root_override": negs,

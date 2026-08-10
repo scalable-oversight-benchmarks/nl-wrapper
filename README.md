@@ -1,40 +1,49 @@
 # nl-wrapper
 
-Turn a **Bayesian-network argument graph** into a **natural-language debate
-story**, then reconstruct the graph *blind* from that story — a built-in
-faithfulness check on the translation.
+Dress a **Bayesian-network argument graph** in **natural language**: a
+one-line proposition for every claim, plus worded, blind-QC-gated
+descriptions of every prior (source-credibility blurbs) and every
+evidential link (two-clause reason pairs) — the decorated **gold graph**
+that debate benchmarks consume.
 
 ```
-   graph.json ──▶  story.md  ──▶  recovered-graph.json
-   (gold BN)       (prose)        (BN read back from prose alone)
+   graph.json ──▶  gold-graph.json  (+ glossary.json, qc_report.json)
+   (gold BN)       (every node/edge: proposition + worded `fuzzy`)
 ```
 
-The pipeline reads a formatted graph JSON in and writes out the story, a
-glossary, enriched **gold** and **recovered** graphs, two PNG visualizations,
-and a full API call log.
+The pipeline reads a formatted graph JSON in and writes out the glossary,
+the enriched gold graph, a per-gate QC report, PNG visualizations, and a
+full API call log.
 
 ---
 
-## Why the round-trip
+## The legacy round trip (`--story`)
 
-A debate story is faithful only if the argument structure survives the prose.
-To test that honestly, the reader never sees the graph. It rebuilds the Bayesian network from the *text alone*, and then its claims are matched to the original nodes in the graph, with spurious nodes and edges tracked; a separate scoring step aligns what it found against the gold graph and gates on whether the structure and quantities came back. 
+The repo's original mode — turn the graph into a **debate story**, then
+reconstruct the graph *blind* from that story as a faithfulness check — is
+kept as an aside behind `--story` (`nl_wrapper/story.py`). There, a reader
+that never sees the graph rebuilds the Bayesian network from the *text
+alone*; its claims are aligned to the gold nodes scoring-side, and the
+comparison gates on whether structure and quantities came back.
 
 ---
 
 ## Pipeline
 
-`run()` walks these six stages in order, turning the graph into a story and back:
+The MAIN pipeline (`run()`, the CLI default) is DECORATION: stages 0-2.5 below,
+ending at the enriched gold graph. Stages 3-5 are the LEGACY story round trip
+(`story.run_story`, CLI `--story`) — kept as an aside; new features land on
+the decoration path.
 
 | # | Stage | Module | What it does |
 |---|-------|--------|--------------|
 | 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, root always alone in a chunk, undercutter heads co-located with the edge they attack). |
 | 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's root claim, world, tone, and per-branch sub-topics. |
 | 2 | Annotate | `annotate` | Per chunk, write a one-line **proposition** for every node → the glossary. |
-| 2.5 | Decorate (`--no-story` only) | `reasons`, `qc` | LLM-written edge reason pairs + prior blurbs, deterministic validators, and blind QC gates with single-retry repair (see [Decoration modes](#decoration-modes)). |
-| 3 | Write | `writer` | Per chunk, write faithful prose encoding every prior, edge, undercut and strict rule using a shared calibration vocabulary, then assemble the sections into the story. |
-| 4 | Read (blind) | `reader` | From the prose **only**, discover claims + relations, then align them to gold nodes (scoring-side). |
-| 5 | Compare | `compare` | Gate the round-trip on the gold subgraph: structure (nodes/edges/types/direction/undercuts), prior bins, acyclicity, and the root posterior (\|Δ\| ≤ `--tol`); flag spurious / dangling / disconnected artifacts (informational). |
+| 2.5 | Decorate (main pipeline) | `reasons`, `qc` | LLM-written edge reason pairs + prior blurbs, deterministic validators, and blind QC gates with single-retry repair (see [Decoration modes](#decoration-modes)). |
+| 3 | Write (`--story`) | `writer` | Per chunk, write faithful prose encoding every prior, edge, undercut and strict rule using a shared calibration vocabulary, then assemble the sections into the story. |
+| 4 | Read (blind, `--story`) | `reader` | From the prose **only**, discover claims + relations, then align them to gold nodes (scoring-side). |
+| 5 | Compare (`--story`) | `compare` | Gate the round-trip on the gold subgraph: structure (nodes/edges/types/direction/undercuts), prior bins, acyclicity, and the root posterior (\|Δ\| ≤ `--tol`); flag spurious / dangling / disconnected artifacts (informational). |
 
 Everything else is a supporting module the stages call — not a step in the sequence:
 
@@ -91,7 +100,7 @@ comes from orchestral's per-Agent accounting (no hard-coded rate table).
 
 **Why Groq.** The open models come back schema-valid by construction on the
 structured stages and are far cheaper/faster. Measured on argument-graph
-decoration (`--no-story`):
+decoration (the default pipeline):
 
 - single 43-node graph: **~$0.008 / ~6 s** (gpt-oss-120b) vs ~$0.20 / ~106 s (Sonnet 4.6)
 - full 16-graph batch: **~$0.11 / ~29 s** (graphs run in parallel) vs ~$3.0 / ~30 min (Anthropic, sequential)
@@ -143,8 +152,8 @@ python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ..
 |------|----------|
 | `story.md` | The assembled debate narrative. |
 | `glossary.json` | `node_id → one-line proposition`. |
-| `gold-graph.json` | Input graph + this run's propositions + gold priors/LRs, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus, on `--no-story` runs, every composed fuzzy variant whatever the flags: `prior_template` / `lr_template`, raw `prior_reason` / `lr_reason`, and `prior_reason_and_template` / `lr_reason_and_template`. |
-| `qc_report.json` | (`--no-story` runs) per-gate QC results: what was checked, flagged, repaired, and left unresolved. |
+| `gold-graph.json` | Input graph + this run's propositions + gold priors/LRs, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus, on decoration runs (the default), every composed fuzzy variant whatever the flags: `prior_template` / `lr_template`, raw `prior_reason` / `lr_reason`, and `prior_reason_and_template` / `lr_reason_and_template`. |
+| `qc_report.json` | (decoration runs, the default) per-gate QC results: what was checked, flagged, repaired, and left unresolved. |
 | `recovered-graph.json` | Same shape for the graph read back from the story, described using the claims the reader picked up from `story.md`, with the recovered priors/LRs; spurious nodes are marked `origin: "invented"` and disconnected nodes flagged. |
 | `input-graph.png` | The input graph (generic node labels). |
 | `gold-graph.png` | The input topology with the gold propositions as node labels. Always produced. |
@@ -152,13 +161,14 @@ python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ..
 | `api_log_<ts>.csv` | One row per model call: full inputs, outputs, thinking, tokens, cost, timing. |
 
 `glossary.json`, `gold-graph.json`, `input-graph.png`, and `gold-graph.png` are
-written at every depth. Beyond those, the amount written scales with how far
-the run goes:
+written at every depth. Beyond those, the amount written scales with the
+path:
 
-- **`--no-story`** — stops after annotation; nothing more.
-- **`--max-rounds 0`** — writes the story but runs no round trip: adds
-  `story.md`, but no `recovered-graph.json` / `recovered-graph.png` / verdict.
-- **default (`--max-rounds N>=1`)** — the full set, including the recovered graph.
+- **default (decoration)** — adds `qc_report.json`; no story artifacts.
+- **`--story --max-rounds 0`** — writes the story but runs no round trip:
+  adds `story.md`, but no `recovered-graph.json` / verdict.
+- **`--story` (`--max-rounds N>=1`)** — the full legacy set, including the
+  recovered graph.
 
 ### Recovered-graph annotations
 
@@ -210,7 +220,16 @@ graphs, see `tools/` (`make_example_graph.py`, `generate_graph.py`).
 
 ## Decoration modes
 
-On the `--no-story` path the gold graph's `fuzzy` text is composed per four
+**Two pipelines** (`--mode`): `fuzzy` (default) is the full pipeline —
+blurbs and reason pairs generated and blind-QC-gated on top of the
+propositions. `nonfuzzy` is the proposition core only: annotation plus the
+proposition-level QC (deterministic checks, sibling gate, restatement
+gate) with **no** prior/LR text generation and none of the QC related to
+those two; the gold graph then carries the deterministic template fuzzy
+only.
+
+On the fuzzy pipeline the gold graph's `fuzzy` text is
+composed per four
 flags (all **on** by default; at least one of each pair must stay on). The
 flags only choose what `fuzzy` is composed from: reasons and blurbs are
 **always generated and gated**, and every composed variant is stored
@@ -330,9 +349,10 @@ python -m nl_wrapper <graph.json> [options]
                         negation (contains "not") vs affirmative. Default: a
                         50/50 coin per run (deterministic under --seed); the
                         choice is reported as `root_negated` in the result
-  --no-story            stop after annotation + decoration: write glossary +
-                        gold graph + qc_report.json (+ labeled gold PNG); skip
-                        the story and round trip
+  --story               run the LEGACY story pipeline (prose + blind round
+                        trip) instead of the default decoration pipeline
+  --mode fuzzy|nonfuzzy full decoration (default) vs the proposition core
+                        only (no blurbs/reasons or their gates)
   --lr-template / --no-lr-template      edge template sentence (default on)
   --lr-reason / --no-lr-reason          edge reason pair (default on)
   --prior-template / --no-prior-template  prior template sentence (default on)

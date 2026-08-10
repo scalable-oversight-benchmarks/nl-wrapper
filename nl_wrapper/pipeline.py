@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """
-Orchestrator for the graph -> text -> graph round-trip pipeline (see README).
+Orchestrator for the MAIN decoration pipeline (see README).
 
-  graph -> topic -> per-chunk annotate (glossary) -> per-chunk story
-        -> assemble -> blind reader extracts BN -> compare
-        -> on failure, revise offending chunks and retry.
+  graph -> topic -> per-chunk annotate (glossary)
+        -> decorate: edge reason pairs + prior blurbs, deterministic
+           validators + blind QC gates + verify/heal rounds
+        -> enriched gold graph (proposition + fuzzy on every node/edge).
 
-Run against a real model (needs ANTHROPIC_API_KEY):
+The LEGACY story pipeline (write prose, blind reader round trip) lives in
+`story.run_story` and runs via `--story`.
+
+Run against a real model (needs the provider key, e.g. via --env-file):
     python -m nl_wrapper examples/example-graph.json -o out/ --world "a courtroom drama"
 
 Or fully offline, to exercise the plumbing (schemas, chunking, calibration,
-reconstruction, comparison) with a built-in oracle mock:
+gates, checkpointing) with a built-in oracle mock:
     python -m nl_wrapper examples/example-graph.json --mock -o out/
 """
 import argparse
@@ -22,7 +26,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from . import annotate, chunking, compare, describe, reader, reasons, topic_select, writer
+from . import annotate, chunking, describe, reasons, topic_select
 from . import calibration as C
 from . import qc as qc_checks
 from .client import LLMClient
@@ -342,7 +346,7 @@ def _build_glossary(chunks, annotations, topic, root_id):
 
 def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
               workers, *, loadbearing, gates, qc_rounds=1, judge_client=None,
-              preload=None, ckpt=None):
+              preload=None, ckpt=None, fuzzy=True):
     """Decoration extras on the no-story path (see README "Decoration
     modes"): the
     deterministic negation check, the blind QC gates, the LLM-written edge
@@ -359,13 +363,20 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     demonstrably cannot do (audit: 0/37 fired vs 5 real cases; rubric
     tightening recovered 1/5). Defaults to `client`.
 
+    TWO MODES (`fuzzy`): the full pipeline (default) generates and gates
+    reasons + blurbs on top of the proposition core; `fuzzy=False` runs the
+    NON-FUZZY pipeline — the proposition core only (deterministic checks,
+    sibling gate, restatement gate, their repairs and healing), with no
+    reason/blurb generation and none of their gates. The gold graph then
+    carries template-only fuzzy text.
+
     Mutates `annotations` in place when repairs re-annotate chunks. Returns
     (glossary, prior_reasons, lr_reasons, report, reporter_lines)."""
     jc = judge_client or client
     owner = {nid: c["id"] for c in chunks for nid in c["own"]}
     by_id = {c["id"]: c for c in chunks}
     emap = {(e["source"], e["target"]): e for e in graph["edges"]}
-    report, lines = {}, []
+    report, lines = {"mode": "fuzzy" if fuzzy else "nonfuzzy"}, []
     # stamp every logged LLM call with the stage/round it belongs to, so a
     # call log (client log_path) can be analyzed per stage and per QC round
     setctx = getattr(client, "set_context", lambda *_: None)
@@ -547,72 +558,80 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # verification sweep compares the final text against this
     g_after_sibling = dict(glossary)
 
-    # ── 3. generate reasons on the (now stable) glossary ──────────────────
-    # A resumed run preloads checkpointed reasons/blurbs and generates only
-    # what is missing (only= per chunk / fully-covered chunks skipped).
+    # ── 3. generate reasons + blurbs (FUZZY mode only) ────────────────────
     setctx("decorate:3-reasons")
-    lr_reasons = {k: v for k, v in ((preload or {}).get("lr_reasons")
-                                    or {}).items() if k in emap}
-    prior_reasons = dict((preload or {}).get("prior_reasons") or {})
-    todo = {}
-    for c in chunks:
-        cown = set(c["own"])
-        missing = {(e["source"], e["target"]) for e in graph["edges"]
-                   if e["source"] in cown
-                   and not qc_checks._is_strict(e)} - set(lr_reasons)
-        if missing:
-            todo[c["id"]] = missing
-    res = _parallel({cid: (lambda cid=cid, ks=ks: _try(
-        f"edge reasons for {cid}",
-        lambda: reasons.edge_reasons_chunk(
-            client, graph, by_id[cid], glossary, topic,
-            loadbearing=loadbearing, only=ks),
-        {})) for cid, ks in todo.items()}, workers)
-    for d in res.values():
-        lr_reasons.update(d)
+    lr_reasons, prior_reasons = {}, {}
     defeas_keys = [k for k, e in emap.items() if not qc_checks._is_strict(e)]
 
     def _unreasoned():
         """Defeasible edges with no reason text at all — generation failed
         per-edge (or a whole chunk's call errored). These skip the edge gate,
-        get template-only fuzzy, and are retried by healing rounds."""
+        get template-only fuzzy, and are retried by healing rounds. In the
+        NON-FUZZY mode nothing generates reasons, so nothing counts."""
+        if not fuzzy:
+            return []
         return sorted(k for k in defeas_keys if k not in lr_reasons)
 
-    unre = _unreasoned()
-    report["unreasoned_edges"] = [f"{s}->{t}" for s, t in unre]
-    lines.append(f"edge reasons: {len(lr_reasons)} defeasible edges"
-                 + (f" ({len(unre)} unreasoned after per-edge retry)"
-                    if unre else ""))
-    internal = reasons.internal_ids(graph)
-    ntype_of = {n["id"]: n.get("ntype") for n in graph["nodes"]}
-    # resume: chunks whose eligible nodes ALL have preloaded blurbs are done
-    bchunks = [c for c in chunks
-               if any(nid not in prior_reasons for nid in c["own"]
-                      if ntype_of.get(nid) not in ("root", "axiomatic"))]
-    if getattr(client, "batched", False):
-        # batch mode: one batch for all chunks. Forgoes the accumulated
-        # cross-chunk used-sources list (which forces serial generation
-        # and would cost one batch round trip PER CHUNK); within-chunk
-        # source variety and the blurb gates still apply.
-        res = _parallel({c["id"]: (lambda c=c: _try(
-            f"prior blurbs for {c['id']}",
-            lambda: reasons.prior_blurbs_chunk(
-                client, graph, c, glossary, topic, internal=internal),
-            {})) for c in bchunks}, workers)
+    if fuzzy:
+        # A resumed run preloads checkpointed reasons/blurbs and generates
+        # only what is missing (only= per chunk; covered chunks skipped).
+        lr_reasons.update({k: v for k, v in ((preload or {}).get("lr_reasons")
+                                             or {}).items() if k in emap})
+        prior_reasons.update((preload or {}).get("prior_reasons") or {})
+        todo = {}
+        for c in chunks:
+            cown = set(c["own"])
+            missing = {(e["source"], e["target"]) for e in graph["edges"]
+                       if e["source"] in cown
+                       and not qc_checks._is_strict(e)} - set(lr_reasons)
+            if missing:
+                todo[c["id"]] = missing
+        res = _parallel({cid: (lambda cid=cid, ks=ks: _try(
+            f"edge reasons for {cid}",
+            lambda: reasons.edge_reasons_chunk(
+                client, graph, by_id[cid], glossary, topic,
+                loadbearing=loadbearing, only=ks),
+            {})) for cid, ks in todo.items()}, workers)
         for d in res.values():
-            prior_reasons.update(d)
+            lr_reasons.update(d)
+        unre = _unreasoned()
+        report["unreasoned_edges"] = [f"{s}->{t}" for s, t in unre]
+        lines.append(f"edge reasons: {len(lr_reasons)} defeasible edges"
+                     + (f" ({len(unre)} unreasoned after per-edge retry)"
+                        if unre else ""))
+        internal = reasons.internal_ids(graph)
+        ntype_of = {n["id"]: n.get("ntype") for n in graph["nodes"]}
+        # resume: chunks whose eligible nodes ALL have blurbs are done
+        bchunks = [c for c in chunks
+                   if any(nid not in prior_reasons for nid in c["own"]
+                          if ntype_of.get(nid) not in ("root", "axiomatic"))]
+        if getattr(client, "batched", False):
+            # batch mode: one batch for all chunks. Forgoes the accumulated
+            # cross-chunk used-sources list (which forces serial generation
+            # and would cost one batch round trip PER CHUNK); within-chunk
+            # source variety and the blurb gates still apply.
+            res = _parallel({c["id"]: (lambda c=c: _try(
+                f"prior blurbs for {c['id']}",
+                lambda: reasons.prior_blurbs_chunk(
+                    client, graph, c, glossary, topic, internal=internal),
+                {})) for c in bchunks}, workers)
+            for d in res.values():
+                prior_reasons.update(d)
+        else:
+            used = list(prior_reasons.values())  # preloaded blurbs count too
+            for c in bchunks:            # serial: accumulate used sources
+                d = _try(f"prior blurbs for {c['id']}",
+                         lambda c=c: reasons.prior_blurbs_chunk(
+                             client, graph, c, glossary, topic,
+                             internal=internal, used=used), {})
+                prior_reasons.update(d)
+                used.extend(d.values())
+        lines.append(f"prior blurbs: {len(prior_reasons)} nodes"
+                     + (f" ({len(chunks) - len(bchunks)} chunk(s) preloaded)"
+                        if len(bchunks) < len(chunks) else ""))
     else:
-        used = list(prior_reasons.values())   # preloaded blurbs count too
-        for c in bchunks:              # serial: accumulate used sources
-            d = _try(f"prior blurbs for {c['id']}",
-                     lambda c=c: reasons.prior_blurbs_chunk(
-                         client, graph, c, glossary, topic,
-                         internal=internal, used=used), {})
-            prior_reasons.update(d)
-            used.extend(d.values())
-    lines.append(f"prior blurbs: {len(prior_reasons)} nodes"
-                 + (f" ({len(chunks) - len(bchunks)} chunk(s) preloaded)"
-                    if len(bchunks) < len(chunks) else ""))
+        lines.append("mode: NON-FUZZY — reasons/blurbs and their gates "
+                     "skipped (gold ships template-only fuzzy)")
     if ckpt:
         ckpt("post-generation", lr_reasons, prior_reasons)
 
@@ -1099,7 +1118,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                      f"(${d_round['cost']:.4f}, {d_round['calls']} calls)")
 
     # final unreasoned state (healing rounds may have filled some in)
-    report["unreasoned_edges"] = [f"{s}->{t}" for s, t in _unreasoned()]
+    if fuzzy:
+        report["unreasoned_edges"] = [f"{s}->{t}" for s, t in _unreasoned()]
     report["verification"] = ver
     if len(ver_history) > 1:
         # per-round history: ver_history[0] is exactly what a --qc-rounds 1
@@ -1137,19 +1157,16 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     return glossary, prior_reasons, lr_reasons, report, lines
 
 
-def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
-        tol=0.2, max_rounds=1, concurrency=8, no_story=False,
-        annotate_mode="waves", cot=False,
-        lr_template=True, lr_reason=True,
-        prior_template=True, prior_reason=True,
-        loadbearing_lrs=False, min_node_words=None, max_node_words=None,
-        negate_root=None, qc=True, qc_rounds=1, judge_client=None,
-        checkpoint_path=None, resume=False, log=print):
-    if not (lr_template or lr_reason):
-        raise ValueError("at least one of lr_template / lr_reason must be on")
-    if not (prior_template or prior_reason):
-        raise ValueError(
-            "at least one of prior_template / prior_reason must be on")
+def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
+             tone_hint=None, concurrency=8, annotate_mode="waves",
+             loadbearing_lrs=False, min_node_words=None, max_node_words=None,
+             negate_root=None, checkpoint_path=None, resume=False,
+             log=print):
+    """Shared front half of both pipelines: chunk the graph, pick (or
+    resume) the topic and root framing (stage 1), annotate + dedup
+    (stage 2), and wire checkpointing. Returns the working set the MAIN
+    decoration pipeline (`run`) and the legacy story path
+    (`story.run_story`) both build on."""
     ann_kwargs = {"loadbearing": loadbearing_lrs,
                   "min_words": min_node_words, "max_words": max_node_words}
     root_id, chunks = chunking.chunk_graph(graph)
@@ -1188,7 +1205,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     node2domain = {nid: dom_by_branch[b["branch_id"]]
                    for b in chunking.top_level_branches(graph)
                    if b["branch_id"] in dom_by_branch for nid in b["cone"]}
-    rep.stage("Stage 1/5 · topic + branch subtopics", [
+    rep.stage("Stage 1 · topic + branch subtopics", [
         f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges → "
         f"{len(chunks)} chunks ({n_main} main, {n_undercut} undercut)",
         f"source: {'bank topic' if seed_topic else 'model-invented'}",
@@ -1246,7 +1263,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     glossary = _build_glossary(chunks, annotations, topic, root_id)
     sample = [p.proposition for c in chunks
               for p in annotations[c["id"]].propositions][:3]
-    rep.stage("Stage 2/5 · annotate chunks → glossary", [
+    rep.stage("Stage 2 · annotate chunks → glossary", [
         mode_line,
         f"annotated {len(chunks)} chunks → {len(glossary) - 1} node "
         f"propositions",
@@ -1268,187 +1285,70 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         preload = {"lr_reasons": {tuple(k.split("->", 1)): v
                                   for k, v in ck["lr_reasons"].items()},
                    "prior_reasons": dict(ck["prior_reasons"])}
+    return {"topic": topic, "negate_root": negate_root, "root_id": root_id,
+            "chunks": chunks, "by_id": by_id, "owner": owner,
+            "node2domain": node2domain, "annotations": annotations,
+            "reannotate": reannotate, "glossary": glossary, "rep": rep,
+            "save_ckpt": save_ckpt, "preload": preload}
 
-    # --no-story: decorate, then stop. Reasons + QC run
-    # on this path only; the story, blind reader, and round-trip comparison
-    # (stages 3-5) are skipped.
-    if no_story:
-        # reasons + blurbs are always generated (and gated) — the four
-        # fuzzy-mode flags only choose what `fuzzy` is composed from, while
-        # the enriched gold stores every variant (`*_template`, raw
-        # `*_reason`, `*_reason_and_template`) whatever the flags say
-        glossary, prior_reasons, lr_reasons, qc_report, dec_lines = _decorate(
-            client, graph, chunks, topic, root_id, annotations, reannotate,
-            concurrency, loadbearing=loadbearing_lrs, gates=qc,
-            qc_rounds=qc_rounds, judge_client=judge_client,
-            preload=preload, ckpt=save_ckpt)
-        gold = describe.enrich(graph, glossary,
-                               prior_reasons=prior_reasons,
-                               lr_reasons=lr_reasons,
-                               prior_template=prior_template,
-                               lr_template=lr_template,
-                               prior_reason=prior_reason,
-                               lr_reason=lr_reason)
-        rep.stage("Stage 3/3 · decorate (reasons + QC)", dec_lines)
-        usage = client.usage_total()
-        rep.stage("Done — decoration only (--no-story)", [
-            "skipped story + blind round trip",
-            f"totals: {usage['calls']} calls, {usage['in']:,}+{usage['out']:,} "
-            f"tokens, ${usage['cost']:.4f}",
-        ])
-        return {"topic": topic, "root_negated": negate_root,
-                "glossary": glossary, "gold": gold,
-                "story": None, "recovered": None, "diagnostics": {},
-                "ok": None, "report": [], "qc": qc_report, "usage": usage}
 
-    # story path: the gold graph is the input graph + canonical propositions +
-    # gold priors/LRs, described template-only (decoration extras are a
-    # no-story feature).
-    gold = describe.enrich(graph, glossary)
+def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
+        concurrency=8, annotate_mode="waves", fuzzy=True,
+        lr_template=True, lr_reason=True,
+        prior_template=True, prior_reason=True,
+        loadbearing_lrs=False, min_node_words=None, max_node_words=None,
+        negate_root=None, qc=True, qc_rounds=1, judge_client=None,
+        checkpoint_path=None, resume=False, log=print):
+    """The MAIN pipeline: graph → topic → annotate → decorate → enriched
+    gold graph.
 
-    # explicit CoT (opt-in via `cot=True` / --cot): writer plans-then-writes and
-    # the reader reasons before extracting — meant for models without adaptive
-    # thinking. OFF by default; the default path is unchanged for every model.
-
-    def _story(cid, feedback=None):
-        return writer.write_chunk(
-            client, graph, by_id[cid], glossary, topic, root_id=root_id,
-            feedback=feedback, cot=cot)
-
-    def _extract(cid):
-        # the BLIND reader: only the section prose — discovers the claims.
-        return reader.extract(client, sections[cid], cot=cot)
-
-    def _align(cid):
-        # scoring-side: map THIS chunk's discovered claims to gold nodes, cached
-        # per chunk so rewriting one chunk doesn't re-roll the others' alignments.
-        claims = [(f"{cid}::{c.label}", c.text) for c in extracts[cid].claims]
-        return reader.align_to_gold(client, claims, glossary)
-
-    # ── Stage 3: story (parallel) ─────────────────────────────────────────
-    sections = _parallel({c["id"]: (lambda c=c: _story(c["id"]))
-                          for c in chunks}, concurrency)
-    wc = sorted(len(sections[c["id"]].split()) for c in chunks)
-    rep.stage("Stage 3/5 · write chunk prose (parallel)", [
-        f"CoT scaffolding: {'on (--cot)' if cot else 'off'}",
-        f"{len(sections)} sections, {sum(wc)} words total "
-        f"(min {wc[0]}, max {wc[-1]}, ~{sum(wc) // len(wc)} avg)",
-    ])
-
-    # --max-rounds 0: no round trip. Assemble the first-draft story and stop —
-    # no blind reader, alignment, comparison, revision, or recovered graph.
-    if max_rounds == 0:
-        story = writer.assemble(client, topic,
-                                [sections[c["id"]] for c in chunks],
-                                root_claim=topic.root_claim)
-        usage = client.usage_total()
-        rep.stage("Done — story only (--max-rounds 0)", [
-            f"final story: {len(story.split())} words",
-            "skipped blind round trip (no recovered graph / verdict)",
-            f"totals: {usage['calls']} calls, {usage['in']:,}+{usage['out']:,} "
-            f"tokens, ${usage['cost']:.4f}",
-        ])
-        return {"topic": topic, "root_negated": negate_root,
-                "glossary": glossary, "gold": gold,
-                "sections": sections, "story": story,
-                "recovered": None, "diagnostics": {}, "ok": None,
-                "report": [], "qc": None, "usage": usage}
-
-    # ── Stage 4: blind extract + per-chunk align + compare ────────────────
-    # Up to `max_rounds` localized revision rounds. Alignment is cached per
-    # chunk; a best-of ratchet keeps the strongest round.
-    extracts = _parallel({c["id"]: (lambda c=c: _extract(c["id"]))
-                          for c in chunks}, concurrency)
-    alignment = {}
-    for amap in _parallel({c["id"]: (lambda c=c: _align(c["id"]))
-                           for c in chunks}, concurrency).values():
-        alignment.update(amap)
-
-    best, ok, report, recovered = None, False, [], None
-    rnd = revisions = 0
-    while True:
-        rnd += 1
-        recovered = reader.recovered_from(extracts, alignment, glossary,
-                                               root_id, owner)
-        ok, report = compare.compare(graph, recovered, tol=tol)
-        n_disc, n_match, undisc, invented = reader.alignment_stats(
-            extracts, alignment, glossary)
-        fails = [ln for ln in report if ln.startswith("  FAIL")]
-        # the root-posterior gate fails the run but does NOT trigger a revision
-        # (exact priors/LRs aren't pinned, so a rewrite won't reliably move it).
-        # Everything else — structure AND prior-bin misses — triggers a rewrite.
-        delta_fails = [ln for ln in fails if "root posterior" in ln]
-        revise_fails = [ln for ln in fails if ln not in delta_fails]
-        dg = recovered.get("diagnostics", {})
-        rep.stage(f"Stage 4/5 · blind extract + align + compare — round {rnd}", [
-            f"{n_disc} claims discovered → aligned to {n_match}/{len(glossary)} "
-            f"gold ({len(undisc)} undiscovered, {len(invented)} invented)",
-            f"recovered {len(recovered['nodes'])} nodes "
-            f"({dg.get('spurious_nodes', 0)} spurious), "
-            f"{len(recovered['edges'])} edges; dangling "
-            f"{dg.get('dangling_edges', 0)}, disconnected "
-            f"{dg.get('disconnected_gold', 0)}g/"
-            f"{dg.get('disconnected_invented', 0)}i",
-            f"verdict: {'PASS' if ok else 'FAIL'}  ({len(fails)} failing "
-            f"check(s); {len(revise_fails)} revision-triggering, "
-            f"{len(delta_fails)} posterior)",
-            *report,
-        ])
-        # ratchet: prefer PASS, then fewest (revision-triggering, posterior) fails
-        score = (0 if ok else 1, len(revise_fails), len(delta_fails))
-        if best is None or score < best["score"]:
-            best = {"score": score, "ok": ok, "report": report,
-                    "recovered": recovered, "sections": dict(sections)}
-        if ok or not (revise_fails and revisions < max_rounds):
-            break
-        # one localized revision round
-        revisions += 1
-        bad_ids = {nid for line in revise_fails for nid in glossary
-                   if nid in line}
-        feedback = "\n".join(revise_fails)
-        targets = [c["id"] for c in chunks if bad_ids & set(c["own"])] \
-            or [c["id"] for c in chunks]
-        rep.stage(f"   → revision: {len(targets)} chunk(s)",
-                  [f"targets: {', '.join(targets)}",
-                   f"issues: {len(revise_fails)}"])
-        sections.update(_parallel(
-            {cid: (lambda cid=cid: _story(cid, feedback=feedback))
-             for cid in targets}, concurrency))
-        extracts.update(_parallel(
-            {cid: (lambda cid=cid: _extract(cid)) for cid in targets},
-            concurrency))
-        # re-align ONLY the rewritten chunks (their labels changed)
-        for cid in targets:
-            for k in [k for k in alignment if k.startswith(f"{cid}::")]:
-                del alignment[k]
-        for amap in _parallel({cid: (lambda cid=cid: _align(cid))
-                               for cid in targets}, concurrency).values():
-            alignment.update(amap)
-
-    ok, report = best["ok"], best["report"]
-    recovered_raw = best["recovered"]
-    sections = best["sections"]
-
-    # ── Stage 5: assemble final story ─────────────────────────────────────
-    story = writer.assemble(client, topic,
-                               [sections[c["id"]] for c in chunks],
-                               root_claim=topic.root_claim)
+    `fuzzy=True` (default, CLI `--mode fuzzy`) is the FULL pipeline:
+    propositions plus blurbs and reason pairs, all blind-QC-gated.
+    `fuzzy=False` (CLI `--mode nonfuzzy`) is the NON-FUZZY pipeline:
+    the proposition core only — no prior/LR text generation and none of
+    the QC related to those two; the gold graph carries template-only
+    fuzzy. The legacy story/round-trip path lives in `story.run_story`
+    (CLI `--story`)."""
+    if fuzzy and not (lr_template or lr_reason):
+        raise ValueError("at least one of lr_template / lr_reason must be on")
+    if fuzzy and not (prior_template or prior_reason):
+        raise ValueError(
+            "at least one of prior_template / prior_reason must be on")
+    p = _prepare(client, graph, seed_topic=seed_topic,
+                 domain_hint=domain_hint, tone_hint=tone_hint,
+                 concurrency=concurrency, annotate_mode=annotate_mode,
+                 loadbearing_lrs=loadbearing_lrs,
+                 min_node_words=min_node_words,
+                 max_node_words=max_node_words, negate_root=negate_root,
+                 checkpoint_path=checkpoint_path, resume=resume, log=log)
+    # reasons + blurbs are always generated (and gated) — the four
+    # fuzzy-composition flags only choose what `fuzzy` is composed from,
+    # while the enriched gold stores every variant (`*_template`, raw
+    # `*_reason`, `*_reason_and_template`) whatever the flags say
+    glossary, prior_reasons, lr_reasons, qc_report, dec_lines = _decorate(
+        client, graph, p["chunks"], p["topic"], p["root_id"],
+        p["annotations"], p["reannotate"], concurrency,
+        loadbearing=loadbearing_lrs, gates=qc, qc_rounds=qc_rounds,
+        judge_client=judge_client, preload=p["preload"],
+        ckpt=p["save_ckpt"], fuzzy=fuzzy)
+    gold = describe.enrich(graph, glossary,
+                           prior_reasons=prior_reasons,
+                           lr_reasons=lr_reasons,
+                           prior_template=prior_template,
+                           lr_template=lr_template,
+                           prior_reason=prior_reason,
+                           lr_reason=lr_reason)
+    p["rep"].stage(f"Stage 3 · decorate "
+                   f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
     usage = client.usage_total()
-    rep.stage("Stage 5/5 · assemble final story", [
-        f"final story: {len(story.split())} words",
-        f"VERDICT: {'PASS' if ok else 'FAIL'}  |  "
-        f"{revisions} revision round(s); kept best of {rnd}",
+    p["rep"].stage("Done — decoration pipeline", [
         f"totals: {usage['calls']} calls, {usage['in']:,}+{usage['out']:,} "
         f"tokens, ${usage['cost']:.4f}",
     ])
-    # the recovered graph is self-describing (every node carries the reader's
-    # discovered text), so enrich it without a glossary.
-    recovered = describe.enrich(recovered_raw)
-    return {"topic": topic, "root_negated": negate_root,
-            "glossary": glossary, "sections": sections,
-            "story": story, "gold": gold, "recovered": recovered,
-            "diagnostics": recovered_raw.get("diagnostics", {}),
-            "ok": ok, "report": report, "qc": None, "usage": usage}
+    return {"topic": p["topic"], "root_negated": p["negate_root"],
+            "glossary": glossary, "gold": gold,
+            "story": None, "recovered": None, "diagnostics": {},
+            "ok": None, "report": [], "qc": qc_report, "usage": usage}
 
 
 # ── offline oracle mock (no API) ───────────────────────────────────────────
@@ -1638,18 +1538,20 @@ def main():
                     help="output directory")
     ap.add_argument("--world", dest="domain_hint", default=None)
     ap.add_argument("--tone", dest="tone_hint", default=None)
+    ap.add_argument("--story", action="store_true",
+                    help="run the LEGACY story pipeline instead (write prose "
+                         "per chunk, blind round trip via the reader, "
+                         "story.md + recovered-graph outputs). The DEFAULT "
+                         "is the main decoration pipeline: glossary + "
+                         "decorated gold graph + qc_report")
     ap.add_argument("--tol", type=float, default=0.2,
-                    help="max |Δ| between original and recovered root posterior; "
-                         "exceeding it FAILS the run but does NOT trigger a "
-                         "revision (default 0.2)")
+                    help="(--story only) max |Δ| between original and "
+                         "recovered root posterior; exceeding it FAILS the "
+                         "run but does NOT trigger a revision (default 0.2)")
     ap.add_argument("--max-rounds", type=int, default=1,
-                    help="0 = write story.md only, NO round trip (no reader / "
-                         "compare / recovered graph); N>=1 = round trip with up "
-                         "to N revision rounds (best-of is kept)")
-    ap.add_argument("--no-story", action="store_true",
-                    help="stop after annotation: write glossary + gold graph "
-                         "(+ labeled gold PNG); skip the story and round trip "
-                         "(no story.md / recovered-graph.json / recovered-graph.png)")
+                    help="(--story only) 0 = write story.md only, NO round "
+                         "trip; N>=1 = round trip with up to N revision "
+                         "rounds (best-of is kept)")
     ap.add_argument("--concurrency", type=int, default=8,
                     help="max parallel API calls per stage wave")
     ap.add_argument("--annotate-mode", choices=["waves", "plan"], default="waves",
@@ -1659,10 +1561,17 @@ def main():
                          "'plan' pre-plans chunk themes + seam link descriptors "
                          "then annotates fully in parallel")
     ap.add_argument("--cot", action="store_true",
-                    help="opt-in explicit chain-of-thought (writer plans first, "
-                         "reader reasons first) for models without adaptive "
-                         "thinking. OFF by default.")
-    # decoration flags (no-story path; see README "Decoration modes")
+                    help="(--story only) opt-in explicit chain-of-thought "
+                         "(writer plans first, reader reasons first) for "
+                         "models without adaptive thinking. OFF by default.")
+    ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"], default="fuzzy",
+                    help="'fuzzy' (default): the full pipeline — blurbs and "
+                         "reason pairs generated and blind-QC-gated on top "
+                         "of the propositions. 'nonfuzzy': the proposition "
+                         "core only — no prior/LR text generation and none "
+                         "of the QC related to those two; the gold graph "
+                         "carries template-only fuzzy")
+    # decoration flags (see README "Decoration modes")
     ap.add_argument("--lr-template", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="include the deterministic strength sentence in edge "
@@ -1810,22 +1719,37 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     checkpoint_path = str(out / "decoration_checkpoint.json")
 
-    res = run(client, graph, seed_topic=seed_topic,
-              domain_hint=args.domain_hint, tone_hint=args.tone_hint,
-              tol=args.tol, max_rounds=args.max_rounds,
-              concurrency=args.concurrency, no_story=args.no_story,
-              annotate_mode=args.annotate_mode, cot=args.cot,
-              lr_template=args.lr_template, lr_reason=args.lr_reason,
-              prior_template=args.prior_template,
-              prior_reason=args.prior_reason,
-              loadbearing_lrs=args.loadbearing_lrs,
-              min_node_words=args.min_node_text_length,
-              max_node_words=args.max_node_text_length,
-              negate_root=args.negate_root,
-              qc=args.qc, qc_rounds=args.qc_rounds,
-              judge_client=judge_client,
-              checkpoint_path=checkpoint_path, resume=args.resume,
-              log=stream)
+    if args.story:
+        from . import story
+        res = story.run_story(
+            client, graph, seed_topic=seed_topic,
+            domain_hint=args.domain_hint, tone_hint=args.tone_hint,
+            tol=args.tol, max_rounds=args.max_rounds,
+            concurrency=args.concurrency,
+            annotate_mode=args.annotate_mode, cot=args.cot,
+            loadbearing_lrs=args.loadbearing_lrs,
+            min_node_words=args.min_node_text_length,
+            max_node_words=args.max_node_text_length,
+            negate_root=args.negate_root,
+            checkpoint_path=checkpoint_path, resume=args.resume,
+            log=stream)
+    else:
+        res = run(client, graph, seed_topic=seed_topic,
+                  domain_hint=args.domain_hint, tone_hint=args.tone_hint,
+                  concurrency=args.concurrency,
+                  annotate_mode=args.annotate_mode,
+                  fuzzy=(args.mode == "fuzzy"),
+                  lr_template=args.lr_template, lr_reason=args.lr_reason,
+                  prior_template=args.prior_template,
+                  prior_reason=args.prior_reason,
+                  loadbearing_lrs=args.loadbearing_lrs,
+                  min_node_words=args.min_node_text_length,
+                  max_node_words=args.max_node_text_length,
+                  negate_root=args.negate_root,
+                  qc=args.qc, qc_rounds=args.qc_rounds,
+                  judge_client=judge_client,
+                  checkpoint_path=checkpoint_path, resume=args.resume,
+                  log=stream)
 
     (out / "glossary.json").write_text(json.dumps(res["glossary"], indent=2))
     # enriched gold graph (built in run()): every node/edge carries `proposition`
@@ -1886,7 +1810,7 @@ def main():
             print(f"({fname} skipped: {e})", flush=True)
 
     u = res["usage"]
-    verdict = ("annotations only" if res["story"] is None
+    verdict = ("decorated" if res["story"] is None
                else "story only (no round trip)" if res["recovered"] is None
                else ("PASS" if res["ok"] else "FAIL"))
     print(f"\n=== DONE: {verdict} | "

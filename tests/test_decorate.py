@@ -481,7 +481,7 @@ def test_system_prompt_modes():
 
 def _run(**kw):
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    return pipeline.run(client, GRAPH, no_story=True,
+    return pipeline.run(client, GRAPH,
                         log=lambda *a, **k: None, **kw)
 
 
@@ -542,8 +542,9 @@ def test_mock_pipeline_flag_combos():
     # qc off: deterministic checks only (spend breakdown and log-only
     # verification sweep always present)
     res = _run(qc=False)
-    assert sorted(res["qc"]) == ["dangling", "negation", "unreasoned_edges",
-                                 "usage", "verdict", "verification"]
+    assert sorted(res["qc"]) == ["dangling", "mode", "negation",
+                                 "unreasoned_edges", "usage", "verdict",
+                                 "verification"]
     assert res["qc"]["usage"]["reason_gates"]["calls"] == 0
     # both-off combos error
     for kw in ({"lr_template": False, "lr_reason": False},
@@ -589,7 +590,7 @@ def test_repair_paths_and_loadbearing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, no_story=True, loadbearing_lrs=True,
+    res = pipeline.run(client, g, loadbearing_lrs=True,
                        log=lambda *a, **k: None)
     neg = res["qc"]["negation"]
     assert len(neg["failures"]) == 1 and neg["remaining"] == [], neg
@@ -635,7 +636,7 @@ def test_restatement_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, no_story=True, log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     eg = res["qc"]["edge_gate"]
     assert len(eg["failures"]) == 1 and eg["failures"][0]["kind"] == "restatement"
     assert eg["remaining"] == [], eg
@@ -676,7 +677,7 @@ def test_dangling_repair_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, no_story=True, log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     d = res["qc"]["dangling"]
     assert len(d["failures"]) == 1 and d["remaining"] == [], d
     assert "these disruptive deliveries" in d["failures"][0]["phrase"]
@@ -712,7 +713,7 @@ def test_verdict_repair_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, no_story=True, log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     v = res["qc"]["verdict"]
     assert len(v["failures"]) == 1 and v["remaining"] == [], v
     assert "not the result of" in v["failures"][0]["phrase"]
@@ -748,7 +749,7 @@ def test_edge_gate_mismatch_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, no_story=True, log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     eg = res["qc"]["edge_gate"]
     assert len(eg["failures"]) == 1, eg
     assert eg["failures"][0]["kind"] == "mismatch", eg
@@ -796,7 +797,7 @@ def test_verification_catches_stale_blurb_frame():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, no_story=True, log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     assert len(blurb_calls) == 2            # regen was attempted and failed
     ver = res["qc"]["verification"]
     assert ver["changed_propositions"] == ["node-1"], ver
@@ -855,7 +856,7 @@ def test_blurb_regrade_and_healing_rounds():
         return stub
 
     # default (log-only): the band drift is detected, not healed
-    res = pipeline.run(LLMClient(mock=make_stub()), g, no_story=True,
+    res = pipeline.run(LLMClient(mock=make_stub()), g,
                        log=lambda *a, **k: None)
     ver = res["qc"]["verification"]
     assert ver["changed_blurbs"] == ["node-1"], ver
@@ -864,7 +865,7 @@ def test_blurb_regrade_and_healing_rounds():
             and pr["failures"][0]["node"] == "node-1"), pr
     assert "qc_rounds" not in res["qc"]
     # with a healing round, the same run converges to clean
-    res = pipeline.run(LLMClient(mock=make_stub()), g, no_story=True,
+    res = pipeline.run(LLMClient(mock=make_stub()), g,
                        qc_rounds=2, log=lambda *a, **k: None)
     ver = res["qc"]["verification"]
     assert ver.get("prior_recheck", {}).get("failures", []) == [], ver
@@ -916,7 +917,7 @@ def test_regen_reasons_are_rejudged_in_healing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, no_story=True, qc_rounds=2,
+    res = pipeline.run(client, g, qc_rounds=2,
                        log=lambda *a, **k: None)
     # verify:1 caught the magnitude miss on the rebuilt pair; heal:2
     # regenerated it, and verify:2 RE-JUDGED the regenerated pair (call 4)
@@ -961,7 +962,7 @@ def test_call_log_contexts():
 
     path = os.path.join(tempfile.mkdtemp(), "llm_log.csv")
     client = LLMClient(mock=stub, log_path=path)
-    pipeline.run(client, g, no_story=True, qc_rounds=2,
+    pipeline.run(client, g, qc_rounds=2,
                  log=lambda *a, **k: None)
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csvmod.DictReader(f))
@@ -1016,7 +1017,7 @@ def test_slot_swap_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, no_story=True, log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     eg = res["qc"]["edge_gate"]
     assert len(eg["failures"]) == 1, eg
     assert eg["failures"][0]["kind"] == "slot_swap", eg
@@ -1044,7 +1045,7 @@ def test_gate_and_generation_failures_are_not_fatal():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, GRAPH, no_story=True, log=lambda *a, **k: None)
+    res = pipeline.run(client, GRAPH, log=lambda *a, **k: None)
     qc_rep = res["qc"]
     # blurb gate: every judge call errored — recorded, not repaired, not fatal
     bg = qc_rep["blurb_gate"]
@@ -1088,7 +1089,7 @@ def test_unreasoned_edges_healed_in_round_two():
 
     client = LLMClient(mock=stub)
     holder["c"] = client
-    res = pipeline.run(client, GRAPH, no_story=True, qc_rounds=2,
+    res = pipeline.run(client, GRAPH, qc_rounds=2,
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
     assert qc_rep["unreasoned_edges"] == []
@@ -1136,7 +1137,7 @@ def test_ratchet_reverts_traded_rewrite_and_accumulates_feedback():
 
     client = LLMClient(mock=stub)
     holder["c"] = client
-    res = pipeline.run(client, GRAPH, no_story=True, qc_rounds=3,
+    res = pipeline.run(client, GRAPH, qc_rounds=3,
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
     hr = qc_rep["healing_rounds"]
@@ -1172,7 +1173,7 @@ def test_negate_root():
         assert not re.search(r"\bnot\b", t["root_claim"]), t["id"]
     t = topics.get("warehouse-arson")
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    res = pipeline.run(client, GRAPH, no_story=True, seed_topic=t,
+    res = pipeline.run(client, GRAPH, seed_topic=t,
                        negate_root=True, log=lambda *a, **k: None)
     assert res["root_negated"] is True
     root = next(n for n in res["gold"]["nodes"] if n.get("ntype") == "root")
@@ -1186,19 +1187,21 @@ def test_negate_root():
             seen["system"] = system
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), GRAPH, no_story=True,
+    res = pipeline.run(LLMClient(mock=stub), GRAPH,
                        negate_root=True, log=lambda *a, **k: None)
     assert "NEGATION" in seen["system"] and res["root_negated"] is True
-    res = pipeline.run(LLMClient(mock=stub), GRAPH, no_story=True,
+    res = pipeline.run(LLMClient(mock=stub), GRAPH,
                        negate_root=False, log=lambda *a, **k: None)
     assert "AFFIRMATIVE" in seen["system"] and res["root_negated"] is False
 
 
 def test_mock_pipeline_story_path_unchanged():
+    from nl_wrapper import story
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    res = pipeline.run(client, GRAPH, log=lambda *a, **k: None)
+    res = story.run_story(client, GRAPH, log=lambda *a, **k: None)
     assert res["ok"] and res["qc"] is None
-    # no reasons on the story path (decoration is a no-story feature); the
+    # no reasons on the legacy story path (decoration is the main
+    # pipeline's feature); the
     # deterministic template variants still ride along
     assert not any("lr_reason" in e for e in res["gold"]["edges"])
     assert any("lr_template" in e for e in res["gold"]["edges"])

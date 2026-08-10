@@ -127,7 +127,7 @@ def test_pipeline_e2e_through_batch_client():
 
     c = _client(answer)
     assert c.batched
-    res = pipeline.run(c, GRAPH, no_story=True, log=lambda *a, **k: None)
+    res = pipeline.run(c, GRAPH, log=lambda *a, **k: None)
     qc_rep = res["qc"]
     for gate in ("negation", "sibling_gate", "edge_gate", "prior_gate",
                  "blurb_gate"):

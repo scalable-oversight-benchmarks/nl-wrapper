@@ -61,7 +61,7 @@ def test_pipeline_routes_restatement_to_separate_judge_and_repairs():
                                   else "")
 
     judge = LLMClient(mock=judge_stub)
-    res = pipeline.run(LLMClient(mock=main_stub), GRAPH, no_story=True,
+    res = pipeline.run(LLMClient(mock=main_stub), GRAPH,
                        judge_client=judge, log=lambda *a, **k: None)
     qc_rep = res["qc"]
     rg = qc_rep["restatement_gate"]
@@ -81,7 +81,7 @@ def test_no_judge_client_falls_back_to_main():
     """Without judge_client, the main client judges restatement (the mock
     oracle's stub answers it) and no separate-judge usage is recorded."""
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    res = pipeline.run(client, GRAPH, no_story=True,
+    res = pipeline.run(client, GRAPH,
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
     assert qc_rep["restatement_gate"]["failures"] == []
