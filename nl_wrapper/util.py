@@ -65,12 +65,18 @@ def _global_limit():
     return _global_sem
 
 
-def pmap(thunks, workers):
+def pmap(thunks, workers, prime=False):
     """Run {key: callable} concurrently; return {key: result}. Exceptions
     propagate on .result(). Safe for the LLM fan-out: the client builds a
     fresh orchestral Agent per call (no shared model state) and its
     usage/CSV bookkeeping is locked, so per-item calls parallelize freely.
-    Honors the process-wide NL_WRAPPER_MAX_CONCURRENCY cap."""
+    Honors the process-wide NL_WRAPPER_MAX_CONCURRENCY cap.
+
+    ``prime=True`` runs the FIRST thunk to completion before fanning out
+    the rest — the prompt-cache priming pattern: calls in one fan-out
+    share a large prompt prefix, and N racing cold calls would all miss
+    the cache; one warm-up call writes it, the rest read it (Anthropic;
+    harmless elsewhere). Costs one serial call of wall time per fan-out."""
     if not thunks:
         return {}
     sem = _global_limit()
@@ -82,9 +88,14 @@ def pmap(thunks, workers):
         return fn()
 
     out = {}
+    items = list(thunks.items())
+    if prime and len(items) > 1:
+        k0, fn0 = items[0]
+        out[k0] = _run(fn0)
+        items = items[1:]
     with ThreadPoolExecutor(max_workers=max(1, min(workers,
-                                                   len(thunks)))) as ex:
-        futs = {ex.submit(_run, fn): k for k, fn in thunks.items()}
+                                                   len(items)))) as ex:
+        futs = {ex.submit(_run, fn): k for k, fn in items}
         for f in as_completed(futs):
             out[futs[f]] = f.result()
     return out

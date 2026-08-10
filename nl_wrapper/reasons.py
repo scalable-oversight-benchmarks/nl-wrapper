@@ -517,12 +517,15 @@ Return a blurb for every listed node id."""
 
 
 def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
-                       internal, used=None, feedback=None):
+                       internal, used=None, feedback=None, only=None):
     """Generate blurbs for this chunk's eligible nodes (caller excludes root
     and axioms via the chunk node list it derives; this function excludes
     them again defensively). `internal` is the set of node ids with incoming
     edges; `used` is a list of blurbs already written elsewhere (source-
-    variety context). Returns {node_id: FILLED blurb} — placeholder already
+    variety context). `only` restricts generation to those node ids — the
+    targeted-repair path: untouched chunkmates keep their text, and the
+    caller passes their blurbs in `used` so they stay visible as sources to
+    avoid. Returns {node_id: FILLED blurb} — placeholder already
     substituted. Persistent failures fall back to the rung template."""
     nmap = {n["id"]: n for n in graph["nodes"]}
     kids = {}
@@ -531,16 +534,24 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     for c in graph.get("conjunctions") or []:
         kids.setdefault(c["target"], []).extend(c["sources"])
     eligible = [nid for nid in chunk["own"]
-                if nmap[nid].get("ntype") not in ("root", "axiomatic")]
+                if nmap[nid].get("ntype") not in ("root", "axiomatic")
+                and (only is None or nid in only)]
     if not eligible:
         return {}
 
-    lines = [f"World: {topic.world}", f"Tone: {topic.tone}", "",
-             C.ladder_block(), "",
-             "Internal-conclusion variants of the same rungs use the "
-             "pre-investigation stance, e.g. \"" +
-             C.SOURCE_LADDER[3]["internal"] + "\".", "",
-             f"Claims needing blurbs ({len(eligible)}):"]
+    # Run-stable context (world/tone, the ladder, the internal-stance note)
+    # lives in the SYSTEM prompt, not the per-call user message: every call
+    # in the serial chain — and every targeted regen — then shares one
+    # cacheable prefix on Anthropic models (and PRIOR_SYSTEM alone sits
+    # below the ~1k-token cache minimum). This is also T4's "block 0";
+    # the staircase design appends blurb batches after it.
+    system = (PRIOR_SYSTEM
+              + f"\n\nWorld: {topic.world}\nTone: {topic.tone}\n\n"
+              + C.ladder_block() + "\n\n"
+              + "Internal-conclusion variants of the same rungs use the "
+                "pre-investigation stance, e.g. \""
+              + C.SOURCE_LADDER[3]["internal"] + "\".")
+    lines = [f"Claims needing blurbs ({len(eligible)}):"]
     for nid in eligible:
         n = nmap[nid]
         prior = n.get("prior", 0.5)
@@ -568,7 +579,7 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     user, got = base_user, {}
     for _attempt in range(2):
         out = client.structured(kind="prior_blurbs", schema=ChunkBlurbs,
-                                system=PRIOR_SYSTEM, user=user)
+                                system=system, user=user)
         got = {b.node_id: b.blurb for b in out.blurbs if b.node_id in want}
         bad = []
         for nid in want:

@@ -207,6 +207,16 @@ def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2):
                        "re-annotation; tighten the dedup prompt or graph")
 
 
+def _reason_prime_order(todo, emap):
+    """Order the reason fan-out so a chunk carrying BOTH edge families goes
+    first: pmap(prime=True) warms the prompt cache with the first thunk
+    before fanning out, and support vs attack edges use DIFFERENT system
+    prompts — a both-family chunk's serial in-thunk calls warm both cache
+    entries, so neither family's first wave misses."""
+    return dict(sorted(todo.items(), key=lambda kv: -len(
+        {emap[k]["lr"] >= 1.0 for k in kv[1] if k in emap})))
+
+
 def _seams(graph, owner):
     """Boundary links (source and target owned by different chunks), as
     (source_node, target_node) — the seams between adjacent chunks. Includes
@@ -284,7 +294,7 @@ def _annotate_waves(client, graph, chunks, topic, root_id, node2domain, workers,
                 branch_domain=_domain_for(c, node2domain),
                 root_claim=topic.root_claim, root_id=root_id,
                 context_props=boundary_ctx(c, snap), **ak)) for c in wave},
-            workers)
+            workers, prime=True)
         annotations.update(res)
         for c in wave:
             for p in res[c["id"]].propositions:
@@ -327,7 +337,7 @@ def _annotate_plan(client, graph, chunks, topic, root_id, node2domain, workers,
             feedback=feedback, **ak)
 
     annotations = _parallel({c["id"]: (lambda c=c: _ann(c)) for c in chunks},
-                            workers)
+                            workers, prime=True)
 
     def reannotate(cid, taken, feedback=None):
         return _ann(by_id[cid], taken=taken, feedback=feedback)
@@ -586,12 +596,13 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                        and not qc_checks._is_strict(e)} - set(lr_reasons)
             if missing:
                 todo[c["id"]] = missing
+        todo = _reason_prime_order(todo, emap)
         res = _parallel({cid: (lambda cid=cid, ks=ks: _try(
             f"edge reasons for {cid}",
             lambda: reasons.edge_reasons_chunk(
                 client, graph, by_id[cid], glossary, topic,
                 loadbearing=loadbearing, only=ks),
-            {})) for cid, ks in todo.items()}, workers)
+            {})) for cid, ks in todo.items()}, workers, prime=True)
         for d in res.values():
             lr_reasons.update(d)
         unre = _unreasoned()
@@ -601,19 +612,24 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                         if unre else ""))
         internal = reasons.internal_ids(graph)
         ntype_of = {n["id"]: n.get("ntype") for n in graph["nodes"]}
-        # resume: chunks whose eligible nodes ALL have blurbs are done
-        bchunks = [c for c in chunks
-                   if any(nid not in prior_reasons for nid in c["own"]
-                          if ntype_of.get(nid) not in ("root", "axiomatic"))]
+        # resume: only nodes still missing a blurb are generated — a
+        # partially-covered chunk keeps its checkpoint-preserved blurbs
+        # (they join the used-source context) instead of being overwritten
+        def _bmissing(c):
+            return {nid for nid in c["own"]
+                    if ntype_of.get(nid) not in ("root", "axiomatic")
+                    and nid not in prior_reasons}
+        bchunks = [c for c in chunks if _bmissing(c)]
         if getattr(client, "batched", False):
             # batch mode: one batch for all chunks. Forgoes the accumulated
             # cross-chunk used-sources list (which forces serial generation
             # and would cost one batch round trip PER CHUNK); within-chunk
             # source variety and the blurb gates still apply.
-            res = _parallel({c["id"]: (lambda c=c: _try(
+            res = _parallel({c["id"]: (lambda c=c, m=_bmissing(c): _try(
                 f"prior blurbs for {c['id']}",
                 lambda: reasons.prior_blurbs_chunk(
-                    client, graph, c, glossary, topic, internal=internal),
+                    client, graph, c, glossary, topic, internal=internal,
+                    used=list(prior_reasons.values()) or None, only=m),
                 {})) for c in bchunks}, workers)
             for d in res.values():
                 prior_reasons.update(d)
@@ -623,7 +639,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 d = _try(f"prior blurbs for {c['id']}",
                          lambda c=c: reasons.prior_blurbs_chunk(
                              client, graph, c, glossary, topic,
-                             internal=internal, used=used), {})
+                             internal=internal, used=used,
+                             only=_bmissing(c)), {})
                 prior_reasons.update(d)
                 used.extend(d.values())
         lines.append(f"prior blurbs: {len(prior_reasons)} nodes"
@@ -637,17 +654,65 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
 
     u_after_reasons = _usage()
 
-    def regen_blurbs(fb_by_chunk):
+    def regen_blurbs(fb_by_chunk, only_by_chunk=None):
+        """Regenerate blurbs per chunk. With `only_by_chunk` (cid -> node
+        ids) the repair is TARGETED: chunkmates outside the set keep their
+        text and are passed as used-source context instead of being
+        rewritten (blast-radius control). Without it the whole chunk
+        regenerates — reserved for the case where every frame is stale
+        because the chunk's propositions were rewritten."""
         internal = reasons.internal_ids(graph)
         for cid, fb in fb_by_chunk.items():
+            only = (only_by_chunk or {}).get(cid)
             other = [b for nid, b in prior_reasons.items()
-                     if owner.get(nid) != cid]
+                     if (nid not in only if only is not None
+                         else owner.get(nid) != cid)]
             prior_reasons.update(_try(
                 f"blurb regen for {cid}",
-                lambda cid=cid, other=other, fb=fb:
+                lambda cid=cid, other=other, fb=fb, only=only:
                 reasons.prior_blurbs_chunk(
                     client, graph, by_id[cid], glossary, topic,
-                    internal=internal, used=other, feedback=fb), {}))
+                    internal=internal, used=other, feedback=fb,
+                    only=only), {}))
+
+    # ── 3b. deterministic blurb source-variety net ────────────────────────
+    # The first actual VERIFICATION of source variety — until now the
+    # global no-shared-sources constraint rested on prompt trust plus the
+    # serial used-list (which --batch drops entirely). Runs like the other
+    # deterministic checks: always (gates or not), zero judge calls. On a
+    # collision the LATER node's chunk regenerates with the collision
+    # quoted; the earlier blurb keeps its text (mirrors dedup).
+    if fuzzy and prior_reasons:
+        setctx("decorate:3b-blurb-variety")
+        vall = qc_checks.blurb_variety(prior_reasons, graph)
+        vfails = [f for f in vall if f["level"] == "failure"]
+        vwarns = [f for f in vall if f["level"] == "warning"]
+        vrem = []
+        if vfails:
+            order = {nid: i for i, c in enumerate(chunks)
+                     for nid in c["own"]}
+            vfb, vonly = defaultdict(list), defaultdict(set)
+            for f in vfails:
+                a, b = f["nodes"]
+                later = max(a, b, key=lambda n: (order.get(n, 0), n))
+                if later in owner:
+                    vonly[owner[later]].add(later)
+                    vfb[owner[later]].append(
+                        f"- your blurb for {later} shares the source or "
+                        f"wording {f['phrase']!r} with another claim's "
+                        f"blurb — attribute this claim to a clearly "
+                        f"DIFFERENT source (different institution, person, "
+                        f"and phrasing)")
+            regen_blurbs({cid: "\n".join(dict.fromkeys(v))
+                          for cid, v in vfb.items()}, vonly)
+            vrem = [f for f in qc_checks.blurb_variety(prior_reasons, graph)
+                    if f["level"] == "failure"]
+        report["blurb_variety"] = {"checked": len(prior_reasons),
+                                   "failures": vfails, "warnings": vwarns,
+                                   "remaining": vrem}
+        lines.append(f"blurb variety net: {len(prior_reasons)} blurbs, "
+                     f"{len(vfails)} collision(s), {len(vwarns)} "
+                     f"warning(s), {len(vrem)} remaining")
 
     # ── 4. blind edge gate (props + reason text; no template, no numbers) ─
     setctx("decorate:4-edge-gate")
@@ -740,10 +805,12 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         rem = []
         if fails:
             fb, ids = defaultdict(list), set()
+            onl = defaultdict(set)
             for f in fails:
                 ids.add(f["node"])
+                onl[owner[f["node"]]].add(f["node"])
                 fb[owner[f["node"]]].append(f"- {f['node']}: {f['note']}")
-            regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()})
+            regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()}, onl)
             _, rem = qc_checks.run_prior_gate(client, graph, prior_reasons,
                                              workers, only=ids)
             rem, errs2 = _split_gate_errors(rem)
@@ -765,14 +832,16 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         rem = []
         if fails:
             fb, ids = defaultdict(list), set()
+            onl = defaultdict(set)
             for f in fails:
                 ids.add(f["node"])
+                onl[owner[f["node"]]].add(f["node"])
                 fb[owner[f["node"]]].append(
                     f"- {f['node']}: {f['note']}; restate as a stance that "
                     f"could not have rested on the case's own evidence "
                     f"(pre-investigation, base rate, or theoretical "
                     f"plausibility)")
-            regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()})
+            regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()}, onl)
             _, rem = qc_checks.run_blurb_gate(client, graph, glossary,
                                              prior_reasons, workers,
                                              only=ids)
@@ -825,7 +894,11 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                "verdict": qc_checks.verdict_shaped(gl, skip={root_id}),
                "stale_blurb_frames": sorted(
                    nid for nid, b in prior_reasons.items()
-                   if nid in gl and not reasons.frame_ok(b, gl[nid]))}
+                   if nid in gl and not reasons.frame_ok(b, gl[nid])),
+               "blurb_variety": (
+                   [f for f in qc_checks.blurb_variety(prior_reasons, graph)
+                    if f["level"] == "failure"]
+                   if prior_reasons else [])}
         changed = sorted(nid for nid, p in gl.items()
                          if g_seen.get(nid) != p)
         ver["changed_propositions"] = changed
@@ -890,6 +963,7 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     def _issue_count(ver):
         return (len(ver["negation"]) + len(ver["dangling"])
                 + len(ver["verdict"]) + len(ver["stale_blurb_frames"])
+                + len(ver["blurb_variety"])
                 + sum(len(ver.get(k, {}).get("failures", []))
                       for k in ("sibling_recheck", "edge_recheck",
                                 "prior_recheck", "blurb_recheck",
@@ -993,6 +1067,15 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 flagged.append((("blurb", nid), "stale_frame",
                     f"- the blurb frame for {nid} quotes outdated claim "
                     f"text; write a fresh blurb for the current claim"))
+        for f in ver["blurb_variety"]:
+            # repair the LATER member of the pair; the first keeps its text
+            nid = f["nodes"][1]
+            if nid in owner:
+                flagged.append((("blurb", nid), "variety",
+                    f"- your blurb for {nid} shares the source or wording "
+                    f"{f['phrase']!r} with the blurb for {f['nodes'][0]} — "
+                    f"attribute this claim to a clearly DIFFERENT source "
+                    f"(different institution, person, and phrasing)"))
         for f in ver.get("prior_recheck", {}).get("failures", []):
             if f["node"] in owner:
                 flagged.append((("blurb", f["node"]), "prior_gate",
@@ -1028,7 +1111,7 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         # ── route each item's ACCUMULATED feedback to its repair channel
         fb = defaultdict(list)
         regen_fb, regen_fb_keys = defaultdict(list), defaultdict(set)
-        bfb = defaultdict(list)
+        bfb, bonly = defaultdict(list), defaultdict(set)
         for key in dict.fromkeys(k for k, _, _ in flagged):
             group, ident = key
             fb_lines = ratchet.feedback(key)
@@ -1038,6 +1121,7 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 regen_fb[owner[ident[0]]].extend(fb_lines)
                 regen_fb_keys[owner[ident[0]]].add(ident)
             else:
+                bonly[owner[ident]].add(ident)
                 bfb[owner[ident]].extend(fb_lines)
         if fb:
             repair_chunks({cid: "\n".join(v) for cid, v in fb.items()})
@@ -1070,16 +1154,18 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 lambda cid=cid, ks=ks: reasons.edge_reasons_chunk(
                     client, graph, by_id[cid], glossary, topic,
                     loadbearing=loadbearing, only=ks), {}))
-        # blurb repairs: the ratcheted findings routed above, plus the
-        # chunks whose propositions this round rewrote
+        # blurb repairs: the ratcheted findings routed above, plus blurbs
+        # whose OWN proposition this round rewrote (their frames quote the
+        # old text; untouched chunkmates keep theirs)
         for nid in changed:
-            if nid in owner:
+            if nid in owner and nid in prior_reasons:
+                bonly[owner[nid]].add(nid)
                 bfb.setdefault(owner[nid], []).append(
-                    "- propositions in this chunk were rewritten; write "
-                    "fresh blurbs for the current claims")
+                    f"- the claim for {nid} was rewritten; write a fresh "
+                    f"blurb for its current text")
         if bfb:
             regen_blurbs({cid: "\n".join(dict.fromkeys(v))
-                          for cid, v in bfb.items()})
+                          for cid, v in bfb.items()}, bonly)
         # full before/after diff of everything this round touched — enough
         # to reconstruct exactly what a lower --qc-rounds run would have
         # shipped, and to study whether healing helped
@@ -1353,6 +1439,16 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
 
 # ── offline oracle mock (no API) ───────────────────────────────────────────
 
+def mock_blurb(nid, prior):
+    """The oracle's blurb text for one node. The node id is interleaved so
+    that every 4-word window contains it — no two nodes ever share a window,
+    keeping the deterministic blurb-variety net quiet on mock runs (a fixed
+    template would collide on every pair). Tests that craft their own blurbs
+    should build on this for the same reason."""
+    p = f"{prior * 100:.0f}"
+    return f"{nid} ledger sets {nid} this at {nid} near {p}% {nid}"
+
+
 def oracle_mock(graph):
     """A perfect writer+reader that derives correct outputs from the graph, so
     the orchestration round-trips offline. The writer encodes each section as
@@ -1415,9 +1511,7 @@ def oracle_mock(graph):
         if kind == "prior_blurbs":
             ids = re.findall(r"- (\S+) \((?:INTERNAL|LEAF)", user)
             return ChunkBlurbs(blurbs=[NodeBlurb(
-                node_id=i,
-                blurb=(f"sources place the standalone chance of this "
-                       f"near {nmap[i].get('prior', 0.5) * 100:.0f}%"))
+                node_id=i, blurb=mock_blurb(i, nmap[i].get("prior", 0.5)))
                 for i in ids])
         if kind == "qc_lr":
             m = re.search(r"odds factor ([0-9]+(?:\.[0-9]+)?"

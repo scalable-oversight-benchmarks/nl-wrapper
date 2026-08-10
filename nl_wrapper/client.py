@@ -18,9 +18,10 @@ What orchestral gives us natively (so this file no longer hand-rolls it):
   * Structured output — ``Agent.structured(user, schema)`` returns a validated
     Pydantic instance. Native json-schema constrained decoding on Groq; a
     forced-tool fallback (still schema-validated) on Claude.
-  * Prompt caching — handled inside orchestral's Anthropic client; no manual
-    ``cache_control`` breakpoints here. (Groq has no prompt cache; the flag is
-    a no-op there.)
+  * Prompt caching — orchestral's Anthropic client applies ephemeral
+    ``cache_control`` when asked; we ask by default (``prompt_cache=True`` →
+    ``use_prompt_cache`` per call), and cache write/read tokens are tracked
+    in ``usage_total()`` and the CSV. (Groq accepts and ignores the flag.)
   * Cost — read straight from orchestral's per-Agent accounting
     (``Agent.get_total_cost()``); NO hard-coded rate table to keep in sync.
 
@@ -70,7 +71,8 @@ DEFAULT_PROVIDER = "anthropic"
 
 LOG_FIELDS = [
     "timestamp", "kind", "context", "mode", "provider", "model",
-    "output_kind", "input_tokens", "output_tokens", "cost", "duration_s",
+    "output_kind", "input_tokens", "output_tokens",
+    "cache_write_tokens", "cache_read_tokens", "cost", "duration_s",
     "system", "user", "output", "thinking",
 ]
 
@@ -106,21 +108,25 @@ def _supports_adaptive_thinking(model: str) -> bool:
 
 
 def _last_usage(agent):
-    """Best-effort ``(input, output)`` token split from the agent's last
-    response. orchestral records a provider-shaped ``tokens`` dict on each
-    response's ``Usage`` (e.g. ``{"input": ...}`` on Groq, ``{"prompt_tokens":
-    ...}`` on Anthropic); read the most recent one. Returns ``(0, 0)`` if the
-    provider didn't report usage."""
+    """Best-effort ``(input, output, cache_write, cache_read)`` token split
+    from the agent's last response. orchestral records a provider-shaped
+    ``tokens`` dict on each response's ``Usage`` (e.g. ``{"input": ...}`` on
+    Groq, ``{"prompt_tokens": ...}`` on Anthropic; with prompt caching on,
+    Anthropic adds ``cache_creation_input_tokens`` /
+    ``cache_read_input_tokens``). Returns zeros if the provider didn't
+    report usage."""
     try:
         for msg in reversed(agent.context.messages):
             tokens = getattr(getattr(msg, "usage", None), "tokens", None)
             if tokens:
                 tin = tokens.get("input") or tokens.get("prompt_tokens") or 0
                 tout = tokens.get("output") or tokens.get("completion_tokens") or 0
-                return int(tin), int(tout)
+                cw = tokens.get("cache_creation_input_tokens") or 0
+                cr = tokens.get("cache_read_input_tokens") or 0
+                return int(tin), int(tout), int(cw), int(cr)
     except Exception:
         pass
-    return 0, 0
+    return 0, 0, 0, 0
 
 
 def _thinking_text(agent):
@@ -180,6 +186,7 @@ class LLMClient:
                  model: Optional[str] = None, effort: str = "medium",
                  mock: Optional[Callable[..., Any]] = None,
                  max_tokens: int = 16000, max_retries: int = 5,
+                 prompt_cache: bool = True,
                  log_path: Optional[str] = None):
         if provider not in PROVIDERS:
             raise ValueError(
@@ -190,11 +197,13 @@ class LLMClient:
         self.effort = effort
         self.max_tokens = max_tokens
         self.max_retries = max_retries
+        self.prompt_cache = prompt_cache
         self._mock = mock
         self.log_path = log_path or os.environ.get("LLM_LOG_CSV")
         self._context = ""       # free label stamped on every logged call
         self._log_lock = threading.Lock()
-        self._totals = {"calls": 0, "in": 0, "out": 0, "cost": 0.0}
+        self._totals = {"calls": 0, "in": 0, "out": 0,
+                        "cache_write": 0, "cache_read": 0, "cost": 0.0}
         self._llm_cls = None
         if mock is None:
             key = PROVIDERS[provider]["env_key"]
@@ -229,10 +238,14 @@ class LLMClient:
         return note
 
     def _reasoning_kwargs(self) -> dict:
-        """Provider-native reasoning/effort knob, passed via orchestral's
-        llm-kwargs passthrough (forwarded into the provider ``create()``)."""
+        """Provider-native reasoning/effort knob + prompt-cache opt-in,
+        passed via orchestral's llm-kwargs passthrough (forwarded into the
+        provider ``call_api``). ``use_prompt_cache`` makes orchestral apply
+        ephemeral cache_control on Anthropic (0.1x reads / 1.25x writes,
+        tracked in usage); Groq accepts and ignores it."""
         if self.provider == "anthropic":
-            kw = {"max_tokens": self.max_tokens}
+            kw = {"max_tokens": self.max_tokens,
+                  "use_prompt_cache": self.prompt_cache}
             # adaptive thinking + output-effort aren't supported on every
             # Anthropic model (e.g. Haiku 4.5 400s); send a plain call for those.
             if _supports_adaptive_thinking(self.model):
@@ -241,23 +254,27 @@ class LLMClient:
             return kw
         # groq (and other open models): the gpt-oss reasoning knob
         return {"reasoning_effort": self.effort,
-                "max_tokens": self.max_tokens}
+                "max_tokens": self.max_tokens,
+                "use_prompt_cache": self.prompt_cache}
 
     # ── running usage / cost ─────────────────────────────────────────────
     def _accrue(self, agent) -> None:
-        tin, tout = _last_usage(agent)
+        tin, tout, cw, cr = _last_usage(agent)
         with self._log_lock:
             self._totals["calls"] += 1
             self._totals["in"] += tin
             self._totals["out"] += tout
+            self._totals["cache_write"] += cw
+            self._totals["cache_read"] += cr
             # cost from orchestral's per-Agent accounting; a fresh Agent per
             # call means get_total_cost() is exactly this call's cost.
             self._totals["cost"] += float(agent.get_total_cost())
 
     def usage_total(self):
-        """Cumulative ``{calls, in, out, cost}`` across all calls so far. ``cost``
-        is USD from orchestral's per-Agent accounting (accurate per provider/
-        model, no hard-coded rate table)."""
+        """Cumulative ``{calls, in, out, cache_write, cache_read, cost}``.
+        ``cost`` is USD from orchestral's per-Agent accounting (cache-aware
+        rates included; no hard-coded table). ``in`` excludes cached-prefix
+        tokens — the true input volume is in + cache_write + cache_read."""
         with self._log_lock:
             return dict(self._totals)
 
@@ -318,12 +335,13 @@ class LLMClient:
             mode = "api-repaired"     # double-encoded payload, salvaged locally
         agent = holder["agent"]
         self._accrue(agent)
-        tin, tout = _last_usage(agent)
+        tin, tout, cw, cr = _last_usage(agent)
         self._log(kind=kind, mode=mode, output_kind="structured",
                   system=system, user=user,
                   output=(out.model_dump_json() if out is not None else ""),
                   thinking=_thinking_text(agent),
                   input_tokens=tin, output_tokens=tout,
+                  cache_write_tokens=cw, cache_read_tokens=cr,
                   cost=float(agent.get_total_cost()),
                   duration_s=round(time.monotonic() - start, 3))
         return out
@@ -350,11 +368,12 @@ class LLMClient:
                                 on_retry=self._note_retry(kind))
         agent = holder["agent"]
         self._accrue(agent)
-        tin, tout = _last_usage(agent)
+        tin, tout, cw, cr = _last_usage(agent)
         self._log(kind=kind, mode="api", output_kind="text",
                   system=system, user=user, output=out,
                   thinking=_thinking_text(agent),
                   input_tokens=tin, output_tokens=tout,
+                  cache_write_tokens=cw, cache_read_tokens=cr,
                   cost=float(agent.get_total_cost()),
                   duration_s=round(time.monotonic() - start, 3))
         return out

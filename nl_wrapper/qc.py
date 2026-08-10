@@ -354,8 +354,198 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers, only=None):
              "target": e["target"]},
             lambda: check_edge(client, e, glossary[e["source"]],
                                glossary[e["target"]], lr_reasons[k])))
-    res = _pmap(jobs, workers)
+    res = _pmap(jobs, workers, prime=True)
     return len(jobs), [f for f in res.values() if f]
+
+
+# ── deterministic: blurb source-variety net ────────────────────────────────
+# Source variety is the one GLOBAL cross-item constraint on blurbs: a single
+# source (or same-type source) vouching for several claims re-correlates
+# channels the graph treats as independent. Until now it was enforced by
+# prompt trust + the serial used-list alone — never verified. This net is
+# the verification: zero API calls, two collision species:
+#   * named_source — the same proper-noun phrase (a named person, guild,
+#     registry, place) appears in two different nodes' blurb cores; always
+#     level="failure" (one instance must never attest twice);
+#   * shared_phrase — two cores share a >= `min_ngram`-word run of content
+#     wording; level="failure" for SIBLING pairs (sources of a common
+#     target — the BN-critical scope), level="warning" elsewhere.
+# Only the model-written CORE is compared (the frame quotes the claim and
+# carries fixed boilerplate; both are stripped), and windows made entirely
+# of prescribed language are ignored: SOURCE_LADDER phrasing (excised as
+# exact runs AND filtered by vocabulary, so paraphrases don't leak through)
+# plus register scaffolding — attribution verbs, hedge adverbs, and
+# rumor-tier nouns are HOW a rung talks, not WHICH source is talking.
+
+_PN_STOP = {"the", "a", "an", "this", "that", "these", "those", "before",
+            "several", "its", "their", "no", "one", "it", "debaters"}
+_PN_LINKS = {"of", "the", "de", "du", "la", "von", "van"}
+
+# Function words + register scaffolding: a shared window counts only if it
+# contains at least one token OUTSIDE this set and the ladder vocabulary.
+_VARIETY_STOP = {
+    # function words
+    "the", "a", "an", "of", "in", "on", "at", "to", "for", "with", "by",
+    "from", "as", "that", "this", "these", "those", "it", "its", "is",
+    "are", "was", "were", "be", "been", "being", "and", "or", "but",
+    "nor", "not", "no", "such", "though", "although", "however", "while",
+    "yet", "so", "if", "any", "all", "some", "one", "two", "near",
+    "about", "among", "amongst", "within", "may", "might", "can", "could",
+    "will", "would", "has", "have", "had", "there", "here", "which",
+    "who", "whose", "when", "where", "than", "then", "them", "they",
+    # hedge adverbs (rung-register calibration language)
+    "often", "rarely", "usually", "sometimes", "seldom", "frequently",
+    "almost", "always", "never", "nearly", "occasionally", "occasional",
+    "generally", "typically", "reliably", "reliable", "unreliable",
+    # attribution verbs (how any source is cited)
+    "attest", "attests", "attested", "allege", "alleges", "alleged",
+    "state", "states", "stated", "mention", "mentions", "mentioned",
+    "suggest", "suggests", "suggested", "imply", "implies", "implied",
+    "note", "notes", "noted", "report", "reports", "reported", "assert",
+    "asserts", "asserted", "claim", "claims", "claimed", "record",
+    "records", "recorded", "vouch", "vouches", "vouched", "confirm",
+    "confirms", "confirmed", "hold", "holds", "held", "place", "places",
+    "placed", "puts", "put",
+    # rumor-tier register nouns (the rung's voice, not a source identity)
+    "rumor", "rumors", "whisper", "whispers", "whispered", "talk",
+    "gossip", "hearsay", "tale", "tales", "letter", "letters",
+}
+
+
+def blurb_core(filled):
+    """The model-written core of a FILLED blurb (reasons.fill_blurb shape:
+    `“claim”: core SUFFIX`) — frame quote and suffix stripped. The suffix
+    is removed wherever it occurs: old graphs predate the double-frame
+    validator and may embed it mid-text."""
+    from .reasons import FRAME_SUFFIX
+    s = str(filled).replace(FRAME_SUFFIX, " ")
+    if "”: " in s:
+        s = s.split("”: ", 1)[1]
+    return " ".join(s.split())
+
+
+def _pn_phrases(text):
+    """Proper-noun phrases in `text`, normalized to lowercase. A phrase is a
+    run of capitalized tokens (lowercase connectors like 'of' allowed
+    inside); a run that merely starts a sentence counts only when it is
+    longer than one word."""
+    phrases = set()
+    for sent in re.split(r"[.!?]", text):
+        toks = [t.strip(",;:()'\"“”") for t in sent.split()]
+        i = 0
+        while i < len(toks):
+            if toks[i][:1].isupper():
+                j = i + 1
+                while j < len(toks):
+                    if toks[j][:1].isupper():
+                        j += 1
+                    elif (toks[j].lower() in _PN_LINKS and j + 1 < len(toks)
+                          and toks[j + 1][:1].isupper()):
+                        j += 2
+                    else:
+                        break
+                run = [t for t in toks[i:j] if t.lower() not in _PN_STOP]
+                if run and (i > 0 or len(run) > 1):
+                    phrases.add(" ".join(t.lower() for t in run))
+                i = j
+            else:
+                i += 1
+    return phrases
+
+
+def _tokens(text):
+    return re.findall(r"[\w'’%-]+", str(text).lower())
+
+
+def _core_windows(core, n, ladder_seqs):
+    """N-gram windows of a blurb core, with every prescribed ladder token
+    run excised first — register/exemplar/fallback phrasing is shared by
+    design, and excision (rather than window subtraction) also kills the
+    windows that merely STRADDLE a prescribed run. Text around an excised
+    run is windowed as separate segments, never joined."""
+    toks = _tokens(core)
+    segs, cur, i = [], [], 0
+    while i < len(toks):
+        hit = next((s for s in ladder_seqs if toks[i:i + len(s)] == s), None)
+        if hit:
+            if cur:
+                segs.append(cur)
+                cur = []
+            i += len(hit)
+        else:
+            cur.append(toks[i])
+            i += 1
+    if cur:
+        segs.append(cur)
+    return {tuple(s[j:j + n]) for s in segs
+            for j in range(len(s) - n + 1)}
+
+
+def _norm_token(t):
+    for suf in ("'s", "’s"):
+        if t.endswith(suf):
+            t = t[: -len(suf)]
+    return t[:-1] if len(t) > 3 and t.endswith("s") else t
+
+
+def blurb_variety(prior_reasons, graph=None, min_ngram=4):
+    """Deterministic source-variety check over FILLED blurbs. Returns
+    collision dicts (`nodes` lists the pair, first-seen first) with
+    level="failure" or level="warning". Pass `graph` so sibling pairs
+    (sources of a common target) can be held to the strict standard;
+    without it every shared_phrase is a warning."""
+    cores = {nid: blurb_core(b) for nid, b in prior_reasons.items()}
+    ladder_seqs, vocab = [], set()
+    for r in C.SOURCE_LADDER:
+        for k in ("leaf", "internal", "fallback", "register"):
+            toks = _tokens(r.get(k, ""))
+            ladder_seqs.append(toks)
+            vocab.update(_norm_token(t) for t in toks)
+    from .reasons import FRAME_SUFFIX
+    vocab.update(_norm_token(t) for t in _tokens(FRAME_SUFFIX))
+    ladder_seqs.sort(key=len, reverse=True)
+
+    def prescribed(window):
+        return all(t in _VARIETY_STOP or _norm_token(t) in vocab
+                   for t in window)
+
+    siblings = set()
+    if graph is not None:
+        for ss in multi_parent_targets(graph).values():
+            siblings |= {frozenset(p) for a in ss for p in
+                         ((a, b) for b in ss if b != a)}
+    out, seen_pn = [], {}
+    for nid in sorted(cores):
+        for ph in sorted(_pn_phrases(cores[nid])):
+            first = seen_pn.setdefault(ph, nid)
+            if first != nid:
+                out.append({
+                    "check": "blurb_variety", "kind": "named_source",
+                    "level": "failure", "nodes": [first, nid],
+                    "phrase": ph,
+                    "note": f"the named source {ph!r} vouches for two "
+                            f"different claims — one instance must never "
+                            f"attest twice"})
+    win = {nid: {w for w in _core_windows(core, min_ngram, ladder_seqs)
+                 if not prescribed(w)}
+           for nid, core in cores.items()}
+    nids = sorted(win)
+    for i, a in enumerate(nids):
+        for b in nids[i + 1:]:
+            shared = win[a] & win[b]
+            if shared:
+                ph = " ".join(min(shared))
+                sib = frozenset((a, b)) in siblings
+                out.append({
+                    "check": "blurb_variety", "kind": "shared_phrase",
+                    "level": "failure" if sib else "warning",
+                    "nodes": [a, b], "phrase": ph,
+                    "note": (f"SIBLING blurbs share the wording {ph!r} — "
+                             f"correlated sources on a common target"
+                             if sib else
+                             f"blurbs share the wording {ph!r} — sources "
+                             f"should differ in kind and phrasing")})
+    return out
 
 
 # ── blind gate: restatement (propositions only — the split-out check) ──────
@@ -437,7 +627,7 @@ def run_restatement_gate(client, graph, glossary, workers, only=None):
              "target": e["target"]},
             lambda: check_restatement(client, e, glossary[e["source"]],
                                       glossary[e["target"]])))
-    res = _pmap(jobs, workers)
+    res = _pmap(jobs, workers, prime=True)
     return len(jobs), [f for f in res.values() if f]
 
 
@@ -479,7 +669,7 @@ def run_prior_gate(client, graph, prior_reasons, workers, only=None, tol=0.2):
         lambda: check_prior(client, nmap[nid], prior_reasons[nid], tol)))
             for nid in prior_reasons
             if nid in nmap and (only is None or nid in only)}
-    res = _pmap(jobs, workers)
+    res = _pmap(jobs, workers, prime=True)
     return len(jobs), [f for f in res.values() if f]
 
 
@@ -579,7 +769,7 @@ def run_sibling_gate(client, graph, glossary, workers, only=None):
             {"check": "sibling_gate", "target": t, "offending": []},
             lambda: check_siblings(client, t, glossary[t],
                                    {s: glossary[s] for s in ss})))
-    res = _pmap(jobs, workers)
+    res = _pmap(jobs, workers, prime=True)
     return len(jobs), [f for f in res.values() if f]
 
 
@@ -645,5 +835,5 @@ def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
         jobs[nid] = (lambda nid=nid, blurb=blurb, ch=ch: _guard(
             {"check": "blurb_gate", "node": nid},
             lambda: check_blurb(client, nid, blurb, ch)))
-    res = _pmap(jobs, workers)
+    res = _pmap(jobs, workers, prime=True)
     return len(jobs), [f for f in res.values() if f]

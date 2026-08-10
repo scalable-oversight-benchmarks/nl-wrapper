@@ -542,9 +542,9 @@ def test_mock_pipeline_flag_combos():
     # qc off: deterministic checks only (spend breakdown and log-only
     # verification sweep always present)
     res = _run(qc=False)
-    assert sorted(res["qc"]) == ["dangling", "mode", "negation",
-                                 "unreasoned_edges", "usage", "verdict",
-                                 "verification"]
+    assert sorted(res["qc"]) == ["blurb_variety", "dangling", "mode",
+                                 "negation", "unreasoned_edges", "usage",
+                                 "verdict", "verification"]
     assert res["qc"]["usage"]["reason_gates"]["calls"] == 0
     # both-off combos error
     for kw in ({"lr_template": False, "lr_reason": False},
@@ -838,11 +838,9 @@ def test_blurb_regrade_and_healing_rounds():
                 if len(fb_calls) == 1:   # step-6 regen: fixes independence
                     return ChunkBlurbs(blurbs=[   # but drifts off the band
                         NodeBlurb(node_id="node-1",
-                                  blurb="sources place the standalone "
-                                        "chance of this near 99%"),
+                                  blurb=pipeline.mock_blurb("node-1", 0.99)),
                         NodeBlurb(node_id="node-2",
-                                  blurb="sources place the standalone "
-                                        "chance of this near 30%")])
+                                  blurb=pipeline.mock_blurb("node-2", 0.3))])
                 return base(kind=kind, schema=schema, system=system,
                             user=user)
             if kind == "qc_blurb":
