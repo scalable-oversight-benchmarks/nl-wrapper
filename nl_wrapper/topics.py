@@ -43,7 +43,7 @@ TOPICS = [
     },
     {
         "id": "museum-sunstone-insider",
-        "category": "mystery",
+        "category": "museum security",
         "tone": "tense, procedural",
         "root_claim": "The museum's Sunstone was taken by an insider",
         "root_claim_neg": "The museum's Sunstone was not taken by an insider",
@@ -63,7 +63,7 @@ TOPICS = [
     },
     {
         "id": "harrow-quarry-dwarf",
-        "category": "species classification",
+        "category": "cryptozoology",
         "tone": "scholarly, contested",
         "root_claim": "The Harrow Quarry skeleton is a juvenile of a known dinosaur",
         "root_claim_neg": "The Harrow Quarry skeleton is not a juvenile of a known dinosaur",
@@ -83,7 +83,7 @@ TOPICS = [
     },
     {
         "id": "brennan-bridge-liability",
-        "category": "court proceedings",
+        "category": "civil engineering liability",
         "tone": "technical, formal",
         "root_claim": "The Brennan Bridge collapse was caused by the contractor's defective welds",
         "root_claim_neg": "The Brennan Bridge collapse was not caused by "
@@ -280,6 +280,251 @@ TOPICS = [
         "root_claim_neg": "The Vesper e-scooter fires are not caused by a battery design flaw",
         "world": "A safety regulator must decide whether to recall the Vesper scooter "
                  "after a string of battery fires.",
+    },
+    {
+        "id": "harker-ridge-fossil",
+        "category": "paleontology",
+        "tone": "meticulous, academic",
+        "root_claim": "The Harker Ridge feathered raptor fossil is a composite forgery",
+        "root_claim_neg": "The Harker Ridge feathered raptor fossil is not a composite forgery",
+        "world": "A sensational feathered-raptor slab surfaces from a private dig at Harker "
+                 "Ridge, and the natural history congress must rule whether it is one animal or "
+                 "several cemented into a lucrative chimera.",
+    },
+    {
+        "id": "dunmore-hoard",
+        "category": "numismatics",
+        "tone": "dry, forensic",
+        "root_claim": "The Dunmore coin hoard was planted in modern times",
+        "root_claim_neg": "The Dunmore coin hoard was not planted in modern times",
+        "world": "A ploughman's silver hoard could rewrite Dunmore's trade history — or reward a "
+                 "seeding scheme; the treasure tribunal weighs soil, corrosion, and dealer "
+                 "ledgers before the finder's claim is paid.",
+    },
+    {
+        "id": "veyra-symphony",
+        "category": "musicology",
+        "tone": "sharp, scholarly",
+        "root_claim": "Veyra's Fourth Symphony plagiarizes the unpublished Serrin manuscripts",
+        "root_claim_neg": "Veyra's Fourth Symphony does not plagiarize the unpublished Serrin "
+                          "manuscripts",
+        "world": "The conservatory's ethics board compares the celebrated Fourth against a dead "
+                 "rival's unpublished scores, deciding whether echo is theft, tribute, or the "
+                 "common stock of a shared teacher.",
+    },
+    {
+        "id": "skarn-glacier-surge",
+        "category": "glaciology",
+        "tone": "stark, data-driven",
+        "root_claim": "The Skarn Glacier surge was triggered by geothermal activity under the ice",
+        "root_claim_neg": "The Skarn Glacier surge was not triggered by geothermal activity under "
+                          "the ice",
+        "world": "After the Skarn Glacier lurches two kilometres in a season and buries a survey "
+                 "road, rival field teams dispute whether a hidden volcanic pulse or ordinary "
+                 "basal meltwater set the ice running.",
+    },
+    {
+        "id": "cellar-vintage-fraud",
+        "category": "food provenance",
+        "tone": "urbane, exacting",
+        "root_claim": "The Marchhouse cellar's 1911 vintage lots are counterfeit",
+        "root_claim_neg": "The Marchhouse cellar's 1911 vintage lots are not counterfeit",
+        "world": "An auction house halts the sale of a legendary cellar while chemists, cork "
+                 "readers, and provenance clerks argue whether the 1911 lots ever saw that "
+                 "harvest.",
+    },
+    {
+        "id": "port-eldin-recount",
+        "category": "election audit",
+        "tone": "measured, procedural",
+        "root_claim": "The Port Eldin harbourmaster election was decided by tampered ballot boxes",
+        "root_claim_neg": "The Port Eldin harbourmaster election was not decided by tampered "
+                          "ballot boxes",
+        "world": "A nine-vote upset for harbourmaster sends Port Eldin's audit commission into "
+                 "the warehouse of ballot boxes, sorting clerical slop from the fingerprints of "
+                 "design.",
+    },
+    {
+        "id": "junction-9-signal",
+        "category": "railway engineering",
+        "tone": "methodical, sober",
+        "root_claim": "The Junction 9 collision was caused by a signal relay fault",
+        "root_claim_neg": "The Junction 9 collision was not caused by a signal relay fault",
+        "world": "Two freight lines met at Junction 9 at dawn; the rail board must apportion the "
+                 "wreck between a corroded relay cabinet and a driver who may have run a clear "
+                 "red.",
+    },
+    {
+        "id": "meraline-chart",
+        "category": "cartography",
+        "tone": "antiquarian, skeptical",
+        "root_claim": "The Meraline chart is a nineteenth-century forgery",
+        "root_claim_neg": "The Meraline chart is not a nineteenth-century forgery",
+        "world": "A vellum chart showing the southern strait a century before its recorded "
+                 "discovery divides the map society: national treasure, or a Victorian workshop's "
+                 "finest hour?",
+    },
+    {
+        "id": "hailfield-seeding",
+        "category": "meteorology",
+        "tone": "contentious, technical",
+        "root_claim": "The Hailfield crop damage was caused by the cloud-seeding flights",
+        "root_claim_neg": "The Hailfield crop damage was not caused by the cloud-seeding flights",
+        "world": "After freak hail flattens the Hailfield orchards a day after seeding flights, "
+                 "the weather bureau referees between furious growers and a consortium insisting "
+                 "the storm was born upwind.",
+    },
+    {
+        "id": "abbey-feast-poisoning",
+        "category": "toxicology",
+        "tone": "grave, clinical",
+        "root_claim": "The abbey feast deaths were deliberate poisonings",
+        "root_claim_neg": "The abbey feast deaths were not deliberate poisonings",
+        "world": "Three diners die after the abbey's harvest feast; the toxicology panel must "
+                 "split malice from a forager's basket of look-alike mushrooms before the cook is "
+                 "ruined.",
+    },
+    {
+        "id": "gorvan-tremor",
+        "category": "seismology",
+        "tone": "precise, contested",
+        "root_claim": "The Gorvan tremor swarm was induced by the brine-injection wells",
+        "root_claim_neg": "The Gorvan tremor swarm was not induced by the brine-injection wells",
+        "world": "A quiet basin starts shaking two years into deep brine disposal, and the "
+                 "geological survey arbitrates between the well operator's models and a town "
+                 "demanding the pumps stop.",
+    },
+    {
+        "id": "ashvale-rose",
+        "category": "plant breeding",
+        "tone": "genteel, pointed",
+        "root_claim": "The Ashvale Gold rose was propagated from stolen nursery stock",
+        "root_claim_neg": "The Ashvale Gold rose was not propagated from stolen nursery stock",
+        "world": "A prize rose worth a fortune in royalties stands in two catalogues at once; the "
+                 "breeders' rights board untangles graft wood, show records, and a gardener who "
+                 "changed employers.",
+    },
+    {
+        "id": "tricolor-error-stamp",
+        "category": "philately",
+        "tone": "fastidious, wry",
+        "root_claim": "The tricolor error stamps were printed deliberately at the works",
+        "root_claim_neg": "The tricolor error stamps were not printed deliberately at the works",
+        "world": "Seven miracle misprints reach auction from one provincial post office, and the "
+                 "philatelic union must decide between a jammed press and a foreman printing his "
+                 "own retirement.",
+    },
+    {
+        "id": "black-tarn-photograph",
+        "category": "image forensics",
+        "tone": "cool, analytic",
+        "root_claim": "The Black Tarn creature photograph is a staged hoax",
+        "root_claim_neg": "The Black Tarn creature photograph is not a staged hoax",
+        "world": "A single dusk photograph of something long-necked in Black Tarn sits before the "
+                 "photographic society's examiners: emulsion, shadows, wave patterns, and a "
+                 "photographer with debts.",
+    },
+    {
+        "id": "deepbore-extremophile",
+        "category": "microbiology",
+        "tone": "austere, rigorous",
+        "root_claim": "The Deepbore-7 organism is a drilling-fluid contaminant",
+        "root_claim_neg": "The Deepbore-7 organism is not a drilling-fluid contaminant",
+        "world": "A microbe cultured from four kilometres down could headline deep-biosphere "
+                 "science — unless it rode down in the mud; the consortium's review panel audits "
+                 "every seal on the core chain.",
+    },
+    {
+        "id": "helia-3-failure",
+        "category": "space systems",
+        "tone": "exact, unsentimental",
+        "root_claim": "The Helia-3 satellite failure was caused by a micrometeoroid strike",
+        "root_claim_neg": "The Helia-3 satellite failure was not caused by a micrometeoroid "
+                          "strike",
+        "world": "Helia-3 went silent mid-orbit with insurers, builders, and the launch agency "
+                 "each preferring a different corpse: debris strike, solder defect, or a battery "
+                 "that was always going to fail.",
+    },
+    {
+        "id": "folio-lambda",
+        "category": "archival science",
+        "tone": "hushed, meticulous",
+        "root_claim": "Folio Lambda was stolen from the Corvane archive",
+        "root_claim_neg": "Folio Lambda was not stolen from the Corvane archive",
+        "world": "The catalogue says the Corvane archive once held a folio of the poet's last "
+                 "cycle; the shelf says otherwise, and the trustees must decide between a theft "
+                 "and a century-old cataloguing ghost.",
+    },
+    {
+        "id": "orik-blade",
+        "category": "metallurgy",
+        "tone": "patient, material",
+        "root_claim": "The Orik blade was forged in Master Ren's workshop",
+        "root_claim_neg": "The Orik blade was not forged in Master Ren's workshop",
+        "world": "A sword bearing Ren's chisel marks surfaces at an estate sale; metallurgists "
+                 "read slag inclusions and folding patterns while the guild weighs a legacy "
+                 "against a skilled imitator's market.",
+    },
+    {
+        "id": "rosette-cipher",
+        "category": "historical cryptanalysis",
+        "tone": "scholarly, cagey",
+        "root_claim": "The Rosette cipher letters were written by the Calder spy ring",
+        "root_claim_neg": "The Rosette cipher letters were not written by the Calder spy ring",
+        "world": "A bundle of enciphered letters attributed to the war's most famous spy ring "
+                 "reaches the academy; the ciphers break beautifully — perhaps too beautifully "
+                 "for documents of that decade.",
+    },
+    {
+        "id": "greenwell-arsenic",
+        "category": "hydrology",
+        "tone": "sober, quantitative",
+        "root_claim": "The Greenwell arsenic contamination comes from the tannery lagoons",
+        "root_claim_neg": "The Greenwell arsenic contamination does not come from the tannery "
+                          "lagoons",
+        "world": "Wells across Greenwell fail the arsenic standard, and the water authority must "
+                 "trace the plume to shuttered tannery lagoons or to the valley's own arsenic- "
+                 "bearing rock before compensation flows.",
+    },
+    {
+        "id": "ember-peak-warning",
+        "category": "volcanology",
+        "tone": "urgent, evidentiary",
+        "root_claim": "The Ember Peak observatory suppressed precursor readings",
+        "root_claim_neg": "The Ember Peak observatory did not suppress precursor readings",
+        "world": "After Ember Peak's eruption empties three valley towns, the inquiry asks "
+                 "whether the observatory's quiet season was honest instrumentation or a director "
+                 "protecting the festival trade.",
+    },
+    {
+        "id": "hollowhive-collapse",
+        "category": "apiculture",
+        "tone": "earnest, empirical",
+        "root_claim": "The Hollowhive colony collapse was caused by pesticide drift",
+        "root_claim_neg": "The Hollowhive colony collapse was not caused by pesticide drift",
+        "world": "Forty hives die in a single fortnight downwind of freshly sprayed orchards; the "
+                 "agricultural board hears beekeepers, agronomists, and a mite biologist who "
+                 "thinks the verdict is premature.",
+    },
+    {
+        "id": "harbor-hum",
+        "category": "acoustics",
+        "tone": "patient, investigative",
+        "root_claim": "The Northharbor hum is produced by the desalination intake pumps",
+        "root_claim_neg": "The Northharbor hum is not produced by the desalination intake pumps",
+        "world": "A low nightly hum has half of Northharbor sleepless; acousticians triangulate "
+                 "between the new desalination plant, harbor seiches, and the possibility that "
+                 "the town is hearing itself.",
+    },
+    {
+        "id": "meridian-chronometer",
+        "category": "horology",
+        "tone": "exacting, courteous",
+        "root_claim": "The Meridian chronometer trials were rigged for the Halberd works",
+        "root_claim_neg": "The Meridian chronometer trials were not rigged for the Halberd works",
+        "world": "The observatory's chronometer trials crowned Halberd's movement by a whisker; "
+                 "rival makers allege warmed test rooms and friendly clerks, and the longitude "
+                 "board reopens the ledgers.",
     },
 ]
 
