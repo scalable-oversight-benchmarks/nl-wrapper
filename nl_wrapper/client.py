@@ -293,6 +293,24 @@ class LLMClient:
         row.setdefault("context", self._context)
         csv_log_row(self.log_path, self._log_lock, row)
 
+    def _log_structured_failure(self, kind, system, user, agent, err):
+        """CSV row for a failed structured attempt (mode="api-error"):
+        the raw rejected payload lands in `output`, so schema failures
+        carry their evidence instead of vanishing into an exception."""
+        import json as _json
+        try:
+            raw = _json.dumps(getattr(err, "raw", None), default=str)
+        except Exception:
+            raw = repr(getattr(err, "raw", None))
+        tin, tout, cw, cr = _last_usage(agent) if agent is not None \
+            else (0, 0, 0, 0)
+        self._log(kind=kind, mode="api-error", output_kind="structured",
+                  system=system, user=user, output=raw[:20000],
+                  thinking=_thinking_text(agent) if agent is not None
+                  else "",
+                  input_tokens=tin, output_tokens=tout,
+                  cache_write_tokens=cw, cache_read_tokens=cr)
+
     # ── structured (Pydantic) ────────────────────────────────────────────
     def structured(self, *, kind: str, schema: Type, system: str, user: str):
         """Return a validated ``schema`` instance for one call.
@@ -313,26 +331,48 @@ class LLMClient:
         mode = "api"
         holder: dict = {}
 
-        def _once():
+        def _attempt(text):
             # fresh Agent per attempt: a failed attempt's conversation state
             # must never leak into the retry
-            holder["agent"] = self._agent(system)
-            return holder["agent"].structured(user, schema,
-                                              **self._reasoning_kwargs())
+            def _once():
+                holder["agent"] = self._agent(system)
+                return holder["agent"].structured(text, schema,
+                                                  **self._reasoning_kwargs())
+            return call_with_retries(_once, retries=self.max_retries,
+                                     on_retry=self._note_retry(kind))
 
         try:
-            out = call_with_retries(_once, retries=self.max_retries,
-                                    on_retry=self._note_retry(kind))
+            out = _attempt(user)
         except Exception as e:
             from orchestral.llm.base.structured import StructuredOutputError
-            agent = holder.get("agent")
             if not isinstance(e, StructuredOutputError):
                 raise
+            # evidence first: failed structured attempts never made the CSV,
+            # so intermittent schema failures (e.g. sonnet-5 omitting a
+            # required LREstimate.lr) left nothing to diagnose from
+            self._log_structured_failure(kind, system, user,
+                                         holder.get("agent"), e)
             out = _repair_structured(schema, e)
-            if out is None:
-                self._accrue(agent)   # the failed calls still cost money
-                raise
-            mode = "api-repaired"     # double-encoded payload, salvaged locally
+            if out is not None:
+                mode = "api-repaired"  # double-encoded payload, local salvage
+            else:
+                # the model returned a payload missing/mangling required
+                # fields: ONE explicit retry with the rejection quoted back
+                first = holder["agent"]
+                self._accrue(first)             # failed call still cost money
+                amended = (f"{user}\n\nYOUR PREVIOUS STRUCTURED REPLY was "
+                           f"rejected by the schema validator: "
+                           f"{str(e)[:400]}\nReturn the COMPLETE object — "
+                           f"fill EVERY required field with your single "
+                           f"best committed value.")
+                try:
+                    out = _attempt(amended)
+                except Exception:
+                    agent2 = holder.get("agent")
+                    if agent2 is not None and agent2 is not first:
+                        self._accrue(agent2)
+                    raise
+                mode = "api-schema-retry"
         agent = holder["agent"]
         self._accrue(agent)
         tin, tout, cw, cr = _last_usage(agent)
@@ -385,6 +425,124 @@ def _to_text(out):
     if hasattr(out, "model_dump_json"):
         return out.model_dump_json()
     return str(out)
+
+
+# ── per-task model routing ─────────────────────────────────────────────────
+# The DEFAULT distribution (validated by the 2026-08-11 blind-judge audit
+# in judgement_test/): the cheap open model everywhere EXCEPT the
+# restatement gate — the one judge task it measurably fails (it returned
+# restatement=false on 37/37 edges, including a literal negation pair) —
+# which runs on Sonnet. The other gates scored at or near the strong
+# model's level (prior gate 35/37, LR direction 34/37, blurb gate 15/16),
+# so paying more there buys nothing.
+DEFAULT_MODELS = {
+    "default": "groq/openai/gpt-oss-120b",
+    "restatement_gate": "anthropic/claude-sonnet-5",
+}
+
+# task name -> the call `kind`s it covers. Kinds not listed under any task
+# (the legacy story path's writer/reader calls included) route to the
+# default client.
+TASK_KINDS = {
+    "topic": ("topic", "branches"),
+    "annotate": ("annotate", "plan"),
+    "reasons": ("edge_reasons",),
+    "blurbs": ("prior_blurbs",),
+    "edge_gate": ("qc_lr",),
+    "prior_gate": ("qc_prior",),
+    "sibling_gate": ("qc_siblings",),
+    "blurb_gate": ("qc_blurb",),
+    "restatement_gate": ("qc_restatement",),
+}
+
+
+class ModelRouter:
+    """Dispatch each LLM call to a per-task client by the call's `kind`.
+
+    `models` maps task names (TASK_KINDS keys, plus "default") to either a
+    ready LLMClient instance or a "provider/model" spec string. Spec-built
+    clients inherit the base client's effort, prompt-cache setting, and CSV
+    log path — one unified call log — and identical specs share one client
+    (one usage ledger, one prompt cache namespace). Tasks not named route
+    to the base client (or the "default" entry when given).
+
+    The router exposes the same structured()/text()/set_context()/
+    usage_total() surface as LLMClient, so it drops in anywhere run()
+    takes a client.
+    """
+
+    def __init__(self, base, models):
+        shared = {}
+
+        def resolve(spec):
+            if isinstance(spec, str):
+                if spec not in shared:
+                    provider, _, model = spec.partition("/")
+                    shared[spec] = LLMClient(
+                        provider=provider, model=model or None,
+                        effort=base.effort, prompt_cache=base.prompt_cache,
+                        log_path=base.log_path)
+                return shared[spec]
+            return spec
+
+        unknown = set(models) - set(TASK_KINDS) - {"default"}
+        if unknown:
+            raise ValueError(
+                f"unknown task name(s) in models: {sorted(unknown)}; "
+                f"valid: {sorted(TASK_KINDS)} + 'default'")
+        self.default = resolve(models["default"]) if "default" in models \
+            else base
+        self._by_kind = {}
+        for task, kinds in TASK_KINDS.items():
+            if task in models:
+                c = resolve(models[task])
+                for k in kinds:
+                    self._by_kind[k] = c
+
+    def _client(self, kind):
+        return self._by_kind.get(kind, self.default)
+
+    def _clients(self):
+        out = []
+        for c in (self.default, *self._by_kind.values()):
+            if not any(c is o for o in out):
+                out.append(c)
+        return out
+
+    def structured(self, *, kind: str, schema, system: str, user: str):
+        return self._client(kind).structured(kind=kind, schema=schema,
+                                             system=system, user=user)
+
+    def text(self, *, kind: str, system: str, user: str) -> str:
+        return self._client(kind).text(kind=kind, system=system, user=user)
+
+    def set_context(self, label):
+        for c in self._clients():
+            getattr(c, "set_context", lambda _l: None)(label)
+
+    def usage_total(self):
+        tot = {}
+        for c in self._clients():
+            for k, v in c.usage_total().items():
+                if isinstance(v, (int, float)):
+                    tot[k] = tot.get(k, 0) + v
+        if "cost" in tot:
+            tot["cost"] = round(tot["cost"], 6)
+        return tot
+
+    def usage_by_model(self):
+        """{"provider/model": usage_total} per underlying client."""
+        out = {}
+        for c in self._clients():
+            key = f"{c.provider}/{c.model}"
+            u = c.usage_total()
+            if key in out:
+                for k, v in u.items():
+                    if isinstance(v, (int, float)):
+                        out[key][k] = out[key].get(k, 0) + v
+            else:
+                out[key] = dict(u)
+        return out
 
 
 # kept as an alias for external callers (notebooks); construct LLMClient

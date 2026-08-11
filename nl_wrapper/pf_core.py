@@ -113,6 +113,43 @@ def assign_types(nodes, edges, conjunctions=None):
 
 # ── Native <-> legacy conversion ─────────────────────────────────────────
 
+def is_native(graph):
+    """True when `graph` is a probability-flow Argument.to_dict() payload
+    (nodes carry `type`) rather than the legacy pipeline dict (`ntype`)."""
+    nodes = graph.get("nodes") or []
+    return bool(nodes) and "ntype" not in nodes[0] and "type" in nodes[0]
+
+
+# decoration fields grafted onto the native payload (see graft_native)
+_NODE_GRAFT = ("proposition", "fuzzy", "prior_template", "prior_reason",
+               "prior_reason_and_template")
+_EDGE_GRAFT = ("proposition", "fuzzy", "lr_template", "lr_reason",
+               "lr_reason_and_template")
+
+
+def graft_native(native, enriched):
+    """The superset gold graph: the native payload with every decoration
+    field from the `enriched` legacy graph grafted onto its nodes (by id)
+    and edges (by (source, target)). The native `desc` slot is dropped —
+    `proposition` is the canonical claim field."""
+    import json
+    nmap = {n["id"]: n for n in enriched["nodes"]}
+    emap = {(e["source"], e["target"]): e for e in enriched["edges"]}
+    out = json.loads(json.dumps(native))            # deep copy
+    for n in out["nodes"]:
+        src = nmap.get(n["id"], {})
+        for f in _NODE_GRAFT:
+            if f in src:
+                n[f] = src[f]
+        n.pop("desc", None)
+    for e in out["edges"]:
+        src = emap.get((e["source"], e["target"]), {})
+        for f in _EDGE_GRAFT:
+            if f in src:
+                e[f] = src[f]
+    return out
+
+
 def from_native(native):
     """A probability-flow Argument.to_dict() payload -> legacy graph dict
     (with types re-derived by assign_types for pipeline consistency)."""

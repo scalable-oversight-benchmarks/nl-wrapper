@@ -23,16 +23,16 @@ def test_run_restatement_gate_enumeration_and_only():
         seen.append(user)
         return RestatementVerdict(restatement=False)
 
-    n, fails = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH,
-                                       glossary, workers=4)
+    ks, fails = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH,
+                                        glossary, workers=4)
     n_def = sum(1 for e in GRAPH["edges"] if not qc._is_strict(e))
-    assert n == n_def == len(seen) and fails == []
+    assert len(ks) == n_def == len(seen) and fails == []
     e0 = next(e for e in GRAPH["edges"] if not qc._is_strict(e))
     key = (e0["source"], e0["target"])
     seen.clear()
-    n, _ = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH, glossary,
-                                   workers=4, only={key})
-    assert n == 1 and len(seen) == 1
+    ks, _ = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH, glossary,
+                                    workers=4, only={key})
+    assert ks == [key] and len(seen) == 1
 
 
 def test_pipeline_routes_restatement_to_separate_judge_and_repairs():

@@ -321,16 +321,23 @@ def test_validate_should_ban_and_bounds():
             raise AssertionError(f"accepted: {bad}")
         except ValueError as e:
             assert "should" in str(e) or "'should'/'ought'" in str(e)
+    # bounds are STATED targets with silent enforcement slack (reason-clause
+    # asymmetry: 8-25 stated -> 4-30 enforced at the defaults)
     try:
-        annotate._validate(_props("Too short."), min_words=5)
+        annotate._validate(_props("Too short."), min_words=8)
         raise AssertionError("min_words not enforced")
     except ValueError as e:
-        assert "minimum" in str(e)
+        assert "want 8" in str(e)
     try:
-        annotate._validate(_props("one two three four five six"), max_words=4)
+        annotate._validate(
+            _props("one two three four five six seven eight nine ten"),
+            max_words=4)
         raise AssertionError("max_words not enforced")
     except ValueError as e:
-        assert "maximum" in str(e)
+        assert "want" in str(e) and "4" in str(e)
+    # inside the slack: stated bound exceeded, silently accepted
+    annotate._validate(_props("one two three four five six"), max_words=4)
+    annotate._validate(_props("Four whole words here."), min_words=8)
 
 
 def test_negation_check_river_delta():
@@ -908,8 +915,10 @@ def test_regen_reasons_are_rejudged_in_healing():
             lr_calls.append(user)
             if len(lr_calls) == 1:      # step 4: restatement → re-annotate
                 return LREstimate(lr=8.0, restatement=True)
-            if len(lr_calls) in (2, 3):  # step-4 recheck + verify:1 — the
-                                         # rebuilt pair still reads way off
+            if len(lr_calls) in (2, 3, 4, 5):
+                # step-4 recheck (judgment + magnitude CONFIRM) and
+                # verify:1 (judgment + confirm) — the rebuilt pair still
+                # reads way off, confirmed both times
                 return LREstimate(lr=1000.0)
             return base(kind=kind, schema=schema, system=system, user=user)
         return base(kind=kind, schema=schema, system=system, user=user)
@@ -917,9 +926,10 @@ def test_regen_reasons_are_rejudged_in_healing():
     client = LLMClient(mock=stub)
     res = pipeline.run(client, g, qc_rounds=2,
                        log=lambda *a, **k: None)
-    # verify:1 caught the magnitude miss on the rebuilt pair; heal:2
-    # regenerated it, and verify:2 RE-JUDGED the regenerated pair (call 4)
-    assert len(lr_calls) == 4, len(lr_calls)
+    # verify:1 caught (and confirmed) the magnitude miss on the rebuilt
+    # pair; heal:2 regenerated it, and verify:2 RE-JUDGED the regenerated
+    # pair (call 6)
+    assert len(lr_calls) == 6, len(lr_calls)
     final = res["qc"]["verification"]
     er = final.get("edge_recheck")
     assert er is not None and er["checked"] == 1 and er["failures"] == [], \
@@ -952,8 +962,9 @@ def test_call_log_contexts():
     def stub(kind, schema, system, user):
         if kind == "qc_lr":
             lr_calls.append(user)
-            if len(lr_calls) <= 3:      # fail through step 4's retry and
-                                        # verify:1, forcing a healing round
+            if len(lr_calls) <= 6:      # fail (judgment + magnitude
+                                        # confirm) through step 4's retry
+                                        # and verify:1, forcing a heal round
                 return LREstimate(lr=1000.0)
             return base(kind=kind, schema=schema, system=system, user=user)
         return base(kind=kind, schema=schema, system=system, user=user)

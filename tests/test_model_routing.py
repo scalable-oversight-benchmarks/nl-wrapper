@@ -1,0 +1,124 @@
+"""Per-task model routing: DEFAULT_MODELS distribution, ModelRouter
+dispatch by call kind, spec sharing, usage aggregation, and run(models=)
+wiring. Offline."""
+import json
+
+import pytest
+
+from nl_wrapper import pipeline
+from nl_wrapper.client import (
+    DEFAULT_MODELS,
+    TASK_KINDS,
+    LLMClient,
+    ModelRouter,
+)
+
+# root has TWO parents so the sibling gate has a multi-parent target to run on
+GRAPH = {"nodes": [
+            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+             "desc": "", "x": 0, "y": 0},
+            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
+             "label": "node-1", "desc": "", "x": 0, "y": 0},
+            {"id": "node-2", "ntype": "ordinary", "prior": 0.3,
+             "label": "node-2", "desc": "", "x": 0, "y": 0},
+            {"id": "node-3", "ntype": "ordinary", "prior": 0.6,
+             "label": "node-3", "desc": "", "x": 0, "y": 0}],
+         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+                    "etype": "defeas", "lr": 3.0, "label": ""},
+                   {"id": "e2", "source": "node-2", "target": "node-1",
+                    "etype": "defeas", "lr": 2.0, "label": ""},
+                   {"id": "e3", "source": "node-3", "target": "root",
+                    "etype": "defeas", "lr": 4.0, "label": ""}]}
+
+
+def _tracking(base, seen):
+    def stub(kind, schema, system, user):
+        seen.append(kind)
+        return base(kind=kind, schema=schema, system=system, user=user)
+    return stub
+
+
+def test_default_distribution():
+    """The validated default: cheap open model everywhere, Sonnet on the
+    restatement gate ONLY."""
+    assert DEFAULT_MODELS["default"] == "groq/openai/gpt-oss-120b"
+    assert DEFAULT_MODELS["restatement_gate"] == "anthropic/claude-sonnet-5"
+    assert set(DEFAULT_MODELS) == {"default", "restatement_gate"}
+
+
+def test_router_builds_clients_from_specs(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    base = LLMClient(mock=lambda **k: "x")
+    r = ModelRouter(base, DEFAULT_MODELS)
+    c = r._client("qc_restatement")
+    assert (c.provider, c.model) == ("anthropic", "claude-sonnet-5")
+    d = r._client("qc_lr")
+    assert (d.provider, d.model) == ("groq", "openai/gpt-oss-120b")
+    # unrouted kinds (incl. legacy story kinds) go to the default client
+    assert r._client("story") is d and r._client("annotate") is d
+    # identical specs share ONE client instance
+    r2 = ModelRouter(base, {"default": "groq/openai/gpt-oss-120b",
+                            "edge_gate": "groq/openai/gpt-oss-120b"})
+    assert r2._client("qc_lr") is r2._client("annotate")
+    # spec-built clients inherit the base client's settings
+    base2 = LLMClient(mock=lambda **k: "x", effort="high",
+                      prompt_cache=False)
+    r3 = ModelRouter(base2, {"edge_gate": "groq/openai/gpt-oss-120b"})
+    c3 = r3._client("qc_lr")
+    assert c3.effort == "high" and c3.prompt_cache is False
+
+
+def test_router_rejects_unknown_task():
+    base = LLMClient(mock=lambda **k: "x")
+    with pytest.raises(ValueError, match="unknown task"):
+        ModelRouter(base, {"restatement": "groq/x"})
+
+
+def test_run_routes_gates_to_override_clients():
+    """run(models=...) sends each task's calls to its own client and no
+    other; usage aggregates across the fleet."""
+    base_seen, ov_seen = [], []
+    oracle = pipeline.oracle_mock(GRAPH)
+    base = LLMClient(mock=_tracking(oracle, base_seen))
+    override = LLMClient(mock=_tracking(oracle, ov_seen))
+    res = pipeline.run(base, GRAPH,
+                       models={"prior_gate": override,
+                               "sibling_gate": override},
+                       log=lambda *a, **k: None)
+    assert set(ov_seen) == {"qc_prior", "qc_siblings"}
+    assert not {"qc_prior", "qc_siblings"} & set(base_seen)
+    assert {"annotate", "edge_reasons", "prior_blurbs",
+            "qc_lr"} <= set(base_seen)
+    # aggregate usage covers both clients; per-model split exposed
+    total = base.usage_total()["calls"] + override.usage_total()["calls"]
+    assert res["usage"]["calls"] == total
+    assert sum(u["calls"] for u in res["usage"]["by_model"].values()) \
+        == total
+
+
+def test_explicit_judge_client_wins_over_models_entry():
+    jc_seen, ov_seen = [], []
+    oracle = pipeline.oracle_mock(GRAPH)
+    base = LLMClient(mock=oracle)
+    jc = LLMClient(mock=_tracking(oracle, jc_seen))
+    override = LLMClient(mock=_tracking(oracle, ov_seen))
+    pipeline.run(base, GRAPH, judge_client=jc,
+                 models={"restatement_gate": override},
+                 log=lambda *a, **k: None)
+    assert "qc_restatement" in jc_seen
+    assert "qc_restatement" not in ov_seen
+
+
+def test_task_kinds_cover_all_decoration_kinds():
+    """Every decoration-path call kind is claimable by some task name (the
+    story kinds intentionally are not)."""
+    covered = {k for kinds in TASK_KINDS.values() for k in kinds}
+    assert {"topic", "branches", "annotate", "plan", "edge_reasons",
+            "prior_blurbs", "qc_lr", "qc_prior", "qc_siblings", "qc_blurb",
+            "qc_restatement"} <= covered
+
+
+def test_cli_models_json_parses():
+    spec = json.loads('{"sibling_gate": "anthropic/claude-sonnet-5"}')
+    assert spec["sibling_gate"].partition("/")[2] == "claude-sonnet-5"

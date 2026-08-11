@@ -235,9 +235,18 @@ def system_prompt(loadbearing=False):
 _OPINION_RE = re.compile(r"\b(should|ought)\b", re.IGNORECASE)
 
 
+# Word-bound slack: `min_words`/`max_words` are the STATED bounds (the
+# prompt and every retry message demand them verbatim), while enforcement
+# quietly tolerates this much beyond them — the same deliberate asymmetry
+# as the reason clauses' stated 8-16 / enforced 4-30: models overshoot
+# whatever bound they are shown, so the real cap is never advertised.
+_MIN_SLACK, _MAX_SLACK = 4, 5
+
+
 def _prop_error(text, min_words=None, max_words=None):
     """One proposition's deterministic failure message (no node id), or
-    None. Cross-proposition uniqueness is the caller's job."""
+    None. Cross-proposition uniqueness is the caller's job. `min_words` /
+    `max_words` are the stated bounds; see the slack note above."""
     text = text.strip()
     if not text:
         return "empty proposition"
@@ -247,10 +256,14 @@ def _prop_error(text, min_words=None, max_words=None):
         return (f"contains 'should'/'ought' — propositions must be "
                 f"statements of fact, not recommendations: {text!r}")
     n = len(text.split())
-    if min_words is not None and n < min_words:
-        return f"is {n} words — the minimum is {min_words}: {text!r}"
-    if max_words is not None and n > max_words:
-        return f"is {n} words — the maximum is {max_words}: {text!r}"
+    if min_words is not None and n < max(1, min_words - _MIN_SLACK):
+        return (f"is {n} words (want {min_words}"
+                + (f"-{max_words}" if max_words else "")
+                + f"): {text!r}")
+    if max_words is not None and n > max_words + _MAX_SLACK:
+        return (f"is {n} words (want "
+                + (f"{min_words}-" if min_words else "at most ")
+                + f"{max_words}): {text!r}")
     return None
 
 

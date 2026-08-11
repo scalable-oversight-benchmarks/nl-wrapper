@@ -1,0 +1,69 @@
+"""Verification coverage (T-J4): every gated item's FINAL text must carry a
+successful judgment. A gate-errored judgment marks nothing, so verification
+re-judges it; if it keeps erroring, the coverage report says so instead of
+shipping silence. Offline."""
+from nl_wrapper import pipeline
+from nl_wrapper.client import LLMClient
+
+GRAPH = {"nodes": [
+            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+             "desc": "", "x": 0, "y": 0},
+            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
+             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+                    "etype": "defeas", "lr": 3.0, "label": ""}]}
+
+
+def _run(stub):
+    return pipeline.run(LLMClient(mock=stub), GRAPH,
+                        log=lambda *a, **k: None)
+
+
+def test_errored_judgment_is_recovered_by_verification():
+    """Step 4's only judgment of the edge errors -> no failure, nothing in
+    `remaining` — the old scoping would never look again. Verification's
+    coverage bookkeeping re-judges it and the final report shows full
+    coverage."""
+    base = pipeline.oracle_mock(GRAPH)
+    lr_calls = []
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_lr":
+            lr_calls.append(user)
+            if len(lr_calls) == 1:
+                raise ValueError("simulated judge failure")
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = _run(stub)
+    eg = res["qc"]["edge_gate"]
+    assert len(eg["gate_errors"]) == 1 and eg["failures"] == []
+    er = res["qc"]["verification"]["edge_recheck"]
+    assert er["checked"] == 1 and er["failures"] == []
+    assert len(lr_calls) == 2                 # errored + coverage re-judge
+    cov = res["qc"]["verification"]["coverage"]
+    assert cov["edge_gate"] == {"items": 1, "unjudged_final": []}
+    assert all(c["unjudged_final"] == [] for c in cov.values())
+
+
+def test_persistent_error_reported_as_coverage_gap():
+    base = pipeline.oracle_mock(GRAPH)
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_lr":
+            raise ValueError("simulated persistent judge failure")
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = _run(stub)
+    cov = res["qc"]["verification"]["coverage"]
+    assert cov["edge_gate"]["unjudged_final"] == ["node-1->root"]
+    # gate errors are advisory: nothing counted as an issue, no crash
+    assert res["qc"]["verification"]["edge_recheck"]["failures"] == []
+
+
+def test_clean_run_reports_full_coverage():
+    res = _run(pipeline.oracle_mock(GRAPH))
+    cov = res["qc"]["verification"]["coverage"]
+    assert set(cov) == {"edge_gate", "restatement_gate", "sibling_gate",
+                        "prior_gate", "blurb_gate"}
+    assert all(c["unjudged_final"] == [] for c in cov.values())
+    assert cov["prior_gate"]["items"] == 1    # node-1's blurb

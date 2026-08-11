@@ -281,6 +281,22 @@ restatement (true or false), addresses_evidence (true or false), and
 lead_world ("target_true", "target_false", or "unclear")."""
 
 
+def _numeric_verdict(guess, gold_dir, gold_bin):
+    """(kind, note) for one LR estimate against gold — kind is
+    "direction", "magnitude", or None on pass."""
+    if guess <= 0:
+        return "magnitude", "judge returned a non-positive LR"
+    g_dir, g_bin = C.lr_bin_index(guess)
+    if g_dir != gold_dir:
+        return ("direction",
+                f"judge read the DIRECTION as {g_dir}, gold is {gold_dir}")
+    if abs(g_bin - gold_bin) > 1:
+        return ("magnitude",
+                f"judge landed {abs(g_bin - gold_bin)} Jeffreys bins from "
+                f"gold ({C.LR_BINS[g_bin][2]} vs {C.LR_BINS[gold_bin][2]})")
+    return None, None
+
+
 def check_edge(client, edge, src_prop, tgt_prop, reason_text):
     """Blind-judge one edge: does (propositions + reason text, no template,
     no numbers) recover the direction and land within one Jeffreys bin — and
@@ -325,23 +341,39 @@ def check_edge(client, edge, src_prop, tgt_prop, reason_text):
                 f"reason_if_true/reason_if_false contents are swapped; fill "
                 f"each field by its MEANING (the mechanical joiner alone "
                 f"decides which clause leads)"}
-    if guess <= 0:
-        return {**base, "kind": "magnitude",
-                "note": "judge returned a non-positive LR"}
-    g_dir, g_bin = C.lr_bin_index(guess)
-    if g_dir != gold_dir:
+    kind1, note1 = _numeric_verdict(guess, gold_dir, gold_bin)
+    if kind1 is None:
+        return None
+    if kind1 == "direction":
+        return {**base, "kind": "direction", "note": note1}
+    # magnitude: the one numeric dimension every audited judge is noisy on
+    # (repeat judgments of identical input flipped bins; all judges compress
+    # strong LRs), so a single-sample flag must not trigger a repair —
+    # CONFIRM with one independent re-judgment. Unconfirmed flags ship as
+    # advisory=True: reported, never repaired, never issue-counted.
+    est2 = client.structured(kind="qc_lr", schema=LREstimate,
+                             system=LR_GATE_SYSTEM, user=user)
+    guess2 = float(est2.lr)
+    base = {**base,
+            "confirm_lr": round(guess2, 4) if guess2 > 0 else guess2}
+    kind2, note2 = _numeric_verdict(guess2, gold_dir, gold_bin)
+    if kind2 is None:
+        return {**base, "kind": "magnitude", "advisory": True, "note":
+                f"single-judgment magnitude flag NOT confirmed ({note1}; "
+                f"an independent second judgment passed at {guess2:g}) — "
+                f"advisory only"}
+    if kind2 == "direction":
         return {**base, "kind": "direction", "note":
-                f"judge read the DIRECTION as {g_dir}, gold is {gold_dir}"}
-    if abs(g_bin - gold_bin) > 1:
-        return {**base, "kind": "magnitude", "note":
-                f"judge landed {abs(g_bin - gold_bin)} Jeffreys bins from "
-                f"gold ({C.LR_BINS[g_bin][2]} vs {C.LR_BINS[gold_bin][2]})"}
-    return None
+                f"the confirming judgment read the direction wrong — "
+                f"{note2} (first judgment: {note1})"}
+    return {**base, "kind": "magnitude", "confirmed": True, "note":
+            f"{note1}; CONFIRMED by an independent second judgment "
+            f"(landed {guess2:g})"}
 
 
 def run_edge_gate(client, graph, glossary, lr_reasons, workers, only=None):
     """Gate every defeasible edge that has reason text (optionally only the
-    (source, target) keys in `only`). Returns (n_checked, failures)."""
+    (source, target) keys in `only`). Returns (checked keys, failures)."""
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
@@ -355,7 +387,7 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers, only=None):
             lambda: check_edge(client, e, glossary[e["source"]],
                                glossary[e["target"]], lr_reasons[k])))
     res = _pmap(jobs, workers, prime=True)
-    return len(jobs), [f for f in res.values() if f]
+    return list(jobs), [f for f in res.values() if f]
 
 
 # ── deterministic: blurb source-variety net ────────────────────────────────
@@ -588,6 +620,88 @@ still be informative to someone who already knew whether Y is true
 world either way). Such a claim is NOT a restatement, however strongly it
 bears on Y.
 
+WORKED EXAMPLES — read Y (the target), X (the candidate evidence), and the
+call. These calibrate the boundary; judge your pair the same way.
+
+1. Y: "The granary ledger was falsified by its keeper."
+   X: "The keeper of the granary deliberately entered false figures in
+   its ledger."
+   -> restatement = true. No frame to strip; X asserts exactly Y's state
+   of affairs in different words. A reader who knows Y learns nothing
+   from X.
+
+2. Y: "The bridge collapse was caused by flood scouring."
+   X: "Flood scouring played no part in the failure of the bridge."
+   -> restatement = true. X is Y's direct negation — the same question,
+   answered the other way, is still the same question.
+
+3. Y: "The shipment contained smuggled dye."
+   X: "The customs inquiry concluded that the shipment held contraband
+   dye."
+   -> restatement = true. Strip the frame ("the inquiry concluded") and
+   the residual IS Y. An attributed verdict is a verdict; the reporting
+   wrapper does not turn it into evidence.
+
+4. Y: "The orchard blight spread from imported saplings."
+   X: "The blight's spread was not the result of any imported stock."
+   -> restatement = true. X rules on the exact cause Y asserts — a
+   partial verdict on Y's own question.
+
+5. Y: "The comet fragment struck the northern plateau."
+   X: "The survey's findings made a plateau impact site far more likely."
+   -> restatement = true. A probability ruling on the very question Y
+   poses: nothing remains after the strip except a stance on Y.
+
+6. Y: "The night watchman admitted the thieves through the east gate."
+   X: "Testimony established that the thieves did not force entry."
+   -> restatement = true. "Did not force entry" rules out the alternative
+   to Y's asserted mechanism — a verdict on Y's question wearing a
+   testimonial frame.
+
+7. Y: "The vault was opened during the night shift."
+   X: "The vault antechamber's dust bore fresh boot prints at the dawn
+   inspection."
+   -> restatement = false. The residual — boot prints in the dust — is a
+   distinct observable fact. Whether or not the vault was opened, a
+   reader learns something (someone entered the antechamber). Strong
+   bearing, separate claim.
+
+8. Y: "The reservoir was drained to conceal the wreck."
+   X: "The reservoir's outflow gauge recorded eleven hours of continuous
+   discharge that night."
+   -> restatement = false. Strip the frame and a specific measured event
+   remains: eleven hours of discharge. It bears heavily on Y but asserts
+   its own fact, informative either way.
+
+9. Y: "The archivist sold duplicate seals of the crown charter."
+   X: "Two merchants presented identical charter seals at the spring
+   fair."
+   -> restatement = false. A consequence-shaped fact, not Y restated: the
+   identical seals are their own observable event. (Whether it is too
+   entangled with a SIBLING claim is a different check, not this one.)
+
+10. Y: "The mine flooding was an act of sabotage."
+    X: "The pump-house log records that the drainage pumps ran unattended
+    through that week."
+    -> restatement = false. "The log records" is a frame, but the
+    residual — pumps unattended for a week — is a world fact a reader
+    learns regardless of Y's truth.
+
+11. Y: "The fresco was painted during the Veiled Era."
+    X: "The fresco's plaster contains a pigment first synthesized two
+    centuries after the Veiled Era."
+    -> restatement = false. X all but entails Y's falsity, yet its
+    residual is a distinct fact about pigment chemistry — informative
+    either way. Decisive counter-evidence is still evidence, not a
+    negation of Y in other words.
+
+12. Y: "The courier diverted the tax consignment at the ford."
+    X: "The consignment's escort ledger lists the ford as the final
+    checkpoint with an entry in the courier's hand."
+    -> restatement = false. Shared actors, shared place, shared event —
+    but the residual (a specific ledger entry) is learnable beyond Y's
+    truth value. Topical overlap alone never makes a restatement.
+
 Fill EVERY field of the structured output: reasoning (brief), restatement
 (true or false), and note (one line naming the shared state of affairs when
 true; empty otherwise)."""
@@ -612,7 +726,7 @@ def check_restatement(client, edge, src_prop, tgt_prop):
 def run_restatement_gate(client, graph, glossary, workers, only=None):
     """Judge every defeasible edge's proposition pair (reason text not
     needed, so unreasoned edges are covered too). `only` restricts to the
-    given (source, target) keys. Returns (n_checked, failures)."""
+    given (source, target) keys. Returns (checked keys, failures)."""
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
@@ -628,7 +742,7 @@ def run_restatement_gate(client, graph, glossary, workers, only=None):
             lambda: check_restatement(client, e, glossary[e["source"]],
                                       glossary[e["target"]])))
     res = _pmap(jobs, workers, prime=True)
-    return len(jobs), [f for f in res.values() if f]
+    return list(jobs), [f for f in res.values() if f]
 
 
 # ── blind gate: prior blurb ────────────────────────────────────────────────
@@ -670,7 +784,7 @@ def run_prior_gate(client, graph, prior_reasons, workers, only=None, tol=0.2):
             for nid in prior_reasons
             if nid in nmap and (only is None or nid in only)}
     res = _pmap(jobs, workers, prime=True)
-    return len(jobs), [f for f in res.values() if f]
+    return list(jobs), [f for f in res.values() if f]
 
 
 # ── blind gate: sibling independence (the God-test, both polarities) ───────
@@ -700,7 +814,12 @@ thing in the claims' own wording — if you cannot, the set passes:
    other. (Example shape: sibling A "the shortage was the product of a
    coordinated squeeze"; sibling B "foreign merchants coordinated a
    restriction of shipments" — B is the mechanism of A's squeeze, so
-   whoever ran the squeeze, B true makes A near-certain.)
+   whoever ran the squeeze, B true makes A near-certain.) This includes
+   DERIVED QUANTITIES: if one sibling's measured value is computed from,
+   a component of, or arithmetically entailed by another sibling's
+   measured value (a concentration and the volume it is diluted in; a
+   total and one of its addends), those are one measurement channel
+   wearing two labels, not two channels.
 
    SCOPE LIMIT on failure mode 2 — the shared occurrence must be stated in
    a SIBLING, never in the TARGET. Every sibling is evidence ABOUT the
@@ -723,32 +842,72 @@ Do NOT report a failure for:
   - thematic overlap, a shared setting, or a shared time period without a
     shared epistemic warrant or a shared causal chain.
 
+A failure is a relationship BETWEEN SIBLINGS: `offending` must list at
+least TWO evidence-claim ids, and the target is never a valid entry — a
+dependency you can only state as "this claim overlaps the target" is the
+intended design, not a failure. A dependent verdict that cannot name two
+sibling ids will be discarded.
+
 If a failure exists, report independent = false with the offending ids and
 the one-line note naming the shared warrant, event, or mechanism. Fill EVERY
 field of the structured output: reasoning (brief), independent (true or
 false), offending (a list of ids, empty when independent), and note."""
 
 
-def check_siblings(client, target_id, target_prop, sources):
-    """One call per multi-parent target. `sources` is {node_id: proposition}.
-    Returns None on pass, else a failure dict."""
-    lines = [f'Target claim: "{target_prop}"', "", "Evidence claims:"]
-    lines += [f'  - {nid}: "{p}"' for nid, p in sources.items()]
-    v = client.structured(kind="qc_siblings", schema=IndependenceVerdict,
-                          system=SIBLING_GATE_SYSTEM, user="\n".join(lines))
-    if v.independent:
+SIBLING_VOTES = 3       # best-of-N majority per sibling judgment
+
+
+def check_siblings(client, target_id, target_prop, sources,
+                   votes=SIBLING_VOTES):
+    """One multi-parent target, judged by BEST-OF-`votes` majority.
+    `sources` is {node_id: proposition}. Returns None on pass, else a
+    failure dict.
+
+    The judge audit measured ~60% self-consistency on single sibling
+    judgments (repeats of identical input flipped verdicts, on both
+    audited models), so one vote must never trigger a repair. Votes run
+    sequentially and stop as soon as a verdict is mathematically decided.
+    A dependent vote that cannot NAME >= 2 valid sibling ids is a
+    misapplication (e.g. flagging the target itself) and counts as an
+    independent vote."""
+    user = "\n".join(
+        [f'Target claim: "{target_prop}"', "", "Evidence claims:"]
+        + [f'  - {nid}: "{p}"' for nid, p in sources.items()])
+    need = votes // 2 + 1
+    ind, dep = 0, []
+    for _ in range(votes):
+        v = client.structured(kind="qc_siblings",
+                              schema=IndependenceVerdict,
+                              system=SIBLING_GATE_SYSTEM, user=user)
+        off = [i for i in v.offending if i in sources]
+        if v.independent or len(off) < 2:
+            ind += 1
+        else:
+            dep.append((off, v.note))
+        if ind >= need or len(dep) >= need:
+            break
+    if len(dep) < need:
         return None
-    offending = [i for i in v.offending if i in sources] or list(sources)
+    # offending ids named by a majority of the dependent votes; when the
+    # votes cannot agree on a pair, the first dependent vote's set stands
+    counts = {}
+    for off, _ in dep:
+        for i in off:
+            counts[i] = counts.get(i, 0) + 1
+    thresh = len(dep) // 2 + 1
+    common = [i for i in sorted(counts) if counts[i] >= thresh]
+    offending = common if len(common) >= 2 else dep[0][0]
     return {"check": "sibling_gate", "target": target_id,
             "offending": offending,
             "offending_texts": {i: sources[i] for i in offending},
-            "note": v.note or
+            "votes": {"dependent": len(dep), "independent": ind},
+            "note": dep[0][1] or
             "judge found a shared factor between sibling channels"}
 
 
 def multi_parent_targets(graph):
     """{target_id: [source ids]} for every node fed by >= 2 defeasible edges
-    and/or conjunction members — the sets the sibling gate examines."""
+    and/or conjunction members."""
     parents = {}
     for e in graph["edges"]:
         if not _is_strict(e):
@@ -758,9 +917,27 @@ def multi_parent_targets(graph):
     return {t: ss for t, ss in parents.items() if len(ss) >= 2}
 
 
+def sibling_sets(graph):
+    """The sets the sibling gate examines: multi_parent_targets MINUS each
+    target's conjunction members. NoisyAnd antecedents are deliberately
+    co-dependent parts of ONE deduction rule — the independent-channels
+    rubric does not apply to them. (The blurb-level source-variety net
+    keeps the full sets: conjunction members' PRIORS are separate
+    revealable claims whose attestations must still be independent.)"""
+    conj_members = {}
+    for c in graph.get("conjunctions") or []:
+        conj_members.setdefault(c["target"], set()).update(c["sources"])
+    out = {}
+    for t, ss in multi_parent_targets(graph).items():
+        keep = [s for s in ss if s not in conj_members.get(t, ())]
+        if len(keep) >= 2:
+            out[t] = keep
+    return out
+
+
 def run_sibling_gate(client, graph, glossary, workers, only=None):
     jobs = {}
-    for t, ss in multi_parent_targets(graph).items():
+    for t, ss in sibling_sets(graph).items():
         if only is not None and t not in only:
             continue
         if t not in glossary or any(s not in glossary for s in ss):
@@ -770,7 +947,7 @@ def run_sibling_gate(client, graph, glossary, workers, only=None):
             lambda: check_siblings(client, t, glossary[t],
                                    {s: glossary[s] for s in ss})))
     res = _pmap(jobs, workers, prime=True)
-    return len(jobs), [f for f in res.values() if f]
+    return list(jobs), [f for f in res.values() if f]
 
 
 # ── blind gate: internal blurb vs children ─────────────────────────────────
@@ -836,4 +1013,4 @@ def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
             {"check": "blurb_gate", "node": nid},
             lambda: check_blurb(client, nid, blurb, ch)))
     res = _pmap(jobs, workers, prime=True)
-    return len(jobs), [f for f in res.values() if f]
+    return list(jobs), [f for f in res.values() if f]

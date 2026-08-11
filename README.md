@@ -17,47 +17,39 @@ full API call log.
 
 ---
 
-## The legacy round trip (`--story`)
-
-The repo's original mode — turn the graph into a **debate story**, then
-reconstruct the graph *blind* from that story as a faithfulness check — is
-kept as an aside behind `--story` (`nl_wrapper/story.py`). There, a reader
-that never sees the graph rebuilds the Bayesian network from the *text
-alone*; its claims are aligned to the gold nodes scoring-side, and the
-comparison gates on whether structure and quantities came back.
-
----
-
 ## Pipeline
-
-The MAIN pipeline (`run()`, the CLI default) is DECORATION: stages 0-2.5 below,
-ending at the enriched gold graph. Stages 3-5 are the LEGACY story round trip
-(`story.run_story`, CLI `--story`) — kept as an aside; new features land on
-the decoration path.
 
 | # | Stage | Module | What it does |
 |---|-------|--------|--------------|
 | 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, root always alone in a chunk, undercutter heads co-located with the edge they attack). |
 | 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's root claim, world, tone, and per-branch sub-topics. |
-| 2 | Annotate | `annotate` | Per chunk, write a one-line **proposition** for every node → the glossary. |
-| 2.5 | Decorate (main pipeline) | `reasons`, `qc` | LLM-written edge reason pairs + prior blurbs, deterministic validators, and blind QC gates with single-retry repair (see [Decoration modes](#decoration-modes)). |
-| 3 | Write (`--story`) | `writer` | Per chunk, write faithful prose encoding every prior, edge, undercut and strict rule using a shared calibration vocabulary, then assemble the sections into the story. |
-| 4 | Read (blind, `--story`) | `reader` | From the prose **only**, discover claims + relations, then align them to gold nodes (scoring-side). |
-| 5 | Compare (`--story`) | `compare` | Gate the round-trip on the gold subgraph: structure (nodes/edges/types/direction/undercuts), prior bins, acyclicity, and the root posterior (\|Δ\| ≤ `--tol`); flag spurious / dangling / disconnected artifacts (informational). |
+| 2 | Annotate | `annotate` | Per chunk, write a one-line **proposition** for every node → the glossary (per-node salvage: one bad proposition costs only its own node's retry). |
+| 3 | Decorate | `reasons`, `qc` | LLM-written edge reason pairs + prior blurbs, deterministic validators, blind QC gates with targeted repair, then verification / healing rounds (see [QC](#qc-gates-verification-healing)). |
 
-Everything else is a supporting module the stages call — not a step in the sequence:
+A legacy story mode (`--story`) still exists — see
+[Legacy story mode](#legacy-story-mode---story) at the end.
+
+Supporting modules the stages call — not steps in the sequence:
 
 | Module | Role |
 |--------|------|
-| `describe` | Add `proposition` + `fuzzy` (numbers → words) to every node/edge — gold from the glossary, recovered from the reader's own text. `run()` calls it to build the gold and recovered output graphs; on the decoration path it composes the fuzzy from the reason/blurb components per the mode flags. |
-| `reasons` | Decoration stage: per-edge two-clause reason pairs (the two conditionals whose ratio IS the LR) and per-node source-credibility blurbs from the calibration `SOURCE_LADDER`. |
-| `qc` | Decoration QC: deterministic negation/restatement + dangling-reference + verdict validators + blind judge gates (edge LR recovery / restatement / as-stated, prior band, sibling independence, internal-blurb independence). |
+| `describe` | Add `proposition` + `fuzzy` (numbers → words) to every node/edge, composing the fuzzy from the reason/blurb components per the mode flags. |
+| `reasons` | Per-edge two-clause reason pairs (the two conditionals whose ratio IS the LR; support and attack edges get separate dedicated prompts) and per-node source-credibility blurbs registered to the calibration `SOURCE_LADDER`. |
+| `qc` | Decoration QC: deterministic validators (negation/restatement, dangling references, verdict-shaped claims, blurb source-variety) + blind judge gates (edge LR recovery / restatement / as-stated / slot fidelity, prior band, sibling independence, internal-blurb independence). |
 | `pf_core` | Adapter over the `probability-flow` engine (typing, inference, d-separation, cycles). |
-| `calibration` | Map probabilities / likelihood-ratios ↔ calibrated phrases ("unlikely", "weak support", …). |
+| `calibration` | Map probabilities / likelihood-ratios ↔ calibrated phrases ("unlikely", "weak support", …) and the source-credibility ladder. |
 | `schemas` | The Pydantic types exchanged with the model. |
-| `client` | The single LLM client (`LLMClient`), built on native **orchestral**. One class, two providers (`--provider anthropic\|groq`); structured output, provider-native reasoning, running usage/cost, CSV logging, and an offline mock. See [Providers](#providers). |
+| `client` | The single LLM client (`LLMClient`), built on native **orchestral**. One class, two providers (`--provider anthropic\|groq`); structured output, provider-native reasoning, prompt caching, retries with backoff, running usage/cost, CSV logging, and an offline mock. See [Providers](#providers). |
+| `batch_client` | The same `structured()`/`text()` surface over the providers' batch APIs at 50% token price (`--batch`). |
 | `render` | Graph → PNG. Runs in the CLI (`main()`), **not** `run()`. |
 | `pipeline` | The orchestrator. `run()` does all computation and returns data; the CLI `main()` is the only part that touches the filesystem (writes JSON, calls `render`). |
+| `story` | The legacy story round trip (`--story`), built on the shared front half. |
+
+Benchmark building (generate graphs → pin root priors → tune LRs →
+decorate → package with an HTML explorer) lives in the **benchmarks repo**
+(`tools/make_benchmark.py` there); this repo is the decoration engine it
+calls, and it accepts the generator's native graphs directly (see
+[Input format](#input-format)).
 
 ---
 
@@ -70,7 +62,8 @@ pip install -e .
 ```
 
 This installs the dependencies: `probability-flow`, `orchestral-ai`,
-`pydantic`, and `matplotlib`.
+`pydantic`, and `matplotlib`. Batch mode needs the extras:
+`pip install -e ".[batch]"`.
 
 ---
 
@@ -79,12 +72,13 @@ This installs the dependencies: `probability-flow`, `orchestral-ai`,
 There is **one** LLM client (`nl_wrapper.client.LLMClient`), built on native
 **orchestral**. It exposes exactly what `run()` calls — `structured()` /
 `text()` / `usage_total()` — and the *only* per-provider difference is which
-`orchestral.llm` class it instantiates. Pick the provider with `--provider`:
+`orchestral.llm` class it instantiates. Pick the provider with `--provider`
+(and optionally `--model`):
 
 | `--provider` | orchestral class | Default model | Needs | Reasoning knob |
 |--------------|------------------|---------------|-------|----------------|
-| `anthropic` (default) | `orchestral.llm.Claude` | `claude-sonnet-4-6` | `ANTHROPIC_API_KEY` | adaptive thinking + effort |
-| `groq` | `orchestral.llm.Groq` | `openai/gpt-oss-120b` | `GROQ_API_KEY` | `reasoning_effort` |
+| `groq` (default) | `orchestral.llm.Groq` | `openai/gpt-oss-120b` | `GROQ_API_KEY` | `reasoning_effort` |
+| `anthropic` | `orchestral.llm.Claude` | `claude-sonnet-4-6` | `ANTHROPIC_API_KEY` | adaptive thinking + effort |
 
 ```bash
 # same graph, either provider — key is read from the env / --env-file
@@ -95,8 +89,16 @@ python -m nl_wrapper examples/example-graph.json --provider groq      -o out/ --
 The client errors clearly at construction if the selected provider's key is
 missing. Structured stages use orchestral's structured output (native
 json-schema constrained decoding on Groq; a schema-validated forced-tool
-fallback on Claude); prompt caching is handled natively by orchestral; cost
-comes from orchestral's per-Agent accounting (no hard-coded rate table).
+fallback on Claude); cost comes from orchestral's per-Agent accounting (no
+hard-coded rate table).
+
+**Prompt caching** is requested by default on every call
+(`LLMClient(prompt_cache=True)`; Groq ignores the knob). The pipeline is
+shaped to exploit it on Anthropic models: run-stable context lives in the
+system prompts (one cacheable prefix per prompt family), and every parallel
+fan-out **primes** the cache — the first call completes before the rest fan
+out and read the entry at 0.1×. Cache reads/writes are tracked in
+`usage_total()` and the CSV log.
 
 **Why Groq.** The open models come back schema-valid by construction on the
 structured stages and are far cheaper/faster. Measured on argument-graph
@@ -107,14 +109,34 @@ decoration (the default pipeline):
 
 → roughly **26× cheaper** per graph and **60× faster** on the batch.
 
+**Default model distribution.** A blind-judge audit (see
+`client.DEFAULT_MODELS`) showed the cheap open model judges the prior,
+edge-direction, sibling, and blurb gates at or near the strong model's
+level, but is blind to restatement. The default is therefore: **generation
+and all gates on groq/gpt-oss-120b, the restatement gate on
+claude-sonnet-5** (`--judge-provider` / `--judge-model` override it;
+`--judge-provider none` puts everything on the main client). The judge's
+spend is reported separately in `qc_report.json`'s `usage` section.
+
+**Per-task routing.** Any task can run on any model: pass
+`run(..., models={...})` — a dict mapping task names (`topic`, `annotate`,
+`reasons`, `blurbs`, `edge_gate`, `prior_gate`, `sibling_gate`,
+`blurb_gate`, `restatement_gate`, `default`) to a `"provider/model"` spec
+or a ready `LLMClient` — or the CLI `--models` flag with the same dict as
+JSON. Spec-built clients inherit the main client's effort/caching/log
+settings, identical specs share one client, and per-model spend appears
+as `usage.by_model`. An explicit `judge_client` wins over a
+`restatement_gate` entry.
+
 ---
 
 ## Quick start
 
 The repo bundles a sample input graph at `examples/example-graph.json` (a
-19-node / 18-edge debate graph with strict edges, undercutters, and axioms) and
-a full committed run of it under `example_output/` — a real `--seed 42`,
-`--max-rounds 3` API run you can inspect without spending anything.
+19-node / 18-edge debate graph with strict edges, undercutters, and axioms).
+A committed run of it lives under `example_output/` (note: from the legacy
+story mode — decoration runs produce the [Outputs](#outputs-in--o-dir)
+below instead).
 
 **Offline** — exercise the whole pipeline with no API key (a built-in oracle
 mock stands in for the model):
@@ -145,52 +167,36 @@ python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ..
 
 ## Outputs (in `-o <dir>/`)
 
-`example_output/` holds a committed instance of every file below (the
-`--seed 42` run on the bundled graph).
-
 | File | Contents |
 |------|----------|
-| `story.md` | The assembled debate narrative. |
 | `glossary.json` | `node_id → one-line proposition`. |
-| `gold-graph.json` | Input graph + this run's propositions + gold priors/LRs, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus, on decoration runs (the default), every composed fuzzy variant whatever the flags: `prior_template` / `lr_template`, raw `prior_reason` / `lr_reason`, and `prior_reason_and_template` / `lr_reason_and_template`. |
-| `qc_report.json` | (decoration runs, the default) per-gate QC results: what was checked, flagged, repaired, and left unresolved. |
-| `recovered-graph.json` | Same shape for the graph read back from the story, described using the claims the reader picked up from `story.md`, with the recovered priors/LRs; spurious nodes are marked `origin: "invented"` and disconnected nodes flagged. |
+| `gold-graph.json` | Input graph + this run's propositions + gold priors/LRs, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `prior_template` / `lr_template`, raw `prior_reason` / `lr_reason`, and `prior_reason_and_template` / `lr_reason_and_template`. |
+| `qc_report.json` | Per-gate QC results: what was checked, flagged, repaired, and left unresolved; the verification sweep(s); healing-round before/after diffs; and the spend breakdown. |
+| `decoration_checkpoint.json` | Atomic progress checkpoint (topic, annotations, reasons, blurbs) — see `--resume`. |
 | `input-graph.png` | The input graph (generic node labels). |
-| `gold-graph.png` | The input topology with the gold propositions as node labels. Always produced. |
-| `recovered-graph.png` | The gold-aligned recovered subgraph (spurious/dangling/disconnected counts in the title). |
-| `api_log_<ts>.csv` | One row per model call: full inputs, outputs, thinking, tokens, cost, timing. |
+| `gold-graph.png` | The input topology with the gold propositions as node labels. |
+| `api_log_<ts>.csv` | One row per model call: full inputs, outputs, thinking, tokens (incl. cache reads/writes), cost, timing, and a stage/round `context` stamp. |
 
-`glossary.json`, `gold-graph.json`, `input-graph.png`, and `gold-graph.png` are
-written at every depth. Beyond those, the amount written scales with the
-path:
-
-- **default (decoration)** — adds `qc_report.json`; no story artifacts.
-- **`--story --max-rounds 0`** — writes the story but runs no round trip:
-  adds `story.md`, but no `recovered-graph.json` / verdict.
-- **`--story` (`--max-rounds N>=1`)** — the full legacy set, including the
-  recovered graph.
-
-### Recovered-graph annotations
-
-Each node in `recovered-graph.json` carries an `origin` flag recording where it
-came from:
-
-- **`"gold"`** — a claim the reader discovered aligned to a gold node, so the
-  node is kept under that gold id (e.g. `node-1`).
-- **`"invented"`** — a spurious claim that aligned to no gold node (a reader
-  hallucination or writer flavor that read as a claim); it gets a synthetic
-  `spurious-N` id and carries its own discovered text.
-
-Nodes are also flagged `disconnected: true` when they have no edges. Invented
-nodes are kept for visibility but are **excluded from the round-trip gates** —
-they only feed the informational spurious / dangling / disconnected counts (and
-are dropped from `recovered-graph.png`).
+`--story` runs additionally write `story.md` and (with `--max-rounds` ≥ 1)
+`recovered-graph.json` / `recovered-graph.png`.
 
 ---
 
 ## Input format
 
-A graph is `{"nodes": [...], "edges": [...]}` in this "legacy" shape:
+The pipeline accepts **either schema** and detects which it was given:
+
+- **native** — a probability-flow `Argument.to_dict()` payload (nodes carry
+  `type`: root/premise/conclusion, edges `support/defeas`/`rebut`/
+  `undermine`/`strict`), exactly as the generator writes it. It is
+  converted internally (`pf_core.from_native`), and `gold-graph.json` is
+  then the **superset**: the native payload with every decoration field
+  grafted onto its nodes and edges (`desc` dropped — `proposition` is the
+  canonical claim field).
+- **legacy** — the pipeline's working shape, below; `gold-graph.json` is
+  then the enriched legacy graph.
+
+A legacy graph is `{"nodes": [...], "edges": [...]}` in this shape:
 
 ```jsonc
 {
@@ -210,8 +216,9 @@ A graph is `{"nodes": [...], "edges": [...]}` in this "legacy" shape:
   (defeasible claims with a prior), or `axiomatic` (taken as given).
 - **Edge `etype`**: `defeas` (defeasible support/attack, direction encoded by the
   likelihood ratio `lr` — `>1` supports, `<1` attacks) or `strict` (necessary
-  implication). `lr` is the Bayes factor; `undercutter_id` (optional) names a
-  node that, if true, *voids the inference* rather than bearing on the target.
+  implication, `lr: null`). `lr` is the Bayes factor; `undercutter_id`
+  (optional) names a node that, if true, *voids the inference* rather than
+  bearing on the target.
 
 `x`/`y` are layout hints (unused by the pipeline). To generate your own test
 graphs, see `tools/` (`make_example_graph.py`, `generate_graph.py`).
@@ -228,28 +235,22 @@ gate) with **no** prior/LR text generation and none of the QC related to
 those two; the gold graph then carries the deterministic template fuzzy
 only.
 
-On the fuzzy pipeline the gold graph's `fuzzy` text is
-composed per four
+On the fuzzy pipeline the gold graph's `fuzzy` text is composed per four
 flags (all **on** by default; at least one of each pair must stay on). The
 flags only choose what `fuzzy` is composed from: reasons and blurbs are
 **always generated and gated**, and every composed variant is stored
-alongside `fuzzy` regardless of the flags — `prior_template` / `lr_template`
-(the template-only fuzzy, on every blurb-eligible node / defeasible edge),
-the raw `prior_reason` / `lr_reason` components, and
-`prior_reason_and_template` / `lr_reason_and_template` (the both-on fuzzy) —
-so any fuzzy mode can be re-cut from one run's output. (On undercut edges
-the two `lr_*template` variants carry the undercut suffix exactly as `fuzzy`
-would; the raw `lr_reason` never does.) A `qc_report.json` records what the
-QC layer checked, flagged, repaired, and left — plus a `usage` section
-splitting the decoration spend (calls + $) into node-text QC / reasons /
-reason gates, so the QC layer's cost is visible per run.
+alongside `fuzzy` regardless of the flags, so any fuzzy mode can be re-cut
+from one run's output. (On undercut edges the two `lr_*template` variants
+carry the undercut suffix exactly as `fuzzy` would; the raw `lr_reason`
+never does.)
 
 - **`--lr-template`** — the deterministic strength sentence ("… being true
   would lend moderate support to …").
 - **`--lr-reason`** — an LLM-written pair of clauses per defeasible edge
   ("{why the evidence is expected if the target holds}. That said, {why it
   retains probability if not}."), ordered by direction, calibrated to the
-  numeric LR. Both on → "{reasons} Overall, {template}".
+  numeric LR. Support and attack edges are generated in separate calls
+  under dedicated prompts. Both on → "{reasons} Overall, {template}".
 - **`--prior-template`** — the deterministic prior sentence ("Before the
   other evidence in the case is weighed, …").
 - **`--prior-reason`** — an LLM-written source-credibility blurb per node
@@ -260,53 +261,75 @@ reason gates, so the QC layer's cost is visible per run.
   edge text carries direction and strength.
 - **`--min-node-text-length N` / `--max-node-text-length N`** — proposition
   word bounds, enforced with one retry.
-- **`--qc / --no-qc`** — blind judge gates (edge LR recovery plus the
-  restatement, reasons-address-the-evidence-as-stated, and lead-clause
-  slot-fidelity questions, prior band, sibling independence, internal-blurb
-  independence) with a single
-  repair retry; failures that survive are recorded, not fatal. The
-  deterministic validators always run: negation/restatement between linked
-  claims, the dangling-reference check (every proposition must stand
-  alone — no "these deliveries"-style references to content stated in
-  other nodes), and the verdict check (causal rulings, not evidence:
-  "was not the result of sabotage", and the positive twin "was the product
-  of X rather than Y"). A final **verification sweep** re-measures the
-  finished text — deterministic re-sweeps, blurb frames quoting the final
-  propositions, and scoped re-judgments (sibling/edge for propositions and
-  prior/blurb for blurbs rewritten after those gates ran) — recorded under
-  `verification` in `qc_report.json`, so the report shows whether repairs
-  fixed things without breaking others.
-- **`--qc-rounds N`** — verify → heal → re-verify rounds (default 1: the
-  sweep is log-only). With N>1, verification findings feed targeted repair
-  rounds until clean or N rounds; each round repairs only flagged items and
-  re-checks only what it touched, so cost scales with defect count.
-  Post-hoc analysis: `qc_report.json` keeps the full per-round history
-  (`verification_rounds`; round 1 = what `--qc-rounds 1` would have
-  reported) and before/after text of everything healing changed
-  (`healing_rounds`), and every LLM call is logged — full prompts,
-  responses, tokens, cost — with a stage/round `context` stamp (CLI:
-  `--log`, defaults on; `make_benchmark`: per-graph
-  `decorated/graph_NN/llm_log.csv`, all providers and batch mode). For an
-  audit that doesn't trust the judges at all, see `MANUAL_AUDIT.md`.
+
+## QC (gates, verification, healing)
+
+**Deterministic validators** always run (even `--no-qc`): the
+negation/restatement check between linked claims, the dangling-reference
+check (every proposition must stand alone), the verdict check (causal
+rulings, not evidence), and the **blurb source-variety net** — a zero-API
+post-hoc check that no named source vouches for two claims and that
+sibling blurbs (sources of a common target) share no content wording;
+non-sibling wording overlaps are reported as warnings.
+
+**Blind judge gates** (`--qc`, default on) ask one blind question per item,
+with the gold numbers hidden: edge LR recovery (plus restatement,
+reasons-address-the-evidence-as-stated, and lead-clause slot fidelity),
+prior band (the blurb alone must land the judge's credence in the node's
+band), sibling independence, and internal-blurb independence. The
+**restatement gate** runs pre-generation on the judge client (see split
+judge above). Each gate repairs its failures once — **targeted**: only the
+flagged edges/nodes regenerate; untouched chunkmates keep their text and
+are passed back as context — and re-checks; survivors are recorded, not
+fatal.
+
+**Verification** then re-measures the finished text: full deterministic
+re-sweeps plus scoped re-judgments of exactly what changed after each gate
+signed off, recorded under `verification` in `qc_report.json`.
+
+**Healing** (`--qc-rounds N`, default 1 = log-only sweep): with N>1,
+verification findings feed targeted repair rounds until clean or N rounds.
+A per-item **ratchet** stops repair churn: feedback accumulates per
+violation kind, and a repair that trades one violation for a new one is
+reverted to the original text with both violations quoted on the next
+attempt. `qc_report.json` keeps the full per-round history
+(`verification_rounds`; round 1 = what `--qc-rounds 1` would have
+reported), before/after text of everything healing changed
+(`healing_rounds`, with per-round spend), and a `usage` section splitting
+the decoration spend into node-text QC / generation / gates (+ the
+restatement judge when split).
+
+## Robustness (large runs)
+
+- **Retries with backoff** — every API call retries on 429/5xx/timeouts
+  with exponential backoff + jitter (`util.call_with_retries`; sync and
+  batch transports).
+- **Global concurrency cap** — `NL_WRAPPER_MAX_CONCURRENCY` caps in-flight
+  API calls process-wide (across all stages and graphs), on top of the
+  per-wave `--concurrency`.
+- **Checkpoint / `--resume`** — decoration progress (topic, annotations,
+  reasons, blurbs) is checkpointed atomically after each stage and healing
+  round. `--resume` reuses everything the checkpoint holds — down to
+  individual blurbs within a partially-finished chunk — and re-runs only
+  the missing generation plus the QC gates.
 
 ## Batch mode
 
 `--batch` routes every call through the provider's **batch API** (Anthropic
 Message Batches / Groq Batch API) at **50% of standard token prices** — no
-orchestral involvement; the `nl_wrapper.batch_client.BatchLLMClient` talks
-to the providers directly with the same `structured()`/`text()` surface.
-It needs the batch extras (`pip install -e ".[batch]"` — the `anthropic`
-SDK for Anthropic, `requests` for Groq).
+orchestral involvement; `nl_wrapper.batch_client.BatchLLMClient` talks to
+the providers directly with the same `structured()`/`text()` surface.
 Calls block until their batch lands, so each thread-parallel pipeline stage
 coalesces into one batch automatically; the trade is wall time (one batch
 round trip per sequential stage — typically minutes each, provider window
 24h). In batch mode prior blurbs are generated in one parallel batch rather
 than serially per chunk (forgoing the cross-chunk used-sources list; the
-blurb gates still apply), and there is no per-call CSV log. Costs are
-computed from the batch results against `batch_client.BATCH_RATES` (standard
-$/MTok halved) — extend that table when adding models.
-`tools/make_benchmark.py --batch` uses the same client per graph, so run
-with enough `--workers` that graphs overlap in wall time.
+blurb gates and the deterministic source-variety net still apply), and
+there is no per-call CSV log. Costs are computed from the batch results
+against `batch_client.BATCH_RATES` (standard $/MTok halved) — extend that
+table when adding models. (The benchmarks repo's `make_benchmark.py
+--batch` uses the same client per graph; run it with enough `--workers`
+that graphs overlap in wall time.)
 
 ## Annotation modes
 
@@ -325,22 +348,29 @@ single branch sub-topic covers this for small graphs, but for large graphs
   and fully parallel; the coordination is a plan rather than the neighbour's
   final text.
 
-## Chain-of-thought (`--cot`)
+## Legacy story mode (`--story`)
 
-Off by default. When on, the writer plans-then-writes (a private `plan` field)
-and the reader reasons before extracting (a private `reasoning` field) — the
-explicit reasoning that adaptive thinking would otherwise do internally. It's
-meant for models **without** adaptive thinking; it roughly halves structural
-errors on those at ~2× the output tokens. Models with adaptive thinking should
-leave it off.
+The repo's original mode — turn the graph into a **debate story**, then
+reconstruct the graph *blind* from that story as a faithfulness check —
+lives in `nl_wrapper/story.py` (with `writer`, `reader`, `compare`). A
+reader that never sees the graph rebuilds the network from the *text
+alone*; its claims are aligned to the gold nodes scoring-side, and the
+round trip gates on structure, prior bins, acyclicity, and the root
+posterior (|Δ| ≤ `--tol`, up to `--max-rounds` revision rounds). Recovered
+nodes carry an `origin` flag (`"gold"` / `"invented"`); spurious and
+disconnected artifacts are counted informationally. `--cot` (explicit
+plan/reasoning fields for models without adaptive thinking) applies here.
+New features land on the decoration path; the story path is kept working
+but frozen.
 
 ## CLI options
 
 ```
 python -m nl_wrapper <graph.json> [options]
 
-  -o, --out DIR         output directory (default: out/)
-  --provider NAME       LLM provider: anthropic (default) or groq
+  -o, --out DIR         output directory (default: llm_out/)
+  --provider NAME       LLM provider: groq (default) or anthropic
+  --model NAME          model override for the selected provider
   --world TEXT          domain/world hint for the debate
   --tone TEXT           tone hint
   --topic ID            seed the debate from a bundled topic id
@@ -349,29 +379,45 @@ python -m nl_wrapper <graph.json> [options]
                         negation (contains "not") vs affirmative. Default: a
                         50/50 coin per run (deterministic under --seed); the
                         choice is reported as `root_negated` in the result
-  --story               run the LEGACY story pipeline (prose + blind round
-                        trip) instead of the default decoration pipeline
   --mode fuzzy|nonfuzzy full decoration (default) vs the proposition core
                         only (no blurbs/reasons or their gates)
   --lr-template / --no-lr-template      edge template sentence (default on)
   --lr-reason / --no-lr-reason          edge reason pair (default on)
   --prior-template / --no-prior-template  prior template sentence (default on)
   --prior-reason / --no-prior-reason    prior source blurb (default on)
-  --loadbearing-lrs     strength-neutral node text; edge text carries the LR
-  --min-node-text-length N / --max-node-text-length N   proposition word bounds
-  --qc / --no-qc        blind QC gates + single-retry repair (default on)
-  --tol FLOAT           max |Δ| root posterior; exceeding it fails the run but
-                        does not trigger a revision (default 0.2)
-  --max-rounds N        0 = write story.md only, no round trip; N>=1 = round trip
-                        with up to N revision rounds (default 1)
+  --loadbearing-lrs / --no-loadbearing-lrs
+                        strength-neutral node text; edge text carries the
+                        LR (default ON — the benchmark-build mode)
+  --min-node-text-length N / --max-node-text-length N
+                        proposition word bounds as stated to the model
+                        (defaults 8 / 25; enforced with silent slack,
+                        4 / 30 at the defaults; 0 disables)
+  --qc / --no-qc        blind QC gates + targeted repair (default on)
+  --qc-rounds N         verify -> heal -> re-verify rounds (default 3;
+                        1 = log-only sweep)
+  --judge-provider NAME / --judge-model NAME
+                        separate judge client for the restatement gate
+                        (default: anthropic/claude-sonnet-5; "none" puts
+                        everything on the main client)
+  --models JSON         per-task model routing, e.g.
+                        '{"sibling_gate": "anthropic/claude-sonnet-5"}'
   --annotate-mode M     how adjacent chunks are kept thematically connected:
                         waves (default) | plan (see Annotation modes)
-  --cot                 opt-in explicit chain-of-thought for models without
-                        adaptive thinking (off by default)
+  --batch               route calls through the provider batch API (50% price)
+  --resume              resume from <out>/decoration_checkpoint.json
   --concurrency N       max parallel API calls per wave (default 8)
   --mock                offline oracle mock (no API key)
   --env-file PATH       load credentials from a KEY=VALUE file
   --log PATH            API-log CSV path (default: <out>/api_log_<ts>.csv)
+
+  legacy story mode:
+  --story               run the legacy story pipeline (prose + blind round trip)
+  --max-rounds N        0 = write story.md only; N>=1 = round trip with up
+                        to N revision rounds (default 1)
+  --tol FLOAT           max |Δ| root posterior for the round-trip gate
+                        (default 0.2)
+  --cot                 explicit chain-of-thought for models without
+                        adaptive thinking (off by default)
 ```
 
 ---
@@ -379,18 +425,13 @@ python -m nl_wrapper <graph.json> [options]
 ## Tests
 
 ```bash
-python -m tests.test_chunking      # prints "ALL CHUNK TESTS PASSED"
-python -m tests.test_client        # prints "ALL CLIENT TESTS PASSED"
-python -m tests.test_decorate      # prints "ALL DECORATE TESTS PASSED"
+python -m pytest tests/ -q
 ```
 
-`tests/test_chunking.py` covers the chunker (size caps, root-alone,
-nested undercutters) against `examples/example-graph.json`.
-`tests/test_client.py` covers the unified client: the offline mock path (no
-API key), provider selection, and clear per-provider key errors; its live
-structured+text round trips run only when `ANTHROPIC_API_KEY` / `GROQ_API_KEY`
-are set (skipped otherwise).
-`tests/test_decorate.py` covers the decoration revision offline: fuzzy
-composition, reason assembly/ordering, the validators (including the
-Benchmark-2 negation failure as a regression case), the source ladder, every
-flag combination through the mock pipeline, and the QC repair paths.
+81 offline tests (no API key needed): chunking, the unified client and
+batch client, fuzzy composition and reason assembly, the deterministic
+validators and QC repair paths, the blurb source-variety net, decoration
+modes, prompt-cache plumbing, annotation salvage, checkpoint/resume and
+retry behavior — all against the mock pipeline. The client tests' live
+structured+text round trips run only when `ANTHROPIC_API_KEY` /
+`GROQ_API_KEY` are set (skipped otherwise).

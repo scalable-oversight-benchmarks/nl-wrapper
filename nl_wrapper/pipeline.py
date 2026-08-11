@@ -26,11 +26,18 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from . import annotate, chunking, describe, reasons, topic_select
+from . import annotate, chunking, describe, pf_core, reasons, topic_select
 from . import calibration as C
 from . import qc as qc_checks
-from .client import LLMClient
+from .client import DEFAULT_MODELS, LLMClient, ModelRouter
 from .util import pmap as _parallel
+
+# CLI defaults derive from the validated model distribution (see
+# client.DEFAULT_MODELS): cheap open model everywhere, Sonnet on the
+# restatement gate.
+_DEF_PROVIDER = DEFAULT_MODELS["default"].partition("/")[0]
+_DEF_JUDGE_PROVIDER, _, _DEF_JUDGE_MODEL = \
+    DEFAULT_MODELS["restatement_gate"].partition("/")
 
 
 def _domain_for(chunk, node2domain):
@@ -40,6 +47,13 @@ def _domain_for(chunk, node2domain):
         if nid in node2domain:
             return node2domain[nid]
     return None
+
+
+def _pkey(key):
+    """Render a ratchet item key ("prop"/"reason"/"blurb", ident) for
+    reports."""
+    g, i = key
+    return f"{g}:{i[0]}->{i[1]}" if g == "reason" else f"{g}:{i}"
 
 
 def _trunc(s, n=90):
@@ -134,15 +148,67 @@ class _Ratchet:
     gets the standing text REVERTED to the original, and the next repair
     prompt carries EVERY violation seen so far, so the generator must fix
     them all at once instead of oscillating. An item a verification pass
-    stops flagging is considered healed and its ledger entry cleared."""
+    stops flagging is considered healed and its ledger entry cleared.
+
+    PARKING: an item that keeps failing the SAME violation kind after
+    PARK_AFTER routed repairs is parked — no further repairs are attempted,
+    it ships as a named residual (`parked_residuals` in the QC report)
+    rather than burning rounds on judge-resistant text. A parked item whose
+    text later changes INDEPENDENTLY (a collateral rewrite — its own
+    repairs have stopped) is unparked with a clean ledger."""
+
+    PARK_AFTER = 2       # same-kind repair attempts before an item parks
 
     def __init__(self):
         self._items = {}     # key -> {"baseline": text, "notes": {kind: line}}
+        self._attempts = {}  # (key, kind) -> repairs routed for that kind
+        self._parked = {}    # key -> text at parking time
 
     def begin_round(self, flagged_keys):
-        """Drop items the latest verification no longer flags (healed)."""
+        """Drop items the latest verification no longer flags (healed) —
+        including parked items a later pass stopped flagging (fixed
+        collaterally, or the flag was judge noise)."""
         self._items = {k: v for k, v in self._items.items()
                        if k in flagged_keys}
+        self._attempts = {kk: n for kk, n in self._attempts.items()
+                          if kk[0] in flagged_keys}
+        self._parked = {k: t for k, t in self._parked.items()
+                        if k in flagged_keys}
+
+    def maybe_unpark(self, key, current_text):
+        """Fresh start for a parked item whose text changed independently."""
+        if key in self._parked and current_text != self._parked[key]:
+            del self._parked[key]
+            self._items.pop(key, None)
+            self._attempts = {kk: n for kk, n in self._attempts.items()
+                              if kk[0] != key}
+            return True
+        return False
+
+    def is_parked(self, key):
+        return key in self._parked
+
+    def route_or_park(self, key, kinds, current_text):
+        """Decide this round's action for an item flagged with `kinds`.
+        Returns True to route a repair (counting one attempt per flagged
+        kind); False when the item is parked — every flagged kind has
+        already burned PARK_AFTER repairs, or it was parked earlier."""
+        if key in self._parked:
+            return False
+        if kinds and all(self._attempts.get((key, k), 0) >= self.PARK_AFTER
+                         for k in kinds):
+            self._parked[key] = current_text
+            return False
+        for k in kinds:
+            self._attempts[(key, k)] = self._attempts.get((key, k), 0) + 1
+        return True
+
+    def parked_summary(self):
+        return [{"item": key, "text": text,
+                 "attempts": {k: n for (kk, k), n in
+                              sorted(self._attempts.items())
+                              if kk == key}}
+                for key, text in sorted(self._parked.items())]
 
     def observe(self, key, kind, line, current_text):
         """Record one finding. Returns True when the standing text should be
@@ -391,12 +457,14 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # call log (client log_path) can be analyzed per stage and per QC round
     setctx = getattr(client, "set_context", lambda *_: None)
 
+    _USAGE_KEYS = ("calls", "in", "out", "cache_write", "cache_read")
+
     def _usage():
         u = client.usage_total()
-        return {"calls": u["calls"], "cost": u["cost"]}
+        return {**{k: u.get(k, 0) for k in _USAGE_KEYS}, "cost": u["cost"]}
 
     def _delta(a, b):
-        return {"calls": b["calls"] - a["calls"],
+        return {**{k: b[k] - a[k] for k in _USAGE_KEYS},
                 "cost": round(b["cost"] - a["cost"], 4)}
 
     u0 = _usage()
@@ -422,6 +490,56 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         repaired — they say nothing about the text under test."""
         errs = [f for f in fails if f.get("kind") == "gate_error"]
         return [f for f in fails if f.get("kind") != "gate_error"], errs
+
+    def _split_advisory(fails):
+        """Unconfirmed magnitude flags (advisory=True, see qc.check_edge)
+        are reported, never repaired, never issue-counted."""
+        adv = [f for f in fails if f.get("advisory")]
+        return [f for f in fails if not f.get("advisory")], adv
+
+    # ── per-item judgment bookkeeping (coverage) ──────────────────────────
+    # item -> fingerprint of the text as LAST SUCCESSFULLY judged (a gate
+    # error marks nothing). The verification sweep re-judges any item whose
+    # current fingerprint differs — covering errored judgments and text
+    # dependencies the change-diff heuristics miss (e.g. a blurb whose
+    # CHILD proposition changed) — and reports per-gate final coverage, so
+    # no item ships with its final text unjudged.
+    # sibling universe: conjunction members exempt (see qc.sibling_sets);
+    # the blurb-variety net keeps the full multi_parent_targets sets
+    mpt = qc_checks.sibling_sets(graph)
+    kids_of = {}
+    for e in graph["edges"]:
+        kids_of.setdefault(e["target"], []).append(e["source"])
+    for c in graph.get("conjunctions") or []:
+        kids_of.setdefault(c["target"], []).extend(c["sources"])
+    judged = {"edge": {}, "sibling": {}, "restatement": {}, "prior": {},
+              "blurb": {}}
+
+    def _fp(check, key, gl):
+        if check == "edge":
+            return (gl.get(key[0]), gl.get(key[1]), lr_reasons.get(key))
+        if check == "restatement":
+            return (gl.get(key[0]), gl.get(key[1]))
+        if check == "sibling":
+            return (gl.get(key), tuple(gl.get(s) for s in
+                                       sorted(mpt.get(key, []))))
+        if check == "prior":
+            return prior_reasons.get(key)
+        return (prior_reasons.get(key),                     # blurb gate
+                tuple(gl.get(c) for c in sorted(kids_of.get(key, []))))
+
+    _ERRKEY = {"edge": lambda f: (f.get("source"), f.get("target")),
+               "restatement": lambda f: (f.get("source"), f.get("target")),
+               "sibling": lambda f: f.get("target"),
+               "prior": lambda f: f.get("node"),
+               "blurb": lambda f: f.get("node")}
+
+    def _mark_judged(check, keys, fails, gl):
+        errored = {_ERRKEY[check](f) for f in fails
+                   if f.get("kind") == "gate_error"}
+        for k in keys:
+            if k not in errored:
+                judged[check][k] = _fp(check, k, gl)
 
     def repair_chunks(fb_by_chunk):
         """Re-annotate chunks with QC feedback, then re-enforce global
@@ -501,8 +619,10 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # ── 2. blind sibling gate (glossary only — before reasons exist) ──────
     setctx("decorate:2-sibling-gate")
     if gates:
-        n, fails = qc_checks.run_sibling_gate(client, graph, glossary,
-                                              workers)
+        ks, fails = qc_checks.run_sibling_gate(client, graph, glossary,
+                                               workers)
+        n = len(ks)
+        _mark_judged("sibling", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -520,8 +640,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             if fb:
                 repair_chunks({cid: "\n".join(v) for cid, v in fb.items()})
                 glossary = glossary_now()
-            _, rem = qc_checks.run_sibling_gate(client, graph, glossary,
-                                               workers, only=retried)
+            ks2, rem = qc_checks.run_sibling_gate(client, graph, glossary,
+                                                  workers, only=retried)
+            _mark_judged("sibling", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
         report["sibling_gate"] = {"checked": n, "failures": fails,
@@ -537,8 +658,10 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     if gates:
         getattr(jc, "set_context", lambda *_: None)(
             "decorate:2b-restatement-gate")
-        n, fails = qc_checks.run_restatement_gate(jc, graph, glossary,
-                                                  workers)
+        ks, fails = qc_checks.run_restatement_gate(jc, graph, glossary,
+                                                   workers)
+        n = len(ks)
+        _mark_judged("restatement", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -553,8 +676,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                     f"(different fact, actor, mechanism)")
             repair_chunks({cid: "\n".join(v) for cid, v in fb.items()})
             glossary = glossary_now()
-            _, rem = qc_checks.run_restatement_gate(jc, graph, glossary,
-                                                    workers, only=retried)
+            ks2, rem = qc_checks.run_restatement_gate(jc, graph, glossary,
+                                                      workers, only=retried)
+            _mark_judged("restatement", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
         report["restatement_gate"] = {"checked": n, "failures": fails,
@@ -724,9 +848,12 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # mean the REASON PAIR misled the judge → regenerate it with the miss
     # quoted.
     if gates and lr_reasons:
-        n, fails = qc_checks.run_edge_gate(client, graph, glossary,
-                                           lr_reasons, workers)
+        ks, fails = qc_checks.run_edge_gate(client, graph, glossary,
+                                            lr_reasons, workers)
+        n = len(ks)
+        _mark_judged("edge", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
+        fails, advisory = _split_advisory(fails)
         rem = []
         if fails:
             rest = [f for f in fails if f.get("kind") == "restatement"]
@@ -780,13 +907,17 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                         client, graph, by_id[cid], glossary, topic,
                         loadbearing=loadbearing, only=ks,
                         feedback="\n".join(v) if v else None), {}))
-            _, rem = qc_checks.run_edge_gate(client, graph, glossary,
-                                            lr_reasons, workers, only=keys)
+            ks2, rem = qc_checks.run_edge_gate(client, graph, glossary,
+                                               lr_reasons, workers,
+                                               only=keys)
+            _mark_judged("edge", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
+            rem, adv2 = _split_advisory(rem)
+            advisory += adv2
         report["edge_gate"] = {
             "checked": n, "failures": fails, "remaining": rem,
-            "gate_errors": errs,
+            "advisory": advisory, "gate_errors": errs,
             "attack_edges_checked": sum(
                 1 for k in lr_reasons if k in emap
                 and C.lr_bin_index(emap[k]["lr"])[0] == "attack")}
@@ -794,13 +925,16 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                      f"({len([f for f in fails if f.get('kind') == 'restatement'])} "
                      f"restatements, "
                      f"{len([f for f in fails if f.get('kind') == 'mismatch'])} "
-                     f"as-stated mismatches), {len(rem)} remaining")
+                     f"as-stated mismatches), {len(advisory)} advisory, "
+                     f"{len(rem)} remaining")
 
     # ── 5. blind prior gate (blurb alone → probability band) ──────────────
     setctx("decorate:5-prior-gate")
     if gates and prior_reasons:
-        n, fails = qc_checks.run_prior_gate(client, graph, prior_reasons,
-                                            workers)
+        ks, fails = qc_checks.run_prior_gate(client, graph, prior_reasons,
+                                             workers)
+        n = len(ks)
+        _mark_judged("prior", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -811,8 +945,10 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 onl[owner[f["node"]]].add(f["node"])
                 fb[owner[f["node"]]].append(f"- {f['node']}: {f['note']}")
             regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()}, onl)
-            _, rem = qc_checks.run_prior_gate(client, graph, prior_reasons,
-                                             workers, only=ids)
+            ks2, rem = qc_checks.run_prior_gate(client, graph,
+                                                prior_reasons, workers,
+                                                only=ids)
+            _mark_judged("prior", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
         report["prior_gate"] = {"checked": n, "failures": fails,
@@ -826,8 +962,10 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # ── 6. blind internal-blurb gate (stance vs the node's children) ──────
     setctx("decorate:6-blurb-gate")
     if gates and prior_reasons:
-        n, fails = qc_checks.run_blurb_gate(client, graph, glossary,
-                                            prior_reasons, workers)
+        ks, fails = qc_checks.run_blurb_gate(client, graph, glossary,
+                                             prior_reasons, workers)
+        n = len(ks)
+        _mark_judged("blurb", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -842,9 +980,10 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                     f"(pre-investigation, base rate, or theoretical "
                     f"plausibility)")
             regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()}, onl)
-            _, rem = qc_checks.run_blurb_gate(client, graph, glossary,
-                                             prior_reasons, workers,
-                                             only=ids)
+            ks2, rem = qc_checks.run_blurb_gate(client, graph, glossary,
+                                                prior_reasons, workers,
+                                                only=ids)
+            _mark_judged("blurb", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
         report["blurb_gate"] = {"checked": n, "failures": fails,
@@ -906,58 +1045,108 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                            if b_seen.get(nid) != b)
         ver["changed_blurbs"] = changed_b
         if gates:
-            touched = {t for t, ss in
-                       qc_checks.multi_parent_targets(graph).items()
+            def _uncovered(check, keys_iter):
+                return {k for k in keys_iter
+                        if judged[check].get(k) != _fp(check, k, gl)}
+
+            touched = {t for t, ss in mpt.items()
                        if (t in changed or t in prev_sib
                            or any(s in changed for s in ss))
                        and t in gl and all(s in gl for s in ss)}
+            touched |= _uncovered("sibling",
+                                  (t for t, ss in mpt.items() if t in gl
+                                   and all(s in gl for s in ss)))
             if touched:
-                n_re, sib = qc_checks.run_sibling_gate(
+                ks_s, sib = qc_checks.run_sibling_gate(
                     client, graph, gl, workers, only=touched)
+                _mark_judged("sibling", ks_s, sib, gl)
                 sib, verrs = _split_gate_errors(sib)
-                ver["sibling_recheck"] = {"checked": n_re, "failures": sib,
+                ver["sibling_recheck"] = {"checked": len(ks_s),
+                                          "failures": sib,
                                           "gate_errors": verrs}
             # edges whose endpoint propositions changed, whose reason text
-            # was regenerated since the edge gate last judged them, or which
-            # the previous pass left flagged
+            # was regenerated since the edge gate last judged them, which
+            # the previous pass left flagged, or whose current text was
+            # never successfully judged (coverage)
             keys = {k for k in lr_reasons
                     if k[0] in changed or k[1] in changed
                     or lr_seen.get(k) != lr_reasons[k]
                     or k in prev_edge}
+            keys |= _uncovered("edge", lr_reasons)
             if keys:
-                n_e, ef = qc_checks.run_edge_gate(
+                ks_e, ef = qc_checks.run_edge_gate(
                     client, graph, gl, lr_reasons, workers, only=keys)
+                _mark_judged("edge", ks_e, ef, gl)
                 ef, verrs = _split_gate_errors(ef)
-                ver["edge_recheck"] = {"checked": n_e, "failures": ef,
+                ef, vadv = _split_advisory(ef)
+                ver["edge_recheck"] = {"checked": len(ks_e),
+                                       "failures": ef, "advisory": vadv,
                                        "gate_errors": verrs}
             # restatement recheck (judge client): defeasible edges whose
             # endpoint propositions changed, plus the previous pass's flags
+            # and never-successfully-judged pairs
             rkeys = {(e["source"], e["target"]) for e in graph["edges"]
                      if not qc_checks._is_strict(e)
                      and (e["source"] in changed or e["target"] in changed)}
             rkeys |= prev_rest
+            rkeys |= _uncovered("restatement",
+                                ((e["source"], e["target"])
+                                 for e in graph["edges"]
+                                 if not qc_checks._is_strict(e)))
             rkeys = {k for k in rkeys if k[0] in gl and k[1] in gl}
             if rkeys:
                 getattr(jc, "set_context", lambda *_: None)(label)
-                n_r, rf = qc_checks.run_restatement_gate(
+                ks_r, rf = qc_checks.run_restatement_gate(
                     jc, graph, gl, workers, only=rkeys)
+                _mark_judged("restatement", ks_r, rf, gl)
                 rf, verrs = _split_gate_errors(rf)
-                ver["restatement_recheck"] = {"checked": n_r,
+                ver["restatement_recheck"] = {"checked": len(ks_r),
                                               "failures": rf,
                                               "gate_errors": verrs}
             recheck_b = set(changed_b) | (prev_blurb & set(prior_reasons))
+            recheck_b |= _uncovered("prior", prior_reasons)
+            recheck_b |= _uncovered("blurb",
+                                    (nid for nid in prior_reasons
+                                     if kids_of.get(nid)))
             if recheck_b:
-                n_p, pf = qc_checks.run_prior_gate(
+                ks_p, pf = qc_checks.run_prior_gate(
                     client, graph, prior_reasons, workers, only=recheck_b)
+                _mark_judged("prior", ks_p, pf, gl)
                 pf, verrs = _split_gate_errors(pf)
-                ver["prior_recheck"] = {"checked": n_p, "failures": pf,
+                ver["prior_recheck"] = {"checked": len(ks_p),
+                                        "failures": pf,
                                         "gate_errors": verrs}
-                n_b, bf = qc_checks.run_blurb_gate(
+                ks_b, bf = qc_checks.run_blurb_gate(
                     client, graph, gl, prior_reasons, workers,
                     only=recheck_b)
+                _mark_judged("blurb", ks_b, bf, gl)
                 bf, verrs = _split_gate_errors(bf)
-                ver["blurb_recheck"] = {"checked": n_b, "failures": bf,
+                ver["blurb_recheck"] = {"checked": len(ks_b),
+                                        "failures": bf,
                                         "gate_errors": verrs}
+            # final-text coverage per gate family: an item is covered iff
+            # its CURRENT text carries a successful judgment
+            fams = {
+                "edge_gate": ("edge", set(lr_reasons)),
+                "restatement_gate": (
+                    "restatement",
+                    {(e["source"], e["target"]) for e in graph["edges"]
+                     if not qc_checks._is_strict(e)
+                     and e["source"] in gl and e["target"] in gl}),
+                "sibling_gate": ("sibling",
+                                 {t for t, ss in mpt.items() if t in gl
+                                  and all(s in gl for s in ss)}),
+                "prior_gate": ("prior", set(prior_reasons)),
+                "blurb_gate": ("blurb", {nid for nid in prior_reasons
+                                         if kids_of.get(nid)}),
+            }
+            ver["coverage"] = {
+                fam: {"items": len(items),
+                      "unjudged_final": sorted(
+                          f"{k[0]}->{k[1]}" if isinstance(k, tuple) else k
+                          for k in items
+                          if judged[check].get(k) != _fp(check, k, gl))}
+                for fam, (check, items) in fams.items()}
         return ver, gl
 
     def _issue_count(ver):
@@ -1088,10 +1277,14 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
 
         # ── ratchet: accumulate feedback per item; revert text when a
         # repair traded one violation kind for a new one
-        ratchet.begin_round({k for k, _, _ in flagged})
         cur = {"prop": lambda i: glossary.get(i),
                "reason": lambda i: lr_reasons.get(i),
                "blurb": lambda i: prior_reasons.get(i)}
+        # a parked item whose text changed through some OTHER repair gets a
+        # fresh start before this round's bookkeeping
+        for key in {k for k, _, _ in flagged}:
+            ratchet.maybe_unpark(key, cur[key[0]](key[1]))
+        ratchet.begin_round({k for k, _, _ in flagged})
         reverted = []
         for key, kind, line in flagged:
             if ratchet.observe(key, kind, line, cur[key[0]](key[1])):
@@ -1108,12 +1301,24 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         if any(k[0] == "prop" for k in reverted):
             glossary = glossary_now()
 
-        # ── route each item's ACCUMULATED feedback to its repair channel
+        # ── route each item's ACCUMULATED feedback to its repair channel —
+        # unless the item PARKS: every kind it is flagged with this round
+        # has already burned PARK_AFTER repairs without clearing
+        kinds_by_key = defaultdict(set)
+        for key, kind, _ in flagged:
+            kinds_by_key[key].add(kind)
         fb = defaultdict(list)
         regen_fb, regen_fb_keys = defaultdict(list), defaultdict(set)
         bfb, bonly = defaultdict(list), defaultdict(set)
+        parked_now = []
         for key in dict.fromkeys(k for k, _, _ in flagged):
             group, ident = key
+            was_parked = ratchet.is_parked(key)
+            if not ratchet.route_or_park(key, kinds_by_key[key],
+                                         cur[group](ident)):
+                if not was_parked:
+                    parked_now.append(key)
+                continue
             fb_lines = ratchet.feedback(key)
             if group == "prop":
                 fb[owner[ident]].extend(fb_lines)
@@ -1123,6 +1328,14 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             else:
                 bonly[owner[ident]].add(ident)
                 bfb[owner[ident]].extend(fb_lines)
+        # nothing left to do (every remaining finding parked, no reverts,
+        # no missing reasons): stop burning verify rounds on frozen text
+        if not (fb or regen_fb or bfb or reverted) and not _unreasoned():
+            rounds_run = rnd - 1
+            report.setdefault("healing_rounds", []).append({
+                "round": rnd, "halted": "all remaining findings parked",
+                "parked": sorted(_pkey(k) for k in parked_now)})
+            break
         if fb:
             repair_chunks({cid: "\n".join(v) for cid, v in fb.items()})
             glossary = glossary_now()
@@ -1175,9 +1388,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             "reason_regen_chunks": sorted(regen_fb),
             "reason_gen_chunks": sorted(gen_missing),
             "blurb_regen_chunks": sorted(bfb),
-            "reverted": sorted(
-                f"{g}:{i[0]}->{i[1]}" if g == "reason" else f"{g}:{i}"
-                for g, i in reverted),
+            "reverted": sorted(_pkey(k) for k in reverted),
+            "parked": sorted(_pkey(k) for k in parked_now),
             "propositions": {nid: {"before": g_seen.get(nid),
                                    "after": glossary[nid]}
                              for nid in sorted(changed)},
@@ -1206,6 +1418,14 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # final unreasoned state (healing rounds may have filled some in)
     if fuzzy:
         report["unreasoned_edges"] = [f"{s}->{t}" for s, t in _unreasoned()]
+    parked = ratchet.parked_summary()
+    if parked:
+        report["parked_residuals"] = [{**p, "item": _pkey(p["item"])}
+                                      for p in parked]
+        lines.append(f"parked residuals: {len(parked)} item(s) shipped "
+                     f"after {_Ratchet.PARK_AFTER} failed same-kind "
+                     f"repair(s): "
+                     + ", ".join(_pkey(p["item"]) for p in parked))
     report["verification"] = ver
     if len(ver_history) > 1:
         # per-round history: ver_history[0] is exactly what a --qc-rounds 1
@@ -1384,7 +1604,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         prior_template=True, prior_reason=True,
         loadbearing_lrs=False, min_node_words=None, max_node_words=None,
         negate_root=None, qc=True, qc_rounds=1, judge_client=None,
-        checkpoint_path=None, resume=False, log=print):
+        models=None, checkpoint_path=None, resume=False, log=print):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
     gold graph.
 
@@ -1394,12 +1614,27 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     the proposition core only — no prior/LR text generation and none of
     the QC related to those two; the gold graph carries template-only
     fuzzy. The legacy story/round-trip path lives in `story.run_story`
-    (CLI `--story`)."""
+    (CLI `--story`).
+
+    `models` (optional) routes tasks to different models: a dict mapping
+    task names (`client.TASK_KINDS` keys, plus "default") to an LLMClient
+    instance or a "provider/model" spec string — see `client.ModelRouter`.
+    `judge_client`, when given, takes precedence over a `models`
+    "restatement_gate" entry (backward compatibility)."""
     if fuzzy and not (lr_template or lr_reason):
         raise ValueError("at least one of lr_template / lr_reason must be on")
     if fuzzy and not (prior_template or prior_reason):
         raise ValueError(
             "at least one of prior_template / prior_reason must be on")
+    if models:
+        client = ModelRouter(client, models)
+    # native ingestion: a probability-flow Argument.to_dict() payload is
+    # accepted directly — converted to the legacy working shape here, and
+    # the result then also carries `gold_native` (the superset: the native
+    # graph with every decoration field grafted on)
+    native = graph if pf_core.is_native(graph) else None
+    if native:
+        graph = pf_core.from_native(native)
     p = _prepare(client, graph, seed_topic=seed_topic,
                  domain_hint=domain_hint, tone_hint=tone_hint,
                  concurrency=concurrency, annotate_mode=annotate_mode,
@@ -1427,12 +1662,16 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     p["rep"].stage(f"Stage 3 · decorate "
                    f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
     usage = client.usage_total()
+    if hasattr(client, "usage_by_model"):        # per-task routing active
+        usage["by_model"] = client.usage_by_model()
     p["rep"].stage("Done — decoration pipeline", [
         f"totals: {usage['calls']} calls, {usage['in']:,}+{usage['out']:,} "
         f"tokens, ${usage['cost']:.4f}",
     ])
     return {"topic": p["topic"], "root_negated": p["negate_root"],
             "glossary": glossary, "gold": gold,
+            "gold_native": (pf_core.graft_native(native, gold)
+                            if native else None),
             "story": None, "recovered": None, "diagnostics": {},
             "ok": None, "report": [], "qc": qc_report, "usage": usage}
 
@@ -1456,6 +1695,9 @@ def oracle_mock(graph):
     text (labels == gold ids) and the alignment stub maps them back, so the
     discovery → align → recover plumbing is exercised end to end."""
     import re
+
+    if pf_core.is_native(graph):        # mirror run()'s native ingestion
+        graph = pf_core.from_native(graph)
 
     from .schemas import (
         Alignment,
@@ -1699,33 +1941,56 @@ def main():
                          "(deterministic under --seed). Bank topics use "
                          "their hand-written root_claim_neg; invented "
                          "topics get the negation framing prompt")
-    ap.add_argument("--loadbearing-lrs", action="store_true",
+    ap.add_argument("--loadbearing-lrs",
+                    action=argparse.BooleanOptionalAction, default=True,
                     help="node propositions stay strength-neutral; the edge "
-                         "text carries direction and strength (OFF by "
-                         "default)")
-    ap.add_argument("--min-node-text-length", type=int, default=None,
-                    metavar="N", help="minimum proposition length in words")
-    ap.add_argument("--max-node-text-length", type=int, default=None,
-                    metavar="N", help="maximum proposition length in words")
+                         "text carries direction and strength (ON by "
+                         "default — the benchmark-build mode)")
+    ap.add_argument("--min-node-text-length", type=int, default=8,
+                    metavar="N", help="minimum proposition length in words, "
+                                      "as STATED to the model (default 8; "
+                                      "enforcement allows slack below; "
+                                      "0 disables)")
+    ap.add_argument("--max-node-text-length", type=int, default=25,
+                    metavar="N", help="maximum proposition length in words, "
+                                      "as STATED to the model (default 25; "
+                                      "enforcement allows slack above; "
+                                      "0 disables)")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="blind QC gates with single-retry repair on the "
                          "decoration path (default on; deterministic "
                          "validators always run)")
-    ap.add_argument("--judge-provider", choices=["anthropic", "groq"],
-                    default=None,
+    ap.add_argument("--judge-provider", choices=["anthropic", "groq",
+                                                 "none"],
+                    default=_DEF_JUDGE_PROVIDER,
                     help="run the RESTATEMENT gate on a separate (stronger) "
                          "judge client from this provider — the one "
-                         "sub-check cheap judges demonstrably miss. "
-                         "Default: the main client judges everything")
+                         "sub-check cheap judges demonstrably miss "
+                         f"(default: {_DEF_JUDGE_PROVIDER}/"
+                         f"{_DEF_JUDGE_MODEL}, per the validated model "
+                         "distribution). 'none' = the main client judges "
+                         "everything")
     ap.add_argument("--judge-model", default=None,
-                    help="model id for --judge-provider (defaults to that "
-                         "provider's default model)")
-    ap.add_argument("--qc-rounds", type=int, default=1, metavar="N",
-                    help="verify -> heal -> re-verify rounds (default 1: "
-                         "single repair pass, log-only verification; N>1 "
-                         "feeds verification findings back into targeted "
-                         "repairs until clean or N rounds)")
+                    help="model id for --judge-provider (default: "
+                         f"{_DEF_JUDGE_MODEL} when the judge provider is "
+                         f"{_DEF_JUDGE_PROVIDER}, else that provider's "
+                         "default model)")
+    ap.add_argument("--models", default=None, metavar="JSON",
+                    help="per-task model routing: a JSON dict mapping task "
+                         "names (topic, annotate, reasons, blurbs, "
+                         "edge_gate, prior_gate, sibling_gate, blurb_gate, "
+                         "restatement_gate, default) to \"provider/model\" "
+                         "specs, e.g. "
+                         "'{\"sibling_gate\": \"anthropic/claude-sonnet-5\"}'"
+                         ". Unlisted tasks use the main client. Ignored "
+                         "under --mock and --batch.")
+    ap.add_argument("--qc-rounds", type=int, default=3, metavar="N",
+                    help="verify -> heal -> re-verify rounds (default 3; "
+                         "1 = single repair pass with log-only "
+                         "verification; N>1 feeds verification findings "
+                         "back into targeted repairs until clean, all "
+                         "residuals parked, or N rounds)")
     ap.add_argument("--topic", default=None,
                     help="seed the debate from a topics.py topic id")
     ap.add_argument("--seed", type=int, default=None,
@@ -1736,12 +2001,15 @@ def main():
                          "(adaptive thinking forces temperature=1; the API has "
                          "no sampling seed).")
     ap.add_argument("--provider", choices=["anthropic", "groq"],
-                    default="anthropic",
+                    default=_DEF_PROVIDER,
                     help="LLM provider (native orchestral). anthropic → "
                          "claude-sonnet-4-6 (adaptive thinking); groq → "
-                         "openai/gpt-oss-120b (cheap/fast open models). Reads "
-                         "the provider's key from the env (ANTHROPIC_API_KEY / "
-                         "GROQ_API_KEY); errors clearly if it's missing.")
+                         "openai/gpt-oss-120b (cheap/fast open models). "
+                         f"Default: {_DEF_PROVIDER} (generation and all "
+                         "gates except restatement — see --judge-provider). "
+                         "Reads the provider's key from the env "
+                         "(ANTHROPIC_API_KEY / GROQ_API_KEY); errors "
+                         "clearly if it's missing.")
     ap.add_argument("--model", default=None,
                     help="override the provider's default model id (e.g. "
                          "claude-haiku-4-5-20251001). Models without adaptive "
@@ -1773,6 +2041,11 @@ def main():
         _load_env_file(args.env_file)
 
     graph = json.loads(Path(args.graph).read_text())
+    # native payloads run directly (run() converts internally and emits the
+    # superset gold); the legacy view drives rendering and the
+    # legacy-frozen story path
+    legacy_view = (pf_core.from_native(graph) if pf_core.is_native(graph)
+                   else graph)
     seed_topic = None
     if args.topic or args.seed is not None:
         from . import topics
@@ -1798,12 +2071,24 @@ def main():
         client = LLMClient(provider=args.provider, model=args.model,
                            log_path=log_path)
 
-    # separate restatement judge (see --judge-provider). Under --mock the
-    # main mock client judges everything.
+    # separate restatement judge (see --judge-provider; on by default per
+    # the validated distribution — sync even under --batch). Under --mock
+    # the main mock client judges everything.
     judge_client = None
-    if args.judge_provider and not args.mock:
-        judge_client = LLMClient(provider=args.judge_provider,
-                                 model=args.judge_model, log_path=log_path)
+    if args.judge_provider != "none" and not args.mock:
+        jm = args.judge_model or (_DEF_JUDGE_MODEL
+                                  if args.judge_provider ==
+                                  _DEF_JUDGE_PROVIDER else None)
+        judge_client = LLMClient(provider=args.judge_provider, model=jm,
+                                 log_path=log_path)
+
+    # per-task model routing (see client.ModelRouter)
+    models = None
+    if args.models:
+        if args.mock or args.batch:
+            print("(--models ignored under --mock/--batch)", flush=True)
+        else:
+            models = json.loads(args.models)
 
     # flushing log so per-stage updates stream live (e.g. when backgrounded)
     def stream(m):
@@ -1816,14 +2101,14 @@ def main():
     if args.story:
         from . import story
         res = story.run_story(
-            client, graph, seed_topic=seed_topic,
+            client, legacy_view, seed_topic=seed_topic,
             domain_hint=args.domain_hint, tone_hint=args.tone_hint,
             tol=args.tol, max_rounds=args.max_rounds,
             concurrency=args.concurrency,
             annotate_mode=args.annotate_mode, cot=args.cot,
             loadbearing_lrs=args.loadbearing_lrs,
-            min_node_words=args.min_node_text_length,
-            max_node_words=args.max_node_text_length,
+            min_node_words=args.min_node_text_length or None,
+            max_node_words=args.max_node_text_length or None,
             negate_root=args.negate_root,
             checkpoint_path=checkpoint_path, resume=args.resume,
             log=stream)
@@ -1837,19 +2122,21 @@ def main():
                   prior_template=args.prior_template,
                   prior_reason=args.prior_reason,
                   loadbearing_lrs=args.loadbearing_lrs,
-                  min_node_words=args.min_node_text_length,
-                  max_node_words=args.max_node_text_length,
+                  min_node_words=args.min_node_text_length or None,
+                  max_node_words=args.max_node_text_length or None,
                   negate_root=args.negate_root,
                   qc=args.qc, qc_rounds=args.qc_rounds,
-                  judge_client=judge_client,
+                  judge_client=judge_client, models=models,
                   checkpoint_path=checkpoint_path, resume=args.resume,
                   log=stream)
 
     (out / "glossary.json").write_text(json.dumps(res["glossary"], indent=2))
     # enriched gold graph (built in run()): every node/edge carries `proposition`
     # (NL description) + `fuzzy` (worded, numbers->phrases), from the canonical
-    # glossary wording.
-    (out / "gold-graph.json").write_text(json.dumps(res["gold"], indent=2))
+    # glossary wording. For a native input this is the SUPERSET — the native
+    # payload with the decoration fields grafted on.
+    (out / "gold-graph.json").write_text(json.dumps(
+        res.get("gold_native") or res["gold"], indent=2))
 
     from . import render
     written_qc = []
@@ -1858,7 +2145,8 @@ def main():
         written_qc = ["qc_report.json"]
     # always render the input topology + the labeled gold graph (the input
     # topology with gold propositions as node labels). (graph, file, brief, title)
-    renders = [(graph, "input-graph.png", False, "Input graph (generated)"),
+    renders = [(legacy_view, "input-graph.png", False,
+                "Input graph (generated)"),
                (res["gold"], "gold-graph.png", True, "Gold graph (labeled)")]
     written = ["glossary.json", "gold-graph.json", *written_qc,
                "input-graph.png", "gold-graph.png"]
