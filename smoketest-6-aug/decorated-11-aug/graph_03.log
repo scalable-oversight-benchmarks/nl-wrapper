@@ -1,0 +1,44 @@
+━━━ Stage 1 · topic + branch subtopics  [+2.7s | elapsed 3s | 2 calls, 1,458+739 tok, $0.001]
+    graph: 51 nodes, 50 edges → 12 chunks (12 main, 0 undercut)
+    source: model-invented
+    root framing: negation
+    root:  The corporation's AI surveillance system is not violating employee privacy
+    world: In 2045, the megacorporation NovaTech has rolled out a mandatory AI monitoring platform in its global workfor…
+    tone:  contentious
+    branch subtopics:
+      node-1: Employee Consent Documentation – review of signed consent forms, policy acknowl…
+      node-19: System Data Anonymization Protocols – technical analysis of how the AI platform…
+      node-32: Third‑Party Audit Reports – independent audit findings and certifications asses…
+      node-38: Productivity Impact Metrics – statistical evaluation of performance gains attri…
+━━━ Stage 2 · annotate chunks → glossary  [+21.0s | elapsed 24s | 13 calls, 37,540+13,918 tok, $0.014]
+    mode: waves — annotated Root→out in 3 wave(s)
+    annotated 12 chunks → 50 node propositions
+    dedup: all node prose globally unique
+    e.g. The corporation's AI surveillance system is not violating employee privacy
+    e.g. NovaTech's consent archive received ISO‑27001‑AI certification confirming compl…
+    e.g. A leaked internal memo alleges that over 70% of consent signatures were obtaine…
+━━━ Stage 3 · decorate (fuzzy mode)  [+809.5s | elapsed 833s | 470 calls, 691,690+377,902 tok, $0.330]
+    negation check: 50 edges, 0 flagged, 0 remaining after repair
+    dangling-ref check: 51 propositions, 0 flagged, 0 remaining after repair
+    verdict check: 51 propositions, 0 flagged, 0 remaining after repair
+    sibling gate: 20 multi-parent targets, 3 flagged, 1 remaining, 0 judge-errors
+    restatement gate: 50 edges, 12 flagged, 2 remaining (separate judge)
+    edge reasons: 50 defeasible edges
+    prior blurbs: 50 nodes (1 chunk(s) preloaded)
+    blurb variety net: 50 blurbs, 3 collision(s), 56 warning(s), 0 remaining
+    edge gate: 50 edges, 8 flagged (3 restatements, 0 as-stated mismatches), 2 advisory, 6 remaining
+    prior gate: 50 blurbs, 5 flagged, 0 remaining
+    blurb gate: 22 internal blurbs, 0 flagged, 0 remaining
+    verification sweep: 10 proposition(s) and 0 blurb(s) changed after sign-off, 8 issue(s) on final text
+    qc round 2: repaired 5 chunk(s), regenerated reasons in 5 and blurbs in 5 — 7 issue(s) remain ($0.0750, 103 calls)
+    qc round 3: repaired 1 chunk(s), regenerated reasons in 4 and blurbs in 1, reverted 1 traded rewrite(s) — 6 issue(s) remain ($0.0258, 36 calls)
+    restatement judge (separate client): $1.3519 (156 calls)
+    spend: node-text QC $0.0445 (59 calls), reasons $0.0504 (36), reason gates $0.2216 (362) — decoration total $0.3165
+━━━ Done — decoration pipeline  [+0.0s | elapsed 833s | 470 calls, 691,690+377,902 tok, $0.330]
+    totals: 470 calls, 691,690+377,902 tokens, $0.3305
+/Users/chatrik/Claude/probability-flow/probability_flow/visualization/image.py:498: UserWarning: Glyph 8209 (\N{NON-BREAKING HYPHEN}) missing from font(s) Times New Roman.
+  fig.savefig(path, dpi=DPI, bbox_inches="tight")
+
+=== DONE: decorated | 470 calls, 691,690+377,902 tok, $0.3305 ===
+Wrote /Users/chatrik/Claude/nl-wrapper/smoketest-6-aug/decorated-11-aug/graph_03/: glossary.json, gold-graph.json, qc_report.json, input-graph.png, gold-graph.png
+API log: /Users/chatrik/Claude/nl-wrapper/smoketest-6-aug/decorated-11-aug/graph_03/api_log_20260811-173415.csv

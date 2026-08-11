@@ -652,11 +652,13 @@ call. These calibrate the boundary; judge your pair the same way.
    -> restatement = true. A probability ruling on the very question Y
    poses: nothing remains after the strip except a stance on Y.
 
-6. Y: "The night watchman admitted the thieves through the east gate."
-   X: "Testimony established that the thieves did not force entry."
-   -> restatement = true. "Did not force entry" rules out the alternative
-   to Y's asserted mechanism — a verdict on Y's question wearing a
-   testimonial frame.
+6. Y: "The mill fire was started deliberately."
+   X: "The investigators determined that the fire was not accidental."
+   -> restatement = true. Strip the frame and "not accidental" remains —
+   for a fire, that exhausts the alternatives to Y: nothing is left that
+   a reader could learn beyond Y's truth value. (Contrast: a claim about
+   a specific physical trace — a breached door, a fuel residue — rules
+   on its OWN fact and stays evidence.)
 
 7. Y: "The vault was opened during the night shift."
    X: "The vault antechamber's dust bore fresh boot prints at the dawn

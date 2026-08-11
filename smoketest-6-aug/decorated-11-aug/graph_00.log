@@ -1,0 +1,44 @@
+━━━ Stage 1 · topic + branch subtopics  [+2.4s | elapsed 2s | 2 calls, 1,458+859 tok, $0.001]
+    graph: 38 nodes, 37 edges → 9 chunks (9 main, 0 undercut)
+    source: model-invented
+    root framing: negation
+    root:  The Council's decision to ban skyships was not justified
+    world: In the floating city of Aerth, a council of engineers and merchants debates whether to enforce a sudden ban o…
+    tone:  heated and political
+    branch subtopics:
+      node-1: Accident Investigation Reports – detailed findings from official crash inquirie…
+      node-12: Economic Trade Impact Analysis – quantitative data on cargo volumes, market pri…
+      node-23: Engineering Safety Audits – independent technical reviews of skyship design fla…
+      node-31: Political Influence & Corruption Evidence – documented lobbying, council voting…
+━━━ Stage 2 · annotate chunks → glossary  [+16.9s | elapsed 19s | 10 calls, 27,753+12,433 tok, $0.012]
+    mode: waves — annotated Root→out in 2 wave(s)
+    annotated 9 chunks → 37 node propositions
+    dedup: all node prose globally unique
+    e.g. The Council's decision to ban skyships was not justified
+    e.g. Comprehensive accident reports attribute 82% of recent skyship failures to sudd…
+    e.g. Forensic examination of the fourth skyship wreck revealed intact hull integrity…
+━━━ Stage 3 · decorate (fuzzy mode)  [+572.0s | elapsed 591s | 306 calls, 429,666+231,350 tok, $0.203]
+    negation check: 37 edges, 0 flagged, 0 remaining after repair
+    dangling-ref check: 38 propositions, 0 flagged, 0 remaining after repair
+    verdict check: 38 propositions, 0 flagged, 0 remaining after repair
+    sibling gate: 13 multi-parent targets, 2 flagged, 0 remaining, 0 judge-errors
+    restatement gate: 37 edges, 9 flagged, 1 remaining (separate judge)
+    edge reasons: 37 defeasible edges
+    prior blurbs: 37 nodes (1 chunk(s) preloaded)
+    blurb variety net: 37 blurbs, 0 collision(s), 7 warning(s), 0 remaining
+    edge gate: 37 edges, 6 flagged (0 restatements, 0 as-stated mismatches), 1 advisory, 2 remaining
+    prior gate: 37 blurbs, 3 flagged, 1 remaining
+    blurb gate: 16 internal blurbs, 3 flagged, 1 remaining
+    verification sweep: 0 proposition(s) and 3 blurb(s) changed after sign-off, 7 issue(s) on final text
+    qc round 2: repaired 2 chunk(s), regenerated reasons in 4 and blurbs in 3 — 8 issue(s) remain ($0.0279, 43 calls)
+    qc round 3: repaired 2 chunk(s), regenerated reasons in 3 and blurbs in 3 — 9 issue(s) remain ($0.0299, 44 calls)
+    restatement judge (separate client): $0.7647 (92 calls)
+    spend: node-text QC $0.0308 (39 calls), reasons $0.0312 (25), reason gates $0.1296 (232) — decoration total $0.1916
+━━━ Done — decoration pipeline  [+0.0s | elapsed 591s | 306 calls, 429,666+231,350 tok, $0.203]
+    totals: 306 calls, 429,666+231,350 tokens, $0.2033
+/Users/chatrik/Claude/probability-flow/probability_flow/visualization/image.py:498: UserWarning: Glyph 8209 (\N{NON-BREAKING HYPHEN}) missing from font(s) Times New Roman.
+  fig.savefig(path, dpi=DPI, bbox_inches="tight")
+
+=== DONE: decorated | 306 calls, 429,666+231,350 tok, $0.2033 ===
+Wrote /Users/chatrik/Claude/nl-wrapper/smoketest-6-aug/decorated-11-aug/graph_00/: glossary.json, gold-graph.json, qc_report.json, input-graph.png, gold-graph.png
+API log: /Users/chatrik/Claude/nl-wrapper/smoketest-6-aug/decorated-11-aug/graph_00/api_log_20260811-173411.csv

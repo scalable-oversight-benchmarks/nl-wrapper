@@ -1,0 +1,44 @@
+━━━ Stage 1 · topic + branch subtopics  [+2.7s | elapsed 3s | 2 calls, 1,474+906 tok, $0.001]
+    graph: 32 nodes, 31 edges → 8 chunks (8 main, 0 undercut)
+    source: model-invented
+    root framing: affirmative
+    root:  The Arcadian Council deliberately sabotaged the lunar harvest to undermine the rebel colonies
+    world: In the year 2145, the Arcadian Council governs the prosperous lunar settlements while the rebel colonies on P…
+    tone:  conspiratorial
+    branch subtopics:
+      node-1: Agricultural Dome Sensor Logs – analysis of environmental telemetry, contaminat…
+      node-14: Council Internal Communications – encrypted emails, meeting minutes, budget all…
+      node-26: Independent Scientific Survey – external labs’ soil and water analyses, pathoge…
+      node-9: Rebel Colonists’ Eyewitness Accounts – testimonies from dome workers about sudd…
+━━━ Stage 2 · annotate chunks → glossary  [+16.6s | elapsed 19s | 9 calls, 24,547+10,600 tok, $0.010]
+    mode: waves — annotated Root→out in 2 wave(s)
+    annotated 8 chunks → 31 node propositions
+    dedup: all node prose globally unique
+    e.g. The Arcadian Council deliberately sabotaged the lunar harvest to undermine the …
+    e.g. Deliberate manipulation of dome environmental controls was intended to reduce h…
+    e.g. The combined sensor spike and unauthorized override indicate deliberate manipul…
+━━━ Stage 3 · decorate (fuzzy mode)  [+557.7s | elapsed 577s | 295 calls, 404,567+210,367 tok, $0.187]
+    negation check: 31 edges, 0 flagged, 0 remaining after repair
+    dangling-ref check: 32 propositions, 0 flagged, 0 remaining after repair
+    verdict check: 32 propositions, 0 flagged, 0 remaining after repair
+    sibling gate: 11 multi-parent targets, 2 flagged, 0 remaining, 0 judge-errors
+    restatement gate: 31 edges, 5 flagged, 0 remaining (separate judge)
+    edge reasons: 31 defeasible edges
+    prior blurbs: 31 nodes (1 chunk(s) preloaded)
+    blurb variety net: 31 blurbs, 8 collision(s), 26 warning(s), 1 remaining
+    edge gate: 31 edges, 3 flagged (0 restatements, 0 as-stated mismatches), 0 advisory, 0 remaining
+    prior gate: 31 blurbs, 5 flagged, 3 remaining
+    blurb gate: 15 internal blurbs, 1 flagged, 0 remaining
+    verification sweep: 0 proposition(s) and 1 blurb(s) changed after sign-off, 8 issue(s) on final text
+    qc round 2: repaired 3 chunk(s), regenerated reasons in 4 and blurbs in 5 — 8 issue(s) remain ($0.0398, 62 calls)
+    qc round 3: repaired 2 chunk(s), regenerated reasons in 3 and blurbs in 3 — 5 issue(s) remain ($0.0297, 45 calls)
+    restatement judge (separate client): $0.8789 (106 calls)
+    spend: node-text QC $0.0222 (33 calls), reasons $0.0259 (20), reason gates $0.1288 (233) — decoration total $0.1769
+━━━ Done — decoration pipeline  [+0.0s | elapsed 577s | 295 calls, 404,567+210,367 tok, $0.187]
+    totals: 295 calls, 404,567+210,367 tokens, $0.1869
+/Users/chatrik/Claude/probability-flow/probability_flow/visualization/image.py:498: UserWarning: Glyph 8209 (\N{NON-BREAKING HYPHEN}) missing from font(s) Times New Roman.
+  fig.savefig(path, dpi=DPI, bbox_inches="tight")
+
+=== DONE: decorated | 295 calls, 404,567+210,367 tok, $0.1869 ===
+Wrote /Users/chatrik/Claude/nl-wrapper/smoketest-6-aug/decorated-11-aug/graph_02/: glossary.json, gold-graph.json, qc_report.json, input-graph.png, gold-graph.png
+API log: /Users/chatrik/Claude/nl-wrapper/smoketest-6-aug/decorated-11-aug/graph_02/api_log_20260811-173414.csv

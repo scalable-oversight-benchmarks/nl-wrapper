@@ -87,8 +87,16 @@ class ChunkBlurbs(BaseModel):
 
 
 # ── Decoration QC gates (qc.py) — blind graders, numbers hidden ───────────
+# FIELD ORDER: answer fields first, `reasoning` LAST. sonnet-5's
+# forced-tool output intermittently drifts from JSON into XML parameter
+# syntax mid-object or truncates (a stochastic, time-varying provider-side
+# fault — byte-identical requests fail ~35% in a bad window and 0% minutes
+# later; NOT schema-determined). Answer-first is damage geometry: the
+# answer field is the only REQUIRED one, so any prefix that gets it out
+# validates, and client-side recovery (_xml_param_salvage + the schema
+# retry) handles the rest. Both default judges reason natively, so nothing
+# is lost by putting the scratchpad last.
 class LREstimate(BaseModel):
-    reasoning: str = ""     # scratchpad for models without adaptive thinking
     lr: float               # estimated Bayes factor (odds multiplier on Y)
     restatement: bool = False   # X is essentially Y (or its negation) reworded
     addresses_evidence: bool = True   # reason text engages X as stated (not a
@@ -96,32 +104,33 @@ class LREstimate(BaseModel):
     lead_world: str = ""    # which world the FIRST clause substantiates X
                             # under: "target_true" | "target_false" |
                             # "unclear" (slot-fidelity check; "" = not asked)
+    reasoning: str = ""     # scratchpad; kept last (see note above)
 
 
 class PriorEstimate(BaseModel):
-    reasoning: str = ""
     probability: float      # estimated standalone P(claim true) in [0, 1]
+    reasoning: str = ""
 
 
 class RestatementVerdict(BaseModel):
     """Split-out restatement check (propositions only, no reason text) —
     run on a stronger judge model than the numeric gates."""
-    reasoning: str = ""
     restatement: bool       # X is Y (or its negation/verdict) in disguise
     note: str = ""          # one line naming the shared state of affairs
+    reasoning: str = ""
 
 
 class IndependenceVerdict(BaseModel):
-    reasoning: str = ""
     independent: bool       # channels stay independent given the target?
     offending: List[str] = []   # ids of a correlated pair/set (when not)
     note: str = ""          # one line: the shared factor found
+    reasoning: str = ""
 
 
 class BlurbIndependence(BaseModel):
-    reasoning: str = ""
     based_on_children: bool  # could the blurb's source rest on the children?
     note: str = ""
+    reasoning: str = ""
 
 
 # ── Stage 4: extraction (the BLIND reader) ────────────────────────────────

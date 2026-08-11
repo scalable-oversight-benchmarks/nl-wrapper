@@ -1,0 +1,1754 @@
+{
+  "mode": "fuzzy",
+  "negation": {
+    "checked": 31,
+    "failures": [],
+    "remaining": []
+  },
+  "dangling": {
+    "checked": 32,
+    "failures": [],
+    "remaining": []
+  },
+  "verdict": {
+    "checked": 32,
+    "failures": [],
+    "remaining": []
+  },
+  "sibling_gate": {
+    "checked": 11,
+    "failures": [
+      {
+        "check": "sibling_gate",
+        "target": "node-1",
+        "offending": [
+          "node-2",
+          "node-6"
+        ],
+        "offending_texts": {
+          "node-2": "Coordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest.",
+          "node-6": "The combined sensor spike and unauthorized override indicate deliberate manipulation of dome environmental controls."
+        },
+        "votes": {
+          "dependent": 2,
+          "independent": 0
+        },
+        "note": "shared mechanism: unauthorized override / deliberate manipulation of dome environmental controls"
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-23",
+        "offending": [
+          "node-24",
+          "node-25"
+        ],
+        "offending_texts": {
+          "node-24": "Minutes from 2129\u201107\u201114 Council meeting record unanimous approval of biotoxin acquisition.",
+          "node-25": "Transport manifest dated 2130\u201101\u201103 shows shipment of biotoxin to Dome Alpha storage facility."
+        },
+        "votes": {
+          "dependent": 2,
+          "independent": 1
+        },
+        "note": "shared causal chain of biotoxin acquisition (approval and shipment)"
+      }
+    ],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "restatement_gate": {
+    "checked": 31,
+    "failures": [
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-1",
+        "target": "root",
+        "source_text": "The convergence of environmental anomalies and irregular maintenance actions points to intentional harvest sabotage.",
+        "target_text": "The Arcadian Council deliberately sabotaged the lunar harvest to undermine the rebel colonies",
+        "note": "Both assert that the lunar harvest failure was the result of intentional sabotage."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-26",
+        "target": "root",
+        "source_text": "The collected evidence collectively demonstrates that the Arcadian Council did not intentionally poison the lunar harvest.",
+        "target_text": "The Arcadian Council deliberately sabotaged the lunar harvest to undermine the rebel colonies",
+        "note": "Whether the Arcadian Council intentionally poisoned/sabotaged the lunar harvest"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-9",
+        "target": "root",
+        "source_text": "Council oversight of badge issuance indicates deliberate sabotage of the lunar harvest to weaken rebel colonies.",
+        "target_text": "The Arcadian Council deliberately sabotaged the lunar harvest to undermine the rebel colonies",
+        "note": "Both assert the Council's deliberate sabotage of the lunar harvest to undermine rebel colonies."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-28",
+        "target": "node-27",
+        "source_text": "Combined soil, water, and pathogen data indicate the domes' agricultural environment remained chemically unaltered.",
+        "target_text": "An unaltered agricultural environment suggests no deliberate chemical sabotage was undertaken by the Council.",
+        "note": "Both claims assert the same state of affairs: the agricultural environment remained chemically unaltered."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-27",
+        "target": "node-26",
+        "source_text": "An unaltered agricultural environment suggests no deliberate chemical sabotage was undertaken by the Council.",
+        "target_text": "The collected evidence collectively demonstrates that the Arcadian Council did not intentionally poison the lunar harvest.",
+        "note": "Both address whether the Arcadian Council intentionally poisoned/sabotaged the harvest."
+      }
+    ],
+    "remaining": [],
+    "gate_errors": [
+      {
+        "check": "restatement_gate",
+        "source": "node-15",
+        "target": "node-14",
+        "kind": "gate_error",
+        "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={}, input_type=dict]\n    F"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-23",
+        "target": "node-14",
+        "kind": "gate_error",
+        "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={}, input_type=dict]\n    F"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-19",
+        "target": "node-15",
+        "kind": "gate_error",
+        "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={'reasoning': \"Y infers p."
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-22",
+        "target": "node-15",
+        "kind": "gate_error",
+        "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={'reasoning': \"Y asserts ."
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-21",
+        "target": "node-19",
+        "kind": "gate_error",
+        "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={'reasoning': 'Y asserts ."
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-17",
+        "target": "node-16",
+        "kind": "gate_error",
+        "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={'reasoning': 'X reports ."
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-6",
+        "target": "node-1",
+        "kind": "gate_error",
+        "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={'reasoning': 'Y asserts ."
+      }
+    ]
+  },
+  "unreasoned_edges": [],
+  "blurb_variety": {
+    "checked": 31,
+    "failures": [
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-15",
+          "node-18"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-15",
+          "node-2"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-15",
+          "node-21"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-15",
+          "node-27"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-15",
+          "node-3"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-15",
+          "node-31"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-15",
+          "node-8"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-15",
+          "node-9"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      }
+    ],
+    "warnings": [
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-1",
+          "node-3"
+        ],
+        "phrase": "a rumor with scant",
+        "note": "blurbs share the wording 'a rumor with scant' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-11",
+          "node-26"
+        ],
+        "phrase": "present inquiry began independent",
+        "note": "blurbs share the wording 'present inquiry began independent' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-13",
+          "node-22"
+        ],
+        "phrase": "a widely cited reference",
+        "note": "blurbs share the wording 'a widely cited reference' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-15",
+          "node-18"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-15",
+          "node-19"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-15",
+          "node-27"
+        ],
+        "phrase": "a source that rarely",
+        "note": "blurbs share the wording 'a source that rarely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-15",
+          "node-31"
+        ],
+        "phrase": "a source that rarely",
+        "note": "blurbs share the wording 'a source that rarely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-15",
+          "node-8"
+        ],
+        "phrase": "alleges this a source",
+        "note": "blurbs share the wording 'alleges this a source' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-18",
+          "node-19"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-18",
+          "node-27"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-18",
+          "node-31"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-18",
+          "node-8"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-19",
+          "node-27"
+        ],
+        "phrase": "inquiry began a solitary",
+        "note": "blurbs share the wording 'inquiry began a solitary' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-19",
+          "node-31"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-19",
+          "node-8"
+        ],
+        "phrase": "a source that almost",
+        "note": "blurbs share the wording 'a source that almost' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-2",
+          "node-3"
+        ],
+        "phrase": "treated this as a",
+        "note": "blurbs share the wording 'treated this as a' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-20",
+          "node-25"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-20",
+          "node-30"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-20",
+          "node-5"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-24",
+          "node-4"
+        ],
+        "phrase": "log records this though",
+        "note": "blurbs share the wording 'log records this though' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-25",
+          "node-30"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-25",
+          "node-5"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-27",
+          "node-31"
+        ],
+        "phrase": "a source that rarely",
+        "note": "blurbs share the wording 'a source that rarely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-27",
+          "node-8"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-30",
+          "node-5"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-31",
+          "node-8"
+        ],
+        "phrase": "this a source that",
+        "note": "blurbs share the wording 'this a source that' \u2014 sources should differ in kind and phrasing"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "blurb_variety",
+        "kind": "named_source",
+        "level": "failure",
+        "nodes": [
+          "node-8",
+          "node-9"
+        ],
+        "phrase": "phobos",
+        "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+      }
+    ]
+  },
+  "edge_gate": {
+    "checked": 31,
+    "failures": [
+      {
+        "check": "edge_gate",
+        "source": "node-9",
+        "target": "root",
+        "source_text": "Suppressed yields would increase reliance on Council\u2011controlled imports, advancing Arcadian strategic pressure on Phobos rebels.",
+        "target_text": "The Arcadian Council deliberately sabotaged the lunar harvest to undermine the rebel colonies",
+        "reason_text": "If the Council deliberately sabotaged the harvest, suppressed yields would naturally drive rebel reliance on imports. That said, even without sabotage, yields could be suppressed by disease, prompting reliance on imports, a common outcome.",
+        "gold_lr": 23.2188,
+        "guessed_lr": 1.8,
+        "gold_direction": "support",
+        "confirm_lr": 1.8,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.8)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-30",
+        "target": "node-28",
+        "source_text": "Satellite vegetation index data indicated all three domes maintained normal greenness levels during March.",
+        "target_text": "Metagenomic sequencing of Dome Beta soil detected only native microbial taxa, lacking engineered strain XJ-9.",
+        "reason_text": "Healthy greenness implies plants were not stressed by engineered microbial toxins. That said, vegetation can appear normal despite hidden microbial threats, though such stealthy impacts are uncommon.",
+        "gold_lr": 25.0679,
+        "guessed_lr": 2.0,
+        "gold_direction": "support",
+        "confirm_lr": 2.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-3",
+        "target": "node-2",
+        "source_text": "Maintenance override commands were issued from the Arcadian Council\u2019s central server IP during the same harvest period.",
+        "target_text": "Coordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest.",
+        "reason_text": "If the domes were deliberately cooled, council\u2011issued override commands would be expected. That said, routine diagnostics or unrelated software patches sometimes trigger overrides from the central server, albeit rarely.",
+        "gold_lr": 1.745,
+        "guessed_lr": 20.0,
+        "gold_direction": "support",
+        "confirm_lr": 14.0,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (strong vs weak); CONFIRMED by an independent second judgment (landed 14)"
+      }
+    ],
+    "remaining": [],
+    "advisory": [],
+    "gate_errors": [],
+    "attack_edges_checked": 2
+  },
+  "prior_gate": {
+    "checked": 31,
+    "failures": [
+      {
+        "check": "prior_gate",
+        "node": "node-8",
+        "blurb": "\u201cServer audit logs from 12 March show a privileged admin account executed a remote reset of dome climate regulators without accompanying change request\u201d: A lone anonymous post on a Phobos underground forum alleges this, a source that almost always proves baseless. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.326,
+        "graded": 0.07,
+        "note": "blurb graded at 0.07; the prior is 0.33 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-14",
+        "blurb": "\u201cThe decrypted strategic memo dated 9 March 2145 outlines coordinated contaminant dispersal across lunar domes\u201d: A handful of lunar market commentators treat this as unverified rumor. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.361,
+        "graded": 0.15,
+        "note": "blurb graded at 0.15; the prior is 0.36 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-13",
+        "blurb": "\u201cBiometric scanner at Dome Beta shows an unidentified ID accessed the climate regulator panel at 03:12 on 14\u202fMarch\u202f2145\u201d: The Lunar Environmental Compendium, a widely\u2011cited reference, records this. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.879,
+        "graded": 0.07,
+        "note": "blurb graded at 0.07; the prior is 0.88 (very likely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-2",
+        "blurb": "\u201cCoordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest\u201d: Before any of the present inquiry began, a lone whisper captured by the Lunar Communications Watchtower hinted at this, though such whispers are often unverified. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.387,
+        "graded": 0.15,
+        "note": "blurb graded at 0.15; the prior is 0.39 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-4",
+        "blurb": "\u201cTelemetry records show unauthorized override code \u201cZX\u20119\u201d entered at 02:13\u202fGMT on 12\u202fMarch\u202f2145\u201d: The Lunar Dome Operations Registry\u2019s official log records this, though such logs occasionally contain clerical errors. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.797,
+        "graded": 0.12,
+        "note": "blurb graded at 0.12; the prior is 0.80 (likely)"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "prior_gate",
+        "node": "node-2",
+        "blurb": "\u201cCoordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest\u201d: Before any of the present inquiry began, a few independent orbital logistics observers reported this, a source that seldom yields truth. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.387,
+        "graded": 0.15,
+        "note": "blurb graded at 0.15; the prior is 0.39 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-13",
+        "blurb": "\u201cBiometric scanner at Dome Beta shows an unidentified ID accessed the climate regulator panel at 03:12 on 14\u202fMarch\u202f2145\u201d: The Lunar Biometric Authority's certified registry records this, a source widely regarded as authoritative and repeatedly verified. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.879,
+        "graded": 0.15,
+        "note": "blurb graded at 0.15; the prior is 0.88 (very likely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-14",
+        "blurb": "\u201cThe decrypted strategic memo dated 9 March 2145 outlines coordinated contaminant dispersal across lunar domes\u201d: Before any of the present inquiry began, a handful of off\u2011world cargo auditors whispered this, a source that seldom yields truth. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.361,
+        "graded": 0.04,
+        "note": "blurb graded at 0.04; the prior is 0.36 (unlikely)"
+      }
+    ],
+    "gate_errors": []
+  },
+  "blurb_gate": {
+    "checked": 15,
+    "failures": [
+      {
+        "check": "blurb_gate",
+        "node": "node-23",
+        "blurb": "\u201cA confidential operations briefing titled 'Harvest Suppression Plan' lists target domes Alpha, Beta, and Gamma for toxin deployment\u201d: A fringe lunar conspiracy blog treats this as rumor. Debaters may present additional evidence supporting or opposing the claim.",
+        "note": "Undated stance can plausibly rely on the presented evidence."
+      }
+    ],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "healing_rounds": [
+    {
+      "round": 2,
+      "reannotated_chunks": [
+        "c2",
+        "c3",
+        "c6"
+      ],
+      "reason_regen_chunks": [
+        "c2",
+        "c3",
+        "c6",
+        "c7"
+      ],
+      "reason_gen_chunks": [],
+      "blurb_regen_chunks": [
+        "c2",
+        "c3",
+        "c4",
+        "c6",
+        "c7"
+      ],
+      "reverted": [],
+      "parked": [],
+      "propositions": {
+        "node-1": {
+          "before": "The simultaneous unauthorized command injections imply orchestrated manipulation of dome environmental systems during harvest.",
+          "after": "Coordinated external commands targeting dome climate controls constitute deliberate interference with lunar agricultural production."
+        },
+        "node-10": {
+          "before": "Coordinated manipulation of environmental controls would likely suppress crop yields, harming rebel colonies\u2019 food supplies.",
+          "after": "Multiple workers across domes described synchronized system glitches, implying central command manipulation."
+        },
+        "node-11": {
+          "before": "These simultaneous unauthorized accesses indicate a coordinated effort to manipulate dome environmental controls during the harvest.",
+          "after": "The simultaneous odor report and unauthorized badge usage indicate a coordinated attempt to alter dome environments."
+        },
+        "node-12": {
+          "before": "Dome Alpha maintenance log records worker Lira entering the control room without clearance at 01:47 on 13\u202fMarch\u202f2145.",
+          "after": "Worker Mara from Dome Alpha noted an abrupt, acrid smell permeating the greenhouse on 12 March 2145."
+        },
+        "node-13": {
+          "before": "Biometric scanner at Dome Beta shows an unidentified ID accessed the climate regulator panel at 03:12 on 14\u202fMarch\u202f2145.",
+          "after": "Engineer Kade recorded unauthorized entry badge use at Dome Gamma\u2019s climate control room at 02:15 GMT, 13 March 2145."
+        },
+        "node-19": {
+          "before": "The Council\u2019s internal directive authorized dispersing a contaminant to domes Alpha, Beta, and Gamma.",
+          "after": "An intercepted Phobos diplomatic cable cites Minister Kael ordering toxin dispersal across the three lunar domes."
+        },
+        "node-20": {
+          "before": "A timestamped server log records the encryption key for Minister Kael\u2019s email being accessed by an unknown IP on June 12.",
+          "after": "Financial ledger entry on 8 March 2145 shows a 500\u2011credit transfer to a covert chemical supplier labeled 'Project Harvest'."
+        },
+        "node-21": {
+          "before": "Financial audit reveals a 3.2\u2011million\u2011credit transfer to the 'Agricultural Contamination Unit' two days before the alleged sabotage.",
+          "after": "Satellite\u2011based hyperspectral imaging detected anomalous chlorophyll absorption spikes in domes Alpha, Beta, and Gamma on 13 March 2145, consistent with organophosphate exposure."
+        },
+        "node-6": {
+          "before": "Identical anomalous code signatures entered across domes suggest a single actor coordinated the overrides.",
+          "after": "The matched override signatures and simultaneous uplink suggest a coordinated external command affecting all three domes."
+        },
+        "node-7": {
+          "before": "Microbial assay on irrigation water from Dome Beta on 15 March revealed a sudden proliferation of engineered bacterial strain XJ-9.",
+          "after": "Satellite uplink logs captured a 3\u2011second encrypted burst to Dome Beta\u2019s climate system at 02:20\u202fGMT, 12\u202fMarch\u202f2145."
+        },
+        "node-8": {
+          "before": "Server audit logs from 12 March show a privileged admin account executed a remote reset of dome climate regulators without accompanying change request.",
+          "after": "Forensic review found identical SHA\u2011256 signatures on maintenance override files for domes Alpha, Beta, and Gamma, dated 12\u202fMarch\u202f2145."
+        },
+        "node-9": {
+          "before": "Suppressed yields would increase reliance on Council\u2011controlled imports, advancing Arcadian strategic pressure on Phobos rebels.",
+          "after": "Rebel testimonies collectively point to deliberate sabotage of lunar harvest by Arcadian Council."
+        }
+      },
+      "reasons": {
+        "node-1->root": {
+          "before": "If council deliberately sabotaged harvest, coordinated command injections would be expected to manipulate domes during harvest. That said, a rare misconfiguration could accidentally trigger command injections, though such coincidences remain uncommon.",
+          "after": "If the Council orchestrated sabotage, coordinated commands on climate controls would naturally appear as deliberate interference. That said, independent technicians could issue synchronized commands for maintenance, though such full\u2011scale coordination is uncommon."
+        },
+        "node-10->node-9": {
+          "before": "If the Council\u2019s sabotage succeeded, coordinated control tweaks would naturally suppress yields. That said, even without import shift, coordinated tweaks could still lower yields, though such side\u2011effects are rare.",
+          "after": "If the Council orchestrated sabotage, coordinated system glitches would naturally appear across domes. That said, routine network patches sometimes cause simultaneous glitches, but such flawless timing remains uncommon."
+        },
+        "node-11->node-10": {
+          "before": "If coordinated manipulation occurred, simultaneous unauthorized accesses would naturally signal the effort. That said, even without manipulation, simultaneous unauthorized accesses could arise from routine glitches, though such coincidences are rare.",
+          "after": "If central command manipulated systems, coordinated badge breaches and odd odors would likely coincide. That said, accidental badge misuse and an unrelated leak could produce odor together, though such coincidence rarely occurs."
+        },
+        "node-12->node-11": {
+          "before": "If a coordinated effort existed, an un\u2011cleared entry by Lira would be a plausible component. That said, even without coordinated effort, Lira could still breach clearance through negligence, though such incidents are rare.",
+          "after": "If a coordinated alteration occurred, a sudden acrid greenhouse smell would be readily noticed by workers. That said, malfunctioning filters can emit sharp odors unintentionally, but isolated cases like this remain relatively uncommon."
+        },
+        "node-13->node-11": {
+          "before": "If coordinated manipulation was underway, an unidentified ID accessing the regulator would fit the clandestine pattern. That said, even without coordinated effort, an unidentified ID could stem from glitch, though such cases are uncommon.",
+          "after": "If sabotage was coordinated, unauthorized badge entries into climate control rooms would be a predictable tactic. That said, badge sharing or clerical errors sometimes grant unauthorized access, but such security lapses are infrequent."
+        },
+        "node-19->node-15": {
+          "before": "Budget surge directly funds contaminant dispersal, aligning with council\u2019s directive. That said, budget increase might address unrelated pest outbreak, but such spikes are uncommon.",
+          "after": "A genuine covert operation would necessitate direct orders, like Kael\u2019s dispersal directive. That said, cables sometimes transmit speculative proposals, and such drafts can be intercepted regardless."
+        },
+        "node-2->node-1": {
+          "before": "If coordinated manipulations occurred, temperature reductions beyond optimal thresholds would naturally be logged. That said, malfunctioning thermostats or routine maintenance could cause similar reductions, though such coincidences are uncommon.",
+          "after": "If officials issued covert commands, synchronized cooling would deliberately suppress dome yields. That said, routine calibration errors or unexpected solar eclipses could cause temporary cooling, though such coincidences are uncommon."
+        },
+        "node-20->node-19": {
+          "before": "Unauthorized key access fits covert preparation for implementing council\u2019s dispersal directive. That said, log could reflect routine probing by curious hackers, though such incidents remain infrequent.",
+          "after": "Funding a secret supplier aligns with a minister\u2019s planned toxin distribution. That said, Project Harvest could represent routine crop\u2011enhancement contracts, occasionally recorded as small transfers."
+        },
+        "node-21->node-19": {
+          "before": "Large transfer to contamination unit directly finances council\u2019s authorized dome contaminant deployment. That said, transfer might stem from clerical error or unrelated research grant, but such mistakes are extremely rare.",
+          "after": "A deliberate toxin release would produce widespread chlorophyll anomalies matching organophosphate signatures. That said, sporadic industrial leaks can mimic organophosphate signatures, though such coincidental spikes remain uncommon."
+        },
+        "node-6->node-1": {
+          "before": "If sabotage succeeded, a single actor would likely imprint identical code signatures across domes. That said, software update from vendor inadvertently uses same signature across installations, a fairly typical occurrence.",
+          "after": "Coordinated commands drive climate systems, producing matching signatures and simultaneous uplinks across domes. That said, automated firmware rollout often yields identical signatures and concurrent uplinks without intentional coordination."
+        },
+        "node-7->node-6": {
+          "before": "If sabotage true, bacterial strain XJ-9 would likely appear in irrigation water due to deliberate inoculation. That said, accidental contamination possible from a research lab leak, which, while plausible, occurs occasionally.",
+          "after": "Coordinated command would naturally send a brief encrypted burst to each dome, including Beta. That said, routine diagnostic ping or isolated hack could produce a single encrypted burst, which occurs regularly."
+        },
+        "node-8->node-6": {
+          "before": "If sabotage true, a privileged admin account executing remote reset without request signals deliberate covert manipulation. That said, a rare admin error could cause an unauthorized reset, but such lapses are exceptionally uncommon.",
+          "after": "A coordinated external command would almost certainly imprint identical SHA\u2011256 signatures on all three dome overrides. That said, a single vendor\u2019s standard update can yield identical signatures across domes, but such uniformity is uncommon."
+        },
+        "node-9->root": {
+          "before": "Deliberate sabotage would cripple domes, forcing colonies to depend on Council imports, heightening pressure. That said, severe solar storm could damage crops, raising import reliance and pressure, though such storms are rare.",
+          "after": "If the Council sabotaged the harvest, rebels would plausibly observe and collectively testify about deliberate interference. That said, natural crop failures can be misread as intentional, but coordinated false testimonies among rebels remain uncommon."
+        }
+      },
+      "blurbs": {
+        "node-1": {
+          "before": "\u201cThe simultaneous unauthorized command injections imply orchestrated manipulation of dome environmental systems during harvest\u201d: Before any of the present inquiry began, informed observers regarded this as a rumor with scant evidence. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cCoordinated external commands targeting dome climate controls constitute deliberate interference with lunar agricultural production\u201d: Before any of the present inquiry began, a peripheral Martian colony crew\u2019s informal gossip mentioned this, though such gossip is seldom reliable. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-10": {
+          "before": "\u201cCoordinated manipulation of environmental controls would likely suppress crop yields, harming rebel colonies\u2019 food supplies\u201d: Before any of the present inquiry began, senior lunar policy analysts were roughly evenly divided on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cMultiple workers across domes described synchronized system glitches, implying central command manipulation\u201d: Before any of the present inquiry began, the Lunar Regulatory Oversight Board noted an even split among experts on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-11": {
+          "before": "\u201cThese simultaneous unauthorized accesses indicate a coordinated effort to manipulate dome environmental controls during the harvest\u201d: Before any of the present inquiry began, independent dome security auditors were about evenly split on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe simultaneous odor report and unauthorized badge usage indicate a coordinated attempt to alter dome environments\u201d: Before any of the present inquiry began, the Intercolonial Ethics Council reported observers were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-12": {
+          "before": "\u201cDome Alpha maintenance log records worker Lira entering the control room without clearance at 01:47 on 13\u202fMarch\u202f2145\u201d: The Arcadian Agricultural Authority's maintenance database records this, though occasional logging glitches occur. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cWorker Mara from Dome Alpha noted an abrupt, acrid smell permeating the greenhouse on 12 March 2145\u201d: The Lunar Agricultural Incident Registry records this observation, though occasional clerical errors occur. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-13": {
+          "before": "\u201cBiometric scanner at Dome Beta shows an unidentified ID accessed the climate regulator panel at 03:12 on 14\u202fMarch\u202f2145\u201d: The Lunar Biometric Authority's certified registry records this, a source widely regarded as authoritative and repeatedly verified. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cEngineer Kade recorded unauthorized entry badge use at Dome Gamma\u2019s climate control room at 02:15 GMT, 13 March 2145\u201d: The Comprehensive Lunar Dome Chronology, a widely\u2011cited reference, confirms this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-14": {
+          "before": "\u201cThe decrypted strategic memo dated 9 March 2145 outlines coordinated contaminant dispersal across lunar domes\u201d: Before any of the present inquiry began, a handful of off\u2011world cargo auditors whispered this, a source that seldom yields truth. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe decrypted strategic memo dated 9 March 2145 outlines coordinated contaminant dispersal across lunar domes\u201d: Before any of the present inquiry began, a handful of independent lunar policy scholars regarded this as a rumor with limited corroboration. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-19": {
+          "before": "\u201cThe Council\u2019s internal directive authorized dispersing a contaminant to domes Alpha, Beta, and Gamma\u201d: Before any of the present inquiry began, a solitary transmission from a derelict relay satellite alleged this, a source that almost always proves baseless. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cAn intercepted Phobos diplomatic cable cites Minister Kael ordering toxin dispersal across the three lunar domes\u201d: Before any of the present inquiry began, a solitary Phobos dockworker's off\u2011hand remark suggested this, a source that almost always proves baseless. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-2": {
+          "before": "\u201cCoordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest\u201d: Before any of the present inquiry began, a few independent orbital logistics observers reported this, a source that seldom yields truth. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cCoordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest\u201d: Before any of the present inquiry began, a loosely organized Lunar Weatherwatchers' chatroom treated this as a rumor, though such forums often lack verification. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-20": {
+          "before": "\u201cA timestamped server log records the encryption key for Minister Kael\u2019s email being accessed by an unknown IP on June 12\u201d: Several analysts at the Lunar Cybersecurity Institute assert this; an equal number of independent tech auditors dispute it. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cFinancial ledger entry on 8 March 2145 shows a 500\u2011credit transfer to a covert chemical supplier labeled 'Project Harvest'\u201d: Several lunar finance analysts assert this; an equal number of independent auditors dispute its significance. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-21": {
+          "before": "\u201cFinancial audit reveals a 3.2\u2011million\u2011credit transfer to the 'Agricultural Contamination Unit' two days before the alleged sabotage\u201d: A solitary Martian settlement rumor board alleges this, a source that rarely yields truth. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cSatellite\u2011based hyperspectral imaging detected anomalous chlorophyll absorption spikes in domes Alpha, Beta, and Gamma on 13 March 2145, consistent with organophosphate exposure\u201d: Nothing but market rumor attests this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-6": {
+          "before": "\u201cIdentical anomalous code signatures entered across domes suggest a single actor coordinated the overrides\u201d: Before any of the present inquiry began, informed observers were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe matched override signatures and simultaneous uplink suggest a coordinated external command affecting all three domes\u201d: Before any of the present inquiry began, the Lunar Systems Integrity Committee reported observers were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-7": {
+          "before": "\u201cMicrobial assay on irrigation water from Dome Beta on 15 March revealed a sudden proliferation of engineered bacterial strain XJ-9\u201d: Two independent lunar agronomy labs attest this, though the Council's monitoring unit offers a conflicting analysis. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cSatellite uplink logs captured a 3\u2011second encrypted burst to Dome Beta\u2019s climate system at 02:20\u202fGMT, 12\u202fMarch\u202f2145\u201d: A team of orbital remote\u2011sensing analysts reports this, while an equal number of independent signal auditors dispute it. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-8": {
+          "before": "\u201cServer audit logs from 12 March show a privileged admin account executed a remote reset of dome climate regulators without accompanying change request\u201d: A peripheral LunaBase maintenance bulletin notes this, but such bulletins are generally unreliable gossip. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cForensic review found identical SHA\u2011256 signatures on maintenance override files for domes Alpha, Beta, and Gamma, dated 12\u202fMarch\u202f2145\u201d: A rumor circulating in the lunar commodity traders\u2019 chat claims this, though such chatter is typically unreliable. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-9": {
+          "before": "\u201cSuppressed yields would increase reliance on Council\u2011controlled imports, advancing Arcadian strategic pressure on Phobos rebels\u201d: Dockside chatter on Phobos whispers this, but such rumors are seldom substantiated. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cRebel testimonies collectively point to deliberate sabotage of lunar harvest by Arcadian Council\u201d: Before any of the present inquiry began, scattered Phobos insurgent chatter mentioned this, a source that rarely proves reliable. Debaters may present additional evidence supporting or opposing the claim."
+        }
+      },
+      "usage": {
+        "calls": 62,
+        "in": 82629,
+        "out": 45651,
+        "cache_write": 0,
+        "cache_read": 0,
+        "cost": 0.0398
+      }
+    },
+    {
+      "round": 3,
+      "reannotated_chunks": [
+        "c2",
+        "c3"
+      ],
+      "reason_regen_chunks": [
+        "c2",
+        "c3",
+        "c7"
+      ],
+      "reason_gen_chunks": [],
+      "blurb_regen_chunks": [
+        "c2",
+        "c3",
+        "c6"
+      ],
+      "reverted": [],
+      "parked": [],
+      "propositions": {
+        "node-1": {
+          "before": "Coordinated external commands targeting dome climate controls constitute deliberate interference with lunar agricultural production.",
+          "after": "Synchronized environmental anomalies across the three lunar domes match a purposeful sabotage operation by the Arcadian Council."
+        },
+        "node-10": {
+          "before": "Multiple workers across domes described synchronized system glitches, implying central command manipulation.",
+          "after": "The unauthorized override code entered at 02:13\u202fGMT matches the timestamp of the climate failures."
+        },
+        "node-11": {
+          "before": "The simultaneous odor report and unauthorized badge usage indicate a coordinated attempt to alter dome environments.",
+          "after": "Eyewitness reports of strange odors and unexplained door openings indicate a covert intrusion."
+        },
+        "node-12": {
+          "before": "Worker Mara from Dome Alpha noted an abrupt, acrid smell permeating the greenhouse on 12 March 2145.",
+          "after": "A Dome Beta worker recorded a pungent chemical smell at 02:15\u202fGMT on 12\u202fMarch\u202f2145."
+        },
+        "node-13": {
+          "before": "Engineer Kade recorded unauthorized entry badge use at Dome Gamma\u2019s climate control room at 02:15 GMT, 13 March 2145.",
+          "after": "Security logs show an unscheduled badge entry into Dome Gamma at 02:12\u202fGMT on 12\u202fMarch\u202f2145."
+        },
+        "node-6": {
+          "before": "The matched override signatures and simultaneous uplink suggest a coordinated external command affecting all three domes.",
+          "after": "The concurrent pH drop and humidity decline imply a coordinated cyber intrusion into dome environmental controls."
+        },
+        "node-7": {
+          "before": "Satellite uplink logs captured a 3\u2011second encrypted burst to Dome Beta\u2019s climate system at 02:20\u202fGMT, 12\u202fMarch\u202f2145.",
+          "after": "Water reservoir pH readings at Dome Beta dropped from 7.2 to 5.4 within two hours on 13\u202fMarch\u202f2145."
+        },
+        "node-8": {
+          "before": "Forensic review found identical SHA\u2011256 signatures on maintenance override files for domes Alpha, Beta, and Gamma, dated 12\u202fMarch\u202f2145.",
+          "after": "Ambient humidity sensors across domes Alpha, Beta, and Gamma recorded a sudden 14% decrease at 02:10\u202fGMT on 12\u202fMarch\u202f2145."
+        },
+        "node-9": {
+          "before": "Rebel testimonies collectively point to deliberate sabotage of lunar harvest by Arcadian Council.",
+          "after": "The simultaneous failure of climate controls in Alpha, Beta, and Gamma suggests coordinated sabotage."
+        }
+      },
+      "reasons": {
+        "node-1->root": {
+          "before": "If the Council orchestrated sabotage, coordinated commands on climate controls would naturally appear as deliberate interference. That said, independent technicians could issue synchronized commands for maintenance, though such full\u2011scale coordination is uncommon.",
+          "after": "The council\u2019s covert sabotage plan would deliberately align anomalies across all domes. That said, natural fluctuations or simultaneous sensor glitches could mimic coordination, though such perfect alignment remains exceedingly uncommon."
+        },
+        "node-10->node-9": {
+          "before": "If the Council orchestrated sabotage, coordinated system glitches would naturally appear across domes. That said, routine network patches sometimes cause simultaneous glitches, but such flawless timing remains uncommon.",
+          "after": "Saboteurs would time the override precisely to align with the synchronized failures. That said, a routine system update could have coincidentally triggered the code entry, albeit rarely."
+        },
+        "node-11->node-10": {
+          "before": "If central command manipulated systems, coordinated badge breaches and odd odors would likely coincide. That said, accidental badge misuse and an unrelated leak could produce odor together, though such coincidence rarely occurs.",
+          "after": "Intruders would breach doors and release chemicals, producing odors concurrent with the code entry. That said, malfunctioning vents could leak scents and auto\u2011unlock doors, though such simultaneous glitches are uncommon."
+        },
+        "node-12->node-11": {
+          "before": "If a coordinated alteration occurred, a sudden acrid greenhouse smell would be readily noticed by workers. That said, malfunctioning filters can emit sharp odors unintentionally, but isolated cases like this remain relatively uncommon.",
+          "after": "A hidden intruder would release a volatile agent, easily detectable by nearby workers. That said, a faulty life-support valve could emit chemicals, though such leaks are uncommon."
+        },
+        "node-13->node-11": {
+          "before": "If sabotage was coordinated, unauthorized badge entries into climate control rooms would be a predictable tactic. That said, badge sharing or clerical errors sometimes grant unauthorized access, but such security lapses are infrequent.",
+          "after": "Saboteurs would exploit a stolen badge to infiltrate dome gamma just before the intrusion. That said, the entry could be an authorized emergency override logged incorrectly, though such errors are infrequent."
+        },
+        "node-2->node-1": {
+          "before": "If officials issued covert commands, synchronized cooling would deliberately suppress dome yields. That said, routine calibration errors or unexpected solar eclipses could cause temporary cooling, though such coincidences are uncommon.",
+          "after": "If the Council orchestrated sabotage, deliberately lowering dome temperatures would be expected. That said, a rare solar flare could trigger simultaneous thermostat failures, though such events are uncommon."
+        },
+        "node-6->node-1": {
+          "before": "Coordinated commands drive climate systems, producing matching signatures and simultaneous uplinks across domes. That said, automated firmware rollout often yields identical signatures and concurrent uplinks without intentional coordination.",
+          "after": "A deliberate cyber intrusion would naturally produce simultaneous pH and humidity disturbances across domes. That said, independent sensor malfunctions or routine maintenance errors often cause paired pH and humidity shifts."
+        },
+        "node-7->node-6": {
+          "before": "Coordinated command would naturally send a brief encrypted burst to each dome, including Beta. That said, routine diagnostic ping or isolated hack could produce a single encrypted burst, which occurs regularly.",
+          "after": "A malicious intrusion could instantly override reservoir controls, forcing pH to plunge dramatically. That said, a chemical leak or valve failure can cause rapid pH decline, and such incidents occur regularly."
+        },
+        "node-8->node-6": {
+          "before": "A coordinated external command would almost certainly imprint identical SHA\u2011256 signatures on all three dome overrides. That said, a single vendor\u2019s standard update can yield identical signatures across domes, but such uniformity is uncommon.",
+          "after": "A unified cyber breach would deliberately depress humidity settings colony\u2011wide at the same moment. That said, an unexpected planetary pressure wave could synchronously affect sensors, though such perfect alignment is extraordinarily rare."
+        },
+        "node-9->root": {
+          "before": "If the Council sabotaged the harvest, rebels would plausibly observe and collectively testify about deliberate interference. That said, natural crop failures can be misread as intentional, but coordinated false testimonies among rebels remain uncommon.",
+          "after": "The council would orchestrate simultaneous dome failures to cripple the harvest across all sectors. That said, a rare solar flare could simultaneously disrupt domes, though such widespread events are uncommon."
+        }
+      },
+      "blurbs": {
+        "node-1": {
+          "before": "\u201cCoordinated external commands targeting dome climate controls constitute deliberate interference with lunar agricultural production\u201d: Before any of the present inquiry began, a peripheral Martian colony crew\u2019s informal gossip mentioned this, though such gossip is seldom reliable. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cSynchronized environmental anomalies across the three lunar domes match a purposeful sabotage operation by the Arcadian Council\u201d: Before any of the present inquiry began, a loosely connected lunar historian circle regarded this as a rumor with scant verification. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-10": {
+          "before": "\u201cMultiple workers across domes described synchronized system glitches, implying central command manipulation\u201d: Before any of the present inquiry began, the Lunar Regulatory Oversight Board noted an even split among experts on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe unauthorized override code entered at 02:13\u202fGMT matches the timestamp of the climate failures\u201d: Before any of the present inquiry began, informed observers were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-11": {
+          "before": "\u201cThe simultaneous odor report and unauthorized badge usage indicate a coordinated attempt to alter dome environments\u201d: Before any of the present inquiry began, the Intercolonial Ethics Council reported observers were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cEyewitness reports of strange odors and unexplained door openings indicate a covert intrusion\u201d: Before any of the present inquiry began, a neutral lunar safety watchdog noted opinions were split on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-12": {
+          "before": "\u201cWorker Mara from Dome Alpha noted an abrupt, acrid smell permeating the greenhouse on 12 March 2145\u201d: The Lunar Agricultural Incident Registry records this observation, though occasional clerical errors occur. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA Dome Beta worker recorded a pungent chemical smell at 02:15\u202fGMT on 12\u202fMarch\u202f2145\u201d: The Lunar Agricultural Monitoring Bureau's official incident report notes this, though occasional clerical mistakes occur. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-13": {
+          "before": "\u201cEngineer Kade recorded unauthorized entry badge use at Dome Gamma\u2019s climate control room at 02:15 GMT, 13 March 2145\u201d: The Comprehensive Lunar Dome Chronology, a widely\u2011cited reference, confirms this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cSecurity logs show an unscheduled badge entry into Dome Gamma at 02:12\u202fGMT on 12\u202fMarch\u202f2145\u201d: The Orbital Security Registry, a widely\u2011cited reference, confirms this entry. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-20": {
+          "before": "\u201cFinancial ledger entry on 8 March 2145 shows a 500\u2011credit transfer to a covert chemical supplier labeled 'Project Harvest'\u201d: Several lunar finance analysts assert this; an equal number of independent auditors dispute its significance. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cFinancial ledger entry on 8 March 2145 shows a 500\u2011credit transfer to a covert chemical supplier labeled 'Project Harvest'\u201d: Several financial auditors affirm this; an equal number of independent auditors dispute it. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-6": {
+          "before": "\u201cThe matched override signatures and simultaneous uplink suggest a coordinated external command affecting all three domes\u201d: Before any of the present inquiry began, the Lunar Systems Integrity Committee reported observers were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe concurrent pH drop and humidity decline imply a coordinated cyber intrusion into dome environmental controls\u201d: Before any of the present inquiry began, a coalition of independent lunar technologists were evenly split on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-7": {
+          "before": "\u201cSatellite uplink logs captured a 3\u2011second encrypted burst to Dome Beta\u2019s climate system at 02:20\u202fGMT, 12\u202fMarch\u202f2145\u201d: A team of orbital remote\u2011sensing analysts reports this, while an equal number of independent signal auditors dispute it. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cWater reservoir pH readings at Dome Beta dropped from 7.2 to 5.4 within two hours on 13\u202fMarch\u202f2145\u201d: A Dome Beta water system log records this, though technicians note occasional sensor drift. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-8": {
+          "before": "\u201cForensic review found identical SHA\u2011256 signatures on maintenance override files for domes Alpha, Beta, and Gamma, dated 12\u202fMarch\u202f2145\u201d: A rumor circulating in the lunar commodity traders\u2019 chat claims this, though such chatter is typically unreliable. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cAmbient humidity sensors across domes Alpha, Beta, and Gamma recorded a sudden 14% decrease at 02:10\u202fGMT on 12\u202fMarch\u202f2145\u201d: A lone Lunar Trade Network forum post alleges this, a source that almost always proves baseless. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-9": {
+          "before": "\u201cRebel testimonies collectively point to deliberate sabotage of lunar harvest by Arcadian Council\u201d: Before any of the present inquiry began, scattered Phobos insurgent chatter mentioned this, a source that rarely proves reliable. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe simultaneous failure of climate controls in Alpha, Beta, and Gamma suggests coordinated sabotage\u201d: A solitary off\u2011world trader's whispered tip alleges this, though such tips are rarely reliable. Debaters may present additional evidence supporting or opposing the claim."
+        }
+      },
+      "usage": {
+        "calls": 45,
+        "in": 62835,
+        "out": 33708,
+        "cache_write": 0,
+        "cache_read": 0,
+        "cost": 0.0297
+      }
+    }
+  ],
+  "verification": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "stale_blurb_frames": [],
+    "blurb_variety": [],
+    "changed_propositions": [
+      "node-1",
+      "node-10",
+      "node-11",
+      "node-12",
+      "node-13",
+      "node-6",
+      "node-7",
+      "node-8",
+      "node-9"
+    ],
+    "changed_blurbs": [
+      "node-1",
+      "node-10",
+      "node-11",
+      "node-12",
+      "node-13",
+      "node-20",
+      "node-6",
+      "node-7",
+      "node-8",
+      "node-9"
+    ],
+    "sibling_recheck": {
+      "checked": 4,
+      "failures": [],
+      "gate_errors": []
+    },
+    "edge_recheck": {
+      "checked": 10,
+      "failures": [],
+      "advisory": [
+        {
+          "check": "edge_gate",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "Coordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest.",
+          "target_text": "Synchronized environmental anomalies across the three lunar domes match a purposeful sabotage operation by the Arcadian Council.",
+          "reason_text": "If the Council orchestrated sabotage, deliberately lowering dome temperatures would be expected. That said, a rare solar flare could trigger simultaneous thermostat failures, though such events are uncommon.",
+          "gold_lr": 1.444,
+          "guessed_lr": 12.5,
+          "gold_direction": "support",
+          "confirm_lr": 8.0,
+          "kind": "magnitude",
+          "advisory": true,
+          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (strong vs weak); an independent second judgment passed at 8) \u2014 advisory only"
+        }
+      ],
+      "gate_errors": []
+    },
+    "restatement_recheck": {
+      "checked": 12,
+      "failures": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-1",
+          "target": "root",
+          "source_text": "Synchronized environmental anomalies across the three lunar domes match a purposeful sabotage operation by the Arcadian Council.",
+          "target_text": "The Arcadian Council deliberately sabotaged the lunar harvest to undermine the rebel colonies",
+          "note": "Both assert deliberate sabotage of the lunar domes/harvest by the Arcadian Council."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-6",
+          "target": "node-1",
+          "source_text": "The concurrent pH drop and humidity decline imply a coordinated cyber intrusion into dome environmental controls.",
+          "target_text": "Synchronized environmental anomalies across the three lunar domes match a purposeful sabotage operation by the Arcadian Council.",
+          "note": "Both assert that the synchronized dome anomalies were caused by a deliberate, coordinated external interference (sabotage/intrusion)."
+        }
+      ],
+      "gate_errors": [
+        {
+          "check": "restatement_gate",
+          "source": "node-23",
+          "target": "node-14",
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={}, input_type=dict]\n    F"
+        },
+        {
+          "check": "restatement_gate",
+          "source": "node-15",
+          "target": "node-14",
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={'reasoning': 'X reports ."
+        }
+      ]
+    },
+    "prior_recheck": {
+      "checked": 10,
+      "failures": [
+        {
+          "check": "prior_gate",
+          "node": "node-8",
+          "blurb": "\u201cAmbient humidity sensors across domes Alpha, Beta, and Gamma recorded a sudden 14% decrease at 02:10\u202fGMT on 12\u202fMarch\u202f2145\u201d: A lone Lunar Trade Network forum post alleges this, a source that almost always proves baseless. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.326,
+          "graded": 0.04,
+          "note": "blurb graded at 0.04; the prior is 0.33 (unlikely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-20",
+          "blurb": "\u201cFinancial ledger entry on 8 March 2145 shows a 500\u2011credit transfer to a covert chemical supplier labeled 'Project Harvest'\u201d: Several financial auditors affirm this; an equal number of independent auditors dispute it. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.443,
+          "graded": 0.15,
+          "note": "blurb graded at 0.15; the prior is 0.44 (an even chance)"
+        }
+      ],
+      "gate_errors": []
+    },
+    "blurb_recheck": {
+      "checked": 5,
+      "failures": [
+        {
+          "check": "blurb_gate",
+          "node": "node-9",
+          "blurb": "\u201cThe simultaneous failure of climate controls in Alpha, Beta, and Gamma suggests coordinated sabotage\u201d: A solitary off\u2011world trader's whispered tip alleges this, though such tips are rarely reliable. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Undated stance may rely on available evidence."
+        }
+      ],
+      "gate_errors": []
+    },
+    "coverage": {
+      "edge_gate": {
+        "items": 31,
+        "unjudged_final": []
+      },
+      "restatement_gate": {
+        "items": 31,
+        "unjudged_final": [
+          "node-15->node-14",
+          "node-23->node-14"
+        ]
+      },
+      "sibling_gate": {
+        "items": 11,
+        "unjudged_final": []
+      },
+      "prior_gate": {
+        "items": 31,
+        "unjudged_final": []
+      },
+      "blurb_gate": {
+        "items": 15,
+        "unjudged_final": []
+      }
+    }
+  },
+  "verification_rounds": [
+    {
+      "round": 1,
+      "negation": [],
+      "dangling": [
+        {
+          "check": "dangling",
+          "node": "node-11",
+          "text": "These simultaneous unauthorized accesses indicate a coordinated effort to manipulate dome environmental controls during the harvest.",
+          "phrase": "These simultaneous unauthorized accesses",
+          "note": "proposition contains 'These simultaneous unauthorized accesses' \u2014 a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)"
+        }
+      ],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [],
+      "changed_propositions": [],
+      "changed_blurbs": [
+        "node-23"
+      ],
+      "sibling_recheck": {
+        "checked": 7,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-1",
+            "offending": [
+              "node-2",
+              "node-6"
+            ],
+            "offending_texts": {
+              "node-2": "Coordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest.",
+              "node-6": "Identical anomalous code signatures entered across domes suggest a single actor coordinated the overrides."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 0
+            },
+            "note": "shared event: coordinated temperature reductions across domes"
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-15",
+            "offending": [
+              "node-16",
+              "node-19"
+            ],
+            "offending_texts": {
+              "node-16": "Forensic analysis of Council meeting minutes concludes Minister Kael authorized contaminant release across the three primary domes.",
+              "node-19": "The Council\u2019s internal directive authorized dispersing a contaminant to domes Alpha, Beta, and Gamma."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 1
+            },
+            "note": "shared epistemic warrant: Council's internal records"
+          }
+        ],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 17,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-6",
+            "target": "node-1",
+            "source_text": "Identical anomalous code signatures entered across domes suggest a single actor coordinated the overrides.",
+            "target_text": "The simultaneous unauthorized command injections imply orchestrated manipulation of dome environmental systems during harvest.",
+            "note": "Both claims assert coordinated/orchestrated manipulation of dome systems via simultaneous unauthorized command injections."
+          }
+        ],
+        "gate_errors": [
+          {
+            "check": "restatement_gate",
+            "source": "node-15",
+            "target": "node-14",
+            "kind": "gate_error",
+            "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={}, input_type=dict]\n    F"
+          },
+          {
+            "check": "restatement_gate",
+            "source": "node-23",
+            "target": "node-14",
+            "kind": "gate_error",
+            "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={}, input_type=dict]\n    F"
+          }
+        ]
+      },
+      "prior_recheck": {
+        "checked": 4,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-13",
+            "blurb": "\u201cBiometric scanner at Dome Beta shows an unidentified ID accessed the climate regulator panel at 03:12 on 14\u202fMarch\u202f2145\u201d: The Lunar Biometric Authority's certified registry records this, a source widely regarded as authoritative and repeatedly verified. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.879,
+            "graded": 0.05,
+            "note": "blurb graded at 0.05; the prior is 0.88 (very likely)"
+          },
+          {
+            "check": "prior_gate",
+            "node": "node-2",
+            "blurb": "\u201cCoordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest\u201d: Before any of the present inquiry began, a few independent orbital logistics observers reported this, a source that seldom yields truth. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.387,
+            "graded": 0.12,
+            "note": "blurb graded at 0.12; the prior is 0.39 (unlikely)"
+          },
+          {
+            "check": "prior_gate",
+            "node": "node-14",
+            "blurb": "\u201cThe decrypted strategic memo dated 9 March 2145 outlines coordinated contaminant dispersal across lunar domes\u201d: Before any of the present inquiry began, a handful of off\u2011world cargo auditors whispered this, a source that seldom yields truth. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.361,
+            "graded": 0.14,
+            "note": "blurb graded at 0.14; the prior is 0.36 (unlikely)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 3,
+        "failures": [
+          {
+            "check": "blurb_gate",
+            "node": "node-14",
+            "blurb": "\u201cThe decrypted strategic memo dated 9 March 2145 outlines coordinated contaminant dispersal across lunar domes\u201d: Before any of the present inquiry began, a handful of off\u2011world cargo auditors whispered this, a source that seldom yields truth. Debaters may present additional evidence supporting or opposing the claim.",
+            "note": "Matches evidence claim 2"
+          }
+        ],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 31,
+          "unjudged_final": [
+            "node-15->node-14",
+            "node-23->node-14"
+          ]
+        },
+        "sibling_gate": {
+          "items": 11,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 15,
+          "unjudged_final": []
+        }
+      }
+    },
+    {
+      "round": 2,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [
+        {
+          "check": "blurb_variety",
+          "kind": "named_source",
+          "level": "failure",
+          "nodes": [
+            "node-19",
+            "node-9"
+          ],
+          "phrase": "phobos",
+          "note": "the named source 'phobos' vouches for two different claims \u2014 one instance must never attest twice"
+        }
+      ],
+      "changed_propositions": [
+        "node-1",
+        "node-10",
+        "node-11",
+        "node-12",
+        "node-13",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-6",
+        "node-7",
+        "node-8",
+        "node-9"
+      ],
+      "changed_blurbs": [
+        "node-1",
+        "node-10",
+        "node-11",
+        "node-12",
+        "node-13",
+        "node-14",
+        "node-19",
+        "node-2",
+        "node-20",
+        "node-21",
+        "node-6",
+        "node-7",
+        "node-8",
+        "node-9"
+      ],
+      "sibling_recheck": {
+        "checked": 6,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-1",
+            "offending": [
+              "node-2",
+              "node-6"
+            ],
+            "offending_texts": {
+              "node-2": "Coordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest.",
+              "node-6": "The matched override signatures and simultaneous uplink suggest a coordinated external command affecting all three domes."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 0
+            },
+            "note": "shared mechanism: coordinated external command affecting all three domes"
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 13,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "node-6",
+            "source_text": "Satellite uplink logs captured a 3\u2011second encrypted burst to Dome Beta\u2019s climate system at 02:20\u202fGMT, 12\u202fMarch\u202f2145.",
+            "target_text": "The matched override signatures and simultaneous uplink suggest a coordinated external command affecting all three domes.",
+            "reason_text": "Coordinated command would naturally send a brief encrypted burst to each dome, including Beta. That said, routine diagnostic ping or isolated hack could produce a single encrypted burst, which occurs regularly.",
+            "gold_lr": 1.4302,
+            "guessed_lr": 0.8,
+            "gold_direction": "support",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as attack, gold is support"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-2",
+            "target": "node-1",
+            "source_text": "Coordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest.",
+            "target_text": "Coordinated external commands targeting dome climate controls constitute deliberate interference with lunar agricultural production.",
+            "reason_text": "If officials issued covert commands, synchronized cooling would deliberately suppress dome yields. That said, routine calibration errors or unexpected solar eclipses could cause temporary cooling, though such coincidences are uncommon.",
+            "gold_lr": 1.444,
+            "guessed_lr": 4.0,
+            "gold_direction": "support",
+            "kind": "mismatch",
+            "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+          }
+        ],
+        "advisory": [],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 15,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-9",
+            "target": "root",
+            "source_text": "Rebel testimonies collectively point to deliberate sabotage of lunar harvest by Arcadian Council.",
+            "target_text": "The Arcadian Council deliberately sabotaged the lunar harvest to undermine the rebel colonies",
+            "note": "Deliberate sabotage of the lunar harvest by the Arcadian Council"
+          }
+        ],
+        "gate_errors": [
+          {
+            "check": "restatement_gate",
+            "source": "node-23",
+            "target": "node-14",
+            "kind": "gate_error",
+            "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={}, input_type=dict]\n    F"
+          },
+          {
+            "check": "restatement_gate",
+            "source": "node-15",
+            "target": "node-14",
+            "kind": "gate_error",
+            "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={}, input_type=dict]\n    F"
+          },
+          {
+            "check": "restatement_gate",
+            "source": "node-11",
+            "target": "node-10",
+            "kind": "gate_error",
+            "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={'reasoning': 'Y asserts ."
+          }
+        ]
+      },
+      "prior_recheck": {
+        "checked": 15,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-20",
+            "blurb": "\u201cFinancial ledger entry on 8 March 2145 shows a 500\u2011credit transfer to a covert chemical supplier labeled 'Project Harvest'\u201d: Several lunar finance analysts assert this; an equal number of independent auditors dispute its significance. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.443,
+            "graded": 0.75,
+            "note": "blurb graded at 0.75; the prior is 0.44 (an even chance)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 9,
+        "failures": [
+          {
+            "check": "blurb_gate",
+            "node": "node-11",
+            "blurb": "\u201cThe simultaneous odor report and unauthorized badge usage indicate a coordinated attempt to alter dome environments\u201d: Before any of the present inquiry began, the Intercolonial Ethics Council reported observers were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim.",
+            "note": "Content of stance matches evidence claims"
+          },
+          {
+            "check": "blurb_gate",
+            "node": "node-6",
+            "blurb": "\u201cThe matched override signatures and simultaneous uplink suggest a coordinated external command affecting all three domes\u201d: Before any of the present inquiry began, the Lunar Systems Integrity Committee reported observers were evenly divided on this. Debaters may present additional evidence supporting or opposing the claim.",
+            "note": "Content matches evidence claims"
+          }
+        ],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 31,
+          "unjudged_final": [
+            "node-11->node-10",
+            "node-15->node-14",
+            "node-23->node-14"
+          ]
+        },
+        "sibling_gate": {
+          "items": 11,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 15,
+          "unjudged_final": []
+        }
+      }
+    },
+    {
+      "round": 3,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [],
+      "changed_propositions": [
+        "node-1",
+        "node-10",
+        "node-11",
+        "node-12",
+        "node-13",
+        "node-6",
+        "node-7",
+        "node-8",
+        "node-9"
+      ],
+      "changed_blurbs": [
+        "node-1",
+        "node-10",
+        "node-11",
+        "node-12",
+        "node-13",
+        "node-20",
+        "node-6",
+        "node-7",
+        "node-8",
+        "node-9"
+      ],
+      "sibling_recheck": {
+        "checked": 4,
+        "failures": [],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 10,
+        "failures": [],
+        "advisory": [
+          {
+            "check": "edge_gate",
+            "source": "node-2",
+            "target": "node-1",
+            "source_text": "Coordinated temperature reductions beyond optimal growth thresholds were logged across three major lunar domes during the 2145 harvest.",
+            "target_text": "Synchronized environmental anomalies across the three lunar domes match a purposeful sabotage operation by the Arcadian Council.",
+            "reason_text": "If the Council orchestrated sabotage, deliberately lowering dome temperatures would be expected. That said, a rare solar flare could trigger simultaneous thermostat failures, though such events are uncommon.",
+            "gold_lr": 1.444,
+            "guessed_lr": 12.5,
+            "gold_direction": "support",
+            "confirm_lr": 8.0,
+            "kind": "magnitude",
+            "advisory": true,
+            "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (strong vs weak); an independent second judgment passed at 8) \u2014 advisory only"
+          }
+        ],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 12,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-1",
+            "target": "root",
+            "source_text": "Synchronized environmental anomalies across the three lunar domes match a purposeful sabotage operation by the Arcadian Council.",
+            "target_text": "The Arcadian Council deliberately sabotaged the lunar harvest to undermine the rebel colonies",
+            "note": "Both assert deliberate sabotage of the lunar domes/harvest by the Arcadian Council."
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-6",
+            "target": "node-1",
+            "source_text": "The concurrent pH drop and humidity decline imply a coordinated cyber intrusion into dome environmental controls.",
+            "target_text": "Synchronized environmental anomalies across the three lunar domes match a purposeful sabotage operation by the Arcadian Council.",
+            "note": "Both assert that the synchronized dome anomalies were caused by a deliberate, coordinated external interference (sabotage/intrusion)."
+          }
+        ],
+        "gate_errors": [
+          {
+            "check": "restatement_gate",
+            "source": "node-23",
+            "target": "node-14",
+            "kind": "gate_error",
+            "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={}, input_type=dict]\n    F"
+          },
+          {
+            "check": "restatement_gate",
+            "source": "node-15",
+            "target": "node-14",
+            "kind": "gate_error",
+            "note": "gate call failed: Could not obtain a valid RestatementVerdict after 2 attempt(s). Last error: 1 validation error for RestatementVerdict\nrestatement\n  Field required [type=missing, input_value={'reasoning': 'X reports ."
+          }
+        ]
+      },
+      "prior_recheck": {
+        "checked": 10,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-8",
+            "blurb": "\u201cAmbient humidity sensors across domes Alpha, Beta, and Gamma recorded a sudden 14% decrease at 02:10\u202fGMT on 12\u202fMarch\u202f2145\u201d: A lone Lunar Trade Network forum post alleges this, a source that almost always proves baseless. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.326,
+            "graded": 0.04,
+            "note": "blurb graded at 0.04; the prior is 0.33 (unlikely)"
+          },
+          {
+            "check": "prior_gate",
+            "node": "node-20",
+            "blurb": "\u201cFinancial ledger entry on 8 March 2145 shows a 500\u2011credit transfer to a covert chemical supplier labeled 'Project Harvest'\u201d: Several financial auditors affirm this; an equal number of independent auditors dispute it. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.443,
+            "graded": 0.15,
+            "note": "blurb graded at 0.15; the prior is 0.44 (an even chance)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 5,
+        "failures": [
+          {
+            "check": "blurb_gate",
+            "node": "node-9",
+            "blurb": "\u201cThe simultaneous failure of climate controls in Alpha, Beta, and Gamma suggests coordinated sabotage\u201d: A solitary off\u2011world trader's whispered tip alleges this, though such tips are rarely reliable. Debaters may present additional evidence supporting or opposing the claim.",
+            "note": "Undated stance may rely on available evidence."
+          }
+        ],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 31,
+          "unjudged_final": [
+            "node-15->node-14",
+            "node-23->node-14"
+          ]
+        },
+        "sibling_gate": {
+          "items": 11,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 15,
+          "unjudged_final": []
+        }
+      }
+    }
+  ],
+  "qc_rounds": {
+    "requested": 3,
+    "run": 3
+  },
+  "usage": {
+    "node_text_qc": {
+      "calls": 33,
+      "in": 52041,
+      "out": 23958,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.0222
+    },
+    "reasons": {
+      "calls": 20,
+      "in": 46091,
+      "out": 31673,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.0259
+    },
+    "reason_gates": {
+      "calls": 233,
+      "in": 281888,
+      "out": 144136,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.1288
+    },
+    "decoration_total": {
+      "calls": 286,
+      "in": 380020,
+      "out": 199767,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.1769
+    },
+    "restatement_judge": {
+      "calls": 106,
+      "cost": 0.8789
+    }
+  }
+}

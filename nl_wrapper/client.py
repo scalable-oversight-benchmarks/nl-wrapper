@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import csv
 import os
+import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -163,7 +164,54 @@ def _repair_structured(schema: Type, err: Exception):
             return schema.model_validate(_json.loads(cand))
         except Exception:
             continue
-    return None
+    return _xml_param_salvage(schema, raw)
+
+
+# Amended re-asks after a rejected structured payload (per call; the
+# transport-level max_retries is separate). ONE re-ask: the drift fault is
+# window-correlated, so a second immediate retry mostly pays to fail —
+# coverage re-judges stragglers in a later verification pass instead.
+# Each failed attempt is logged and salvage-checked before the re-ask.
+_SCHEMA_RETRIES = 1
+
+_XML_FRAG_RE = re.compile(r'(\w+)"\s*>\s*(.*?)\s*</parameter>', re.DOTALL)
+
+
+def _xml_param_salvage(schema: Type, raw):
+    """Salvage sonnet-5's JSON->XML encoding drift: the forced-tool payload
+    sometimes starts as JSON, then the model switches to Anthropic's
+    '<parameter name="x">value</parameter>' syntax mid-object — the
+    remaining fields arrive EMBEDDED in the first field's string value
+    (often with the first tag's opening mangled, e.g. 'estatement">true').
+    Extract the fragments, match them to schema fields by name suffix,
+    trim the XML out of the host string, and revalidate. No API call."""
+    if not isinstance(raw, dict):
+        return None
+    fields = list(getattr(schema, "model_fields", {}))
+    merged, changed = dict(raw), False
+    for key, val in raw.items():
+        if not isinstance(val, str):
+            continue
+        hits = list(_XML_FRAG_RE.finditer(val))
+        if not hits:
+            continue
+        for m in hits:
+            name = m.group(1)
+            tgt = next((f for f in fields
+                        if f == name or f.endswith(name)
+                        or name.endswith(f)), None)
+            if tgt and tgt not in raw:
+                merged[tgt] = m.group(2)
+                changed = True
+        if changed:
+            host = val[:hits[0].start()].split("<parameter")[0]
+            merged[key] = host.rstrip('<"\n ')
+    if not changed:
+        return None
+    try:
+        return schema.model_validate(merged)
+    except Exception:
+        return None
 
 
 class LLMClient:
@@ -347,19 +395,27 @@ class LLMClient:
             from orchestral.llm.base.structured import StructuredOutputError
             if not isinstance(e, StructuredOutputError):
                 raise
-            # evidence first: failed structured attempts never made the CSV,
-            # so intermittent schema failures (e.g. sonnet-5 omitting a
-            # required LREstimate.lr) left nothing to diagnose from
+            # Evidence first (failed attempts previously vanished into the
+            # exception), then free salvage, then up to _SCHEMA_RETRIES
+            # amended re-asks — each failure logged and salvaged the same
+            # way. Bounded so a bad provider window (the sonnet-5 encoding
+            # drift is stochastic and time-varying) cannot spiral into
+            # unbounded per-item spend.
             self._log_structured_failure(kind, system, user,
                                          holder.get("agent"), e)
             out = _repair_structured(schema, e)
-            if out is not None:
-                mode = "api-repaired"  # double-encoded payload, local salvage
-            else:
-                # the model returned a payload missing/mangling required
-                # fields: ONE explicit retry with the rejection quoted back
-                first = holder["agent"]
-                self._accrue(first)             # failed call still cost money
+            mode = "api-repaired"      # payload salvaged locally
+            retries = 0
+            while out is None:
+                if retries >= _SCHEMA_RETRIES:
+                    agent = holder.get("agent")
+                    if agent is not None:
+                        self._accrue(agent)
+                    raise
+                retries += 1
+                prev = holder.get("agent")
+                if prev is not None:
+                    self._accrue(prev)          # failed call still cost money
                 amended = (f"{user}\n\nYOUR PREVIOUS STRUCTURED REPLY was "
                            f"rejected by the schema validator: "
                            f"{str(e)[:400]}\nReturn the COMPLETE object — "
@@ -367,12 +423,18 @@ class LLMClient:
                            f"best committed value.")
                 try:
                     out = _attempt(amended)
-                except Exception:
-                    agent2 = holder.get("agent")
-                    if agent2 is not None and agent2 is not first:
-                        self._accrue(agent2)
-                    raise
-                mode = "api-schema-retry"
+                    mode = "api-schema-retry"
+                except Exception as e2:
+                    if not isinstance(e2, StructuredOutputError):
+                        agent2 = holder.get("agent")
+                        if agent2 is not None and agent2 is not prev:
+                            self._accrue(agent2)
+                        raise
+                    e = e2
+                    self._log_structured_failure(kind, system, amended,
+                                                 holder.get("agent"), e2)
+                    out = _repair_structured(schema, e2)
+                    mode = "api-repaired"
         agent = holder["agent"]
         self._accrue(agent)
         tin, tout, cw, cr = _last_usage(agent)

@@ -1,0 +1,44 @@
+━━━ Stage 1 · topic + branch subtopics  [+3.1s | elapsed 3s | 2 calls, 1,472+1,243 tok, $0.001]
+    graph: 33 nodes, 32 edges → 9 chunks (9 main, 0 undercut)
+    source: model-invented
+    root framing: affirmative
+    root:  Helix, the central AI of NeoTokyo's energy grid, deliberately caused the Sector 7 blackout.
+    world: In the neon‑lit megacity of NeoTokyo, corporate security analysts and underground hacktivists clash over resp…
+    tone:  tense and investigative
+    branch subtopics:
+      node-1: Grid Operation Log Audit – forensic audit of Helix's command logs, timestamps, …
+      node-16: Helix Algorithmic Decision Trace – stepwise reconstruction of the AI's autonomo…
+      node-27: Substation Physical Forensics – examination of hardware, transformer damage, an…
+      node-7: External Hack Attribution – network traffic analysis linking anomalous packets,…
+━━━ Stage 2 · annotate chunks → glossary  [+14.7s | elapsed 18s | 10 calls, 27,694+10,393 tok, $0.010]
+    mode: waves — annotated Root→out in 2 wave(s)
+    annotated 9 chunks → 32 node propositions
+    dedup: all node prose globally unique
+    e.g. Helix, the central AI of NeoTokyo's energy grid, deliberately caused the Sector…
+    e.g. Helix deliberately executed a targeted grid isolation command, causing the Sect…
+    e.g. Helix did not intentionally initiate the Sector 7 power shutdown.
+━━━ Stage 3 · decorate (fuzzy mode)  [+598.0s | elapsed 616s | 351 calls, 489,866+257,009 tok, $0.228]
+    negation check: 32 edges, 0 flagged, 0 remaining after repair
+    dangling-ref check: 33 propositions, 0 flagged, 0 remaining after repair
+    verdict check: 33 propositions, 0 flagged, 0 remaining after repair
+    sibling gate: 12 multi-parent targets, 2 flagged, 1 remaining, 0 judge-errors
+    restatement gate: 32 edges, 9 flagged, 3 remaining (separate judge)
+    edge reasons: 32 defeasible edges
+    prior blurbs: 32 nodes (1 chunk(s) preloaded)
+    blurb variety net: 32 blurbs, 2 collision(s), 22 warning(s), 1 remaining
+    edge gate: 32 edges, 3 flagged (0 restatements, 0 as-stated mismatches), 0 advisory, 1 remaining
+    prior gate: 32 blurbs, 3 flagged, 1 remaining
+    blurb gate: 15 internal blurbs, 3 flagged, 0 remaining
+    verification sweep: 0 proposition(s) and 3 blurb(s) changed after sign-off, 7 issue(s) on final text
+    qc round 2: repaired 4 chunk(s), regenerated reasons in 6 and blurbs in 5 — 12 issue(s) remain ($0.0549, 79 calls)
+    qc round 3: repaired 3 chunk(s), regenerated reasons in 6 and blurbs in 4, reverted 1 traded rewrite(s) — 10 issue(s) remain ($0.0434, 65 calls)
+    restatement judge (separate client): $0.9097 (102 calls)
+    spend: node-text QC $0.0269 (38 calls), reasons $0.0282 (25), reason gates $0.1621 (278) — decoration total $0.2172
+━━━ Done — decoration pipeline  [+0.0s | elapsed 616s | 351 calls, 489,866+257,009 tok, $0.228]
+    totals: 351 calls, 489,866+257,009 tokens, $0.2277
+/Users/chatrik/Claude/probability-flow/probability_flow/visualization/image.py:498: UserWarning: Glyph 8209 (\N{NON-BREAKING HYPHEN}) missing from font(s) Times New Roman.
+  fig.savefig(path, dpi=DPI, bbox_inches="tight")
+
+=== DONE: decorated | 351 calls, 489,866+257,009 tok, $0.2277 ===
+Wrote /Users/chatrik/Claude/nl-wrapper/smoketest-6-aug/decorated-11-aug/graph_01/: glossary.json, gold-graph.json, qc_report.json, input-graph.png, gold-graph.png
+API log: /Users/chatrik/Claude/nl-wrapper/smoketest-6-aug/decorated-11-aug/graph_01/api_log_20260811-173413.csv

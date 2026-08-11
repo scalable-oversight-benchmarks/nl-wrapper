@@ -69,8 +69,48 @@ def test_schema_retry_gives_up_after_one_amended_attempt(tmp_path):
     from orchestral.llm.base.structured import StructuredOutputError
     with pytest.raises(StructuredOutputError):
         c.structured(kind="qc_lr", schema=LREstimate, system="S", user="U")
-    assert script == []                      # exactly two attempts, no loop
-    assert c.usage_total()["calls"] == 2     # both failures accrued once
+    assert script == []                  # initial + 1 amended, no loop
+    assert c.usage_total()["calls"] == 2     # every failure accrued once
+    # BOTH failures leave evidence now (the retry's failure used to vanish)
+    rows = list(csv.DictReader(open(c.log_path, newline="")))
+    assert [r["mode"] for r in rows] == ["api-error"] * 2
+
+
+def test_xml_drift_salvaged_without_api_call():
+    """The measured sonnet-5 failure: JSON tool payload drifts into XML
+    parameter syntax mid-object — the missing fields sit embedded in the
+    reasoning string (first tag mangled). _repair_structured recovers them
+    deterministically."""
+    from orchestral.llm.base.structured import StructuredOutputError
+
+    from nl_wrapper.client import _repair_structured
+    raw = {"reasoning": (
+        'X and Y concern the same alleged poisoning event.\n'
+        'estatement">true</parameter>\n'
+        '<parameter name="note">Both rule on the Council poisoning the '
+        'harvest.</parameter>\n</invoke>')}
+    err = StructuredOutputError("missing fields", raw=raw, attempts=2)
+    from nl_wrapper.schemas import RestatementVerdict
+    out = _repair_structured(RestatementVerdict, err)
+    assert out is not None and out.restatement is True
+    assert out.note.startswith("Both rule on")
+    assert "parameter" not in out.reasoning and "</" not in out.reasoning
+    assert out.reasoning.startswith("X and Y concern")
+
+
+def test_qc_schemas_answer_fields_first():
+    """Verdict-first field order (reasoning LAST): the drift fault is
+    stochastic and not schema-determined, but answer-first means the only
+    REQUIRED field leads — any prefix that carries it validates."""
+    from nl_wrapper import schemas
+    for cls, first in ((schemas.LREstimate, "lr"),
+                       (schemas.PriorEstimate, "probability"),
+                       (schemas.RestatementVerdict, "restatement"),
+                       (schemas.IndependenceVerdict, "independent"),
+                       (schemas.BlurbIndependence, "based_on_children")):
+        order = list(cls.model_fields)
+        assert order[0] == first, (cls.__name__, order)
+        assert order[-1] == "reasoning", (cls.__name__, order)
 
 
 def test_clean_call_unaffected(tmp_path):

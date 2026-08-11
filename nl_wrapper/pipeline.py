@@ -1449,7 +1449,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         # which track the main client only)
         ju = jc.usage_total()
         report["usage"]["restatement_judge"] = {
-            "calls": ju["calls"], "cost": round(ju["cost"], 4)}
+            **{k: ju.get(k, 0) for k in _USAGE_KEYS},
+            "cost": round(ju["cost"], 4)}
         lines.append(f"restatement judge (separate client): "
                      f"${ju['cost']:.4f} ({ju['calls']} calls)")
     lines.append(
