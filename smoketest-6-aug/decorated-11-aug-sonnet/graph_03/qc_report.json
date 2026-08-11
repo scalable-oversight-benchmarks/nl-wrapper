@@ -1,0 +1,2292 @@
+{
+  "mode": "fuzzy",
+  "negation": {
+    "checked": 50,
+    "failures": [],
+    "remaining": []
+  },
+  "dangling": {
+    "checked": 51,
+    "failures": [],
+    "remaining": []
+  },
+  "verdict": {
+    "checked": 51,
+    "failures": [],
+    "remaining": []
+  },
+  "sibling_gate": {
+    "checked": 20,
+    "failures": [
+      {
+        "check": "sibling_gate",
+        "target": "root",
+        "offending": [
+          "node-1",
+          "node-19"
+        ],
+        "offending_texts": {
+          "node-1": "The hull breach pattern on the Meridian's Call is consistent with a progressive structural failure rather than an external blast.",
+          "node-19": "The Meridian's Call flooding sequence matches a documented progression of pre-existing structural failure rather than sudden breach."
+        },
+        "votes": {
+          "dependent": 2,
+          "independent": 0
+        },
+        "note": "node-1 and node-19 both describe the same physical event\u2014the hull's progressive structural failure/flooding sequence\u2014as observed via the breach pattern, making them one causal/observational channel rather than two independent ones."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-2",
+        "offending": [
+          "node-3",
+          "node-6"
+        ],
+        "offending_texts": {
+          "node-3": "Trace chemical residue recovered from the breach margins matches a known military-grade explosive compound signature.",
+          "node-6": "Chemical trace analysis indicates an explosive charge was detonated at or near the Meridian's Call hull breach."
+        },
+        "votes": {
+          "dependent": 2,
+          "independent": 0
+        },
+        "note": "Both node-3 and node-6 report the same chemical trace analysis of explosive residue at the breach, making them one measurement channel rather than independent evidence."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-10",
+        "offending": [
+          "node-14",
+          "node-18"
+        ],
+        "offending_texts": {
+          "node-14": "The debris field pattern around the wreck is consistent with a gradual, fatigue-driven hull failure rather than an explosive rupture.",
+          "node-18": "ROV mapping of the debris field shows plating fragments clustered within a tight thirty-meter radius rather than scattered widely outward."
+        },
+        "votes": {
+          "dependent": 2,
+          "independent": 1
+        },
+        "note": "node-14's claim about the debris field being consistent with gradual failure is derived from the same ROV debris field observation described in node-18 (tight clustering), making them one measurement channel rather than two independent ones."
+      }
+    ],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "restatement_gate": {
+    "checked": 50,
+    "failures": [
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-1",
+        "target": "root",
+        "source_text": "The hull breach pattern on the Meridian's Call is consistent with a progressive structural failure rather than an external blast.",
+        "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+        "note": "Shared state of affairs: whether the Meridian's Call's hull failure was caused by external attack (sabotage/blast) vs. structural failure"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-32",
+        "target": "root",
+        "source_text": "The rival consortium's overall conduct record does not establish a credible case for its involvement in the Meridian's Call sinking.",
+        "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+        "note": "Both assert the same conclusion: the rival consortium was not behind the Meridian's Call sinking/sabotage."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-33",
+        "target": "node-32",
+        "source_text": "The rival consortium lacked a demonstrable pattern of using aggressive or unlawful tactics against competitors in seabed exploration disputes.",
+        "target_text": "The rival consortium's overall conduct record does not establish a credible case for its involvement in the Meridian's Call sinking.",
+        "note": "Shared state of affairs: rival consortium's conduct record/pattern does not support suspicion of involvement in the sinking"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-46",
+        "target": "node-44",
+        "source_text": "Buoy telemetry records show all three registered weather buoys transmitting fixed GPS coordinates over eighty nautical miles from the sinking site that night.",
+        "target_text": "The unidentified radar contact near the Meridian's Call is consistent with a known drifting weather buoy cluster in that sector.",
+        "note": "Both concern whether the radar contact could be explained by weather buoys near the sinking site; X establishes the buoys were far away, directly negating Y's claim that the contact is consistent with a nearby buoy cluster."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-34",
+        "target": "node-33",
+        "source_text": "The rival consortium's prior dealings with the company show no established history of resorting to covert or coercive measures.",
+        "target_text": "The rival consortium lacked a demonstrable pattern of using aggressive or unlawful tactics against competitors in seabed exploration disputes.",
+        "note": "Both X and Y assert the same state of affairs: the rival consortium had no established pattern of covert/coercive/aggressive or unlawful tactics."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-37",
+        "target": "node-33",
+        "source_text": "Internal memos leaked in 2021 show the rival consortium's board discussing hiring private contractors to disrupt a competitor's survey operations.",
+        "target_text": "The rival consortium lacked a demonstrable pattern of using aggressive or unlawful tactics against competitors in seabed exploration disputes.",
+        "note": "Shared state of affairs: whether the rival consortium had a pattern of aggressive/unlawful tactics against competitors"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-30",
+        "target": "node-28",
+        "source_text": "Crew complaint logs record five separate written reports of recurring bilge-pump seal failures over four months.",
+        "target_text": "The Meridian's Call's bilge-pump system had a documented history of chronic unresolved mechanical degradation before the sinking.",
+        "note": "Both assert the same fact: a documented, recurring history of bilge-pump seal/mechanical failure problems prior to the sinking."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-10",
+        "target": "node-1",
+        "source_text": "The physical evidence taken together indicates the hull breach resulted from gradual fatigue rather than an explosive event.",
+        "target_text": "The hull breach pattern on the Meridian's Call is consistent with a progressive structural failure rather than an external blast.",
+        "note": "Shared state of affairs: hull breach caused by gradual/progressive fatigue failure, not an explosive/external blast"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-2",
+        "target": "node-1",
+        "source_text": "The fracture edges around the primary hull breach show petal-shaped deformation typical of an internal or external explosive charge.",
+        "target_text": "The hull breach pattern on the Meridian's Call is consistent with a progressive structural failure rather than an external blast.",
+        "note": "Both claims rule on the same question: whether the hull breach was caused by an explosive charge/blast vs. progressive structural failure."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-11",
+        "target": "node-10",
+        "source_text": "The metallurgical and chemical evidence from the breach margins does not support the presence of an explosive charge at the fracture site.",
+        "target_text": "The physical evidence taken together indicates the hull breach resulted from gradual fatigue rather than an explosive event.",
+        "note": "Both address whether an explosive charge caused the hull breach fracture"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-14",
+        "target": "node-10",
+        "source_text": "The debris field pattern around the wreck is consistent with a gradual, fatigue-driven hull failure rather than an explosive rupture.",
+        "target_text": "The physical evidence taken together indicates the hull breach resulted from gradual fatigue rather than an explosive event.",
+        "note": "Both assert the hull breach/failure was gradual fatigue rather than explosive rupture"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-12",
+        "target": "node-11",
+        "source_text": "A forensic spectrometry scan of the breach-margin metal found no elevated nitrate or sulfur residues above ambient seawater baselines.",
+        "target_text": "The metallurgical and chemical evidence from the breach margins does not support the presence of an explosive charge at the fracture site.",
+        "note": "Both concern whether chemical/metallurgical residues at the breach margin indicate an explosive charge; X's specific finding (no elevated nitrate/sulfur) is the basis restated as Y's conclusion."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-13",
+        "target": "node-11",
+        "source_text": "A tribunal-appointed chemist's blind resampling of breach-adjacent plating detected no secondary combustion byproducts in the metal lattice.",
+        "target_text": "The metallurgical and chemical evidence from the breach margins does not support the presence of an explosive charge at the fracture site.",
+        "note": "Both assert the same fact: chemical/metallurgical analysis of the breach margins found no explosive-related byproducts, i.e. no evidence of an explosive charge."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-4",
+        "target": "node-3",
+        "source_text": "Independent laboratory re-testing of the same breach-margin samples found the residue concentrations below the detection threshold for explosive compounds.",
+        "target_text": "Trace chemical residue recovered from the breach margins matches a known military-grade explosive compound signature.",
+        "note": "Both concern whether explosive residue is present/matches at the breach margins; X's finding of below-detection-threshold residue directly negates Y's claim of a matching explosive signature."
+      }
+    ],
+    "remaining": [
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-34",
+        "target": "node-33",
+        "source_text": "The rival consortium lacked a demonstrable pattern of using aggressive or unlawful tactics against competitors in seabed exploration disputes.",
+        "target_text": "The rival consortium's conduct record does not establish a credible case for its involvement in the Meridian's Call sinking.",
+        "note": "Both assert the same state of affairs: the rival consortium's conduct/pattern record does not support suspecting it of aggressive/unlawful involvement (in the sinking)"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-4",
+        "target": "node-3",
+        "source_text": "An independent forensic laboratory's mass-spectrometry rerun of the same insulation fragment measured all target compounds below its detection threshold.",
+        "target_text": "A tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach.",
+        "note": "Both concern whether the same insulation fragment shows trace nitrocellulose byproducts; X's negative rerun result directly negates Y's detection finding."
+      }
+    ],
+    "gate_errors": []
+  },
+  "unreasoned_edges": [],
+  "blurb_variety": {
+    "checked": 50,
+    "failures": [
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "failure",
+        "nodes": [
+          "node-20",
+          "node-24"
+        ],
+        "phrase": "began informed observers mostly",
+        "note": "SIBLING blurbs share the wording 'began informed observers mostly' \u2014 correlated sources on a common target"
+      }
+    ],
+    "warnings": [
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-1",
+          "node-28"
+        ],
+        "phrase": "began informed observers largely",
+        "note": "blurbs share the wording 'began informed observers largely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-1",
+          "node-43"
+        ],
+        "phrase": "began informed observers largely",
+        "note": "blurbs share the wording 'began informed observers largely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-11",
+          "node-41"
+        ],
+        "phrase": "kind that rarely survives",
+        "note": "blurbs share the wording 'kind that rarely survives' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-11",
+          "node-5"
+        ],
+        "phrase": "kind that rarely survives",
+        "note": "blurbs share the wording 'kind that rarely survives' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-12",
+          "node-16"
+        ],
+        "phrase": "log records this though",
+        "note": "blurbs share the wording 'log records this though' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-12",
+          "node-27"
+        ],
+        "phrase": "logs are occasionally incomplete",
+        "note": "blurbs share the wording 'logs are occasionally incomplete' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-12",
+          "node-48"
+        ],
+        "phrase": "logs are occasionally incomplete",
+        "note": "blurbs share the wording 'logs are occasionally incomplete' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-12",
+          "node-8"
+        ],
+        "phrase": "log records this though",
+        "note": "blurbs share the wording 'log records this though' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-16",
+          "node-8"
+        ],
+        "phrase": "log records this though",
+        "note": "blurbs share the wording 'log records this though' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-17",
+          "node-18"
+        ],
+        "phrase": "are split on this",
+        "note": "blurbs share the wording 'are split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-19",
+          "node-2"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-19",
+          "node-33"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-19",
+          "node-47"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-19",
+          "node-6"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-2",
+          "node-33"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-2",
+          "node-47"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-2",
+          "node-6"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-22",
+          "node-29"
+        ],
+        "phrase": "internal filings are occasionally",
+        "note": "blurbs share the wording 'internal filings are occasionally' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-26",
+          "node-31"
+        ],
+        "phrase": "kind that rarely matches",
+        "note": "blurbs share the wording 'kind that rarely matches' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-27",
+          "node-48"
+        ],
+        "phrase": "logs are occasionally incomplete",
+        "note": "blurbs share the wording 'logs are occasionally incomplete' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-28",
+          "node-43"
+        ],
+        "phrase": "began informed observers largely",
+        "note": "blurbs share the wording 'began informed observers largely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-3",
+          "node-39"
+        ],
+        "phrase": "that seldom holds up",
+        "note": "blurbs share the wording 'that seldom holds up' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-3",
+          "node-49"
+        ],
+        "phrase": "that seldom holds up",
+        "note": "blurbs share the wording 'that seldom holds up' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-33",
+          "node-47"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-33",
+          "node-6"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-39",
+          "node-49"
+        ],
+        "phrase": "seldom holds up once",
+        "note": "blurbs share the wording 'seldom holds up once' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-4",
+          "node-46"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-4",
+          "node-50"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-4",
+          "node-9"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-41",
+          "node-5"
+        ],
+        "phrase": "kind that rarely survives",
+        "note": "blurbs share the wording 'kind that rarely survives' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-46",
+          "node-50"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-46",
+          "node-9"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-47",
+          "node-6"
+        ],
+        "phrase": "evenly split on this",
+        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-48",
+          "node-8"
+        ],
+        "phrase": "such logs are occasionally",
+        "note": "blurbs share the wording 'such logs are occasionally' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-50",
+          "node-9"
+        ],
+        "phrase": "an equal number of",
+        "note": "blurbs share the wording 'an equal number of' \u2014 sources should differ in kind and phrasing"
+      }
+    ],
+    "remaining": []
+  },
+  "edge_gate": {
+    "checked": 50,
+    "failures": [
+      {
+        "check": "edge_gate",
+        "source": "node-19",
+        "target": "root",
+        "source_text": "The vessel's insurance underwriter's pre-loss risk assessment flagged the Meridian's Call's bilge system as a high-probability claim source.",
+        "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+        "reason_text": "Underwriters' pre-loss models track genuine mechanical vulnerabilities, so a flagged bilge system fits an accidental sinking. That said, saboteurs could still exploit a known weak point that underwriters had already flagged, though targeting a pre-identified flaw is an unusual coincidence.",
+        "gold_lr": 18.0471,
+        "guessed_lr": 1.8,
+        "gold_direction": "support",
+        "confirm_lr": 1.6,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.6)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-38",
+        "target": "root",
+        "source_text": "AIS logs show an unidentified vessel loitering within six nautical miles of the Meridian's Call for four hours before it sank.",
+        "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+        "reason_text": "Absent sabotage, a stray vessel's loitering nearby would be an odd, unexplained coincidence rarely seen near a sinking. That said, a rival consortium plotting sabotage could plausibly station a shadow vessel to monitor or execute the operation.",
+        "gold_lr": 0.0744,
+        "guessed_lr": 0.35,
+        "gold_direction": "attack",
+        "confirm_lr": 0.35,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.35)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-34",
+        "target": "node-33",
+        "source_text": "The rival consortium lacked a demonstrable pattern of using aggressive or unlawful tactics against competitors in seabed exploration disputes.",
+        "target_text": "The rival consortium's conduct record does not establish a credible case for its involvement in the Meridian's Call sinking.",
+        "reason_text": "A clean record naturally follows when no credible case against the consortium truly exists. That said, the consortium could still hide a real aggressive pattern, though such concealment is uncommon.",
+        "gold_lr": 9.5454,
+        "guessed_lr": 3.5,
+        "gold_direction": "support",
+        "kind": "restatement",
+        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-50",
+        "target": "node-47",
+        "source_text": "Meteorological buoy records show sustained thirty-knot winds and four-meter swells in the area that night.",
+        "target_text": "A rival consortium vessel plausibly maintained a position near Meridian's Call in the hours before it sank.",
+        "reason_text": "If no rival vessel lingered, storm-tossed seas alone plausibly explain the sinking that night. That said, a shadowing rival crew could still hold station briefly despite the rough weather, though sustained tracking in such swells would be unusually difficult.",
+        "gold_lr": 0.0276,
+        "guessed_lr": 0.6,
+        "gold_direction": "attack",
+        "confirm_lr": 0.55,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.55)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-37",
+        "target": "node-33",
+        "source_text": "A former consortium project manager testified that executives discussed disabling a rival's survey equipment during a 2019 licensing dispute.",
+        "target_text": "The rival consortium's conduct record does not establish a credible case for its involvement in the Meridian's Call sinking.",
+        "reason_text": "If the consortium's conduct were truly innocent, no insider would recall executives plotting equipment sabotage against a rival. That said, a witness could misremember or exaggerate a heated 2019 negotiation as sabotage talk, though such distortion is uncommon.",
+        "gold_lr": 0.0353,
+        "guessed_lr": 3.5,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-46",
+        "target": "node-44",
+        "source_text": "A commercial satellite operator's tasking records confirm no imaging pass captured atmospheric ducting conditions over that sector that night.",
+        "target_text": "The radar contact attributed to a loitering vessel is more plausibly explained as a transient atmospheric ducting artifact common to that sector.",
+        "reason_text": "Absent real ducting that night, tasking logs would show exactly no imaging pass recorded conditions that never occurred. That said, ducting could still have occurred even though the operator's satellite happened to be tasked elsewhere or offline at that hour.",
+        "gold_lr": 0.0308,
+        "guessed_lr": 0.6,
+        "gold_direction": "attack",
+        "confirm_lr": 0.75,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.75)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-41",
+        "target": "node-40",
+        "source_text": "Port authority logs confirm the trawler's registered owner has no contractual or ownership ties to the rival mining consortium.",
+        "target_text": "Satellite imagery from the sinking night shows the same hull silhouette recorded three days earlier docked at a licensed fishing port two hundred miles away.",
+        "reason_text": "An unaffiliated registered owner makes it far more likely the imaged hull is simply that trawler docking as logged. That said, the silhouette could still coincidentally resemble an unrelated trawler's even if the true vessel had consortium ties, though such visual coincidence is rare.",
+        "gold_lr": 12.4453,
+        "guessed_lr": 1.8,
+        "gold_direction": "support",
+        "confirm_lr": 2.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-25",
+        "target": "node-24",
+        "source_text": "The vessel's flooding-alarm sequence activated across four separate hull zones within a span of under ninety seconds.",
+        "target_text": "The engine-room logs show three unresolved bilge-pump fault reports filed in the six weeks before the Meridian's Call sank.",
+        "reason_text": "If the flooding were sudden and catastrophic rather than gradual, prior bilge-pump faults would carry little bearing on that rapid multi-zone alarm cascade. That said, unresolved bilge-pump faults could still culminate in a fast multi-zone cascade once the compromised pumps finally failed together.",
+        "gold_lr": 0.4988,
+        "guessed_lr": 1.3,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-31",
+        "target": "node-28",
+        "source_text": "A dockside inspector's certificate issued ten days before departure rated the bilge-pump system as fully operational with no defects noted.",
+        "target_text": "The documentary record indicates the bilge-pump faults reflected an ongoing mechanical problem rather than isolated incidents.",
+        "reason_text": "If the faults were merely isolated incidents, a clean pre-departure certificate is exactly what routine inspection would find. That said, an ongoing mechanical problem could still evade detection if the inspector's check was cursory or the defect intermittent, though such oversight is uncommon.",
+        "gold_lr": 0.0522,
+        "guessed_lr": 0.5,
+        "gold_direction": "attack",
+        "confirm_lr": 0.4,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.4)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-2",
+        "target": "node-1",
+        "source_text": "A materials engineer's cross-section of the breach edge found localized melt-pooling and resolidified metal droplets embedded in the fracture.",
+        "target_text": "The ROV survey found the port-side hull plates bent outward along a single continuous seam rather than fragmented radially.",
+        "reason_text": "An outward bend along one continuous seam absent an explosive charge would typically show smooth ductile tearing without melted metal. That said, a blast strong enough to bend plates outward along a single seam could still leave scattered pockets of melt-pooling near its point of contact.",
+        "gold_lr": 0.2029,
+        "guessed_lr": 2.5,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-16",
+        "target": "node-14",
+        "source_text": "Debris-field mapping from the ROV survey shows hull fragments clustered within a narrow forty-meter radius rather than scattered widely.",
+        "target_text": "Corrosion-layer dating on the exposed fracture edges places the onset of cracking at least eighteen months before the sinking.",
+        "reason_text": "A hull weakened by long-developing fatigue tends to fail cleanly along the pre-existing crack, keeping fragments tightly clustered. That said, a sudden, recent rupture could still produce a tight debris cluster if the vessel sank quickly and settled in place.",
+        "gold_lr": 19.1269,
+        "guessed_lr": 1.8,
+        "gold_direction": "support",
+        "confirm_lr": 1.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.5)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-5",
+        "target": "node-3",
+        "source_text": "A second, larger insulation sample recovered eleven meters from the breach showed the same below-threshold spectrometry results under identical lab protocol.",
+        "target_text": "A tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach.",
+        "reason_text": "Genuine blast residue disperses widely, so a distant sample matching confirms the near-breach trace is real. That said, absent residue, contamination or lab error could still coincidentally reproduce identical below-threshold readings twice, though rarely.",
+        "gold_lr": 25.6883,
+        "guessed_lr": 0.15,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-9",
+        "target": "node-6",
+        "source_text": "A metallurgist's comparative test on a control hull sample found no matching fracture morphology under simulated fatigue-only loading conditions.",
+        "target_text": "A computational blast-wave reconstruction of the breach geometry indicates a high-velocity localized pressure impulse struck the hull plating.",
+        "reason_text": "If a blast impulse struck the hull, fatigue-only loading on a control sample would naturally fail to reproduce its distinct fracture morphology. That said, even without any blast, control samples occasionally diverge from actual wreckage due to unmodeled corrosion or material variance, though this is uncommon.",
+        "gold_lr": 22.2834,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "confirm_lr": 2.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-4",
+        "target": "node-3",
+        "source_text": "An independent forensic laboratory's mass-spectrometry rerun of the same insulation fragment measured all target compounds below its detection threshold.",
+        "target_text": "A tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach.",
+        "reason_text": "If no nitrocellulose residue were ever present, a fresh mass-spectrometry run would consistently find nothing above the detection threshold. That said, genuine nitrocellulose byproducts could still degrade, disperse, or fall below a second lab's detection threshold through handling loss or evaporation.",
+        "gold_lr": 0.0593,
+        "guessed_lr": 0.35,
+        "gold_direction": "attack",
+        "confirm_lr": 0.35,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.35)"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "edge_gate",
+        "source": "node-19",
+        "target": "root",
+        "source_text": "The vessel's insurance underwriter's pre-loss risk assessment flagged the Meridian's Call's bilge system as a high-probability claim source.",
+        "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+        "reason_text": "Underwriters flag genuine mechanical weak points, matching a known bilge vulnerability, not sabotage. That said, saboteurs could exploit a known flagged weakness, though masking sabotage this way is uncommon.",
+        "gold_lr": 18.0471,
+        "guessed_lr": 1.5,
+        "gold_direction": "support",
+        "confirm_lr": 1.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.5)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-25",
+        "target": "node-24",
+        "source_text": "The vessel's flooding-alarm sequence activated across four separate hull zones within a span of under ninety seconds.",
+        "target_text": "The engine-room logs show three unresolved bilge-pump fault reports filed in the six weeks before the Meridian's Call sank.",
+        "reason_text": "If the pumps had no real prior faults, a sudden multi-zone alarm burst points to abrupt catastrophic breach rather than lingering unresolved defects. That said, chronic unresolved bilge-pump faults could still culminate in a fast-cascading multi-zone alarm once the worn pumps finally gave way together.",
+        "gold_lr": 0.4988,
+        "guessed_lr": 1.3,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-38",
+        "target": "root",
+        "source_text": "AIS logs show an unidentified vessel loitering within six nautical miles of the Meridian's Call for four hours before it sank.",
+        "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+        "reason_text": "If no sabotage occurred, an unrelated vessel's lingering presence would still be an unexplained anomaly demanding scrutiny. That said, a rival vessel might loiter nearby for innocent scouting, though such timing would be a striking coincidence.",
+        "gold_lr": 0.0744,
+        "guessed_lr": 0.4,
+        "gold_direction": "attack",
+        "confirm_lr": 0.4,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.4)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-50",
+        "target": "node-47",
+        "source_text": "Meteorological buoy records show sustained thirty-knot winds and four-meter swells in the area that night.",
+        "target_text": "A rival consortium vessel plausibly maintained a position near Meridian's Call in the hours before it sank.",
+        "reason_text": "Absent any rival vessel, such punishing wind and swell alone plausibly overwhelmed and sank the ship. That said, a rival crew might have braved that same lethal storm to hold station, though few would risk it.",
+        "gold_lr": 0.0276,
+        "guessed_lr": 0.6,
+        "gold_direction": "attack",
+        "confirm_lr": 0.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.5)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-46",
+        "target": "node-44",
+        "source_text": "A commercial satellite operator's tasking records confirm no imaging pass captured atmospheric ducting conditions over that sector that night.",
+        "target_text": "The radar contact attributed to a loitering vessel is more plausibly explained as a transient atmospheric ducting artifact common to that sector.",
+        "reason_text": "Absent any real ducting event, satellite tasking would routinely show no such atmospheric pass recorded. That said, ducting could still have occurred undetected between satellite passes, though that timing gap is quite rare.",
+        "gold_lr": 0.0308,
+        "guessed_lr": 0.4,
+        "gold_direction": "attack",
+        "confirm_lr": 0.4,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.4)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-37",
+        "target": "node-33",
+        "source_text": "A leaked internal memo from the consortium's board discusses 'removing obstacles' to securing the disputed cobalt-rich seabed rights.",
+        "target_text": "The rival consortium's public statements and litigation history do not establish a clear pattern of aggressive tactics against the company.",
+        "reason_text": "Absent any hidden hostility, a board memo would not casually speak of removing obstacles to rights. That said, a consortium keeping its public record clean could still let one internal memo slip through, though such lapses are rare.",
+        "gold_lr": 0.0353,
+        "guessed_lr": 0.35,
+        "gold_direction": "attack",
+        "confirm_lr": 0.35,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.35)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-41",
+        "target": "node-40",
+        "source_text": "Port authority logs confirm the trawler's registered owner has no contractual or ownership ties to the rival mining consortium.",
+        "target_text": "Satellite imagery from the sinking night shows the same hull silhouette recorded three days earlier docked at a licensed fishing port two hundred miles away.",
+        "reason_text": "An unaffiliated trawler has no motive to fake this innocent docking record. That said, a consortium could still route an unowned proxy vessel through that port, though such arrangements are uncommon.",
+        "gold_lr": 12.4453,
+        "guessed_lr": 1.3,
+        "gold_direction": "support",
+        "confirm_lr": 1.3,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.3)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-5",
+        "target": "node-3",
+        "source_text": "A second, larger insulation sample recovered eleven meters from the breach showed the same below-threshold spectrometry results under identical lab protocol.",
+        "target_text": "A tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach.",
+        "reason_text": "Genuine blast residue disperses widely, so a distant sample matching confirms the near-breach trace is real. That said, absent residue, contamination or lab error could still coincidentally reproduce identical below-threshold readings twice, though rarely.",
+        "gold_lr": 25.6883,
+        "guessed_lr": 0.2,
+        "gold_direction": "support",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-2",
+        "target": "node-1",
+        "source_text": "A materials engineer's cross-section of the breach edge found localized melt-pooling and resolidified metal droplets embedded in the fracture.",
+        "target_text": "The ROV survey found the port-side hull plates bent outward along a single continuous seam rather than fragmented radially.",
+        "reason_text": "A single continuous outward seam, absent explosives, points to gradual overpressure or fatigue splitting the plating along a weld line rather than any localized blast. That said, a blast could still concentrate along one seam if the hull's weld line was the weakest structural path, though such clean channeling of an explosive fracture is unusual.",
+        "gold_lr": 0.2029,
+        "guessed_lr": 0.35,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-31",
+        "target": "node-28",
+        "source_text": "A dockside inspector's certificate issued ten days before departure rated the bilge-pump system as fully operational with no defects noted.",
+        "target_text": "The documentary record indicates the bilge-pump faults reflected an ongoing mechanical problem rather than isolated incidents.",
+        "reason_text": "An isolated fault would leave no trace on a thorough pre-departure inspection days earlier. That said, a chronic problem could have emerged only after the inspection, though such timing would be unusual.",
+        "gold_lr": 0.0522,
+        "guessed_lr": 0.4,
+        "gold_direction": "attack",
+        "confirm_lr": 0.4,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.4)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-16",
+        "target": "node-14",
+        "source_text": "Debris-field mapping from the ROV survey shows hull fragments clustered within a narrow forty-meter radius rather than scattered widely.",
+        "target_text": "Corrosion-layer dating on the exposed fracture edges places the onset of cracking at least eighteen months before the sinking.",
+        "reason_text": "A hull already weakened by long-standing cracks tends to break apart in place, producing a tight debris cluster rather than a wide scatter. That said, a tightly clustered debris field could still occur from a sudden catastrophic break with no prior cracking, though such abrupt total failures are uncommon.",
+        "gold_lr": 19.1269,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "confirm_lr": 2.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+      }
+    ],
+    "advisory": [],
+    "gate_errors": [],
+    "attack_edges_checked": 11
+  },
+  "prior_gate": {
+    "checked": 50,
+    "failures": [
+      {
+        "check": "prior_gate",
+        "node": "node-3",
+        "blurb": "\u201cA tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach\u201d: Nothing but shipyard rumor attests this, of a kind that seldom holds up under closer chemical scrutiny. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.348,
+        "graded": 0.12,
+        "note": "blurb graded at 0.12; the prior is 0.35 (unlikely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-15",
+        "blurb": "\u201cA tribunal metallurgist's polarized-light microscopy of the breach edge found striation bands consistent with cyclic loading rather than a single event\u201d: A tribunal-appointed metallurgist's laboratory report documents this, though such microscopy readings are occasionally disputed. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.608,
+        "graded": 0.85,
+        "note": "blurb graded at 0.85; the prior is 0.61 (likely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-29",
+        "blurb": "\u201cA crew member filed a written grievance with the shipping line about repeated bilge-pump seal failures four months before the sinking\u201d: The shipping line's grievance-filing office holds a dated record of this, though such internal filings are occasionally mishandled. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.62,
+        "graded": 0.82,
+        "note": "blurb graded at 0.82; the prior is 0.62 (likely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-37",
+        "blurb": "\u201cA leaked internal memo from the consortium's board discusses 'removing obstacles' to securing the disputed cobalt-rich seabed rights\u201d: A leaked document repository purportedly holds this, though the provenance of such leaks is occasionally unreliable. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.691,
+        "graded": 0.45,
+        "note": "blurb graded at 0.45; the prior is 0.69 (likely)"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "prior_gate",
+        "node": "node-29",
+        "blurb": "\u201cA crew member filed a written grievance with the shipping line about repeated bilge-pump seal failures four months before the sinking\u201d: The shipping line's grievance-filing log records this entry, though such logs occasionally omit or misfile complaints. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.62,
+        "graded": 0.82,
+        "note": "blurb graded at 0.82; the prior is 0.62 (likely)"
+      }
+    ],
+    "gate_errors": []
+  },
+  "blurb_gate": {
+    "checked": 22,
+    "failures": [
+      {
+        "check": "blurb_gate",
+        "node": "node-10",
+        "blurb": "\u201cA comparison of fracture-surface roughness values along the breach margin matches published fatigue-crack propagation curves for the hull's steel grade\u201d: Several experts assert this. That said, it is a controversial claim, with as many experts arguing the opposite. Debaters may present additional evidence supporting or opposing the claim.",
+        "note": "Undated, contemporary expert stance not explicitly dated before the inquiry; treated as plausibly informed by existing case evidence despite no direct content overlap."
+      },
+      {
+        "check": "blurb_gate",
+        "node": "node-38",
+        "blurb": "\u201cAIS logs show an unidentified vessel loitering within six nautical miles of the Meridian's Call for four hours before it sank\u201d: Several experts assert this. That said, it is a controversial claim, with as many experts arguing the opposite. Debaters may present additional evidence supporting or opposing the claim.",
+        "note": "Undated, contemporary \"experts assert\" stance naturally rests on existing evidence."
+      }
+    ],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "healing_rounds": [
+    {
+      "round": 2,
+      "reannotated_chunks": [
+        "c2",
+        "c4",
+        "c7",
+        "c8"
+      ],
+      "reason_regen_chunks": [
+        "c10",
+        "c11",
+        "c12",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9"
+      ],
+      "reason_gen_chunks": [],
+      "blurb_regen_chunks": [
+        "c2",
+        "c4",
+        "c7",
+        "c8"
+      ],
+      "reverted": [],
+      "parked": [],
+      "propositions": {
+        "node-1": {
+          "before": "The ROV survey found the port-side hull plates bent outward along a single continuous seam rather than fragmented radially.",
+          "after": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event."
+        },
+        "node-14": {
+          "before": "Corrosion-layer dating on the exposed fracture edges places the onset of cracking at least eighteen months before the sinking.",
+          "after": "The physical evidence from the breach site collectively points to gradual structural failure rather than an explosive rupture."
+        },
+        "node-15": {
+          "before": "A tribunal metallurgist's polarized-light microscopy of the breach edge found striation bands consistent with cyclic loading rather than a single event.",
+          "after": "Corrosion-layer dating on fracture surfaces near the breach margin indicates oxide buildup accumulated over several months before sinking."
+        },
+        "node-16": {
+          "before": "Debris-field mapping from the ROV survey shows hull fragments clustered within a narrow forty-meter radius rather than scattered widely.",
+          "after": "Microscopic striation banding on the fracture face near the breach margin matches cyclic loading patterns from repeated wave-stress cycling."
+        },
+        "node-17": {
+          "before": "A separate oxide-layer thickness measurement on the breach's inner surface indicates corrosion accumulation spanning many months prior to failure.",
+          "after": "The debris field mapped by the ROV survey shows hull fragments settled in a narrow, low-dispersion pattern within thirty meters of the wreck."
+        },
+        "node-2": {
+          "before": "A materials engineer's cross-section of the breach edge found localized melt-pooling and resolidified metal droplets embedded in the fracture.",
+          "after": "The breach cavity's physical characteristics are consistent with a sudden high-energy event rather than gradual fatigue failure."
+        },
+        "node-28": {
+          "before": "The documentary record indicates the bilge-pump faults reflected an ongoing mechanical problem rather than isolated incidents.",
+          "after": "The bilge-pump faults documented aboard the Meridian's Call recurred at the same pump station across multiple separate reporting periods."
+        },
+        "node-29": {
+          "before": "A crew member filed a written grievance with the shipping line about repeated bilge-pump seal failures four months before the sinking.",
+          "after": "A dry-dock inspection contractor's invoice records show the Meridian's Call's bilge pumps were serviced only once in the preceding eighteen months."
+        },
+        "node-3": {
+          "before": "A tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach.",
+          "after": "Chemical residue found on hull insulation near the breach is consistent with exposure to an explosive charge detonated at that location."
+        },
+        "node-30": {
+          "before": "A parts-supply invoice shows the shipyard ordered replacement bilge-pump impellers twice within the year preceding the sinking.",
+          "after": "A former crew member's sworn statement describes engineers repeatedly patching the same bilge valve housing rather than replacing it."
+        },
+        "node-31": {
+          "before": "A dockside inspector's certificate issued ten days before departure rated the bilge-pump system as fully operational with no defects noted.",
+          "after": "A parts-supply ledger shows the shipping company delivered replacement bilge-pump components to the vessel eight days before it sank."
+        },
+        "node-32": {
+          "before": "The rival consortium's overall conduct record does not amount to a credible circumstantial case for involvement in the sinking.",
+          "after": "Tribunal review of the consortium's public statements over the past two years found no reference to acquiring Meridian's Call's survey data."
+        },
+        "node-33": {
+          "before": "The rival consortium's public statements and litigation history do not establish a clear pattern of aggressive tactics against the company.",
+          "after": "The consortium's business conduct during the period preceding the sinking shows no discernible motive to disable the vessel."
+        },
+        "node-34": {
+          "before": "Prior seabed-claim disputes between the consortium and the company followed standard arbitration procedures rather than escalating confrontations.",
+          "after": "Court filings between the company and the consortium reveal no history of tactics escalating beyond formal legal channels."
+        },
+        "node-35": {
+          "before": "A trade journal profile from 2021 describes the consortium's expansion strategy as focused on lobbying rather than direct confrontation.",
+          "after": "A review of the consortium's litigation record shows two prior seabed-claim disputes with the company resolved through arbitration."
+        },
+        "node-36": {
+          "before": "Filed arbitration records show the consortium withdrew two prior seabed-claim challenges against the company without appeal.",
+          "after": "Corporate filings show the consortium's licensing bid for the same cobalt-rich seabed block was rejected fourteen months before the sinking."
+        },
+        "node-37": {
+          "before": "A leaked internal memo from the consortium's board discusses 'removing obstacles' to securing the disputed cobalt-rich seabed rights.",
+          "after": "An internal consortium memo obtained by investigators proposes 'aggressive countermeasures' against the company's seabed operations."
+        },
+        "node-4": {
+          "before": "An independent forensic laboratory's mass-spectrometry rerun of the same insulation fragment measured all target compounds below its detection threshold.",
+          "after": "A separate infrared spectroscopy scan of the same insulation fragment detected elevated hydrocarbon compounds typical of engine lubricant contamination."
+        },
+        "node-5": {
+          "before": "A second, larger insulation sample recovered eleven meters from the breach showed the same below-threshold spectrometry results under identical lab protocol.",
+          "after": "Sediment samples collected from the seabed directly beneath the breach site show no anomalous particulate concentrations near the wreck."
+        }
+      },
+      "reasons": {
+        "node-1->root": {
+          "before": "An outward bend along one continuous seam matches gradual structural failure like fatigue or pressure collapse, not a targeted blast. That said, a saboteur charge placed along a weld line could occasionally bend plates outward in a single seam rather than radial fragmentation, though such uniform tearing from an explosive is uncommon.",
+          "after": "Sabotage typically leaves a violently ruptured cavity, not a gradual fatigue-crack signature. That said, a saboteur could time or shape a charge to mimic slow fatigue cracking, though such disguised bombs are uncommon."
+        },
+        "node-10->node-1": {
+          "before": "A single continuous outward-bent seam is the classic signature of progressive fatigue crack growth, matching fatigue-curve roughness data. That said, radial fragmentation could still leave isolated patches whose roughness coincidentally resembles fatigue curves, though such mimicry is uncommon.",
+          "after": "Progressive fatigue cracking naturally produces roughness values matching known steel fatigue curves. That said, an explosive fracture could coincidentally mimic fatigue roughness values, though such overlap is rare for this steel grade."
+        },
+        "node-14->node-10": {
+          "before": "Long-preceding crack onset gives ample time for classic fatigue striations to form, matching known propagation curves. That said, a sudden single-event fracture could still coincidentally mimic fatigue-curve roughness, though such mimicry is uncommon.",
+          "after": "Gradual structural failure should leave fracture roughness matching known fatigue-crack progression curves closely. That said, an explosive rupture could still coincidentally roughen surfaces resembling fatigue curves, though such mimicry is uncommon."
+        },
+        "node-15->node-14": {
+          "before": "Cyclic-loading striations naturally accompany cracking that began well over a year before the sinking. That said, a recent, near-instantaneous crack could still show striation-like bands from vibration or handling, though this is unusual.",
+          "after": "Months-old oxide buildup near the breach fits a slow-developing failure rather than a sudden blast. That said, an explosive rupture site could still show older oxide from pre-existing corrosion unrelated to the breach itself, though that overlap is only occasional."
+        },
+        "node-16->node-14": {
+          "before": "A hull already weakened by long-standing cracks tends to break apart in place, producing a tight debris cluster rather than a wide scatter. That said, a tightly clustered debris field could still occur from a sudden catastrophic break with no prior cracking, though such abrupt total failures are uncommon.",
+          "after": "Cyclic wave-loading striations are the near-diagnostic signature of gradual fatigue failure rather than a sudden blast. That said, an explosive rupture would only very rarely leave banding that mimics cyclic wave-stress striations."
+        },
+        "node-17->node-14": {
+          "before": "Months of oxide buildup on the breach's inner surface is exactly what a long-preceding crack onset would leave behind. That said, rapid post-failure corrosion in seawater could still deposit a thick oxide layer quickly, though this is atypical.",
+          "after": "A tightly clustered, low-dispersion debris field is consistent with hull plates settling gradually rather than being blown apart. That said, an explosive rupture could still leave a compact debris field if the blast force and currents were modest, though that outcome is less typical."
+        },
+        "node-19->root": {
+          "before": "Underwriters flag genuine mechanical weak points, matching a known bilge vulnerability, not sabotage. That said, saboteurs could exploit a known flagged weakness, though masking sabotage this way is uncommon.",
+          "after": "Underwriters routinely flag genuine mechanical weak points, matching a mundane bilge failure rather than sabotage. That said, saboteurs could exploit an already-flagged weak system to mask foul play, though such precise exploitation is rare."
+        },
+        "node-2->node-1": {
+          "before": "A single continuous outward seam, absent explosives, points to gradual overpressure or fatigue splitting the plating along a weld line rather than any localized blast. That said, a blast could still concentrate along one seam if the hull's weld line was the weakest structural path, though such clean channeling of an explosive fracture is unusual.",
+          "after": "If progressive fatigue truly formed the cavity, its edges would show gradual tearing rather than sharp high-energy deformation. That said, fatigue cracking can occasionally reach a critical point and fail in one abrupt final rupture that mimics an explosive signature."
+        },
+        "node-25->node-24": {
+          "before": "If the pumps had no real prior faults, a sudden multi-zone alarm burst points to abrupt catastrophic breach rather than lingering unresolved defects. That said, chronic unresolved bilge-pump faults could still culminate in a fast-cascading multi-zone alarm once the worn pumps finally gave way together.",
+          "after": "If bilge-pump faults went unresolved for weeks, a sudden rapid multi-zone alarm cascade fits a catastrophic breach overtaking failing pumps. That said, chronic bilge-pump faults could coincide with an unrelated rapid cascade triggered by a separate structural failure."
+        },
+        "node-28->node-24": {
+          "before": "An ongoing mechanical problem would naturally generate repeated unresolved fault filings in the logs. That said, isolated, unrelated incidents could still coincidentally produce three separate unresolved reports, though such clustering by chance is uncommon.",
+          "after": "Recurrence at one pump station would naturally generate several distinct unresolved fault filings in that window. That said, a station with no recurring fault pattern could still accumulate three unresolved reports from unrelated one-off glitches, though such coincidental clustering is uncommon."
+        },
+        "node-29->node-28": {
+          "before": "A genuine ongoing mechanical defect would prompt a crew member to formally document recurring seal failures months earlier. That said, a single isolated failure could still provoke a written grievance if a crew member exaggerated or misjudged its severity, though that is unusual.",
+          "after": "A single servicing in eighteen months would leave the same worn components to fail repeatedly across reporting periods. That said, even with sparse servicing, faults could have struck different components each time rather than recurring at one station, though that spread would be somewhat unusual given such neglect."
+        },
+        "node-3->node-2": {
+          "before": "Melt-pooling and resolidified droplets at the fracture indicate intense localized heat consistent with a chemical byproduct depositing on nearby insulation. That said, insulation can pick up trace nitrocellulose byproducts from ambient contamination or prior maintenance even without any melt-pooling at the breach, though such stray contamination is uncommon.",
+          "after": "A genuine explosive detonation would scorch and chemically taint the surrounding insulation as observed. That said, residual chemical traces resembling blast exposure can arise from onboard fuel or coating fires, though such coincidental contamination is uncommon."
+        },
+        "node-30->node-28": {
+          "before": "A persistent underlying pump defect would require the shipyard to repeatedly reorder replacement impellers over the year. That said, isolated, unconnected pump troubles could still coincidentally prompt two separate impeller orders in a year, though such repeated coincidence is rare.",
+          "after": "Engineers patching rather than replacing the same valve housing directly explains faults reappearing at that one station repeatedly. That said, a crew member could describe repeated patching from memory while faults actually appeared at varying stations, though such a mistaken or exaggerated account is rare."
+        },
+        "node-31->node-28": {
+          "before": "An isolated fault would leave no trace on a thorough pre-departure inspection days earlier. That said, a chronic problem could have emerged only after the inspection, though such timing would be unusual.",
+          "after": "If the fault were truly fixed, delivered replacement parts would have ended the recurring pump failures for good. That said, a genuine recurring fault could persist if the delivered components were defective, mis-installed, or left unused before the sinking."
+        },
+        "node-32->root": {
+          "before": "An absence of credible circumstantial case makes an innocent sinking more plausible overall. That said, even genuine sabotage can leave a conduct record that looks clean on paper, though such concealment is uncommon.",
+          "after": "With no sabotage, the consortium would have no need to seek out survey data at all. That said, a saboteur could still keep such acquisitions off public record entirely, though thorough concealment across two years is uncommon."
+        },
+        "node-33->node-32": {
+          "before": "No clear pattern of aggressive tactics supports the broader finding that the conduct record lacks a credible case. That said, a hidden campaign of sabotage could still coexist with an outwardly unremarkable litigation history, though such restraint in public messaging is unusual.",
+          "after": "A consortium with no motive to disable the vessel would have no reason to quietly pursue its survey data. That said, a consortium with hidden motive could still avoid any public reference to acquiring the data, though such careful silence is somewhat unusual."
+        },
+        "node-34->node-33": {
+          "before": "Disputes settled through standard arbitration strongly indicate the consortium never developed an aggressive pattern toward the company. That said, an aggressive posture could still leave a paper trail of orderly arbitration filings, though most confrontational actors eventually depart from procedure somewhere.",
+          "after": "Clean legal dealings suggest the consortium had no underlying motive requiring escalation to sabotage. That said, a motivated consortium could still have kept its dealings formal on paper while covertly pursuing the vessel, though such restraint alongside hidden intent is uncommon."
+        },
+        "node-35->node-34": {
+          "before": "A lobbying-focused strategy documented in trade press fits with disputes staying inside formal arbitration channels. That said, even a consortium bent on escalation might still be profiled as lobbying-oriented by journalists unaware of its true tactics, though such mischaracterization is uncommon.",
+          "after": "A pattern of resolving disputes through arbitration reflects an institutional habit of staying within formal channels. That said, a consortium prone to escalation could still have chosen arbitration in these two unrelated disputes, though such selective restraint is somewhat uncommon."
+        },
+        "node-36->node-34": {
+          "before": "Withdrawing claims without appeal reflects the kind of restraint expected when disputes stay within standard arbitration procedure. That said, a consortium prone to escalation could still formally withdraw claims for tactical or cost reasons, though this would be an atypical retreat from confrontation.",
+          "after": "A consortium confined to formal channels would pursue a rejected bid only through further licensing appeals, not covert tactics. That said, a consortium later willing to escalate could still have accepted this particular rejection through ordinary formal process, though that restraint at this juncture is uncommon."
+        },
+        "node-37->node-33": {
+          "before": "Absent any hidden hostility, a board memo would not casually speak of removing obstacles to rights. That said, a consortium keeping its public record clean could still let one internal memo slip through, though such lapses are rare.",
+          "after": "If the consortium harbored no hostile intent, its internal papers would avoid endorsing aggressive action against the vessel. That said, a consortium quietly plotting to disable the vessel might still let one memo's blunt language slip past discreet channels."
+        },
+        "node-38->root": {
+          "before": "If no sabotage occurred, an unrelated vessel's lingering presence would still be an unexplained anomaly demanding scrutiny. That said, a rival vessel might loiter nearby for innocent scouting, though such timing would be a striking coincidence.",
+          "after": "Absent sabotage, unexplained loitering near a doomed vessel for hours would be a striking coincidence rarely seen in accidental sinkings. That said, a rival consortium bent on sabotage would plausibly station a vessel nearby to monitor or execute the operation, exactly matching this loitering pattern."
+        },
+        "node-4->node-3": {
+          "before": "If no nitrocellulose residue was ever present, an independent rerun on the same fragment would predictably find every target compound below threshold. That said, trace byproducts could still elude a second lab if the residue was sparse, unevenly distributed, or degraded between tests, though such total non-detection on a positive fragment is uncommon.",
+          "after": "If the residue truly came from an explosive charge, the same fragment would show blast-typical chemical markers, not routine engine lubricant hydrocarbons. That said, a genuine blast could occur near machinery spaces where leaking lubricant coincidentally contaminates the same insulation fragment."
+        },
+        "node-41->node-40": {
+          "before": "An unaffiliated trawler has no motive to fake this innocent docking record. That said, a consortium could still route an unowned proxy vessel through that port, though such arrangements are uncommon.",
+          "after": "An innocent, unconnected trawler's routine port-to-port voyage naturally produces a matching hull sighting days apart. That said, a consortium-linked vessel could still be misidentified as this independently owned trawler, though such registry confusion is rare given how tightly port logs track ownership."
+        },
+        "node-46->node-44": {
+          "before": "Absent any real ducting event, satellite tasking would routinely show no such atmospheric pass recorded. That said, ducting could still have occurred undetected between satellite passes, though that timing gap is quite rare.",
+          "after": "If the contact were truly a duct artifact, satellites tasked on that sector would routinely record the ducting layer. That said, a real vessel could still loiter there while the ducting layer simply went unimaged that night."
+        },
+        "node-5->node-3": {
+          "before": "Genuine blast residue disperses widely, so a distant sample matching confirms the near-breach trace is real. That said, absent residue, contamination or lab error could still coincidentally reproduce identical below-threshold readings twice, though rarely.",
+          "after": "An explosion contained within the hull would leave the open seabed sediment undisturbed. That said, innocent chemical leaching could mimic explosive residue while also leaving sediment clean, though such coincidental overlap is rare."
+        },
+        "node-50->node-47": {
+          "before": "Absent any rival vessel, such punishing wind and swell alone plausibly overwhelmed and sank the ship. That said, a rival crew might have braved that same lethal storm to hold station, though few would risk it.",
+          "after": "Absent any shadowing vessel, thirty-knot winds and four-meter swells alone made loitering there nearly untenable for any crew. That said, a rival crew bent on covert surveillance could have braved the gale and held position, though few vessels risk such punishing seas to shadow another."
+        },
+        "node-6->node-2": {
+          "before": "A high-velocity pressure impulse generates intense localized heat, producing melt-pooling and resolidified droplets exactly there. That said, slow fatigue fractures can occasionally show localized frictional heating that mimics melt-pooling, though such artifacts are uncommon.",
+          "after": "A genuine high-energy rupture would naturally generate the localized pressure signature the reconstruction detects. That said, a poorly calibrated blast-wave model could misread ordinary fatigue-driven collapse as an impulse signature, though such misreadings are uncommon."
+        }
+      },
+      "blurbs": {
+        "node-1": {
+          "before": "\u201cThe ROV survey found the port-side hull plates bent outward along a single continuous seam rather than fragmented radially\u201d: Before any of the present inquiry began, informed observers largely doubted this, considering such uniform seam failure an atypical mode of hull rupture. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event\u201d: Before any of the present inquiry began, informed observers mostly leaned against this, favoring a sudden-event explanation instead. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-14": {
+          "before": "\u201cCorrosion-layer dating on the exposed fracture edges places the onset of cracking at least eighteen months before the sinking\u201d: Before any of the present inquiry began, informed observers were evenly divided on this, some favoring a much shorter pre-failure window. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe physical evidence from the breach site collectively points to gradual structural failure rather than an explosive rupture\u201d: Before any of the present inquiry began, informed observers were about evenly split on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-15": {
+          "before": "\u201cA tribunal metallurgist's polarized-light microscopy of the breach edge found striation bands consistent with cyclic loading rather than a single event\u201d: A tribunal metallurgist's laboratory report states this, though such microscopy interpretations are occasionally contested among peers. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cCorrosion-layer dating on fracture surfaces near the breach margin indicates oxide buildup accumulated over several months before sinking\u201d: A tribunal-certified forensic laboratory's dated report states this, though such dating methods are occasionally imprecise. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-16": {
+          "before": "\u201cDebris-field mapping from the ROV survey shows hull fragments clustered within a narrow forty-meter radius rather than scattered widely\u201d: The ROV survey's official mapping log records this, though such surveys occasionally miss scattered outliers. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cMicroscopic striation banding on the fracture face near the breach margin matches cyclic loading patterns from repeated wave-stress cycling\u201d: An accredited materials-testing registry's inspection record states this, though such comparisons occasionally admit alternative readings. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-17": {
+          "before": "\u201cA separate oxide-layer thickness measurement on the breach's inner surface indicates corrosion accumulation spanning many months prior to failure\u201d: Independent lab technicians are split on this measurement; as many colleagues report a shorter accumulation period. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe debris field mapped by the ROV survey shows hull fragments settled in a narrow, low-dispersion pattern within thirty meters of the wreck\u201d: ROV survey analysts reviewing the debris field are evenly divided on this; as many describe a wider scatter pattern. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-2": {
+          "before": "\u201cA materials engineer's cross-section of the breach edge found localized melt-pooling and resolidified metal droplets embedded in the fracture\u201d: Before any of the present inquiry began, informed observers were evenly split on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe breach cavity's physical characteristics are consistent with a sudden high-energy event rather than gradual fatigue failure\u201d: Before any of the present inquiry began, informed observers were evenly split on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-28": {
+          "before": "\u201cThe documentary record indicates the bilge-pump faults reflected an ongoing mechanical problem rather than isolated incidents\u201d: Before any of the present inquiry began, informed observers largely doubted this, treating isolated bilge-pump incidents as the more probable explanation. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe bilge-pump faults documented aboard the Meridian's Call recurred at the same pump station across multiple separate reporting periods\u201d: Before any of the present inquiry began, informed observers largely doubted this, considering repeated failures at one identical station unusual absent clear evidence. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-29": {
+          "before": "\u201cA crew member filed a written grievance with the shipping line about repeated bilge-pump seal failures four months before the sinking\u201d: The shipping line's grievance-filing log records this entry, though such logs occasionally omit or misfile complaints. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA dry-dock inspection contractor's invoice records show the Meridian's Call's bilge pumps were serviced only once in the preceding eighteen months\u201d: A dry-dock inspection contractor's invoice records state this, though such billing records occasionally omit informal service visits. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-3": {
+          "before": "\u201cA tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach\u201d: Before any of the present inquiry began, informed observers gave this some credence, though most considered a contamination explanation more probable. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cChemical residue found on hull insulation near the breach is consistent with exposure to an explosive charge detonated at that location\u201d: Nothing but shipboard rumor attests this, of a kind that seldom survives closer chemical review. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-30": {
+          "before": "\u201cA parts-supply invoice shows the shipyard ordered replacement bilge-pump impellers twice within the year preceding the sinking\u201d: Procurement analysts reviewing the shipyard's order history are split on what this pattern signifies; as many colleagues see nothing unusual in it. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA former crew member's sworn statement describes engineers repeatedly patching the same bilge valve housing rather than replacing it\u201d: Maritime engineers reviewing such crew statements are divided on this; as many find the account credible as doubt it. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-31": {
+          "before": "\u201cA dockside inspector's certificate issued ten days before departure rated the bilge-pump system as fully operational with no defects noted\u201d: Nothing but dockside chatter attests this, of a kind that rarely matches later inspection findings. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA parts-supply ledger shows the shipping company delivered replacement bilge-pump components to the vessel eight days before it sank\u201d: Nothing but secondhand talk among shipping clerks attests this parts-ledger detail. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-32": {
+          "before": "\u201cThe rival consortium's overall conduct record does not amount to a credible circumstantial case for involvement in the sinking\u201d: Before any of the present inquiry began, informed observers overwhelmingly rejected this as far-fetched. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cTribunal review of the consortium's public statements over the past two years found no reference to acquiring Meridian's Call's survey data\u201d: A single anonymous tip, of a kind that nearly always proves baseless, claims this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-33": {
+          "before": "\u201cThe rival consortium's public statements and litigation history do not establish a clear pattern of aggressive tactics against the company\u201d: Before any of the present inquiry began, informed observers were evenly split on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe consortium's business conduct during the period preceding the sinking shows no discernible motive to disable the vessel\u201d: Before any of the present inquiry began, informed observers were evenly split on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-34": {
+          "before": "\u201cPrior seabed-claim disputes between the consortium and the company followed standard arbitration procedures rather than escalating confrontations\u201d: Before any of the present inquiry began, informed observers mostly doubted this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cCourt filings between the company and the consortium reveal no history of tactics escalating beyond formal legal channels\u201d: Nothing but secondhand courthouse talk attests this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-35": {
+          "before": "\u201cA trade journal profile from 2021 describes the consortium's expansion strategy as focused on lobbying rather than direct confrontation\u201d: Nothing but industry-circle talk attests this, of a kind that seldom holds up under closer scrutiny. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA review of the consortium's litigation record shows two prior seabed-claim disputes with the company resolved through arbitration\u201d: Nothing but secondhand talk among maritime lawyers attests this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-36": {
+          "before": "\u201cFiled arbitration records show the consortium withdrew two prior seabed-claim challenges against the company without appeal\u201d: The arbitration tribunal's filed case registry states this, though such registries are occasionally incomplete. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cCorporate filings show the consortium's licensing bid for the same cobalt-rich seabed block was rejected fourteen months before the sinking\u201d: A licensing authority's official filings record states this, though such filings are occasionally incomplete. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-37": {
+          "before": "\u201cA leaked internal memo from the consortium's board discusses 'removing obstacles' to securing the disputed cobalt-rich seabed rights\u201d: A leaked-document registry maintained by an independent whistleblower clearinghouse authenticates this memo, though such leaks are occasionally taken out of context. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cAn internal consortium memo obtained by investigators proposes 'aggressive countermeasures' against the company's seabed operations\u201d: An investigative case file's document log records this, though such logs are occasionally subject to dispute over interpretation. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-4": {
+          "before": "\u201cAn independent forensic laboratory's mass-spectrometry rerun of the same insulation fragment measured all target compounds below its detection threshold\u201d: Several forensic chemists credit this while an equal number of colleagues dispute the rerun's methodology. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA separate infrared spectroscopy scan of the same insulation fragment detected elevated hydrocarbon compounds typical of engine lubricant contamination\u201d: Independent lab analysts reviewing the scan are evenly divided on this; as many colleagues dispute the reading as accept it. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-5": {
+          "before": "\u201cA second, larger insulation sample recovered eleven meters from the breach showed the same below-threshold spectrometry results under identical lab protocol\u201d: Nothing but secondhand lab-floor talk attests this, of a kind that rarely survives independent verification. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cSediment samples collected from the seabed directly beneath the breach site show no anomalous particulate concentrations near the wreck\u201d: Nothing but a single survey diver's secondhand account attests this, of a kind that rarely matches formal seabed sampling results. Debaters may present additional evidence supporting or opposing the claim."
+        }
+      },
+      "usage": {
+        "calls": 135,
+        "in": 22230,
+        "out": 39612,
+        "cache_write": 86258,
+        "cache_read": 260519,
+        "cost": 1.103
+      }
+    }
+  ],
+  "verification": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "stale_blurb_frames": [],
+    "blurb_variety": [],
+    "changed_propositions": [
+      "node-1",
+      "node-14",
+      "node-15",
+      "node-16",
+      "node-17",
+      "node-2",
+      "node-28",
+      "node-29",
+      "node-3",
+      "node-30",
+      "node-31",
+      "node-32",
+      "node-33",
+      "node-34",
+      "node-35",
+      "node-36",
+      "node-37",
+      "node-4",
+      "node-5"
+    ],
+    "changed_blurbs": [
+      "node-1",
+      "node-14",
+      "node-15",
+      "node-16",
+      "node-17",
+      "node-2",
+      "node-28",
+      "node-29",
+      "node-3",
+      "node-30",
+      "node-31",
+      "node-32",
+      "node-33",
+      "node-34",
+      "node-35",
+      "node-36",
+      "node-37",
+      "node-4",
+      "node-5"
+    ],
+    "sibling_recheck": {
+      "checked": 10,
+      "failures": [
+        {
+          "check": "sibling_gate",
+          "target": "root",
+          "offending": [
+            "node-1",
+            "node-38"
+          ],
+          "offending_texts": {
+            "node-1": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event.",
+            "node-38": "AIS logs show an unidentified vessel loitering within six nautical miles of the Meridian's Call for four hours before it sank."
+          },
+          "votes": {
+            "dependent": 2,
+            "independent": 1
+          },
+          "note": "node-1's crack propagation pattern is a physical mechanism finding that directly informs (and is entangled with) whether an external vessel/attack (node-38's loitering ship) caused the sinking, rather than being wholly independent channels\u2014though the strongest overlap is between the sinking's cause mechanism (node-1) and the presence of a suspicious vessel (node-38)."
+        }
+      ],
+      "gate_errors": []
+    },
+    "edge_recheck": {
+      "checked": 27,
+      "failures": [
+        {
+          "check": "edge_gate",
+          "source": "node-19",
+          "target": "root",
+          "source_text": "The vessel's insurance underwriter's pre-loss risk assessment flagged the Meridian's Call's bilge system as a high-probability claim source.",
+          "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+          "reason_text": "Underwriters routinely flag genuine mechanical weak points, matching a mundane bilge failure rather than sabotage. That said, saboteurs could exploit an already-flagged weak system to mask foul play, though such precise exploitation is rare.",
+          "gold_lr": 18.0471,
+          "guessed_lr": 1.5,
+          "gold_direction": "support",
+          "confirm_lr": 1.6,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.6)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-50",
+          "target": "node-47",
+          "source_text": "Meteorological buoy records show sustained thirty-knot winds and four-meter swells in the area that night.",
+          "target_text": "A rival consortium vessel plausibly maintained a position near Meridian's Call in the hours before it sank.",
+          "reason_text": "Absent any shadowing vessel, thirty-knot winds and four-meter swells alone made loitering there nearly untenable for any crew. That said, a rival crew bent on covert surveillance could have braved the gale and held position, though few vessels risk such punishing seas to shadow another.",
+          "gold_lr": 0.0276,
+          "guessed_lr": 0.7,
+          "gold_direction": "attack",
+          "confirm_lr": 0.6,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.6)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-36",
+          "target": "node-34",
+          "source_text": "Corporate filings show the consortium's licensing bid for the same cobalt-rich seabed block was rejected fourteen months before the sinking.",
+          "target_text": "Court filings between the company and the consortium reveal no history of tactics escalating beyond formal legal channels.",
+          "reason_text": "A consortium confined to formal channels would pursue a rejected bid only through further licensing appeals, not covert tactics. That said, a consortium later willing to escalate could still have accepted this particular rejection through ordinary formal process, though that restraint at this juncture is uncommon.",
+          "gold_lr": 4.6718,
+          "guessed_lr": 0.6,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-46",
+          "target": "node-44",
+          "source_text": "A commercial satellite operator's tasking records confirm no imaging pass captured atmospheric ducting conditions over that sector that night.",
+          "target_text": "The radar contact attributed to a loitering vessel is more plausibly explained as a transient atmospheric ducting artifact common to that sector.",
+          "reason_text": "If the contact were truly a duct artifact, satellites tasked on that sector would routinely record the ducting layer. That said, a real vessel could still loiter there while the ducting layer simply went unimaged that night.",
+          "gold_lr": 0.0308,
+          "guessed_lr": 0.4,
+          "gold_direction": "attack",
+          "confirm_lr": 0.55,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.55)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-41",
+          "target": "node-40",
+          "source_text": "Port authority logs confirm the trawler's registered owner has no contractual or ownership ties to the rival mining consortium.",
+          "target_text": "Satellite imagery from the sinking night shows the same hull silhouette recorded three days earlier docked at a licensed fishing port two hundred miles away.",
+          "reason_text": "An innocent, unconnected trawler's routine port-to-port voyage naturally produces a matching hull sighting days apart. That said, a consortium-linked vessel could still be misidentified as this independently owned trawler, though such registry confusion is rare given how tightly port logs track ownership.",
+          "gold_lr": 12.4453,
+          "guessed_lr": 1.4,
+          "gold_direction": "support",
+          "confirm_lr": 1.3,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.3)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-25",
+          "target": "node-24",
+          "source_text": "The vessel's flooding-alarm sequence activated across four separate hull zones within a span of under ninety seconds.",
+          "target_text": "The engine-room logs show three unresolved bilge-pump fault reports filed in the six weeks before the Meridian's Call sank.",
+          "reason_text": "If bilge-pump faults went unresolved for weeks, a sudden rapid multi-zone alarm cascade fits a catastrophic breach overtaking failing pumps. That said, chronic bilge-pump faults could coincide with an unrelated rapid cascade triggered by a separate structural failure.",
+          "gold_lr": 0.4988,
+          "guessed_lr": 2.2,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "The breach cavity's physical characteristics are consistent with a sudden high-energy event rather than gradual fatigue failure.",
+          "target_text": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event.",
+          "reason_text": "If progressive fatigue truly formed the cavity, its edges would show gradual tearing rather than sharp high-energy deformation. That said, fatigue cracking can occasionally reach a critical point and fail in one abrupt final rupture that mimics an explosive signature.",
+          "gold_lr": 0.2029,
+          "guessed_lr": 0.08,
+          "gold_direction": "attack",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-31",
+          "target": "node-28",
+          "source_text": "A parts-supply ledger shows the shipping company delivered replacement bilge-pump components to the vessel eight days before it sank.",
+          "target_text": "The bilge-pump faults documented aboard the Meridian's Call recurred at the same pump station across multiple separate reporting periods.",
+          "reason_text": "If the fault were truly fixed, delivered replacement parts would have ended the recurring pump failures for good. That said, a genuine recurring fault could persist if the delivered components were defective, mis-installed, or left unused before the sinking.",
+          "gold_lr": 0.0522,
+          "guessed_lr": 2.5,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-5",
+          "target": "node-3",
+          "source_text": "Sediment samples collected from the seabed directly beneath the breach site show no anomalous particulate concentrations near the wreck.",
+          "target_text": "Chemical residue found on hull insulation near the breach is consistent with exposure to an explosive charge detonated at that location.",
+          "reason_text": "An explosion contained within the hull would leave the open seabed sediment undisturbed. That said, innocent chemical leaching could mimic explosive residue while also leaving sediment clean, though such coincidental overlap is rare.",
+          "gold_lr": 25.6883,
+          "guessed_lr": 0.85,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        }
+      ],
+      "advisory": [
+        {
+          "check": "edge_gate",
+          "source": "node-38",
+          "target": "root",
+          "source_text": "AIS logs show an unidentified vessel loitering within six nautical miles of the Meridian's Call for four hours before it sank.",
+          "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+          "reason_text": "Absent sabotage, unexplained loitering near a doomed vessel for hours would be a striking coincidence rarely seen in accidental sinkings. That said, a rival consortium bent on sabotage would plausibly station a vessel nearby to monitor or execute the operation, exactly matching this loitering pattern.",
+          "gold_lr": 0.0744,
+          "guessed_lr": 0.35,
+          "gold_direction": "attack",
+          "confirm_lr": 0.3,
+          "kind": "magnitude",
+          "advisory": true,
+          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 0.3) \u2014 advisory only"
+        }
+      ],
+      "gate_errors": []
+    },
+    "restatement_recheck": {
+      "checked": 21,
+      "failures": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-1",
+          "target": "root",
+          "source_text": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event.",
+          "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+          "note": "Both concern whether the breach/sinking resulted from an explosive/sudden event (sabotage) versus gradual fatigue failure \u2014 X's crack-pattern finding is a partial verdict on the cause Y denies."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "The breach cavity's physical characteristics are consistent with a sudden high-energy event rather than gradual fatigue failure.",
+          "target_text": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event.",
+          "note": "Same question - whether breach cavity resulted from sudden high-energy/explosive event or gradual fatigue - answered oppositely"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-6",
+          "target": "node-2",
+          "source_text": "A computational blast-wave reconstruction of the breach geometry indicates a high-velocity localized pressure impulse struck the hull plating.",
+          "target_text": "The breach cavity's physical characteristics are consistent with a sudden high-energy event rather than gradual fatigue failure.",
+          "note": "Both assert the breach resulted from a sudden high-energy pressure event rather than gradual fatigue"
+        }
+      ],
+      "gate_errors": []
+    },
+    "prior_recheck": {
+      "checked": 21,
+      "failures": [],
+      "gate_errors": []
+    },
+    "blurb_recheck": {
+      "checked": 10,
+      "failures": [],
+      "gate_errors": []
+    },
+    "coverage": {
+      "edge_gate": {
+        "items": 50,
+        "unjudged_final": []
+      },
+      "restatement_gate": {
+        "items": 50,
+        "unjudged_final": []
+      },
+      "sibling_gate": {
+        "items": 20,
+        "unjudged_final": []
+      },
+      "prior_gate": {
+        "items": 50,
+        "unjudged_final": []
+      },
+      "blurb_gate": {
+        "items": 22,
+        "unjudged_final": []
+      }
+    }
+  },
+  "verification_rounds": [
+    {
+      "round": 1,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [],
+      "changed_propositions": [
+        "node-32",
+        "node-33",
+        "node-34",
+        "node-35",
+        "node-36",
+        "node-37"
+      ],
+      "changed_blurbs": [
+        "node-10",
+        "node-38"
+      ],
+      "sibling_recheck": {
+        "checked": 17,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-3",
+            "offending": [
+              "node-4",
+              "node-5"
+            ],
+            "offending_texts": {
+              "node-4": "An independent forensic laboratory's mass-spectrometry rerun of the same insulation fragment measured all target compounds below its detection threshold.",
+              "node-5": "A second, larger insulation sample recovered eleven meters from the breach showed the same below-threshold spectrometry results under identical lab protocol."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 0
+            },
+            "note": "Both node-4 and node-5 rely on the same mass-spectrometry protocol/instrument run under 'identical lab protocol', making them one measurement channel rather than independent checks.\""
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-14",
+            "offending": [
+              "node-15",
+              "node-17"
+            ],
+            "offending_texts": {
+              "node-15": "A tribunal metallurgist's polarized-light microscopy of the breach edge found striation bands consistent with cyclic loading rather than a single event.",
+              "node-17": "A separate oxide-layer thickness measurement on the breach's inner surface indicates corrosion accumulation spanning many months prior to failure."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 1
+            },
+            "note": "Both node-15 and node-17 examine the same breach edge/fracture surface for signs of gradual pre-sinking damage (cyclic loading striations vs. oxide corrosion layering), making them two measurements of one physical feature rather than independent channels.\""
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 16,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-19",
+            "target": "root",
+            "source_text": "The vessel's insurance underwriter's pre-loss risk assessment flagged the Meridian's Call's bilge system as a high-probability claim source.",
+            "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+            "reason_text": "Underwriters flag genuine mechanical weak points, matching a known bilge vulnerability, not sabotage. That said, saboteurs could exploit a known flagged weakness, though masking sabotage this way is uncommon.",
+            "gold_lr": 18.0471,
+            "guessed_lr": 1.6,
+            "gold_direction": "support",
+            "confirm_lr": 2.5,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-37",
+            "target": "node-33",
+            "source_text": "A leaked internal memo from the consortium's board discusses 'removing obstacles' to securing the disputed cobalt-rich seabed rights.",
+            "target_text": "The rival consortium's public statements and litigation history do not establish a clear pattern of aggressive tactics against the company.",
+            "reason_text": "Absent any hidden hostility, a board memo would not casually speak of removing obstacles to rights. That said, a consortium keeping its public record clean could still let one internal memo slip through, though such lapses are rare.",
+            "gold_lr": 0.0353,
+            "guessed_lr": 0.35,
+            "gold_direction": "attack",
+            "confirm_lr": 0.4,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.4)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-25",
+            "target": "node-24",
+            "source_text": "The vessel's flooding-alarm sequence activated across four separate hull zones within a span of under ninety seconds.",
+            "target_text": "The engine-room logs show three unresolved bilge-pump fault reports filed in the six weeks before the Meridian's Call sank.",
+            "reason_text": "If the pumps had no real prior faults, a sudden multi-zone alarm burst points to abrupt catastrophic breach rather than lingering unresolved defects. That said, chronic unresolved bilge-pump faults could still culminate in a fast-cascading multi-zone alarm once the worn pumps finally gave way together.",
+            "gold_lr": 0.4988,
+            "guessed_lr": 1.3,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-50",
+            "target": "node-47",
+            "source_text": "Meteorological buoy records show sustained thirty-knot winds and four-meter swells in the area that night.",
+            "target_text": "A rival consortium vessel plausibly maintained a position near Meridian's Call in the hours before it sank.",
+            "reason_text": "Absent any rival vessel, such punishing wind and swell alone plausibly overwhelmed and sank the ship. That said, a rival crew might have braved that same lethal storm to hold station, though few would risk it.",
+            "gold_lr": 0.0276,
+            "guessed_lr": 0.6,
+            "gold_direction": "attack",
+            "confirm_lr": 0.6,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.6)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-41",
+            "target": "node-40",
+            "source_text": "Port authority logs confirm the trawler's registered owner has no contractual or ownership ties to the rival mining consortium.",
+            "target_text": "Satellite imagery from the sinking night shows the same hull silhouette recorded three days earlier docked at a licensed fishing port two hundred miles away.",
+            "reason_text": "An unaffiliated trawler has no motive to fake this innocent docking record. That said, a consortium could still route an unowned proxy vessel through that port, though such arrangements are uncommon.",
+            "gold_lr": 12.4453,
+            "guessed_lr": 1.3,
+            "gold_direction": "support",
+            "confirm_lr": 1.3,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.3)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-38",
+            "target": "root",
+            "source_text": "AIS logs show an unidentified vessel loitering within six nautical miles of the Meridian's Call for four hours before it sank.",
+            "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+            "reason_text": "If no sabotage occurred, an unrelated vessel's lingering presence would still be an unexplained anomaly demanding scrutiny. That said, a rival vessel might loiter nearby for innocent scouting, though such timing would be a striking coincidence.",
+            "gold_lr": 0.0744,
+            "guessed_lr": 0.4,
+            "gold_direction": "attack",
+            "confirm_lr": 0.4,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.4)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-46",
+            "target": "node-44",
+            "source_text": "A commercial satellite operator's tasking records confirm no imaging pass captured atmospheric ducting conditions over that sector that night.",
+            "target_text": "The radar contact attributed to a loitering vessel is more plausibly explained as a transient atmospheric ducting artifact common to that sector.",
+            "reason_text": "Absent any real ducting event, satellite tasking would routinely show no such atmospheric pass recorded. That said, ducting could still have occurred undetected between satellite passes, though that timing gap is quite rare.",
+            "gold_lr": 0.0308,
+            "guessed_lr": 0.4,
+            "gold_direction": "attack",
+            "confirm_lr": 0.6,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.6)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-5",
+            "target": "node-3",
+            "source_text": "A second, larger insulation sample recovered eleven meters from the breach showed the same below-threshold spectrometry results under identical lab protocol.",
+            "target_text": "A tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach.",
+            "reason_text": "Genuine blast residue disperses widely, so a distant sample matching confirms the near-breach trace is real. That said, absent residue, contamination or lab error could still coincidentally reproduce identical below-threshold readings twice, though rarely.",
+            "gold_lr": 25.6883,
+            "guessed_lr": 0.15,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-31",
+            "target": "node-28",
+            "source_text": "A dockside inspector's certificate issued ten days before departure rated the bilge-pump system as fully operational with no defects noted.",
+            "target_text": "The documentary record indicates the bilge-pump faults reflected an ongoing mechanical problem rather than isolated incidents.",
+            "reason_text": "An isolated fault would leave no trace on a thorough pre-departure inspection days earlier. That said, a chronic problem could have emerged only after the inspection, though such timing would be unusual.",
+            "gold_lr": 0.0522,
+            "guessed_lr": 0.5,
+            "gold_direction": "attack",
+            "confirm_lr": 0.45,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.45)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-16",
+            "target": "node-14",
+            "source_text": "Debris-field mapping from the ROV survey shows hull fragments clustered within a narrow forty-meter radius rather than scattered widely.",
+            "target_text": "Corrosion-layer dating on the exposed fracture edges places the onset of cracking at least eighteen months before the sinking.",
+            "reason_text": "A hull already weakened by long-standing cracks tends to break apart in place, producing a tight debris cluster rather than a wide scatter. That said, a tightly clustered debris field could still occur from a sudden catastrophic break with no prior cracking, though such abrupt total failures are uncommon.",
+            "gold_lr": 19.1269,
+            "guessed_lr": 2.5,
+            "gold_direction": "support",
+            "confirm_lr": 2.5,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+          }
+        ],
+        "advisory": [],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 21,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-32",
+            "target": "root",
+            "source_text": "The rival consortium's overall conduct record does not amount to a credible circumstantial case for involvement in the sinking.",
+            "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+            "note": "Both address whether the rival consortium sabotaged the Meridian's Call - X's denial of a credible circumstantial case for consortium involvement is a partial verdict on Y's own cause-question."
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-34",
+            "target": "node-33",
+            "source_text": "Prior seabed-claim disputes between the consortium and the company followed standard arbitration procedures rather than escalating confrontations.",
+            "target_text": "The rival consortium's public statements and litigation history do not establish a clear pattern of aggressive tactics against the company.",
+            "note": "Both assert that the consortium's prior dealings with the company lacked a pattern of aggressive/escalating tactics."
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-28",
+            "target": "node-24",
+            "source_text": "The documentary record indicates the bilge-pump faults reflected an ongoing mechanical problem rather than isolated incidents.",
+            "target_text": "The engine-room logs show three unresolved bilge-pump fault reports filed in the six weeks before the Meridian's Call sank.",
+            "note": "Both concern whether bilge-pump faults were an ongoing/recurring mechanical problem vs isolated incidents"
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-4",
+            "target": "node-3",
+            "source_text": "An independent forensic laboratory's mass-spectrometry rerun of the same insulation fragment measured all target compounds below its detection threshold.",
+            "target_text": "A tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach.",
+            "note": "Shared state of affairs: whether nitrocellulose/target compounds were present on the insulation fragment near the breach."
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-5",
+            "target": "node-3",
+            "source_text": "A second, larger insulation sample recovered eleven meters from the breach showed the same below-threshold spectrometry results under identical lab protocol.",
+            "target_text": "A tribunal-commissioned lab detected trace nitrocellulose byproducts on a fragment of insulation recovered near the breach.",
+            "note": "Both X and Y concern whether insulation near the breach tested positive for nitrocellulose byproducts; X's \"below-threshold\" result on a second sample is the negation of Y's claimed detection."
+          }
+        ],
+        "gate_errors": []
+      },
+      "prior_recheck": {
+        "checked": 3,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-29",
+            "blurb": "\u201cA crew member filed a written grievance with the shipping line about repeated bilge-pump seal failures four months before the sinking\u201d: The shipping line's grievance-filing log records this entry, though such logs occasionally omit or misfile complaints. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.62,
+            "graded": 0.85,
+            "note": "blurb graded at 0.85; the prior is 0.62 (likely)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 2,
+        "failures": [],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 50,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 50,
+          "unjudged_final": []
+        },
+        "sibling_gate": {
+          "items": 20,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 50,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 22,
+          "unjudged_final": []
+        }
+      }
+    },
+    {
+      "round": 2,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [],
+      "changed_propositions": [
+        "node-1",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "node-2",
+        "node-28",
+        "node-29",
+        "node-3",
+        "node-30",
+        "node-31",
+        "node-32",
+        "node-33",
+        "node-34",
+        "node-35",
+        "node-36",
+        "node-37",
+        "node-4",
+        "node-5"
+      ],
+      "changed_blurbs": [
+        "node-1",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "node-2",
+        "node-28",
+        "node-29",
+        "node-3",
+        "node-30",
+        "node-31",
+        "node-32",
+        "node-33",
+        "node-34",
+        "node-35",
+        "node-36",
+        "node-37",
+        "node-4",
+        "node-5"
+      ],
+      "sibling_recheck": {
+        "checked": 10,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "root",
+            "offending": [
+              "node-1",
+              "node-38"
+            ],
+            "offending_texts": {
+              "node-1": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event.",
+              "node-38": "AIS logs show an unidentified vessel loitering within six nautical miles of the Meridian's Call for four hours before it sank."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 1
+            },
+            "note": "node-1's crack propagation pattern is a physical mechanism finding that directly informs (and is entangled with) whether an external vessel/attack (node-38's loitering ship) caused the sinking, rather than being wholly independent channels\u2014though the strongest overlap is between the sinking's cause mechanism (node-1) and the presence of a suspicious vessel (node-38)."
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 27,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-19",
+            "target": "root",
+            "source_text": "The vessel's insurance underwriter's pre-loss risk assessment flagged the Meridian's Call's bilge system as a high-probability claim source.",
+            "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+            "reason_text": "Underwriters routinely flag genuine mechanical weak points, matching a mundane bilge failure rather than sabotage. That said, saboteurs could exploit an already-flagged weak system to mask foul play, though such precise exploitation is rare.",
+            "gold_lr": 18.0471,
+            "guessed_lr": 1.5,
+            "gold_direction": "support",
+            "confirm_lr": 1.6,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.6)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-50",
+            "target": "node-47",
+            "source_text": "Meteorological buoy records show sustained thirty-knot winds and four-meter swells in the area that night.",
+            "target_text": "A rival consortium vessel plausibly maintained a position near Meridian's Call in the hours before it sank.",
+            "reason_text": "Absent any shadowing vessel, thirty-knot winds and four-meter swells alone made loitering there nearly untenable for any crew. That said, a rival crew bent on covert surveillance could have braved the gale and held position, though few vessels risk such punishing seas to shadow another.",
+            "gold_lr": 0.0276,
+            "guessed_lr": 0.7,
+            "gold_direction": "attack",
+            "confirm_lr": 0.6,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.6)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-36",
+            "target": "node-34",
+            "source_text": "Corporate filings show the consortium's licensing bid for the same cobalt-rich seabed block was rejected fourteen months before the sinking.",
+            "target_text": "Court filings between the company and the consortium reveal no history of tactics escalating beyond formal legal channels.",
+            "reason_text": "A consortium confined to formal channels would pursue a rejected bid only through further licensing appeals, not covert tactics. That said, a consortium later willing to escalate could still have accepted this particular rejection through ordinary formal process, though that restraint at this juncture is uncommon.",
+            "gold_lr": 4.6718,
+            "guessed_lr": 0.6,
+            "gold_direction": "support",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as attack, gold is support"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-46",
+            "target": "node-44",
+            "source_text": "A commercial satellite operator's tasking records confirm no imaging pass captured atmospheric ducting conditions over that sector that night.",
+            "target_text": "The radar contact attributed to a loitering vessel is more plausibly explained as a transient atmospheric ducting artifact common to that sector.",
+            "reason_text": "If the contact were truly a duct artifact, satellites tasked on that sector would routinely record the ducting layer. That said, a real vessel could still loiter there while the ducting layer simply went unimaged that night.",
+            "gold_lr": 0.0308,
+            "guessed_lr": 0.4,
+            "gold_direction": "attack",
+            "confirm_lr": 0.55,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.55)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-41",
+            "target": "node-40",
+            "source_text": "Port authority logs confirm the trawler's registered owner has no contractual or ownership ties to the rival mining consortium.",
+            "target_text": "Satellite imagery from the sinking night shows the same hull silhouette recorded three days earlier docked at a licensed fishing port two hundred miles away.",
+            "reason_text": "An innocent, unconnected trawler's routine port-to-port voyage naturally produces a matching hull sighting days apart. That said, a consortium-linked vessel could still be misidentified as this independently owned trawler, though such registry confusion is rare given how tightly port logs track ownership.",
+            "gold_lr": 12.4453,
+            "guessed_lr": 1.4,
+            "gold_direction": "support",
+            "confirm_lr": 1.3,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.3)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-25",
+            "target": "node-24",
+            "source_text": "The vessel's flooding-alarm sequence activated across four separate hull zones within a span of under ninety seconds.",
+            "target_text": "The engine-room logs show three unresolved bilge-pump fault reports filed in the six weeks before the Meridian's Call sank.",
+            "reason_text": "If bilge-pump faults went unresolved for weeks, a sudden rapid multi-zone alarm cascade fits a catastrophic breach overtaking failing pumps. That said, chronic bilge-pump faults could coincide with an unrelated rapid cascade triggered by a separate structural failure.",
+            "gold_lr": 0.4988,
+            "guessed_lr": 2.2,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-2",
+            "target": "node-1",
+            "source_text": "The breach cavity's physical characteristics are consistent with a sudden high-energy event rather than gradual fatigue failure.",
+            "target_text": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event.",
+            "reason_text": "If progressive fatigue truly formed the cavity, its edges would show gradual tearing rather than sharp high-energy deformation. That said, fatigue cracking can occasionally reach a critical point and fail in one abrupt final rupture that mimics an explosive signature.",
+            "gold_lr": 0.2029,
+            "guessed_lr": 0.08,
+            "gold_direction": "attack",
+            "kind": "restatement",
+            "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-31",
+            "target": "node-28",
+            "source_text": "A parts-supply ledger shows the shipping company delivered replacement bilge-pump components to the vessel eight days before it sank.",
+            "target_text": "The bilge-pump faults documented aboard the Meridian's Call recurred at the same pump station across multiple separate reporting periods.",
+            "reason_text": "If the fault were truly fixed, delivered replacement parts would have ended the recurring pump failures for good. That said, a genuine recurring fault could persist if the delivered components were defective, mis-installed, or left unused before the sinking.",
+            "gold_lr": 0.0522,
+            "guessed_lr": 2.5,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-5",
+            "target": "node-3",
+            "source_text": "Sediment samples collected from the seabed directly beneath the breach site show no anomalous particulate concentrations near the wreck.",
+            "target_text": "Chemical residue found on hull insulation near the breach is consistent with exposure to an explosive charge detonated at that location.",
+            "reason_text": "An explosion contained within the hull would leave the open seabed sediment undisturbed. That said, innocent chemical leaching could mimic explosive residue while also leaving sediment clean, though such coincidental overlap is rare.",
+            "gold_lr": 25.6883,
+            "guessed_lr": 0.85,
+            "gold_direction": "support",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as attack, gold is support"
+          }
+        ],
+        "advisory": [
+          {
+            "check": "edge_gate",
+            "source": "node-38",
+            "target": "root",
+            "source_text": "AIS logs show an unidentified vessel loitering within six nautical miles of the Meridian's Call for four hours before it sank.",
+            "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+            "reason_text": "Absent sabotage, unexplained loitering near a doomed vessel for hours would be a striking coincidence rarely seen in accidental sinkings. That said, a rival consortium bent on sabotage would plausibly station a vessel nearby to monitor or execute the operation, exactly matching this loitering pattern.",
+            "gold_lr": 0.0744,
+            "guessed_lr": 0.35,
+            "gold_direction": "attack",
+            "confirm_lr": 0.3,
+            "kind": "magnitude",
+            "advisory": true,
+            "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 0.3) \u2014 advisory only"
+          }
+        ],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 21,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-1",
+            "target": "root",
+            "source_text": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event.",
+            "target_text": "The sunken research vessel Meridian's Call was not sabotaged by a rival mining consortium",
+            "note": "Both concern whether the breach/sinking resulted from an explosive/sudden event (sabotage) versus gradual fatigue failure \u2014 X's crack-pattern finding is a partial verdict on the cause Y denies."
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-2",
+            "target": "node-1",
+            "source_text": "The breach cavity's physical characteristics are consistent with a sudden high-energy event rather than gradual fatigue failure.",
+            "target_text": "The breach cavity's overall crack propagation pattern is consistent with progressive structural fatigue rather than a sudden explosive event.",
+            "note": "Same question - whether breach cavity resulted from sudden high-energy/explosive event or gradual fatigue - answered oppositely"
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-6",
+            "target": "node-2",
+            "source_text": "A computational blast-wave reconstruction of the breach geometry indicates a high-velocity localized pressure impulse struck the hull plating.",
+            "target_text": "The breach cavity's physical characteristics are consistent with a sudden high-energy event rather than gradual fatigue failure.",
+            "note": "Both assert the breach resulted from a sudden high-energy pressure event rather than gradual fatigue"
+          }
+        ],
+        "gate_errors": []
+      },
+      "prior_recheck": {
+        "checked": 21,
+        "failures": [],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 10,
+        "failures": [],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 50,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 50,
+          "unjudged_final": []
+        },
+        "sibling_gate": {
+          "items": 20,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 50,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 22,
+          "unjudged_final": []
+        }
+      }
+    }
+  ],
+  "qc_rounds": {
+    "requested": 2,
+    "run": 2
+  },
+  "usage": {
+    "node_text_qc": {
+      "calls": 121,
+      "in": 2719,
+      "out": 40615,
+      "cache_write": 52597,
+      "cache_read": 305898,
+      "cost": 0.9452
+    },
+    "reasons": {
+      "calls": 39,
+      "in": 937,
+      "out": 13233,
+      "cache_write": 80102,
+      "cache_read": 93058,
+      "cost": 0.5296
+    },
+    "reason_gates": {
+      "calls": 415,
+      "in": 80662,
+      "out": 119065,
+      "cache_write": 206577,
+      "cache_read": 725260,
+      "cost": 3.1037
+    },
+    "decoration_total": {
+      "calls": 575,
+      "in": 84318,
+      "out": 172913,
+      "cache_write": 339276,
+      "cache_read": 1124216,
+      "cost": 4.5785
+    }
+  }
+}

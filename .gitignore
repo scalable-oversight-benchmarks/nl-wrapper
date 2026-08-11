@@ -14,7 +14,6 @@ env/
 # Run outputs
 out/
 *.png
-api_log_*.csv
 
 # Pytest
 .pytest_cache/

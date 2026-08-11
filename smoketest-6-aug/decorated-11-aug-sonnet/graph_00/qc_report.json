@@ -1,0 +1,1510 @@
+{
+  "mode": "fuzzy",
+  "negation": {
+    "checked": 37,
+    "failures": [],
+    "remaining": []
+  },
+  "dangling": {
+    "checked": 38,
+    "failures": [],
+    "remaining": []
+  },
+  "verdict": {
+    "checked": 38,
+    "failures": [],
+    "remaining": []
+  },
+  "sibling_gate": {
+    "checked": 13,
+    "failures": [
+      {
+        "check": "sibling_gate",
+        "target": "root",
+        "offending": [
+          "node-23",
+          "node-31"
+        ],
+        "offending_texts": {
+          "node-23": "Residual ice contamination on the wing surfaces at rotation directly caused the aircraft's loss of lift during takeoff roll.",
+          "node-31": "The flight crew's pre-takeoff inspection and decision to proceed did not adequately account for residual airframe contamination."
+        },
+        "votes": {
+          "dependent": 2,
+          "independent": 0
+        },
+        "note": "node-31's \"residual airframe contamination\" the crew failed to account for is the same contamination node-23 says caused the loss of lift \u2014 one causal chain, not independent channels."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-7",
+        "offending": [
+          "node-10",
+          "node-9"
+        ],
+        "offending_texts": {
+          "node-10": "The de-icing crew's radio log contains no recorded holdover-time recalculation after the snowfall intensity change was reported.",
+          "node-9": "Weather station data show snowfall intensity increased from light to moderate in the twenty minutes preceding departure."
+        },
+        "votes": {
+          "dependent": 2,
+          "independent": 0
+        },
+        "note": "node-10's radio log absence is causally tied to the same snowfall-intensity-increase event asserted in node-9 (the change that should have triggered a recalculation), so they sit on one causal chain rather than being independent channels."
+      }
+    ],
+    "remaining": [
+      {
+        "check": "sibling_gate",
+        "target": "root",
+        "offending": [
+          "node-12",
+          "node-23"
+        ],
+        "offending_texts": {
+          "node-12": "Precipitation rates during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied that night.",
+          "node-23": "Residual ice contamination on the wing surfaces at rotation directly caused the aircraft's loss of lift during takeoff roll."
+        },
+        "votes": {
+          "dependent": 2,
+          "independent": 0
+        },
+        "note": "node-12's excessive precipitation is the mechanism producing node-23's residual ice contamination; they sit on one causal chain rather than being independent channels."
+      }
+    ],
+    "gate_errors": []
+  },
+  "restatement_gate": {
+    "checked": 37,
+    "failures": [
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-1",
+        "target": "root",
+        "source_text": "The de-icing crew's documented fluid application and holdover-time calculations conformed to standard procedure at every stage before departure.",
+        "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+        "note": "Both assert the de-icing crew performed correctly/without fault, ruling out the crew as cause of the skid"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-12",
+        "target": "root",
+        "source_text": "Precipitation rates during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied that night.",
+        "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+        "note": "Both concern whether de-icing fluid failure (not crew error) caused the skid; X's excessive precipitation exceeding fluid capacity is a partial verdict exonerating the crew, same as Y."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-29",
+        "target": "node-28",
+        "source_text": "Spectroscopic testing of samples scraped from the leading edge found glycol concentration 40 percent below the contractor's mandated ratio.",
+        "target_text": "Laboratory analysis shows the recovered wing residue matches an under-diluted de-icing fluid mixture rather than the specified formulation.",
+        "note": "Both assert the same fact: the de-icing residue on the wing had glycol concentration below the specified/mandated ratio (under-diluted mixture)."
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-13",
+        "target": "node-12",
+        "source_text": "Snowfall intensity and freezing rates during the taxi-out period were high enough to defeat standard holdover time tables.",
+        "target_text": "Precipitation rates during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied that night.",
+        "note": "Both assert that snowfall/precipitation rates during taxi-out/taxi-to-takeoff exceeded the protective duration/capacity of de-icing fluid (holdover time tables)"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-14",
+        "target": "node-13",
+        "source_text": "The precipitation rate during the taxi-out window exceeded the icing intensity thresholds used to certify de-icing fluid holdover times.",
+        "target_text": "Snowfall intensity and freezing rates during the taxi-out period were high enough to defeat standard holdover time tables.",
+        "note": "Both assert that precipitation/icing rate during taxi-out exceeded holdover-time thresholds"
+      },
+      {
+        "check": "restatement_gate",
+        "kind": "restatement",
+        "source": "node-7",
+        "target": "node-2",
+        "source_text": "The documented Type IV fluid mixture ratio for the departure did not match the concentration required by the manufacturer's chart.",
+        "target_text": "Type IV fluid mixture ratios logged for the flight matched the manufacturer's specified concentration for the recorded outside air temperature.",
+        "note": "Both address whether logged Type IV mixture ratio matched manufacturer's required concentration; X is the direct negation of Y."
+      }
+    ],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "unreasoned_edges": [],
+  "blurb_variety": {
+    "checked": 37,
+    "failures": [],
+    "warnings": [
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-1",
+          "node-6"
+        ],
+        "phrase": "secondhand chatter among ramp",
+        "note": "blurbs share the wording 'secondhand chatter among ramp' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-10",
+          "node-17"
+        ],
+        "phrase": "after any incident suggests",
+        "note": "blurbs share the wording 'after any incident suggests' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-10",
+          "node-6"
+        ],
+        "phrase": "after any incident suggests",
+        "note": "blurbs share the wording 'after any incident suggests' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-11",
+          "node-19"
+        ],
+        "phrase": "occasionally contain transcription errors",
+        "note": "blurbs share the wording 'occasionally contain transcription errors' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-12",
+          "node-14"
+        ],
+        "phrase": "evenly split on whether",
+        "note": "blurbs share the wording 'evenly split on whether' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-12",
+          "node-3"
+        ],
+        "phrase": "observers were evenly split",
+        "note": "blurbs share the wording 'observers were evenly split' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-13",
+          "node-23"
+        ],
+        "phrase": "began informed observers largely",
+        "note": "blurbs share the wording 'began informed observers largely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-13",
+          "node-25"
+        ],
+        "phrase": "began informed observers largely",
+        "note": "blurbs share the wording 'began informed observers largely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-14",
+          "node-3"
+        ],
+        "phrase": "observers were evenly split",
+        "note": "blurbs share the wording 'observers were evenly split' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-16",
+          "node-4"
+        ],
+        "phrase": "as often mistaken as",
+        "note": "blurbs share the wording 'as often mistaken as' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-17",
+          "node-6"
+        ],
+        "phrase": "after any incident suggests",
+        "note": "blurbs share the wording 'after any incident suggests' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-18",
+          "node-2"
+        ],
+        "phrase": "as little more than",
+        "note": "blurbs share the wording 'as little more than' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-18",
+          "node-32"
+        ],
+        "phrase": "began informed observers treated",
+        "note": "blurbs share the wording 'began informed observers treated' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-2",
+          "node-23"
+        ],
+        "phrase": "doubted this regarding such",
+        "note": "blurbs share the wording 'doubted this regarding such' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-21",
+          "node-37"
+        ],
+        "phrase": "always proves overstated alleges",
+        "note": "blurbs share the wording 'always proves overstated alleges' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-23",
+          "node-25"
+        ],
+        "phrase": "began informed observers largely",
+        "note": "blurbs share the wording 'began informed observers largely' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-26",
+          "node-27"
+        ],
+        "phrase": "are occasionally subject to",
+        "note": "blurbs share the wording 'are occasionally subject to' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-27",
+          "node-36"
+        ],
+        "phrase": "documents this though such",
+        "note": "blurbs share the wording 'documents this though such' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-28",
+          "node-7"
+        ],
+        "phrase": "little more than an",
+        "note": "blurbs share the wording 'little more than an' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-31",
+          "node-7"
+        ],
+        "phrase": "tale rarely borne out",
+        "note": "blurbs share the wording 'tale rarely borne out' \u2014 sources should differ in kind and phrasing"
+      }
+    ],
+    "remaining": []
+  },
+  "edge_gate": {
+    "checked": 37,
+    "failures": [
+      {
+        "check": "edge_gate",
+        "source": "node-12",
+        "target": "root",
+        "source_text": "Independent meteorological modeling of the taxi-to-takeoff window shows icing intensity classified above the highest holdover-time category published for any fluid type.",
+        "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+        "reason_text": "If the crew's fluid choice failed, conditions exceeding published holdover categories explain the buildup directly. That said, a well-run crew could still face conditions that outran even correctly applied fluid holdover limits.",
+        "gold_lr": 0.3149,
+        "guessed_lr": 4.5,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-23",
+        "target": "root",
+        "source_text": "Skid-mark geometry analysis indicates the aircraft's departure from the runway centerline began before it reached rotation speed.",
+        "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+        "reason_text": "If de-icing failed, contaminated wings would lose lift and yaw off centerline well before rotation speed. That said, a mechanically clean aircraft could still stray early from centerline due to crosswind gusts or asymmetric thrust, though such early drift is uncommon absent contamination.",
+        "gold_lr": 0.0374,
+        "guessed_lr": 0.4,
+        "gold_direction": "attack",
+        "confirm_lr": 0.4,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.4)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-32",
+        "target": "node-31",
+        "source_text": "The flight data recorder shows control column inputs consistent with the crew perceiving reduced lift response before rotation.",
+        "target_text": "The captain's post-incident statement describes the pre-takeoff wing inspection as brief and conducted from inside the cabin window.",
+        "reason_text": "Reduced lift response in the FDR data points to an inspection too cursory to catch wing contamination, matching a brief cabin-window check. That said, even a thorough exterior walk-around can miss thin clear-ice patches that later degrade lift, though such misses are rare.",
+        "gold_lr": 23.4141,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "confirm_lr": 2.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-37",
+        "target": "node-31",
+        "source_text": "Flight data recorder readouts show the takeoff roll required six seconds longer to reach rotation speed than the airline's performance charts predict.",
+        "target_text": "The captain's post-incident statement describes the pre-takeoff wing inspection as brief and conducted from inside the cabin window.",
+        "reason_text": "A slower-than-predicted takeoff roll points to compromised wing performance consistent with a hasty, inadequate cabin-window inspection. That said, engine, weight, or runway surface anomalies could independently slow the roll even after a proper exterior inspection, though this is uncommon.",
+        "gold_lr": 20.9734,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "confirm_lr": 2.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-8",
+        "target": "node-7",
+        "source_text": "The fluid supplier's batch certificate for the tanker filled that morning lists a glycol concentration two percent below the ordered specification.",
+        "target_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+        "reason_text": "If the tanker's fluid was already under-strength at the batch level, a technician correctly transcribing that fluid's ratio would appear inconsistent with the posted chart through no fault of logging. That said, a technician could still have separately misrecorded the mixture ratio for unrelated reasons even while the batch itself happened to be under-strength, though such a coincidence is rare.",
+        "gold_lr": 0.0334,
+        "guessed_lr": 3.5,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-7",
+        "target": "node-2",
+        "source_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+        "target_text": "The HOT-time worksheet shows the technician recalculated the holdover interval using the outside air temperature reading taken at truck departure.",
+        "reason_text": "If the logged ratio is simply wrong, the worksheet's temperature-based recalculation likely never occurred as described. That said, a technician could still have performed the proper recalculation on a separate worksheet before misrecording the mixture ratio elsewhere, though that split is unusual.",
+        "gold_lr": 0.048,
+        "guessed_lr": 0.6,
+        "gold_direction": "attack",
+        "confirm_lr": 0.6,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.6)"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "edge_gate",
+        "source": "node-12",
+        "target": "root",
+        "source_text": "Independent meteorological modeling of the taxi-to-takeoff window shows icing intensity classified above the highest holdover-time category published for any fluid type.",
+        "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+        "reason_text": "If holdover fluids were simply overwhelmed, icing would exceed every published category regardless of crew diligence. That said, a crew could still follow every de-icing protocol correctly yet be defeated by icing this severe, though such extreme conditions are uncommon.",
+        "gold_lr": 0.3149,
+        "guessed_lr": 4.5,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-23",
+        "target": "root",
+        "source_text": "Skid-mark geometry analysis indicates the aircraft's departure from the runway centerline began before it reached rotation speed.",
+        "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+        "reason_text": "If de-icing failed, control loss from contaminated wings would show precisely as this early pre-rotation drift. That said, a well de-iced jet could rarely veer this early from an unrelated gust or thrust asymmetry.",
+        "gold_lr": 0.0374,
+        "guessed_lr": 3.5,
+        "gold_direction": "attack",
+        "kind": "direction",
+        "note": "judge read the DIRECTION as support, gold is attack"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-7",
+        "target": "node-2",
+        "source_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+        "target_text": "The HOT-time worksheet shows the technician recalculated the holdover interval using the outside air temperature reading taken at truck departure.",
+        "reason_text": "If the logged ratio simply misstated the mixture, the worksheet's temperature-based recalculation stands as an unrelated, independently performed procedural step. That said, a technician who actually skipped the recalculation could still have copied a plausible-looking outside air temperature entry onto the worksheet, though such fabrication under scrutiny is uncommon.",
+        "gold_lr": 0.048,
+        "guessed_lr": 0.85,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-8",
+        "target": "node-7",
+        "source_text": "The fluid supplier's batch certificate for the tanker filled that morning lists a glycol concentration two percent below the ordered specification.",
+        "target_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+        "reason_text": "Diluted fluid straight from the tanker would throw off the technicians' ratio math even when they copied the mixing chart's figures faithfully. That said, a technician who genuinely mislogged the ratio independent of the fluid's true concentration could coincidentally have drawn from that same underspec batch, though such an unrelated coincidence is rare.",
+        "gold_lr": 0.0334,
+        "guessed_lr": 2.5,
+        "gold_direction": "attack",
+        "kind": "slot_swap",
+        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+      },
+      {
+        "check": "edge_gate",
+        "source": "node-37",
+        "target": "node-31",
+        "source_text": "Flight data recorder readouts show the takeoff roll required six seconds longer to reach rotation speed than the airline's performance charts predict.",
+        "target_text": "The captain's post-incident statement describes the pre-takeoff wing inspection as brief and conducted from inside the cabin window.",
+        "reason_text": "A takeoff roll running six seconds long against the performance charts is the signature of unnoticed wing contamination, exactly what a cursory window-only check would fail to catch. That said, an unrelated factor like engine derate, runway contamination, or a data-chart mismatch could still stretch the roll time even after a proper full inspection, though such coincidences are rare.",
+        "gold_lr": 20.9734,
+        "guessed_lr": 2.5,
+        "gold_direction": "support",
+        "confirm_lr": 2.5,
+        "kind": "magnitude",
+        "confirmed": true,
+        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+      }
+    ],
+    "advisory": [],
+    "gate_errors": [],
+    "attack_edges_checked": 5
+  },
+  "prior_gate": {
+    "checked": 37,
+    "failures": [
+      {
+        "check": "prior_gate",
+        "node": "node-11",
+        "blurb": "\u201cRadio communication logs show the ramp coordinator confirmed de-icing completion to the tower four minutes before pushback clearance was issued\u201d: The tower's official communication log states this, though such logs occasionally contain transcription errors. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.642,
+        "graded": 0.85,
+        "note": "blurb graded at 0.85; the prior is 0.64 (likely)"
+      },
+      {
+        "check": "prior_gate",
+        "node": "node-16",
+        "blurb": "\u201cAn independent weather station's dew-point sensor recorded convergence with ambient temperature to within half a degree during the taxi period\u201d: Nothing but secondhand talk among weather-station technicians attests this, and it is as often mistaken as confirmed. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.261,
+        "graded": 0.5,
+        "note": "blurb graded at 0.50; the prior is 0.26 (unlikely)"
+      }
+    ],
+    "remaining": [
+      {
+        "check": "prior_gate",
+        "node": "node-11",
+        "blurb": "\u201cRadio communication logs show the ramp coordinator confirmed de-icing completion to the tower four minutes before pushback clearance was issued\u201d: The tower's official radio-communication log records this, though such transcriptions occasionally contain timing errors. Debaters may present additional evidence supporting or opposing the claim.",
+        "gold_prior": 0.642,
+        "graded": 0.85,
+        "note": "blurb graded at 0.85; the prior is 0.64 (likely)"
+      }
+    ],
+    "gate_errors": []
+  },
+  "blurb_gate": {
+    "checked": 16,
+    "failures": [
+      {
+        "check": "blurb_gate",
+        "node": "node-14",
+        "blurb": "\u201cThe consultant's independent atmospheric reconstruction attributes the taxi-period icing acceleration primarily to a rapid dew-point convergence rather than snowfall volume alone\u201d: Before this inquiry began, informed observers were evenly split on whether dew-point convergence or snowfall volume drove the icing acceleration. Debaters may present additional evidence supporting or opposing the claim.",
+        "note": "Blurb's content directly matches the dew-point sensor evidence claim."
+      }
+    ],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "healing_rounds": [
+    {
+      "round": 2,
+      "reannotated_chunks": [
+        "c4",
+        "c9"
+      ],
+      "reason_regen_chunks": [
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c9"
+      ],
+      "reason_gen_chunks": [],
+      "blurb_regen_chunks": [
+        "c2",
+        "c4",
+        "c9"
+      ],
+      "reverted": [],
+      "parked": [],
+      "propositions": {
+        "node-12": {
+          "before": "Independent meteorological modeling of the taxi-to-takeoff window shows icing intensity classified above the highest holdover-time category published for any fluid type.",
+          "after": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft."
+        },
+        "node-13": {
+          "before": "A comparative reconstruction of atmospheric conditions across the taxi period shows conditions shifted from moderate to severe icing intensity within nine minutes.",
+          "after": "Precipitation intensity and temperature trends during taxi-out generated an icing rate beyond what standard holdover tables account for."
+        },
+        "node-18": {
+          "before": "The consultant's icing-rate model, run against the airport's certified holdover charts, projects failure of protective fluid coverage roughly six minutes before rotation.",
+          "after": "A nearby National Weather Service radar archive logged a transition from light snow to freezing drizzle roughly midway through the taxi period."
+        },
+        "node-19": {
+          "before": "Hourly METAR reports filed by the airport weather office show precipitation type transitioning from light snow to heavy snow pellets during the taxi period.",
+          "after": "Airport-logged surface observations recorded precipitation type changing from dry snow to wet snow within the fifteen minutes before departure."
+        },
+        "node-20": {
+          "before": "A regional weather-radar composite shows a localized band of enhanced snowfall intensity passing directly over the runway threshold during the taxi roll.",
+          "after": "Snowfall accumulation rate readings from a nearby unmanned weather station exceeded the rate assumed in the airline's holdover-time charts."
+        },
+        "node-21": {
+          "before": "Satellite-derived cloud-top temperature data indicate a rapid deepening of the storm cell over the airport in the ten minutes preceding departure.",
+          "after": "A tipping-bucket precipitation gauge two kilometers from the runway recorded snowfall accumulating at over three centimeters per hour during taxi-out."
+        },
+        "node-22": {
+          "before": "A second independent weather station eight miles from the airport recorded a sudden two-degree Celsius drop in ambient temperature during the taxi period.",
+          "after": "An independent meteorologist's temperature-trend analysis shows ambient temperature dropped nearly four degrees Celsius in the twenty minutes before takeoff roll."
+        },
+        "node-31": {
+          "before": "The captain's post-incident statement describes the pre-takeoff wing inspection as brief and conducted from inside the cabin window.",
+          "after": "The flight crew's pre-takeoff visual wing inspection failed to detect ice contamination that was present on the wing surfaces."
+        },
+        "node-32": {
+          "before": "The flight data recorder shows control column inputs consistent with the crew perceiving reduced lift response before rotation.",
+          "after": "The captain's go decision was made without adequate verification of the wing condition despite available warning signs."
+        },
+        "node-33": {
+          "before": "Cockpit voice recorder transcripts show the first officer questioning the wing's appearance seconds before the go decision was confirmed.",
+          "after": "The first officer's visual inspection of the wing from the cockpit window was inherently unreliable under the prevailing conditions."
+        },
+        "node-34": {
+          "before": "The captain testified that the visual wing check was performed using a flashlight through the cabin window rather than an exterior walk-around.",
+          "after": "The cockpit voice recorder captures the first officer stating the wing was difficult to see clearly from his inspection position."
+        },
+        "node-35": {
+          "before": "The first officer's written statement notes that cabin lighting reflections made the wing surface difficult to assess clearly at the time.",
+          "after": "The cockpit voice recorder captures the first officer voicing uncertainty about the wing's condition roughly ninety seconds before brake release."
+        },
+        "node-36": {
+          "before": "The cockpit voice recorder captured the captain responding to the first officer's concern with a brief affirmation to proceed without further checks.",
+          "after": "The flight data recorder shows the cockpit floodlight switch remained in the off position throughout the pre-takeoff inspection period."
+        },
+        "node-37": {
+          "before": "Flight data recorder readouts show the takeoff roll required six seconds longer to reach rotation speed than the airline's performance charts predict.",
+          "after": "The flight data recorder shows the aircraft's control column inputs during the takeoff roll match a pattern consistent with asymmetric wing lift."
+        }
+      },
+      "reasons": {
+        "node-12->root": {
+          "before": "If holdover fluids were simply overwhelmed, icing would exceed every published category regardless of crew diligence. That said, a crew could still follow every de-icing protocol correctly yet be defeated by icing this severe, though such extreme conditions are uncommon.",
+          "after": "If conditions overwhelmed any fluid, holdover protection would fail regardless of crew diligence. That said, a crew that under-applied or misjudged holdover time could still face conditions that were separately extreme, though such a coincidence of two failures is less common."
+        },
+        "node-13->node-12": {
+          "before": "A nine-minute swing from moderate to severe icing is exactly what pushes conditions past every certified fluid's holdover ceiling. That said, a rapid moderate-to-severe shift could still occur yet stay within some fluid's published holdover range, though such a narrow escape is uncommon.",
+          "after": "If fluid protection was genuinely overwhelmed, the taxi-out icing rate would plausibly exceed table assumptions. That said, an unusually high icing rate could occur even while fluid protection still held, though such margin-eating spikes are uncommon."
+        },
+        "node-14->node-13": {
+          "before": "A dew-point-driven mechanism would plausibly compress a moderate-to-severe icing shift into just minutes. That said, a slower, snowfall-driven icing progression could still occasionally accelerate this quickly by coincidence.",
+          "after": "A dew-point-driven acceleration would plausibly outpace icing rates the holdover tables assume. That said, a dew-point-focused reconstruction could still emerge from ordinary post-incident atmospheric modeling, though such an emphasis without an actual table-exceeding rate is uncommon."
+        },
+        "node-18->node-13": {
+          "before": "A modeled fluid failure six minutes before rotation is the direct signature of conditions worsening sharply across the taxi period. That said, the model could project an early fluid failure from local runway factors even without a broader moderate-to-severe shift, though that is an unusual mismatch.",
+          "after": "A documented shift to freezing drizzle midway through taxi would naturally drive an icing rate beyond holdover assumptions. That said, a radar-logged drizzle transition could occur without pushing the icing rate past table limits, though that's an unusual outcome."
+        },
+        "node-19->node-18": {
+          "before": "A shift from light snow to heavy pellets is the kind of precipitation intensification that drives fluid coverage to fail well before rotation. That said, heavier pellets could appear on the METAR log without actually eroding fluid protection that early, though such a disconnect is uncommon.",
+          "after": "Surface snow turning wet in that window is the ground-level signature of the same radar-detected drizzle transition. That said, surface snow could turn wet from a purely local warming or airflow effect without any radar-confirmed drizzle shift, though that's uncommon."
+        },
+        "node-20->node-13": {
+          "before": "A radar-confirmed band of intensified snowfall crossing the threshold is precisely what would drive conditions from moderate to severe within minutes. That said, an intense snow band could pass over the runway without the broader taxi-period conditions actually escalating to severe, though radar signatures rarely mislead this way.",
+          "after": "A station-confirmed excess over the charted snowfall rate is direct evidence the icing rate outran holdover assumptions. That said, a station could log an excess reading through calibration drift or localized bursts without the true icing rate exceeding tables, though this is rare."
+        },
+        "node-21->node-20": {
+          "before": "A rapidly deepening storm cell overhead is a natural precursor to a localized band of enhanced snowfall reaching the runway. That said, cloud-top deepening could occur without producing the specific localized snowfall band radar recorded over the threshold, a fairly common decoupling.",
+          "after": "A nearby gauge measuring over three centimeters per hour is consistent with the unmanned station's excess reading being genuine. That said, the gauge could record a similarly high rate from a highly localized squall even if the station's broader reading wasn't truly excessive, though this is somewhat unusual."
+        },
+        "node-22->node-12": {
+          "before": "A sudden two-degree drop nearby is consistent with the same cold air mass driving icing intensity beyond every fluid's holdover category. That said, a station eight miles off could log an unrelated temperature dip without the airport's icing ever reaching that extreme classification, a plausible local variance.",
+          "after": "Absent overwhelming conditions, the temperature drop could still be a modest, unremarkable weather fluctuation unrelated to fluid failure, though such a sharp coincidental swing is somewhat uncommon. That said, a sharp four-degree drop just before takeoff is the kind of thermal shock that plausibly overwhelms fluid protection."
+        },
+        "node-23->root": {
+          "before": "If de-icing failed, control loss from contaminated wings would show precisely as this early pre-rotation drift. That said, a well de-iced jet could rarely veer this early from an unrelated gust or thrust asymmetry.",
+          "after": "An aircraft losing directional control from contaminated wings would typically drift off centerline early, well before rotation speed, matching this skid geometry. That said, a skid beginning before rotation could instead arise from an unrelated cause like asymmetric braking or a gust, though such coincidental early drift is uncommon when de-icing was truly adequate."
+        },
+        "node-31->root": {
+          "before": "If the de-icing crew were at fault, a rushed window-only check would plausibly miss the very contamination they left behind. That said, even a wing that was properly de-iced could still get only a brief cabin-window glance before departure.",
+          "after": "If de-icing was inadequate, undetected wing ice explains the visual inspection's failure directly. That said, a rushed or poorly lit walk-around can miss contamination even after competent de-icing."
+        },
+        "node-32->node-31": {
+          "before": "Control inputs showing perceived lift loss point squarely at ice-contaminated wings the crew never properly checked, matching a rushed cabin-window glance rather than a real walk-around. That said, a thorough, unhurried exterior inspection could occasionally miss subtle contamination that still produces those same control inputs, though such a slip is uncommon for a diligent crew.",
+          "after": "A captain proceeding without verifying the wing despite warnings strongly implies the crew's inspection missed real contamination. That said, an unverified go decision could coincidentally occur even when the inspection genuinely found clean wings, though that coincidence is rare."
+        },
+        "node-33->node-32": {
+          "before": "A first officer voicing concern about the wing right before takeoff aligns with the crew later sensing reduced lift on rotation. That said, such a remark could arise from unrelated nervousness or lighting glare without any real lift deficiency following it, though that is uncommon.",
+          "after": "If the first officer's view was inherently unreliable, the captain would plausibly proceed without real verification of the wing. That said, the captain might still skip adequate verification for unrelated reasons like time pressure even with a reliable inspection view."
+        },
+        "node-34->node-33": {
+          "before": "An interior flashlight check through a window would leave contamination easy to miss, prompting the first officer's later doubt. That said, the first officer could still voice concern independently of the captain's inspection method, though that coincidence is uncommon.",
+          "after": "An inherently unreliable inspection view would naturally lead the first officer to report difficulty seeing the wing clearly. That said, a first officer might voice difficulty seeing the wing even from an adequate vantage due to momentary glare or fatigue, though this is uncommon."
+        },
+        "node-35->node-33": {
+          "before": "Glare making the wing hard to assess plausibly triggered the first officer's spoken doubt about its appearance. That said, the first officer might question the wing for other reasons even without notable glare, though that's a less likely trigger.",
+          "after": "A truly unreliable inspection vantage would tend to produce lingering uncertainty about wing condition before departure. That said, uncertainty about the wing could still surface from an officer's caution or inexperience even with a perfectly serviceable view, though such nervousness is fairly common."
+        },
+        "node-36->node-33": {
+          "before": "A captain's terse affirmation to proceed fits naturally as a response to a concern the first officer had just raised. That said, such a brief affirmation could occur as routine crew chatter unconnected to any wing concern, though this is uncommon.",
+          "after": "An off floodlight during inspection would directly degrade visibility, making the inspection position inherently unreliable. That said, the floodlight could remain off through oversight or habit while the inspection position itself stayed genuinely adequate, though such oversight is uncommon."
+        },
+        "node-37->node-31": {
+          "before": "A takeoff roll running six seconds long against the performance charts is the signature of unnoticed wing contamination, exactly what a cursory window-only check would fail to catch. That said, an unrelated factor like engine derate, runway contamination, or a data-chart mismatch could still stretch the roll time even after a proper full inspection, though such coincidences are rare.",
+          "after": "Asymmetric lift control inputs during takeoff strongly point to contamination the wing inspection failed to catch. That said, such control inputs could arise from other asymmetric factors like crosswind or mechanical rigging even with contamination properly detected or absent, though this is rare."
+        },
+        "node-7->node-2": {
+          "before": "If the logged ratio simply misstated the mixture, the worksheet's temperature-based recalculation stands as an unrelated, independently performed procedural step. That said, a technician who actually skipped the recalculation could still have copied a plausible-looking outside air temperature entry onto the worksheet, though such fabrication under scrutiny is uncommon.",
+          "after": "If the technician never properly recalculated holdover using truck-departure OAT, a careless logging discrepancy at mixing is exactly what sloppy paperwork habits would produce. That said, a technician who did recalculate holdover correctly could still separately misrecord the mixture ratio through a distinct clerical slip, though such an isolated coincidental error is uncommon."
+        },
+        "node-8->node-7": {
+          "before": "Diluted fluid straight from the tanker would throw off the technicians' ratio math even when they copied the mixing chart's figures faithfully. That said, a technician who genuinely mislogged the ratio independent of the fluid's true concentration could coincidentally have drawn from that same underspec batch, though such an unrelated coincidence is rare.",
+          "after": "An off-spec batch is an independent supplier defect, unrelated to what technicians logged. That said, a technician facing a genuine logging discrepancy could coincidentally have drawn from that same weak batch."
+        }
+      },
+      "blurbs": {
+        "node-11": {
+          "before": "\u201cRadio communication logs show the ramp coordinator confirmed de-icing completion to the tower four minutes before pushback clearance was issued\u201d: The tower's official radio-communication log records this, though such transcriptions occasionally contain timing errors. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cRadio communication logs show the ramp coordinator confirmed de-icing completion to the tower four minutes before pushback clearance was issued\u201d: The tower's official radio-communication logs record this, though such transcribed logs occasionally contain timing errors. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-12": {
+          "before": "\u201cIndependent meteorological modeling of the taxi-to-takeoff window shows icing intensity classified above the highest holdover-time category published for any fluid type\u201d: Before this inquiry began, informed observers were evenly split on whether icing that night truly exceeded every published holdover category. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cAtmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft\u201d: Before any of the present inquiry began, informed observers were evenly split on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-13": {
+          "before": "\u201cA comparative reconstruction of atmospheric conditions across the taxi period shows conditions shifted from moderate to severe icing intensity within nine minutes\u201d: Before this inquiry began, informed observers largely discounted such rapid-shift claims as speculative talk without solid grounding. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cPrecipitation intensity and temperature trends during taxi-out generated an icing rate beyond what standard holdover tables account for\u201d: Nothing but hangar-side speculation, of a kind rarely confirmed, holds this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-18": {
+          "before": "\u201cThe consultant's icing-rate model, run against the airport's certified holdover charts, projects failure of protective fluid coverage roughly six minutes before rotation\u201d: Before this inquiry began, informed observers treated such precise failure-timing projections as little more than unverified speculation. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA nearby National Weather Service radar archive logged a transition from light snow to freezing drizzle roughly midway through the taxi period\u201d: Only scattered talk among weather-watchers, unconfirmed and inconsistent, suggests this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-19": {
+          "before": "\u201cHourly METAR reports filed by the airport weather office show precipitation type transitioning from light snow to heavy snow pellets during the taxi period\u201d: The airport weather office's official hourly filings state this, though such records occasionally contain transcription errors. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cAirport-logged surface observations recorded precipitation type changing from dry snow to wet snow within the fifteen minutes before departure\u201d: The airport's official surface-observation log records this, though such logs occasionally contain transcription errors. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-20": {
+          "before": "\u201cA regional weather-radar composite shows a localized band of enhanced snowfall intensity passing directly over the runway threshold during the taxi roll\u201d: Before this inquiry began, informed observers regarded such localized radar claims as unconfirmed chatter among storm-watchers. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cSnowfall accumulation rate readings from a nearby unmanned weather station exceeded the rate assumed in the airline's holdover-time charts\u201d: Little more than break-room rumor among ground crew, of the sort that follows any incident, claims this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-21": {
+          "before": "\u201cSatellite-derived cloud-top temperature data indicate a rapid deepening of the storm cell over the airport in the ten minutes preceding departure\u201d: A single unverified satellite-data claim of a kind that nearly always proves overstated alleges this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cA tipping-bucket precipitation gauge two kilometers from the runway recorded snowfall accumulating at over three centimeters per hour during taxi-out\u201d: A single uncorroborated gauge reading, of a kind that nearly always proves overstated, alleges this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-22": {
+          "before": "\u201cA second independent weather station eight miles from the airport recorded a sudden two-degree Celsius drop in ambient temperature during the taxi period\u201d: The neighboring weather station's official instrument log records this, though such stations occasionally misreport brief fluctuations. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cAn independent meteorologist's temperature-trend analysis shows ambient temperature dropped nearly four degrees Celsius in the twenty minutes before takeoff roll\u201d: An independent meteorological analysis, treated as a reliable outside record, states this, though such reconstructions are occasionally imprecise. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-31": {
+          "before": "\u201cThe captain's post-incident statement describes the pre-takeoff wing inspection as brief and conducted from inside the cabin window\u201d: Before any of the present inquiry began, informed observers dismissed this as a baseless tale rarely borne out by fact. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe flight crew's pre-takeoff visual wing inspection failed to detect ice contamination that was present on the wing surfaces\u201d: Before any of the present inquiry began, informed observers largely dismissed this as an unsubstantiated claim rarely borne out by later scrutiny. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-32": {
+          "before": "\u201cThe flight data recorder shows control column inputs consistent with the crew perceiving reduced lift response before rotation\u201d: Before this inquiry began, informed observers treated such control-input interpretations as unverified rumor, more often wrong than right. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe captain's go decision was made without adequate verification of the wing condition despite available warning signs\u201d: Before this inquiry began, informed observers treated this as little more than break-room speculation about the captain's judgment. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-33": {
+          "before": "\u201cCockpit voice recorder transcripts show the first officer questioning the wing's appearance seconds before the go decision was confirmed\u201d: Before any of the present inquiry began, informed observers regarded this as unconfirmed talk circulating after any incident. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe first officer's visual inspection of the wing from the cockpit window was inherently unreliable under the prevailing conditions\u201d: Before any of the present inquiry began, informed observers largely doubted this, regarding it as an unverified excuse rather than established fact. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-34": {
+          "before": "\u201cThe captain testified that the visual wing check was performed using a flashlight through the cabin window rather than an exterior walk-around\u201d: Nothing but secondhand ramp talk, unverified and inconsistent, attests this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe cockpit voice recorder captures the first officer stating the wing was difficult to see clearly from his inspection position\u201d: Nothing but secondhand talk among crash investigators, of a kind more often mistaken than not, attests this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-35": {
+          "before": "\u201cThe first officer's written statement notes that cabin lighting reflections made the wing surface difficult to assess clearly at the time\u201d: The first officer's own filed statement records this, though such personal accounts are occasionally imprecise. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe cockpit voice recorder captures the first officer voicing uncertainty about the wing's condition roughly ninety seconds before brake release\u201d: The transcribed cockpit voice recording, held in the official investigative archive, records this, though such transcriptions occasionally miss ambiguous phrasing. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-36": {
+          "before": "\u201cThe cockpit voice recorder captured the captain responding to the first officer's concern with a brief affirmation to proceed without further checks\u201d: The cockpit voice recorder transcript, an official record, documents this, though such transcriptions occasionally contain minor errors. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe flight data recorder shows the cockpit floodlight switch remained in the off position throughout the pre-takeoff inspection period\u201d: The flight data recorder's official readout log states this, though switch-position records are occasionally subject to sensor misregistration. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-37": {
+          "before": "\u201cFlight data recorder readouts show the takeoff roll required six seconds longer to reach rotation speed than the airline's performance charts predict\u201d: A single uncorroborated claim about recorder timing, of a kind that nearly always proves overstated, alleges this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe flight data recorder shows the aircraft's control column inputs during the takeoff roll match a pattern consistent with asymmetric wing lift\u201d: A single uncorroborated reading of the control-column trace, of a kind that nearly always proves overstated, alleges this. Debaters may present additional evidence supporting or opposing the claim."
+        }
+      },
+      "usage": {
+        "calls": 82,
+        "in": 15636,
+        "out": 25780,
+        "cache_write": 45297,
+        "cache_read": 149360,
+        "cost": 0.6675
+      }
+    }
+  ],
+  "verification": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "stale_blurb_frames": [],
+    "blurb_variety": [
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "failure",
+        "nodes": [
+          "node-23",
+          "node-31"
+        ],
+        "phrase": "began informed observers largely",
+        "note": "SIBLING blurbs share the wording 'began informed observers largely' \u2014 correlated sources on a common target"
+      }
+    ],
+    "changed_propositions": [
+      "node-12",
+      "node-13",
+      "node-18",
+      "node-19",
+      "node-20",
+      "node-21",
+      "node-22",
+      "node-31",
+      "node-32",
+      "node-33",
+      "node-34",
+      "node-35",
+      "node-36",
+      "node-37"
+    ],
+    "changed_blurbs": [
+      "node-11",
+      "node-12",
+      "node-13",
+      "node-18",
+      "node-19",
+      "node-20",
+      "node-21",
+      "node-22",
+      "node-31",
+      "node-32",
+      "node-33",
+      "node-34",
+      "node-35",
+      "node-36",
+      "node-37"
+    ],
+    "sibling_recheck": {
+      "checked": 5,
+      "failures": [
+        {
+          "check": "sibling_gate",
+          "target": "root",
+          "offending": [
+            "node-12",
+            "node-31"
+          ],
+          "offending_texts": {
+            "node-12": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+            "node-31": "The flight crew's pre-takeoff visual wing inspection failed to detect ice contamination that was present on the wing surfaces."
+          },
+          "votes": {
+            "dependent": 2,
+            "independent": 0
+          },
+          "note": "node-31's undetected ice contamination is the same ice-contamination event that node-12 explains as exceeding fluid protection\u2014one causal chain, not independent channels."
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-13",
+          "offending": [
+            "node-14",
+            "node-18"
+          ],
+          "offending_texts": {
+            "node-14": "The consultant's independent atmospheric reconstruction attributes the taxi-period icing acceleration primarily to a rapid dew-point convergence rather than snowfall volume alone.",
+            "node-18": "A nearby National Weather Service radar archive logged a transition from light snow to freezing drizzle roughly midway through the taxi period."
+          },
+          "votes": {
+            "dependent": 2,
+            "independent": 1
+          },
+          "note": "node-14's \"rapid dew-point convergence\" explanation and node-18's radar-observed transition from light snow to freezing drizzle describe the same atmospheric transition event/mechanism, not independent channels."
+        }
+      ],
+      "gate_errors": []
+    },
+    "edge_recheck": {
+      "checked": 18,
+      "failures": [
+        {
+          "check": "edge_gate",
+          "source": "node-12",
+          "target": "root",
+          "source_text": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+          "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+          "reason_text": "If conditions overwhelmed any fluid, holdover protection would fail regardless of crew diligence. That said, a crew that under-applied or misjudged holdover time could still face conditions that were separately extreme, though such a coincidence of two failures is less common.",
+          "gold_lr": 0.3149,
+          "guessed_lr": 4.0,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-23",
+          "target": "root",
+          "source_text": "Skid-mark geometry analysis indicates the aircraft's departure from the runway centerline began before it reached rotation speed.",
+          "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+          "reason_text": "An aircraft losing directional control from contaminated wings would typically drift off centerline early, well before rotation speed, matching this skid geometry. That said, a skid beginning before rotation could instead arise from an unrelated cause like asymmetric braking or a gust, though such coincidental early drift is uncommon when de-icing was truly adequate.",
+          "gold_lr": 0.0374,
+          "guessed_lr": 2.5,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-22",
+          "target": "node-12",
+          "source_text": "An independent meteorologist's temperature-trend analysis shows ambient temperature dropped nearly four degrees Celsius in the twenty minutes before takeoff roll.",
+          "target_text": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+          "reason_text": "Absent overwhelming conditions, the temperature drop could still be a modest, unremarkable weather fluctuation unrelated to fluid failure, though such a sharp coincidental swing is somewhat uncommon. That said, a sharp four-degree drop just before takeoff is the kind of thermal shock that plausibly overwhelms fluid protection.",
+          "gold_lr": 3.2265,
+          "guessed_lr": 3.5,
+          "gold_direction": "support",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-8",
+          "target": "node-7",
+          "source_text": "The fluid supplier's batch certificate for the tanker filled that morning lists a glycol concentration two percent below the ordered specification.",
+          "target_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+          "reason_text": "An off-spec batch is an independent supplier defect, unrelated to what technicians logged. That said, a technician facing a genuine logging discrepancy could coincidentally have drawn from that same weak batch.",
+          "gold_lr": 0.0334,
+          "guessed_lr": 1.1,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "node-2",
+          "source_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+          "target_text": "The HOT-time worksheet shows the technician recalculated the holdover interval using the outside air temperature reading taken at truck departure.",
+          "reason_text": "If the technician never properly recalculated holdover using truck-departure OAT, a careless logging discrepancy at mixing is exactly what sloppy paperwork habits would produce. That said, a technician who did recalculate holdover correctly could still separately misrecord the mixture ratio through a distinct clerical slip, though such an isolated coincidental error is uncommon.",
+          "gold_lr": 0.048,
+          "guessed_lr": 0.5,
+          "gold_direction": "attack",
+          "confirm_lr": 0.55,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.55)"
+        }
+      ],
+      "advisory": [],
+      "gate_errors": []
+    },
+    "restatement_recheck": {
+      "checked": 15,
+      "failures": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-12",
+          "target": "root",
+          "source_text": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+          "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+          "note": "Both claims assert that the deicing fluid/crew's application was not the cause of insufficient protection leading to the skid - a partial verdict on the same causal question."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-13",
+          "target": "node-12",
+          "source_text": "Precipitation intensity and temperature trends during taxi-out generated an icing rate beyond what standard holdover tables account for.",
+          "target_text": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+          "note": "Both claims assert that weather conditions during taxi/takeoff exceeded the protective capacity of standard de-icing/holdover protection."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-34",
+          "target": "node-33",
+          "source_text": "The cockpit voice recorder captures the first officer stating the wing was difficult to see clearly from his inspection position.",
+          "target_text": "The first officer's visual inspection of the wing from the cockpit window was inherently unreliable under the prevailing conditions.",
+          "note": "Both assert the same fact: the wing was hard to see/inspect reliably from the first officer's cockpit position."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-20",
+          "target": "node-13",
+          "source_text": "Snowfall accumulation rate readings from a nearby unmanned weather station exceeded the rate assumed in the airline's holdover-time charts.",
+          "target_text": "Precipitation intensity and temperature trends during taxi-out generated an icing rate beyond what standard holdover tables account for.",
+          "note": "Both assert that actual snowfall/icing rate exceeded holdover-time table assumptions"
+        }
+      ],
+      "gate_errors": []
+    },
+    "prior_recheck": {
+      "checked": 15,
+      "failures": [
+        {
+          "check": "prior_gate",
+          "node": "node-11",
+          "blurb": "\u201cRadio communication logs show the ramp coordinator confirmed de-icing completion to the tower four minutes before pushback clearance was issued\u201d: The tower's official radio-communication logs record this, though such transcribed logs occasionally contain timing errors. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.642,
+          "graded": 0.85,
+          "note": "blurb graded at 0.85; the prior is 0.64 (likely)"
+        }
+      ],
+      "gate_errors": []
+    },
+    "blurb_recheck": {
+      "checked": 7,
+      "failures": [
+        {
+          "check": "blurb_gate",
+          "node": "node-20",
+          "blurb": "\u201cSnowfall accumulation rate readings from a nearby unmanned weather station exceeded the rate assumed in the airline's holdover-time charts\u201d: Little more than break-room rumor among ground crew, of the sort that follows any incident, claims this. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Undated rumor about excessive snowfall rate naturally could draw on the gauge evidence, though not explicitly citing its specifics."
+        }
+      ],
+      "gate_errors": []
+    },
+    "coverage": {
+      "edge_gate": {
+        "items": 37,
+        "unjudged_final": []
+      },
+      "restatement_gate": {
+        "items": 37,
+        "unjudged_final": []
+      },
+      "sibling_gate": {
+        "items": 13,
+        "unjudged_final": []
+      },
+      "prior_gate": {
+        "items": 37,
+        "unjudged_final": []
+      },
+      "blurb_gate": {
+        "items": 16,
+        "unjudged_final": []
+      }
+    }
+  },
+  "verification_rounds": [
+    {
+      "round": 1,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [],
+      "changed_propositions": [],
+      "changed_blurbs": [
+        "node-14"
+      ],
+      "sibling_recheck": {
+        "checked": 11,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-13",
+            "offending": [
+              "node-14",
+              "node-18"
+            ],
+            "offending_texts": {
+              "node-14": "The consultant's independent atmospheric reconstruction attributes the taxi-period icing acceleration primarily to a rapid dew-point convergence rather than snowfall volume alone.",
+              "node-18": "The consultant's icing-rate model, run against the airport's certified holdover charts, projects failure of protective fluid coverage roughly six minutes before rotation."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 0
+            },
+            "note": "node-14 and node-18 both derive from \"the consultant's\" same reconstruction/model, making them one warrant rather than independent channels."
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-33",
+            "offending": [
+              "node-35",
+              "node-36"
+            ],
+            "offending_texts": {
+              "node-35": "The first officer's written statement notes that cabin lighting reflections made the wing surface difficult to assess clearly at the time.",
+              "node-36": "The cockpit voice recorder captured the captain responding to the first officer's concern with a brief affirmation to proceed without further checks."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 0
+            },
+            "note": "node-35's difficulty-assessing-wing detail and node-36's captain-response-to-concern are both parts of the same CVR/interaction sequence as the target's questioning moment, forming one causal chain rather than independent channels.\""
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 5,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-12",
+            "target": "root",
+            "source_text": "Independent meteorological modeling of the taxi-to-takeoff window shows icing intensity classified above the highest holdover-time category published for any fluid type.",
+            "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+            "reason_text": "If holdover fluids were simply overwhelmed, icing would exceed every published category regardless of crew diligence. That said, a crew could still follow every de-icing protocol correctly yet be defeated by icing this severe, though such extreme conditions are uncommon.",
+            "gold_lr": 0.3149,
+            "guessed_lr": 4.5,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "node-2",
+            "source_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+            "target_text": "The HOT-time worksheet shows the technician recalculated the holdover interval using the outside air temperature reading taken at truck departure.",
+            "reason_text": "If the logged ratio simply misstated the mixture, the worksheet's temperature-based recalculation stands as an unrelated, independently performed procedural step. That said, a technician who actually skipped the recalculation could still have copied a plausible-looking outside air temperature entry onto the worksheet, though such fabrication under scrutiny is uncommon.",
+            "gold_lr": 0.048,
+            "guessed_lr": 0.85,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-23",
+            "target": "root",
+            "source_text": "Skid-mark geometry analysis indicates the aircraft's departure from the runway centerline began before it reached rotation speed.",
+            "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+            "reason_text": "If de-icing failed, control loss from contaminated wings would show precisely as this early pre-rotation drift. That said, a well de-iced jet could rarely veer this early from an unrelated gust or thrust asymmetry.",
+            "gold_lr": 0.0374,
+            "guessed_lr": 2.5,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-8",
+            "target": "node-7",
+            "source_text": "The fluid supplier's batch certificate for the tanker filled that morning lists a glycol concentration two percent below the ordered specification.",
+            "target_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+            "reason_text": "Diluted fluid straight from the tanker would throw off the technicians' ratio math even when they copied the mixing chart's figures faithfully. That said, a technician who genuinely mislogged the ratio independent of the fluid's true concentration could coincidentally have drawn from that same underspec batch, though such an unrelated coincidence is rare.",
+            "gold_lr": 0.0334,
+            "guessed_lr": 2.5,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          }
+        ],
+        "advisory": [],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 18,
+        "failures": [],
+        "gate_errors": []
+      },
+      "prior_recheck": {
+        "checked": 2,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-11",
+            "blurb": "\u201cRadio communication logs show the ramp coordinator confirmed de-icing completion to the tower four minutes before pushback clearance was issued\u201d: The tower's official radio-communication log records this, though such transcriptions occasionally contain timing errors. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.642,
+            "graded": 0.85,
+            "note": "blurb graded at 0.85; the prior is 0.64 (likely)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 1,
+        "failures": [],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "sibling_gate": {
+          "items": 13,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 16,
+          "unjudged_final": []
+        }
+      }
+    },
+    {
+      "round": 2,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-23",
+            "node-31"
+          ],
+          "phrase": "began informed observers largely",
+          "note": "SIBLING blurbs share the wording 'began informed observers largely' \u2014 correlated sources on a common target"
+        }
+      ],
+      "changed_propositions": [
+        "node-12",
+        "node-13",
+        "node-18",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "node-31",
+        "node-32",
+        "node-33",
+        "node-34",
+        "node-35",
+        "node-36",
+        "node-37"
+      ],
+      "changed_blurbs": [
+        "node-11",
+        "node-12",
+        "node-13",
+        "node-18",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "node-31",
+        "node-32",
+        "node-33",
+        "node-34",
+        "node-35",
+        "node-36",
+        "node-37"
+      ],
+      "sibling_recheck": {
+        "checked": 5,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "root",
+            "offending": [
+              "node-12",
+              "node-31"
+            ],
+            "offending_texts": {
+              "node-12": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+              "node-31": "The flight crew's pre-takeoff visual wing inspection failed to detect ice contamination that was present on the wing surfaces."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 0
+            },
+            "note": "node-31's undetected ice contamination is the same ice-contamination event that node-12 explains as exceeding fluid protection\u2014one causal chain, not independent channels."
+          },
+          {
+            "check": "sibling_gate",
+            "target": "node-13",
+            "offending": [
+              "node-14",
+              "node-18"
+            ],
+            "offending_texts": {
+              "node-14": "The consultant's independent atmospheric reconstruction attributes the taxi-period icing acceleration primarily to a rapid dew-point convergence rather than snowfall volume alone.",
+              "node-18": "A nearby National Weather Service radar archive logged a transition from light snow to freezing drizzle roughly midway through the taxi period."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 1
+            },
+            "note": "node-14's \"rapid dew-point convergence\" explanation and node-18's radar-observed transition from light snow to freezing drizzle describe the same atmospheric transition event/mechanism, not independent channels."
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 18,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-12",
+            "target": "root",
+            "source_text": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+            "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+            "reason_text": "If conditions overwhelmed any fluid, holdover protection would fail regardless of crew diligence. That said, a crew that under-applied or misjudged holdover time could still face conditions that were separately extreme, though such a coincidence of two failures is less common.",
+            "gold_lr": 0.3149,
+            "guessed_lr": 4.0,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-23",
+            "target": "root",
+            "source_text": "Skid-mark geometry analysis indicates the aircraft's departure from the runway centerline began before it reached rotation speed.",
+            "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+            "reason_text": "An aircraft losing directional control from contaminated wings would typically drift off centerline early, well before rotation speed, matching this skid geometry. That said, a skid beginning before rotation could instead arise from an unrelated cause like asymmetric braking or a gust, though such coincidental early drift is uncommon when de-icing was truly adequate.",
+            "gold_lr": 0.0374,
+            "guessed_lr": 2.5,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-22",
+            "target": "node-12",
+            "source_text": "An independent meteorologist's temperature-trend analysis shows ambient temperature dropped nearly four degrees Celsius in the twenty minutes before takeoff roll.",
+            "target_text": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+            "reason_text": "Absent overwhelming conditions, the temperature drop could still be a modest, unremarkable weather fluctuation unrelated to fluid failure, though such a sharp coincidental swing is somewhat uncommon. That said, a sharp four-degree drop just before takeoff is the kind of thermal shock that plausibly overwhelms fluid protection.",
+            "gold_lr": 3.2265,
+            "guessed_lr": 3.5,
+            "gold_direction": "support",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-8",
+            "target": "node-7",
+            "source_text": "The fluid supplier's batch certificate for the tanker filled that morning lists a glycol concentration two percent below the ordered specification.",
+            "target_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+            "reason_text": "An off-spec batch is an independent supplier defect, unrelated to what technicians logged. That said, a technician facing a genuine logging discrepancy could coincidentally have drawn from that same weak batch.",
+            "gold_lr": 0.0334,
+            "guessed_lr": 1.1,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "node-2",
+            "source_text": "The de-icing technicians' logged mixture ratio entry for the flight is inconsistent with the fluid concentration chart posted at the mixing station.",
+            "target_text": "The HOT-time worksheet shows the technician recalculated the holdover interval using the outside air temperature reading taken at truck departure.",
+            "reason_text": "If the technician never properly recalculated holdover using truck-departure OAT, a careless logging discrepancy at mixing is exactly what sloppy paperwork habits would produce. That said, a technician who did recalculate holdover correctly could still separately misrecord the mixture ratio through a distinct clerical slip, though such an isolated coincidental error is uncommon.",
+            "gold_lr": 0.048,
+            "guessed_lr": 0.5,
+            "gold_direction": "attack",
+            "confirm_lr": 0.55,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.55)"
+          }
+        ],
+        "advisory": [],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 15,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-12",
+            "target": "root",
+            "source_text": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+            "target_text": "The de-icing crew did not cause the regional jet's departure-runway skid",
+            "note": "Both claims assert that the deicing fluid/crew's application was not the cause of insufficient protection leading to the skid - a partial verdict on the same causal question."
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-13",
+            "target": "node-12",
+            "source_text": "Precipitation intensity and temperature trends during taxi-out generated an icing rate beyond what standard holdover tables account for.",
+            "target_text": "Atmospheric conditions during the taxi-to-takeoff window exceeded the protective capacity of any de-icing fluid applied to the aircraft.",
+            "note": "Both claims assert that weather conditions during taxi/takeoff exceeded the protective capacity of standard de-icing/holdover protection."
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-34",
+            "target": "node-33",
+            "source_text": "The cockpit voice recorder captures the first officer stating the wing was difficult to see clearly from his inspection position.",
+            "target_text": "The first officer's visual inspection of the wing from the cockpit window was inherently unreliable under the prevailing conditions.",
+            "note": "Both assert the same fact: the wing was hard to see/inspect reliably from the first officer's cockpit position."
+          },
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-20",
+            "target": "node-13",
+            "source_text": "Snowfall accumulation rate readings from a nearby unmanned weather station exceeded the rate assumed in the airline's holdover-time charts.",
+            "target_text": "Precipitation intensity and temperature trends during taxi-out generated an icing rate beyond what standard holdover tables account for.",
+            "note": "Both assert that actual snowfall/icing rate exceeded holdover-time table assumptions"
+          }
+        ],
+        "gate_errors": []
+      },
+      "prior_recheck": {
+        "checked": 15,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-11",
+            "blurb": "\u201cRadio communication logs show the ramp coordinator confirmed de-icing completion to the tower four minutes before pushback clearance was issued\u201d: The tower's official radio-communication logs record this, though such transcribed logs occasionally contain timing errors. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.642,
+            "graded": 0.85,
+            "note": "blurb graded at 0.85; the prior is 0.64 (likely)"
+          }
+        ],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 7,
+        "failures": [
+          {
+            "check": "blurb_gate",
+            "node": "node-20",
+            "blurb": "\u201cSnowfall accumulation rate readings from a nearby unmanned weather station exceeded the rate assumed in the airline's holdover-time charts\u201d: Little more than break-room rumor among ground crew, of the sort that follows any incident, claims this. Debaters may present additional evidence supporting or opposing the claim.",
+            "note": "Undated rumor about excessive snowfall rate naturally could draw on the gauge evidence, though not explicitly citing its specifics."
+          }
+        ],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "sibling_gate": {
+          "items": 13,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 16,
+          "unjudged_final": []
+        }
+      }
+    }
+  ],
+  "qc_rounds": {
+    "requested": 2,
+    "run": 2
+  },
+  "usage": {
+    "node_text_qc": {
+      "calls": 80,
+      "in": 1797,
+      "out": 27324,
+      "cache_write": 30101,
+      "cache_read": 212767,
+      "cost": 0.6667
+    },
+    "reasons": {
+      "calls": 26,
+      "in": 624,
+      "out": 9306,
+      "cache_write": 49469,
+      "cache_read": 61444,
+      "cost": 0.3454
+    },
+    "reason_gates": {
+      "calls": 243,
+      "in": 56933,
+      "out": 71032,
+      "cache_write": 95248,
+      "cache_read": 389294,
+      "cost": 1.7475
+    },
+    "decoration_total": {
+      "calls": 349,
+      "in": 59354,
+      "out": 107662,
+      "cache_write": 174818,
+      "cache_read": 663505,
+      "cost": 2.7596
+    }
+  }
+}
