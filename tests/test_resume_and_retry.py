@@ -61,23 +61,40 @@ def test_call_with_retries_backoff_then_success():
         pass
 
 
-def test_global_concurrency_cap():
-    old = util._global_sem
-    util._global_sem = threading.BoundedSemaphore(1)
+def test_global_concurrency_cap_counts_actual_api_calls():
+    """The cap lives at the CLIENT per API call (a pmap thunk can make
+    several calls — votes, confirms, retries — so gating thunks
+    undercounted): six concurrent structured() calls through a cap of 1
+    must never overlap inside the provider call."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import PriorEstimate
     active, peak, lock = [0], [0], threading.Lock()
 
-    def task():
-        with lock:
-            active[0] += 1
-            peak[0] = max(peak[0], active[0])
-        time.sleep(0.02)
-        with lock:
-            active[0] -= 1
-        return True
+    class _Agent:
+        def structured(self, user, schema, **kw):
+            with lock:
+                active[0] += 1
+                peak[0] = max(peak[0], active[0])
+            time.sleep(0.02)
+            with lock:
+                active[0] -= 1
+            return PriorEstimate(probability=0.5)
 
+        def get_total_cost(self):
+            return 0.0
+
+    c = LLMClient(mock=lambda **k: None)
+    c._mock = None
+    c._agent = lambda system: _Agent()
+    old = util._global_sem
+    util._global_sem = threading.BoundedSemaphore(1)
     try:
-        out = util.pmap({i: task for i in range(6)}, workers=6)
-        assert len(out) == 6 and peak[0] == 1     # cap held across the pool
+        out = util.pmap(
+            {i: (lambda: c.structured(kind="qc_prior",
+                                      schema=PriorEstimate,
+                                      system="S", user="U"))
+             for i in range(6)}, workers=6)
+        assert len(out) == 6 and peak[0] == 1
     finally:
         util._global_sem = old
 
@@ -133,3 +150,46 @@ def test_stale_checkpoint_ignored(tmp_path):
                        log=lambda *a, **k: None)
     assert "annotate" in kinds and "edge_reasons" in kinds   # regenerated
     assert res["glossary"]
+
+
+def test_per_provider_cap_binds_only_its_provider():
+    """NL_WRAPPER_MAX_CONCURRENCY_<PROVIDER>: a groq cap of 1 serializes
+    groq calls while anthropic calls run unconstrained."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import PriorEstimate
+    active, peak, lock = {}, {}, threading.Lock()
+
+    def make_agent(tag):
+        class _A:
+            def structured(self, user, schema, **kw):
+                with lock:
+                    active[tag] = active.get(tag, 0) + 1
+                    peak[tag] = max(peak.get(tag, 0), active[tag])
+                time.sleep(0.02)
+                with lock:
+                    active[tag] -= 1
+                return PriorEstimate(probability=0.5)
+
+            def get_total_cost(self):
+                return 0.0
+        return _A()
+
+    def client(provider):
+        c = LLMClient(mock=lambda **k: None, provider=provider)
+        c._mock = None
+        c._agent = lambda system, p=provider: make_agent(p)
+        return c
+
+    g, a = client("groq"), client("anthropic")
+    old = dict(util._provider_sems)
+    util._provider_sems = {"GROQ": threading.BoundedSemaphore(1),
+                           "ANTHROPIC": False}
+    try:
+        util.pmap(
+            {i: (lambda c=(g if i % 2 else a): c.structured(
+                kind="qc_prior", schema=PriorEstimate, system="S",
+                user="U")) for i in range(8)}, workers=8)
+        assert peak["groq"] == 1          # serialized by its cap
+        assert peak["anthropic"] >= 2     # ran wide
+    finally:
+        util._provider_sems = old

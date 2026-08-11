@@ -59,7 +59,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Type
 
-from .util import call_with_retries
+from .util import _global_limit, _provider_limit, call_with_retries
 
 # provider -> its default model + the env var holding its key. The orchestral
 # llm class itself is resolved lazily in _resolve_llm_cls (keeps `import
@@ -269,6 +269,20 @@ class LLMClient:
         from orchestral.llm import Claude, Groq
         return {"anthropic": Claude, "groq": Groq}[provider]
 
+    def _gated(self, fn):
+        """Run one provider call under the process-wide cap AND the
+        per-provider cap (fixed acquisition order: global then provider —
+        no deadlock). Each actual API call occupies one slot of each."""
+        sem = _global_limit()
+        psem = _provider_limit(self.provider)
+        from contextlib import ExitStack
+        with ExitStack() as st:
+            if sem:
+                st.enter_context(sem)
+            if psem:
+                st.enter_context(psem)
+            return fn()
+
     def _agent(self, system: str):
         # A fresh Agent per call: Agents are cheap and hold per-call
         # conversation state, so concurrent calls (the pipeline fans stages out
@@ -381,11 +395,15 @@ class LLMClient:
 
         def _attempt(text):
             # fresh Agent per attempt: a failed attempt's conversation state
-            # must never leak into the retry
+            # must never leak into the retry. The process-wide concurrency
+            # cap (NL_WRAPPER_MAX_CONCURRENCY) is acquired HERE, per actual
+            # API call — votes, confirms, and retries each count one slot,
+            # so the cap tracks true in-flight calls (pmap used to gate
+            # whole thunks, undercounting multi-call thunks up to 3x).
             def _once():
                 holder["agent"] = self._agent(system)
-                return holder["agent"].structured(text, schema,
-                                                  **self._reasoning_kwargs())
+                return self._gated(lambda: holder["agent"].structured(
+                    text, schema, **self._reasoning_kwargs()))
             return call_with_retries(_once, retries=self.max_retries,
                                      on_retry=self._note_retry(kind))
 
@@ -463,7 +481,8 @@ class LLMClient:
 
         def _once():
             holder["agent"] = self._agent(system)
-            msg = holder["agent"].run(user, **self._reasoning_kwargs())
+            msg = self._gated(lambda: holder["agent"].run(
+                user, **self._reasoning_kwargs()))
             return getattr(msg, "text", None) or str(msg)
 
         out = call_with_retries(_once, retries=self.max_retries,

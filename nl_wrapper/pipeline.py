@@ -360,7 +360,7 @@ def _annotate_waves(client, graph, chunks, topic, root_id, node2domain, workers,
                 branch_domain=_domain_for(c, node2domain),
                 root_claim=topic.root_claim, root_id=root_id,
                 context_props=boundary_ctx(c, snap), **ak)) for c in wave},
-            workers, prime=True)
+            workers, prime=(n_waves == 1))
         annotations.update(res)
         for c in wave:
             for p in res[c["id"]].propositions:
@@ -515,6 +515,18 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     judged = {"edge": {}, "sibling": {}, "restatement": {}, "prior": {},
               "blurb": {}}
 
+    # prime ONCE per prompt family per run: a fan-out's first call warms
+    # the prompt cache, but rechecks and verification sweeps reuse already
+    # -warm families — re-priming there is pure serial latency (~7s/family
+    # on sonnet) buying nothing
+    warmed = set()
+
+    def _prime_once(family):
+        if family in warmed:
+            return False
+        warmed.add(family)
+        return True
+
     def _fp(check, key, gl):
         if check == "edge":
             return (gl.get(key[0]), gl.get(key[1]), lr_reasons.get(key))
@@ -619,8 +631,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # ── 2. blind sibling gate (glossary only — before reasons exist) ──────
     setctx("decorate:2-sibling-gate")
     if gates:
-        ks, fails = qc_checks.run_sibling_gate(client, graph, glossary,
-                                               workers)
+        ks, fails = qc_checks.run_sibling_gate(
+            client, graph, glossary, workers,
+            prime=_prime_once("sibling"))
         n = len(ks)
         _mark_judged("sibling", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
@@ -640,8 +653,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             if fb:
                 repair_chunks({cid: "\n".join(v) for cid, v in fb.items()})
                 glossary = glossary_now()
-            ks2, rem = qc_checks.run_sibling_gate(client, graph, glossary,
-                                                  workers, only=retried)
+            ks2, rem = qc_checks.run_sibling_gate(
+                client, graph, glossary, workers, only=retried,
+                prime=_prime_once("sibling"))
             _mark_judged("sibling", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
@@ -658,8 +672,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     if gates:
         getattr(jc, "set_context", lambda *_: None)(
             "decorate:2b-restatement-gate")
-        ks, fails = qc_checks.run_restatement_gate(jc, graph, glossary,
-                                                   workers)
+        ks, fails = qc_checks.run_restatement_gate(
+            jc, graph, glossary, workers,
+            prime=_prime_once("restatement"))
         n = len(ks)
         _mark_judged("restatement", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
@@ -676,8 +691,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                     f"(different fact, actor, mechanism)")
             repair_chunks({cid: "\n".join(v) for cid, v in fb.items()})
             glossary = glossary_now()
-            ks2, rem = qc_checks.run_restatement_gate(jc, graph, glossary,
-                                                      workers, only=retried)
+            ks2, rem = qc_checks.run_restatement_gate(
+                jc, graph, glossary, workers, only=retried,
+                prime=_prime_once("restatement"))
             _mark_judged("restatement", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
@@ -726,7 +742,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             lambda: reasons.edge_reasons_chunk(
                 client, graph, by_id[cid], glossary, topic,
                 loadbearing=loadbearing, only=ks),
-            {})) for cid, ks in todo.items()}, workers, prime=True)
+            {})) for cid, ks in todo.items()}, workers,
+            prime=_prime_once("reasons"))
         for d in res.values():
             lr_reasons.update(d)
         unre = _unreasoned()
@@ -848,8 +865,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # mean the REASON PAIR misled the judge → regenerate it with the miss
     # quoted.
     if gates and lr_reasons:
-        ks, fails = qc_checks.run_edge_gate(client, graph, glossary,
-                                            lr_reasons, workers)
+        ks, fails = qc_checks.run_edge_gate(
+            client, graph, glossary, lr_reasons, workers,
+            prime=_prime_once("edge"))
         n = len(ks)
         _mark_judged("edge", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
@@ -907,9 +925,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                         client, graph, by_id[cid], glossary, topic,
                         loadbearing=loadbearing, only=ks,
                         feedback="\n".join(v) if v else None), {}))
-            ks2, rem = qc_checks.run_edge_gate(client, graph, glossary,
-                                               lr_reasons, workers,
-                                               only=keys)
+            ks2, rem = qc_checks.run_edge_gate(
+                client, graph, glossary, lr_reasons, workers, only=keys,
+                prime=_prime_once("edge"))
             _mark_judged("edge", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
@@ -931,8 +949,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # ── 5. blind prior gate (blurb alone → probability band) ──────────────
     setctx("decorate:5-prior-gate")
     if gates and prior_reasons:
-        ks, fails = qc_checks.run_prior_gate(client, graph, prior_reasons,
-                                             workers)
+        ks, fails = qc_checks.run_prior_gate(
+            client, graph, prior_reasons, workers,
+            prime=_prime_once("prior"))
         n = len(ks)
         _mark_judged("prior", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
@@ -945,9 +964,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 onl[owner[f["node"]]].add(f["node"])
                 fb[owner[f["node"]]].append(f"- {f['node']}: {f['note']}")
             regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()}, onl)
-            ks2, rem = qc_checks.run_prior_gate(client, graph,
-                                                prior_reasons, workers,
-                                                only=ids)
+            ks2, rem = qc_checks.run_prior_gate(
+                client, graph, prior_reasons, workers, only=ids,
+                prime=_prime_once("prior"))
             _mark_judged("prior", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
@@ -962,8 +981,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     # ── 6. blind internal-blurb gate (stance vs the node's children) ──────
     setctx("decorate:6-blurb-gate")
     if gates and prior_reasons:
-        ks, fails = qc_checks.run_blurb_gate(client, graph, glossary,
-                                             prior_reasons, workers)
+        ks, fails = qc_checks.run_blurb_gate(
+            client, graph, glossary, prior_reasons, workers,
+            prime=_prime_once("blurb"))
         n = len(ks)
         _mark_judged("blurb", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
@@ -980,9 +1000,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                     f"(pre-investigation, base rate, or theoretical "
                     f"plausibility)")
             regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()}, onl)
-            ks2, rem = qc_checks.run_blurb_gate(client, graph, glossary,
-                                                prior_reasons, workers,
-                                                only=ids)
+            ks2, rem = qc_checks.run_blurb_gate(
+                client, graph, glossary, prior_reasons, workers, only=ids,
+                prime=_prime_once("blurb"))
             _mark_judged("blurb", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
@@ -1058,7 +1078,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                                    and all(s in gl for s in ss)))
             if touched:
                 ks_s, sib = qc_checks.run_sibling_gate(
-                    client, graph, gl, workers, only=touched)
+                    client, graph, gl, workers, only=touched,
+                    prime=_prime_once("sibling"))
                 _mark_judged("sibling", ks_s, sib, gl)
                 sib, verrs = _split_gate_errors(sib)
                 ver["sibling_recheck"] = {"checked": len(ks_s),
@@ -1075,7 +1096,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             keys |= _uncovered("edge", lr_reasons)
             if keys:
                 ks_e, ef = qc_checks.run_edge_gate(
-                    client, graph, gl, lr_reasons, workers, only=keys)
+                    client, graph, gl, lr_reasons, workers, only=keys,
+                    prime=_prime_once("edge"))
                 _mark_judged("edge", ks_e, ef, gl)
                 ef, verrs = _split_gate_errors(ef)
                 ef, vadv = _split_advisory(ef)
@@ -1097,7 +1119,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             if rkeys:
                 getattr(jc, "set_context", lambda *_: None)(label)
                 ks_r, rf = qc_checks.run_restatement_gate(
-                    jc, graph, gl, workers, only=rkeys)
+                    jc, graph, gl, workers, only=rkeys,
+                    prime=_prime_once("restatement"))
                 _mark_judged("restatement", ks_r, rf, gl)
                 rf, verrs = _split_gate_errors(rf)
                 ver["restatement_recheck"] = {"checked": len(ks_r),
@@ -1110,7 +1133,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                                      if kids_of.get(nid)))
             if recheck_b:
                 ks_p, pf = qc_checks.run_prior_gate(
-                    client, graph, prior_reasons, workers, only=recheck_b)
+                    client, graph, prior_reasons, workers, only=recheck_b,
+                    prime=_prime_once("prior"))
                 _mark_judged("prior", ks_p, pf, gl)
                 pf, verrs = _split_gate_errors(pf)
                 ver["prior_recheck"] = {"checked": len(ks_p),
@@ -1118,7 +1142,7 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                                         "gate_errors": verrs}
                 ks_b, bf = qc_checks.run_blurb_gate(
                     client, graph, gl, prior_reasons, workers,
-                    only=recheck_b)
+                    only=recheck_b, prime=_prime_once("blurb"))
                 _mark_judged("blurb", ks_b, bf, gl)
                 bf, verrs = _split_gate_errors(bf)
                 ver["blurb_recheck"] = {"checked": len(ks_b),
@@ -1889,6 +1913,14 @@ def main():
                     help="(--story only) 0 = write story.md only, NO round "
                          "trip; N>=1 = round trip with up to N revision "
                          "rounds (best-of is kept)")
+    ap.add_argument("--effort", choices=["low", "medium", "high"],
+                    default="medium",
+                    help="provider reasoning effort for every client "
+                         "(adaptive-thinking effort on Anthropic, "
+                         "reasoning_effort on groq). Default medium; low "
+                         "cuts per-call latency substantially — judge "
+                         "quality at low is unmeasured, A/B before "
+                         "trusting")
     ap.add_argument("--concurrency", type=int, default=8,
                     help="max parallel API calls per stage wave")
     ap.add_argument("--annotate-mode", choices=["waves", "plan"], default="waves",
@@ -2042,6 +2074,10 @@ def main():
         _load_env_file(args.env_file)
 
     graph = json.loads(Path(args.graph).read_text())
+    if args.mock:
+        # the oracle mock's synthetic propositions ("claim node-X holds")
+        # are deliberately terse — word bounds are for real models
+        args.min_node_text_length = args.max_node_text_length = 0
     # native payloads run directly (run() converts internally and emits the
     # superset gold); the legacy view drives rendering and the
     # legacy-frozen story path
@@ -2063,14 +2099,16 @@ def main():
         if args.batch:
             print("(--batch ignored under --mock)", flush=True)
         client = LLMClient(provider=args.provider, model=args.model,
+                           effort=args.effort,
                            mock=oracle_mock(graph), log_path=log_path)
     elif args.batch:
         from .batch_client import BatchLLMClient
         client = BatchLLMClient(provider=args.provider, model=args.model,
+                                effort=args.effort,
                                 log=lambda m: print(m, flush=True))
     else:
         client = LLMClient(provider=args.provider, model=args.model,
-                           log_path=log_path)
+                           effort=args.effort, log_path=log_path)
 
     # separate restatement judge (see --judge-provider; on by default per
     # the validated distribution — sync even under --batch). Under --mock
@@ -2081,7 +2119,7 @@ def main():
                                   if args.judge_provider ==
                                   _DEF_JUDGE_PROVIDER else None)
         judge_client = LLMClient(provider=args.judge_provider, model=jm,
-                                 log_path=log_path)
+                                 effort=args.effort, log_path=log_path)
 
     # per-task model routing (see client.ModelRouter)
     models = None

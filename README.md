@@ -51,6 +51,15 @@ decorate → package with an HTML explorer) lives in the **benchmarks repo**
 calls, and it accepts the generator's native graphs directly (see
 [Input format](#input-format)).
 
+**Decorating a SET of graphs** (50–100): use `tools/decorate_set.py` —
+one process, every graph in a thread, all sharing ONE API budget
+(`--budget N` = max in-flight calls process-wide; the cap is counted per
+actual API call at the client). Per-graph resume is on by default, so
+rerunning the tool after a crash or Ctrl-C continues from each graph's
+checkpoint; a summary table and `set_summary.json` land at the output
+root. Do NOT launch big sets as one CLI process per graph — the caps
+don't coordinate and you'll hit rate-limit storms.
+
 ---
 
 ## Install
@@ -405,6 +414,9 @@ python -m nl_wrapper <graph.json> [options]
                         waves (default) | plan (see Annotation modes)
   --batch               route calls through the provider batch API (50% price)
   --resume              resume from <out>/decoration_checkpoint.json
+  --effort LEVEL        reasoning effort for every client: low | medium
+                        (default) | high. low cuts per-call latency; judge
+                        quality at low is unmeasured — A/B before trusting
   --concurrency N       max parallel API calls per wave (default 8)
   --mock                offline oracle mock (no API key)
   --env-file PATH       load credentials from a KEY=VALUE file

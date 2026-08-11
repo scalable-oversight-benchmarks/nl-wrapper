@@ -100,3 +100,21 @@ def test_reason_prime_order_prefers_both_family_chunk():
     ordered = pipeline._reason_prime_order(todo, emap)
     assert next(iter(ordered)) == "ck-2"
     assert set(ordered) == set(todo)
+
+
+def test_gate_runners_accept_prime_flag():
+    """Prime-once support: runners take prime= and pass it to the fan-out
+    (the pipeline primes each prompt family once per run; rechecks and
+    verification reuse the warm entry)."""
+    from nl_wrapper import qc
+    from nl_wrapper.schemas import RestatementVerdict
+    g = {"nodes": [], "edges": [
+            {"source": "a", "target": "b", "etype": "defeas", "lr": 2.0}]}
+    gl = {"a": "claim a holds", "b": "claim b holds"}
+
+    def stub(kind, schema, system, user):
+        return RestatementVerdict(restatement=False)
+
+    ks, fails = qc.run_restatement_gate(LLMClient(mock=stub), g, gl,
+                                        workers=2, prime=False)
+    assert ks == [("a", "b")] and fails == []

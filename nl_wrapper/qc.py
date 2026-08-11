@@ -11,6 +11,7 @@ Gates are the deliberate seam for the deferred generate -> blind-guess ->
 revise iteration: each is exactly the loop's inner measurement.
 """
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 from . import calibration as C
 from .schemas import (
@@ -371,7 +372,8 @@ def check_edge(client, edge, src_prop, tgt_prop, reason_text):
             f"(landed {guess2:g})"}
 
 
-def run_edge_gate(client, graph, glossary, lr_reasons, workers, only=None):
+def run_edge_gate(client, graph, glossary, lr_reasons, workers,
+                  only=None, prime=True):
     """Gate every defeasible edge that has reason text (optionally only the
     (source, target) keys in `only`). Returns (checked keys, failures)."""
     jobs = {}
@@ -386,7 +388,7 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers, only=None):
              "target": e["target"]},
             lambda: check_edge(client, e, glossary[e["source"]],
                                glossary[e["target"]], lr_reasons[k])))
-    res = _pmap(jobs, workers, prime=True)
+    res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
 
@@ -725,7 +727,8 @@ def check_restatement(client, edge, src_prop, tgt_prop):
                               "verdict) in different words"}
 
 
-def run_restatement_gate(client, graph, glossary, workers, only=None):
+def run_restatement_gate(client, graph, glossary, workers, only=None,
+                         prime=True):
     """Judge every defeasible edge's proposition pair (reason text not
     needed, so unreasoned edges are covered too). `only` restricts to the
     given (source, target) keys. Returns (checked keys, failures)."""
@@ -743,7 +746,7 @@ def run_restatement_gate(client, graph, glossary, workers, only=None):
              "target": e["target"]},
             lambda: check_restatement(client, e, glossary[e["source"]],
                                       glossary[e["target"]])))
-    res = _pmap(jobs, workers, prime=True)
+    res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
 
@@ -778,14 +781,15 @@ def check_prior(client, node, blurb, tol=0.2):
                     f"({C.prior_to_phrase(gold)})"}
 
 
-def run_prior_gate(client, graph, prior_reasons, workers, only=None, tol=0.2):
+def run_prior_gate(client, graph, prior_reasons, workers, only=None,
+                   tol=0.2, prime=True):
     nmap = {n["id"]: n for n in graph["nodes"]}
     jobs = {nid: (lambda nid=nid: _guard(
         {"check": "prior_gate", "node": nid},
         lambda: check_prior(client, nmap[nid], prior_reasons[nid], tol)))
             for nid in prior_reasons
             if nid in nmap and (only is None or nid in only)}
-    res = _pmap(jobs, workers, prime=True)
+    res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
 
@@ -867,38 +871,46 @@ def check_siblings(client, target_id, target_prop, sources,
 
     The judge audit measured ~60% self-consistency on single sibling
     judgments (repeats of identical input flipped verdicts, on both
-    audited models), so one vote must never trigger a repair. Votes run
-    sequentially and stop as soon as a verdict is mathematically decided.
-    A dependent vote that cannot NAME >= 2 valid sibling ids is a
-    misapplication (e.g. flagging the target itself) and counts as an
-    independent vote."""
+    audited models), so one vote must never trigger a repair. The votes
+    are independent samples and run CONCURRENTLY — on a plain bounded
+    thread pool, not pmap, whose global-cap semaphore is held for a whole
+    thunk and would deadlock when nested. Latency is one call instead of
+    up to three; the trade is losing the sequential early-stop's ~1/3
+    call saving. A dependent vote that cannot NAME >= 2 valid sibling ids
+    is a misapplication (e.g. flagging the target itself) and counts as
+    an independent vote."""
     user = "\n".join(
         [f'Target claim: "{target_prop}"', "", "Evidence claims:"]
         + [f'  - {nid}: "{p}"' for nid, p in sources.items()])
-    need = votes // 2 + 1
-    ind, dep = 0, []
-    for _ in range(votes):
+
+    def _vote(_i):
         v = client.structured(kind="qc_siblings",
                               schema=IndependenceVerdict,
                               system=SIBLING_GATE_SYSTEM, user=user)
         off = [i for i in v.offending if i in sources]
         if v.independent or len(off) < 2:
-            ind += 1
-        else:
-            dep.append((off, v.note))
-        if ind >= need or len(dep) >= need:
-            break
-    if len(dep) < need:
+            return None
+        return (off, v.note)
+
+    if votes <= 1:
+        results = [_vote(0)]
+    else:
+        with ThreadPoolExecutor(max_workers=votes) as ex:
+            results = list(ex.map(_vote, range(votes)))
+    dep = [r for r in results if r is not None]
+    ind = len(results) - len(dep)
+    if len(dep) < votes // 2 + 1:
         return None
     # offending ids named by a majority of the dependent votes; when the
-    # votes cannot agree on a pair, the first dependent vote's set stands
+    # votes cannot agree on a pair, every named suspect is reported
+    # (deterministic under concurrent vote ordering)
     counts = {}
     for off, _ in dep:
         for i in off:
             counts[i] = counts.get(i, 0) + 1
     thresh = len(dep) // 2 + 1
     common = [i for i in sorted(counts) if counts[i] >= thresh]
-    offending = common if len(common) >= 2 else dep[0][0]
+    offending = common if len(common) >= 2 else sorted(counts)
     return {"check": "sibling_gate", "target": target_id,
             "offending": offending,
             "offending_texts": {i: sources[i] for i in offending},
@@ -937,7 +949,8 @@ def sibling_sets(graph):
     return out
 
 
-def run_sibling_gate(client, graph, glossary, workers, only=None):
+def run_sibling_gate(client, graph, glossary, workers, only=None,
+                     prime=True):
     jobs = {}
     for t, ss in sibling_sets(graph).items():
         if only is not None and t not in only:
@@ -948,7 +961,7 @@ def run_sibling_gate(client, graph, glossary, workers, only=None):
             {"check": "sibling_gate", "target": t, "offending": []},
             lambda: check_siblings(client, t, glossary[t],
                                    {s: glossary[s] for s in ss})))
-    res = _pmap(jobs, workers, prime=True)
+    res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
 
@@ -998,7 +1011,7 @@ def check_blurb(client, node_id, blurb, children_props):
 
 
 def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
-                   only=None):
+                   only=None, prime=True):
     kids = {}
     for e in graph["edges"]:
         kids.setdefault(e["target"], []).append(e["source"])
@@ -1014,5 +1027,5 @@ def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
         jobs[nid] = (lambda nid=nid, blurb=blurb, ch=ch: _guard(
             {"check": "blurb_gate", "node": nid},
             lambda: check_blurb(client, nid, blurb, ch)))
-    res = _pmap(jobs, workers, prime=True)
+    res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]

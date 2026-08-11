@@ -65,12 +65,35 @@ def _global_limit():
     return _global_sem
 
 
+_provider_sems = {}
+
+
+def _provider_limit(provider):
+    """Optional per-provider in-flight cap via
+    NL_WRAPPER_MAX_CONCURRENCY_<PROVIDER> (e.g. _GROQ, _ANTHROPIC) — for
+    mixed-provider runs where one provider's rate tier is much tighter
+    than the other's (groq TPM vs a high Anthropic tier). Composes with
+    the global cap; unset = uncapped."""
+    key = (provider or "").upper()
+    if key not in _provider_sems:
+        with _GLOBAL_SEM_LOCK:
+            if key not in _provider_sems:
+                n = int(os.environ.get(
+                    f"NL_WRAPPER_MAX_CONCURRENCY_{key}", "0") or 0)
+                _provider_sems[key] = (threading.BoundedSemaphore(n)
+                                       if n > 0 else False)
+    return _provider_sems[key]
+
+
 def pmap(thunks, workers, prime=False):
     """Run {key: callable} concurrently; return {key: result}. Exceptions
     propagate on .result(). Safe for the LLM fan-out: the client builds a
     fresh orchestral Agent per call (no shared model state) and its
     usage/CSV bookkeeping is locked, so per-item calls parallelize freely.
-    Honors the process-wide NL_WRAPPER_MAX_CONCURRENCY cap.
+    The process-wide NL_WRAPPER_MAX_CONCURRENCY cap is enforced at the
+    CLIENT per API call (see client.LLMClient), not here — a thunk can
+    make several calls (votes, confirms, retries), so gating thunks
+    would undercount, and nested acquisition could deadlock.
 
     ``prime=True`` runs the FIRST thunk to completion before fanning out
     the rest — the prompt-cache priming pattern: calls in one fan-out
@@ -79,12 +102,8 @@ def pmap(thunks, workers, prime=False):
     harmless elsewhere). Costs one serial call of wall time per fan-out."""
     if not thunks:
         return {}
-    sem = _global_limit()
 
     def _run(fn):
-        if sem:
-            with sem:
-                return fn()
         return fn()
 
     out = {}
