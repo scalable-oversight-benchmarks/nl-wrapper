@@ -354,8 +354,188 @@ Return a reason pair for every listed inference, keyed by the given
 source and target ids."""
 
 
+# ── combined node+edge annotation (--annotate-edges) ───────────────────────
+# A condensed merge of EDGE_SYSTEM / ATTACK_EDGE_SYSTEM for the per-node
+# combined call (annotate.annotate_chunk_with_edges): each call carries at
+# most a few inferences, individually labeled with their direction, so the
+# direction-split batching that motivated two separate prompts does not
+# apply — but the attack prompt's key assets (fixed meaning of the fields,
+# concession-not-denial, the coexistence taxonomy) are kept verbatim in
+# spirit. Whether this mixed prompt matches the split prompts' quality is
+# exactly what the mode's A/B is for.
+
+COMBINED_EDGE_BLOCK = """
+
+Rules for relations:
+  - EVIDENCE AND TARGET. Every edge in the case carries a RELATION —
+    its evidential-link text — pointing from its EVIDENCE node X to its
+    TARGET node Y (the root is always a target; leaf nodes are always
+    evidence; X and Y name the two propositions). The case is annotated
+    top-down, so when a node's turn comes, every target it bears on is
+    already written: you write the node's proposition — it is the
+    evidence X of each listed edge — and, in the same call, that edge's
+    relation toward its already-FIXED target Y.
+  - TWO CLAUSES, MEANING-FIXED. A relation is two short clauses, both
+    ALWAYS about the evidence X, under each answer to the target Y:
+      * reason_if_true:  a reason bearing on how probable X is in a
+        world where Y IS true.
+      * reason_if_false: a reason bearing on how probable X is in a
+        world where Y is NOT true.
+    Fill each field by its MEANING — never by the order you want the
+    finished sentence to read. The clauses are joined mechanically as
+    "{lead}. That said, {concession}.": for an edge that RAISES the
+    target's odds, reason_if_true leads; for one that LOWERS them,
+    reason_if_false leads; the other clause lands in the concession
+    slot.
+  - DIVISION OF LABOR — what goes in the node vs what goes in the edge.
+    SPECIFICS LIVE IN THE PROPOSITION; MECHANISMS LIVE IN THE RELATION. A
+    proposition states a CLAIM of the story world in its own right: for
+    a premise, one named checkable fact (a dated event, a specific
+    ledger, a measured value); for a conclusion, the inferred state of
+    affairs itself, stated as its own standalone claim. The clauses
+    state WHY that evidence is more or less to be expected under each
+    answer to its target — general dispositions, practices, and
+    mechanisms of the world, never new checkable specifics. The test: if
+    a sentence could be verified by looking something up in the story
+    world, it belongs in a PROPOSITION; if it explains what looking it
+    up would MEAN, it belongs in the RELATION. Neither half may do the
+    other's job: a proposition that argues its own significance ("…,
+    indicating the fire was set") has stolen the relation's job — state
+    the claim and STOP; a clause that introduces a fresh name, figure,
+    date, or test has stolen a proposition's job — it adds evidence the
+    graph does not account for.
+  - WORKED SPLIT — one call, divided correctly. Already written (FIXED)
+    target Y: "The fire that destroyed Harrow Mill in September 1893 was
+    started deliberately." You are writing an evidence node X bearing on
+    it and the relation X -> Y; the idea: burn patterns in the wreckage
+    point to an accelerant.
+      BAD proposition for X: "Inspector Halvard's survey found paraffin
+          residue at three separate ignition points, indicating the fire
+          was set."
+          (the "indicating…" tail is the relation's job, done in the
+          proposition)
+      BAD reason_if_true: "records of the 1893 inquiry show paraffin was
+          sold to a mill hand that spring"
+          (a fresh checkable specific — a proposition's job, done in
+          the relation)
+      GOOD proposition for X: "Inspector Halvard's survey recorded
+          paraffin residue at three separate ignition points in the mill
+          wreckage."
+      GOOD reason_if_true: "a deliberately set fire commonly leaves
+          accelerant traces at several distinct seats"
+      GOOD reason_if_false: "an accidental blaze could ignite stored
+          lamp oil, though such residue rarely forms distinct seats"
+    Each proposition stands alone as one claim; the clauses carry only
+    what the evidence means for its target in this world, and their
+    balance carries the strength.
+  - LEAD AND CONCESSION. The LEAD states why the evidence is just what
+    one would expect in the favored world — anchor it unmistakably in
+    that world. The CONCESSION must genuinely concede: an AFFIRMATIVE
+    mechanism by which the evidence could still arise in the other
+    world, concretely named, with that mechanism's rarity or commonness
+    carrying the strength. NEVER a denial — a clause arguing the lead's
+    direction a second time concedes nothing and turns "That said," into
+    a non sequitur. Standard coexistence mechanisms for a LOWERING
+    relation (how X can arise even though Y holds): MIMICRY (the Y-mechanism
+    produces the same innocent-looking sign), DISPLACEMENT (Y acted
+    elsewhere or by other means), STAGING (the Y-party manufactured the
+    exculpatory sign), a BROKEN CHAIN in the world (the usual chain from
+    Y to the sign failed this once).
+  - X EXACTLY AS STATED. Both clauses must reason about the evidence X
+    as a whole — the entire claim, including any cause, agent, or
+    attribution it asserts or denies; never quietly substitute a weaker
+    or partial version.
+  - MAGNITUDE FROM THE PAIR. The ratio of the two probabilities IS the
+    edge's strength: the pair must jointly convey the stated magnitude
+    (near-inevitable lead and strained-rarity concession for a many-fold
+    edge; a common concession mechanism near even odds), and a reader
+    given only the two claims and your clauses must never mistake the
+    DIRECTION.
+  - FORM. Each clause is 8-16 words, standalone, starting lowercase
+    unless it opens with a proper noun; no "That said" or connectives
+    (joined mechanically); no numbers or odds — magnitude through
+    substance.
+  - NO NEW EVIDENCE. Speak in general mechanisms and dispositions of the
+    story world. Do NOT introduce new checkable specifics (no new names,
+    figures, dates, tests) — the clauses explain the RELATION; they must
+    not add evidence of their own, and must not restate or lean on any
+    proposition in the case other than this edge's own two.
+  - NEVER SETTLE THE TARGET. The clauses must never assert that the
+    target is true or false.
+  - WRITTEN TOGETHER. Write the proposition and its edges' relations
+    TOGETHER: pick the world fact and the in-world implication that
+    connects it jointly, so the pair is coherent by construction."""
+
+_COMBINED_LOADBEARING_NOTE = """
+  - LOAD-BEARING MODE applies to the relations too: propositions are
+    deliberately neutral — a reader shown only the claims cannot tell
+    whether, in which direction, or how strongly the evidence bears on
+    the target — so your clauses carry ALL direction and strength: first
+    establish the in-world implication that makes X bear on Y at all,
+    then let the pair's balance convey the magnitude. (In the WORKED
+    SPLIT above, a load-bearing X would name a residue type whose
+    significance is not common knowledge — only your clauses establish
+    what it means in this world.)"""
+
+_COMBINED_DEFAULT_NOTE = """
+  - CONSISTENCY: in this mode the strength signal is deliberately carried
+    TWICE — the propositions themselves telegraph direction and rough
+    magnitude (the STRENGTH COMPATIBILITY rule above), and your clauses
+    convey the same magnitude through substance. The two must tell the
+    SAME story: never a proposition that reads decisive under clauses
+    that read weak, or the reverse. You are writing both halves in one
+    call — choose them to agree."""
+
+
+def combined_edge_block(loadbearing=False):
+    """The edge-text instruction block appended to the ANNOTATE system
+    prompt in combined node+edge mode. The mode note differs: loadbearing
+    puts ALL direction/strength in the clauses; default reminds that the
+    proposition and the clauses carry the same strength story twice and
+    must agree."""
+    return COMBINED_EDGE_BLOCK + (_COMBINED_LOADBEARING_NOTE if loadbearing
+                                  else _COMBINED_DEFAULT_NOTE)
+
+
+def edge_id(edge):
+    return edge.get("id") or f"{edge['source']}->{edge['target']}"
+
+
+def edge_case_line(edge, text=None):
+    """One ledger line for an ALREADY-WRITTEN inference in the combined
+    call's case-so-far block: edge id, endpoints, the likelihood-ratio
+    effect spelled out, and the written evidential-link text."""
+    eid = edge_id(edge)
+    head = f"  - edge {eid} [{edge['source']} -> {edge['target']}]: "
+    if _is_strict(edge):
+        return head + (f"strict — {edge['source']} logically entails "
+                       f"{edge['target']}")
+    line = head + C.lr_effect_phrase(edge["lr"], edge["target"])
+    return line + (f". Relation: {text}" if text else "")
+
+
+def combined_edge_ask_lines(edge, writing_nid):
+    """The per-edge lines of the combined call's YOUR EDGES block. The
+    node being written (`writing_nid`) is one endpoint; the other is
+    already written and FIXED (its text is in the case ledger above)."""
+    s, t = edge["source"], edge["target"]
+    if writing_nid == s:
+        src_note = "the claim you are writing in this call"
+        tgt_note = "already written and FIXED — see the case above"
+    else:
+        src_note = "already written and FIXED — see the case above"
+        tgt_note = "the claim you are writing in this call"
+    return [
+        f"  - edge {edge_id(edge)} [{s} -> {t}]:",
+        f"      evidence {s} ({src_note})",
+        f"      target {t} ({tgt_note})",
+        f"      {C.lr_effect_phrase(edge['lr'], t)}.",
+    ]
+
+
 def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
-                       loadbearing=False, feedback=None, only=None):
+                       loadbearing=False, feedback=None, only=None,
+                       case_block=None):
     """Generate reason pairs for defeasible edges whose SOURCE this chunk
     owns — all of them, or just the `only` (source, target) keys. Returns
     {(source, target): assembled reason text} for every pair that VALIDATES.
@@ -387,17 +567,22 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
         if group:
             system = base + (_LOADBEARING_SUFFIX if loadbearing else "")
             result.update(_generate_pairs(client, group, glossary, topic,
-                                          system, feedback))
+                                          system, feedback, case_block))
     return result
 
 
-def _generate_pairs(client, edges, glossary, topic, system, feedback):
-    """One direction group's generate → per-edge validate → retry loop."""
+def _generate_pairs(client, edges, glossary, topic, system, feedback,
+                    case_block=None):
+    """One direction group's generate → per-edge validate → retry loop.
+    `case_block` (combined mode's repair path) prepends the full case
+    ledger so regenerated link text keeps whole-graph visibility."""
     want = {(e["source"], e["target"]): e for e in edges}
 
     def build_user(keys, errors=None):
-        lines = [f"World: {topic.world}", f"Tone: {topic.tone}", "",
-                 f"Inferences ({len(keys)}):"]
+        lines = [f"World: {topic.world}", f"Tone: {topic.tone}", ""]
+        if case_block:
+            lines += [case_block, ""]
+        lines.append(f"Inferences ({len(keys)}):")
         for s, t in keys:
             e = want[(s, t)]
             direction, word = C.lr_to_phrase(e["lr"])

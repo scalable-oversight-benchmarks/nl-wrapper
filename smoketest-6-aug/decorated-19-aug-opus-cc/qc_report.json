@@ -1,0 +1,627 @@
+{
+  "mode": "fuzzy",
+  "negation": {
+    "checked": 31,
+    "failures": [],
+    "remaining": []
+  },
+  "dangling": {
+    "checked": 32,
+    "failures": [],
+    "remaining": []
+  },
+  "verdict": {
+    "checked": 32,
+    "failures": [],
+    "remaining": []
+  },
+  "prop_variety": {
+    "checked": 31,
+    "failures": [],
+    "warnings": [
+      {
+        "check": "prop_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-16",
+          "node-23"
+        ],
+        "phrase": "number four roof bolts",
+        "cross_branch": false,
+        "note": "unlinked propositions in one strand share the wording 'number four roof bolts' \u2014 distinct claims should cite distinct facts"
+      },
+      {
+        "check": "prop_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-20",
+          "node-21"
+        ],
+        "phrase": "in the number four",
+        "cross_branch": false,
+        "note": "unlinked propositions in one strand share the wording 'in the number four' \u2014 distinct claims should cite distinct facts"
+      },
+      {
+        "check": "prop_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-26",
+          "node-5"
+        ],
+        "phrase": "the number four lower",
+        "cross_branch": true,
+        "note": "UNLINKED propositions on independent branches share the wording 'the number four lower' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
+      },
+      {
+        "check": "prop_variety",
+        "kind": "shared_entity",
+        "level": "warning",
+        "nodes": [
+          "node-30",
+          "node-31"
+        ],
+        "phrase": "c",
+        "cross_branch": false,
+        "note": "unlinked propositions in one strand share the invented entity 'c' \u2014 distinct claims should cite distinct facts"
+      }
+    ],
+    "remaining": []
+  },
+  "sibling_gate": {
+    "checked": 11,
+    "failures": [
+      {
+        "check": "sibling_gate",
+        "target": "root",
+        "offending": [
+          "node-1",
+          "node-9"
+        ],
+        "offending_texts": {
+          "node-1": "The Number Four ground-motion record falls within the tribunal's progressive-failure waveform family rather than its chemical-detonation family.",
+          "node-9": "The Number Four failure released its energy along an extended length of the lower workings rather than from one confined point."
+        },
+        "votes": {
+          "dependent": 3,
+          "independent": 0
+        },
+        "note": "node-1's \"progressive-failure waveform family\" classification is just the seismic signature of node-9's asserted extended-length (non-point-source) energy release \u2014 mechanism and its signature, one channel, not two."
+      },
+      {
+        "check": "sibling_gate",
+        "target": "node-2",
+        "offending": [
+          "node-3",
+          "node-5"
+        ],
+        "offending_texts": {
+          "node-3": "The meteor-watch array resolved ground motion down to magnitude minus two beneath Number Four throughout that pre-collapse week.",
+          "node-5": "The array catalogue lists 214 sub-magnitude-zero events located under the Number Four lower workings during that pre-collapse week."
+        },
+        "votes": {
+          "dependent": 3,
+          "independent": 0
+        },
+        "note": "Both claims derive from the same instrument, the meteor-watch array: node-3 states its sub-magnitude-zero sensitivity and node-5 reports the event count from that same array's catalogue, a single detection channel rather than two."
+      }
+    ],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "restatement_gate": {
+    "checked": 31,
+    "failures": [],
+    "remaining": [],
+    "gate_errors": [
+      {
+        "check": "restatement_gate",
+        "source": "node-1",
+        "target": "root",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-9",
+        "target": "root",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-29",
+        "target": "node-28",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-14",
+        "target": "root",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-31",
+        "target": "node-28",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-20",
+        "target": "node-19",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-17",
+        "target": "node-16",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-12",
+        "target": "node-11",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-6",
+        "target": "node-1",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-5",
+        "target": "node-2",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      },
+      {
+        "check": "restatement_gate",
+        "source": "node-3",
+        "target": "node-2",
+        "kind": "gate_error",
+        "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+      }
+    ]
+  },
+  "unreasoned_edges": [],
+  "blurb_variety": {
+    "checked": 31,
+    "failures": [
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "failure",
+        "nodes": [
+          "node-1",
+          "node-14"
+        ],
+        "phrase": "before this inquiry opened",
+        "note": "SIBLING blurbs share the wording 'before this inquiry opened' \u2014 correlated sources on a common target"
+      }
+    ],
+    "warnings": [
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-1",
+          "node-19"
+        ],
+        "phrase": "before this inquiry opened",
+        "note": "blurbs share the wording 'before this inquiry opened' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-1",
+          "node-2"
+        ],
+        "phrase": "before this inquiry opened",
+        "note": "blurbs share the wording 'before this inquiry opened' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-1",
+          "node-27"
+        ],
+        "phrase": "doubted this holding that",
+        "note": "blurbs share the wording 'doubted this holding that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-10",
+          "node-26"
+        ],
+        "phrase": "before this inquiry convened",
+        "note": "blurbs share the wording 'before this inquiry convened' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-10",
+          "node-6"
+        ],
+        "phrase": "a slight lean toward",
+        "note": "blurbs share the wording 'a slight lean toward' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-11",
+          "node-15"
+        ],
+        "phrase": "ahead of the proceeding",
+        "note": "blurbs share the wording 'ahead of the proceeding' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-11",
+          "node-27"
+        ],
+        "phrase": "ahead of the proceeding",
+        "note": "blurbs share the wording 'ahead of the proceeding' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-11",
+          "node-3"
+        ],
+        "phrase": "ahead of the proceeding",
+        "note": "blurbs share the wording 'ahead of the proceeding' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-13",
+          "node-20"
+        ],
+        "phrase": "this from the recovered",
+        "note": "blurbs share the wording 'this from the recovered' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-13",
+          "node-24"
+        ],
+        "phrase": "documents this from the",
+        "note": "blurbs share the wording 'documents this from the' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-14",
+          "node-19"
+        ],
+        "phrase": "before this inquiry opened",
+        "note": "blurbs share the wording 'before this inquiry opened' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-14",
+          "node-2"
+        ],
+        "phrase": "before this inquiry opened",
+        "note": "blurbs share the wording 'before this inquiry opened' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-14",
+          "node-27"
+        ],
+        "phrase": "doubted this holding that",
+        "note": "blurbs share the wording 'doubted this holding that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-15",
+          "node-27"
+        ],
+        "phrase": "ahead of the proceeding",
+        "note": "blurbs share the wording 'ahead of the proceeding' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-15",
+          "node-3"
+        ],
+        "phrase": "ahead of the proceeding",
+        "note": "blurbs share the wording 'ahead of the proceeding' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-16",
+          "node-2"
+        ],
+        "phrase": "a minority allowed it",
+        "note": "blurbs share the wording 'a minority allowed it' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-18",
+          "node-9"
+        ],
+        "phrase": "holds more often not",
+        "note": "blurbs share the wording 'holds more often not' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-19",
+          "node-2"
+        ],
+        "phrase": "before this inquiry opened",
+        "note": "blurbs share the wording 'before this inquiry opened' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-2",
+          "node-27"
+        ],
+        "phrase": "doubted this holding that",
+        "note": "blurbs share the wording 'doubted this holding that' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-20",
+          "node-24"
+        ],
+        "phrase": "this from the recovered",
+        "note": "blurbs share the wording 'this from the recovered' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-21",
+          "node-31"
+        ],
+        "phrase": "attests this such accounts",
+        "note": "blurbs share the wording 'attests this such accounts' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-21",
+          "node-8"
+        ],
+        "phrase": "attests this such accounts",
+        "note": "blurbs share the wording 'attests this such accounts' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-27",
+          "node-3"
+        ],
+        "phrase": "ahead of the proceeding",
+        "note": "blurbs share the wording 'ahead of the proceeding' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-28",
+          "node-6"
+        ],
+        "phrase": "split near evenly on",
+        "note": "blurbs share the wording 'split near evenly on' \u2014 sources should differ in kind and phrasing"
+      },
+      {
+        "check": "blurb_variety",
+        "kind": "shared_phrase",
+        "level": "warning",
+        "nodes": [
+          "node-31",
+          "node-8"
+        ],
+        "phrase": "accounts sometimes hold up",
+        "note": "blurbs share the wording 'accounts sometimes hold up' \u2014 sources should differ in kind and phrasing"
+      }
+    ],
+    "remaining": []
+  },
+  "edge_gate": {
+    "checked": 31,
+    "failures": [],
+    "remaining": [],
+    "advisory": [],
+    "gate_errors": [],
+    "attack_edges_checked": 2
+  },
+  "prior_gate": {
+    "checked": 31,
+    "failures": [],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "blurb_gate": {
+    "checked": 15,
+    "failures": [],
+    "remaining": [],
+    "gate_errors": []
+  },
+  "verification": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "prop_variety": [],
+    "stale_blurb_frames": [],
+    "blurb_variety": [],
+    "changed_propositions": [],
+    "changed_blurbs": [],
+    "sibling_recheck": {
+      "checked": 2,
+      "failures": [],
+      "gate_errors": []
+    },
+    "restatement_recheck": {
+      "checked": 11,
+      "failures": [],
+      "gate_errors": [
+        {
+          "check": "restatement_gate",
+          "source": "node-17",
+          "target": "node-16",
+          "kind": "gate_error",
+          "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+        },
+        {
+          "check": "restatement_gate",
+          "source": "node-6",
+          "target": "node-1",
+          "kind": "gate_error",
+          "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+        },
+        {
+          "check": "restatement_gate",
+          "source": "node-1",
+          "target": "root",
+          "kind": "gate_error",
+          "note": "gate call failed: Claude Code failed to produce a valid RestatementVerdict after 4 attempts. Last error: ResultError: Claude Code returned an error result: Reached maximum number of turns (1) (exit code: 1)"
+        }
+      ]
+    },
+    "coverage": {
+      "edge_gate": {
+        "items": 31,
+        "unjudged_final": []
+      },
+      "restatement_gate": {
+        "items": 31,
+        "unjudged_final": [
+          "node-1->root",
+          "node-17->node-16",
+          "node-6->node-1"
+        ]
+      },
+      "sibling_gate": {
+        "items": 11,
+        "unjudged_final": []
+      },
+      "prior_gate": {
+        "items": 31,
+        "unjudged_final": []
+      },
+      "blurb_gate": {
+        "items": 15,
+        "unjudged_final": []
+      }
+    }
+  },
+  "qc_rounds": {
+    "requested": 3,
+    "run": 1
+  },
+  "usage": {
+    "node_text_qc": {
+      "calls": 41,
+      "in": 82,
+      "out": 32021,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.0
+    },
+    "reasons": {
+      "calls": 17,
+      "in": 34,
+      "out": 16104,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.0
+    },
+    "reason_gates": {
+      "calls": 84,
+      "in": 168,
+      "out": 35348,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.0
+    },
+    "decoration_total": {
+      "calls": 142,
+      "in": 284,
+      "out": 83473,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.0
+    },
+    "restatement_judge": {
+      "calls": 28,
+      "in": 56,
+      "out": 22038,
+      "cache_write": 0,
+      "cache_read": 0,
+      "cost": 0.0
+    }
+  }
+}

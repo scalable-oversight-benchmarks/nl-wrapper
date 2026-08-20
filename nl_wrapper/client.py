@@ -526,7 +526,7 @@ DEFAULT_MODELS = {
 # default client.
 TASK_KINDS = {
     "topic": ("topic", "branches"),
-    "annotate": ("annotate", "plan"),
+    "annotate": ("annotate", "plan", "annotate_edges"),
     "reasons": ("edge_reasons",),
     "blurbs": ("prior_blurbs",),
     "edge_gate": ("qc_lr",),

@@ -11,6 +11,7 @@ Gates are the deliberate seam for the deferred generate -> blind-guess ->
 revise iteration: each is exactly the loop's inner measurement.
 """
 import re
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from . import calibration as C
@@ -582,6 +583,169 @@ def blurb_variety(prior_reasons, graph=None, min_ngram=4):
     return out
 
 
+_PV_CALENDAR = {
+    "january", "february", "march", "april", "may", "june", "july",
+    "august", "september", "october", "november", "december", "monday",
+    "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+}
+
+
+def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
+                 topical_at=4):
+    """Deterministic cross-proposition variety net over the GLOSSARY — the
+    annotation-level counterpart of `blurb_variety`. Chunked annotation can
+    only STEER strands apart (avoid-lists, boundary quotes); this net
+    VERIFIES the result: two propositions with no inferential relationship
+    must not share an invented proper-noun entity or a `min_ngram`-token run
+    of content words — either one makes nominally independent claims turn on
+    the same fact, actor, or record (hidden evidential dependence), or is
+    plain duplication.
+
+    Exempt — each is a legitimate sharing channel:
+      - the root proposition (fixed input) and every pair involving it;
+      - pairs linked by a DIRECTED PATH (edges, conjunction links, an
+        undercutter and the endpoints of the edge it attacks): an evidence
+        chain legitimately stays on one subject, and its degenerate cases
+        are the negation net's and the restatement gate's job;
+      - members of one conjunction group (they jointly state one condition);
+      - entity phrases named in `exempt_texts` (pass the topic's root claim
+        and world blurb — the debate's shared furniture), including any
+        phrase sharing a content token with one of those entities ("Finch's
+        workshop" when the root claim names Aldous Finch);
+      - entities appearing in >= `topical_at` propositions, and n-gram
+        windows appearing in >= `topical_at` propositions (graph-wide
+        recurrence is topical furniture — the debate's central event — not
+        a leak between two strands);
+      - n-gram windows made of pure stop/register tokens, or occurring
+        verbatim in `exempt_texts`.
+
+    Severity — calibrated on the pilot's 50 real glossaries: a failure
+    needs BOTH a cross-branch pair (no undirected link path avoiding the
+    root connects them: BN-independent strands no annotation prompt ever
+    showed side by side, and no other check covers) AND a STRONG signal —
+    a shared entity, two or more shared windows (a >= 5-token run or two
+    separate loci), or a numeral-bearing window. A single plain shared
+    window is register/idiom often enough ("at the time of", "by a wide
+    margin") that it stays advisory. Everything else is level="warning"
+    (same strand: siblings/cousins, where the sibling gate provides the
+    judged check). Returns collision dicts; `nodes` is sorted."""
+    props = {nid: str(p) for nid, p in glossary.items() if nid != root_id}
+    links = [(e["source"], e["target"]) for e in graph["edges"]]
+    for c in graph.get("conjunctions") or []:
+        links += [(s, c["target"]) for s in c["sources"]]
+    for e in graph["edges"]:
+        ucs = (e.get("undercutter_ids")
+               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+        for uc in ucs:
+            links += [(uc, e["source"]), (uc, e["target"])]
+    conj_pairs = {frozenset((a, b)) for g in graph.get("conjunctions") or []
+                  for a in g["sources"] for b in g["sources"] if a != b}
+
+    fwd = {}
+    for s, t in links:
+        fwd.setdefault(s, set()).add(t)
+
+    def _reach(a):
+        out, stack = set(), [a]
+        while stack:
+            for y in fwd.get(stack.pop(), ()):
+                if y not in out:
+                    out.add(y)
+                    stack.append(y)
+        return out
+
+    reach = {nid: _reach(nid) for nid in props}
+
+    # strand components: undirected connectivity over the same links with
+    # the root removed — the separate channels the root's evidence arrives by
+    parent = {nid: nid for nid in props}
+
+    def _find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for s, t in links:
+        if s in parent and t in parent:
+            rs, rt = _find(s), _find(t)
+            if rs != rt:
+                parent[rs] = rt
+
+    ex_phrases, ex_tokens = set(), set()
+    for t in exempt_texts:
+        for ph in _pn_phrases(str(t)):
+            ex_phrases.add(ph)
+            ex_tokens.update(_norm_token(w) for w in ph.split()
+                             if w not in _VARIETY_STOP)
+
+    def _exempt(ph):
+        words = ph.split()
+        # capitalized calendar words are date anchors, not invented entities
+        if all(w in _PV_CALENDAR or w in _VARIETY_STOP for w in words):
+            return True
+        return (ph in ex_phrases
+                or any(_norm_token(w) in ex_tokens for w in words))
+
+    ents = {nid: {ph for ph in _pn_phrases(p) if not _exempt(ph)}
+            for nid, p in props.items()}
+    seen_in = Counter()
+    for ps in ents.values():
+        seen_in.update(ps)
+    topical = {ph for ph, n in seen_in.items() if n >= topical_at}
+
+    ex_wins = set()
+    for t in exempt_texts:
+        tk = _tokens(t)
+        ex_wins |= {tuple(tk[j:j + min_ngram])
+                    for j in range(len(tk) - min_ngram + 1)}
+
+    def _wins(p):
+        tk = _tokens(p)
+        return {w for w in (tuple(tk[j:j + min_ngram])
+                            for j in range(len(tk) - min_ngram + 1))
+                if w not in ex_wins
+                and not all(t in _VARIETY_STOP for t in w)}
+
+    win = {nid: _wins(p) for nid, p in props.items()}
+    win_df = Counter()
+    for ws in win.values():
+        win_df.update(ws)
+    furniture = {w for w, n in win_df.items() if n >= topical_at}
+
+    out, nids = [], sorted(props)
+    for i, a in enumerate(nids):
+        for b in nids[i + 1:]:
+            if (b in reach[a] or a in reach[b]
+                    or frozenset((a, b)) in conj_pairs):
+                continue
+            shared_e = (ents[a] & ents[b]) - topical
+            shared_w = (win[a] & win[b]) - furniture
+            if not (shared_e or shared_w):
+                continue
+            cross = _find(a) != _find(b)
+            strong = (bool(shared_e) or len(shared_w) >= 2
+                      or any(any(ch.isdigit() for ch in t)
+                             for w in shared_w for t in w))
+            if shared_e:
+                kind, ph = "shared_entity", min(shared_e)
+                what = f"the invented entity {ph!r}"
+            else:
+                kind, ph = "shared_phrase", " ".join(min(shared_w))
+                what = f"the wording {ph!r}"
+            out.append({
+                "check": "prop_variety", "kind": kind,
+                "level": "failure" if (cross and strong) else "warning",
+                "nodes": [a, b], "phrase": ph, "cross_branch": cross,
+                "note": (f"UNLINKED propositions on independent branches "
+                         f"share {what} — each strand must stand on its own "
+                         f"facts, or the claims are hiddenly dependent"
+                         if cross else
+                         f"unlinked propositions in one strand share {what}"
+                         f" — distinct claims should cite distinct facts")})
+    return out
+
+
 # ── blind gate: restatement (propositions only — the split-out check) ──────
 # Runs on `judge_client` when the pipeline has one: the audit showed the
 # cheap judge NEVER fires this sub-check inside the edge gate (0 of 37, vs
@@ -803,7 +967,11 @@ that one evidence claim checked out should not change your expectation about
 whether the others do.
 
 There are exactly TWO failure modes, and both require you to NAME the shared
-thing in the claims' own wording — if you cannot, the set passes:
+thing concretely — either in the claims' own wording, or (failure mode 2
+only) as the specific unstated state both claims register: one named organ's
+failure, one event's energy release, one act of tampering. A vague "they
+could share a common cause" or "a forger could fake both" does not count —
+if you cannot name the shared thing specifically, the set passes:
 
 1. A shared epistemic WARRANT: the same named expert, witness, or team
    vouching twice; the same instrument or test behind two results; the same
@@ -811,32 +979,60 @@ thing in the claims' own wording — if you cannot, the set passes:
    claims (e.g. every claim is a different piece of the royal treasury's own
    paperwork, which one treasury insider could fabricate wholesale).
 
-2. A shared EVENT or MECHANISM in the world: one claim asserts an
-   occurrence, and a sibling describes that same occurrence's cause,
-   mechanism, component, or consequence — the claims sit on ONE causal
-   chain rather than being parallel channels. Test it with the target
-   settled FALSE: if some OTHER explanation of the shared event would make
-   both claims true together, then learning one still sharply shifts the
-   other. (Example shape: sibling A "the shortage was the product of a
-   coordinated squeeze"; sibling B "foreign merchants coordinated a
-   restriction of shipments" — B is the mechanism of A's squeeze, so
-   whoever ran the squeeze, B true makes A near-certain.) This includes
-   DERIVED QUANTITIES: if one sibling's measured value is computed from,
-   a component of, or arithmetically entailed by another sibling's
-   measured value (a concentration and the volume it is diluted in; a
-   total and one of its addends), those are one measurement channel
-   wearing two labels, not two channels.
+2. A shared EVENT or MECHANISM in the world: the claims sit on ONE causal
+   chain, or hang off ONE shared occurrence or condition, rather than
+   being parallel channels. The operative test — run it for EVERY pair
+   of siblings, not just pairs with overlapping wording, and with the
+   target claim left UNSETTLED (the case never conditions on its truth
+   or falsity): would learning that one sibling checked out, on its own,
+   sharply shift your expectation that the other does through anything
+   BESIDES the target's own assertion? If yes, the pair is correlated by
+   something other than the target — name it, and the set fails. The shapes this takes:
+     - CHAIN LINKS: one claim asserts an occurrence and a sibling
+       describes that same occurrence's cause, mechanism, component, or
+       consequence. (Example shape: sibling A "the shortage was the
+       product of a coordinated squeeze"; sibling B "foreign merchants
+       coordinated a restriction of shipments" — B is the mechanism of
+       A's squeeze, so whoever ran the squeeze, B true makes A
+       near-certain.)
+     - ENTAILED CONSEQUENCES at a fixed lag: one sibling's asserted
+       events fix — by arithmetic or a known biological, seasonal, or
+       procedural constant — the date, count, or content that another
+       sibling's record shows (a conception season entails the birth
+       month a breeding log will show; a harvest date entails the tithe
+       date). The record is downstream of the first sibling's events,
+       not a second channel.
+     - TWO READOUTS OF ONE CONDITION: different tests, laboratories, or
+       examiners each measuring the same underlying state, organ,
+       property, or single instant one step below the target (a hormone
+       assay and a tissue section both reading one gland's failure; two
+       instruments both registering how one event released its energy;
+       two physical traces left by one act of tampering). Distinct
+       instruments and institutions defeat failure mode 1, NOT this one —
+       what is shared is the measured condition, not the measuring
+       apparatus.
+     - DERIVED QUANTITIES: one sibling's measured value is computed from,
+       a component of, or arithmetically entailed by another sibling's
+       measured value (a concentration and the volume it is diluted in; a
+       total and one of its addends) — one measurement channel wearing
+       two labels.
 
-   SCOPE LIMIT on failure mode 2 — the shared occurrence must be stated in
-   a SIBLING, never in the TARGET. Every sibling is evidence ABOUT the
-   target, so all of them necessarily concern the target's own asserted
-   event or state; several different observations, records, or
-   measurements OF that event (a sensor reading, a log entry, a witness
-   account of the same shutdown) are the INTENDED parallel channels, not
-   one causal chain. "These claims all describe the same event" is a
-   failure only when that event is asserted by one of the SIBLINGS — if
-   the only shared thing is the event the target itself asserts, the set
-   passes.
+   SCOPE LIMIT on failure mode 2 — the shared thing must be something
+   OTHER than the state the target itself asserts. Every sibling is
+   evidence ABOUT the target, so several different observations, records,
+   or witness accounts OF the target's own asserted event (a sensor
+   reading, a log entry, a witness account of the same shutdown) are the
+   INTENDED parallel channels, not one causal chain. The line to draw:
+   name the correlation's carrier. If it is exactly the target's own
+   assertion, the set passes. If it is anything narrower or different —
+   an intermediate event, a shared underlying condition, an upstream
+   cause standing between the target and the observations, or one
+   sibling's own asserted occurrence — the set fails, and the note must
+   name that carrier. (Target "the hybrids are sterile" with siblings
+   reporting a chromosome study and a semen study passes only if the two
+   connect solely through sterility itself; if both are readouts of one
+   testis's failed development, that condition — not sterility — is the
+   carrier, and the set fails.)
 
 Do NOT report a failure for:
   - claims that merely bear on the same target through different channels —

@@ -76,6 +76,17 @@ class ChunkEdgeReasons(BaseModel):
     reasons: List[EdgeReason]
 
 
+class NodeAnnotationWithEdges(BaseModel):
+    """Combined per-node annotation (--annotate-edges): the node's
+    proposition plus a reason pair for each of its outgoing inferences to
+    already-annotated targets, written together in one call. No theme
+    field: the batch schema's chunk theme is record-keeping nothing
+    downstream consumes, and with chunkmates visible verbatim in every
+    call it steers nothing either."""
+    propositions: List[NodeProp]     # exactly one entry: the asked node
+    reasons: List[EdgeReason]        # one per listed inference (may be [])
+
+
 class NodeBlurb(BaseModel):
     node_id: str
     blurb: str              # source-credibility blurb; refers to the claim

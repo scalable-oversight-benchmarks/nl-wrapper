@@ -550,7 +550,8 @@ def test_mock_pipeline_flag_combos():
     # verification sweep always present)
     res = _run(qc=False)
     assert sorted(res["qc"]) == ["blurb_variety", "dangling", "mode",
-                                 "negation", "unreasoned_edges", "usage",
+                                 "negation", "prop_variety",
+                                 "unreasoned_edges", "usage",
                                  "verdict", "verification"]
     assert res["qc"]["usage"]["reason_gates"]["calls"] == 0
     # both-off combos error
@@ -993,7 +994,11 @@ def test_call_log_contexts():
 def test_sibling_gate_prompt_has_both_modes():
     s = qc.SIBLING_GATE_SYSTEM
     assert "shared epistemic WARRANT" in s
-    assert "shared EVENT or MECHANISM" in s and "settled FALSE" in s
+    assert "shared EVENT or MECHANISM" in s
+    # the operative test is MARGINAL: the target is never conditioned on
+    assert "left UNSETTLED" in s
+    assert "BESIDES the target's own assertion" in s
+    assert "settle the target claim FALSE" not in s
 
 
 def test_slot_swap_routing():
