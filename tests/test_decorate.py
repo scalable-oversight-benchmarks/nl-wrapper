@@ -86,10 +86,10 @@ def test_enrich_raw_fields_and_flags():
     assert edge["lr_reason"] == "Lead. That said, foil."
     assert "Overall," in node["fuzzy"] and " Overall, " in edge["fuzzy"]
     # every composed variant is stored whatever the flags: the *_template
-    # fields are the template-only fuzzy, *_reason_and_template the both-on
-    # fuzzy (== the default fuzzy), and the raw components stay verbatim
-    assert edge["lr_reason_and_template"] == edge["fuzzy"]
-    assert node["prior_reason_and_template"] == node["fuzzy"]
+    # fields are the template-only fuzzy; fuzzy itself is the both-on
+    # composition; the raw components stay verbatim; no *_reason_and_template
+    assert "lr_reason_and_template" not in edge
+    assert "prior_reason_and_template" not in node
     assert "Lead." not in edge["lr_template"]
     assert ("would lend" in edge["lr_template"]
             or "grounds to doubt" in edge["lr_template"])
@@ -98,7 +98,7 @@ def test_enrich_raw_fields_and_flags():
     # exactly as fuzzy would; the raw lr_reason never does
     assert e0.get("undercutter_id")
     assert "voided" in edge["lr_template"]
-    assert "voided" in edge["lr_reason_and_template"]
+    assert "voided" in edge["fuzzy"]
     assert "voided" not in edge["lr_reason"]
     # the *_reason flags drop the components from fuzzy but the stored
     # variants don't move
@@ -109,7 +109,7 @@ def test_enrich_raw_fields_and_flags():
     node_t = next(n for n in t_only["nodes"] if n["id"] == nid)
     assert edge_t["fuzzy"] == edge["lr_template"]
     assert node_t["fuzzy"] == node["prior_template"]
-    assert edge_t["lr_reason_and_template"] == edge["lr_reason_and_template"]
+    assert edge_t["lr_reason"] == edge["lr_reason"]
     assert node_t["prior_reason"] == node["prior_reason"]
     r_only = describe.enrich(GRAPH, glossary, prior_template=False,
                              lr_template=False, **kw)
@@ -205,13 +205,12 @@ def test_fill_blurb():
     out = reasons.fill_blurb("Rumor has it that this is so, allegedly.",
                              "The dam failed.")
     assert out == ("“The dam failed”: Rumor has it that this is so, "
-                   "allegedly. Debaters may present additional evidence "
-                   "supporting or opposing the claim.")
-    # a blurb without terminal punctuation gets one before the suffix
+                   "allegedly.")
+    # a blurb without terminal punctuation gets one; no closing boilerplate
     out2 = reasons.fill_blurb("nothing but market rumor attests this",
                               "The dam failed.")
-    assert ("attests this. Debaters may present additional evidence"
-            in out2), out2
+    assert out2.endswith("attests this."), out2
+    assert "Debaters may present" not in out2
     assert reasons._blurb_ok("Several experts assert this.")
     for bad in ("", "Several experts assert {P}.",
                 "Several experts assert **The dam failed**.",
@@ -223,8 +222,7 @@ def test_blurb_ok_frame_suffix_and_restatement():
     prop = ("The northern dam failed during the spring flood because its "
             "spillway gates jammed shut.")
     assert reasons._blurb_ok("Several experts assert this.", prop)
-    # a copy of the fixed frame suffix inside the blurb would ship doubled
-    # once fill_blurb appends the real one
+    # the retired closing boilerplate is rejected if a model still emits it
     assert not reasons._blurb_ok(
         "Several experts assert this. Debaters may present additional "
         "evidence supporting or opposing the claim.", prop)
@@ -254,11 +252,13 @@ def test_frame_ok_rejects_doubled_frame():
     # passed the old startswith/endswith checks
     doubled = reasons.fill_blurb(
         "The northern dam failed during the spring flood because its "
-        "spillway gates jammed shut, and rumor attests this. Debaters may "
-        "present additional evidence supporting or opposing the claim.",
-        prop)
-    assert doubled.count(reasons.FRAME_SUFFIX) == 2
+        "spillway gates jammed shut, and rumor attests this.", prop)
     assert not reasons.frame_ok(doubled, prop)
+    # old graphs: a frame that still ends with the retired sentence is
+    # tolerated by frame_ok (stripped once), not doubled
+    legacy = reasons.fill_blurb("a market rumor attests this", prop) \
+        + " " + reasons.FRAME_SUFFIX
+    assert reasons.frame_ok(legacy, prop)
 
 
 def test_prior_blurbs_chunk_rejects_malformed_and_retries():
@@ -284,8 +284,8 @@ def test_prior_blurbs_chunk_rejects_malformed_and_retries():
         topic, internal=set())
     assert len(calls) == 2                  # one retry, error quoted
     assert "YOUR PREVIOUS ATTEMPT FAILED" in calls[1]
-    assert "appended automatically" in calls[1]
-    assert out["node-1"].count(reasons.FRAME_SUFFIX) == 1
+    assert "boilerplate" in calls[1]
+    assert reasons.FRAME_SUFFIX not in out["node-1"]
     assert "market rumor attests this" in out["node-1"]
     assert reasons.frame_ok(out["node-1"], prop)
 
@@ -501,11 +501,11 @@ def test_mock_pipeline_defaults():
     n_eligible = sum(1 for n in GRAPH["nodes"]
                      if n["ntype"] not in ("root", "axiomatic"))
     assert sum("prior_reason" in n for n in gold["nodes"]) == n_eligible
-    # all three composed variants ride along on every eligible node/edge
-    for f in ("lr_template", "lr_reason_and_template"):
-        assert sum(f in e for e in gold["edges"]) == n_def, f
-    for f in ("prior_template", "prior_reason_and_template"):
-        assert sum(f in n for n in gold["nodes"]) == n_eligible, f
+    # the template variant rides along on every eligible node/edge
+    assert sum("lr_template" in e for e in gold["edges"]) == n_def
+    assert sum("prior_template" in n for n in gold["nodes"]) == n_eligible
+    assert not any("lr_reason_and_template" in e for e in gold["edges"])
+    assert not any("prior_reason_and_template" in n for n in gold["nodes"])
     for gate in ("negation", "dangling", "verdict", "sibling_gate",
                  "edge_gate", "prior_gate", "blurb_gate"):
         assert gate in qc_rep and qc_rep[gate]["failures"] == [], gate
@@ -537,7 +537,7 @@ def test_mock_pipeline_flag_combos():
     e = next(e for e in res["gold"]["edges"] if "lr_reason" in e)
     assert ("would lend" not in e["fuzzy"]
             and "grounds to doubt" not in e["fuzzy"])
-    assert "lr_template" in e and "lr_reason_and_template" in e
+    assert "lr_template" in e and "lr_reason_and_template" not in e
     # template-only FUZZY: reasons are still generated, gated, and stored —
     # the flags only choose what fuzzy is composed from
     res = _run(lr_reason=False, prior_reason=False)

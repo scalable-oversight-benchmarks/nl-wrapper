@@ -194,6 +194,14 @@ Rules for propositions:
     "those same records", "this season", "the aforementioned audit") whose
     referent is stated in some OTHER claim — name the referent inside the
     proposition itself (a dated event, a named place, record, or actor).
+    Never state a COUNT, TOTALITY, or UNIQUENESS over the case's own
+    records, exhibits, or observations — "the only surviving text", "the
+    sole archived capture", "the original message" (implying a copy exists
+    elsewhere), "all ninety tablets", "both epochs", "the four other
+    standards", "the counted shutter": each tells a reader how much other
+    evidence exists or presupposes an exhibit they have not been shown.
+    State the one observation plainly ("Ceyla-4's continuum slope at the
+    March epoch…", "a thorium-argon exposure fired every ten minutes…").
     This applies with full force to conclusions that sum up the evidence
     below them:
       BAD:  "The cumulative effect of these disruptive deliveries forced the

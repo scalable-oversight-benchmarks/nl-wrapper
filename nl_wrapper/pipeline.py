@@ -2019,8 +2019,9 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                  checkpoint_path=checkpoint_path, resume=resume, log=log)
     # reasons + blurbs are always generated (and gated) — the four
     # fuzzy-composition flags only choose what `fuzzy` is composed from,
-    # while the enriched gold stores every variant (`*_template`, raw
-    # `*_reason`, `*_reason_and_template`) whatever the flags say
+    # while the enriched gold stores the `*_template` variant and the raw
+    # `*_reason` component whatever the flags say (fuzzy = the both-on
+    # composition)
     glossary, prior_reasons, lr_reasons, qc_report, dec_lines = _decorate(
         client, graph, p["chunks"], p["topic"], p["root_id"],
         p["annotations"], p["reannotate"], concurrency,
@@ -2347,8 +2348,8 @@ def main():
                          "edge fuzzy text (default on); with --lr-template "
                          "the fuzzy is '{reasons} Overall, {template}'. The "
                          "pair is generated, gated, and stored on every "
-                         "defeasible edge (lr_template / lr_reason / "
-                         "lr_reason_and_template) whichever flags are set")
+                         "defeasible edge (lr_template / lr_reason) "
+                         "whichever flags are set")
     ap.add_argument("--prior-template", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="include the deterministic prior sentence in node "
@@ -2360,8 +2361,7 @@ def main():
                          "--prior-template the fuzzy is '{blurb} Overall, "
                          "{template}'. The blurb is generated, gated, and "
                          "stored on every eligible node (prior_template / "
-                         "prior_reason / prior_reason_and_template) "
-                         "whichever flags are set")
+                         "prior_reason) whichever flags are set")
     ap.add_argument("--negate-root", action=argparse.BooleanOptionalAction,
                     default=None,
                     help="force the root claim's framing: --negate-root = "

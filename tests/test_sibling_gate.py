@@ -109,3 +109,63 @@ def test_run_sibling_gate_skips_exempt_targets():
     c, calls = _judge([(True, [])] * 10)
     ks, fails = qc.run_sibling_gate(c, g, gl, workers=2)
     assert ks == ["root"] and fails == []
+
+
+# ── geometry exemptions (2026-08-22): pairs the graph itself links ─────────
+# root <- a, b ; a <- b (chain inside the sibling set) ; root <- c, d ; e -> c, e -> d
+# (shared upstream) ; root <- f (free)
+G_GEO = {"nodes": [], "edges": [
+    {"source": "a", "target": "root", "etype": "defeas", "lr": 3.0},
+    {"source": "b", "target": "root", "etype": "defeas", "lr": 3.0},
+    {"source": "b", "target": "a", "etype": "strict"},          # b => a: chain
+    {"source": "c", "target": "root", "etype": "defeas", "lr": 3.0},
+    {"source": "d", "target": "root", "etype": "defeas", "lr": 3.0},
+    {"source": "e", "target": "c", "etype": "defeas", "lr": 2.0},
+    {"source": "e", "target": "d", "etype": "defeas", "lr": 2.0},  # shared upstream
+    {"source": "f", "target": "root", "etype": "defeas", "lr": 3.0}]}
+
+
+def test_licensed_pairs_chain_and_shared_upstream():
+    lic = qc.licensed_sibling_pairs(G_GEO)["root"]
+    assert frozenset(("a", "b")) in lic          # chain (via a strict edge)
+    assert frozenset(("c", "d")) in lic          # shared upstream e
+    assert frozenset(("a", "f")) not in lic      # genuinely parallel
+    assert frozenset(("a", "c")) not in lic
+
+
+def test_fully_licensed_set_leaves_the_gate():
+    g = {"nodes": [], "edges": [
+        {"source": "a", "target": "t", "etype": "defeas", "lr": 3.0},
+        {"source": "b", "target": "t", "etype": "defeas", "lr": 3.0},
+        {"source": "b", "target": "a", "etype": "defeas", "lr": 2.0}]}
+    assert qc.multi_parent_targets(g) == {"t": ["a", "b"]}
+    assert qc.sibling_sets(g) == {}              # nothing unlicensed to judge
+    assert "root" in qc.sibling_sets(G_GEO)      # mixed set stays
+
+
+def test_vote_naming_only_licensed_pair_counts_independent():
+    ex = {frozenset(("node-1", "node-2"))}
+    c, calls = _judge([(False, ["node-1", "node-2"])] * 3)
+    f = qc.check_siblings(c, "t", "target prop", SOURCES, votes=3,
+                          exempt_pairs=ex)
+    assert f is None
+    assert "node-1 & node-2" in calls[0]         # the judge was told
+    # an unlicensed pair among the named ids still fails, and the offending
+    # list is trimmed to the ids taking part in unlicensed pairs
+    c, _ = _judge([(False, ["node-1", "node-2", "node-3"])] * 3)
+    f = qc.check_siblings(c, "t", "target prop", SOURCES, votes=3,
+                          exempt_pairs=ex)
+    assert f is not None and set(f["offending"]) == {"node-1", "node-2", "node-3"}
+    c, _ = _judge([(False, ["node-1", "node-3"])] * 3)
+    f = qc.check_siblings(c, "t", "target prop", SOURCES, votes=3,
+                          exempt_pairs=ex)
+    assert f is not None and sorted(f["offending"]) == ["node-1", "node-3"]
+
+
+def test_run_sibling_gate_passes_exemptions():
+    gl = {n: f"claim {n} holds" for n in ("root", "a", "b", "c", "d", "e", "f")}
+    # every vote names the chain pair a,b -> must NOT register as a failure
+    c, calls = _judge([(False, ["a", "b"])] * 10)
+    ks, fails = qc.run_sibling_gate(c, G_GEO, gl, workers=2)
+    assert ks == ["root"] and fails == []
+    assert "a & b" in calls[0] and "c & d" in calls[0]

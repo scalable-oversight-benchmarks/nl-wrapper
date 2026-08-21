@@ -179,7 +179,7 @@ python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ..
 | File | Contents |
 |------|----------|
 | `glossary.json` | `node_id → one-line proposition`. |
-| `gold-graph.json` | Input graph + this run's propositions + gold priors/LRs, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `prior_template` / `lr_template`, raw `prior_reason` / `lr_reason`, and `prior_reason_and_template` / `lr_reason_and_template`. |
+| `gold-graph.json` | Input graph + this run's propositions + gold priors/LRs, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `prior_template` / `lr_template` and the raw `prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself). |
 | `qc_report.json` | Per-gate QC results: what was checked, flagged, repaired, and left unresolved; the verification sweep(s); healing-round before/after diffs; and the spend breakdown. |
 | `decoration_checkpoint.json` | Atomic progress checkpoint (topic, annotations, reasons, blurbs) — see `--resume`. |
 | `input-graph.png` | The input graph (generic node labels). |

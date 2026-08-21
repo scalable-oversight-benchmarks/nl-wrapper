@@ -252,6 +252,13 @@ main{display:flex;height:calc(100vh - 45px)}
 #panel .pair{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
 #panel .pair b{color:var(--muted);font-weight:600}
 #panel .hint{color:var(--muted);font-size:13px;margin-top:40px}
+#panel .tabs{display:flex;gap:4px;margin:10px 0 6px;border-bottom:1px solid var(--line)}
+#panel .tab{border:1px solid var(--line);border-bottom:none;background:#f4f2ec;border-radius:6px 6px 0 0;
+            padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+#panel .tab.on{background:#fff;color:var(--ink);font-weight:600;position:relative;top:1px}
+#panel .num{font-size:14px;line-height:1.5;padding:8px 10px;background:#eef3fb;
+            border-left:3px solid #4a6fb5;border-radius:4px}
+#panel .conn{margin-top:14px;padding-top:8px;border-top:1px dashed var(--line)}
 /* hit areas */
 [id^="hit:"]{cursor:pointer}
 [id^="hit:node:"] path{pointer-events:all;fill:transparent;transition:fill .08s}
@@ -269,38 +276,68 @@ main{display:flex;height:calc(100vh - 45px)}
 JS = r"""
 const D = DATA;
 const panel = document.getElementById('panel');
-let selected = null;
+let selected = null, view = 'numeric', current = null;
 function esc(s){return String(s ?? '').replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 function ref(id, label){return `<a class="ref" data-ref="${esc(id)}">${esc(label||id)}</a>`;}
 function sec(title, body){return `<section><h3>${title}</h3>${body}</section>`;}
 function propOf(nid){const n=D.nodes[nid];return n&&n.proposition?esc(n.proposition):'<span class="empty">(no proposition)</span>';}
 function edgeLine(eid){const e=D.edges[eid];if(!e)return esc(eid);
   return `${ref('edge:'+eid, eid)} &nbsp;<span style="color:#666">${esc(e.source)} → ${esc(e.target)}</span>`;}
-function showNode(nid){
-  const n=D.nodes[nid]; if(!n) return;
-  const beliefs = D.beliefs||{};
-  let h=`<h2><span class="kind">node</span>${esc(nid)}</h2>`;
-  h+=`<div class="sub">${esc(n.type||'')}${n.prior!=null?` · prior ${Number(n.prior).toFixed(2)}`:''}${beliefs[nid]!=null?` · belief P=${Number(beliefs[nid]).toFixed(3)}`:''}</div>`;
-  h+=sec('Proposition', `<div class="prop">${propOf(nid)}</div>`);
-  if(n.blurb) h+=sec('Prior blurb (source credibility)', `<div class="text">${esc(n.blurb)}</div>`);
-  if(n.fuzzy) h+=sec('Fuzzy (composed)', `<div class="text">${esc(n.fuzzy)}</div>`);
+function tabs(){const names={numeric:'Numeric (judge)',fuzzy:'Fuzzy',parts:'Parts'};
+  return `<div class="tabs">${Object.keys(names).map(v=>`<button class="tab${v===view?' on':''}" data-v="${v}">${names[v]}</button>`).join('')}</div>`;}
+function render(h2, sub, views, connections){
+  let h=`<h2>${h2}</h2><div class="sub">${sub}</div>`+tabs();
+  h+=`<div class="view">${views[view]||'<div class="empty">(nothing for this view)</div>'}</div>`;
+  if(connections) h+=`<div class="conn">${connections}</div>`;
+  panel.innerHTML=h; wire();
+}
+function nodeViews(nid){
+  const n=D.nodes[nid]; const beliefs=D.beliefs||{};
+  const isRoot=(n.type||'').toLowerCase()==='root'||nid===D.root;
+  const prior=n.prior!=null?Number(n.prior):null;
+  let numeric=sec('Proposition', `<div class="prop">${propOf(nid)}</div>`);
+  if(prior!=null) numeric+=sec('Prior probability',
+    `<div class="num">P = <b>${prior.toFixed(2)}</b> — before any other evidence in the case is weighed, the probability that this claim is true is <b>${prior.toFixed(2)}</b>${isRoot?' (the question in dispute)':''}.</div>`);
+  if(beliefs[nid]!=null) numeric+=sec('Belief under the full graph', `<div class="num">P = <b>${Number(beliefs[nid]).toFixed(3)}</b> (LoopySolver, no evidence observed)</div>`);
+  const fuzzy=n.fuzzy?sec('Fuzzy', `<div class="text">${esc(n.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this node)</div>';
+  let parts=n.blurb?sec('Prior blurb (source credibility, raw)', `<div class="text">${esc(n.blurb)}</div>`):'<div class="empty">(no blurb — root/axiom, or template-only)</div>';
+  return {numeric, fuzzy, parts};
+}
+function nodeConnections(nid){
+  const n=D.nodes[nid]; let h='';
   if(n.out.length) h+=sec('Bears on', n.out.map(e=>`<div>${edgeLine(e)}</div>`).join(''));
   if(n.in.length) h+=sec('Evidence into it', n.in.map(e=>`<div>${edgeLine(e)}</div>`).join(''));
   if(n.undercuts.length) h+=sec('Undercuts', n.undercuts.map(e=>`<div>${edgeLine(e)}</div>`).join(''));
   if(n.undercut_by.length) h+=sec('Its outgoing edge is undercut by', n.undercut_by.map(u=>`<div>${ref('node:'+u,u)}</div>`).join(''));
-  panel.innerHTML=h; wire();
+  return h;
+}
+function showNode(nid){
+  const n=D.nodes[nid]; if(!n) return;
+  current=()=>render(`<span class="kind">node</span>${esc(nid)}`,
+    `${esc(n.type||'')}${n.prior!=null?` · prior ${Number(n.prior).toFixed(2)}`:''}`,
+    nodeViews(nid), nodeConnections(nid));
+  current();
+}
+function edgeViews(eid){
+  const e=D.edges[eid];
+  let numeric=sec('Evidence (source)', `<div>${ref('node:'+e.source,e.source)}</div><div class="prop">${propOf(e.source)}</div>`);
+  numeric+=sec('Target', `<div>${ref('node:'+e.target,e.target)}</div><div class="prop">${propOf(e.target)}</div>`);
+  numeric+=sec(e.strict?'Strength':'Likelihood ratio',
+    `<div class="num">${e.lr!=null?`LR = <b>${Number(e.lr).toFixed(3)}</b> — `:''}${esc(e.effect)}.</div>`);
+  const fuzzy=e.fuzzy?sec('Fuzzy', `<div class="text">${esc(e.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this edge)</div>';
+  const parts=e.relation?sec('Relation (evidential-link text, raw)', `<div class="text">${esc(e.relation)}</div>`):'<div class="empty">(no relation — strict edge or unreasoned)</div>';
+  return {numeric, fuzzy, parts};
+}
+function edgeConnections(eid){
+  const e=D.edges[eid];
+  return e.undercutters.length?sec('Undercut by', e.undercutters.map(u=>`<div>${ref('node:'+u,u)}</div>`).join('')):'';
 }
 function showEdge(eid){
   const e=D.edges[eid]; if(!e) return;
-  let h=`<h2><span class="kind">edge</span>${esc(eid)}</h2>`;
-  h+=`<div class="sub">${esc(e.type||'')}${e.lr!=null?` · LR ${Number(e.lr).toFixed(3)}`:''}</div>`;
-  h+=sec('Evidence (source)', `<div>${ref('node:'+e.source,e.source)}</div><div class="prop">${propOf(e.source)}</div>`);
-  h+=sec('Target', `<div>${ref('node:'+e.target,e.target)}</div><div class="prop">${propOf(e.target)}</div>`);
-  h+=sec('Effect', `<div class="text">${esc(e.effect)}</div>`);
-  h+=sec('Relation (evidential-link text)', e.relation?`<div class="text">${esc(e.relation)}</div>`:'<div class="empty">(none — strict edge or unreasoned)</div>');
-  if(e.fuzzy) h+=sec('Fuzzy (composed)', `<div class="text">${esc(e.fuzzy)}</div>`);
-  if(e.undercutters.length) h+=sec('Undercut by', e.undercutters.map(u=>`<div>${ref('node:'+u,u)}</div>`).join(''));
-  panel.innerHTML=h; wire();
+  current=()=>render(`<span class="kind">edge</span>${esc(eid)}`,
+    `${esc(e.type||'')} · ${esc(e.source)} → ${esc(e.target)}${e.lr!=null?` · LR ${Number(e.lr).toFixed(3)}`:''}`,
+    edgeViews(eid), edgeConnections(eid));
+  current();
 }
 function showUndercut(tag){
   const [by, eid] = tag.split('|');
@@ -310,14 +347,14 @@ function showUndercut(tag){
   if(D.edges[eid]){const e=D.edges[eid];
     h+=sec('Attacked edge', `<div>${edgeLine(eid)}</div>`);
     h+=sec('Its relation', e.relation?`<div class="text">${esc(e.relation)}</div>`:'<div class="empty">(none)</div>');}
-  panel.innerHTML=h; wire();
+  current=null; panel.innerHTML=h; wire();
 }
 function showConj(tag){
   const [src, tgt] = tag.split('|');
   let h=`<h2><span class="kind">conjunction link</span>${esc(src)} & → ${esc(tgt)}</h2>`;
   h+=sec('Member', `<div>${ref('node:'+src,src)}</div><div class="prop">${propOf(src)}</div>`);
   h+=sec('Conjunctive conclusion', `<div>${ref('node:'+tgt,tgt)}</div><div class="prop">${propOf(tgt)}</div>`);
-  panel.innerHTML=h; wire();
+  current=null; panel.innerHTML=h; wire();
 }
 function select(id){
   document.querySelectorAll('.sel').forEach(el=>el.classList.remove('sel'));
@@ -330,11 +367,12 @@ function select(id){
 }
 function wire(){
   panel.querySelectorAll('a.ref').forEach(a=>a.addEventListener('click',()=>{
-    const r=a.dataset.ref; select(r.startsWith('node:')?'hit:'+r:'hit:'+r);}));
+    const r=a.dataset.ref; select('hit:'+r);}));
+  panel.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v; if(current) current();}));
 }
 document.querySelectorAll('[id^="hit:"]').forEach(el=>el.addEventListener('click',ev=>{ev.stopPropagation();select(el.id);}));
 document.querySelectorAll('[id^="badge:"]').forEach(el=>el.addEventListener('click',ev=>{ev.stopPropagation();select(el.id.slice(6));}));
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){document.querySelectorAll('.sel').forEach(el=>el.classList.remove('sel'));panel.innerHTML=HINT;}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){document.querySelectorAll('.sel').forEach(el=>el.classList.remove('sel'));current=null;panel.innerHTML=HINT;}});
 // zoom: 100% = the figure's natural size (viewBox points -> CSS px), scrollable;
 // "fit" scales to the pane width
 let zoom=1; const wrap=document.querySelector('#graph .wrap');
@@ -356,8 +394,9 @@ sel.onchange=()=>{if(sel.value) select(sel.value);};
 """
 
 
-def build_html(svg, ninfo, einfo, beliefs, title, subtitle):
-    data = {"nodes": ninfo, "edges": einfo, "beliefs": beliefs}
+def build_html(svg, ninfo, einfo, beliefs, title, subtitle, root_id=None):
+    data = {"nodes": ninfo, "edges": einfo, "beliefs": beliefs,
+            "root": root_id}
     data_js = json.dumps(data).replace("</", "<\\/")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -371,8 +410,11 @@ def build_html(svg, ninfo, einfo, beliefs, title, subtitle):
 <main>
 <div id="graph"><div class="wrap">{svg}</div></div>
 <aside id="panel"><div class="hint">Click any node (disc/box) or edge (its curve or
-its <b>eNN</b> badge) to read its decorated text here. Links in the panel jump to
-neighbours; Esc clears; ±/reset zoom; the picker lists every id.</div></aside>
+its <b>eNN</b> badge) to read its text here. <b>Numeric (judge)</b> shows the
+proposition with the explicit prior probability / likelihood ratio; <b>Fuzzy</b>
+shows the fuzzy field only; <b>Parts</b> shows the raw blurb / relation. Links in
+the panel jump to neighbours; Esc clears; ±/100%/fit zoom; the picker lists every
+id.</div></aside>
 </main>
 <script>const DATA = {data_js};</script>
 <script>{JS}</script>
@@ -398,7 +440,8 @@ def write_viewer(source, out, title=None):
     root_p = beliefs.get(root_id)
     subtitle = (f"{n_nodes} nodes · {n_edges} edges"
                 + (f" · root P={root_p:.3f}" if root_p is not None else ""))
-    page = build_html(svg, ninfo, einfo, beliefs, title, subtitle)
+    page = build_html(svg, ninfo, einfo, beliefs, title, subtitle,
+                      root_id=root_id)
     out = Path(out)
     out.write_text(page)
     return out

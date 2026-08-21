@@ -18,8 +18,8 @@ blurbs) and `lr_reasons` (edge reason pairs). The composition flags
 also stored so consumers can re-cut the description mode without a rerun:
 `prior_template` / `lr_template` (the template-only fuzzy, always present on
 blurb-eligible nodes / defeasible edges), the verbatim raw components
-`prior_reason` / `lr_reason`, and `prior_reason_and_template` /
-`lr_reason_and_template` (the both-on fuzzy), the latter two whenever a
+`prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself),
+the raw components whenever a
 component exists. With no components supplied, `fuzzy` is identical to the
 legacy template-only behavior.
 """
@@ -148,11 +148,10 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
     flags control what `fuzzy` is composed from. Whatever the flags, every
     composed variant is ALSO stored: `prior_template` / `lr_template`
     (template-only fuzzy) on blurb-eligible nodes / defeasible edges, plus
-    the raw `prior_reason` / `lr_reason` components and the both-on fuzzy
-    `prior_reason_and_template` / `lr_reason_and_template` when a component
-    exists. On undercut edges the two `lr_*template` variants carry the
-    undercut suffix exactly as `fuzzy` would; the raw `lr_reason` never
-    does."""
+    the raw `prior_reason` / `lr_reason` components when they exist (the
+    both-on composition is `fuzzy` itself). On undercut edges
+    `lr_template` carries the undercut suffix exactly as `fuzzy` would; the
+    raw `lr_reason` never does."""
     glossary = glossary or {}
     prior_reasons = prior_reasons or {}
     lr_reasons = lr_reasons or {}
@@ -171,8 +170,6 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
             m["prior_template"] = node_fuzzy(n, prop)
             if blurb:
                 m["prior_reason"] = blurb
-                m["prior_reason_and_template"] = node_fuzzy(n, prop,
-                                                            blurb=blurb)
         nodes.append(m)
     edges = []
     for e in graph["edges"]:
@@ -188,8 +185,6 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
             m["lr_template"] = edge_text(e, sp, tp, up)[1]
             if reason:
                 m["lr_reason"] = reason
-                m["lr_reason_and_template"] = edge_text(
-                    e, sp, tp, up, lr_reason=reason)[1]
         edges.append(m)
     out = {"nodes": nodes, "edges": edges}
     # conjunctive (noisy-AND) groups: preserved verbatim — their NL rendering

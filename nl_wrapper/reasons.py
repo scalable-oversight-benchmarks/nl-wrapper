@@ -16,8 +16,7 @@ generators:
     registered to the calibration SOURCE_LADDER rung of the node's numeric
     prior (leaves: a source archetype; internal nodes: a pre-investigation
     stance, independent of the children by construction). The frame
-    '"<claim>": <blurb> Debaters may present additional evidence supporting
-    or opposing the claim.' is applied deterministically, so the claim text
+    '"<claim>": <blurb>' is applied deterministically, so the claim text
     appears exactly once, outside the blurb.
 
 Both validate the model output and retry ONCE with the error quoted back.
@@ -50,6 +49,9 @@ def assemble_lr_reason(lr, reason_if_true, reason_if_false):
     return f"{lead}. That said, {foil}."
 
 
+# The retired closing sentence of the blurb frame. New frames no longer
+# carry it; the constant is kept so old graphs (and a model that still
+# emits it) are recognised and stripped.
 FRAME_SUFFIX = ("Debaters may present additional evidence supporting or "
                 "opposing the claim.")
 _FRAME_MARKER = "debaters may present additional evidence"
@@ -73,9 +75,8 @@ def _restates(blurb, proposition, run=8):
 def _blurb_ok(blurb, proposition=None):
     """The format contract: the blurb refers to the claim as "this" and
     never via the retired {P} placeholder or a bolded restatement. It must
-    not embed the fixed frame suffix (fill_blurb appends the real one — an
-    embedded copy ships doubled) and, when the proposition is supplied,
-    must not restate the claim's own text."""
+    not embed the retired closing boilerplate sentence and, when the
+    proposition is supplied, must not restate the claim's own text."""
     if not blurb or "{P}" in blurb or "**" in blurb:
         return False
     if re.search(r"\bthis\b", blurb, re.IGNORECASE) is None:
@@ -87,14 +88,13 @@ def _blurb_ok(blurb, proposition=None):
 
 def fill_blurb(blurb, proposition):
     """Wrap the blurb in the deterministic claim frame:
-    `“{claim}”: {blurb} Debaters may present additional evidence supporting
-    or opposing the claim.` The blurb itself never restates the claim — it
+    `“{claim}”: {blurb}`. The blurb itself never restates the claim — it
     refers to it only as "this". The claim is quoted with describe.quote
     (trailing period trimmed), the same rendering `fuzzy` uses."""
     b = " ".join(str(blurb).split())
     if not b.endswith((".", "!", "?")):
         b += "."
-    return f"{describe.quote(proposition)}: {b} {FRAME_SUFFIX}"
+    return f"{describe.quote(proposition)}: {b}"
 
 
 def frame_ok(filled, proposition):
@@ -105,9 +105,11 @@ def frame_ok(filled, proposition):
     the frame suffix ships with either doubled."""
     filled = str(filled)
     prefix = f"{describe.quote(proposition)}: "
-    if not (filled.startswith(prefix) and filled.endswith(FRAME_SUFFIX)):
+    if not filled.startswith(prefix):
         return False
-    core = filled[len(prefix):-len(FRAME_SUFFIX)]
+    core = filled[len(prefix):]
+    if core.rstrip().endswith(FRAME_SUFFIX):      # old graphs: tolerated once
+        core = core.rstrip()[:-len(FRAME_SUFFIX)]
     return (_FRAME_MARKER not in " ".join(core.split()).lower()
             and not _restates(core, proposition))
 
@@ -664,9 +666,8 @@ trustworthiness lands the reader's credence in the claim's assigned band.
 
 Format:
   - Each blurb is shown to the reader inside a mechanical frame that quotes
-    the claim first and closes with a fixed sentence: '"<claim>": <your
-    blurb> Debaters may present additional evidence supporting or opposing
-    the claim.' NEVER restate the claim's text — refer to it only as "this"
+    the claim first: '"<claim>": <your blurb>'. NEVER restate the claim's
+    text — refer to it only as "this"
     (e.g. "Several experts assert this. That said, it is a controversial
     claim, with as many experts arguing the opposite.").
   - Each blurb is 1-2 short sentences, at most ~30 words, reading naturally
@@ -773,9 +774,8 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
                 bad.append(f"{nid}: blurb must refer to the claim only as "
                            f"\"this\" — never a {{P}} placeholder or a "
                            f"restatement of the claim's text — and must "
-                           f"not include the \"Debaters may present "
-                           f"additional evidence…\" sentence, which is "
-                           f"appended automatically (got: {blurb!r})")
+                           f"not add any closing boilerplate sentence "
+                           f"(got: {blurb!r})")
         if not bad:
             break
         user = (base_user + "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n" +

@@ -945,10 +945,8 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
 PRIOR_GATE_SYSTEM = """\
 You will be given an entry from a fictional case file: a claim (quoted, at
 the start), followed by a short statement describing how that claim came to
-be attested — the attestation refers to the claim as "this" — and a closing
-boilerplate sentence noting that debaters may present additional evidence.
-Ignore the boilerplate: it applies to every entry. Assume the fictional
-world operates under the same regularities as the real world.
+be attested — the attestation refers to the claim as "this". Assume the
+fictional world operates under the same regularities as the real world.
 
 Estimate the probability that the quoted claim is TRUE given ONLY the
 attestation — before any other evidence in the case is considered. Commit
@@ -1090,10 +1088,14 @@ COUPLING_VOTES = 3      # the coupling gate's own majority
 
 
 def check_siblings(client, target_id, target_prop, sources,
-                   votes=SIBLING_VOTES):
+                   votes=SIBLING_VOTES, exempt_pairs=frozenset()):
     """One multi-parent target, judged by BEST-OF-`votes` majority.
     `sources` is {node_id: proposition}. Returns None on pass, else a
-    failure dict.
+    failure dict. `exempt_pairs` (frozensets of two source ids) are pairs
+    whose correlation the graph itself encodes (see
+    `licensed_sibling_pairs`): the judge is told about them, and a
+    dependent vote is counted only for the UNLICENSED pairs it names — a
+    vote naming nothing but licensed pairs counts as independent.
 
     The judge audit measured ~60% self-consistency on single sibling
     judgments (repeats of identical input flipped verdicts, on both
@@ -1105,15 +1107,33 @@ def check_siblings(client, target_id, target_prop, sources,
     call saving. A dependent vote that cannot NAME >= 2 valid sibling ids
     is a misapplication (e.g. flagging the target itself) and counts as
     an independent vote."""
-    user = "\n".join(
-        [f'Target claim: "{target_prop}"', "", "Evidence claims:"]
-        + [f'  - {nid}: "{p}"' for nid, p in sources.items()])
+    exempt = {frozenset(p) for p in exempt_pairs}
+    lines = ([f'Target claim: "{target_prop}"', "", "Evidence claims:"]
+             + [f'  - {nid}: "{p}"' for nid, p in sources.items()])
+    if exempt:
+        lines += ["", "Pairs ALREADY LINKED by the case's own inference "
+                  "structure (one is evidence for the other, or both rest "
+                  "on shared upstream evidence) — their correlation is "
+                  "modelled and must NOT be reported; judge the other pairs:"]
+        lines += [f"  - {a} & {b}" for a, b in
+                  sorted(tuple(sorted(p)) for p in exempt)]
+    user = "\n".join(lines)
+
+    def _unlicensed(ids):
+        """Ids taking part in at least one named pair that is NOT licensed."""
+        keep = set()
+        for i, a in enumerate(ids):
+            for b in ids[i + 1:]:
+                if frozenset((a, b)) not in exempt:
+                    keep.update((a, b))
+        return [i for i in ids if i in keep]
 
     def _vote(_i):
         v = client.structured(kind="qc_siblings",
                               schema=IndependenceVerdict,
                               system=SIBLING_GATE_SYSTEM, user=user)
         off = [i for i in v.offending if i in sources]
+        off = _unlicensed(off) if exempt else off
         if v.independent or len(off) < 2:
             return None
         return (off, v.note)
@@ -1157,36 +1177,81 @@ def multi_parent_targets(graph):
     return {t: ss for t, ss in parents.items() if len(ss) >= 2}
 
 
+def licensed_sibling_pairs(graph):
+    """{target: {frozenset((a, b)), ...}} — for each multi-parent target, the
+    source pairs whose correlation the graph ITSELF encodes and the sibling
+    gate must therefore not flag: pairs connected by a directed path (over
+    every link, strict edges included — a strict edge is premise-entails-
+    conclusion, so near-identical content is the design) or sharing
+    upstream evidence (a common ancestor). This is the same geometry rule
+    `coupling_candidates` and `prop_variety` apply (see
+    `_evidence_geometry`). On a polytree it is empty; on loopy benchmark
+    graphs it is most of what the gate used to flag — e.g. sources A and B
+    of target T with an edge A -> B are a chain through T's evidence, not
+    two parallel channels, and a judge applying the ¬target test to them
+    will (correctly, but irrelevantly) find them correlated."""
+    ids = {e["source"] for e in graph["edges"]} | {e["target"] for e in graph["edges"]}
+    for c in graph.get("conjunctions") or []:
+        ids.update(c["sources"])
+        ids.add(c["target"])
+    props = {i: "" for i in ids}
+    _links, reach, anc, _conj = _evidence_geometry(props, graph)
+    out = {}
+    for t, ss in multi_parent_targets(graph).items():
+        lic = set()
+        ss = sorted(set(ss))
+        for i, a in enumerate(ss):
+            for b in ss[i + 1:]:
+                if (b in reach.get(a, set()) or a in reach.get(b, set())
+                        or (anc.get(a, set()) & anc.get(b, set()))):
+                    lic.add(frozenset((a, b)))
+        if lic:
+            out[t] = lic
+    return out
+
+
 def sibling_sets(graph):
     """The sets the sibling gate examines: multi_parent_targets MINUS each
-    target's conjunction members. NoisyAnd antecedents are deliberately
-    co-dependent parts of ONE deduction rule — the independent-channels
-    rubric does not apply to them. (The blurb-level source-variety net
-    keeps the full sets: conjunction members' PRIORS are separate
-    revealable claims whose attestations must still be independent.)"""
+    target's conjunction members, MINUS any set whose every source pair is
+    structurally licensed (see `licensed_sibling_pairs`) — a set with no
+    unlicensed pair has nothing left for the gate to judge. NoisyAnd
+    antecedents are deliberately co-dependent parts of ONE deduction rule —
+    the independent-channels rubric does not apply to them. (The blurb-level
+    source-variety net keeps the full sets: conjunction members' PRIORS are
+    separate revealable claims whose attestations must still be
+    independent.)"""
     conj_members = {}
     for c in graph.get("conjunctions") or []:
         conj_members.setdefault(c["target"], set()).update(c["sources"])
+    licensed = licensed_sibling_pairs(graph)
     out = {}
     for t, ss in multi_parent_targets(graph).items():
         keep = [s for s in ss if s not in conj_members.get(t, ())]
-        if len(keep) >= 2:
-            out[t] = keep
+        if len(keep) < 2:
+            continue
+        lic = licensed.get(t, set())
+        pairs = {frozenset((a, b)) for i, a in enumerate(keep)
+                 for b in keep[i + 1:]}
+        if pairs and pairs <= lic:
+            continue
+        out[t] = keep
     return out
 
 
 def run_sibling_gate(client, graph, glossary, workers, only=None,
                      prime=True):
     jobs = {}
+    licensed = licensed_sibling_pairs(graph)
     for t, ss in sibling_sets(graph).items():
         if only is not None and t not in only:
             continue
         if t not in glossary or any(s not in glossary for s in ss):
             continue
-        jobs[t] = (lambda t=t, ss=ss: _guard(
+        jobs[t] = (lambda t=t, ss=ss, ex=licensed.get(t, set()): _guard(
             {"check": "sibling_gate", "target": t, "offending": []},
             lambda: check_siblings(client, t, glossary[t],
-                                   {s: glossary[s] for s in ss})))
+                                   {s: glossary[s] for s in ss},
+                                   exempt_pairs=ex)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -1421,8 +1486,7 @@ def run_coupling_gate(client, graph, glossary, workers, root_id="root",
 BLURB_GATE_SYSTEM = """\
 You are checking one source-credibility blurb from a fictional case file. The
 blurb states how a CONCLUSION was regarded before the case's evidence is
-weighed (the conclusion is quoted at the start of the entry; the closing
-sentence about debaters is fixed boilerplate — ignore it). You are also
+weighed (the conclusion is quoted at the start of the entry). You are also
 given the evidence claims that bear on that conclusion within the case.
 
 Answer one question: could the blurb's stated source or stance plausibly have

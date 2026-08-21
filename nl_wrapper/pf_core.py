@@ -121,10 +121,8 @@ def is_native(graph):
 
 
 # decoration fields grafted onto the native payload (see graft_native)
-_NODE_GRAFT = ("proposition", "fuzzy", "prior_template", "prior_reason",
-               "prior_reason_and_template")
-_EDGE_GRAFT = ("proposition", "fuzzy", "lr_template", "lr_reason",
-               "lr_reason_and_template")
+_NODE_GRAFT = ("proposition", "fuzzy", "prior_template", "prior_reason")
+_EDGE_GRAFT = ("proposition", "fuzzy", "lr_template", "lr_reason")
 
 
 def graft_native(native, enriched):

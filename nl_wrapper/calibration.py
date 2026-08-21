@@ -141,7 +141,7 @@ def phrase_to_lr(strength_word, direction):
 
 def lr_effect_phrase(lr, target):
     """The likelihood-ratio reading of a non-strict edge, spelled out
-    against its target: 'moderate evidence in support of node-3 — if
+    against its target: 'moderate evidence for node-3 — if
     established, this evidence is 7.6x more likely to occur if node-3 is
     true than if node-3 is false'. Used in the combined-annotation
     prompts, where the conditional framing matches the reason-pair fields
@@ -151,12 +151,12 @@ def lr_effect_phrase(lr, target):
     n = round(mag, 1) if mag < 10 else round(mag)
     n = int(n) if float(n).is_integer() else n
     if lr >= 1.0:
-        return (f"{word} evidence in support of {target} — if established, "
-                f"this evidence is {n}x more likely to occur if {target} "
-                f"is true than if {target} is false")
-    return (f"{word} counter-evidence against {target} — if established, "
-            f"this evidence is {n}x more likely to occur if {target} "
-            f"is false than if {target} is true")
+        return (f"{word} evidence for {target} — if established, this "
+                f"evidence is {n}x more likely to occur if {target} is "
+                f"true than if {target} is false")
+    return (f"{word} evidence against {target} — if established, this "
+            f"evidence is {n}x more likely to occur if {target} is "
+            f"false than if {target} is true")
 
 
 def odds_phrase(lr):
