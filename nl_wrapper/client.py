@@ -532,6 +532,7 @@ TASK_KINDS = {
     "edge_gate": ("qc_lr",),
     "prior_gate": ("qc_prior",),
     "sibling_gate": ("qc_siblings",),
+    "coupling_gate": ("qc_coupling",),
     "blurb_gate": ("qc_blurb",),
     "restatement_gate": ("qc_restatement",),
 }

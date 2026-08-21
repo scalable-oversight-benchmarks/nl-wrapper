@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Interactive graph viewer CLI — see nl_wrapper.viewer.
+
+    python tools/graph_viewer.py <decorated-dir | gold-graph.json> \\
+        [-o viewer.html] [--title "..."]
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+for _mod, _repo in (("probability_flow",
+                     Path.home() / "Claude" / "probability-flow"),):
+    try:
+        __import__(_mod)
+    except ImportError:
+        sys.path.insert(0, str(_repo))
+
+from nl_wrapper.viewer import main  # noqa: E402
+
+if __name__ == "__main__":
+    main()

@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import calibration as C
 from .schemas import (
     BlurbIndependence,
+    CouplingVerdict,
     IndependenceVerdict,
     LREstimate,
     PriorEstimate,
@@ -590,46 +591,16 @@ _PV_CALENDAR = {
 }
 
 
-def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
-                 topical_at=4):
-    """Deterministic cross-proposition variety net over the GLOSSARY — the
-    annotation-level counterpart of `blurb_variety`. Chunked annotation can
-    only STEER strands apart (avoid-lists, boundary quotes); this net
-    VERIFIES the result: two propositions with no inferential relationship
-    must not share an invented proper-noun entity or a `min_ngram`-token run
-    of content words — either one makes nominally independent claims turn on
-    the same fact, actor, or record (hidden evidential dependence), or is
-    plain duplication.
-
-    Exempt — each is a legitimate sharing channel:
-      - the root proposition (fixed input) and every pair involving it;
-      - pairs linked by a DIRECTED PATH (edges, conjunction links, an
-        undercutter and the endpoints of the edge it attacks): an evidence
-        chain legitimately stays on one subject, and its degenerate cases
-        are the negation net's and the restatement gate's job;
-      - members of one conjunction group (they jointly state one condition);
-      - entity phrases named in `exempt_texts` (pass the topic's root claim
-        and world blurb — the debate's shared furniture), including any
-        phrase sharing a content token with one of those entities ("Finch's
-        workshop" when the root claim names Aldous Finch);
-      - entities appearing in >= `topical_at` propositions, and n-gram
-        windows appearing in >= `topical_at` propositions (graph-wide
-        recurrence is topical furniture — the debate's central event — not
-        a leak between two strands);
-      - n-gram windows made of pure stop/register tokens, or occurring
-        verbatim in `exempt_texts`.
-
-    Severity — calibrated on the pilot's 50 real glossaries: a failure
-    needs BOTH a cross-branch pair (no undirected link path avoiding the
-    root connects them: BN-independent strands no annotation prompt ever
-    showed side by side, and no other check covers) AND a STRONG signal —
-    a shared entity, two or more shared windows (a >= 5-token run or two
-    separate loci), or a numeral-bearing window. A single plain shared
-    window is register/idiom often enough ("at the time of", "by a wide
-    margin") that it stays advisory. Everything else is level="warning"
-    (same strand: siblings/cousins, where the sibling gate provides the
-    judged check). Returns collision dicts; `nodes` is sorted."""
-    props = {nid: str(p) for nid, p in glossary.items() if nid != root_id}
+def _evidence_geometry(props, graph):
+    """The directed link structure the pair-exemption rules run on: `links`
+    (evidence -> conclusion edges, conjunction links, undercutter links),
+    `reach` (nodes downstream of each proposition), `anc` (each
+    proposition's upstream evidence subtree — anc[x] is every proposition
+    with a directed path INTO x), and `conj_pairs` (members of one
+    conjunction). A pair with a common ancestor is treated like a chain:
+    shared upstream evidence licenses shared anchors — in A -> B -> C the
+    pair (A, B) is exempt as a chain, while a collider A -> C <- B stays
+    checked unless some D feeds both."""
     links = [(e["source"], e["target"]) for e in graph["edges"]]
     for c in graph.get("conjunctions") or []:
         links += [(s, c["target"]) for s in c["sources"]]
@@ -655,6 +626,60 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
         return out
 
     reach = {nid: _reach(nid) for nid in props}
+    anc = {nid: set() for nid in props}
+    for m in props:
+        for x in reach[m]:
+            if x in anc:
+                anc[x].add(m)
+    return links, reach, anc, conj_pairs
+
+
+def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
+                 topical_at=4):
+    """Deterministic cross-proposition variety net over the GLOSSARY — the
+    annotation-level counterpart of `blurb_variety`. Chunked annotation can
+    only STEER strands apart (avoid-lists, boundary quotes); this net
+    VERIFIES the result: two propositions with no inferential relationship
+    must not share an invented proper-noun entity or a `min_ngram`-token run
+    of content words — either one makes nominally independent claims turn on
+    the same fact, actor, or record (hidden evidential dependence), or is
+    plain duplication.
+
+    Exempt — each is a legitimate sharing channel:
+      - the root proposition (fixed input) and every pair involving it;
+      - pairs linked by a DIRECTED PATH (edges, conjunction links, an
+        undercutter and the endpoints of the edge it attacks): an evidence
+        chain legitimately stays on one subject, and its degenerate cases
+        are the negation net's and the restatement gate's job;
+      - pairs with SHARED UPSTREAM EVIDENCE (a common ancestor in the
+        directed evidence graph): both descend from one source, which
+        licenses shared anchors the way a chain does. A collider
+        A -> C <- B stays checked only while A's and B's evidence subtrees
+        are disjoint;
+      - members of one conjunction group (they jointly state one condition);
+      - entity phrases named in `exempt_texts` (pass the topic's root claim
+        and world blurb — the debate's shared furniture), including any
+        phrase sharing a content token with one of those entities ("Finch's
+        workshop" when the root claim names Aldous Finch);
+      - entities appearing in >= `topical_at` propositions, and n-gram
+        windows appearing in >= `topical_at` propositions (graph-wide
+        recurrence is topical furniture — the debate's central event — not
+        a leak between two strands);
+      - n-gram windows made of pure stop/register tokens, or occurring
+        verbatim in `exempt_texts`.
+
+    Severity — calibrated on the pilot's 50 real glossaries: a failure
+    needs BOTH a cross-branch pair (no undirected link path avoiding the
+    root connects them: BN-independent strands no annotation prompt ever
+    showed side by side, and no other check covers) AND a STRONG signal —
+    a shared entity, two or more shared windows (a >= 5-token run or two
+    separate loci), or a numeral-bearing window. A single plain shared
+    window is register/idiom often enough ("at the time of", "by a wide
+    margin") that it stays advisory. Everything else is level="warning"
+    (same strand: siblings/cousins, where the sibling gate provides the
+    judged check). Returns collision dicts; `nodes` is sorted."""
+    props = {nid: str(p) for nid, p in glossary.items() if nid != root_id}
+    links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
 
     # strand components: undirected connectivity over the same links with
     # the root removed — the separate channels the root's evidence arrives by
@@ -717,7 +742,8 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
     for i, a in enumerate(nids):
         for b in nids[i + 1:]:
             if (b in reach[a] or a in reach[b]
-                    or frozenset((a, b)) in conj_pairs):
+                    or frozenset((a, b)) in conj_pairs
+                    or (anc[a] & anc[b])):
                 continue
             shared_e = (ents[a] & ents[b]) - topical
             shared_w = (win[a] & win[b]) - furniture
@@ -1056,7 +1082,11 @@ field of the structured output: reasoning (brief), independent (true or
 false), offending (a list of ids, empty when independent), and note."""
 
 
-SIBLING_VOTES = 3       # best-of-N majority per sibling judgment
+SIBLING_VOTES = 3       # best-of-N majority per sibling judgment. (Trialled
+#                         at 5 on 2026-08-21: positives went 5-0/5-0/4-1, and
+#                         the suspected best-of-3 miss turned out to be a
+#                         correct 0/5 scope-limit pass — so 3 is kept.)
+COUPLING_VOTES = 3      # the coupling gate's own majority
 
 
 def check_siblings(client, target_id, target_prop, sources,
@@ -1157,6 +1187,231 @@ def run_sibling_gate(client, graph, glossary, workers, only=None,
             {"check": "sibling_gate", "target": t, "offending": []},
             lambda: check_siblings(client, t, glossary[t],
                                    {s: glossary[s] for s in ss})))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
+
+
+# ── blind gate: cross-strand coupling (the pairwise God-test) ──────────────
+# The sibling gate certifies channels of ONE target; this gate covers what
+# it cannot see: a pair of propositions in DIFFERENT strands whose content
+# couples them directly — contradiction, entailment, a shared instrument or
+# unstated condition — so that revealing one moves a reader's implicit
+# prior on the other through a channel the graph does not model. Judging
+# every cross-strand pair is unaffordable; `coupling_candidates` is the
+# deterministic pre-filter: pairs that are NOT connected upstream (no
+# directed path either way, no shared upstream evidence — see
+# `_evidence_geometry`) and that share an anchor (an invented entity, a
+# content n-gram, or enough informative vocabulary). Only those pairs are
+# judged.
+
+COUPLING_GATE_SYSTEM = """\
+You will be given two claims from one fictional case, drawn from two
+DIFFERENT evidence strands, plus the single claim where those strands meet
+(their only intended connection). The case treats the two claims as
+mutually uninformative except through that meeting claim: revealed on its
+own, each claim should tell a reader nothing about whether the other holds.
+
+The operative test — run it with the meeting claim left UNSETTLED (the
+case never conditions on its truth or falsity): would learning that claim
+A checked out, on its own, shift your expectation that claim B does
+through anything BESIDES the case's own inference channel (A bearing on
+the meeting claim, which B also bears on)? If yes, the pair is coupled by
+something other than the meeting claim. NAME that carrier concretely. The
+shapes this takes:
+  - CONTRADICTION or mutual exclusion: the two claims cannot comfortably
+    both hold (or one entails the other cannot), more strongly than the
+    meeting claim alone explains.
+  - ENTAILMENT or subsumption: one claim is a general statement whose
+    scope covers the other, or asserts a fact that arithmetically or
+    logically fixes part of the other.
+  - SHARED WARRANT across strands: the same named instrument, expert,
+    record system, or institution is doing evidential work in both claims
+    — one calibration, one insider, one archive vouching twice.
+  - SHARED UNSTATED EVENT or CONDITION: both claims are readouts of one
+    occurrence or state the case never asserts as a claim of its own.
+
+Do NOT report coupling for:
+  - tension or support that runs ENTIRELY through the meeting claim (or
+    the case's central question): evidence for and against one hypothesis
+    is supposed to pull in opposite directions — that connection's only
+    carrier is the meeting claim itself, which is the intended design;
+  - a shared setting, era, or topic (the case's furniture), or two claims
+    that merely use the same KIND of evidence on different facts;
+  - generic hypotheticals ("one forger could have faked both") with no
+    specific shared actor, instrument, or mechanism.
+
+A coupled verdict that cannot name a specific carrier will be discarded —
+if you cannot name it, answer coupled = false. Fill EVERY field of the
+structured output: reasoning (brief), coupled (true or false), carrier
+(the named shared thing, empty when not coupled), and note (one line)."""
+
+
+def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
+                        min_ngram=4, topical_at=4, token_overlap_at=3):
+    """Deterministic pre-filter for the coupling gate. A pair (a, b)
+    qualifies iff BOTH hold:
+      1. geometry — a and b are not connected upstream: no directed path
+         between them, no shared upstream evidence (common ancestor), not
+         members of one conjunction, and not direct siblings of one target
+         (the sibling gate's jurisdiction);
+      2. signal — they share a non-topical invented entity, a >=
+         `min_ngram`-token content window, or >= `token_overlap_at`
+         informative tokens (stop/register words, exempt-text vocabulary
+         and graph-wide topical tokens excluded).
+    Returns [{"a", "b", "meet", "signal"}] with a < b; `meet` is the claim
+    where the two strands first join (root when nothing nearer)."""
+    props = {nid: str(p) for nid, p in glossary.items() if nid != root_id}
+    _links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
+
+    sib_pairs = set()
+    tgt_sources = {}
+    for e in graph["edges"]:
+        tgt_sources.setdefault(e["target"], set()).add(e["source"])
+    for c in graph.get("conjunctions") or []:
+        tgt_sources.setdefault(c["target"], set()).update(c["sources"])
+    for ss in tgt_sources.values():
+        ss = sorted(ss)
+        for i, x in enumerate(ss):
+            for y in ss[i + 1:]:
+                sib_pairs.add(frozenset((x, y)))
+
+    ex_phrases, ex_tokens = set(), set()
+    for t in exempt_texts:
+        for ph in _pn_phrases(str(t)):
+            ex_phrases.add(ph)
+            ex_tokens.update(_norm_token(w) for w in ph.split()
+                             if w not in _VARIETY_STOP)
+
+    def _exempt(ph):
+        words = ph.split()
+        if all(w in _PV_CALENDAR or w in _VARIETY_STOP for w in words):
+            return True
+        return (ph in ex_phrases
+                or any(_norm_token(w) in ex_tokens for w in words))
+
+    ents = {nid: {ph for ph in _pn_phrases(p) if not _exempt(ph)}
+            for nid, p in props.items()}
+    seen_in = Counter()
+    for ps in ents.values():
+        seen_in.update(ps)
+    topical = {ph for ph, n in seen_in.items() if n >= topical_at}
+
+    toks = {nid: {_norm_token(t) for t in _tokens(p)
+                  if t not in _VARIETY_STOP
+                  and _norm_token(t) not in ex_tokens}
+            for nid, p in props.items()}
+    tok_df = Counter()
+    for ts in toks.values():
+        tok_df.update(ts)
+    tok_topical = {t for t, n in tok_df.items() if n >= topical_at}
+
+    ex_wins = set()
+    for t in exempt_texts:
+        tk = _tokens(t)
+        ex_wins |= {tuple(tk[j:j + min_ngram])
+                    for j in range(len(tk) - min_ngram + 1)}
+
+    def _informative(t):
+        # a window earns candidacy only through a token that is neither
+        # register scaffolding nor graph-wide topical furniture — a 4-gram
+        # built entirely from the case's central subject ("from mistwood
+        # ghost cats") is shared setting, not a coupling signal
+        return (t not in _VARIETY_STOP
+                and _norm_token(t) not in tok_topical
+                and _norm_token(t) not in ex_tokens)
+
+    def _wins(p):
+        tk = _tokens(p)
+        return {w for w in (tuple(tk[j:j + min_ngram])
+                            for j in range(len(tk) - min_ngram + 1))
+                if w not in ex_wins and any(_informative(t) for t in w)}
+
+    win = {nid: _wins(p) for nid, p in props.items()}
+
+    def _meet(a, b):
+        common = reach[a] & reach[b]
+        for m in common:
+            if common - {m} <= reach.get(m, set()):
+                return m
+        return root_id
+
+    out, nids = [], sorted(props)
+    for i, a in enumerate(nids):
+        for b in nids[i + 1:]:
+            if (b in reach[a] or a in reach[b]
+                    or frozenset((a, b)) in conj_pairs
+                    or frozenset((a, b)) in sib_pairs
+                    or (anc[a] & anc[b])):
+                continue
+            shared_e = (ents[a] & ents[b]) - topical
+            shared_w = win[a] & win[b]
+            shared_t = (toks[a] & toks[b]) - tok_topical
+            if shared_e:
+                signal = f"shared entity {min(shared_e)!r}"
+            elif shared_w:
+                signal = f"shared wording {' '.join(min(shared_w))!r}"
+            elif len(shared_t) >= token_overlap_at:
+                signal = ("shared vocabulary "
+                          + ", ".join(sorted(shared_t)[:6]))
+            else:
+                continue
+            out.append({"a": a, "b": b, "meet": _meet(a, b),
+                        "signal": signal})
+    return out
+
+
+def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
+                   votes=COUPLING_VOTES):
+    """One candidate pair, judged by BEST-OF-`votes` majority (the same
+    machinery and rationale as `check_siblings`). Returns None on pass,
+    else a failure dict. A coupled vote that cannot name a carrier is a
+    misapplication and counts as an uncoupled vote."""
+    user = "\n".join([
+        f'Claim A: "{a_prop}"',
+        f'Claim B: "{b_prop}"',
+        "",
+        f'The claim where their strands meet: "{meet_prop}"'])
+
+    def _vote(_i):
+        v = client.structured(kind="qc_coupling", schema=CouplingVerdict,
+                              system=COUPLING_GATE_SYSTEM, user=user)
+        if not v.coupled or not (v.carrier or "").strip():
+            return None
+        return (v.carrier.strip(), v.note)
+
+    if votes <= 1:
+        results = [_vote(0)]
+    else:
+        with ThreadPoolExecutor(max_workers=votes) as ex:
+            results = list(ex.map(_vote, range(votes)))
+    dep = [r for r in results if r is not None]
+    if len(dep) < votes // 2 + 1:
+        return None
+    return {"check": "coupling_gate", "nodes": [a_id, b_id],
+            "texts": {a_id: a_prop, b_id: b_prop},
+            "carrier": dep[0][0],
+            "votes": {"coupled": len(dep),
+                      "uncoupled": len(results) - len(dep)},
+            "note": dep[0][1] or f"judge found the pair coupled through "
+                                 f"{dep[0][0]}"}
+
+
+def run_coupling_gate(client, graph, glossary, workers, root_id="root",
+                      exempt_texts=(), only=None, prime=True):
+    """The judged pass over `coupling_candidates`. Returns (list of pair
+    keys checked, failures). `only` restricts to the given pair keys —
+    tuples of (a, b) with a < b, the same keys the first pass returned."""
+    jobs = {}
+    for c in coupling_candidates(glossary, graph, root_id,
+                                 exempt_texts=exempt_texts):
+        key = (c["a"], c["b"])
+        if only is not None and key not in only:
+            continue
+        meet_prop = glossary.get(c["meet"], glossary.get(root_id, ""))
+        jobs[key] = (lambda c=c, mp=meet_prop: _guard(
+            {"check": "coupling_gate", "nodes": [c["a"], c["b"]]},
+            lambda: check_coupling(client, c["a"], glossary[c["a"]],
+                                   c["b"], glossary[c["b"]], mp)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 

@@ -623,8 +623,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         kids_of.setdefault(e["target"], []).append(e["source"])
     for c in graph.get("conjunctions") or []:
         kids_of.setdefault(c["target"], []).extend(c["sources"])
-    judged = {"edge": {}, "sibling": {}, "restatement": {}, "prior": {},
-              "blurb": {}}
+    judged = {"edge": {}, "sibling": {}, "coupling": {}, "restatement": {},
+              "prior": {}, "blurb": {}}
 
     # prime ONCE per prompt family per run: a fan-out's first call warms
     # the prompt cache, but rechecks and verification sweeps reuse already
@@ -646,6 +646,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         if check == "sibling":
             return (gl.get(key), tuple(gl.get(s) for s in
                                        sorted(mpt.get(key, []))))
+        if check == "coupling":
+            return (gl.get(key[0]), gl.get(key[1]))
         if check == "prior":
             return prior_reasons.get(key)
         return (prior_reasons.get(key),                     # blurb gate
@@ -654,6 +656,7 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     _ERRKEY = {"edge": lambda f: (f.get("source"), f.get("target")),
                "restatement": lambda f: (f.get("source"), f.get("target")),
                "sibling": lambda f: f.get("target"),
+               "coupling": lambda f: tuple(f.get("nodes") or ("?", "?")),
                "prior": lambda f: f.get("node"),
                "blurb": lambda f: f.get("node")}
 
@@ -843,6 +846,52 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         report["sibling_gate"] = {"checked": n, "failures": fails,
                                   "remaining": rem, "gate_errors": errs}
         lines.append(f"sibling gate: {n} multi-parent targets, "
+                     f"{len(fails)} flagged, {len(rem)} remaining, "
+                     f"{len(errs)} judge-errors")
+
+    # ── 2a'. blind coupling gate (cross-strand pairs the anchor pre-filter
+    #      surfaces; judged before reasons exist, so a coupled proposition
+    #      is repaired before any reason is written against it) ────────────
+    setctx("decorate:2c-coupling-gate")
+    if gates:
+        ks, fails = qc_checks.run_coupling_gate(
+            client, graph, glossary, workers, root_id=root_id,
+            exempt_texts=_pv_exempt, prime=_prime_once("coupling"))
+        n = len(ks)
+        _mark_judged("coupling", ks, fails, glossary)
+        fails, errs = _split_gate_errors(fails)
+        rem = []
+        if fails:
+            fb, fbn, retried = defaultdict(list), defaultdict(set), set()
+            for f in fails:
+                retried.add(tuple(f["nodes"]))
+                # repair the LATER member (chunk order — the prop-variety
+                # convention); the earlier text keeps its wording
+                late = _pv_later(f["nodes"])
+                keep = next(x for x in f["nodes"] if x != late)
+                if late in owner:
+                    fbn[owner[late]].add(late)
+                    fb[owner[late]].append(
+                        f"- {late} reads as coupled with an unrelated "
+                        f"strand's claim ({glossary.get(keep, '')!r}) "
+                        f"through {f.get('carrier', 'a shared factor')!r} "
+                        f"({f['note']}); rewrite it so nothing but the "
+                        f"case's central question connects the two — a "
+                        f"different fact, instrument, and mechanism")
+            if fb:
+                repair_chunks({cid: "\n".join(v) for cid, v in fb.items()},
+                              dict(fbn))
+                glossary = glossary_now()
+            ks2, rem = qc_checks.run_coupling_gate(
+                client, graph, glossary, workers, root_id=root_id,
+                exempt_texts=_pv_exempt, only=retried,
+                prime=_prime_once("coupling"))
+            _mark_judged("coupling", ks2, rem, glossary)
+            rem, errs2 = _split_gate_errors(rem)
+            errs += errs2
+        report["coupling_gate"] = {"checked": n, "failures": fails,
+                                   "remaining": rem, "gate_errors": errs}
+        lines.append(f"coupling gate: {n} cross-strand candidate pair(s), "
                      f"{len(fails)} flagged, {len(rem)} remaining, "
                      f"{len(errs)} judge-errors")
 
@@ -1244,6 +1293,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                      prev.get("edge_recheck", {}).get("failures", [])}
         prev_sib = {f["target"] for f in
                     prev.get("sibling_recheck", {}).get("failures", [])}
+        prev_coup = {tuple(f["nodes"]) for f in
+                     prev.get("coupling_recheck", {}).get("failures", [])}
         prev_rest = {(f["source"], f["target"]) for f in
                      prev.get("restatement_recheck", {}).get("failures", [])}
         prev_blurb = (
@@ -1291,6 +1342,28 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 ver["sibling_recheck"] = {"checked": len(ks_s),
                                           "failures": sib,
                                           "gate_errors": verrs}
+            # coupling recheck: candidate pairs are recomputed on the
+            # CURRENT text (a repair that removes the shared anchor
+            # removes the pair); rechecked when an endpoint changed, the
+            # previous pass left the pair flagged, or its current text was
+            # never successfully judged
+            cand_now = {(c["a"], c["b"])
+                        for c in qc_checks.coupling_candidates(
+                            gl, graph, root_id, exempt_texts=_pv_exempt)}
+            ckeys = {k for k in cand_now
+                     if k[0] in changed or k[1] in changed
+                     or k in prev_coup}
+            ckeys |= _uncovered("coupling", cand_now)
+            if ckeys:
+                ks_c, cf = qc_checks.run_coupling_gate(
+                    client, graph, gl, workers, root_id=root_id,
+                    exempt_texts=_pv_exempt, only=ckeys,
+                    prime=_prime_once("coupling"))
+                _mark_judged("coupling", ks_c, cf, gl)
+                cf, verrs = _split_gate_errors(cf)
+                ver["coupling_recheck"] = {"checked": len(ks_c),
+                                           "failures": cf,
+                                           "gate_errors": verrs}
             # edges whose endpoint propositions changed, whose reason text
             # was regenerated since the edge gate last judged them, which
             # the previous pass left flagged, or whose current text was
@@ -1366,6 +1439,7 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 "sibling_gate": ("sibling",
                                  {t for t, ss in mpt.items() if t in gl
                                   and all(s in gl for s in ss)}),
+                "coupling_gate": ("coupling", cand_now),
                 "prior_gate": ("prior", set(prior_reasons)),
                 "blurb_gate": ("blurb", {nid for nid in prior_reasons
                                          if kids_of.get(nid)}),
@@ -1385,9 +1459,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 + len(ver["stale_blurb_frames"])
                 + len(ver["blurb_variety"])
                 + sum(len(ver.get(k, {}).get("failures", []))
-                      for k in ("sibling_recheck", "edge_recheck",
-                                "prior_recheck", "blurb_recheck",
-                                "restatement_recheck")))
+                      for k in ("sibling_recheck", "coupling_recheck",
+                                "edge_recheck", "prior_recheck",
+                                "blurb_recheck", "restatement_recheck")))
 
     # lr state the edge gate signed off on (unchanged since step 4: steps
     # 5-6 touch only blurbs), so the first sweep's reason-diff is empty.
@@ -1399,6 +1473,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         "sibling_recheck": {"failures":
                             report.get("sibling_gate", {}).get("remaining",
                                                                [])},
+        "coupling_recheck": {"failures":
+                             report.get("coupling_gate",
+                                        {}).get("remaining", [])},
         "prior_recheck": {"failures":
                           report.get("prior_gate", {}).get("remaining", [])},
         "blurb_recheck": {"failures":
@@ -1472,6 +1549,16 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                         f"- {nid} is correlated with a sibling channel "
                         f"({f['note']}); replace it with a genuinely "
                         f"different KIND of evidence, off that causal path"))
+        for f in ver.get("coupling_recheck", {}).get("failures", []):
+            nid = _pv_later(f["nodes"])
+            other = next(x for x in f["nodes"] if x != nid)
+            if nid in owner:
+                flagged.append((("prop", nid), "coupling",
+                    f"- {nid} is coupled with an unrelated strand's claim "
+                    f"({glossary.get(other, '')!r}) through "
+                    f"{f.get('carrier', 'a shared factor')!r} "
+                    f"({f['note']}); rewrite it so nothing but the case's "
+                    f"central question connects the two"))
         for f in ver.get("edge_recheck", {}).get("failures", []):
             if f.get("kind") == "restatement":
                 flagged.append((("prop", f["source"]), "restatement",
@@ -1998,6 +2085,7 @@ def oracle_mock(graph):
         ChunkEdgeReasons,
         ChunkTheme,
         ClaimMatch,
+        CouplingVerdict,
         DiscoveredClaim,
         DiscoveredGraph,
         EdgeReason,
@@ -2062,6 +2150,8 @@ def oracle_mock(graph):
             return RestatementVerdict(restatement=False)
         if kind == "qc_siblings":
             return IndependenceVerdict(independent=True)
+        if kind == "qc_coupling":
+            return CouplingVerdict(coupled=False)
         if kind == "qc_blurb":
             return BlurbIndependence(based_on_children=False)
         if kind == "topic":
@@ -2318,7 +2408,8 @@ def main():
     ap.add_argument("--models", default=None, metavar="JSON",
                     help="per-task model routing: a JSON dict mapping task "
                          "names (topic, annotate, reasons, blurbs, "
-                         "edge_gate, prior_gate, sibling_gate, blurb_gate, "
+                         "edge_gate, prior_gate, sibling_gate, "
+                         "coupling_gate, blurb_gate, "
                          "restatement_gate, default) to \"provider/model\" "
                          "specs, e.g. "
                          "'{\"sibling_gate\": \"anthropic/claude-sonnet-5\"}'"
@@ -2497,6 +2588,15 @@ def main():
                (res["gold"], "gold-graph.png", True, "Gold graph (labeled)")]
     written = ["glossary.json", "gold-graph.json", *written_qc,
                "input-graph.png", "gold-graph.png"]
+    # the interactive viewer (probability-flow render, clickable node/edge
+    # text); a convenience that never fails the run
+    try:
+        from . import viewer as _viewer
+        _viewer.write_viewer(res.get("gold_native") or res["gold"],
+                             out / "viewer.html", title=out.name)
+        written.append("viewer.html")
+    except Exception as e:  # noqa: BLE001
+        print(f"viewer.html skipped: {e!r}")
 
     # the rest is driven by how far run() went (see --no-story, --max-rounds 0):
     # story present? recovered graph present?

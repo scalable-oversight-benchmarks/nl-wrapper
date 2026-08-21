@@ -193,3 +193,22 @@ def test_step1_repairs_cross_branch_collision_and_reports():
     assert "karvel ledger" in fb_calls[0] and "node-9" in fb_calls[0]
     assert "forty-mark payment" in fb_calls[0]
     assert res["qc"]["verification"]["prop_variety"] == []
+
+
+def test_shared_upstream_evidence_exempt():
+    # d1 feeds BOTH a2 and b1 (a DAG share): their common ancestor licenses
+    # a shared anchor — both descend from one evidence source, the way a
+    # chain does. Remove the share and the same pair is a failure again.
+    edges = EDGES + [
+        {"source": "d1", "target": "a2", "etype": "defeas", "lr": 2.0},
+        {"source": "d1", "target": "b1", "etype": "defeas", "lr": 2.0}]
+    g = {"nodes": [], "edges": edges}
+    gl = _gl(a2="the Karvel Ledger lists a forty-mark payment for March",
+             b1="an audit of the Karvel Ledger found three missing pages",
+             d1="a clerk resigned from the counting house that winter")
+    assert qc.prop_variety(gl, g, "root") == []
+    # negative control: same glossary, no shared ancestor -> still a failure
+    out = qc.prop_variety({k: v for k, v in gl.items() if k != "d1"},
+                          G, "root")
+    assert [f["level"] for f in out] == ["failure"], out
+    assert out[0]["nodes"] == ["a2", "b1"]

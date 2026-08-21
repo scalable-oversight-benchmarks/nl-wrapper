@@ -138,6 +138,14 @@ class IndependenceVerdict(BaseModel):
     reasoning: str = ""
 
 
+class CouplingVerdict(BaseModel):
+    coupled: bool           # do the two claims inform each other beyond
+    #                         the case's own inference channels?
+    carrier: str = ""       # the named shared thing carrying the coupling
+    note: str = ""          # one line for the report
+    reasoning: str = ""
+
+
 class BlurbIndependence(BaseModel):
     based_on_children: bool  # could the blurb's source rest on the children?
     note: str = ""

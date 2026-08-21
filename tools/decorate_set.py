@@ -68,6 +68,12 @@ def decorate_one(gpath, outdir, args, say):
     (outdir / "gold-graph.json").write_text(
         json.dumps(res.get("gold_native") or res["gold"], indent=2))
     (outdir / "qc_report.json").write_text(json.dumps(res["qc"], indent=2))
+    try:                               # interactive viewer (convenience)
+        from nl_wrapper import viewer as _viewer
+        _viewer.write_viewer(res.get("gold_native") or res["gold"],
+                             outdir / "viewer.html", title=outdir.name)
+    except Exception as e:  # noqa: BLE001
+        say(f"viewer.html skipped: {e!r}")
     q = res["qc"]
     ver = q.get("verification", {})
     cov = ver.get("coverage", {})
