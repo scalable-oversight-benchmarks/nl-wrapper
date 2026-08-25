@@ -35,12 +35,12 @@ def test_errored_judgment_is_recovered_by_verification():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = _run(stub)
-    eg = res["qc"]["edge_gate"]
+    eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["gate_errors"]) == 1 and eg["failures"] == []
-    er = res["qc"]["verification"]["edge_recheck"]
-    assert er["checked"] == 1 and er["failures"] == []
+    er = res["qc"]["final"]["edge_gate"]
+    assert er["remaining"] == [] and er["gate_errors"] == []
     assert len(lr_calls) == 2                 # errored + coverage re-judge
-    cov = res["qc"]["verification"]["coverage"]
+    cov = res["qc"]["final"]["coverage"]
     assert cov["edge_gate"] == {"items": 1, "unjudged_final": []}
     assert all(c["unjudged_final"] == [] for c in cov.values())
 
@@ -54,15 +54,15 @@ def test_persistent_error_reported_as_coverage_gap():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = _run(stub)
-    cov = res["qc"]["verification"]["coverage"]
+    cov = res["qc"]["final"]["coverage"]
     assert cov["edge_gate"]["unjudged_final"] == ["node-1->root"]
     # gate errors are advisory: nothing counted as an issue, no crash
-    assert res["qc"]["verification"]["edge_recheck"]["failures"] == []
+    assert res["qc"]["final"]["edge_gate"]["remaining"] == []
 
 
 def test_clean_run_reports_full_coverage():
     res = _run(pipeline.oracle_mock(GRAPH))
-    cov = res["qc"]["verification"]["coverage"]
+    cov = res["qc"]["final"]["coverage"]
     assert set(cov) == {"edge_gate", "restatement_gate", "sibling_gate",
                         "coupling_gate", "prior_gate", "blurb_gate"}
     assert all(c["unjudged_final"] == [] for c in cov.values())

@@ -28,7 +28,7 @@ def _recording(prompts):
 def test_serial_mode_cumulative_avoid_list():
     prompts = []
     res = pipeline.run(LLMClient(mock=_recording(prompts)), GRAPH,
-                       annotate_mode="serial", log=lambda *a, **k: None)
+                       annotate_mode="serial", annotate_edges=False, log=lambda *a, **k: None)
     # one call per non-root chunk (example graph: 4), no repairs needed
     assert len(prompts) == 4
     # the first chunk starts with nothing to avoid; every later chunk sees
@@ -44,7 +44,7 @@ def test_serial_matches_waves_glossary():
     # the oracle mock is deterministic: mode changes visibility, not output
     quiet = {"log": lambda *a, **k: None}
     a = pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
-                     annotate_mode="serial", **quiet)
+                     annotate_mode="serial", annotate_edges=False, **quiet)
     b = pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
                      annotate_mode="waves", **quiet)
     assert a["glossary"] == b["glossary"]
@@ -53,7 +53,7 @@ def test_serial_matches_waves_glossary():
 def test_node_serial_one_call_per_node():
     prompts = []
     res = pipeline.run(LLMClient(mock=_recording(prompts)), GRAPH,
-                       annotate_mode="serial", annotate_node_serial=True,
+                       annotate_mode="serial", annotate_edges=False, annotate_node_serial=True,
                        log=lambda *a, **k: None)
     assert len(prompts) == N_NONROOT
     assert all("SERIAL MODE" in p for p in prompts)

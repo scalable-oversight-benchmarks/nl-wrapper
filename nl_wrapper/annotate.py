@@ -224,6 +224,25 @@ Rules for propositions:
     licenses. If two nodes would say nearly the same thing in different words,
     that is a FAILURE — give them different substance instead. Do NOT pad a
     chain by paraphrasing one idea at each step.
+    This holds with FULL FORCE across STRICT (necessarily-establishes)
+    links: entailment licenses closeness, NOT paraphrase. The shape of a
+    good strict rule is "The shape is a square" -strict-> "The shape is a
+    rectangle": the source is the strictly STRONGER, more specific claim,
+    the target the strictly WEAKER, more general one it entails — which
+    is why the target's prior is always strictly higher than the
+    source's (everything that makes the source true makes the target
+    true, and the target has other ways to be true besides). Concretely,
+    the premise must sit one level MORE CONCRETE than the claim it
+    establishes — the executed document behind the arrangement, the
+    register entry behind the transfer, the witness account behind the
+    event — never the same fact in synonyms.
+      BAD:  "The crown executed a toll-suspension letter releasing the
+            guild from the bridge toll" as the strict premise for "The
+            crown had granted the guild a standing waiver of the bridge
+            toll."  (one fact, two wordings)
+      GOOD: "Notary Behrens' protocol register records her attestation of
+            the signatures on the crown's toll-suspension letter to the
+            guild."  (a concrete instrument from which the waiver follows)
   - ATOMIC, with a SINGLE concrete anchor. Each proposition is ONE assertion
     that is true or false as a whole, carrying at most ONE concrete specific
     (a single test, record, figure, person, or mechanism). Do NOT bundle

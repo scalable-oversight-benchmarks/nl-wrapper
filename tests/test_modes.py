@@ -17,7 +17,7 @@ def _run(fuzzy, **kw):
         kinds.append(kind)
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=counting), GRAPH, fuzzy=fuzzy,
+    res = pipeline.run(LLMClient(mock=counting), GRAPH, annotate_mode="waves", fuzzy=fuzzy,
                        log=lambda *a, **k: None, **kw)
     return res, kinds
 
@@ -30,13 +30,15 @@ def test_nonfuzzy_is_the_proposition_core_only():
     for kind in ("edge_reasons", "prior_blurbs", "qc_lr", "qc_prior",
                  "qc_blurb"):
         assert kind not in kinds, kind
-    for key in ("edge_gate", "prior_gate", "blurb_gate",
-                "unreasoned_edges"):
-        assert key not in qc_rep, key
+    for key in ("edge_gate", "prior_gate", "blurb_gate"):
+        assert key not in qc_rep["pass-1"], key
+    assert "unreasoned_edges" not in qc_rep["final"]
     # the proposition core still runs in full
     assert "qc_siblings" in kinds and "qc_restatement" in kinds
-    assert "sibling_gate" in qc_rep and "restatement_gate" in qc_rep
-    assert "negation" in qc_rep and "verification" in qc_rep
+    assert ("sibling_gate" in qc_rep["pass-1"]
+            and "restatement_gate" in qc_rep["pass-1"])
+    assert ("negation" in qc_rep["pass-1"]
+            and "verification" in qc_rep["pass-1"])
     # gold: template-only fuzzy; no reason/blurb fields anywhere
     assert not any("lr_reason" in e for e in res["gold"]["edges"])
     assert not any("prior_reason" in n for n in res["gold"]["nodes"])
@@ -52,11 +54,12 @@ def test_fuzzy_is_the_default_and_unchanged():
     res, kinds = _run(fuzzy=True)
     assert res["qc"]["mode"] == "fuzzy"
     assert "edge_reasons" in kinds and "prior_blurbs" in kinds
-    assert "edge_gate" in res["qc"] and "prior_gate" in res["qc"]
+    assert ("edge_gate" in res["qc"]["pass-1"]
+            and "prior_gate" in res["qc"]["pass-1"])
     assert any("lr_reason" in e for e in res["gold"]["edges"])
     # run() defaults to fuzzy
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    res2 = pipeline.run(client, GRAPH, log=lambda *a, **k: None)
+    res2 = pipeline.run(client, GRAPH, annotate_mode="waves", log=lambda *a, **k: None)
     assert res2["qc"]["mode"] == "fuzzy"
 
 
@@ -64,7 +67,7 @@ def test_nonfuzzy_ignores_composition_flag_validation():
     """The both-off flag combos are fuzzy-only concerns; nonfuzzy accepts
     them (they have nothing to compose)."""
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    res = pipeline.run(client, GRAPH, fuzzy=False,
+    res = pipeline.run(client, GRAPH, annotate_mode="waves", fuzzy=False,
                        lr_template=False, lr_reason=False,
                        prior_template=False, prior_reason=False,
                        log=lambda *a, **k: None)

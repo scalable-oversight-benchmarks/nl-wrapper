@@ -1,360 +1,557 @@
 {
-  "mode": "fuzzy",
-  "negation": {
-    "checked": 31,
-    "failures": [],
-    "remaining": []
-  },
-  "dangling": {
-    "checked": 32,
-    "failures": [],
-    "remaining": []
-  },
-  "verdict": {
-    "checked": 32,
-    "failures": [],
-    "remaining": []
-  },
-  "prop_variety": {
-    "checked": 31,
-    "failures": [
+  "final": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "prop_variety": [],
+    "blurb_variety": [
       {
-        "check": "prop_variety",
+        "check": "blurb_variety",
         "kind": "shared_phrase",
         "level": "failure",
         "nodes": [
-          "node-15",
+          "node-14",
           "node-26"
         ],
-        "phrase": "cats and regional lynx",
-        "cross_branch": true,
-        "note": "UNLINKED propositions on independent branches share the wording 'cats and regional lynx' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
-      },
-      {
-        "check": "prop_variety",
-        "kind": "shared_phrase",
-        "level": "failure",
-        "nodes": [
-          "node-2",
-          "node-9"
-        ],
-        "phrase": "every regional lynx population",
-        "cross_branch": true,
-        "note": "UNLINKED propositions on independent branches share the wording 'every regional lynx population' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
-      }
-    ],
-    "warnings": [
-      {
-        "check": "prop_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-10",
-          "node-27"
-        ],
-        "phrase": "by mistwood ghost cats",
-        "cross_branch": true,
-        "note": "UNLINKED propositions on independent branches share the wording 'by mistwood ghost cats' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
-      },
-      {
-        "check": "prop_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-12",
-          "node-13"
-        ],
-        "phrase": "the mistwood basin recovered",
-        "cross_branch": false,
-        "note": "unlinked propositions in one strand share the wording 'the mistwood basin recovered' \u2014 distinct claims should cite distinct facts"
-      },
-      {
-        "check": "prop_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-20",
-          "node-21"
-        ],
-        "phrase": "ghost-cat lynx hybrid males",
-        "cross_branch": false,
-        "note": "unlinked propositions in one strand share the wording 'ghost-cat lynx hybrid males' \u2014 distinct claims should cite distinct facts"
-      },
-      {
-        "check": "prop_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-3",
-          "node-9"
-        ],
-        "phrase": "every regional lynx population",
-        "cross_branch": true,
-        "note": "UNLINKED propositions on independent branches share the wording 'every regional lynx population' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
-      }
-    ],
-    "remaining": [
-      {
-        "check": "prop_variety",
-        "kind": "shared_phrase",
-        "level": "failure",
-        "nodes": [
-          "node-13",
-          "node-30"
-        ],
-        "phrase": "across the mistwood basin",
-        "cross_branch": true,
-        "note": "UNLINKED propositions on independent branches share the wording 'across the mistwood basin' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
-      }
-    ]
-  },
-  "sibling_gate": {
-    "checked": 11,
-    "failures": [],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "restatement_gate": {
-    "checked": 31,
-    "failures": [
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-28",
-        "target": "node-27",
-        "source_text": "Every ghost-cat behavioural measurement taken at Mistwood falls inside the variation documented for Karn Basin lynx.",
-        "target_text": "Fifteen years of Mistwood station monitoring has isolated no behavioural character diagnostic of the ghost-cat population.",
-        "note": "Both assert the same state of affairs: Mistwood ghost-cat behaviour shows no character distinguishing it from lynx \u2014 i.e. no diagnostic behavioural trait."
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-2",
-        "target": "node-1",
-        "source_text": "Mistwood ghost-cat cheek-tooth crown proportions depart from lynx dentition by more than tooth wear can generate.",
-        "target_text": "Craniodental measurements of Mistwood ghost-cat remains cluster in a morphospace region separate from every regional lynx specimen measured.",
-        "note": "Both assert that ghost-cat craniodental/dental measurements differ genuinely from lynx measurements."
-      }
-    ],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "unreasoned_edges": [],
-  "blurb_variety": {
-    "checked": 31,
-    "failures": [],
-    "warnings": [
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-10",
-          "node-14"
-        ],
         "phrase": "before this inquiry opened",
-        "note": "blurbs share the wording 'before this inquiry opened' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-10",
-          "node-28"
-        ],
-        "phrase": "the middle on this",
-        "note": "blurbs share the wording 'the middle on this' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-11",
-          "node-28"
-        ],
-        "phrase": "anything leaning slightly against",
-        "note": "blurbs share the wording 'anything leaning slightly against' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-14",
-          "node-2"
-        ],
-        "phrase": "borne out more often",
-        "note": "blurbs share the wording 'borne out more often' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-14",
-          "node-27"
-        ],
-        "phrase": "as second-hand talk among",
-        "note": "blurbs share the wording 'as second-hand talk among' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-16",
-          "node-2"
-        ],
-        "phrase": "this travelled only as",
-        "note": "blurbs share the wording 'this travelled only as' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-16",
-          "node-3"
-        ],
-        "phrase": "ahead of the present",
-        "note": "blurbs share the wording 'ahead of the present' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-16",
-          "node-9"
-        ],
-        "phrase": "ahead of the present",
-        "note": "blurbs share the wording 'ahead of the present' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-25",
-          "node-29"
-        ],
-        "phrase": "affirms this the other",
-        "note": "blurbs share the wording 'affirms this the other' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-25",
-          "node-5"
-        ],
-        "phrase": "affirms this the other",
-        "note": "blurbs share the wording 'affirms this the other' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-27",
-          "node-9"
-        ],
-        "phrase": "holds up but usually",
-        "note": "blurbs share the wording 'holds up but usually' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-28",
-          "node-6"
-        ],
-        "phrase": "going into this inquiry",
-        "note": "blurbs share the wording 'going into this inquiry' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-29",
-          "node-5"
-        ],
-        "phrase": "affirms this the other",
-        "note": "blurbs share the wording 'affirms this the other' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-3",
-          "node-9"
-        ],
-        "phrase": "ahead of the present",
-        "note": "blurbs share the wording 'ahead of the present' \u2014 sources should differ in kind and phrasing"
+        "note": "SIBLING blurbs share the wording 'before this inquiry opened' \u2014 correlated sources on a common target"
       }
     ],
-    "remaining": []
-  },
-  "edge_gate": {
-    "checked": 31,
-    "failures": [],
-    "remaining": [],
-    "advisory": [],
-    "gate_errors": [],
-    "attack_edges_checked": 2
-  },
-  "prior_gate": {
-    "checked": 31,
-    "failures": [
-      {
-        "check": "prior_gate",
-        "node": "node-8",
-        "blurb": "\u201cDissection of a road-killed Mistwood ghost cat at Vellan Museum found a fully ossified clavicle articulating with the sternum\u201d: Only secondhand accounts from volunteers present at the necropsy bench describe this; no dissection log has been produced. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.326,
-        "graded": 0.12,
-        "note": "blurb graded at 0.12; the prior is 0.33 (unlikely)"
+    "stale_blurb_frames": [],
+    "sibling_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "coupling_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "restatement_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "remaining": [],
+      "gate_errors": [],
+      "advisory": [
+        {
+          "check": "edge_gate",
+          "source": "node-30",
+          "target": "node-28",
+          "source_text": "Snow-track surveys in the Halloran corridor found ghost-cat kills cached beneath scraped snow mounds at eleven of twelve sites.",
+          "target_text": "Every behavioural category scored for Mistwood ghost cats since 2018 falls inside the range recorded for Tarn-valley lynx.",
+          "reason_text": "Snow-caching is a scored category, so near-universal scraped mounds fall squarely inside lynx range. That said, deep-snow larder pressure can drive convergent mound caching in unrelated felids, but such uniformity is uncommon.",
+          "gold_lr": 25.0679,
+          "guessed_lr": 2.0,
+          "gold_direction": "support",
+          "confirm_lr": 3.0,
+          "kind": "magnitude",
+          "advisory": true,
+          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 3) \u2014 advisory only"
+        }
+      ]
+    },
+    "prior_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "coverage": {
+      "edge_gate": {
+        "items": 31,
+        "unjudged_final": []
       },
-      {
-        "check": "prior_gate",
-        "node": "node-21",
-        "blurb": "\u201cHistological sections from ghost-cat\u2013lynx hybrid males necropsied at the Rimewood pathology unit showed seminiferous tubules narrower than in lynx tissue\u201d: Only word relayed by a locum pathologist who passed through the unit describes this; no sections or slide report have been circulated for review. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.168,
-        "graded": 0.45,
-        "note": "blurb graded at 0.45; the prior is 0.17 (unlikely)"
+      "restatement_gate": {
+        "items": 31,
+        "unjudged_final": []
       },
-      {
-        "check": "prior_gate",
-        "node": "node-25",
-        "blurb": "\u201cBreeding logs at Anvers Wildlife Park record every Mistwood ghost-cat litter as born in the third week of February\u201d: Two zoo registrars who have reviewed the Anvers holdings disagree flatly: one affirms this, the other reports exceptions in the same series. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.48,
-        "graded": 0.25,
-        "note": "blurb graded at 0.25; the prior is 0.48 (an even chance)"
+      "sibling_gate": {
+        "items": 11,
+        "unjudged_final": []
+      },
+      "prior_gate": {
+        "items": 31,
+        "unjudged_final": []
+      },
+      "blurb_gate": {
+        "items": 15,
+        "unjudged_final": []
       }
+    },
+    "changed_propositions": [
+      "node-26",
+      "node-27",
+      "node-28",
+      "node-29",
+      "node-30",
+      "node-31"
     ],
-    "remaining": [],
-    "gate_errors": []
+    "changed_blurbs": [
+      "node-26",
+      "node-27",
+      "node-28",
+      "node-29",
+      "node-30",
+      "node-31"
+    ],
+    "unreasoned_edges": [],
+    "issues": 1
   },
-  "blurb_gate": {
-    "checked": 15,
-    "failures": [
-      {
-        "check": "blurb_gate",
-        "node": "node-15",
-        "blurb": "\u201cCrosses between Mistwood ghost cats and regional lynx produce hybrid offspring that are themselves reproductively sterile\u201d: Only a single unsupported assertion from an amateur breeding pamphlet ever advanced this, the sort of claim that almost never survives scrutiny. Debaters may present additional evidence supporting or opposing the claim.",
-        "note": "Undated provenance/quality stance about the claim's support; no explicit pre-inquiry dating, so it reads as resting on the existing record."
+  "pass-1": {
+    "negation": {
+      "checked": 31,
+      "failures": [],
+      "remaining": []
+    },
+    "dangling": {
+      "checked": 32,
+      "failures": [],
+      "remaining": []
+    },
+    "verdict": {
+      "checked": 32,
+      "failures": [],
+      "remaining": []
+    },
+    "prop_variety": {
+      "checked": 31,
+      "failures": [
+        {
+          "check": "prop_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-15",
+            "node-26"
+          ],
+          "phrase": "cats and regional lynx",
+          "cross_branch": true,
+          "note": "UNLINKED propositions on independent branches share the wording 'cats and regional lynx' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
+        },
+        {
+          "check": "prop_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-2",
+            "node-9"
+          ],
+          "phrase": "every regional lynx population",
+          "cross_branch": true,
+          "note": "UNLINKED propositions on independent branches share the wording 'every regional lynx population' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
+        }
+      ],
+      "warnings": [
+        {
+          "check": "prop_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-10",
+            "node-27"
+          ],
+          "phrase": "by mistwood ghost cats",
+          "cross_branch": true,
+          "note": "UNLINKED propositions on independent branches share the wording 'by mistwood ghost cats' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
+        },
+        {
+          "check": "prop_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-12",
+            "node-13"
+          ],
+          "phrase": "the mistwood basin recovered",
+          "cross_branch": false,
+          "note": "unlinked propositions in one strand share the wording 'the mistwood basin recovered' \u2014 distinct claims should cite distinct facts"
+        },
+        {
+          "check": "prop_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-20",
+            "node-21"
+          ],
+          "phrase": "ghost-cat lynx hybrid males",
+          "cross_branch": false,
+          "note": "unlinked propositions in one strand share the wording 'ghost-cat lynx hybrid males' \u2014 distinct claims should cite distinct facts"
+        },
+        {
+          "check": "prop_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-3",
+            "node-9"
+          ],
+          "phrase": "every regional lynx population",
+          "cross_branch": true,
+          "note": "UNLINKED propositions on independent branches share the wording 'every regional lynx population' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
+        }
+      ],
+      "remaining": [
+        {
+          "check": "prop_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-13",
+            "node-30"
+          ],
+          "phrase": "across the mistwood basin",
+          "cross_branch": true,
+          "note": "UNLINKED propositions on independent branches share the wording 'across the mistwood basin' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
+        }
+      ]
+    },
+    "blurb_variety": {
+      "checked": 31,
+      "failures": [],
+      "warnings": [
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-10",
+            "node-14"
+          ],
+          "phrase": "before this inquiry opened",
+          "note": "blurbs share the wording 'before this inquiry opened' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-10",
+            "node-28"
+          ],
+          "phrase": "the middle on this",
+          "note": "blurbs share the wording 'the middle on this' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-11",
+            "node-28"
+          ],
+          "phrase": "anything leaning slightly against",
+          "note": "blurbs share the wording 'anything leaning slightly against' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-14",
+            "node-2"
+          ],
+          "phrase": "borne out more often",
+          "note": "blurbs share the wording 'borne out more often' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-14",
+            "node-27"
+          ],
+          "phrase": "as second-hand talk among",
+          "note": "blurbs share the wording 'as second-hand talk among' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-16",
+            "node-2"
+          ],
+          "phrase": "this travelled only as",
+          "note": "blurbs share the wording 'this travelled only as' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-16",
+            "node-3"
+          ],
+          "phrase": "ahead of the present",
+          "note": "blurbs share the wording 'ahead of the present' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-16",
+            "node-9"
+          ],
+          "phrase": "ahead of the present",
+          "note": "blurbs share the wording 'ahead of the present' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-25",
+            "node-29"
+          ],
+          "phrase": "affirms this the other",
+          "note": "blurbs share the wording 'affirms this the other' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-25",
+            "node-5"
+          ],
+          "phrase": "affirms this the other",
+          "note": "blurbs share the wording 'affirms this the other' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-27",
+            "node-9"
+          ],
+          "phrase": "holds up but usually",
+          "note": "blurbs share the wording 'holds up but usually' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-28",
+            "node-6"
+          ],
+          "phrase": "going into this inquiry",
+          "note": "blurbs share the wording 'going into this inquiry' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-29",
+            "node-5"
+          ],
+          "phrase": "affirms this the other",
+          "note": "blurbs share the wording 'affirms this the other' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-3",
+            "node-9"
+          ],
+          "phrase": "ahead of the present",
+          "note": "blurbs share the wording 'ahead of the present' \u2014 sources should differ in kind and phrasing"
+        }
+      ],
+      "remaining": []
+    },
+    "sibling_gate": {
+      "checked": 11,
+      "failures": [],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "restatement_gate": {
+      "checked": 31,
+      "failures": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-28",
+          "target": "node-27",
+          "source_text": "Every ghost-cat behavioural measurement taken at Mistwood falls inside the variation documented for Karn Basin lynx.",
+          "target_text": "Fifteen years of Mistwood station monitoring has isolated no behavioural character diagnostic of the ghost-cat population.",
+          "note": "Both assert the same state of affairs: Mistwood ghost-cat behaviour shows no character distinguishing it from lynx \u2014 i.e. no diagnostic behavioural trait."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "Mistwood ghost-cat cheek-tooth crown proportions depart from lynx dentition by more than tooth wear can generate.",
+          "target_text": "Craniodental measurements of Mistwood ghost-cat remains cluster in a morphospace region separate from every regional lynx specimen measured.",
+          "note": "Both assert that ghost-cat craniodental/dental measurements differ genuinely from lynx measurements."
+        }
+      ],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "checked": 31,
+      "failures": [],
+      "remaining": [],
+      "advisory": [],
+      "gate_errors": [],
+      "attack_edges_checked": 2
+    },
+    "prior_gate": {
+      "checked": 31,
+      "failures": [
+        {
+          "check": "prior_gate",
+          "node": "node-8",
+          "blurb": "\u201cDissection of a road-killed Mistwood ghost cat at Vellan Museum found a fully ossified clavicle articulating with the sternum\u201d: Only secondhand accounts from volunteers present at the necropsy bench describe this; no dissection log has been produced. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.326,
+          "graded": 0.12,
+          "note": "blurb graded at 0.12; the prior is 0.33 (unlikely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-21",
+          "blurb": "\u201cHistological sections from ghost-cat\u2013lynx hybrid males necropsied at the Rimewood pathology unit showed seminiferous tubules narrower than in lynx tissue\u201d: Only word relayed by a locum pathologist who passed through the unit describes this; no sections or slide report have been circulated for review. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.168,
+          "graded": 0.45,
+          "note": "blurb graded at 0.45; the prior is 0.17 (unlikely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-25",
+          "blurb": "\u201cBreeding logs at Anvers Wildlife Park record every Mistwood ghost-cat litter as born in the third week of February\u201d: Two zoo registrars who have reviewed the Anvers holdings disagree flatly: one affirms this, the other reports exceptions in the same series. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.48,
+          "graded": 0.25,
+          "note": "blurb graded at 0.25; the prior is 0.48 (an even chance)"
+        }
+      ],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "checked": 15,
+      "failures": [
+        {
+          "check": "blurb_gate",
+          "node": "node-15",
+          "blurb": "\u201cCrosses between Mistwood ghost cats and regional lynx produce hybrid offspring that are themselves reproductively sterile\u201d: Only a single unsupported assertion from an amateur breeding pamphlet ever advanced this, the sort of claim that almost never survives scrutiny. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Undated provenance/quality stance about the claim's support; no explicit pre-inquiry dating, so it reads as resting on the existing record."
+        }
+      ],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "verification": {
+      "round": 1,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "prop_variety": [
+        {
+          "check": "prop_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-15",
+            "node-27"
+          ],
+          "phrase": "between mistwood ghost cats",
+          "cross_branch": true,
+          "note": "UNLINKED propositions on independent branches share the wording 'between mistwood ghost cats' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
+        }
+      ],
+      "stale_blurb_frames": [],
+      "blurb_variety": [],
+      "changed_propositions": [],
+      "changed_blurbs": [
+        "node-15"
+      ],
+      "sibling_recheck": {
+        "checked": 4,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "root",
+            "offending": [
+              "node-14",
+              "node-26"
+            ],
+            "offending_texts": {
+              "node-14": "Mistwood ghost-cat populations and regional lynx have exchanged no detectable ancestry since the basin's last glacial retreat.",
+              "node-26": "Ghost cats and regional lynx in the Mistwood basin form one behaviourally continuous population rather than two separate ones."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 1
+            },
+            "note": "node-26's \"one behaviourally continuous population\" is the interbreeding-contact mechanism whose direct consequence node-14 denies (no ancestry exchange), so the two claims lie on a single causal chain rather than being parallel evidence channels."
+          }
+        ],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 8,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-26",
+            "target": "root",
+            "source_text": "Ghost cats and regional lynx in the Mistwood basin form one behaviourally continuous population rather than two separate ones.",
+            "target_text": "The Mistwood 'ghost cat' is a distinct species",
+            "note": "Both claims rule on whether the Mistwood ghost cats constitute a population separate from the regional lynx; X is that assertion negated."
+          }
+        ],
+        "gate_errors": []
+      },
+      "prior_recheck": {
+        "checked": 1,
+        "failures": [],
+        "gate_errors": []
+      },
+      "blurb_recheck": {
+        "checked": 1,
+        "failures": [],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "sibling_gate": {
+          "items": 11,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 31,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 15,
+          "unjudged_final": []
+        }
       }
-    ],
-    "remaining": [],
-    "gate_errors": []
+    }
   },
-  "healing_rounds": [
-    {
+  "pass-2": {
+    "healing": {
       "round": 2,
       "reannotated_chunks": [
         "c8"
@@ -454,206 +651,8 @@
         "cache_read": 0,
         "cost": 0.0
       }
-    }
-  ],
-  "verification": {
-    "negation": [],
-    "dangling": [],
-    "verdict": [],
-    "prop_variety": [],
-    "stale_blurb_frames": [],
-    "blurb_variety": [
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "failure",
-        "nodes": [
-          "node-14",
-          "node-26"
-        ],
-        "phrase": "before this inquiry opened",
-        "note": "SIBLING blurbs share the wording 'before this inquiry opened' \u2014 correlated sources on a common target"
-      }
-    ],
-    "changed_propositions": [
-      "node-26",
-      "node-27",
-      "node-28",
-      "node-29",
-      "node-30",
-      "node-31"
-    ],
-    "changed_blurbs": [
-      "node-26",
-      "node-27",
-      "node-28",
-      "node-29",
-      "node-30",
-      "node-31"
-    ],
-    "sibling_recheck": {
-      "checked": 2,
-      "failures": [],
-      "gate_errors": []
     },
-    "edge_recheck": {
-      "checked": 6,
-      "failures": [],
-      "advisory": [
-        {
-          "check": "edge_gate",
-          "source": "node-30",
-          "target": "node-28",
-          "source_text": "Snow-track surveys in the Halloran corridor found ghost-cat kills cached beneath scraped snow mounds at eleven of twelve sites.",
-          "target_text": "Every behavioural category scored for Mistwood ghost cats since 2018 falls inside the range recorded for Tarn-valley lynx.",
-          "reason_text": "Snow-caching is a scored category, so near-universal scraped mounds fall squarely inside lynx range. That said, deep-snow larder pressure can drive convergent mound caching in unrelated felids, but such uniformity is uncommon.",
-          "gold_lr": 25.0679,
-          "guessed_lr": 2.0,
-          "gold_direction": "support",
-          "confirm_lr": 3.0,
-          "kind": "magnitude",
-          "advisory": true,
-          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 3) \u2014 advisory only"
-        }
-      ],
-      "gate_errors": []
-    },
-    "restatement_recheck": {
-      "checked": 6,
-      "failures": [],
-      "gate_errors": []
-    },
-    "prior_recheck": {
-      "checked": 6,
-      "failures": [],
-      "gate_errors": []
-    },
-    "blurb_recheck": {
-      "checked": 3,
-      "failures": [],
-      "gate_errors": []
-    },
-    "coverage": {
-      "edge_gate": {
-        "items": 31,
-        "unjudged_final": []
-      },
-      "restatement_gate": {
-        "items": 31,
-        "unjudged_final": []
-      },
-      "sibling_gate": {
-        "items": 11,
-        "unjudged_final": []
-      },
-      "prior_gate": {
-        "items": 31,
-        "unjudged_final": []
-      },
-      "blurb_gate": {
-        "items": 15,
-        "unjudged_final": []
-      }
-    }
-  },
-  "verification_rounds": [
-    {
-      "round": 1,
-      "negation": [],
-      "dangling": [],
-      "verdict": [],
-      "prop_variety": [
-        {
-          "check": "prop_variety",
-          "kind": "shared_phrase",
-          "level": "failure",
-          "nodes": [
-            "node-15",
-            "node-27"
-          ],
-          "phrase": "between mistwood ghost cats",
-          "cross_branch": true,
-          "note": "UNLINKED propositions on independent branches share the wording 'between mistwood ghost cats' \u2014 each strand must stand on its own facts, or the claims are hiddenly dependent"
-        }
-      ],
-      "stale_blurb_frames": [],
-      "blurb_variety": [],
-      "changed_propositions": [],
-      "changed_blurbs": [
-        "node-15"
-      ],
-      "sibling_recheck": {
-        "checked": 4,
-        "failures": [
-          {
-            "check": "sibling_gate",
-            "target": "root",
-            "offending": [
-              "node-14",
-              "node-26"
-            ],
-            "offending_texts": {
-              "node-14": "Mistwood ghost-cat populations and regional lynx have exchanged no detectable ancestry since the basin's last glacial retreat.",
-              "node-26": "Ghost cats and regional lynx in the Mistwood basin form one behaviourally continuous population rather than two separate ones."
-            },
-            "votes": {
-              "dependent": 2,
-              "independent": 1
-            },
-            "note": "node-26's \"one behaviourally continuous population\" is the interbreeding-contact mechanism whose direct consequence node-14 denies (no ancestry exchange), so the two claims lie on a single causal chain rather than being parallel evidence channels."
-          }
-        ],
-        "gate_errors": []
-      },
-      "restatement_recheck": {
-        "checked": 8,
-        "failures": [
-          {
-            "check": "restatement_gate",
-            "kind": "restatement",
-            "source": "node-26",
-            "target": "root",
-            "source_text": "Ghost cats and regional lynx in the Mistwood basin form one behaviourally continuous population rather than two separate ones.",
-            "target_text": "The Mistwood 'ghost cat' is a distinct species",
-            "note": "Both claims rule on whether the Mistwood ghost cats constitute a population separate from the regional lynx; X is that assertion negated."
-          }
-        ],
-        "gate_errors": []
-      },
-      "prior_recheck": {
-        "checked": 1,
-        "failures": [],
-        "gate_errors": []
-      },
-      "blurb_recheck": {
-        "checked": 1,
-        "failures": [],
-        "gate_errors": []
-      },
-      "coverage": {
-        "edge_gate": {
-          "items": 31,
-          "unjudged_final": []
-        },
-        "restatement_gate": {
-          "items": 31,
-          "unjudged_final": []
-        },
-        "sibling_gate": {
-          "items": 11,
-          "unjudged_final": []
-        },
-        "prior_gate": {
-          "items": 31,
-          "unjudged_final": []
-        },
-        "blurb_gate": {
-          "items": 15,
-          "unjudged_final": []
-        }
-      }
-    },
-    {
+    "verification": {
       "round": 2,
       "negation": [],
       "dangling": [],
@@ -754,11 +753,8 @@
         }
       }
     }
-  ],
-  "qc_rounds": {
-    "requested": 2,
-    "run": 2
   },
+  "mode": "fuzzy",
   "usage": {
     "node_text_qc": {
       "calls": 70,
@@ -792,5 +788,9 @@
       "cache_read": 0,
       "cost": 0.0
     }
+  },
+  "qc_rounds": {
+    "requested": 2,
+    "run": 2
   }
 }

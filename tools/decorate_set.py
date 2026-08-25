@@ -74,25 +74,18 @@ def decorate_one(gpath, outdir, args, say):
                              outdir / "viewer.html", title=outdir.name)
     except Exception as e:  # noqa: BLE001
         say(f"viewer.html skipped: {e!r}")
-    q = res["qc"]
-    ver = q.get("verification", {})
-    cov = ver.get("coverage", {})
+    fin = res["qc"].get("final", {})
+    cov = fin.get("coverage", {})
     return {
         "status": "ok",
         "topic": getattr(res["topic"], "root_claim", "")[:80],
         "cost": round(res["usage"]["cost"], 4),
         "calls": res["usage"]["calls"],
-        "final_issues": sum(
-            len(ver.get(k, [])) for k in
-            ("negation", "dangling", "verdict", "prop_variety",
-             "blurb_variety"))
-        + sum(len(ver.get(k, {}).get("failures", [])) for k in
-              ("sibling_recheck", "edge_recheck", "restatement_recheck",
-               "prior_recheck", "blurb_recheck")),
+        "final_issues": fin.get("issues"),
         "unjudged_final": sum(len(v["unjudged_final"])
                               for v in cov.values()) if cov else None,
-        "parked": [p["item"] for p in q.get("parked_residuals", [])],
-        "unreasoned": q.get("unreasoned_edges", []) or [],
+        "parked": [p["item"] for p in fin.get("parked_residuals", [])],
+        "unreasoned": fin.get("unreasoned_edges", []) or [],
     }
 
 
@@ -138,10 +131,12 @@ def main():
                     help="intra-chunk serialism: one NODE per call, each "
                          "seeing the chunkmates already written")
     ap.add_argument("--annotate-edges",
-                    action=argparse.BooleanOptionalAction, default=False,
+                    action=argparse.BooleanOptionalAction, default=None,
                     help="combined node+edge annotation, top-down: one "
-                         "node per call plus the edge text for all "
-                         "its outgoing edges (requires serial mode)")
+                         "node per call plus the edge text for all its "
+                         "outgoing edges. DEFAULT ON under the default "
+                         "serial mode (auto-off under waves/plan); "
+                         "--no-annotate-edges = classic split pipeline")
     ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"],
                     default="fuzzy")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,

@@ -90,7 +90,7 @@ def node_fuzzy(node, prop, blurb=None, template=True):
     return f"{blurb} Overall, {sentence[0].lower()}{sentence[1:]}"
 
 
-def edge_text(edge, src_prop, tgt_prop, uc_prop=None, lr_reason=None,
+def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
               template=True):
     """(proposition, fuzzy) for one edge — claims are QUOTED so capitalisation
     never clashes. `*_prop` are the endpoint claims.
@@ -99,7 +99,12 @@ def edge_text(edge, src_prop, tgt_prop, uc_prop=None, lr_reason=None,
     `template=False` drops the deterministic strength sentence when a reason
     is present (retained as a fallback otherwise). Strict edges keep the
     "strictly implies" rendering in all modes — there is no LR to reason
-    about. The undercut suffix is appended last, as always."""
+    about. Undercut edges render exactly like ordinary ones: the old
+    "This inference does not apply if …" suffix quoted the undercutter's
+    ENTIRE proposition, leaking an unrevealed node the moment the edge was
+    revealed (removed 2026-08-22). The undercut relationship is conveyed by
+    revealing the undercutting node and its undercut link, not by edge
+    text."""
     s, t = quote(src_prop), quote(tgt_prop)
     if _is_strict(edge):
         proposition = f"{s} necessarily establishes {t}."
@@ -121,12 +126,6 @@ def edge_text(edge, src_prop, tgt_prop, uc_prop=None, lr_reason=None,
             fuzzy = reason
         else:
             fuzzy = f"{reason} Overall, {sentence[0].lower()}{sentence[1:]}"
-    if uc_prop:
-        u = quote(uc_prop)
-        proposition += f" This inference does not apply if {u} holds."
-        fuzzy += (f" However, if {u} holds, the inference is voided — that "
-                  f"claim disables the link rather than bearing on the "
-                  f"conclusion.")
     return proposition, fuzzy
 
 
@@ -149,9 +148,10 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
     composed variant is ALSO stored: `prior_template` / `lr_template`
     (template-only fuzzy) on blurb-eligible nodes / defeasible edges, plus
     the raw `prior_reason` / `lr_reason` components when they exist (the
-    both-on composition is `fuzzy` itself). On undercut edges
-    `lr_template` carries the undercut suffix exactly as `fuzzy` would; the
-    raw `lr_reason` never does."""
+    both-on composition is `fuzzy` itself). Undercut edges carry no
+    undercut text in ANY field (suffix removed 2026-08-22 — it quoted the
+    undercutter's whole proposition, leaking an unrevealed node on edge
+    reveal); `undercutter_ids` remains the machine-readable link."""
     glossary = glossary or {}
     prior_reasons = prior_reasons or {}
     lr_reasons = lr_reasons or {}
@@ -174,15 +174,14 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
     edges = []
     for e in graph["edges"]:
         m = {k: v for k, v in e.items() if k != "label"}
-        up = prop_of.get(e["undercutter_id"]) if e.get("undercutter_id") else None
         reason = lr_reasons.get((e["source"], e["target"]))
         sp = prop_of.get(e["source"], e["source"])
         tp = prop_of.get(e["target"], e["target"])
         m["proposition"], m["fuzzy"] = edge_text(
-            e, sp, tp, up,
+            e, sp, tp,
             lr_reason=reason if lr_reason else None, template=lr_template)
         if not _is_strict(e):
-            m["lr_template"] = edge_text(e, sp, tp, up)[1]
+            m["lr_template"] = edge_text(e, sp, tp)[1]
             if reason:
                 m["lr_reason"] = reason
         edges.append(m)

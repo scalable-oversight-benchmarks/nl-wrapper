@@ -38,7 +38,7 @@ def test_combined_seeds_all_edge_reasons():
     # edge-reason generation happens at all
     assert kinds.count("annotate_edges") == len(GRAPH["nodes"]) - 1
     assert kinds.count("edge_reasons") == 0
-    assert res["qc"]["unreasoned_edges"] == []
+    assert res["qc"]["final"]["unreasoned_edges"] == []
     gold_reasoned = [e for e in res["gold"]["edges"] if e.get("lr_reason")]
     assert len(gold_reasoned) == N_DEFEAS
 
@@ -191,10 +191,10 @@ def test_repair_invalidates_seed_and_step3_regenerates():
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, annotate_mode="serial",
                        annotate_edges=True, log=lambda *a, **k: None)
-    assert res["qc"]["dangling"]["failures"], "injection did not trigger"
-    assert res["qc"]["dangling"]["remaining"] == []
+    assert res["qc"]["pass-1"]["dangling"]["failures"], "injection did not trigger"
+    assert res["qc"]["pass-1"]["dangling"]["remaining"] == []
     assert kinds.count("edge_reasons") >= 1
-    assert res["qc"]["unreasoned_edges"] == []
+    assert res["qc"]["final"]["unreasoned_edges"] == []
     assert res["glossary"]["node-2"] == "claim node-2 holds"
     # repair-time full visibility: the chunk re-annotation prompt carries
     # the case ledger WITHOUT the node being rewritten...
@@ -250,8 +250,8 @@ def test_targeted_repair_preserves_chunkmates_classic_mode():
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, annotate_mode="waves",
                        log=lambda *a, **k: None)
-    assert res["qc"]["dangling"]["failures"]
-    assert res["qc"]["dangling"]["remaining"] == []
+    assert res["qc"]["pass-1"]["dangling"]["failures"]
+    assert res["qc"]["pass-1"]["dangling"]["remaining"] == []
     assert len(repair_prompts) == 1
     assert "TARGETED REPAIR" in repair_prompts[0]
     assert "Return a proposition ONLY for: node-2 —" in repair_prompts[0]
@@ -292,3 +292,17 @@ def test_failed_pair_tolerated_prop_kept():
                   if e["source"] in chunk["own"]
                   and e.get("etype") != "strict"}
     assert set(reasons) == own_defeas - {bad_edge}
+
+
+def test_combined_all_serial_is_the_default_mode():
+    """run() with no mode args = combined all-serial; explicitly choosing
+    waves auto-disables the edge writing instead of erroring."""
+    kinds = []
+    pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
+                 log=lambda *a, **k: None)
+    assert kinds.count("annotate_edges") == len(GRAPH["nodes"]) - 1
+    kinds2 = []
+    pipeline.run(LLMClient(mock=_recording(kinds2)), GRAPH,
+                 annotate_mode="waves", log=lambda *a, **k: None)
+    assert kinds2.count("annotate_edges") == 0
+    assert kinds2.count("annotate") > 0

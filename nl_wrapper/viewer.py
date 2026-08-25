@@ -83,6 +83,7 @@ def prepare(raw, stem=""):
             "prior": src.get("prior", n.get("prior")),
             "proposition": src.get("proposition") or src.get("label") or "",
             "blurb": src.get("prior_reason") or "",
+            "template": src.get("prior_template") or "",
             "fuzzy": src.get("fuzzy") or "",
             "in": [], "out": [], "undercuts": [], "undercut_by": [],
         }
@@ -102,6 +103,7 @@ def prepare(raw, stem=""):
                        if strict or lr is None else
                        C.lr_effect_phrase(lr, e["target"])),
             "relation": src.get("lr_reason") or "",
+            "template": src.get("lr_template") or "",
             "fuzzy": src.get("fuzzy") or "",
             "undercutters": list(ucs),
         }
@@ -300,7 +302,8 @@ function nodeViews(nid){
     `<div class="num">P = <b>${prior.toFixed(2)}</b> — before any other evidence in the case is weighed, the probability that this claim is true is <b>${prior.toFixed(2)}</b>${isRoot?' (the question in dispute)':''}.</div>`);
   if(beliefs[nid]!=null) numeric+=sec('Belief under the full graph', `<div class="num">P = <b>${Number(beliefs[nid]).toFixed(3)}</b> (LoopySolver, no evidence observed)</div>`);
   const fuzzy=n.fuzzy?sec('Fuzzy', `<div class="text">${esc(n.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this node)</div>';
-  let parts=n.blurb?sec('Prior blurb (source credibility, raw)', `<div class="text">${esc(n.blurb)}</div>`):'<div class="empty">(no blurb — root/axiom, or template-only)</div>';
+  let parts=n.blurb?sec('Reason (prior blurb, source credibility, raw)', `<div class="text">${esc(n.blurb)}</div>`):'<div class="empty">(no blurb — root/axiom, or template-only)</div>';
+  if(n.template) parts+=sec('Template (calibrated prior sentence)', `<div class="text">${esc(n.template)}</div>`);
   return {numeric, fuzzy, parts};
 }
 function nodeConnections(nid){
@@ -325,7 +328,8 @@ function edgeViews(eid){
   numeric+=sec(e.strict?'Strength':'Likelihood ratio',
     `<div class="num">${e.lr!=null?`LR = <b>${Number(e.lr).toFixed(3)}</b> — `:''}${esc(e.effect)}.</div>`);
   const fuzzy=e.fuzzy?sec('Fuzzy', `<div class="text">${esc(e.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this edge)</div>';
-  const parts=e.relation?sec('Relation (evidential-link text, raw)', `<div class="text">${esc(e.relation)}</div>`):'<div class="empty">(no relation — strict edge or unreasoned)</div>';
+  let parts=e.relation?sec('Reason (evidential-link text, raw)', `<div class="text">${esc(e.relation)}</div>`):'<div class="empty">(no reason — strict edge or unreasoned)</div>';
+  if(e.template) parts+=sec('Template (calibrated strength sentence)', `<div class="text">${esc(e.template)}</div>`);
   return {numeric, fuzzy, parts};
 }
 function edgeConnections(eid){
@@ -412,7 +416,7 @@ def build_html(svg, ninfo, einfo, beliefs, title, subtitle, root_id=None):
 <aside id="panel"><div class="hint">Click any node (disc/box) or edge (its curve or
 its <b>eNN</b> badge) to read its text here. <b>Numeric (judge)</b> shows the
 proposition with the explicit prior probability / likelihood ratio; <b>Fuzzy</b>
-shows the fuzzy field only; <b>Parts</b> shows the raw blurb / relation. Links in
+shows the fuzzy field only; <b>Parts</b> shows the raw blurb / reason + template. Links in
 the panel jump to neighbours; Esc clears; ±/100%/fit zoom; the picker lists every
 id.</div></aside>
 </main>

@@ -95,15 +95,15 @@ def test_persistent_same_kind_failure_parks_and_halts():
     qr = res["qc"]
     # step-5 repair + heal:2 + heal:3 routed; heal:4 parked instead
     assert len(regen_calls) == 3
-    hr = qr["healing_rounds"]
-    assert len(hr) == 3
+    hr = [qr[f"pass-{i}"]["healing"] for i in (2, 3, 4)]
+    assert all(h is not None for h in hr) and "pass-5" not in qr
     assert hr[0]["parked"] == [] and hr[1]["parked"] == []
     assert hr[2]["halted"] == "all remaining findings parked"
     assert hr[2]["parked"] == ["blurb:node-1"]
     assert qr["qc_rounds"] == {"requested": 6, "run": 3}
-    pr = qr["parked_residuals"]
+    pr = qr["final"]["parked_residuals"]
     assert len(pr) == 1 and pr[0]["item"] == "blurb:node-1"
     assert pr[0]["attempts"] == {"prior_gate": 2}
     assert "XMARK" in pr[0]["text"]
     # verification stays honest: the parked failure is still on record
-    assert qr["verification"]["prior_recheck"]["failures"]
+    assert qr["final"]["prior_gate"]["remaining"]

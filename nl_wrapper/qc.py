@@ -901,6 +901,31 @@ Fill EVERY field of the structured output: reasoning (brief), restatement
 true; empty otherwise)."""
 
 
+STRICT_PAIR_SYSTEM = """\
+You will be given two claims from a fictional case joined by a STRICT
+link: X necessarily establishes Y — if X holds, Y follows with certainty.
+That entailment licenses closeness: X may share Y's actors, place, and
+event, and may even make Y obvious. You are checking ONE narrower defect:
+X being Y REWORDED — the same fact at the same level of description,
+dressed in synonyms (a "standing waiver suspending the coverage floor"
+premised on a "suspension letter releasing from the coverage test").
+
+The test: name what X asserts that Y does not. A sound strict premise is
+a STEP DOWN in concreteness — a specific instrument, document, record,
+measurement, observation, or dated act FROM WHICH Y follows (the executed
+letter's notarised signature page; a witness's account of the withdrawal;
+a register entry in a named hand). If the only difference between X and Y
+is wording — every substantive element of X is an element of Y under a
+synonym — answer restatement = true.
+
+Answer restatement = false whenever X names a concrete carrier that Y
+does not (a document, witness, instrument reading, or dated act), even
+though Y follows from it with certainty: the entailment should read as a
+step, and a step is not a paraphrase. Fill EVERY field of the structured
+output: reasoning (brief), restatement (true or false), and note (one
+line naming the shared same-level fact when true; empty otherwise)."""
+
+
 def check_restatement(client, edge, src_prop, tgt_prop):
     """Blind-judge one edge's PROPOSITIONS for restatement. Returns None on
     pass, else a failure dict with kind="restatement" (same routing key the
@@ -917,25 +942,45 @@ def check_restatement(client, edge, src_prop, tgt_prop):
                               "verdict) in different words"}
 
 
+def check_strict_pair(client, edge, src_prop, tgt_prop):
+    """Blind-judge one STRICT edge's endpoint pair for same-level
+    paraphrase (entailment licenses closeness, not rewording). Returns
+    None on pass, else a failure dict with kind="strict_paraphrase" (same
+    routing as restatement: the SOURCE proposition is the problem)."""
+    user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
+    v = client.structured(kind="qc_restatement", schema=RestatementVerdict,
+                          system=STRICT_PAIR_SYSTEM, user=user)
+    if not v.restatement:
+        return None
+    return {"check": "restatement_gate", "kind": "strict_paraphrase",
+            "source": edge["source"], "target": edge["target"],
+            "source_text": src_prop, "target_text": tgt_prop,
+            "note": v.note or "strict premise rewords its conclusion at "
+                              "the same level of description — the "
+                              "entailment should read as a step, not a "
+                              "paraphrase"}
+
+
 def run_restatement_gate(client, graph, glossary, workers, only=None,
                          prime=True):
-    """Judge every defeasible edge's proposition pair (reason text not
-    needed, so unreasoned edges are covered too). `only` restricts to the
-    given (source, target) keys. Returns (checked keys, failures)."""
+    """Judge every edge's proposition pair (reason text not needed, so
+    unreasoned edges are covered too): defeasible edges for restatement,
+    STRICT edges for same-level paraphrase (`check_strict_pair`). `only`
+    restricts to the given (source, target) keys. Returns (checked keys,
+    failures)."""
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
-        if _is_strict(e):
-            continue
         if only is not None and key not in only:
             continue
         if e["source"] not in glossary or e["target"] not in glossary:
             continue
-        jobs[key] = (lambda e=e, k=key: _guard(
+        fn = check_strict_pair if _is_strict(e) else check_restatement
+        jobs[key] = (lambda e=e, fn=fn: _guard(
             {"check": "restatement_gate", "source": e["source"],
              "target": e["target"]},
-            lambda: check_restatement(client, e, glossary[e["source"]],
-                                      glossary[e["target"]])))
+            lambda: fn(client, e, glossary[e["source"]],
+                       glossary[e["target"]])))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -954,18 +999,44 @@ to your best estimate. Fill EVERY field of the structured output: reasoning
 (brief) and probability (a number between 0 and 1)."""
 
 
-def check_prior(client, node, blurb, tol=0.2):
+PRIOR_VOTES = 3   # escalation ceiling: 1 screening estimate, and only on a
+#                   failure 2 more — the MEDIAN then decides. Single-sample
+#                   grading is noisy near the tolerance edge (22-aug set:
+#                   all 8 residuals re-graded in-band by an independent
+#                   judge; both were lone samples straddling ±0.2), so a
+#                   lone out-of-band estimate must not trigger repair or
+#                   count as an issue on its own. Passing blurbs still cost
+#                   one call.
+
+
+def check_prior(client, node, blurb, tol=0.2, votes=PRIOR_VOTES):
     """Blind-grade one blurb: does it land the judge's credence within `tol`
-    of the node's prior? Returns None on pass, else a failure dict."""
-    est = client.structured(kind="qc_prior", schema=PriorEstimate,
-                            system=PRIOR_GATE_SYSTEM, user=blurb)
+    of the node's prior? A failing FIRST estimate escalates to `votes - 1`
+    further independent estimates taken concurrently; the median of all
+    estimates decides. Returns None on pass, else a failure dict carrying
+    every estimate."""
+    def _ask(_i=0):
+        est = client.structured(kind="qc_prior", schema=PriorEstimate,
+                                system=PRIOR_GATE_SYSTEM, user=blurb)
+        return float(est.probability)
+
     gold = float(node.get("prior", 0.5))
-    p = float(est.probability)
+    p = _ask()
     if 0.0 <= p <= 1.0 and abs(p - gold) <= tol:
         return None
+    ps = [p]
+    if votes > 1:
+        with ThreadPoolExecutor(max_workers=votes - 1) as ex:
+            ps += list(ex.map(_ask, range(votes - 1)))
+    valid = sorted(q for q in ps if 0.0 <= q <= 1.0) or sorted(ps)
+    med = valid[len(valid) // 2]
+    if 0.0 <= med <= 1.0 and abs(med - gold) <= tol:
+        return None
     return {"check": "prior_gate", "node": node["id"], "blurb": blurb,
-            "gold_prior": round(gold, 3), "graded": round(p, 3),
-            "note": f"blurb graded at {p:.2f}; the prior is {gold:.2f} "
+            "gold_prior": round(gold, 3), "graded": round(med, 3),
+            "estimates": [round(q, 3) for q in ps],
+            "note": f"blurb graded at {med:.2f} (median of {len(ps)} "
+                    f"estimates); the prior is {gold:.2f} "
                     f"({C.prior_to_phrase(gold)})"}
 
 

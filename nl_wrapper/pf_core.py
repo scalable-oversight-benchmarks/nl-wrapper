@@ -12,7 +12,9 @@ What comes from the package vs. what is plain graph code
   * run_inference  -> probability-flow.  Posteriors are the package's
     solver (LoopySolver on a polytree, ExactSolver otherwise), exactly the
     ground truth the package itself reports.
-  * assign_types   -> the package's role conventions (see generate.py /
+  * assign_types   -> the package's role conventions for TYPELESS graphs
+                      (story-path reader, example builders; native ingestion
+                      trusts the generator's types instead — see generate.py /
     handle.py): a node is a conclusion iff it has an incoming support or
     strict edge, otherwise a premise (axiomatic when its prior is 1);
     an LR<1 edge is an undermine into a premise and a rebut into a
@@ -149,8 +151,18 @@ def graft_native(native, enriched):
 
 
 def from_native(native):
-    """A probability-flow Argument.to_dict() payload -> legacy graph dict
-    (with types re-derived by assign_types for pipeline consistency)."""
+    """A probability-flow Argument.to_dict() payload -> legacy graph dict.
+
+    Types are TRUSTED as given: the generator's node types (premise /
+    conclusion / axiomatic premise / root) and edge types (support/defeas /
+    rebut / undermine / strict) map 1:1 to legacy ntype/etype with no
+    structural re-derivation. In particular a conclusion whose incoming
+    edges are all attacks STAYS a conclusion (pf models that as
+    rebut-into-conclusion; the compiled numbers are identical to the
+    premise+undermine encoding, but the role drives the annotation
+    prompts, blurb framing, and renderer marker). `assign_types` remains
+    only for TYPELESS inputs — the story-path reader's discovered graphs
+    and synthetic example builders."""
     nodes = [{"id": n["id"], "x": 0, "y": 0,
               "label": n.get("label") or n["id"],
               "ntype": _NT_N2L[n["type"]],
@@ -174,7 +186,7 @@ def from_native(native):
                      "leak": float(c.get("leak", 0.0)),
                      "rule": c.get("rule")}
                     for c in native.get("conjunctions") or []]
-    g = assign_types(nodes, edges, conjunctions)
+    g = {"nodes": nodes, "edges": edges}
     if conjunctions:
         g["conjunctions"] = conjunctions
     return g

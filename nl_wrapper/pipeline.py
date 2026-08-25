@@ -243,12 +243,16 @@ class _Ratchet:
                 + ["  " + n for n in notes])
 
 
-def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2):
+def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2,
+                    case_block_for=None):
     """Global node-prose uniqueness across chunks. Parallel annotate can let two
     chunks emit the same proposition, and identical prose is unrecoverable for
     the reader. First chunk (in order) keeps a proposition; later chunks that
     clash are re-annotated via `reannotate(cid, taken)` (the caller binds each
-    chunk's mode-specific boundary context). Raises if still colliding.
+    chunk's mode-specific boundary context). `case_block_for(cid, node_ids)`,
+    when given (combined runs), supplies the CASE SO FAR ledger for each
+    rewrite — the dedup rewrite then keeps the same whole-graph view every
+    other combined call and repair gets. Raises if still colliding.
     Returns (annotations, n_chunks_reannotated)."""
     repaired = 0
     for _ in range(max_passes + 1):
@@ -267,11 +271,72 @@ def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2):
                         if c["id"] not in colliding
                         for p in annotations[c["id"]].propositions})
         redo = _parallel({cid: (lambda cid=cid, ns=ns:
-                                reannotate(cid, taken, only=ns))
+                                reannotate(cid, taken, only=ns,
+                                           case_block=(case_block_for(cid, ns)
+                                                       if case_block_for
+                                                       else None)))
                           for cid, ns in colliding.items()}, workers)
         annotations.update(redo)
     raise RuntimeError("could not make all node propositions unique after "
                        "re-annotation; tighten the dedup prompt or graph")
+
+
+_QC_DET = ("negation", "dangling", "verdict", "prop_variety",
+           "blurb_variety", "stale_blurb_frames")
+_QC_GATES = ("sibling_gate", "coupling_gate", "restatement_gate",
+             "edge_gate", "prior_gate", "blurb_gate")
+_QC_META = ("mode", "usage", "qc_rounds", "generation_errors")
+
+
+def _structure_qc_report(report):
+    """Reshape the flat decoration report into the persisted qc_report
+    layout: `final` carries ONLY shipped-text state — the last sweep's
+    deterministic re-checks (lists of live issues), each judged gate's
+    live residuals, coverage, and the run-final unreasoned/parked lists —
+    while `pass-1` (the main decoration pass verbatim, plus its
+    verification sweep) and `pass-K` (healing round K-1 plus its sweep)
+    hold the history, and run metadata stays top-level.
+
+    `final` gate residuals come from the LAST sweep's recheck sections:
+    every still-flagged item is re-queued every round, so absence there
+    means resolved, and a family with no recheck entry had nothing
+    flagged to carry forward."""
+    vers = report.get("verification_rounds") or (
+        [report["verification"]] if report.get("verification") else [])
+    last = vers[-1] if vers else {}
+    final = {k: last.get(k, []) for k in _QC_DET}
+    for g in _QC_GATES:
+        rc = last.get(g.split("_gate")[0] + "_recheck") or {}
+        final[g] = {"remaining": rc.get("failures", []),
+                    "gate_errors": rc.get("gate_errors", [])}
+        if "advisory" in rc:
+            final[g]["advisory"] = rc["advisory"]
+    for k in ("coverage", "changed_propositions", "changed_blurbs"):
+        if k in last:
+            final[k] = last[k]
+    for k in ("unreasoned_edges", "parked_residuals"):
+        if k in report:
+            final[k] = report[k]
+    final["issues"] = (sum(len(final[k]) for k in _QC_DET)
+                       + sum(len(final[g]["remaining"]) for g in _QC_GATES))
+    out = {"final": final}
+    p1 = {k: report[k] for k in (*_QC_DET, *_QC_GATES) if k in report}
+    if vers:
+        p1["verification"] = vers[0]
+    out["pass-1"] = p1
+    healing = report.get("healing_rounds") or []
+    # a HALTED healing round (everything parked) has no verification sweep
+    # after it, so healing can be one longer than vers[1:] — keep every
+    # healing record its own pass rather than dropping the orphan
+    n_extra = max(len(vers) - 1, len(healing))
+    for i in range(2, n_extra + 2):
+        out[f"pass-{i}"] = {
+            "healing": healing[i - 2] if i - 2 < len(healing) else None,
+            "verification": vers[i - 1] if i - 1 < len(vers) else None}
+    for k in _QC_META:
+        if k in report:
+            out[k] = report[k]
+    return out
 
 
 def _reason_prime_order(todo, emap):
@@ -705,8 +770,10 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             if new is not None:
                 annotations[cid] = new
         fixed = _try("dedup after repair",
-                     lambda: _dedup_glossary(chunks, annotations, reannotate,
-                                             workers))
+                     lambda: _dedup_glossary(
+                         chunks, annotations, reannotate, workers,
+                         case_block_for=lambda cid, ns: _case_block(
+                             exclude_nodes=set(ns))))
         if fixed is not None:
             annotations.update(fixed[0])
 
@@ -914,12 +981,22 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             for f in fails:
                 retried.add((f["source"], f["target"]))
                 fbn[owner[f["source"]]].add(f["source"])
-                fb[owner[f["source"]]].append(
-                    f"- your proposition for {f['source']} is essentially a "
-                    f"restatement, negation, or verdict on the claim it "
-                    f"bears on ({glossary[f['target']]!r}) — {f['note']}; "
-                    f"write a genuinely different piece of evidence "
-                    f"(different fact, actor, mechanism)")
+                if f.get("kind") == "strict_paraphrase":
+                    fb[owner[f["source"]]].append(
+                        f"- your proposition for {f['source']} merely "
+                        f"REWORDS the claim it strictly establishes "
+                        f"({glossary[f['target']]!r}) — {f['note']}; "
+                        f"restate it one level MORE CONCRETE: the specific "
+                        f"document, record, measurement, or dated act from "
+                        f"which that claim follows with certainty")
+                else:
+                    fb[owner[f["source"]]].append(
+                        f"- your proposition for {f['source']} is "
+                        f"essentially a restatement, negation, or verdict "
+                        f"on the claim it bears on "
+                        f"({glossary[f['target']]!r}) — {f['note']}; "
+                        f"write a genuinely different piece of evidence "
+                        f"(different fact, actor, mechanism)")
             repair_chunks({cid: "\n".join(v) for cid, v in fb.items()},
                           dict(fbn))
             glossary = glossary_now()
@@ -1387,13 +1464,11 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
             # endpoint propositions changed, plus the previous pass's flags
             # and never-successfully-judged pairs
             rkeys = {(e["source"], e["target"]) for e in graph["edges"]
-                     if not qc_checks._is_strict(e)
-                     and (e["source"] in changed or e["target"] in changed)}
+                     if e["source"] in changed or e["target"] in changed}
             rkeys |= prev_rest
             rkeys |= _uncovered("restatement",
                                 ((e["source"], e["target"])
-                                 for e in graph["edges"]
-                                 if not qc_checks._is_strict(e)))
+                                 for e in graph["edges"]))
             rkeys = {k for k in rkeys if k[0] in gl and k[1] in gl}
             if rkeys:
                 getattr(jc, "set_context", lambda *_: None)(label)
@@ -1434,8 +1509,7 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 "restatement_gate": (
                     "restatement",
                     {(e["source"], e["target"]) for e in graph["edges"]
-                     if not qc_checks._is_strict(e)
-                     and e["source"] in gl and e["target"] in gl}),
+                     if e["source"] in gl and e["target"] in gl}),
                 "sibling_gate": ("sibling",
                                  {t for t, ss in mpt.items() if t in gl
                                   and all(s in gl for s in ss)}),
@@ -1575,7 +1649,16 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                      f"the pair must read as {word} — if established, it "
                      f"{C.odds_phrase(e['lr'])}"))
         for f in ver.get("restatement_recheck", {}).get("failures", []):
-            if f["source"] in owner:
+            if f["source"] not in owner:
+                continue
+            if f.get("kind") == "strict_paraphrase":
+                flagged.append((("prop", f["source"]), "restatement",
+                    f"- your proposition for {f['source']} merely REWORDS "
+                    f"the claim it strictly establishes "
+                    f"({f.get('note', '')}) — restate it one level MORE "
+                    f"CONCRETE: the specific document, record, measurement, "
+                    f"or dated act from which that claim follows"))
+            else:
                 flagged.append((("prop", f["source"]), "restatement",
                     f"- your proposition for {f['source']} is essentially a "
                     f"restatement, negation, or verdict on the claim it "
@@ -1933,8 +2016,23 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     # exactly like this (dedup/QC repairs invalidate; step 3 regenerates)
     seed_gl = (_build_glossary(chunks, annotations, topic, root_id)
                if reason_seed is not None else None)
+    cb_for = None
+    if annotate_edges:
+        # combined runs: the dedup rewrite carries the CASE SO FAR ledger
+        # (every proposition written so far minus the colliding nodes, plus
+        # the seeded edge texts), the same view the annotation calls had
+        def cb_for(cid, ns):
+            ex = set(ns)
+            props = {p.node_id: p.proposition
+                     for c2 in chunks
+                     for p in annotations[c2["id"]].propositions
+                     if p.node_id not in ex}
+            reasons_ = {k: v for k, v in (reason_seed or {}).items()
+                        if k[0] not in ex and k[1] not in ex}
+            return annotate.render_case_block(graph, props, reasons_)
     annotations, repaired = _dedup_glossary(chunks, annotations, reannotate,
-                                            concurrency)
+                                            concurrency,
+                                            case_block_for=cb_for)
     glossary = _build_glossary(chunks, annotations, topic, root_id)
     sample = [p.proposition for c in chunks
               for p in annotations[c["id"]].propositions][:3]
@@ -1971,8 +2069,8 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
 
 
 def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
-        concurrency=8, annotate_mode="waves", annotate_node_serial=False,
-        annotate_edges=False, fuzzy=True,
+        concurrency=8, annotate_mode="serial", annotate_node_serial=False,
+        annotate_edges=None, fuzzy=True,
         lr_template=True, lr_reason=True,
         prior_template=True, prior_reason=True,
         loadbearing_lrs=False, min_node_words=None, max_node_words=None,
@@ -1994,6 +2092,13 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     instance or a "provider/model" spec string — see `client.ModelRouter`.
     `judge_client`, when given, takes precedence over a `models`
     "restatement_gate" entry (backward compatibility)."""
+    # THE DEFAULT MODE (since 2026-08-25): combined all-serial — one node
+    # per call, top-down, proposition + all outgoing relations together.
+    # annotate_edges=None means "auto": on under the serial ordering, off
+    # under waves/plan (which cannot host it); pass False explicitly for
+    # the classic split pipeline on serial ordering.
+    if annotate_edges is None:
+        annotate_edges = annotate_mode == "serial"
     if fuzzy and not (lr_template or lr_reason):
         raise ValueError("at least one of lr_template / lr_reason must be on")
     if fuzzy and not (prior_template or prior_reason):
@@ -2028,6 +2133,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         loadbearing=loadbearing_lrs, gates=qc, qc_rounds=qc_rounds,
         judge_client=judge_client, preload=p["preload"],
         ckpt=p["save_ckpt"], fuzzy=fuzzy, case_visibility=annotate_edges)
+    qc_report = _structure_qc_report(qc_report)
     gold = describe.enrich(graph, glossary,
                            prior_reasons=prior_reasons,
                            lr_reasons=lr_reasons,
@@ -2316,16 +2422,17 @@ def main():
                          "written (default off). Composes with any "
                          "--annotate-mode; most useful with 'serial'")
     ap.add_argument("--annotate-edges",
-                    action=argparse.BooleanOptionalAction, default=False,
+                    action=argparse.BooleanOptionalAction, default=None,
                     help="combined node+edge annotation, top-down: one "
                          "node per call, every node it feeds into "
                          "annotated before it; each call writes the "
                          "node's proposition plus the edge text for ALL "
-                         "its outgoing edges (requires --annotate-mode "
-                         "serial). Edge reasons invalidated by later "
-                         "proposition repairs regenerate in step 3. "
-                         "Default off — the original separate-stage "
-                         "behaviour")
+                         "its outgoing edges. DEFAULT ON under the "
+                         "default serial ordering (auto-off under "
+                         "waves/plan); --no-annotate-edges selects the "
+                         "classic split pipeline. Edge relations "
+                         "invalidated by later proposition repairs "
+                         "regenerate in step 3")
     ap.add_argument("--cot", action="store_true",
                     help="(--story only) opt-in explicit chain-of-thought "
                          "(writer plans first, reader reasons first) for "

@@ -12,21 +12,26 @@ GRAPH = json.loads((Path(__file__).resolve().parent.parent /
 
 
 def test_run_restatement_gate_enumeration_and_only():
-    """Judges every defeasible edge (strict edges skipped), from the
-    propositions alone; `only=` restricts the keys."""
+    """Judges EVERY edge from the propositions alone — defeasible edges
+    for restatement, strict edges for same-level paraphrase; `only=`
+    restricts the keys."""
     glossary = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}
     seen = []
 
     def stub(kind, schema, system, user):
         assert kind == "qc_restatement"
         assert "Assessment on file" not in user      # propositions only
-        seen.append(user)
+        seen.append((system, user))
         return RestatementVerdict(restatement=False)
 
     ks, fails = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH,
                                         glossary, workers=4)
-    n_def = sum(1 for e in GRAPH["edges"] if not qc._is_strict(e))
-    assert len(ks) == n_def == len(seen) and fails == []
+    n_all = len(GRAPH["edges"])
+    n_strict = sum(1 for e in GRAPH["edges"] if qc._is_strict(e))
+    assert len(ks) == n_all == len(seen) and fails == []
+    # strict edges get the strict-pair rubric; the rest the restatement one
+    n_strict_sys = sum(1 for s, _ in seen if "joined by a STRICT" in s)
+    assert n_strict_sys == n_strict > 0
     e0 = next(e for e in GRAPH["edges"] if not qc._is_strict(e))
     key = (e0["source"], e0["target"])
     seen.clear()
@@ -64,17 +69,17 @@ def test_pipeline_routes_restatement_to_separate_judge_and_repairs():
     res = pipeline.run(LLMClient(mock=main_stub), GRAPH,
                        judge_client=judge, log=lambda *a, **k: None)
     qc_rep = res["qc"]
-    rg = qc_rep["restatement_gate"]
-    n_def = sum(1 for e in GRAPH["edges"] if not qc._is_strict(e))
-    assert rg["checked"] == n_def
+    rg = qc_rep["pass-1"]["restatement_gate"]
+    n_all = len(GRAPH["edges"])
+    assert rg["checked"] == n_all
     assert [f["source"] for f in rg["failures"]] == [e0["source"]]
     assert rg["failures"][0]["kind"] == "restatement"
     # the recheck covered the retried edge; judge saw gate + recheck calls
-    assert len(judge_calls) == n_def + 1
+    assert len(judge_calls) == n_all + 1
     # the main client NEVER judged restatement
     assert "qc_restatement" not in main_kinds
     # judge spend recorded separately
-    assert qc_rep["usage"]["restatement_judge"]["calls"] == n_def + 1
+    assert qc_rep["usage"]["restatement_judge"]["calls"] == n_all + 1
 
 
 def test_no_judge_client_falls_back_to_main():
@@ -84,5 +89,38 @@ def test_no_judge_client_falls_back_to_main():
     res = pipeline.run(client, GRAPH,
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
-    assert qc_rep["restatement_gate"]["failures"] == []
+    assert qc_rep["pass-1"]["restatement_gate"]["failures"] == []
     assert "restatement_judge" not in qc_rep["usage"]
+
+
+def test_strict_pair_paraphrase_flagged_and_repaired():
+    """A strict premise that rewords its conclusion is flagged with
+    kind="strict_paraphrase", the source chunk is re-annotated with the
+    step-not-paraphrase feedback, and the recheck covers the retried key."""
+    base = pipeline.oracle_mock(GRAPH)
+    es = next(e for e in GRAPH["edges"] if qc._is_strict(e))
+    bad_src = f"claim {es['source']} holds"
+    flagged_once, repair_fb = [], []
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_restatement" and "joined by a STRICT" in system:
+            first = (f'X: "{bad_src}"' in user and not flagged_once)
+            if first:
+                flagged_once.append(user)
+            return RestatementVerdict(restatement=bool(first),
+                                      note="one fact, two wordings"
+                                      if first else "")
+        if kind == "qc_restatement":
+            return RestatementVerdict(restatement=False)
+        if kind == "annotate" and "MORE CONCRETE" in user:
+            repair_fb.append(user)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), GRAPH,
+                       log=lambda *a, **k: None)
+    rg = res["qc"]["pass-1"]["restatement_gate"]
+    assert [f["kind"] for f in rg["failures"]] == ["strict_paraphrase"]
+    assert rg["failures"][0]["source"] == es["source"]
+    assert rg["remaining"] == []
+    assert len(repair_fb) == 1 and "REWORDS" in repair_fb[0]
+    assert res["qc"]["final"]["restatement_gate"]["remaining"] == []

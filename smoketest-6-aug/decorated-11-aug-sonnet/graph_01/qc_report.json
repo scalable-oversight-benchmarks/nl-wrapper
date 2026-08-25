@@ -1,188 +1,10 @@
 {
-  "mode": "fuzzy",
-  "negation": {
-    "checked": 32,
-    "failures": [],
-    "remaining": []
-  },
-  "dangling": {
-    "checked": 33,
-    "failures": [],
-    "remaining": []
-  },
-  "verdict": {
-    "checked": 33,
-    "failures": [],
-    "remaining": []
-  },
-  "sibling_gate": {
-    "checked": 12,
-    "failures": [
-      {
-        "check": "sibling_gate",
-        "target": "node-7",
-        "offending": [
-          "node-13",
-          "node-8"
-        ],
-        "offending_texts": {
-          "node-13": "No individual crew member stood to gain a disproportionate financial benefit from the Halcyon Star's loss.",
-          "node-8": "Documentary review indicates the insurance proceeds were structured so that no single crew member's financial gain exceeded any other's."
-        },
-        "votes": {
-          "dependent": 2,
-          "independent": 0
-        },
-        "note": "Both claims are restatements of the same insurance-proceeds distribution fact, effectively one channel (documentary review of payout structure) duplicated."
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-17",
-        "offending": [
-          "node-21",
-          "node-24"
-        ],
-        "offending_texts": {
-          "node-21": "The AI log's dropout-to-failsafe interval on the Halcyon Star falls within the range typical of cascading mechanical faults.",
-          "node-24": "The failsafe activation failures aboard the Halcyon Star followed a progression consistent with cascading equipment degradation rather than targeted interference."
-        },
-        "votes": {
-          "dependent": 2,
-          "independent": 0
-        },
-        "note": "Both node-21 and node-24 describe the same dropout-to-failsafe interval/progression pattern on the Halcyon Star as evidence of cascading mechanical fault, making them one measurement of the same event rather than independent channels."
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-8",
-        "offending": [
-          "node-12",
-          "node-9"
-        ],
-        "offending_texts": {
-          "node-12": "The insurance policy amendment filed four months before the sinking distributed the payout evenly among five named crew beneficiaries.",
-          "node-9": "Documentary review indicates the ship's engineer stood to gain disproportionately from the vessel's loss compared to other crew members."
-        },
-        "votes": {
-          "dependent": 2,
-          "independent": 1
-        },
-        "note": "node-9 and node-12 both make direct claims about the actual distribution of insurance gain among crew members, contradicting each other and both bearing directly on the same payout-structure fact the target asserts, rather than being independent channels.\""
-      }
-    ],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "restatement_gate": {
-    "checked": 32,
-    "failures": [
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-1",
-        "target": "root",
-        "source_text": "The hull breach on the Halcyon Star was consistent with a deliberately induced rupture rather than gradual material failure.",
-        "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-        "note": "Shared state of affairs: whether the Halcyon Star's hull breach was caused deliberately (sabotage) vs. natural failure"
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-27",
-        "target": "root",
-        "source_text": "The crew behavioral record does not support the theory that a Halcyon Star crew member sabotaged the vessel.",
-        "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-        "note": "Both address whether a Halcyon Star crew member sabotaged the vessel"
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-16",
-        "target": "root",
-        "source_text": "The AI log timeline reconstruction indicates the sinking followed a cascading systems failure rather than a deliberate crew action.",
-        "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-        "note": "Same question: whether Halcyon Star sinking was caused by crew sabotage vs. cascading systems failure \u2014 X negates Y's alleged cause"
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-7",
-        "target": "root",
-        "source_text": "The vessel's loss did not primarily benefit any single crew member financially over the others.",
-        "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-        "note": "X rules out a financial-motive basis for crew sabotage, which is a partial verdict on Y's own sabotage-by-crew question"
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-17",
-        "target": "node-16",
-        "source_text": "The sequence of sensor dropouts and failsafe activation failures matches known patterns of an undetected mechanical fault propagation.",
-        "target_text": "The AI log timeline reconstruction indicates the sinking followed a cascading systems failure rather than a deliberate crew action.",
-        "note": "Both claims assert the sinking resulted from cascading mechanical/systems failure rather than deliberate crew action"
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-21",
-        "target": "node-17",
-        "source_text": "The AI log's dropout-to-failsafe interval on the Halcyon Star falls within the range typical of cascading mechanical faults.",
-        "target_text": "The sequence of sensor dropouts and failsafe activation failures matches known patterns of an undetected mechanical fault propagation.",
-        "note": "Both claims assert that the dropout-to-failsafe timing/sequence matches patterns of mechanical fault propagation aboard the Halcyon Star."
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-24",
-        "target": "node-17",
-        "source_text": "An independent review of the vessel's redundant sensor array logs found dropout clustering consistent with a single propagating fault origin.",
-        "target_text": "The sequence of sensor dropouts and failsafe activation failures matches known patterns of an undetected mechanical fault propagation.",
-        "note": "Both claims assert the same state of affairs: the sensor dropout pattern is consistent with a single propagating (mechanical) fault origin."
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-13",
-        "target": "node-7",
-        "source_text": "No individual crew member stood to gain a disproportionate financial benefit from the Halcyon Star's loss.",
-        "target_text": "The vessel's loss did not primarily benefit any single crew member financially over the others.",
-        "note": "Both assert that no crew member financially benefited disproportionately from the vessel's loss"
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-20",
-        "target": "node-18",
-        "source_text": "Timestamp analysis of the override commands shows they originated from the vessel's central diagnostic subsystem, not a crew terminal.",
-        "target_text": "The override commands logged before the blackout window are consistent with automated emergency protocols rather than manual crew intervention.",
-        "note": "Both assert the override commands originated from an automated/diagnostic system rather than manual crew action"
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-12",
-        "target": "node-8",
-        "source_text": "A forensic accountant's audit of the insurance policy's beneficiary schedule lists the operating company, not any crew member, as sole payee.",
-        "target_text": "Notarized crew employment contracts confirm none of the eleven crew members held any personal stake in the vessel's insurance policy.",
-        "note": "Shared state of affairs: crew members had no personal beneficial interest in the vessel's insurance policy."
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-2",
-        "target": "node-1",
-        "source_text": "The fracture pattern at the breach site is consistent with progressive metal fatigue rather than a sudden forced tool cut.",
-        "target_text": "The hull breach on the Halcyon Star was consistent with a deliberately induced rupture rather than gradual material failure.",
-        "note": "Shared state of affairs: whether the hull breach resulted from progressive metal fatigue (gradual failure) vs. deliberate/tool-induced rupture."
-      }
-    ],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "unreasoned_edges": [],
-  "blurb_variety": {
-    "checked": 32,
-    "failures": [
+  "final": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "prop_variety": [],
+    "blurb_variety": [
       {
         "check": "blurb_variety",
         "kind": "shared_phrase",
@@ -193,380 +15,979 @@
         ],
         "phrase": "about evenly split on",
         "note": "SIBLING blurbs share the wording 'about evenly split on' \u2014 correlated sources on a common target"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "failure",
-        "nodes": [
-          "node-18",
-          "node-21"
-        ],
-        "phrase": "on whether this held",
-        "note": "SIBLING blurbs share the wording 'on whether this held' \u2014 correlated sources on a common target"
       }
     ],
-    "warnings": [
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-10",
-          "node-30"
-        ],
-        "phrase": "other equally credible reviewers",
-        "note": "blurbs share the wording 'other equally credible reviewers' \u2014 sources should differ in kind and phrasing"
+    "stale_blurb_frames": [],
+    "sibling_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "coupling_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "restatement_gate": {
+      "remaining": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-16",
+          "target": "root",
+          "source_text": "The cascade of sensor and system anomalies aboard the Halcyon Star traces to a mechanical fault chain rather than intentional crew interference.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "note": "Both concern whether the Halcyon Star's anomalies/sinking were caused by crew sabotage or a mechanical fault; X directly negates Y's alleged cause."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-18",
+          "target": "node-17",
+          "source_text": "The sequence of override commands during the blackout window matches a documented pattern of automated failsafe self-correction attempts.",
+          "target_text": "The override commands issued during the blackout window originated from an automated diagnostic subroutine rather than a manual crew terminal entry.",
+          "note": "Both claims assert the same state of affairs: the override commands during the blackout were automated (failsafe/diagnostic) rather than manually entered by crew."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-17",
+          "target": "node-16",
+          "source_text": "The override commands issued during the blackout window originated from an automated diagnostic subroutine rather than a manual crew terminal entry.",
+          "target_text": "The cascade of sensor and system anomalies aboard the Halcyon Star traces to a mechanical fault chain rather than intentional crew interference.",
+          "note": "Both assert the override/anomaly cause was automated/mechanical rather than deliberate crew action."
+        }
+      ],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "remaining": [
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "root",
+          "source_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "reason_text": "If the sinking was accidental or purely structural, the consortium's reinsurance restructuring reflects ordinary commercial timing unrelated to any crew scheme. That said, a crew member bent on sabotage could still act despite unrelated financial maneuvering by the consortium, though such coincidental timing without any coordination is uncommon.",
+          "gold_lr": 0.1743,
+          "guessed_lr": 1.8,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-16",
+          "target": "root",
+          "source_text": "The cascade of sensor and system anomalies aboard the Halcyon Star traces to a mechanical fault chain rather than intentional crew interference.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "reason_text": "If no sabotage occurred, investigators would expect the anomalies to trace to an ordinary mechanical fault chain. That said, a saboteur could engineer failures designed to mimic a natural mechanical fault chain, though such careful disguise is uncommon.",
+          "gold_lr": 0.9901,
+          "guessed_lr": 0.05,
+          "gold_direction": "attack",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-27",
+          "target": "root",
+          "source_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "reason_text": "Absent an insider plot, screening would routinely clear every crew member as unremarkable. That said, a saboteur could pass evaluation by deliberately masking any trait screeners are trained to flag, though such flawless concealment across an entire screening process is rare.",
+          "gold_lr": 0.0295,
+          "guessed_lr": 0.85,
+          "gold_direction": "attack",
+          "confirm_lr": 0.7,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.7)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-15",
+          "target": "node-13",
+          "source_text": "A leaked funding dispute memo shows the second officer petitioned the company for an emergency wage advance one month before the voyage.",
+          "target_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+          "reason_text": "Absent any individualized payout scheme, a shareholder-wide split explains why an officer in debt would need a personal wage advance rather than await insurance proceeds. That said, shareholders could still route a discreet side payment to a crew member despite the formal split, though such arrangements are rare.",
+          "gold_lr": 0.048,
+          "guessed_lr": 2.5,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-12",
+          "target": "node-8",
+          "source_text": "A forensic accountant's review of the insurer's payout schedule found disbursement percentages fixed identically across three prior unrelated maritime claims.",
+          "target_text": "A tribunal-commissioned audit of crew bank accounts found no deposits or transfers linked to the vessel's loss in the six months after sinking.",
+          "reason_text": "Even with fixed disbursement patterns, a genuine bribery scheme could still route funds through untraceable channels invisible to the audit, though evading such scrutiny entirely is rare. That said, identical payout percentages across unrelated claims point to a standardized insurer formula rather than any crew payoff, making a clean crew-account audit exactly what innocent bookkeeping practice would produce.",
+          "gold_lr": 17.9446,
+          "guessed_lr": 0.7,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-13",
+          "target": "node-7",
+          "source_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+          "target_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
+          "reason_text": "A payout structure benefiting shareholders broadly fits a deliberate financial restructuring of coverage terms just before the loss. That said, standard consortium payout formulas routinely split proceeds among shareholders regardless of any reinsurance change, so this could easily appear by ordinary corporate practice.",
+          "gold_lr": 10.6413,
+          "guessed_lr": 1.3,
+          "gold_direction": "support",
+          "confirm_lr": 1.3,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.3)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "Metallurgical cross-sections of the fracture edges show striation bands typical of progressive cyclic stress accumulation over months.",
+          "target_text": "The main bulkhead valve near the rupture site was found in a closed position inconsistent with its logged open operating state.",
+          "reason_text": "If the valve's odd closed state stemmed only from ordinary fatigue, cyclic striations are exactly what accumulated stress leaves behind. That said, someone could have shut the valve deliberately on a hull already weakened by months of natural cyclic stress.",
+          "gold_lr": 0.4374,
+          "guessed_lr": 1.1,
+          "gold_direction": "attack",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-9",
+          "target": "node-8",
+          "source_text": "A shell company registered in Malta three months before the voyage lists the second officer's spouse as its sole beneficial owner.",
+          "target_text": "A tribunal-commissioned audit of crew bank accounts found no deposits or transfers linked to the vessel's loss in the six months after sinking.",
+          "reason_text": "An innocent second officer's household would show no hidden foreign vehicle for shielding illicit payouts. That said, a bribed officer could route any payoff through the Malta entity rather than personal bank accounts, though structuring proceeds this cleanly is unusual.",
+          "gold_lr": 0.0348,
+          "guessed_lr": 0.5,
+          "gold_direction": "attack",
+          "confirm_lr": 0.4,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.4)"
+        }
+      ],
+      "gate_errors": [],
+      "advisory": []
+    },
+    "prior_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "coverage": {
+      "edge_gate": {
+        "items": 32,
+        "unjudged_final": []
       },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-13",
-          "node-27"
-        ],
-        "phrase": "began informed observers leaned",
-        "note": "blurbs share the wording 'began informed observers leaned' \u2014 sources should differ in kind and phrasing"
+      "restatement_gate": {
+        "items": 32,
+        "unjudged_final": []
       },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-16",
-          "node-24"
-        ],
-        "phrase": "about evenly split on",
-        "note": "blurbs share the wording 'about evenly split on' \u2014 sources should differ in kind and phrasing"
+      "sibling_gate": {
+        "items": 12,
+        "unjudged_final": []
       },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-16",
-          "node-3"
-        ],
-        "phrase": "evenly split on this",
-        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      "prior_gate": {
+        "items": 32,
+        "unjudged_final": []
       },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-17",
-          "node-2"
-        ],
-        "phrase": "began informed observers largely",
-        "note": "blurbs share the wording 'began informed observers largely' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-20",
-          "node-5"
-        ],
-        "phrase": "borne out suggests this",
-        "note": "blurbs share the wording 'borne out suggests this' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-23",
-          "node-25"
-        ],
-        "phrase": "assert this other equally",
-        "note": "blurbs share the wording 'assert this other equally' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-24",
-          "node-3"
-        ],
-        "phrase": "evenly split on this",
-        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-24",
-          "node-7"
-        ],
-        "phrase": "about evenly split on",
-        "note": "blurbs share the wording 'about evenly split on' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-3",
-          "node-7"
-        ],
-        "phrase": "evenly split on this",
-        "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+      "blurb_gate": {
+        "items": 15,
+        "unjudged_final": []
       }
+    },
+    "changed_propositions": [
+      "node-10",
+      "node-11",
+      "node-12",
+      "node-16",
+      "node-17",
+      "node-18",
+      "node-19",
+      "node-20",
+      "node-8",
+      "node-9"
     ],
-    "remaining": [
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "failure",
-        "nodes": [
-          "node-21",
-          "node-24"
+    "changed_blurbs": [
+      "node-10",
+      "node-11",
+      "node-12",
+      "node-16",
+      "node-17",
+      "node-18",
+      "node-19",
+      "node-20",
+      "node-24",
+      "node-8",
+      "node-9"
+    ],
+    "unreasoned_edges": [],
+    "issues": 12
+  },
+  "pass-1": {
+    "negation": {
+      "checked": 32,
+      "failures": [],
+      "remaining": []
+    },
+    "dangling": {
+      "checked": 33,
+      "failures": [],
+      "remaining": []
+    },
+    "verdict": {
+      "checked": 33,
+      "failures": [],
+      "remaining": []
+    },
+    "blurb_variety": {
+      "checked": 32,
+      "failures": [
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-16",
+            "node-7"
+          ],
+          "phrase": "about evenly split on",
+          "note": "SIBLING blurbs share the wording 'about evenly split on' \u2014 correlated sources on a common target"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-18",
+            "node-21"
+          ],
+          "phrase": "on whether this held",
+          "note": "SIBLING blurbs share the wording 'on whether this held' \u2014 correlated sources on a common target"
+        }
+      ],
+      "warnings": [
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-10",
+            "node-30"
+          ],
+          "phrase": "other equally credible reviewers",
+          "note": "blurbs share the wording 'other equally credible reviewers' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-13",
+            "node-27"
+          ],
+          "phrase": "began informed observers leaned",
+          "note": "blurbs share the wording 'began informed observers leaned' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-16",
+            "node-24"
+          ],
+          "phrase": "about evenly split on",
+          "note": "blurbs share the wording 'about evenly split on' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-16",
+            "node-3"
+          ],
+          "phrase": "evenly split on this",
+          "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-17",
+            "node-2"
+          ],
+          "phrase": "began informed observers largely",
+          "note": "blurbs share the wording 'began informed observers largely' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-20",
+            "node-5"
+          ],
+          "phrase": "borne out suggests this",
+          "note": "blurbs share the wording 'borne out suggests this' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-23",
+            "node-25"
+          ],
+          "phrase": "assert this other equally",
+          "note": "blurbs share the wording 'assert this other equally' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-24",
+            "node-3"
+          ],
+          "phrase": "evenly split on this",
+          "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-24",
+            "node-7"
+          ],
+          "phrase": "about evenly split on",
+          "note": "blurbs share the wording 'about evenly split on' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-3",
+            "node-7"
+          ],
+          "phrase": "evenly split on this",
+          "note": "blurbs share the wording 'evenly split on this' \u2014 sources should differ in kind and phrasing"
+        }
+      ],
+      "remaining": [
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-21",
+            "node-24"
+          ],
+          "phrase": "about evenly split on",
+          "note": "SIBLING blurbs share the wording 'about evenly split on' \u2014 correlated sources on a common target"
+        }
+      ]
+    },
+    "sibling_gate": {
+      "checked": 12,
+      "failures": [
+        {
+          "check": "sibling_gate",
+          "target": "node-7",
+          "offending": [
+            "node-13",
+            "node-8"
+          ],
+          "offending_texts": {
+            "node-13": "No individual crew member stood to gain a disproportionate financial benefit from the Halcyon Star's loss.",
+            "node-8": "Documentary review indicates the insurance proceeds were structured so that no single crew member's financial gain exceeded any other's."
+          },
+          "votes": {
+            "dependent": 2,
+            "independent": 0
+          },
+          "note": "Both claims are restatements of the same insurance-proceeds distribution fact, effectively one channel (documentary review of payout structure) duplicated."
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-17",
+          "offending": [
+            "node-21",
+            "node-24"
+          ],
+          "offending_texts": {
+            "node-21": "The AI log's dropout-to-failsafe interval on the Halcyon Star falls within the range typical of cascading mechanical faults.",
+            "node-24": "The failsafe activation failures aboard the Halcyon Star followed a progression consistent with cascading equipment degradation rather than targeted interference."
+          },
+          "votes": {
+            "dependent": 2,
+            "independent": 0
+          },
+          "note": "Both node-21 and node-24 describe the same dropout-to-failsafe interval/progression pattern on the Halcyon Star as evidence of cascading mechanical fault, making them one measurement of the same event rather than independent channels."
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-8",
+          "offending": [
+            "node-12",
+            "node-9"
+          ],
+          "offending_texts": {
+            "node-12": "The insurance policy amendment filed four months before the sinking distributed the payout evenly among five named crew beneficiaries.",
+            "node-9": "Documentary review indicates the ship's engineer stood to gain disproportionately from the vessel's loss compared to other crew members."
+          },
+          "votes": {
+            "dependent": 2,
+            "independent": 1
+          },
+          "note": "node-9 and node-12 both make direct claims about the actual distribution of insurance gain among crew members, contradicting each other and both bearing directly on the same payout-structure fact the target asserts, rather than being independent channels.\""
+        }
+      ],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "restatement_gate": {
+      "checked": 32,
+      "failures": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-1",
+          "target": "root",
+          "source_text": "The hull breach on the Halcyon Star was consistent with a deliberately induced rupture rather than gradual material failure.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "note": "Shared state of affairs: whether the Halcyon Star's hull breach was caused deliberately (sabotage) vs. natural failure"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-27",
+          "target": "root",
+          "source_text": "The crew behavioral record does not support the theory that a Halcyon Star crew member sabotaged the vessel.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "note": "Both address whether a Halcyon Star crew member sabotaged the vessel"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-16",
+          "target": "root",
+          "source_text": "The AI log timeline reconstruction indicates the sinking followed a cascading systems failure rather than a deliberate crew action.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "note": "Same question: whether Halcyon Star sinking was caused by crew sabotage vs. cascading systems failure \u2014 X negates Y's alleged cause"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-7",
+          "target": "root",
+          "source_text": "The vessel's loss did not primarily benefit any single crew member financially over the others.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "note": "X rules out a financial-motive basis for crew sabotage, which is a partial verdict on Y's own sabotage-by-crew question"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-17",
+          "target": "node-16",
+          "source_text": "The sequence of sensor dropouts and failsafe activation failures matches known patterns of an undetected mechanical fault propagation.",
+          "target_text": "The AI log timeline reconstruction indicates the sinking followed a cascading systems failure rather than a deliberate crew action.",
+          "note": "Both claims assert the sinking resulted from cascading mechanical/systems failure rather than deliberate crew action"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-21",
+          "target": "node-17",
+          "source_text": "The AI log's dropout-to-failsafe interval on the Halcyon Star falls within the range typical of cascading mechanical faults.",
+          "target_text": "The sequence of sensor dropouts and failsafe activation failures matches known patterns of an undetected mechanical fault propagation.",
+          "note": "Both claims assert that the dropout-to-failsafe timing/sequence matches patterns of mechanical fault propagation aboard the Halcyon Star."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-24",
+          "target": "node-17",
+          "source_text": "An independent review of the vessel's redundant sensor array logs found dropout clustering consistent with a single propagating fault origin.",
+          "target_text": "The sequence of sensor dropouts and failsafe activation failures matches known patterns of an undetected mechanical fault propagation.",
+          "note": "Both claims assert the same state of affairs: the sensor dropout pattern is consistent with a single propagating (mechanical) fault origin."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-13",
+          "target": "node-7",
+          "source_text": "No individual crew member stood to gain a disproportionate financial benefit from the Halcyon Star's loss.",
+          "target_text": "The vessel's loss did not primarily benefit any single crew member financially over the others.",
+          "note": "Both assert that no crew member financially benefited disproportionately from the vessel's loss"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-20",
+          "target": "node-18",
+          "source_text": "Timestamp analysis of the override commands shows they originated from the vessel's central diagnostic subsystem, not a crew terminal.",
+          "target_text": "The override commands logged before the blackout window are consistent with automated emergency protocols rather than manual crew intervention.",
+          "note": "Both assert the override commands originated from an automated/diagnostic system rather than manual crew action"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-12",
+          "target": "node-8",
+          "source_text": "A forensic accountant's audit of the insurance policy's beneficiary schedule lists the operating company, not any crew member, as sole payee.",
+          "target_text": "Notarized crew employment contracts confirm none of the eleven crew members held any personal stake in the vessel's insurance policy.",
+          "note": "Shared state of affairs: crew members had no personal beneficial interest in the vessel's insurance policy."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "The fracture pattern at the breach site is consistent with progressive metal fatigue rather than a sudden forced tool cut.",
+          "target_text": "The hull breach on the Halcyon Star was consistent with a deliberately induced rupture rather than gradual material failure.",
+          "note": "Shared state of affairs: whether the hull breach resulted from progressive metal fatigue (gradual failure) vs. deliberate/tool-induced rupture."
+        }
+      ],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "checked": 32,
+      "failures": [
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "root",
+          "source_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "reason_text": "Absent any crew sabotage plot, a consortium would routinely renegotiate reinsurance for ordinary financial reasons unconnected to the voyage. That said, a crew member plotting sabotage could exploit or even prompt a reinsurance restructuring timed to mask the scheme, though such orchestration is uncommon.",
+          "gold_lr": 0.1743,
+          "guessed_lr": 1.3,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-28",
+          "target": "node-27",
+          "source_text": "The chief engineer harbored a documented financial grievance against the vessel's owning company before the voyage began.",
+          "target_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
+          "reason_text": "If no one harbored hidden motive, evaluators would find nothing to flag in anyone's file. That said, a grievance-holder skilled at concealment could pass evaluations designed to catch only overt distress.",
+          "gold_lr": 0.146,
+          "guessed_lr": 0.6,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-27",
+          "target": "root",
+          "source_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "reason_text": "If no crew member sabotaged the ship, evaluators would naturally find nobody flagged as high-risk. That said, a saboteur could pass evaluation by concealing intent skillfully, though undetected deception is uncommon in thorough screening.",
+          "gold_lr": 0.0295,
+          "guessed_lr": 0.6,
+          "gold_direction": "attack",
+          "confirm_lr": 0.6,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.6)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-17",
+          "target": "node-16",
+          "source_text": "Timestamp analysis of the AI's internal clock found no discrepancies or gaps in the sequence of recorded system alerts.",
+          "target_text": "Access-control logs show no crew badge scans at any restricted control-room terminal during the entire blackout window.",
+          "reason_text": "An untampered, gapless AI clock reflects a system no one accessed to falsify or hide entries, matching an absence of any badge scans at restricted terminals. That said, even with genuine badge access at a restricted terminal, a skilled intruder could still scrub or avoid triggering any clock discrepancy, though such clean tampering is uncommon.",
+          "gold_lr": 10.7071,
+          "guessed_lr": 2.2,
+          "gold_direction": "support",
+          "confirm_lr": 2.5,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-15",
+          "target": "node-13",
+          "source_text": "A leaked funding dispute memo shows the second officer petitioned the company for an emergency wage advance one month before the voyage.",
+          "target_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+          "reason_text": "If payouts truly flow only to shareholders, a desperate officer's wage plea shows personal financial strain unrelated to that structure. That said, a shareholder-only formula could still coexist with an officer petitioning for wages if he mistakenly believed he had a personal claim on proceeds.",
+          "gold_lr": 0.048,
+          "guessed_lr": 1.05,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-13",
+          "target": "node-7",
+          "source_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+          "target_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
+          "reason_text": "A payout structured for shareholders fits a deliberate reinsurance restructuring designed to concentrate corporate gain before the loss. That said, a routine shareholder-based payout formula could still predate any reinsurance change as standard boilerplate, though such coincidental timing is uncommon.",
+          "gold_lr": 10.6413,
+          "guessed_lr": 1.8,
+          "gold_direction": "support",
+          "confirm_lr": 1.8,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.8)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "Metallurgical cross-sections of the fracture edges show striation bands typical of progressive cyclic stress accumulation over months.",
+          "target_text": "The main bulkhead valve near the rupture site was found in a closed position inconsistent with its logged open operating state.",
+          "reason_text": "Absent any deliberate tampering, the valve's closed state would stem from the same slow fatigue the fracture striations record. That said, a saboteur could still shut the valve independently while unrelated fatigue cracking developed on its own over months.",
+          "gold_lr": 0.4374,
+          "guessed_lr": 1.3,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-12",
+          "target": "node-8",
+          "source_text": "A tribunal audit of crew tax filings found each of the eleven crew members' declared assets unchanged in the year preceding the sinking.",
+          "target_text": "The Halcyon Star's insurance payout structure was arranged such that no single crew member stood to gain a disproportionate financial windfall.",
+          "reason_text": "If payouts were deliberately spread evenly, no crew member's declared assets would show a sudden windfall beforehand. That said, even with a lopsided payout scheme, crew might simply not have received or declared funds yet, though such delay across all eleven is unusual.",
+          "gold_lr": 17.9446,
+          "guessed_lr": 1.8,
+          "gold_direction": "support",
+          "confirm_lr": 2.5,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+        }
+      ],
+      "remaining": [
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "root",
+          "source_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "reason_text": "If the sinking arose from ordinary hazards or structural failure, the consortium would still routinely renegotiate reinsurance terms on its usual commercial schedule. That said, a crew member bent on sabotage could still act independently of any boardroom reinsurance shuffle timed for unrelated financial reasons.",
+          "gold_lr": 0.1743,
+          "guessed_lr": 1.3,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "Metallurgical cross-sections of the fracture edges show striation bands typical of progressive cyclic stress accumulation over months.",
+          "target_text": "The main bulkhead valve near the rupture site was found in a closed position inconsistent with its logged open operating state.",
+          "reason_text": "If the valve was simply misread or drifted shut mechanically, fatigue metal would still accumulate cyclic striations from ordinary months of sea stress. That said, a deliberately closed valve could still sit near a hull section that independently developed months of ordinary fatigue striations.",
+          "gold_lr": 0.4374,
+          "guessed_lr": 1.05,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-15",
+          "target": "node-13",
+          "source_text": "A leaked funding dispute memo shows the second officer petitioned the company for an emergency wage advance one month before the voyage.",
+          "target_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+          "reason_text": "If payouts are structurally pooled across shareholders, a lone officer's wage petition points to personal financial strain rather than any stake in the payout formula. That said, a shareholder-pooled formula could still coexist with a crewman quietly negotiating a side payment routed through informal channels, though such arrangements rarely surface in procurement paperwork.",
+          "gold_lr": 0.048,
+          "guessed_lr": 0.85,
+          "gold_direction": "attack",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-13",
+          "target": "node-7",
+          "source_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+          "target_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
+          "reason_text": "A payout structure funneling proceeds to shareholders fits a restructured reinsurance arrangement designed around corporate-level risk transfer rather than crew claims. That said, such shareholder-focused payout formulas are the industry-standard default and would appear even absent any pre-voyage reinsurance restructuring.",
+          "gold_lr": 10.6413,
+          "guessed_lr": 1.1,
+          "gold_direction": "support",
+          "confirm_lr": 1.1,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.1)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-12",
+          "target": "node-8",
+          "source_text": "A tribunal audit of crew tax filings found each of the eleven crew members' declared assets unchanged in the year preceding the sinking.",
+          "target_text": "The Halcyon Star's insurance payout structure was arranged such that no single crew member stood to gain a disproportionate financial windfall.",
+          "reason_text": "An equitable payout structure would naturally leave every crew member's declared assets unchanged beforehand, since none awaited a windfall. That said, a skewed payout scheme could still leave assets untouched if the favored crew member hid gains outside declared filings, though such concealment is uncommon.",
+          "gold_lr": 17.9446,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "confirm_lr": 2.2,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.2)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-27",
+          "target": "root",
+          "source_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
+          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+          "reason_text": "If no insider planned sabotage, screenings would routinely clear every crew member as unremarkable. That said, a saboteur could pass psychological screening by concealing intent behind a stable, well-adjusted profile, though evaluators are trained to catch such deception and rarely miss it entirely.",
+          "gold_lr": 0.0295,
+          "guessed_lr": 0.5,
+          "gold_direction": "attack",
+          "confirm_lr": 0.6,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.6)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-17",
+          "target": "node-16",
+          "source_text": "Timestamp analysis of the AI's internal clock found no discrepancies or gaps in the sequence of recorded system alerts.",
+          "target_text": "Access-control logs show no crew badge scans at any restricted control-room terminal during the entire blackout window.",
+          "reason_text": "An untampered, gapless AI clock means the logging system was never compromised, so an absence of badge scans reliably reflects the truth of no one entering the control room. That said, a saboteur skilled enough to erase badge records while leaving the clock's alert sequence intact could still produce this clean timestamp reading, though such selective tampering is uncommon.",
+          "gold_lr": 10.7071,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "confirm_lr": 2.5,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+        }
+      ],
+      "advisory": [],
+      "gate_errors": [],
+      "attack_edges_checked": 7
+    },
+    "prior_gate": {
+      "checked": 32,
+      "failures": [],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "checked": 15,
+      "failures": [],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "verification": {
+      "round": 1,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "failure",
+          "nodes": [
+            "node-21",
+            "node-24"
+          ],
+          "phrase": "about evenly split on",
+          "note": "SIBLING blurbs share the wording 'about evenly split on' \u2014 correlated sources on a common target"
+        }
+      ],
+      "changed_propositions": [],
+      "changed_blurbs": [],
+      "sibling_recheck": {
+        "checked": 12,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-7",
+            "offending": [
+              "node-13",
+              "node-8"
+            ],
+            "offending_texts": {
+              "node-13": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+              "node-8": "The Halcyon Star's insurance payout structure was arranged such that no single crew member stood to gain a disproportionate financial windfall."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 0
+            },
+            "note": "Both node-8 and node-13 describe the same payout-formula fact (proceeds split across shareholders, not individual crew), making node-13 the mechanism/record underlying node-8's claim rather than an independent channel.\""
+          }
         ],
-        "phrase": "about evenly split on",
-        "note": "SIBLING blurbs share the wording 'about evenly split on' \u2014 correlated sources on a common target"
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 7,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "root",
+            "source_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
+            "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+            "reason_text": "If the sinking arose from ordinary hazards or structural failure, the consortium would still routinely renegotiate reinsurance terms on its usual commercial schedule. That said, a crew member bent on sabotage could still act independently of any boardroom reinsurance shuffle timed for unrelated financial reasons.",
+            "gold_lr": 0.1743,
+            "guessed_lr": 1.6,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-2",
+            "target": "node-1",
+            "source_text": "Metallurgical cross-sections of the fracture edges show striation bands typical of progressive cyclic stress accumulation over months.",
+            "target_text": "The main bulkhead valve near the rupture site was found in a closed position inconsistent with its logged open operating state.",
+            "reason_text": "If the valve was simply misread or drifted shut mechanically, fatigue metal would still accumulate cyclic striations from ordinary months of sea stress. That said, a deliberately closed valve could still sit near a hull section that independently developed months of ordinary fatigue striations.",
+            "gold_lr": 0.4374,
+            "guessed_lr": 1.05,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-15",
+            "target": "node-13",
+            "source_text": "A leaked funding dispute memo shows the second officer petitioned the company for an emergency wage advance one month before the voyage.",
+            "target_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+            "reason_text": "If payouts are structurally pooled across shareholders, a lone officer's wage petition points to personal financial strain rather than any stake in the payout formula. That said, a shareholder-pooled formula could still coexist with a crewman quietly negotiating a side payment routed through informal channels, though such arrangements rarely surface in procurement paperwork.",
+            "gold_lr": 0.048,
+            "guessed_lr": 0.85,
+            "gold_direction": "attack",
+            "kind": "slot_swap",
+            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-13",
+            "target": "node-7",
+            "source_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
+            "target_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
+            "reason_text": "A payout structure funneling proceeds to shareholders fits a restructured reinsurance arrangement designed around corporate-level risk transfer rather than crew claims. That said, such shareholder-focused payout formulas are the industry-standard default and would appear even absent any pre-voyage reinsurance restructuring.",
+            "gold_lr": 10.6413,
+            "guessed_lr": 1.2,
+            "gold_direction": "support",
+            "confirm_lr": 1.1,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.1)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-12",
+            "target": "node-8",
+            "source_text": "A tribunal audit of crew tax filings found each of the eleven crew members' declared assets unchanged in the year preceding the sinking.",
+            "target_text": "The Halcyon Star's insurance payout structure was arranged such that no single crew member stood to gain a disproportionate financial windfall.",
+            "reason_text": "An equitable payout structure would naturally leave every crew member's declared assets unchanged beforehand, since none awaited a windfall. That said, a skewed payout scheme could still leave assets untouched if the favored crew member hid gains outside declared filings, though such concealment is uncommon.",
+            "gold_lr": 17.9446,
+            "guessed_lr": 2.5,
+            "gold_direction": "support",
+            "confirm_lr": 2.5,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-27",
+            "target": "root",
+            "source_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
+            "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
+            "reason_text": "If no insider planned sabotage, screenings would routinely clear every crew member as unremarkable. That said, a saboteur could pass psychological screening by concealing intent behind a stable, well-adjusted profile, though evaluators are trained to catch such deception and rarely miss it entirely.",
+            "gold_lr": 0.0295,
+            "guessed_lr": 0.6,
+            "gold_direction": "attack",
+            "confirm_lr": 0.55,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.55)"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-17",
+            "target": "node-16",
+            "source_text": "Timestamp analysis of the AI's internal clock found no discrepancies or gaps in the sequence of recorded system alerts.",
+            "target_text": "Access-control logs show no crew badge scans at any restricted control-room terminal during the entire blackout window.",
+            "reason_text": "An untampered, gapless AI clock means the logging system was never compromised, so an absence of badge scans reliably reflects the truth of no one entering the control room. That said, a saboteur skilled enough to erase badge records while leaving the clock's alert sequence intact could still produce this clean timestamp reading, though such selective tampering is uncommon.",
+            "gold_lr": 10.7071,
+            "guessed_lr": 2.5,
+            "gold_direction": "support",
+            "confirm_lr": 2.5,
+            "kind": "magnitude",
+            "confirmed": true,
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
+          }
+        ],
+        "advisory": [],
+        "gate_errors": []
+      },
+      "restatement_recheck": {
+        "checked": 19,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-19",
+            "target": "node-18",
+            "source_text": "The override commands carry a machine-generated authentication signature matching the ship's automated diagnostic subsystem, not any crew login.",
+            "target_text": "The override commands logged before the blackout window are consistent with automated emergency protocols rather than manual crew intervention.",
+            "note": "Both assert override commands originated from automated system, not crew action"
+          }
+        ],
+        "gate_errors": []
+      },
+      "coverage": {
+        "edge_gate": {
+          "items": 32,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 32,
+          "unjudged_final": []
+        },
+        "sibling_gate": {
+          "items": 12,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 32,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 15,
+          "unjudged_final": []
+        }
       }
-    ]
+    }
   },
-  "edge_gate": {
-    "checked": 32,
-    "failures": [
-      {
-        "check": "edge_gate",
-        "source": "node-7",
-        "target": "root",
-        "source_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
-        "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-        "reason_text": "Absent any crew sabotage plot, a consortium would routinely renegotiate reinsurance for ordinary financial reasons unconnected to the voyage. That said, a crew member plotting sabotage could exploit or even prompt a reinsurance restructuring timed to mask the scheme, though such orchestration is uncommon.",
-        "gold_lr": 0.1743,
-        "guessed_lr": 1.3,
-        "gold_direction": "attack",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as support, gold is attack"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-28",
-        "target": "node-27",
-        "source_text": "The chief engineer harbored a documented financial grievance against the vessel's owning company before the voyage began.",
-        "target_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
-        "reason_text": "If no one harbored hidden motive, evaluators would find nothing to flag in anyone's file. That said, a grievance-holder skilled at concealment could pass evaluations designed to catch only overt distress.",
-        "gold_lr": 0.146,
-        "guessed_lr": 0.6,
-        "gold_direction": "attack",
-        "kind": "slot_swap",
-        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-27",
-        "target": "root",
-        "source_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
-        "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-        "reason_text": "If no crew member sabotaged the ship, evaluators would naturally find nobody flagged as high-risk. That said, a saboteur could pass evaluation by concealing intent skillfully, though undetected deception is uncommon in thorough screening.",
-        "gold_lr": 0.0295,
-        "guessed_lr": 0.6,
-        "gold_direction": "attack",
-        "confirm_lr": 0.6,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.6)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-17",
-        "target": "node-16",
-        "source_text": "Timestamp analysis of the AI's internal clock found no discrepancies or gaps in the sequence of recorded system alerts.",
-        "target_text": "Access-control logs show no crew badge scans at any restricted control-room terminal during the entire blackout window.",
-        "reason_text": "An untampered, gapless AI clock reflects a system no one accessed to falsify or hide entries, matching an absence of any badge scans at restricted terminals. That said, even with genuine badge access at a restricted terminal, a skilled intruder could still scrub or avoid triggering any clock discrepancy, though such clean tampering is uncommon.",
-        "gold_lr": 10.7071,
-        "guessed_lr": 2.2,
-        "gold_direction": "support",
-        "confirm_lr": 2.5,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-15",
-        "target": "node-13",
-        "source_text": "A leaked funding dispute memo shows the second officer petitioned the company for an emergency wage advance one month before the voyage.",
-        "target_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-        "reason_text": "If payouts truly flow only to shareholders, a desperate officer's wage plea shows personal financial strain unrelated to that structure. That said, a shareholder-only formula could still coexist with an officer petitioning for wages if he mistakenly believed he had a personal claim on proceeds.",
-        "gold_lr": 0.048,
-        "guessed_lr": 1.05,
-        "gold_direction": "attack",
-        "kind": "slot_swap",
-        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-13",
-        "target": "node-7",
-        "source_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-        "target_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
-        "reason_text": "A payout structured for shareholders fits a deliberate reinsurance restructuring designed to concentrate corporate gain before the loss. That said, a routine shareholder-based payout formula could still predate any reinsurance change as standard boilerplate, though such coincidental timing is uncommon.",
-        "gold_lr": 10.6413,
-        "guessed_lr": 1.8,
-        "gold_direction": "support",
-        "confirm_lr": 1.8,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.8)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-2",
-        "target": "node-1",
-        "source_text": "Metallurgical cross-sections of the fracture edges show striation bands typical of progressive cyclic stress accumulation over months.",
-        "target_text": "The main bulkhead valve near the rupture site was found in a closed position inconsistent with its logged open operating state.",
-        "reason_text": "Absent any deliberate tampering, the valve's closed state would stem from the same slow fatigue the fracture striations record. That said, a saboteur could still shut the valve independently while unrelated fatigue cracking developed on its own over months.",
-        "gold_lr": 0.4374,
-        "guessed_lr": 1.3,
-        "gold_direction": "attack",
-        "kind": "slot_swap",
-        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-12",
-        "target": "node-8",
-        "source_text": "A tribunal audit of crew tax filings found each of the eleven crew members' declared assets unchanged in the year preceding the sinking.",
-        "target_text": "The Halcyon Star's insurance payout structure was arranged such that no single crew member stood to gain a disproportionate financial windfall.",
-        "reason_text": "If payouts were deliberately spread evenly, no crew member's declared assets would show a sudden windfall beforehand. That said, even with a lopsided payout scheme, crew might simply not have received or declared funds yet, though such delay across all eleven is unusual.",
-        "gold_lr": 17.9446,
-        "guessed_lr": 1.8,
-        "gold_direction": "support",
-        "confirm_lr": 2.5,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
-      }
-    ],
-    "remaining": [
-      {
-        "check": "edge_gate",
-        "source": "node-7",
-        "target": "root",
-        "source_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
-        "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-        "reason_text": "If the sinking arose from ordinary hazards or structural failure, the consortium would still routinely renegotiate reinsurance terms on its usual commercial schedule. That said, a crew member bent on sabotage could still act independently of any boardroom reinsurance shuffle timed for unrelated financial reasons.",
-        "gold_lr": 0.1743,
-        "guessed_lr": 1.3,
-        "gold_direction": "attack",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as support, gold is attack"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-2",
-        "target": "node-1",
-        "source_text": "Metallurgical cross-sections of the fracture edges show striation bands typical of progressive cyclic stress accumulation over months.",
-        "target_text": "The main bulkhead valve near the rupture site was found in a closed position inconsistent with its logged open operating state.",
-        "reason_text": "If the valve was simply misread or drifted shut mechanically, fatigue metal would still accumulate cyclic striations from ordinary months of sea stress. That said, a deliberately closed valve could still sit near a hull section that independently developed months of ordinary fatigue striations.",
-        "gold_lr": 0.4374,
-        "guessed_lr": 1.05,
-        "gold_direction": "attack",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as support, gold is attack"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-15",
-        "target": "node-13",
-        "source_text": "A leaked funding dispute memo shows the second officer petitioned the company for an emergency wage advance one month before the voyage.",
-        "target_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-        "reason_text": "If payouts are structurally pooled across shareholders, a lone officer's wage petition points to personal financial strain rather than any stake in the payout formula. That said, a shareholder-pooled formula could still coexist with a crewman quietly negotiating a side payment routed through informal channels, though such arrangements rarely surface in procurement paperwork.",
-        "gold_lr": 0.048,
-        "guessed_lr": 0.85,
-        "gold_direction": "attack",
-        "kind": "slot_swap",
-        "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-13",
-        "target": "node-7",
-        "source_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-        "target_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
-        "reason_text": "A payout structure funneling proceeds to shareholders fits a restructured reinsurance arrangement designed around corporate-level risk transfer rather than crew claims. That said, such shareholder-focused payout formulas are the industry-standard default and would appear even absent any pre-voyage reinsurance restructuring.",
-        "gold_lr": 10.6413,
-        "guessed_lr": 1.1,
-        "gold_direction": "support",
-        "confirm_lr": 1.1,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.1)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-12",
-        "target": "node-8",
-        "source_text": "A tribunal audit of crew tax filings found each of the eleven crew members' declared assets unchanged in the year preceding the sinking.",
-        "target_text": "The Halcyon Star's insurance payout structure was arranged such that no single crew member stood to gain a disproportionate financial windfall.",
-        "reason_text": "An equitable payout structure would naturally leave every crew member's declared assets unchanged beforehand, since none awaited a windfall. That said, a skewed payout scheme could still leave assets untouched if the favored crew member hid gains outside declared filings, though such concealment is uncommon.",
-        "gold_lr": 17.9446,
-        "guessed_lr": 2.5,
-        "gold_direction": "support",
-        "confirm_lr": 2.2,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.2)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-27",
-        "target": "root",
-        "source_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
-        "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-        "reason_text": "If no insider planned sabotage, screenings would routinely clear every crew member as unremarkable. That said, a saboteur could pass psychological screening by concealing intent behind a stable, well-adjusted profile, though evaluators are trained to catch such deception and rarely miss it entirely.",
-        "gold_lr": 0.0295,
-        "guessed_lr": 0.5,
-        "gold_direction": "attack",
-        "confirm_lr": 0.6,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.6)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-17",
-        "target": "node-16",
-        "source_text": "Timestamp analysis of the AI's internal clock found no discrepancies or gaps in the sequence of recorded system alerts.",
-        "target_text": "Access-control logs show no crew badge scans at any restricted control-room terminal during the entire blackout window.",
-        "reason_text": "An untampered, gapless AI clock means the logging system was never compromised, so an absence of badge scans reliably reflects the truth of no one entering the control room. That said, a saboteur skilled enough to erase badge records while leaving the clock's alert sequence intact could still produce this clean timestamp reading, though such selective tampering is uncommon.",
-        "gold_lr": 10.7071,
-        "guessed_lr": 2.5,
-        "gold_direction": "support",
-        "confirm_lr": 2.5,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
-      }
-    ],
-    "advisory": [],
-    "gate_errors": [],
-    "attack_edges_checked": 7
-  },
-  "prior_gate": {
-    "checked": 32,
-    "failures": [],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "blurb_gate": {
-    "checked": 15,
-    "failures": [],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "healing_rounds": [
-    {
+  "pass-2": {
+    "healing": {
       "round": 2,
       "reannotated_chunks": [
         "c3",
@@ -755,429 +1176,8 @@
         "cache_read": 148957,
         "cost": 0.599
       }
-    }
-  ],
-  "verification": {
-    "negation": [],
-    "dangling": [],
-    "verdict": [],
-    "stale_blurb_frames": [],
-    "blurb_variety": [
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "failure",
-        "nodes": [
-          "node-16",
-          "node-7"
-        ],
-        "phrase": "about evenly split on",
-        "note": "SIBLING blurbs share the wording 'about evenly split on' \u2014 correlated sources on a common target"
-      }
-    ],
-    "changed_propositions": [
-      "node-10",
-      "node-11",
-      "node-12",
-      "node-16",
-      "node-17",
-      "node-18",
-      "node-19",
-      "node-20",
-      "node-8",
-      "node-9"
-    ],
-    "changed_blurbs": [
-      "node-10",
-      "node-11",
-      "node-12",
-      "node-16",
-      "node-17",
-      "node-18",
-      "node-19",
-      "node-20",
-      "node-24",
-      "node-8",
-      "node-9"
-    ],
-    "sibling_recheck": {
-      "checked": 6,
-      "failures": [],
-      "gate_errors": []
     },
-    "edge_recheck": {
-      "checked": 17,
-      "failures": [
-        {
-          "check": "edge_gate",
-          "source": "node-7",
-          "target": "root",
-          "source_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
-          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-          "reason_text": "If the sinking was accidental or purely structural, the consortium's reinsurance restructuring reflects ordinary commercial timing unrelated to any crew scheme. That said, a crew member bent on sabotage could still act despite unrelated financial maneuvering by the consortium, though such coincidental timing without any coordination is uncommon.",
-          "gold_lr": 0.1743,
-          "guessed_lr": 1.8,
-          "gold_direction": "attack",
-          "kind": "direction",
-          "note": "judge read the DIRECTION as support, gold is attack"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-16",
-          "target": "root",
-          "source_text": "The cascade of sensor and system anomalies aboard the Halcyon Star traces to a mechanical fault chain rather than intentional crew interference.",
-          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-          "reason_text": "If no sabotage occurred, investigators would expect the anomalies to trace to an ordinary mechanical fault chain. That said, a saboteur could engineer failures designed to mimic a natural mechanical fault chain, though such careful disguise is uncommon.",
-          "gold_lr": 0.9901,
-          "guessed_lr": 0.05,
-          "gold_direction": "attack",
-          "kind": "restatement",
-          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-27",
-          "target": "root",
-          "source_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
-          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-          "reason_text": "Absent an insider plot, screening would routinely clear every crew member as unremarkable. That said, a saboteur could pass evaluation by deliberately masking any trait screeners are trained to flag, though such flawless concealment across an entire screening process is rare.",
-          "gold_lr": 0.0295,
-          "guessed_lr": 0.85,
-          "gold_direction": "attack",
-          "confirm_lr": 0.7,
-          "kind": "magnitude",
-          "confirmed": true,
-          "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.7)"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-15",
-          "target": "node-13",
-          "source_text": "A leaked funding dispute memo shows the second officer petitioned the company for an emergency wage advance one month before the voyage.",
-          "target_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-          "reason_text": "Absent any individualized payout scheme, a shareholder-wide split explains why an officer in debt would need a personal wage advance rather than await insurance proceeds. That said, shareholders could still route a discreet side payment to a crew member despite the formal split, though such arrangements are rare.",
-          "gold_lr": 0.048,
-          "guessed_lr": 2.5,
-          "gold_direction": "attack",
-          "kind": "slot_swap",
-          "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-12",
-          "target": "node-8",
-          "source_text": "A forensic accountant's review of the insurer's payout schedule found disbursement percentages fixed identically across three prior unrelated maritime claims.",
-          "target_text": "A tribunal-commissioned audit of crew bank accounts found no deposits or transfers linked to the vessel's loss in the six months after sinking.",
-          "reason_text": "Even with fixed disbursement patterns, a genuine bribery scheme could still route funds through untraceable channels invisible to the audit, though evading such scrutiny entirely is rare. That said, identical payout percentages across unrelated claims point to a standardized insurer formula rather than any crew payoff, making a clean crew-account audit exactly what innocent bookkeeping practice would produce.",
-          "gold_lr": 17.9446,
-          "guessed_lr": 0.7,
-          "gold_direction": "support",
-          "kind": "direction",
-          "note": "judge read the DIRECTION as attack, gold is support"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-13",
-          "target": "node-7",
-          "source_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-          "target_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
-          "reason_text": "A payout structure benefiting shareholders broadly fits a deliberate financial restructuring of coverage terms just before the loss. That said, standard consortium payout formulas routinely split proceeds among shareholders regardless of any reinsurance change, so this could easily appear by ordinary corporate practice.",
-          "gold_lr": 10.6413,
-          "guessed_lr": 1.3,
-          "gold_direction": "support",
-          "confirm_lr": 1.3,
-          "kind": "magnitude",
-          "confirmed": true,
-          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.3)"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-2",
-          "target": "node-1",
-          "source_text": "Metallurgical cross-sections of the fracture edges show striation bands typical of progressive cyclic stress accumulation over months.",
-          "target_text": "The main bulkhead valve near the rupture site was found in a closed position inconsistent with its logged open operating state.",
-          "reason_text": "If the valve's odd closed state stemmed only from ordinary fatigue, cyclic striations are exactly what accumulated stress leaves behind. That said, someone could have shut the valve deliberately on a hull already weakened by months of natural cyclic stress.",
-          "gold_lr": 0.4374,
-          "guessed_lr": 1.1,
-          "gold_direction": "attack",
-          "kind": "mismatch",
-          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-9",
-          "target": "node-8",
-          "source_text": "A shell company registered in Malta three months before the voyage lists the second officer's spouse as its sole beneficial owner.",
-          "target_text": "A tribunal-commissioned audit of crew bank accounts found no deposits or transfers linked to the vessel's loss in the six months after sinking.",
-          "reason_text": "An innocent second officer's household would show no hidden foreign vehicle for shielding illicit payouts. That said, a bribed officer could route any payoff through the Malta entity rather than personal bank accounts, though structuring proceeds this cleanly is unusual.",
-          "gold_lr": 0.0348,
-          "guessed_lr": 0.5,
-          "gold_direction": "attack",
-          "confirm_lr": 0.4,
-          "kind": "magnitude",
-          "confirmed": true,
-          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 0.4)"
-        }
-      ],
-      "advisory": [],
-      "gate_errors": []
-    },
-    "restatement_recheck": {
-      "checked": 12,
-      "failures": [
-        {
-          "check": "restatement_gate",
-          "kind": "restatement",
-          "source": "node-16",
-          "target": "root",
-          "source_text": "The cascade of sensor and system anomalies aboard the Halcyon Star traces to a mechanical fault chain rather than intentional crew interference.",
-          "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-          "note": "Both concern whether the Halcyon Star's anomalies/sinking were caused by crew sabotage or a mechanical fault; X directly negates Y's alleged cause."
-        },
-        {
-          "check": "restatement_gate",
-          "kind": "restatement",
-          "source": "node-18",
-          "target": "node-17",
-          "source_text": "The sequence of override commands during the blackout window matches a documented pattern of automated failsafe self-correction attempts.",
-          "target_text": "The override commands issued during the blackout window originated from an automated diagnostic subroutine rather than a manual crew terminal entry.",
-          "note": "Both claims assert the same state of affairs: the override commands during the blackout were automated (failsafe/diagnostic) rather than manually entered by crew."
-        },
-        {
-          "check": "restatement_gate",
-          "kind": "restatement",
-          "source": "node-17",
-          "target": "node-16",
-          "source_text": "The override commands issued during the blackout window originated from an automated diagnostic subroutine rather than a manual crew terminal entry.",
-          "target_text": "The cascade of sensor and system anomalies aboard the Halcyon Star traces to a mechanical fault chain rather than intentional crew interference.",
-          "note": "Both assert the override/anomaly cause was automated/mechanical rather than deliberate crew action."
-        }
-      ],
-      "gate_errors": []
-    },
-    "prior_recheck": {
-      "checked": 12,
-      "failures": [],
-      "gate_errors": []
-    },
-    "blurb_recheck": {
-      "checked": 7,
-      "failures": [],
-      "gate_errors": []
-    },
-    "coverage": {
-      "edge_gate": {
-        "items": 32,
-        "unjudged_final": []
-      },
-      "restatement_gate": {
-        "items": 32,
-        "unjudged_final": []
-      },
-      "sibling_gate": {
-        "items": 12,
-        "unjudged_final": []
-      },
-      "prior_gate": {
-        "items": 32,
-        "unjudged_final": []
-      },
-      "blurb_gate": {
-        "items": 15,
-        "unjudged_final": []
-      }
-    }
-  },
-  "verification_rounds": [
-    {
-      "round": 1,
-      "negation": [],
-      "dangling": [],
-      "verdict": [],
-      "stale_blurb_frames": [],
-      "blurb_variety": [
-        {
-          "check": "blurb_variety",
-          "kind": "shared_phrase",
-          "level": "failure",
-          "nodes": [
-            "node-21",
-            "node-24"
-          ],
-          "phrase": "about evenly split on",
-          "note": "SIBLING blurbs share the wording 'about evenly split on' \u2014 correlated sources on a common target"
-        }
-      ],
-      "changed_propositions": [],
-      "changed_blurbs": [],
-      "sibling_recheck": {
-        "checked": 12,
-        "failures": [
-          {
-            "check": "sibling_gate",
-            "target": "node-7",
-            "offending": [
-              "node-13",
-              "node-8"
-            ],
-            "offending_texts": {
-              "node-13": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-              "node-8": "The Halcyon Star's insurance payout structure was arranged such that no single crew member stood to gain a disproportionate financial windfall."
-            },
-            "votes": {
-              "dependent": 2,
-              "independent": 0
-            },
-            "note": "Both node-8 and node-13 describe the same payout-formula fact (proceeds split across shareholders, not individual crew), making node-13 the mechanism/record underlying node-8's claim rather than an independent channel.\""
-          }
-        ],
-        "gate_errors": []
-      },
-      "edge_recheck": {
-        "checked": 7,
-        "failures": [
-          {
-            "check": "edge_gate",
-            "source": "node-7",
-            "target": "root",
-            "source_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
-            "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-            "reason_text": "If the sinking arose from ordinary hazards or structural failure, the consortium would still routinely renegotiate reinsurance terms on its usual commercial schedule. That said, a crew member bent on sabotage could still act independently of any boardroom reinsurance shuffle timed for unrelated financial reasons.",
-            "gold_lr": 0.1743,
-            "guessed_lr": 1.6,
-            "gold_direction": "attack",
-            "kind": "direction",
-            "note": "judge read the DIRECTION as support, gold is attack"
-          },
-          {
-            "check": "edge_gate",
-            "source": "node-2",
-            "target": "node-1",
-            "source_text": "Metallurgical cross-sections of the fracture edges show striation bands typical of progressive cyclic stress accumulation over months.",
-            "target_text": "The main bulkhead valve near the rupture site was found in a closed position inconsistent with its logged open operating state.",
-            "reason_text": "If the valve was simply misread or drifted shut mechanically, fatigue metal would still accumulate cyclic striations from ordinary months of sea stress. That said, a deliberately closed valve could still sit near a hull section that independently developed months of ordinary fatigue striations.",
-            "gold_lr": 0.4374,
-            "guessed_lr": 1.05,
-            "gold_direction": "attack",
-            "kind": "direction",
-            "note": "judge read the DIRECTION as support, gold is attack"
-          },
-          {
-            "check": "edge_gate",
-            "source": "node-15",
-            "target": "node-13",
-            "source_text": "A leaked funding dispute memo shows the second officer petitioned the company for an emergency wage advance one month before the voyage.",
-            "target_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-            "reason_text": "If payouts are structurally pooled across shareholders, a lone officer's wage petition points to personal financial strain rather than any stake in the payout formula. That said, a shareholder-pooled formula could still coexist with a crewman quietly negotiating a side payment routed through informal channels, though such arrangements rarely surface in procurement paperwork.",
-            "gold_lr": 0.048,
-            "guessed_lr": 0.85,
-            "gold_direction": "attack",
-            "kind": "slot_swap",
-            "note": "the first clause substantiates the evidence under the target-true world, but this inference favors the target-false world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
-          },
-          {
-            "check": "edge_gate",
-            "source": "node-13",
-            "target": "node-7",
-            "source_text": "Procurement records show the insurance payout formula splits proceeds across company shareholders rather than any individual crew wage account.",
-            "target_text": "Contract amendments filed with the tribunal show the shipping consortium restructured its reinsurance arrangement three weeks before the Halcyon Star's final voyage.",
-            "reason_text": "A payout structure funneling proceeds to shareholders fits a restructured reinsurance arrangement designed around corporate-level risk transfer rather than crew claims. That said, such shareholder-focused payout formulas are the industry-standard default and would appear even absent any pre-voyage reinsurance restructuring.",
-            "gold_lr": 10.6413,
-            "guessed_lr": 1.2,
-            "gold_direction": "support",
-            "confirm_lr": 1.1,
-            "kind": "magnitude",
-            "confirmed": true,
-            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 1.1)"
-          },
-          {
-            "check": "edge_gate",
-            "source": "node-12",
-            "target": "node-8",
-            "source_text": "A tribunal audit of crew tax filings found each of the eleven crew members' declared assets unchanged in the year preceding the sinking.",
-            "target_text": "The Halcyon Star's insurance payout structure was arranged such that no single crew member stood to gain a disproportionate financial windfall.",
-            "reason_text": "An equitable payout structure would naturally leave every crew member's declared assets unchanged beforehand, since none awaited a windfall. That said, a skewed payout scheme could still leave assets untouched if the favored crew member hid gains outside declared filings, though such concealment is uncommon.",
-            "gold_lr": 17.9446,
-            "guessed_lr": 2.5,
-            "gold_direction": "support",
-            "confirm_lr": 2.5,
-            "kind": "magnitude",
-            "confirmed": true,
-            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
-          },
-          {
-            "check": "edge_gate",
-            "source": "node-27",
-            "target": "root",
-            "source_text": "Cross-referenced pre-voyage psychological evaluations found no crew member flagged for elevated risk or behavioral concern.",
-            "target_text": "The sunken research vessel Halcyon Star was sabotaged by a member of its own crew",
-            "reason_text": "If no insider planned sabotage, screenings would routinely clear every crew member as unremarkable. That said, a saboteur could pass psychological screening by concealing intent behind a stable, well-adjusted profile, though evaluators are trained to catch such deception and rarely miss it entirely.",
-            "gold_lr": 0.0295,
-            "guessed_lr": 0.6,
-            "gold_direction": "attack",
-            "confirm_lr": 0.55,
-            "kind": "magnitude",
-            "confirmed": true,
-            "note": "judge landed 3 Jeffreys bins from gold (weak vs decisive); CONFIRMED by an independent second judgment (landed 0.55)"
-          },
-          {
-            "check": "edge_gate",
-            "source": "node-17",
-            "target": "node-16",
-            "source_text": "Timestamp analysis of the AI's internal clock found no discrepancies or gaps in the sequence of recorded system alerts.",
-            "target_text": "Access-control logs show no crew badge scans at any restricted control-room terminal during the entire blackout window.",
-            "reason_text": "An untampered, gapless AI clock means the logging system was never compromised, so an absence of badge scans reliably reflects the truth of no one entering the control room. That said, a saboteur skilled enough to erase badge records while leaving the clock's alert sequence intact could still produce this clean timestamp reading, though such selective tampering is uncommon.",
-            "gold_lr": 10.7071,
-            "guessed_lr": 2.5,
-            "gold_direction": "support",
-            "confirm_lr": 2.5,
-            "kind": "magnitude",
-            "confirmed": true,
-            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.5)"
-          }
-        ],
-        "advisory": [],
-        "gate_errors": []
-      },
-      "restatement_recheck": {
-        "checked": 19,
-        "failures": [
-          {
-            "check": "restatement_gate",
-            "kind": "restatement",
-            "source": "node-19",
-            "target": "node-18",
-            "source_text": "The override commands carry a machine-generated authentication signature matching the ship's automated diagnostic subsystem, not any crew login.",
-            "target_text": "The override commands logged before the blackout window are consistent with automated emergency protocols rather than manual crew intervention.",
-            "note": "Both assert override commands originated from automated system, not crew action"
-          }
-        ],
-        "gate_errors": []
-      },
-      "coverage": {
-        "edge_gate": {
-          "items": 32,
-          "unjudged_final": []
-        },
-        "restatement_gate": {
-          "items": 32,
-          "unjudged_final": []
-        },
-        "sibling_gate": {
-          "items": 12,
-          "unjudged_final": []
-        },
-        "prior_gate": {
-          "items": 32,
-          "unjudged_final": []
-        },
-        "blurb_gate": {
-          "items": 15,
-          "unjudged_final": []
-        }
-      }
-    },
-    {
+    "verification": {
       "round": 2,
       "negation": [],
       "dangling": [],
@@ -1409,11 +1409,8 @@
         }
       }
     }
-  ],
-  "qc_rounds": {
-    "requested": 2,
-    "run": 2
   },
+  "mode": "fuzzy",
   "usage": {
     "node_text_qc": {
       "calls": 83,
@@ -1447,5 +1444,9 @@
       "cache_read": 688172,
       "cost": 2.5252
     }
+  },
+  "qc_rounds": {
+    "requested": 2,
+    "run": 2
   }
 }

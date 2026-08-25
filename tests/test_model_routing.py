@@ -82,7 +82,7 @@ def test_run_routes_gates_to_override_clients():
     oracle = pipeline.oracle_mock(GRAPH)
     base = LLMClient(mock=_tracking(oracle, base_seen))
     override = LLMClient(mock=_tracking(oracle, ov_seen))
-    res = pipeline.run(base, GRAPH,
+    res = pipeline.run(base, GRAPH, annotate_mode="waves",
                        models={"prior_gate": override,
                                "sibling_gate": override},
                        log=lambda *a, **k: None)
@@ -103,7 +103,7 @@ def test_explicit_judge_client_wins_over_models_entry():
     base = LLMClient(mock=oracle)
     jc = LLMClient(mock=_tracking(oracle, jc_seen))
     override = LLMClient(mock=_tracking(oracle, ov_seen))
-    pipeline.run(base, GRAPH, judge_client=jc,
+    pipeline.run(base, GRAPH, annotate_mode="waves", judge_client=jc,
                  models={"restatement_gate": override},
                  log=lambda *a, **k: None)
     assert "qc_restatement" in jc_seen

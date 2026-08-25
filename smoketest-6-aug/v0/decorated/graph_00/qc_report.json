@@ -1,494 +1,13 @@
 {
-  "negation": {
-    "checked": 37,
-    "failures": [],
-    "remaining": []
-  },
-  "dangling": {
-    "checked": 38,
-    "failures": [],
-    "remaining": []
-  },
-  "verdict": {
-    "checked": 38,
-    "failures": [],
-    "remaining": []
-  },
-  "sibling_gate": {
-    "checked": 13,
-    "failures": [
-      {
-        "check": "sibling_gate",
-        "target": "root",
-        "offending": [
-          "node-1"
-        ],
-        "offending_texts": {
-          "node-1": "Guildmaster Aldric Thorne orchestrated a coordinated scheme with foreign wool factors to withhold raw wool supply from Vennmoor's independent dyers during the 1387 season."
-        },
-        "note": "node-1 merely restates the target's own alleged mechanism (Thorne's coordinated scheme with foreign wool factors to withhold wool), making it circular rather than an independent channel."
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-33",
-        "offending": [
-          "node-35"
-        ],
-        "offending_texts": {
-          "node-35": "Shepherds' guild registers in Calais report unusually heavy sheep losses attributed to a wet lambing season in early 1386."
-        },
-        "note": "node-35's 'wet lambing season' sheep losses in 1386 are the same mechanism/event as the target's 'poor continental wool harvest in 1386' rather than an independent corroborating channel."
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-13",
-        "offending": [
-          "node-14"
-        ],
-        "offending_texts": {
-          "node-14": "The six dyehouse failures followed a common, repeating sequence of events rather than six separate misfortunes."
-        },
-        "note": "Node-14's 'common, repeating sequence' across the six dyehouses is the same causal pattern the target claim is directly denying (coordinated campaign vs. separate causes), not an independent evidentiary channel.\""
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-2",
-        "offending": [
-          "node-3",
-          "node-7"
-        ],
-        "offending_texts": {
-          "node-3": "The Weavers' Guild's private account book was altered after the fact to conceal the true date of a quota agreement.",
-          "node-7": "The disputed ledger entry recording the wool quota agreement was written in the ordinary course of the Weavers' Guild's bookkeeping and was not backdated to conceal a later scheme."
-        },
-        "note": "Both node-3 and node-7 address the identical fact of whether the ledger entry was backdated/altered \u2014 they are the same mechanism restated (once affirmed, once denied), not independent channels."
-      }
-    ],
-    "remaining": [
-      {
-        "check": "sibling_gate",
-        "target": "node-2",
-        "offending": [
-          "node-3"
-        ],
-        "offending_texts": {
-          "node-3": "The Weavers' Guild's private account book was altered after the fact to conceal the true date of a quota agreement."
-        },
-        "note": "Node-3 restates the target's own alleged event (the account book being altered to conceal the true date) rather than providing an independent evidentiary channel."
-      }
-    ],
-    "gate_errors": [
-      {
-        "check": "sibling_gate",
-        "target": "root",
-        "offending": [],
-        "kind": "gate_error",
-        "note": "gate call failed: Could not obtain a valid IndependenceVerdict after 2 attempt(s). Last error: 1 validation error for IndependenceVerdict\nindependent\n  Field required [type=missing, input_value={'reasoning': 'Node-1 cl"
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-13",
-        "offending": [],
-        "kind": "gate_error",
-        "note": "gate call failed: Could not obtain a valid IndependenceVerdict after 2 attempt(s). Last error: 1 validation error for IndependenceVerdict\nindependent\n  Field required [type=missing, input_value={'reasoning': 'The targe"
-      }
-    ]
-  },
-  "edge_gate": {
-    "checked": 33,
-    "failures": [
-      {
-        "check": "edge_gate",
-        "source": "node-12",
-        "target": "root",
-        "source_text": "The pattern of dyehouse failures described by the ruined dyers is consistent with independent business misfortune rather than a coordinated scheme against them.",
-        "target_text": "The Weavers' Guildmaster Aldric Thorne conspired with foreign wool merchants to fix prices and starve the city's independent dyers into bankruptcy",
-        "reason_text": "Absent any conspiracy, the dyehouses would naturally fail from the usual scattered hazards of trade. That said, even a genuine conspiracy could occasionally leave failures resembling ordinary misfortune, though such convincing mimicry is uncommon.",
-        "gold_lr": 0.3149,
-        "guessed_lr": 0.15,
-        "gold_direction": "attack",
-        "kind": "restatement",
-        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-31",
-        "target": "root",
-        "source_text": "The wool price swings and dyehouse collapses of the 1387 season in Vennmoor fall within the range of ordinary continental market fluctuation rather than deliberate manipulation.",
-        "target_text": "The Weavers' Guildmaster Aldric Thorne conspired with foreign wool merchants to fix prices and starve the city's independent dyers into bankruptcy",
-        "reason_text": "Absent any scheme, ordinary continental volatility alone would naturally produce these swings and collapses. That said, conspirators could still engineer price moves that happen to resemble ordinary market noise, though such careful mimicry is uncommon.",
-        "gold_lr": 0.3841,
-        "guessed_lr": 0.15,
-        "gold_direction": "attack",
-        "kind": "restatement",
-        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-23",
-        "target": "root",
-        "source_text": "The foreign wool factors' visits to Vennmoor followed routine seasonal trading cycles unrelated to any coordination with Guildmaster Thorne.",
-        "target_text": "The Weavers' Guildmaster Aldric Thorne conspired with foreign wool merchants to fix prices and starve the city's independent dyers into bankruptcy",
-        "reason_text": "Absent any conspiracy, the factors' visits would naturally follow the same routine seasonal cycles they always have. That said, even a genuine conspiracy could still coincide with an otherwise routine seasonal trading pattern, though such alignment is uncommon.",
-        "gold_lr": 0.0374,
-        "guessed_lr": 0.15,
-        "gold_direction": "attack",
-        "kind": "restatement",
-        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-24",
-        "target": "node-23",
-        "source_text": "The timing of the foreign wool factors' visits to Vennmoor over the past decade matches the established wool-trading calendar rather than any pattern tied to Guildmaster Thorne's personal schedule.",
-        "target_text": "The foreign wool factors' visits to Vennmoor followed routine seasonal trading cycles unrelated to any coordination with Guildmaster Thorne.",
-        "reason_text": "If visits track the seasonal calendar, timing evidence tied to trade cycles rather than Thorne naturally follows. That said, even coordination with Thorne could coincidentally align with the trading calendar, though such overlap is uncommon.",
-        "gold_lr": 3.8089,
-        "guessed_lr": 15.0,
-        "gold_direction": "support",
-        "kind": "restatement",
-        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-28",
-        "target": "node-23",
-        "source_text": "The wool factors' presence in Vennmoor and their contact with Thorne can be explained by ordinary trade business rather than a price-fixing scheme.",
-        "target_text": "The foreign wool factors' visits to Vennmoor followed routine seasonal trading cycles unrelated to any coordination with Guildmaster Thorne.",
-        "reason_text": "If the visits truly were routine trade, ordinary business dealings with Thorne would be the expected, innocent explanation. That said, even coordinated scheming could be dressed up as ordinary trade business to avoid suspicion, though such cover is uncommon.",
-        "gold_lr": 3.0901,
-        "guessed_lr": 6.0,
-        "gold_direction": "support",
-        "kind": "restatement",
-        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-13",
-        "target": "node-12",
-        "source_text": "The dyers' own testimony describes financial pressures arising from separate, uncoordinated causes at each dyehouse rather than a single orchestrated campaign.",
-        "target_text": "The pattern of dyehouse failures described by the ruined dyers is consistent with independent business misfortune rather than a coordinated scheme against them.",
-        "reason_text": "Distinct, unrelated causes at each dyehouse is exactly what independent misfortune would produce. That said, a coordinated campaign could occasionally masquerade as separate misfortunes at each shop, though such disguise is hard to sustain across six victims.",
-        "gold_lr": 10.7372,
-        "guessed_lr": 8.0,
-        "gold_direction": "support",
-        "kind": "restatement",
-        "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-20",
-        "target": "node-13",
-        "source_text": "Several dyers testified that the wool delivery delays they suffered coincided with a citywide shortage of pack animals that season.",
-        "target_text": "The dyers' own testimony describes financial pressures arising from separate, uncoordinated causes at each dyehouse rather than a single orchestrated campaign.",
-        "reason_text": "Delivery delays tied to a citywide animal shortage fit a natural, uncoordinated hardship rather than any orchestrated scheme. That said, an orchestrated campaign could still coincide with a real pack-animal shortage by exploiting it as cover, though such opportunistic timing is uncommon.",
-        "gold_lr": 15.6686,
-        "guessed_lr": 2.5,
-        "gold_direction": "support",
-        "kind": "magnitude",
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-8",
-        "target": "node-7",
-        "source_text": "A visiting auditor hired by the city aldermen found the disputed entry's page stitched into the account book's original binding thread without any sign of a replaced or re-sewn leaf.",
-        "target_text": "The guild scribe Willem Aertsen's handwriting in the disputed quota entry matches samples of his handwriting from correspondence written in the same month the entry claims to date from.",
-        "reason_text": "A forged entry could still be written directly into the original binding before it was ever stitched, though such seamless insertion is rare. That said, an untouched, originally bound page strongly suggests the writing on it truly dates from that time.",
-        "gold_lr": 0.0334,
-        "guessed_lr": 2.5,
-        "gold_direction": "attack",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as support, gold is attack"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-7",
-        "target": "node-2",
-        "source_text": "The guild scribe Willem Aertsen's handwriting in the disputed quota entry matches samples of his handwriting from correspondence written in the same month the entry claims to date from.",
-        "target_text": "The Weavers' Guild's private account book contains a ledger entry, dated two weeks later than the ink and paper suggest, recording a quota agreement limiting wool sales to non-guild dyers.",
-        "reason_text": "If the ledger entry were truly backdated, the scribe's real contemporaneous hand would fail to match it. That said, matching handwriting could coincidentally arise even if the entry were genuinely misdated, though such coincidence is rare.",
-        "gold_lr": 0.048,
-        "guessed_lr": 0.4,
-        "gold_direction": "attack",
-        "kind": "magnitude",
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-      }
-    ],
-    "remaining": [
-      {
-        "check": "edge_gate",
-        "source": "node-23",
-        "target": "root",
-        "source_text": "Harbor watch logs from 1387 show the foreign wool factors dining separately at their own lodging houses rather than sharing meals with Guildmaster Thorne during their spring visit.",
-        "target_text": "The Weavers' Guildmaster Aldric Thorne conspired with foreign wool merchants to fix prices and starve the city's independent dyers into bankruptcy",
-        "reason_text": "Absent any conspiracy, the factors' visits would naturally follow the same routine seasonal cycles they always have. That said, even a genuine conspiracy could still coincide with an otherwise routine seasonal trading pattern, though such alignment is uncommon.",
-        "gold_lr": 0.0374,
-        "guessed_lr": 0.7,
-        "gold_direction": "attack",
-        "kind": "magnitude",
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-28",
-        "target": "node-23",
-        "source_text": "Innkeeper records from the Vennmoor quay district show the wool factors booking the same rooms they had reserved in each of the prior nine trading seasons.",
-        "target_text": "Harbor watch logs from 1387 show the foreign wool factors dining separately at their own lodging houses rather than sharing meals with Guildmaster Thorne during their spring visit.",
-        "reason_text": "If the visits truly were routine trade, ordinary business dealings with Thorne would be the expected, innocent explanation. That said, even coordinated scheming could be dressed up as ordinary trade business to avoid suspicion, though such cover is uncommon.",
-        "gold_lr": 3.0901,
-        "guessed_lr": 0.6,
-        "gold_direction": "support",
-        "kind": "slot_swap",
-        "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-30",
-        "target": "node-28",
-        "source_text": "A Vennmoor stable-master's tally shows the factors hiring the same number of pack-horses for their spring departure in 1387 as they had hired in the two preceding seasons.",
-        "target_text": "Innkeeper records from the Vennmoor quay district show the wool factors booking the same rooms they had reserved in each of the prior nine trading seasons.",
-        "reason_text": "If the arrangement were genuinely ordinary trade, a long-standing lodging contract predating any collapses is exactly what one would expect. That said, conspirators could still have arranged shared lodging under an old contract as cover, though such foresight would be unusual.",
-        "gold_lr": 11.4938,
-        "guessed_lr": 2.5,
-        "gold_direction": "support",
-        "kind": "magnitude",
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-13",
-        "target": "node-12",
-        "source_text": "Several ruined dyers testified that the specific hardships their houses faced varied widely in nature and severity from house to house.",
-        "target_text": "Journeyman Otto Vries testified that his master's dyehouse continued taking on new commissions and hiring extra hands in the weeks just before its final ruin.",
-        "reason_text": "Distinct, unrelated causes at each dyehouse is exactly what independent misfortune would produce. That said, a coordinated campaign could occasionally masquerade as separate misfortunes at each shop, though such disguise is hard to sustain across six victims.",
-        "gold_lr": 10.7372,
-        "guessed_lr": 1.2,
-        "gold_direction": "support",
-        "kind": "mismatch",
-        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-22",
-        "target": "node-12",
-        "source_text": "A ruined dyer from the Vaertstraat testified that his workshop's decline began with a dispute over unpaid rent to his landlord, unrelated to any wool supply or credit issue.",
-        "target_text": "Journeyman Otto Vries testified that his master's dyehouse continued taking on new commissions and hiring extra hands in the weeks just before its final ruin.",
-        "reason_text": "The absence of any shared warning or wording is exactly what unlinked, independent ruin would show. That said, a conspiracy could still avoid a common script by having agents deliver threats in varied, deliberately mismatched phrasing, though such careful variation is unusual.",
-        "gold_lr": 3.2265,
-        "guessed_lr": 1.1,
-        "gold_direction": "support",
-        "kind": "mismatch",
-        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-20",
-        "target": "node-13",
-        "source_text": "A journeyman from the Blaeckstraat dyehouse testified that two of his fellow apprentices left abruptly to take up positions at larger guild-affiliated workshops shortly before the house's closure.",
-        "target_text": "Several ruined dyers testified that the specific hardships their houses faced varied widely in nature and severity from house to house.",
-        "reason_text": "Delivery delays tied to a citywide animal shortage fit a natural, uncoordinated hardship rather than any orchestrated scheme. That said, an orchestrated campaign could still coincide with a real pack-animal shortage by exploiting it as cover, though such opportunistic timing is uncommon.",
-        "gold_lr": 15.6686,
-        "guessed_lr": 1.1,
-        "gold_direction": "support",
-        "kind": "mismatch",
-        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-18",
-        "target": "node-13",
-        "source_text": "Dyer Katlijn Maes testified that the lending house which refused her credit was already refusing loans to unrelated wool traders months before her own refusal.",
-        "target_text": "Several ruined dyers testified that the specific hardships their houses faced varied widely in nature and severity from house to house.",
-        "reason_text": "Credit refusals traced to unrelated lenders and disputes is just what uncoordinated financial pressure would look like. That said, a single orchestrated campaign could still surface as refusals from different lenders if it worked through many intermediaries, though such elaborate cover is rare.",
-        "gold_lr": 26.245,
-        "guessed_lr": 1.5,
-        "gold_direction": "support",
-        "kind": "magnitude",
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-21",
-        "target": "node-20",
-        "source_text": "The departing apprentices told the journeyman they had been offered higher wages and steadier work at the guild-affiliated workshops.",
-        "target_text": "A journeyman from the Blaeckstraat dyehouse testified that two of his fellow apprentices left abruptly to take up positions at larger guild-affiliated workshops shortly before the house's closure.",
-        "reason_text": "Reduced wagon traffic from the wool districts is consistent with a real, citywide shortage of pack animals causing the delays. That said, wagon traffic could dip for other reasons even without any true animal shortage behind the dyers' delays, though such coincidence is somewhat unlikely.",
-        "gold_lr": 1.6238,
-        "guessed_lr": 3.0,
-        "gold_direction": "support",
-        "kind": "mismatch",
-        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-8",
-        "target": "node-7",
-        "source_text": "A visiting auditor hired by the city aldermen found the disputed entry's page stitched into the account book's original binding thread without any sign of a replaced or re-sewn leaf.",
-        "target_text": "The guild scribe Willem Aertsen's handwriting in the disputed quota entry matches samples of his handwriting from correspondence written in the same month the entry claims to date from.",
-        "reason_text": "A skilled forger could rebind a substituted leaf so seamlessly it escapes even a trained auditor's eye, though such flawless rebinding is very rare. That said, if the handwriting genuinely dates from that month, the page would naturally sit undisturbed in the original binding.",
-        "gold_lr": 0.0334,
-        "guessed_lr": 3.0,
-        "gold_direction": "attack",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as support, gold is attack"
-      }
-    ],
-    "gate_errors": [
-      {
-        "check": "edge_gate",
-        "source": "node-21",
-        "target": "node-20",
-        "kind": "gate_error",
-        "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X provides...arameter>\\n</invoke>\\n'"
-      }
-    ],
-    "attack_edges_checked": 5
-  },
-  "prior_gate": {
-    "checked": 37,
-    "failures": [
-      {
-        "check": "prior_gate",
-        "node": "node-28",
-        "blurb": "\u201cInnkeeper records from the Vennmoor quay district show the wool factors booking the same rooms they had reserved in each of the prior nine trading seasons\u201d: Before any inquiry began, informed observers gave little weight to this, treating innkeeper room-booking patterns as an easy but unreliable indicator. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.185,
-        "graded": 0.45,
-        "note": "blurb graded at 0.45; the prior is 0.19 (unlikely)"
-      },
-      {
-        "check": "prior_gate",
-        "node": "node-30",
-        "blurb": "\u201cA Vennmoor stable-master's tally shows the factors hiring the same number of pack-horses for their spring departure in 1387 as they had hired in the two preceding seasons\u201d: The stable-master's own tally records this, and though such counts are ordinarily reliable, pack-horse numbers can shift for reasons unrelated to lodging habits. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.578,
-        "graded": 0.78,
-        "note": "blurb graded at 0.78; the prior is 0.58 (an even chance)"
-      },
-      {
-        "check": "prior_gate",
-        "node": "node-31",
-        "blurb": "\u201cA panel of neutral cloth assessors from Ghent, hired to review the 1387 wool price records, found the season's four-shilling-per-bale increase to fall within the range of price swings recorded in at least three prior decades at continental wool exchanges\u201d: Before any inquiry began, informed observers were largely dismissive of this, as neutral panels seldom find such steep local price jumps so ordinary. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.055,
-        "graded": 0.3,
-        "note": "blurb graded at 0.30; the prior is 0.06 (very unlikely)"
-      },
-      {
-        "check": "prior_gate",
-        "node": "node-36",
-        "blurb": "\u201cTax rolls from Calais show a doubling of the export levy on raw wool imposed by the French crown in late 1386\u201d: The Calais customs tax rolls record this, though such foreign fiscal registers are occasionally miscopied by clerks. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.684,
-        "graded": 0.4,
-        "note": "blurb graded at 0.40; the prior is 0.68 (likely)"
-      }
-    ],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "blurb_gate": {
-    "checked": 16,
-    "failures": [],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "healing_rounds": [
-    {
-      "round": 2,
-      "reannotated_chunks": [],
-      "reason_regen_chunks": [
-        "c3",
-        "c4",
-        "c6",
-        "c9"
-      ],
-      "blurb_regen_chunks": [],
-      "propositions": {},
-      "reasons": {
-        "node-12->root": {
-          "before": "Absent any conspiracy, the dyehouses would naturally fail from the usual scattered hazards of trade. That said, even a genuine conspiracy could occasionally leave failures resembling ordinary misfortune, though such convincing mimicry is uncommon.",
-          "after": "A genuinely failing house might still overreach into doomed commissions from misplaced optimism, though rare. That said, a real starvation conspiracy would leave dyehouses starved, not busily expanding and hiring."
-        },
-        "node-13->node-12": {
-          "before": "Distinct, unrelated causes at each dyehouse is exactly what independent misfortune would produce. That said, a coordinated campaign could occasionally masquerade as separate misfortunes at each shop, though such disguise is hard to sustain across six victims.",
-          "after": "Widely varied hardships fit a house failing from ordinary overreach, not a coordinated squeeze. That said, a coordinated conspiracy would produce uniform pressures, making this odd expansion pattern hard to expect."
-        },
-        "node-18->node-13": {
-          "before": "Credit refusals traced to unrelated lenders and disputes is just what uncoordinated financial pressure would look like. That said, a single orchestrated campaign could still surface as refusals from different lenders if it worked through many intermediaries, though such elaborate cover is rare.",
-          "after": "A lender's prior, broader pattern of refusals shows her ruin stemmed from generic causes, not a targeted plot. That said, even a targeted scheme could be masked by a lender already tightening credit for unrelated reasons, though such convenient cover is uncommon."
-        },
-        "node-19->node-18": {
-          "before": "A broad, trade-wide tightening of credit fits naturally with refusals coming from separate lenders over unrelated disputes. That said, a targeted scheme against dyers could still coincide with a genuine general credit tightening elsewhere, though such convenient overlap is uncommon.",
-          "after": "A merchant independently refused for unrelated reasons shows the lender's tightening was general, not aimed at her. That said, a lender targeting her specifically could still coincidentally have refused an unrelated merchant, though such overlap is uncommon."
-        },
-        "node-20->node-13": {
-          "before": "Delivery delays tied to a citywide animal shortage fit a natural, uncoordinated hardship rather than any orchestrated scheme. That said, an orchestrated campaign could still coincide with a real pack-animal shortage by exploiting it as cover, though such opportunistic timing is uncommon.",
-          "after": "Apprentices decamping to guild workshops before closure points to an ordinary labor drain, not a uniform engineered ruin. That said, a deliberate, coordinated ruin would rarely also feature this house losing hands to rival guild workshops beforehand."
-        },
-        "node-21->node-20": {
-          "before": "Reduced wagon traffic from the wool districts is consistent with a real, citywide shortage of pack animals causing the delays. That said, wagon traffic could dip for other reasons even without any true animal shortage behind the dyers' delays, though such coincidence is somewhat unlikely.",
-          "after": "Apprentices citing better pay and steadier work explains their abrupt departure to guild workshops as ordinary self-interest. That said, the same abrupt departure could still occur through guild pressure or recruitment, though apprentices rarely admit that plainly."
-        },
-        "node-22->node-12": {
-          "before": "The absence of any shared warning or wording is exactly what unlinked, independent ruin would show. That said, a conspiracy could still avoid a common script by having agents deliver threats in varied, deliberately mismatched phrasing, though such careful variation is unusual.",
-          "after": "A rent dispute unrelated to wool or credit fits a house failing from its own overreach, not a supply squeeze. That said, a genuine wool-supply conspiracy would rarely coincide with an unrelated landlord dispute sinking another house first."
-        },
-        "node-23->root": {
-          "before": "Absent any conspiracy, the factors' visits would naturally follow the same routine seasonal cycles they always have. That said, even a genuine conspiracy could still coincide with an otherwise routine seasonal trading pattern, though such alignment is uncommon.",
-          "after": "With no conspiracy, the factors would naturally keep to their own lodging customs and countrymen. That said, genuine collusion would keep Thorne and the factors dining together to coordinate the scheme privately."
-        },
-        "node-28->node-23": {
-          "before": "If the visits truly were routine trade, ordinary business dealings with Thorne would be the expected, innocent explanation. That said, even coordinated scheming could be dressed up as ordinary trade business to avoid suspicion, though such cover is uncommon.",
-          "after": "Factors keeping to their habitual rooms year after year fits a routine unlikely to include shared meals with Thorne. That said, even amid genuine shared meals with Thorne, factors might still book their usual rooms out of habit."
-        },
-        "node-29->node-28": {
-          "before": "If the presence and contact were truly ordinary trade, customs records would show the same unbroken, pre-existing seasonal pattern. That said, a scheme begun recently could coincidentally mimic a decade-long seasonal pattern in customs records, though such mimicry is rare.",
-          "after": "Travel accounts matching cost and duration across three separate seasons confirm a fixed, unbroken booking pattern year after year. That said, a coincidental repeat of similar cost and duration could occur without any true recurring booking pattern, though rarely."
-        },
-        "node-30->node-28": {
-          "before": "If the arrangement were genuinely ordinary trade, a long-standing lodging contract predating any collapses is exactly what one would expect. That said, conspirators could still have arranged shared lodging under an old contract as cover, though such foresight would be unusual.",
-          "after": "Steady pack-horse numbers across successive years reflect the same settled routine that would produce identical room bookings. That said, pack-horse counts could coincidentally hold steady even without any true pattern of repeated room bookings."
-        },
-        "node-31->root": {
-          "before": "Absent any conspiracy, a normal market increase would naturally resemble past decades' ordinary price swings. That said, even a genuine price-fixing conspiracy could produce an increase that happens to fall within historic ranges, though such coincidental overlap is uncommon.",
-          "after": "Absent conspiracy, an ordinary price rise would plausibly match past decades' recorded swings. That said, conspirators could disguise fixed prices within normal historical swing ranges to evade notice."
-        },
-        "node-32->node-31": {
-          "before": "If the 1387 jump truly reflects ordinary market variation, it should closely mirror prior unremarkable jumps elsewhere. That said, a manipulated price rise could still coincidentally resemble innocent jumps from other cities, though such a match would be a rare fluke.",
-          "after": "Comparable jumps elsewhere without collapses show such swings are a natural, recurring market feature. That said, a manipulated Vennmoor case could coincidentally resemble unrelated foreign swings, though such overlap is rare."
-        },
-        "node-33->node-32": {
-          "before": "If outside supply conditions truly squeezed the whole continent, the same price jumps would predictably appear in other markets too. That said, even without any external supply constraint, similar bale-price jumps could arise from unrelated local market quirks, though rarely so closely matched.",
-          "after": "External supply constraints affecting the whole continent would naturally produce matching price jumps in multiple cities. That said, without external constraints, such matching jumps across cities would still need some other shared natural cause, which is less likely."
-        },
-        "node-34->node-33": {
-          "before": "A severe fleece-yield collapse from disease would be a natural, expected driver of a continent-wide supply constraint. That said, a murrain report could exist yet be unrelated to that season's actual wool shortfall, though such a coincidence is uncommon.",
-          "after": "A documented sheep murrain cutting fleece yields would plausibly ripple into continental wool scarcity unrelated to Vennmoor. That said, even without any external constraint, a murrain report could arise independently and simply not affect that season's supply, though this is uncommon."
-        },
-        "node-35->node-33": {
-          "before": "Rough Channel crossings delaying cargoes would fit naturally with a genuine outside-driven supply constraint. That said, shipping delays happen fairly often for unrelated reasons and need not reflect any real supply constraint.",
-          "after": "Rough Channel crossings delaying cargoes would modestly contribute to supply troubles outside guild control. That said, such shipping delays could be recorded even if the season's scarcity stemmed mainly from local guild dealings, though that overlap is only occasionally coincidental."
-        },
-        "node-36->node-33": {
-          "before": "A sudden doubling of the French export levy would be a plausible direct cause of a genuine external supply squeeze. That said, a levy increase could occur yet have little real effect on that season's supply, though such disconnects are less common.",
-          "after": "A doubled French export levy would naturally restrict wool flow through causes outside Vennmoor entirely. That said, the levy record could exist yet have little real effect on that season's supply, though this would be a modest coincidence."
-        },
-        "node-37->node-31": {
-          "before": "If the 1387 rise was ordinary market movement, other cities' merchants would likely face the same pressures without any conspiracy behind it. That said, a Vennmoor-specific scheme could coincidentally align with an unrelated shortage elsewhere, though such a coincidence would be unusual.",
-          "after": "A rival city facing the same shortage without any implicated schemer shows the pattern is market-wide and natural. That said, a genuine local scheme could coincidentally align with an unrelated shortage elsewhere, though such coincidence is uncommon."
-        }
-      },
-      "blurbs": {}
-    }
-  ],
-  "verification": {
+  "final": {
     "negation": [],
     "dangling": [],
     "verdict": [],
+    "prop_variety": [],
+    "blurb_variety": [],
     "stale_blurb_frames": [],
-    "changed_propositions": [],
-    "changed_blurbs": [],
-    "sibling_recheck": {
-      "checked": 4,
-      "failures": [
+    "sibling_gate": {
+      "remaining": [
         {
           "check": "sibling_gate",
           "target": "node-31",
@@ -536,9 +55,16 @@
       ],
       "gate_errors": []
     },
-    "edge_recheck": {
-      "checked": 19,
-      "failures": [
+    "coupling_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "restatement_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "remaining": [
         {
           "check": "edge_gate",
           "source": "node-23",
@@ -645,10 +171,412 @@
         }
       ],
       "gate_errors": []
-    }
+    },
+    "prior_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "changed_propositions": [],
+    "changed_blurbs": [],
+    "issues": 12
   },
-  "verification_rounds": [
-    {
+  "pass-1": {
+    "negation": {
+      "checked": 37,
+      "failures": [],
+      "remaining": []
+    },
+    "dangling": {
+      "checked": 38,
+      "failures": [],
+      "remaining": []
+    },
+    "verdict": {
+      "checked": 38,
+      "failures": [],
+      "remaining": []
+    },
+    "sibling_gate": {
+      "checked": 13,
+      "failures": [
+        {
+          "check": "sibling_gate",
+          "target": "root",
+          "offending": [
+            "node-1"
+          ],
+          "offending_texts": {
+            "node-1": "Guildmaster Aldric Thorne orchestrated a coordinated scheme with foreign wool factors to withhold raw wool supply from Vennmoor's independent dyers during the 1387 season."
+          },
+          "note": "node-1 merely restates the target's own alleged mechanism (Thorne's coordinated scheme with foreign wool factors to withhold wool), making it circular rather than an independent channel."
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-33",
+          "offending": [
+            "node-35"
+          ],
+          "offending_texts": {
+            "node-35": "Shepherds' guild registers in Calais report unusually heavy sheep losses attributed to a wet lambing season in early 1386."
+          },
+          "note": "node-35's 'wet lambing season' sheep losses in 1386 are the same mechanism/event as the target's 'poor continental wool harvest in 1386' rather than an independent corroborating channel."
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-13",
+          "offending": [
+            "node-14"
+          ],
+          "offending_texts": {
+            "node-14": "The six dyehouse failures followed a common, repeating sequence of events rather than six separate misfortunes."
+          },
+          "note": "Node-14's 'common, repeating sequence' across the six dyehouses is the same causal pattern the target claim is directly denying (coordinated campaign vs. separate causes), not an independent evidentiary channel.\""
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-2",
+          "offending": [
+            "node-3",
+            "node-7"
+          ],
+          "offending_texts": {
+            "node-3": "The Weavers' Guild's private account book was altered after the fact to conceal the true date of a quota agreement.",
+            "node-7": "The disputed ledger entry recording the wool quota agreement was written in the ordinary course of the Weavers' Guild's bookkeeping and was not backdated to conceal a later scheme."
+          },
+          "note": "Both node-3 and node-7 address the identical fact of whether the ledger entry was backdated/altered \u2014 they are the same mechanism restated (once affirmed, once denied), not independent channels."
+        }
+      ],
+      "remaining": [
+        {
+          "check": "sibling_gate",
+          "target": "node-2",
+          "offending": [
+            "node-3"
+          ],
+          "offending_texts": {
+            "node-3": "The Weavers' Guild's private account book was altered after the fact to conceal the true date of a quota agreement."
+          },
+          "note": "Node-3 restates the target's own alleged event (the account book being altered to conceal the true date) rather than providing an independent evidentiary channel."
+        }
+      ],
+      "gate_errors": [
+        {
+          "check": "sibling_gate",
+          "target": "root",
+          "offending": [],
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid IndependenceVerdict after 2 attempt(s). Last error: 1 validation error for IndependenceVerdict\nindependent\n  Field required [type=missing, input_value={'reasoning': 'Node-1 cl"
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-13",
+          "offending": [],
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid IndependenceVerdict after 2 attempt(s). Last error: 1 validation error for IndependenceVerdict\nindependent\n  Field required [type=missing, input_value={'reasoning': 'The targe"
+        }
+      ]
+    },
+    "edge_gate": {
+      "checked": 33,
+      "failures": [
+        {
+          "check": "edge_gate",
+          "source": "node-12",
+          "target": "root",
+          "source_text": "The pattern of dyehouse failures described by the ruined dyers is consistent with independent business misfortune rather than a coordinated scheme against them.",
+          "target_text": "The Weavers' Guildmaster Aldric Thorne conspired with foreign wool merchants to fix prices and starve the city's independent dyers into bankruptcy",
+          "reason_text": "Absent any conspiracy, the dyehouses would naturally fail from the usual scattered hazards of trade. That said, even a genuine conspiracy could occasionally leave failures resembling ordinary misfortune, though such convincing mimicry is uncommon.",
+          "gold_lr": 0.3149,
+          "guessed_lr": 0.15,
+          "gold_direction": "attack",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-31",
+          "target": "root",
+          "source_text": "The wool price swings and dyehouse collapses of the 1387 season in Vennmoor fall within the range of ordinary continental market fluctuation rather than deliberate manipulation.",
+          "target_text": "The Weavers' Guildmaster Aldric Thorne conspired with foreign wool merchants to fix prices and starve the city's independent dyers into bankruptcy",
+          "reason_text": "Absent any scheme, ordinary continental volatility alone would naturally produce these swings and collapses. That said, conspirators could still engineer price moves that happen to resemble ordinary market noise, though such careful mimicry is uncommon.",
+          "gold_lr": 0.3841,
+          "guessed_lr": 0.15,
+          "gold_direction": "attack",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-23",
+          "target": "root",
+          "source_text": "The foreign wool factors' visits to Vennmoor followed routine seasonal trading cycles unrelated to any coordination with Guildmaster Thorne.",
+          "target_text": "The Weavers' Guildmaster Aldric Thorne conspired with foreign wool merchants to fix prices and starve the city's independent dyers into bankruptcy",
+          "reason_text": "Absent any conspiracy, the factors' visits would naturally follow the same routine seasonal cycles they always have. That said, even a genuine conspiracy could still coincide with an otherwise routine seasonal trading pattern, though such alignment is uncommon.",
+          "gold_lr": 0.0374,
+          "guessed_lr": 0.15,
+          "gold_direction": "attack",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-24",
+          "target": "node-23",
+          "source_text": "The timing of the foreign wool factors' visits to Vennmoor over the past decade matches the established wool-trading calendar rather than any pattern tied to Guildmaster Thorne's personal schedule.",
+          "target_text": "The foreign wool factors' visits to Vennmoor followed routine seasonal trading cycles unrelated to any coordination with Guildmaster Thorne.",
+          "reason_text": "If visits track the seasonal calendar, timing evidence tied to trade cycles rather than Thorne naturally follows. That said, even coordination with Thorne could coincidentally align with the trading calendar, though such overlap is uncommon.",
+          "gold_lr": 3.8089,
+          "guessed_lr": 15.0,
+          "gold_direction": "support",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-28",
+          "target": "node-23",
+          "source_text": "The wool factors' presence in Vennmoor and their contact with Thorne can be explained by ordinary trade business rather than a price-fixing scheme.",
+          "target_text": "The foreign wool factors' visits to Vennmoor followed routine seasonal trading cycles unrelated to any coordination with Guildmaster Thorne.",
+          "reason_text": "If the visits truly were routine trade, ordinary business dealings with Thorne would be the expected, innocent explanation. That said, even coordinated scheming could be dressed up as ordinary trade business to avoid suspicion, though such cover is uncommon.",
+          "gold_lr": 3.0901,
+          "guessed_lr": 6.0,
+          "gold_direction": "support",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-13",
+          "target": "node-12",
+          "source_text": "The dyers' own testimony describes financial pressures arising from separate, uncoordinated causes at each dyehouse rather than a single orchestrated campaign.",
+          "target_text": "The pattern of dyehouse failures described by the ruined dyers is consistent with independent business misfortune rather than a coordinated scheme against them.",
+          "reason_text": "Distinct, unrelated causes at each dyehouse is exactly what independent misfortune would produce. That said, a coordinated campaign could occasionally masquerade as separate misfortunes at each shop, though such disguise is hard to sustain across six victims.",
+          "gold_lr": 10.7372,
+          "guessed_lr": 8.0,
+          "gold_direction": "support",
+          "kind": "restatement",
+          "note": "judge read the source as a restatement/negation of the target \u2014 a verdict in different words, not evidence"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-20",
+          "target": "node-13",
+          "source_text": "Several dyers testified that the wool delivery delays they suffered coincided with a citywide shortage of pack animals that season.",
+          "target_text": "The dyers' own testimony describes financial pressures arising from separate, uncoordinated causes at each dyehouse rather than a single orchestrated campaign.",
+          "reason_text": "Delivery delays tied to a citywide animal shortage fit a natural, uncoordinated hardship rather than any orchestrated scheme. That said, an orchestrated campaign could still coincide with a real pack-animal shortage by exploiting it as cover, though such opportunistic timing is uncommon.",
+          "gold_lr": 15.6686,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-8",
+          "target": "node-7",
+          "source_text": "A visiting auditor hired by the city aldermen found the disputed entry's page stitched into the account book's original binding thread without any sign of a replaced or re-sewn leaf.",
+          "target_text": "The guild scribe Willem Aertsen's handwriting in the disputed quota entry matches samples of his handwriting from correspondence written in the same month the entry claims to date from.",
+          "reason_text": "A forged entry could still be written directly into the original binding before it was ever stitched, though such seamless insertion is rare. That said, an untouched, originally bound page strongly suggests the writing on it truly dates from that time.",
+          "gold_lr": 0.0334,
+          "guessed_lr": 2.5,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "node-2",
+          "source_text": "The guild scribe Willem Aertsen's handwriting in the disputed quota entry matches samples of his handwriting from correspondence written in the same month the entry claims to date from.",
+          "target_text": "The Weavers' Guild's private account book contains a ledger entry, dated two weeks later than the ink and paper suggest, recording a quota agreement limiting wool sales to non-guild dyers.",
+          "reason_text": "If the ledger entry were truly backdated, the scribe's real contemporaneous hand would fail to match it. That said, matching handwriting could coincidentally arise even if the entry were genuinely misdated, though such coincidence is rare.",
+          "gold_lr": 0.048,
+          "guessed_lr": 0.4,
+          "gold_direction": "attack",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        }
+      ],
+      "remaining": [
+        {
+          "check": "edge_gate",
+          "source": "node-23",
+          "target": "root",
+          "source_text": "Harbor watch logs from 1387 show the foreign wool factors dining separately at their own lodging houses rather than sharing meals with Guildmaster Thorne during their spring visit.",
+          "target_text": "The Weavers' Guildmaster Aldric Thorne conspired with foreign wool merchants to fix prices and starve the city's independent dyers into bankruptcy",
+          "reason_text": "Absent any conspiracy, the factors' visits would naturally follow the same routine seasonal cycles they always have. That said, even a genuine conspiracy could still coincide with an otherwise routine seasonal trading pattern, though such alignment is uncommon.",
+          "gold_lr": 0.0374,
+          "guessed_lr": 0.7,
+          "gold_direction": "attack",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-28",
+          "target": "node-23",
+          "source_text": "Innkeeper records from the Vennmoor quay district show the wool factors booking the same rooms they had reserved in each of the prior nine trading seasons.",
+          "target_text": "Harbor watch logs from 1387 show the foreign wool factors dining separately at their own lodging houses rather than sharing meals with Guildmaster Thorne during their spring visit.",
+          "reason_text": "If the visits truly were routine trade, ordinary business dealings with Thorne would be the expected, innocent explanation. That said, even coordinated scheming could be dressed up as ordinary trade business to avoid suspicion, though such cover is uncommon.",
+          "gold_lr": 3.0901,
+          "guessed_lr": 0.6,
+          "gold_direction": "support",
+          "kind": "slot_swap",
+          "note": "the first clause substantiates the evidence under the target-false world, but this inference favors the target-true world \u2014 the reason_if_true/reason_if_false contents are swapped; fill each field by its MEANING (the mechanical joiner alone decides which clause leads)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-30",
+          "target": "node-28",
+          "source_text": "A Vennmoor stable-master's tally shows the factors hiring the same number of pack-horses for their spring departure in 1387 as they had hired in the two preceding seasons.",
+          "target_text": "Innkeeper records from the Vennmoor quay district show the wool factors booking the same rooms they had reserved in each of the prior nine trading seasons.",
+          "reason_text": "If the arrangement were genuinely ordinary trade, a long-standing lodging contract predating any collapses is exactly what one would expect. That said, conspirators could still have arranged shared lodging under an old contract as cover, though such foresight would be unusual.",
+          "gold_lr": 11.4938,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-13",
+          "target": "node-12",
+          "source_text": "Several ruined dyers testified that the specific hardships their houses faced varied widely in nature and severity from house to house.",
+          "target_text": "Journeyman Otto Vries testified that his master's dyehouse continued taking on new commissions and hiring extra hands in the weeks just before its final ruin.",
+          "reason_text": "Distinct, unrelated causes at each dyehouse is exactly what independent misfortune would produce. That said, a coordinated campaign could occasionally masquerade as separate misfortunes at each shop, though such disguise is hard to sustain across six victims.",
+          "gold_lr": 10.7372,
+          "guessed_lr": 1.2,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-22",
+          "target": "node-12",
+          "source_text": "A ruined dyer from the Vaertstraat testified that his workshop's decline began with a dispute over unpaid rent to his landlord, unrelated to any wool supply or credit issue.",
+          "target_text": "Journeyman Otto Vries testified that his master's dyehouse continued taking on new commissions and hiring extra hands in the weeks just before its final ruin.",
+          "reason_text": "The absence of any shared warning or wording is exactly what unlinked, independent ruin would show. That said, a conspiracy could still avoid a common script by having agents deliver threats in varied, deliberately mismatched phrasing, though such careful variation is unusual.",
+          "gold_lr": 3.2265,
+          "guessed_lr": 1.1,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-20",
+          "target": "node-13",
+          "source_text": "A journeyman from the Blaeckstraat dyehouse testified that two of his fellow apprentices left abruptly to take up positions at larger guild-affiliated workshops shortly before the house's closure.",
+          "target_text": "Several ruined dyers testified that the specific hardships their houses faced varied widely in nature and severity from house to house.",
+          "reason_text": "Delivery delays tied to a citywide animal shortage fit a natural, uncoordinated hardship rather than any orchestrated scheme. That said, an orchestrated campaign could still coincide with a real pack-animal shortage by exploiting it as cover, though such opportunistic timing is uncommon.",
+          "gold_lr": 15.6686,
+          "guessed_lr": 1.1,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-18",
+          "target": "node-13",
+          "source_text": "Dyer Katlijn Maes testified that the lending house which refused her credit was already refusing loans to unrelated wool traders months before her own refusal.",
+          "target_text": "Several ruined dyers testified that the specific hardships their houses faced varied widely in nature and severity from house to house.",
+          "reason_text": "Credit refusals traced to unrelated lenders and disputes is just what uncoordinated financial pressure would look like. That said, a single orchestrated campaign could still surface as refusals from different lenders if it worked through many intermediaries, though such elaborate cover is rare.",
+          "gold_lr": 26.245,
+          "guessed_lr": 1.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-21",
+          "target": "node-20",
+          "source_text": "The departing apprentices told the journeyman they had been offered higher wages and steadier work at the guild-affiliated workshops.",
+          "target_text": "A journeyman from the Blaeckstraat dyehouse testified that two of his fellow apprentices left abruptly to take up positions at larger guild-affiliated workshops shortly before the house's closure.",
+          "reason_text": "Reduced wagon traffic from the wool districts is consistent with a real, citywide shortage of pack animals causing the delays. That said, wagon traffic could dip for other reasons even without any true animal shortage behind the dyers' delays, though such coincidence is somewhat unlikely.",
+          "gold_lr": 1.6238,
+          "guessed_lr": 3.0,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-8",
+          "target": "node-7",
+          "source_text": "A visiting auditor hired by the city aldermen found the disputed entry's page stitched into the account book's original binding thread without any sign of a replaced or re-sewn leaf.",
+          "target_text": "The guild scribe Willem Aertsen's handwriting in the disputed quota entry matches samples of his handwriting from correspondence written in the same month the entry claims to date from.",
+          "reason_text": "A skilled forger could rebind a substituted leaf so seamlessly it escapes even a trained auditor's eye, though such flawless rebinding is very rare. That said, if the handwriting genuinely dates from that month, the page would naturally sit undisturbed in the original binding.",
+          "gold_lr": 0.0334,
+          "guessed_lr": 3.0,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        }
+      ],
+      "gate_errors": [
+        {
+          "check": "edge_gate",
+          "source": "node-21",
+          "target": "node-20",
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X provides...arameter>\\n</invoke>\\n'"
+        }
+      ],
+      "attack_edges_checked": 5
+    },
+    "prior_gate": {
+      "checked": 37,
+      "failures": [
+        {
+          "check": "prior_gate",
+          "node": "node-28",
+          "blurb": "\u201cInnkeeper records from the Vennmoor quay district show the wool factors booking the same rooms they had reserved in each of the prior nine trading seasons\u201d: Before any inquiry began, informed observers gave little weight to this, treating innkeeper room-booking patterns as an easy but unreliable indicator. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.185,
+          "graded": 0.45,
+          "note": "blurb graded at 0.45; the prior is 0.19 (unlikely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-30",
+          "blurb": "\u201cA Vennmoor stable-master's tally shows the factors hiring the same number of pack-horses for their spring departure in 1387 as they had hired in the two preceding seasons\u201d: The stable-master's own tally records this, and though such counts are ordinarily reliable, pack-horse numbers can shift for reasons unrelated to lodging habits. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.578,
+          "graded": 0.78,
+          "note": "blurb graded at 0.78; the prior is 0.58 (an even chance)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-31",
+          "blurb": "\u201cA panel of neutral cloth assessors from Ghent, hired to review the 1387 wool price records, found the season's four-shilling-per-bale increase to fall within the range of price swings recorded in at least three prior decades at continental wool exchanges\u201d: Before any inquiry began, informed observers were largely dismissive of this, as neutral panels seldom find such steep local price jumps so ordinary. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.055,
+          "graded": 0.3,
+          "note": "blurb graded at 0.30; the prior is 0.06 (very unlikely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-36",
+          "blurb": "\u201cTax rolls from Calais show a doubling of the export levy on raw wool imposed by the French crown in late 1386\u201d: The Calais customs tax rolls record this, though such foreign fiscal registers are occasionally miscopied by clerks. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.684,
+          "graded": 0.4,
+          "note": "blurb graded at 0.40; the prior is 0.68 (likely)"
+        }
+      ],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "checked": 16,
+      "failures": [],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "verification": {
       "round": 1,
       "negation": [],
       "dangling": [],
@@ -878,8 +806,97 @@
         ],
         "gate_errors": []
       }
+    }
+  },
+  "pass-2": {
+    "healing": {
+      "round": 2,
+      "reannotated_chunks": [],
+      "reason_regen_chunks": [
+        "c3",
+        "c4",
+        "c6",
+        "c9"
+      ],
+      "blurb_regen_chunks": [],
+      "propositions": {},
+      "reasons": {
+        "node-12->root": {
+          "before": "Absent any conspiracy, the dyehouses would naturally fail from the usual scattered hazards of trade. That said, even a genuine conspiracy could occasionally leave failures resembling ordinary misfortune, though such convincing mimicry is uncommon.",
+          "after": "A genuinely failing house might still overreach into doomed commissions from misplaced optimism, though rare. That said, a real starvation conspiracy would leave dyehouses starved, not busily expanding and hiring."
+        },
+        "node-13->node-12": {
+          "before": "Distinct, unrelated causes at each dyehouse is exactly what independent misfortune would produce. That said, a coordinated campaign could occasionally masquerade as separate misfortunes at each shop, though such disguise is hard to sustain across six victims.",
+          "after": "Widely varied hardships fit a house failing from ordinary overreach, not a coordinated squeeze. That said, a coordinated conspiracy would produce uniform pressures, making this odd expansion pattern hard to expect."
+        },
+        "node-18->node-13": {
+          "before": "Credit refusals traced to unrelated lenders and disputes is just what uncoordinated financial pressure would look like. That said, a single orchestrated campaign could still surface as refusals from different lenders if it worked through many intermediaries, though such elaborate cover is rare.",
+          "after": "A lender's prior, broader pattern of refusals shows her ruin stemmed from generic causes, not a targeted plot. That said, even a targeted scheme could be masked by a lender already tightening credit for unrelated reasons, though such convenient cover is uncommon."
+        },
+        "node-19->node-18": {
+          "before": "A broad, trade-wide tightening of credit fits naturally with refusals coming from separate lenders over unrelated disputes. That said, a targeted scheme against dyers could still coincide with a genuine general credit tightening elsewhere, though such convenient overlap is uncommon.",
+          "after": "A merchant independently refused for unrelated reasons shows the lender's tightening was general, not aimed at her. That said, a lender targeting her specifically could still coincidentally have refused an unrelated merchant, though such overlap is uncommon."
+        },
+        "node-20->node-13": {
+          "before": "Delivery delays tied to a citywide animal shortage fit a natural, uncoordinated hardship rather than any orchestrated scheme. That said, an orchestrated campaign could still coincide with a real pack-animal shortage by exploiting it as cover, though such opportunistic timing is uncommon.",
+          "after": "Apprentices decamping to guild workshops before closure points to an ordinary labor drain, not a uniform engineered ruin. That said, a deliberate, coordinated ruin would rarely also feature this house losing hands to rival guild workshops beforehand."
+        },
+        "node-21->node-20": {
+          "before": "Reduced wagon traffic from the wool districts is consistent with a real, citywide shortage of pack animals causing the delays. That said, wagon traffic could dip for other reasons even without any true animal shortage behind the dyers' delays, though such coincidence is somewhat unlikely.",
+          "after": "Apprentices citing better pay and steadier work explains their abrupt departure to guild workshops as ordinary self-interest. That said, the same abrupt departure could still occur through guild pressure or recruitment, though apprentices rarely admit that plainly."
+        },
+        "node-22->node-12": {
+          "before": "The absence of any shared warning or wording is exactly what unlinked, independent ruin would show. That said, a conspiracy could still avoid a common script by having agents deliver threats in varied, deliberately mismatched phrasing, though such careful variation is unusual.",
+          "after": "A rent dispute unrelated to wool or credit fits a house failing from its own overreach, not a supply squeeze. That said, a genuine wool-supply conspiracy would rarely coincide with an unrelated landlord dispute sinking another house first."
+        },
+        "node-23->root": {
+          "before": "Absent any conspiracy, the factors' visits would naturally follow the same routine seasonal cycles they always have. That said, even a genuine conspiracy could still coincide with an otherwise routine seasonal trading pattern, though such alignment is uncommon.",
+          "after": "With no conspiracy, the factors would naturally keep to their own lodging customs and countrymen. That said, genuine collusion would keep Thorne and the factors dining together to coordinate the scheme privately."
+        },
+        "node-28->node-23": {
+          "before": "If the visits truly were routine trade, ordinary business dealings with Thorne would be the expected, innocent explanation. That said, even coordinated scheming could be dressed up as ordinary trade business to avoid suspicion, though such cover is uncommon.",
+          "after": "Factors keeping to their habitual rooms year after year fits a routine unlikely to include shared meals with Thorne. That said, even amid genuine shared meals with Thorne, factors might still book their usual rooms out of habit."
+        },
+        "node-29->node-28": {
+          "before": "If the presence and contact were truly ordinary trade, customs records would show the same unbroken, pre-existing seasonal pattern. That said, a scheme begun recently could coincidentally mimic a decade-long seasonal pattern in customs records, though such mimicry is rare.",
+          "after": "Travel accounts matching cost and duration across three separate seasons confirm a fixed, unbroken booking pattern year after year. That said, a coincidental repeat of similar cost and duration could occur without any true recurring booking pattern, though rarely."
+        },
+        "node-30->node-28": {
+          "before": "If the arrangement were genuinely ordinary trade, a long-standing lodging contract predating any collapses is exactly what one would expect. That said, conspirators could still have arranged shared lodging under an old contract as cover, though such foresight would be unusual.",
+          "after": "Steady pack-horse numbers across successive years reflect the same settled routine that would produce identical room bookings. That said, pack-horse counts could coincidentally hold steady even without any true pattern of repeated room bookings."
+        },
+        "node-31->root": {
+          "before": "Absent any conspiracy, a normal market increase would naturally resemble past decades' ordinary price swings. That said, even a genuine price-fixing conspiracy could produce an increase that happens to fall within historic ranges, though such coincidental overlap is uncommon.",
+          "after": "Absent conspiracy, an ordinary price rise would plausibly match past decades' recorded swings. That said, conspirators could disguise fixed prices within normal historical swing ranges to evade notice."
+        },
+        "node-32->node-31": {
+          "before": "If the 1387 jump truly reflects ordinary market variation, it should closely mirror prior unremarkable jumps elsewhere. That said, a manipulated price rise could still coincidentally resemble innocent jumps from other cities, though such a match would be a rare fluke.",
+          "after": "Comparable jumps elsewhere without collapses show such swings are a natural, recurring market feature. That said, a manipulated Vennmoor case could coincidentally resemble unrelated foreign swings, though such overlap is rare."
+        },
+        "node-33->node-32": {
+          "before": "If outside supply conditions truly squeezed the whole continent, the same price jumps would predictably appear in other markets too. That said, even without any external supply constraint, similar bale-price jumps could arise from unrelated local market quirks, though rarely so closely matched.",
+          "after": "External supply constraints affecting the whole continent would naturally produce matching price jumps in multiple cities. That said, without external constraints, such matching jumps across cities would still need some other shared natural cause, which is less likely."
+        },
+        "node-34->node-33": {
+          "before": "A severe fleece-yield collapse from disease would be a natural, expected driver of a continent-wide supply constraint. That said, a murrain report could exist yet be unrelated to that season's actual wool shortfall, though such a coincidence is uncommon.",
+          "after": "A documented sheep murrain cutting fleece yields would plausibly ripple into continental wool scarcity unrelated to Vennmoor. That said, even without any external constraint, a murrain report could arise independently and simply not affect that season's supply, though this is uncommon."
+        },
+        "node-35->node-33": {
+          "before": "Rough Channel crossings delaying cargoes would fit naturally with a genuine outside-driven supply constraint. That said, shipping delays happen fairly often for unrelated reasons and need not reflect any real supply constraint.",
+          "after": "Rough Channel crossings delaying cargoes would modestly contribute to supply troubles outside guild control. That said, such shipping delays could be recorded even if the season's scarcity stemmed mainly from local guild dealings, though that overlap is only occasionally coincidental."
+        },
+        "node-36->node-33": {
+          "before": "A sudden doubling of the French export levy would be a plausible direct cause of a genuine external supply squeeze. That said, a levy increase could occur yet have little real effect on that season's supply, though such disconnects are less common.",
+          "after": "A doubled French export levy would naturally restrict wool flow through causes outside Vennmoor entirely. That said, the levy record could exist yet have little real effect on that season's supply, though this would be a modest coincidence."
+        },
+        "node-37->node-31": {
+          "before": "If the 1387 rise was ordinary market movement, other cities' merchants would likely face the same pressures without any conspiracy behind it. That said, a Vennmoor-specific scheme could coincidentally align with an unrelated shortage elsewhere, though such a coincidence would be unusual.",
+          "after": "A rival city facing the same shortage without any implicated schemer shows the pattern is market-wide and natural. That said, a genuine local scheme could coincidentally align with an unrelated shortage elsewhere, though such coincidence is uncommon."
+        }
+      },
+      "blurbs": {}
     },
-    {
+    "verification": {
       "round": 2,
       "negation": [],
       "dangling": [],
@@ -1048,7 +1065,25 @@
         "gate_errors": []
       }
     }
-  ],
+  },
+  "usage": {
+    "node_text_qc": {
+      "calls": 18,
+      "cost": 0.3061
+    },
+    "reasons": {
+      "calls": 23,
+      "cost": 0.5856
+    },
+    "reason_gates": {
+      "calls": 195,
+      "cost": 2.3954
+    },
+    "decoration_total": {
+      "calls": 236,
+      "cost": 3.2872
+    }
+  },
   "qc_rounds": {
     "requested": 2,
     "run": 2
@@ -1070,23 +1105,5 @@
       "stage": "edge-reason regen for c3 (round 2)",
       "error": "reason_if_false for edge ('node-9', 'node-7') is 25 words (want 8-16): 'apprentices could still misremember or fabricate an overheard instruction even if the entry itself is a later forgery, though such coincidental false testimony is uncommon.'"
     }
-  ],
-  "usage": {
-    "node_text_qc": {
-      "calls": 18,
-      "cost": 0.3061
-    },
-    "reasons": {
-      "calls": 23,
-      "cost": 0.5856
-    },
-    "reason_gates": {
-      "calls": 195,
-      "cost": 2.3954
-    },
-    "decoration_total": {
-      "calls": 236,
-      "cost": 3.2872
-    }
-  }
+  ]
 }

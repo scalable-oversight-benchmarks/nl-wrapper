@@ -181,8 +181,8 @@ def test_step1_repairs_cross_branch_collision_and_reports():
                                       for p in ann.propositions])
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None)
-    rep = res["qc"]["prop_variety"]
+    res = pipeline.run(LLMClient(mock=stub), graph, annotate_mode="waves", log=lambda *a, **k: None)
+    rep = res["qc"]["pass-1"]["prop_variety"]
     assert rep["failures"], rep
     assert {f["kind"] for f in rep["failures"]} == {"shared_entity"}
     assert all(f["cross_branch"] for f in rep["failures"])
@@ -192,7 +192,7 @@ def test_step1_repairs_cross_branch_collision_and_reports():
     assert len(fb_calls) == 1
     assert "karvel ledger" in fb_calls[0] and "node-9" in fb_calls[0]
     assert "forty-mark payment" in fb_calls[0]
-    assert res["qc"]["verification"]["prop_variety"] == []
+    assert res["qc"]["final"]["prop_variety"] == []
 
 
 def test_shared_upstream_evidence_exempt():

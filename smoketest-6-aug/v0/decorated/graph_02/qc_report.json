@@ -1,189 +1,349 @@
 {
-  "negation": {
-    "checked": 31,
-    "failures": [],
-    "remaining": []
-  },
-  "dangling": {
-    "checked": 32,
-    "failures": [],
-    "remaining": []
-  },
-  "verdict": {
-    "checked": 32,
-    "failures": [],
-    "remaining": []
-  },
-  "sibling_gate": {
-    "checked": 11,
-    "failures": [
-      {
-        "check": "sibling_gate",
-        "target": "root",
-        "offending": [
-          "node-1",
-          "node-26"
-        ],
-        "offending_texts": {
-          "node-1": "The environmental control system's telemetry trail for the days preceding the Cycle-9 collapse displays a deliberate tamper signature rather than cascading equipment drift.",
-          "node-26": "The Cycle-9 wheat and algae die-off pattern matches a natural systemic disease progression rather than an introduced contaminant."
+  "final": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "prop_variety": [],
+    "blurb_variety": [],
+    "stale_blurb_frames": [],
+    "sibling_gate": {
+      "remaining": [
+        {
+          "check": "sibling_gate",
+          "target": "node-23",
+          "offending": [
+            "node-24",
+            "node-25"
+          ],
+          "offending_texts": {
+            "node-24": "Internal correspondence between the chief agronomist and station legal counsel shows the agronomist was warned of possible termination if Cycle-9 yields fell below contractual minimums.",
+            "node-25": "A separate email thread shows the chief agronomist requesting an independent yield audit be delayed until after the contract renewal vote, citing scheduling conflicts."
+          },
+          "note": "Both claims describe facets of the same contract-renewal/yield-clause negotiation episode, not independent channels."
+        }
+      ],
+      "gate_errors": []
+    },
+    "coupling_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "restatement_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "remaining": [
+        {
+          "check": "edge_gate",
+          "source": "node-23",
+          "target": "node-14",
+          "source_text": "The chief agronomist's contract renewal negotiations with station management collapsed into a formal dispute over crop-yield performance clauses two months before Cycle-9.",
+          "target_text": "Technician Rurik Onwe possessed both a documented motive and the technical access needed to interfere with Hydroponic Bay 3 without detection.",
+          "reason_text": "A bitter contract dispute over yields gives the technician's alleged co-conspirator a shared and corroborating motive to interfere. That said, a contract dispute could arise independently of any technician's motive or access, though the overlap would be a notable coincidence.",
+          "gold_lr": 5.6276,
+          "guessed_lr": 1.3,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
         },
-        "note": "node-1 (tamper signature) and node-26 (natural disease progression) both characterize the same underlying die-off/telemetry pattern as competing mechanisms, so they are not independent channels but two readings of one causal chain."
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-15",
-        "offending": [
-          "node-16",
-          "node-19"
-        ],
-        "offending_texts": {
-          "node-16": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
-          "node-19": "Rurik Onwe had a personal motive to disrupt operations in Hydroponic Bay 3 in the weeks before the Cycle-9 collapse."
+        {
+          "check": "edge_gate",
+          "source": "node-21",
+          "target": "node-19",
+          "source_text": "Maintenance terminal session records show a login under Rurik Onwe's credentials accessing the nutrient-delivery override interface during the same overnight window.",
+          "target_text": "Bay 3's secondary hatch access panel logged a manual override activation during the same overnight shift preceding the Cycle-9 collapse.",
+          "reason_text": "His credentials logging into the override interface at that exact hour directly matches the hatch's override activation. That said, his credentials could have been used by someone else or auto-logged during routine access despite no real override.",
+          "gold_lr": 13.5032,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
         },
-        "note": "node-16 and node-19 both rest on the same underlying fact of Rurik Onwe's \"personal grievance/motive,\" making them redundant rather than independent channels."
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-1",
-        "offending": [
-          "node-2",
-          "node-6"
-        ],
-        "offending_texts": {
-          "node-2": "The valve-closure sequence recorded across the hydroponic bay's irrigation manifolds in the 72 hours before the Cycle-9 collapse follows a pattern inconsistent with normal wear-driven actuator failure.",
-          "node-6": "The sequence of valve, pH, and CO2 anomalies recorded in the hydroponic bay's climate logs is consistent with an intentionally coordinated act rather than an independent chain of equipment failures."
+        {
+          "check": "edge_gate",
+          "source": "node-17",
+          "target": "node-16",
+          "source_text": "Rurik Onwe's disciplinary file records a formal written grievance he filed six weeks before Cycle-9, alleging he was passed over for a promotion to senior hydroponics technician.",
+          "target_text": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
+          "reason_text": "A documented promotion grievance is exactly the resentment likely to accompany real motive and access. That said, a filed grievance could exist for an innocent technician lacking any sabotage capability, though that pairing would be unusual.",
+          "gold_lr": 23.682,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        }
+      ],
+      "gate_errors": [
+        {
+          "check": "edge_gate",
+          "source": "node-25",
+          "target": "node-23",
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X describe...d_world': 'target_true'"
+        }
+      ]
+    },
+    "prior_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "changed_propositions": [
+      "node-14",
+      "node-15",
+      "node-22",
+      "node-23",
+      "node-24",
+      "node-25"
+    ],
+    "changed_blurbs": [
+      "node-14",
+      "node-15",
+      "node-22",
+      "node-23",
+      "node-24",
+      "node-25"
+    ],
+    "issues": 4
+  },
+  "pass-1": {
+    "negation": {
+      "checked": 31,
+      "failures": [],
+      "remaining": []
+    },
+    "dangling": {
+      "checked": 32,
+      "failures": [],
+      "remaining": []
+    },
+    "verdict": {
+      "checked": 32,
+      "failures": [],
+      "remaining": []
+    },
+    "sibling_gate": {
+      "checked": 11,
+      "failures": [
+        {
+          "check": "sibling_gate",
+          "target": "root",
+          "offending": [
+            "node-1",
+            "node-26"
+          ],
+          "offending_texts": {
+            "node-1": "The environmental control system's telemetry trail for the days preceding the Cycle-9 collapse displays a deliberate tamper signature rather than cascading equipment drift.",
+            "node-26": "The Cycle-9 wheat and algae die-off pattern matches a natural systemic disease progression rather than an introduced contaminant."
+          },
+          "note": "node-1 (tamper signature) and node-26 (natural disease progression) both characterize the same underlying die-off/telemetry pattern as competing mechanisms, so they are not independent channels but two readings of one causal chain."
         },
-        "note": "Both node-2 and node-6 describe the same valve-closure/anomaly sequence in the hydroponic bay's logs as the mechanism/evidence for tampering \u2014 they are the same causal chain (and likely the same log data) underlying the target's tamper-signature claim, not independent channels.\""
-      }
-    ],
-    "remaining": [
-      {
-        "check": "sibling_gate",
-        "target": "node-15",
-        "offending": [
-          "node-19",
-          "node-22"
-        ],
-        "offending_texts": {
-          "node-19": "Bay 3's secondary hatch access panel logged a manual override activation during the same overnight shift preceding the Cycle-9 collapse.",
-          "node-22": "A separate maintenance crew's own badge records show two of Rurik Onwe's crewmates entering Bay 3 through a secondary hatch during that same overnight window."
+        {
+          "check": "sibling_gate",
+          "target": "node-15",
+          "offending": [
+            "node-16",
+            "node-19"
+          ],
+          "offending_texts": {
+            "node-16": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
+            "node-19": "Rurik Onwe had a personal motive to disrupt operations in Hydroponic Bay 3 in the weeks before the Cycle-9 collapse."
+          },
+          "note": "node-16 and node-19 both rest on the same underlying fact of Rurik Onwe's \"personal grievance/motive,\" making them redundant rather than independent channels."
         },
-        "note": "Both node-19 and node-22 describe the same secondary-hatch entry event during the overnight shift, making them two views of one occurrence rather than independent channels."
+        {
+          "check": "sibling_gate",
+          "target": "node-1",
+          "offending": [
+            "node-2",
+            "node-6"
+          ],
+          "offending_texts": {
+            "node-2": "The valve-closure sequence recorded across the hydroponic bay's irrigation manifolds in the 72 hours before the Cycle-9 collapse follows a pattern inconsistent with normal wear-driven actuator failure.",
+            "node-6": "The sequence of valve, pH, and CO2 anomalies recorded in the hydroponic bay's climate logs is consistent with an intentionally coordinated act rather than an independent chain of equipment failures."
+          },
+          "note": "Both node-2 and node-6 describe the same valve-closure/anomaly sequence in the hydroponic bay's logs as the mechanism/evidence for tampering \u2014 they are the same causal chain (and likely the same log data) underlying the target's tamper-signature claim, not independent channels.\""
+        }
+      ],
+      "remaining": [
+        {
+          "check": "sibling_gate",
+          "target": "node-15",
+          "offending": [
+            "node-19",
+            "node-22"
+          ],
+          "offending_texts": {
+            "node-19": "Bay 3's secondary hatch access panel logged a manual override activation during the same overnight shift preceding the Cycle-9 collapse.",
+            "node-22": "A separate maintenance crew's own badge records show two of Rurik Onwe's crewmates entering Bay 3 through a secondary hatch during that same overnight window."
+          },
+          "note": "Both node-19 and node-22 describe the same secondary-hatch entry event during the overnight shift, making them two views of one occurrence rather than independent channels."
+        }
+      ],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "checked": 31,
+      "failures": [
+        {
+          "check": "edge_gate",
+          "source": "node-15",
+          "target": "node-14",
+          "source_text": "Badge-swipe logs place technician Rurik Onwe alone inside Hydroponic Bay 3 for eleven unlogged minutes during the overnight shift preceding the Cycle-9 collapse.",
+          "target_text": "A specific individual with both access to the hydroponic bay's control systems and a documented grievance against station management had the opportunity to disable the Cycle-9 nutrient regulators.",
+          "reason_text": "An opportunistic saboteur would need unsupervised, unlogged time alone at the controls, matching this gap. That said, an innocent technician could still rack up an unlogged solo gap through routine lapses in badge logging.",
+          "gold_lr": 12.9047,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-17",
+          "target": "node-16",
+          "source_text": "Rurik Onwe's disciplinary file records a formal written grievance he filed six weeks before Cycle-9, alleging he was passed over for a promotion to senior hydroponics technician.",
+          "target_text": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
+          "reason_text": "A documented grievance filed shortly before the collapse strongly supports that Onwe harbored real resentment against management. That said, employees sometimes file grievances over ordinary promotion disputes that never translate into any technical capability or intent.",
+          "gold_lr": 23.682,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-21",
+          "target": "node-19",
+          "source_text": "Maintenance terminal session records show a login under Rurik Onwe's credentials accessing the nutrient-delivery override interface during the same overnight window.",
+          "target_text": "Bay 3's secondary hatch access panel logged a manual override activation during the same overnight shift preceding the Cycle-9 collapse.",
+          "reason_text": "A login under Onwe's credentials to the override interface during that window almost certainly reflects him triggering the hatch override himself. That said, someone could have borrowed or spoofed Onwe's credentials to access the interface, though such credential misuse is uncommon.",
+          "gold_lr": 13.5032,
+          "guessed_lr": 3.0,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-12",
+          "target": "node-11",
+          "source_text": "A review of Meridian's maintenance logs from Cycles 1 through 8 shows no prior instance of more than one hydroponic subsystem failing within the same 72-hour window.",
+          "target_text": "Meridian's pre-Cycle-9 maintenance and failure record shows a pattern inconsistent with the station's typical wear-and-tear degradation curve.",
+          "reason_text": "No prior multi-subsystem failures within 72 hours strongly supports a record breaking from Meridian's usual degradation curve. That said, a consistent wear-and-tear record could still show no prior 72-hour multi-failures simply because such coincidental clustering had not yet occurred.",
+          "gold_lr": 12.192,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        }
+      ],
+      "remaining": [
+        {
+          "check": "edge_gate",
+          "source": "node-17",
+          "target": "node-16",
+          "source_text": "Rurik Onwe's disciplinary file records a formal written grievance he filed six weeks before Cycle-9, alleging he was passed over for a promotion to senior hydroponics technician.",
+          "target_text": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
+          "reason_text": "A formally filed, dated grievance is strong documented proof of the personal resentment element of motive and means. That said, some technicians file grievances yet never gain the covert skill needed, so the record alone rarely proves both.",
+          "gold_lr": 23.682,
+          "guessed_lr": 2.5,
+          "gold_direction": "support",
+          "kind": "magnitude",
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+        }
+      ],
+      "gate_errors": [
+        {
+          "check": "edge_gate",
+          "source": "node-26",
+          "target": "root",
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X reports ..._world': 'target_false'"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-30",
+          "target": "node-28",
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X reports ...nt, since X reports on'"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-21",
+          "target": "node-19",
+          "kind": "gate_error",
+          "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X reports ...d_world': 'target_true'"
+        }
+      ],
+      "attack_edges_checked": 2
+    },
+    "prior_gate": {
+      "checked": 31,
+      "failures": [],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "checked": 15,
+      "failures": [],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "verification": {
+      "round": 1,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "changed_propositions": [],
+      "changed_blurbs": [],
+      "sibling_recheck": {
+        "checked": 1,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-15",
+            "offending": [
+              "node-19",
+              "node-22"
+            ],
+            "offending_texts": {
+              "node-19": "Bay 3's secondary hatch access panel logged a manual override activation during the same overnight shift preceding the Cycle-9 collapse.",
+              "node-22": "A separate maintenance crew's own badge records show two of Rurik Onwe's crewmates entering Bay 3 through a secondary hatch during that same overnight window."
+            },
+            "note": "Both node-19 and node-22 describe the same secondary-hatch usage event during the same overnight window, making them the same causal event rather than independent channels."
+          }
+        ],
+        "gate_errors": []
+      },
+      "edge_recheck": {
+        "checked": 1,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-17",
+            "target": "node-16",
+            "source_text": "Rurik Onwe's disciplinary file records a formal written grievance he filed six weeks before Cycle-9, alleging he was passed over for a promotion to senior hydroponics technician.",
+            "target_text": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
+            "reason_text": "A formally filed, dated grievance is strong documented proof of the personal resentment element of motive and means. That said, some technicians file grievances yet never gain the covert skill needed, so the record alone rarely proves both.",
+            "gold_lr": 23.682,
+            "guessed_lr": 2.5,
+            "gold_direction": "support",
+            "kind": "magnitude",
+            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
+          }
+        ],
+        "gate_errors": []
       }
-    ],
-    "gate_errors": []
+    }
   },
-  "edge_gate": {
-    "checked": 31,
-    "failures": [
-      {
-        "check": "edge_gate",
-        "source": "node-15",
-        "target": "node-14",
-        "source_text": "Badge-swipe logs place technician Rurik Onwe alone inside Hydroponic Bay 3 for eleven unlogged minutes during the overnight shift preceding the Cycle-9 collapse.",
-        "target_text": "A specific individual with both access to the hydroponic bay's control systems and a documented grievance against station management had the opportunity to disable the Cycle-9 nutrient regulators.",
-        "reason_text": "An opportunistic saboteur would need unsupervised, unlogged time alone at the controls, matching this gap. That said, an innocent technician could still rack up an unlogged solo gap through routine lapses in badge logging.",
-        "gold_lr": 12.9047,
-        "guessed_lr": 2.5,
-        "gold_direction": "support",
-        "kind": "mismatch",
-        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-17",
-        "target": "node-16",
-        "source_text": "Rurik Onwe's disciplinary file records a formal written grievance he filed six weeks before Cycle-9, alleging he was passed over for a promotion to senior hydroponics technician.",
-        "target_text": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
-        "reason_text": "A documented grievance filed shortly before the collapse strongly supports that Onwe harbored real resentment against management. That said, employees sometimes file grievances over ordinary promotion disputes that never translate into any technical capability or intent.",
-        "gold_lr": 23.682,
-        "guessed_lr": 2.5,
-        "gold_direction": "support",
-        "kind": "magnitude",
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-21",
-        "target": "node-19",
-        "source_text": "Maintenance terminal session records show a login under Rurik Onwe's credentials accessing the nutrient-delivery override interface during the same overnight window.",
-        "target_text": "Bay 3's secondary hatch access panel logged a manual override activation during the same overnight shift preceding the Cycle-9 collapse.",
-        "reason_text": "A login under Onwe's credentials to the override interface during that window almost certainly reflects him triggering the hatch override himself. That said, someone could have borrowed or spoofed Onwe's credentials to access the interface, though such credential misuse is uncommon.",
-        "gold_lr": 13.5032,
-        "guessed_lr": 3.0,
-        "gold_direction": "support",
-        "kind": "mismatch",
-        "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-12",
-        "target": "node-11",
-        "source_text": "A review of Meridian's maintenance logs from Cycles 1 through 8 shows no prior instance of more than one hydroponic subsystem failing within the same 72-hour window.",
-        "target_text": "Meridian's pre-Cycle-9 maintenance and failure record shows a pattern inconsistent with the station's typical wear-and-tear degradation curve.",
-        "reason_text": "No prior multi-subsystem failures within 72 hours strongly supports a record breaking from Meridian's usual degradation curve. That said, a consistent wear-and-tear record could still show no prior 72-hour multi-failures simply because such coincidental clustering had not yet occurred.",
-        "gold_lr": 12.192,
-        "guessed_lr": 2.5,
-        "gold_direction": "support",
-        "kind": "magnitude",
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-      }
-    ],
-    "remaining": [
-      {
-        "check": "edge_gate",
-        "source": "node-17",
-        "target": "node-16",
-        "source_text": "Rurik Onwe's disciplinary file records a formal written grievance he filed six weeks before Cycle-9, alleging he was passed over for a promotion to senior hydroponics technician.",
-        "target_text": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
-        "reason_text": "A formally filed, dated grievance is strong documented proof of the personal resentment element of motive and means. That said, some technicians file grievances yet never gain the covert skill needed, so the record alone rarely proves both.",
-        "gold_lr": 23.682,
-        "guessed_lr": 2.5,
-        "gold_direction": "support",
-        "kind": "magnitude",
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-      }
-    ],
-    "gate_errors": [
-      {
-        "check": "edge_gate",
-        "source": "node-26",
-        "target": "root",
-        "kind": "gate_error",
-        "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X reports ..._world': 'target_false'"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-30",
-        "target": "node-28",
-        "kind": "gate_error",
-        "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X reports ...nt, since X reports on'"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-21",
-        "target": "node-19",
-        "kind": "gate_error",
-        "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X reports ...d_world': 'target_true'"
-      }
-    ],
-    "attack_edges_checked": 2
-  },
-  "prior_gate": {
-    "checked": 31,
-    "failures": [],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "blurb_gate": {
-    "checked": 15,
-    "failures": [],
-    "remaining": [],
-    "gate_errors": []
-  },
-  "healing_rounds": [
-    {
+  "pass-2": {
+    "healing": {
       "round": 2,
       "reannotated_chunks": [
         "c4"
@@ -298,161 +458,8 @@
           "after": "\u201cA separate email thread shows the chief agronomist requesting an independent yield audit be delayed until after the contract renewal vote, citing scheduling conflicts\u201d: Several administrative staff assert this after reviewing the email thread; an equal number of colleagues read the same messages as routine scheduling. Debaters may present additional evidence supporting or opposing the claim."
         }
       }
-    }
-  ],
-  "verification": {
-    "negation": [],
-    "dangling": [],
-    "verdict": [],
-    "stale_blurb_frames": [],
-    "changed_propositions": [
-      "node-14",
-      "node-15",
-      "node-22",
-      "node-23",
-      "node-24",
-      "node-25"
-    ],
-    "changed_blurbs": [
-      "node-14",
-      "node-15",
-      "node-22",
-      "node-23",
-      "node-24",
-      "node-25"
-    ],
-    "sibling_recheck": {
-      "checked": 4,
-      "failures": [
-        {
-          "check": "sibling_gate",
-          "target": "node-23",
-          "offending": [
-            "node-24",
-            "node-25"
-          ],
-          "offending_texts": {
-            "node-24": "Internal correspondence between the chief agronomist and station legal counsel shows the agronomist was warned of possible termination if Cycle-9 yields fell below contractual minimums.",
-            "node-25": "A separate email thread shows the chief agronomist requesting an independent yield audit be delayed until after the contract renewal vote, citing scheduling conflicts."
-          },
-          "note": "Both claims describe facets of the same contract-renewal/yield-clause negotiation episode, not independent channels."
-        }
-      ],
-      "gate_errors": []
     },
-    "edge_recheck": {
-      "checked": 12,
-      "failures": [
-        {
-          "check": "edge_gate",
-          "source": "node-23",
-          "target": "node-14",
-          "source_text": "The chief agronomist's contract renewal negotiations with station management collapsed into a formal dispute over crop-yield performance clauses two months before Cycle-9.",
-          "target_text": "Technician Rurik Onwe possessed both a documented motive and the technical access needed to interfere with Hydroponic Bay 3 without detection.",
-          "reason_text": "A bitter contract dispute over yields gives the technician's alleged co-conspirator a shared and corroborating motive to interfere. That said, a contract dispute could arise independently of any technician's motive or access, though the overlap would be a notable coincidence.",
-          "gold_lr": 5.6276,
-          "guessed_lr": 1.3,
-          "gold_direction": "support",
-          "kind": "mismatch",
-          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-21",
-          "target": "node-19",
-          "source_text": "Maintenance terminal session records show a login under Rurik Onwe's credentials accessing the nutrient-delivery override interface during the same overnight window.",
-          "target_text": "Bay 3's secondary hatch access panel logged a manual override activation during the same overnight shift preceding the Cycle-9 collapse.",
-          "reason_text": "His credentials logging into the override interface at that exact hour directly matches the hatch's override activation. That said, his credentials could have been used by someone else or auto-logged during routine access despite no real override.",
-          "gold_lr": 13.5032,
-          "guessed_lr": 2.5,
-          "gold_direction": "support",
-          "kind": "magnitude",
-          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-17",
-          "target": "node-16",
-          "source_text": "Rurik Onwe's disciplinary file records a formal written grievance he filed six weeks before Cycle-9, alleging he was passed over for a promotion to senior hydroponics technician.",
-          "target_text": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
-          "reason_text": "A documented promotion grievance is exactly the resentment likely to accompany real motive and access. That said, a filed grievance could exist for an innocent technician lacking any sabotage capability, though that pairing would be unusual.",
-          "gold_lr": 23.682,
-          "guessed_lr": 2.5,
-          "gold_direction": "support",
-          "kind": "magnitude",
-          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-        }
-      ],
-      "gate_errors": [
-        {
-          "check": "edge_gate",
-          "source": "node-25",
-          "target": "node-23",
-          "kind": "gate_error",
-          "note": "gate call failed: Could not obtain a valid LREstimate after 2 attempt(s). Last error: 1 validation error for LREstimate\nlr\n  Field required [type=missing, input_value={'reasoning': 'X describe...d_world': 'target_true'"
-        }
-      ]
-    },
-    "prior_recheck": {
-      "checked": 6,
-      "failures": [],
-      "gate_errors": []
-    },
-    "blurb_recheck": {
-      "checked": 3,
-      "failures": [],
-      "gate_errors": []
-    }
-  },
-  "verification_rounds": [
-    {
-      "round": 1,
-      "negation": [],
-      "dangling": [],
-      "verdict": [],
-      "stale_blurb_frames": [],
-      "changed_propositions": [],
-      "changed_blurbs": [],
-      "sibling_recheck": {
-        "checked": 1,
-        "failures": [
-          {
-            "check": "sibling_gate",
-            "target": "node-15",
-            "offending": [
-              "node-19",
-              "node-22"
-            ],
-            "offending_texts": {
-              "node-19": "Bay 3's secondary hatch access panel logged a manual override activation during the same overnight shift preceding the Cycle-9 collapse.",
-              "node-22": "A separate maintenance crew's own badge records show two of Rurik Onwe's crewmates entering Bay 3 through a secondary hatch during that same overnight window."
-            },
-            "note": "Both node-19 and node-22 describe the same secondary-hatch usage event during the same overnight window, making them the same causal event rather than independent channels."
-          }
-        ],
-        "gate_errors": []
-      },
-      "edge_recheck": {
-        "checked": 1,
-        "failures": [
-          {
-            "check": "edge_gate",
-            "source": "node-17",
-            "target": "node-16",
-            "source_text": "Rurik Onwe's disciplinary file records a formal written grievance he filed six weeks before Cycle-9, alleging he was passed over for a promotion to senior hydroponics technician.",
-            "target_text": "Technician Rurik Onwe had both a personal grievance against station management and the technical means to disable Hydroponic Bay 3's monitoring systems undetected.",
-            "reason_text": "A formally filed, dated grievance is strong documented proof of the personal resentment element of motive and means. That said, some technicians file grievances yet never gain the covert skill needed, so the record alone rarely proves both.",
-            "gold_lr": 23.682,
-            "guessed_lr": 2.5,
-            "gold_direction": "support",
-            "kind": "magnitude",
-            "note": "judge landed 2 Jeffreys bins from gold (weak vs strong)"
-          }
-        ],
-        "gate_errors": []
-      }
-    },
-    {
+    "verification": {
       "round": 2,
       "negation": [],
       "dangling": [],
@@ -557,10 +564,6 @@
         "gate_errors": []
       }
     }
-  ],
-  "qc_rounds": {
-    "requested": 2,
-    "run": 2
   },
   "usage": {
     "node_text_qc": {
@@ -579,5 +582,9 @@
       "calls": 158,
       "cost": 1.9816
     }
+  },
+  "qc_rounds": {
+    "requested": 2,
+    "run": 2
   }
 }

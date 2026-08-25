@@ -65,9 +65,6 @@ def test_edge_text_composition():
     _, st = describe.edge_text({"etype": "strict"}, "X.", "Y.",
                                lr_reason=reason, template=False)
     assert "strictly (necessarily) implies" in st and reason not in st
-    # undercut suffix still appended after the composed text
-    _, uc = describe.edge_text(e, "X.", "Y.", uc_prop="U.", lr_reason=reason)
-    assert uc.index("Overall, “X”") < uc.index("However, if “U”")
 
 
 def test_enrich_raw_fields_and_flags():
@@ -94,12 +91,14 @@ def test_enrich_raw_fields_and_flags():
     assert ("would lend" in edge["lr_template"]
             or "grounds to doubt" in edge["lr_template"])
     assert node["prior_template"].startswith("Before the other evidence")
-    # e0 carries an undercutter: the composed variants keep its suffix
-    # exactly as fuzzy would; the raw lr_reason never does
+    # e0 carries an undercutter: NO field mentions it (the old suffix quoted
+    # the undercutter's whole proposition — an unrevealed-node leak on edge
+    # reveal, removed 2026-08-22); the undercut lives only in undercutter_id
     assert e0.get("undercutter_id")
-    assert "voided" in edge["lr_template"]
-    assert "voided" in edge["fuzzy"]
-    assert "voided" not in edge["lr_reason"]
+    uc_prop = glossary[e0["undercutter_id"]]
+    for field in ("proposition", "fuzzy", "lr_template", "lr_reason"):
+        assert "voided" not in edge[field] and "does not apply" not in edge[field]
+        assert uc_prop not in edge[field]
     # the *_reason flags drop the components from fuzzy but the stored
     # variants don't move
     t_only = describe.enrich(GRAPH, glossary, prior_reason=False,
@@ -488,7 +487,7 @@ def test_system_prompt_modes():
 
 def _run(**kw):
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    return pipeline.run(client, GRAPH,
+    return pipeline.run(client, GRAPH, annotate_mode="waves",
                         log=lambda *a, **k: None, **kw)
 
 
@@ -508,9 +507,10 @@ def test_mock_pipeline_defaults():
     assert not any("prior_reason_and_template" in n for n in gold["nodes"])
     for gate in ("negation", "dangling", "verdict", "sibling_gate",
                  "edge_gate", "prior_gate", "blurb_gate"):
-        assert gate in qc_rep and qc_rep[gate]["failures"] == [], gate
+        assert (gate in qc_rep["pass-1"]
+                and qc_rep["pass-1"][gate]["failures"] == []), gate
     # the verification sweep found a clean run clean
-    ver = qc_rep["verification"]
+    ver = qc_rep["pass-1"]["verification"]
     assert ver["changed_propositions"] == []
     assert ver["stale_blurb_frames"] == []
     for det in ("negation", "dangling", "verdict"):
@@ -545,14 +545,16 @@ def test_mock_pipeline_flag_combos():
     assert "That said," not in e["fuzzy"] and e["fuzzy"] == e["lr_template"]
     n = next(n for n in res["gold"]["nodes"] if "prior_reason" in n)
     assert n["fuzzy"] == n["prior_template"]
-    assert "edge_gate" in res["qc"] and "prior_gate" in res["qc"]
+    assert ("edge_gate" in res["qc"]["pass-1"]
+            and "prior_gate" in res["qc"]["pass-1"])
     # qc off: deterministic checks only (spend breakdown and log-only
     # verification sweep always present)
     res = _run(qc=False)
-    assert sorted(res["qc"]) == ["blurb_variety", "dangling", "mode",
-                                 "negation", "prop_variety",
-                                 "unreasoned_edges", "usage",
-                                 "verdict", "verification"]
+    assert sorted(res["qc"]) == ["final", "mode", "pass-1", "usage"]
+    assert sorted(res["qc"]["pass-1"]) == ["blurb_variety", "dangling",
+                                           "negation", "prop_variety",
+                                           "verdict", "verification"]
+    assert res["qc"]["final"]["unreasoned_edges"] == []
     assert res["qc"]["usage"]["reason_gates"]["calls"] == 0
     # both-off combos error
     for kw in ({"lr_template": False, "lr_reason": False},
@@ -598,13 +600,13 @@ def test_repair_paths_and_loadbearing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, loadbearing_lrs=True,
+    res = pipeline.run(client, g, annotate_mode="waves", loadbearing_lrs=True,
                        log=lambda *a, **k: None)
-    neg = res["qc"]["negation"]
+    neg = res["qc"]["pass-1"]["negation"]
     assert len(neg["failures"]) == 1 and neg["remaining"] == [], neg
-    eg = res["qc"]["edge_gate"]
+    eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["failures"]) == 1 and eg["remaining"] == [], eg
-    pg = res["qc"]["prior_gate"]
+    pg = res["qc"]["pass-1"]["prior_gate"]
     assert len(pg["failures"]) == 1 and len(pg["remaining"]) == 1, pg
     assert any("STRENGTH-NEUTRAL" in s for s in seen_systems)
     # the fixed proposition made it into the gold graph
@@ -644,17 +646,17 @@ def test_restatement_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, log=lambda *a, **k: None)
-    eg = res["qc"]["edge_gate"]
+    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["failures"]) == 1 and eg["failures"][0]["kind"] == "restatement"
     assert eg["remaining"] == [], eg
     n1 = next(n for n in res["gold"]["nodes"] if n["id"] == "node-1")
     assert n1["proposition"].startswith("a dockside witness"), n1["proposition"]
     # the negation check did NOT fire (lexically distinct restatement)
-    assert res["qc"]["negation"]["failures"] == []
+    assert res["qc"]["pass-1"]["negation"]["failures"] == []
     # the repair regenerated the chunk's blurbs, so the verification sweep
     # sees the rewrite but no stale frame quoting the old proposition
-    ver = res["qc"]["verification"]
+    ver = res["qc"]["final"]
     assert ver["changed_propositions"] == ["node-1"], ver
     assert ver["stale_blurb_frames"] == [], ver
 
@@ -685,8 +687,8 @@ def test_dangling_repair_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, log=lambda *a, **k: None)
-    d = res["qc"]["dangling"]
+    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    d = res["qc"]["pass-1"]["dangling"]
     assert len(d["failures"]) == 1 and d["remaining"] == [], d
     assert "these disruptive deliveries" in d["failures"][0]["phrase"]
     n1 = next(n for n in res["gold"]["nodes"] if n["id"] == "node-1")
@@ -721,8 +723,8 @@ def test_verdict_repair_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, log=lambda *a, **k: None)
-    v = res["qc"]["verdict"]
+    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    v = res["qc"]["pass-1"]["verdict"]
     assert len(v["failures"]) == 1 and v["remaining"] == [], v
     assert "not the result of" in v["failures"][0]["phrase"]
     n1 = next(n for n in res["gold"]["nodes"] if n["id"] == "node-1")
@@ -757,8 +759,8 @@ def test_edge_gate_mismatch_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, log=lambda *a, **k: None)
-    eg = res["qc"]["edge_gate"]
+    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["failures"]) == 1, eg
     assert eg["failures"][0]["kind"] == "mismatch", eg
     assert "reason_text" in eg["failures"][0]        # judged text snapshotted
@@ -805,9 +807,9 @@ def test_verification_catches_stale_blurb_frame():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, log=lambda *a, **k: None)
+    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
     assert len(blurb_calls) == 2            # regen was attempted and failed
-    ver = res["qc"]["verification"]
+    ver = res["qc"]["final"]
     assert ver["changed_propositions"] == ["node-1"], ver
     assert ver["stale_blurb_frames"] == ["node-1"], ver
     # frame_ok itself: stale vs fresh
@@ -862,28 +864,29 @@ def test_blurb_regrade_and_healing_rounds():
         return stub
 
     # default (log-only): the band drift is detected, not healed
-    res = pipeline.run(LLMClient(mock=make_stub()), g,
+    res = pipeline.run(LLMClient(mock=make_stub()), g, annotate_mode="waves",
                        log=lambda *a, **k: None)
-    ver = res["qc"]["verification"]
+    ver = res["qc"]["final"]
     assert ver["changed_blurbs"] == ["node-1"], ver
-    pr = ver["prior_recheck"]
-    assert (len(pr["failures"]) == 1
-            and pr["failures"][0]["node"] == "node-1"), pr
+    pr = ver["prior_gate"]
+    assert (len(pr["remaining"]) == 1
+            and pr["remaining"][0]["node"] == "node-1"), pr
     assert "qc_rounds" not in res["qc"]
     # with a healing round, the same run converges to clean
-    res = pipeline.run(LLMClient(mock=make_stub()), g,
+    res = pipeline.run(LLMClient(mock=make_stub()), g, annotate_mode="waves",
                        qc_rounds=2, log=lambda *a, **k: None)
-    ver = res["qc"]["verification"]
-    assert ver.get("prior_recheck", {}).get("failures", []) == [], ver
+    ver = res["qc"]["final"]
+    assert ver["prior_gate"]["remaining"] == [], ver
     assert res["qc"]["qc_rounds"] == {"requested": 2, "run": 2}
-    # the full per-round history is preserved: round 1 is exactly what a
-    # --qc-rounds 1 run would have shipped as its final verification
-    rounds = res["qc"]["verification_rounds"]
+    # the full per-round history is preserved: pass-1's verification is
+    # exactly what a --qc-rounds 1 run would have shipped as its final
+    rounds = [res["qc"]["pass-1"]["verification"],
+              res["qc"]["pass-2"]["verification"]]
     assert [r["round"] for r in rounds] == [1, 2]
     assert len(rounds[0]["prior_recheck"]["failures"]) == 1
     assert rounds[1].get("prior_recheck", {}).get("failures", []) == []
     # and the healing diff records the bad blurb it replaced
-    heal = res["qc"]["healing_rounds"][0]
+    heal = res["qc"]["pass-2"]["healing"]
     assert heal["round"] == 2
     assert "99%" in heal["blurbs"]["node-1"]["before"]
     assert "40%" in heal["blurbs"]["node-1"]["after"]
@@ -925,21 +928,20 @@ def test_regen_reasons_are_rejudged_in_healing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, qc_rounds=2,
+    res = pipeline.run(client, g, annotate_mode="waves", qc_rounds=2,
                        log=lambda *a, **k: None)
     # verify:1 caught (and confirmed) the magnitude miss on the rebuilt
     # pair; heal:2 regenerated it, and verify:2 RE-JUDGED the regenerated
     # pair (call 6)
     assert len(lr_calls) == 6, len(lr_calls)
-    final = res["qc"]["verification"]
-    er = final.get("edge_recheck")
-    assert er is not None and er["checked"] == 1 and er["failures"] == [], \
-        final
+    final = res["qc"]["final"]
+    er = final["edge_gate"]
+    assert er["remaining"] == [] and er["gate_errors"] == [], final
     assert res["qc"]["qc_rounds"]["run"] == 2
     # the healing diff records that the pair was regenerated (the mock
     # reproduces identical text, so the before/after dict stays empty —
     # which is exactly why the re-judgment must not depend on a text diff)
-    heal = res["qc"]["healing_rounds"][0]
+    heal = res["qc"]["pass-2"]["healing"]
     assert len(heal["reason_regen_chunks"]) == 1, heal
 
 
@@ -972,7 +974,7 @@ def test_call_log_contexts():
 
     path = os.path.join(tempfile.mkdtemp(), "llm_log.csv")
     client = LLMClient(mock=stub, log_path=path)
-    pipeline.run(client, g, qc_rounds=2,
+    pipeline.run(client, g, annotate_mode="waves", qc_rounds=2,
                  log=lambda *a, **k: None)
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csvmod.DictReader(f))
@@ -1031,8 +1033,8 @@ def test_slot_swap_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, log=lambda *a, **k: None)
-    eg = res["qc"]["edge_gate"]
+    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["failures"]) == 1, eg
     assert eg["failures"][0]["kind"] == "slot_swap", eg
     assert eg["remaining"] == [], eg
@@ -1059,10 +1061,10 @@ def test_gate_and_generation_failures_are_not_fatal():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, GRAPH, log=lambda *a, **k: None)
+    res = pipeline.run(client, GRAPH, annotate_mode="waves", log=lambda *a, **k: None)
     qc_rep = res["qc"]
     # blurb gate: every judge call errored — recorded, not repaired, not fatal
-    bg = qc_rep["blurb_gate"]
+    bg = qc_rep["pass-1"]["blurb_gate"]
     assert bg["failures"] == [] and bg["remaining"] == []
     assert len(bg["gate_errors"]) == bg["checked"] > 0
     # edge reasons all failed to generate: no lr_reason(_and_template)
@@ -1075,15 +1077,15 @@ def test_gate_and_generation_failures_are_not_fatal():
              if not C.is_strict(e))
     assert "would lend" in e["fuzzy"] or "grounds to doubt" in e["fuzzy"]
     assert e["lr_template"] == e["fuzzy"]
-    assert "edge_gate" not in qc_rep
+    assert "edge_gate" not in qc_rep["pass-1"]
     assert len(qc_rep["generation_errors"]) > 0
     # every defeasible edge is reported as unreasoned — visible in the
     # report, not just derivable from generation_errors
     n_def = sum(1 for e in GRAPH["edges"] if not C.is_strict(e))
-    assert len(qc_rep["unreasoned_edges"]) == n_def > 0
+    assert len(qc_rep["final"]["unreasoned_edges"]) == n_def > 0
     # blurbs still generated and gated normally
     assert any("prior_reason" in n for n in res["gold"]["nodes"])
-    assert qc_rep["prior_gate"]["failures"] == []
+    assert qc_rep["pass-1"]["prior_gate"]["failures"] == []
 
 
 def test_unreasoned_edges_healed_in_round_two():
@@ -1103,11 +1105,11 @@ def test_unreasoned_edges_healed_in_round_two():
 
     client = LLMClient(mock=stub)
     holder["c"] = client
-    res = pipeline.run(client, GRAPH, qc_rounds=2,
+    res = pipeline.run(client, GRAPH, annotate_mode="waves", qc_rounds=2,
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
-    assert qc_rep["unreasoned_edges"] == []
-    hr = qc_rep["healing_rounds"][0]
+    assert qc_rep["final"]["unreasoned_edges"] == []
+    hr = qc_rep["pass-2"]["healing"]
     assert hr["reason_gen_chunks"]                # generation was retried
     n_def = sum(1 for e in GRAPH["edges"] if not C.is_strict(e))
     assert sum("lr_reason" in e for e in res["gold"]["edges"]) == n_def
@@ -1154,8 +1156,7 @@ def test_ratchet_reverts_traded_rewrite_and_accumulates_feedback():
     res = pipeline.run(client, GRAPH, qc_rounds=3,
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
-    hr = qc_rep["healing_rounds"]
-    assert len(hr) == 2
+    hr = [qc_rep["pass-2"]["healing"], qc_rep["pass-3"]["healing"]]
     # heal:2 repaired violation A only — no revert yet
     assert hr[0]["reverted"] == []
     # heal:3 saw the traded rewrite: reverted to the original text
@@ -1167,9 +1168,9 @@ def test_ratchet_reverts_traded_rewrite_and_accumulates_feedback():
     assert "graded at" in heal3 and "restate as a stance" in heal3
     assert "ALL of the following at once" in heal3
     # the third rewrite (against combined feedback) passes both judges
-    ver = qc_rep["verification"]
-    assert not ver.get("prior_recheck", {}).get("failures")
-    assert not ver.get("blurb_recheck", {}).get("failures")
+    ver = qc_rep["final"]
+    assert not ver["prior_gate"]["remaining"]
+    assert not ver["blurb_gate"]["remaining"]
     node = next(n for n in res["gold"]["nodes"] if n["id"] == X)
     assert "XMARK3" in node["prior_reason"]
 
@@ -1253,3 +1254,71 @@ if __name__ == "__main__":
     test_negate_root()
     test_mock_pipeline_story_path_unchanged()
     print("ALL DECORATE TESTS PASSED")
+
+
+def test_dedup_passes_case_block_to_rewrites():
+    # two chunks emit the same proposition; the later one is re-annotated.
+    # With case_block_for given (combined runs), the rewrite call carries
+    # the ledger for exactly the colliding chunk; without it, None.
+    from nl_wrapper.pipeline import _dedup_glossary
+    from nl_wrapper.schemas import ChunkAnnotation, NodeProp
+
+    def anns():
+        return {
+            "c1": ChunkAnnotation(theme="t1", propositions=[
+                NodeProp(node_id="a", proposition="The dam broke in 1904.")]),
+            "c2": ChunkAnnotation(theme="t2", propositions=[
+                NodeProp(node_id="b", proposition="The dam broke in 1904.")]),
+        }
+
+    chunks = [{"id": "c1", "own": ["a"]}, {"id": "c2", "own": ["b"]}]
+    got = []
+
+    def reannotate(cid, taken, feedback=None, case_block=None, only=None):
+        got.append((cid, sorted(only or []), case_block))
+        return ChunkAnnotation(theme="t2", propositions=[
+            NodeProp(node_id="b", proposition="A siren sounded at dawn.")])
+
+    out, n = _dedup_glossary(chunks, anns(), reannotate, workers=2,
+                             case_block_for=lambda cid, ns:
+                             f"CASE[{cid}:{','.join(sorted(ns))}]")
+    assert n == 1 and got == [("c2", ["b"], "CASE[c2:b]")]
+    assert out["c2"].propositions[0].proposition == "A siren sounded at dawn."
+    got.clear()
+    out, n = _dedup_glossary(chunks, anns(), reannotate, workers=2)
+    assert n == 1 and got == [("c2", ["b"], None)]
+
+
+def test_prior_gate_escalates_on_failure():
+    # single-sample noise must not flag a blurb: a lone out-of-band first
+    # estimate escalates to two more; the median decides
+    import threading
+
+    from nl_wrapper.qc import check_prior
+
+    class _C:
+        def __init__(self, seq):
+            self.seq = list(seq)
+            self.calls = 0
+            self._lock = threading.Lock()
+
+        def structured(self, **kw):
+            from nl_wrapper.schemas import PriorEstimate
+            with self._lock:
+                p = self.seq[self.calls]
+                self.calls += 1
+            return PriorEstimate(probability=p)
+
+    node = {"id": "n", "prior": 0.6}
+    # in-band first estimate: one call, pass
+    c = _C([0.55])
+    assert check_prior(c, node, "b") is None and c.calls == 1
+    # noisy first estimate, median in-band: escalates, passes on median
+    c = _C([0.2, 0.55, 0.65])
+    assert check_prior(c, node, "b") is None and c.calls == 3
+    # genuinely off blurb: median stays out, fails with all estimates kept
+    c = _C([0.1, 0.15, 0.2])
+    f = check_prior(c, node, "b")
+    assert f is not None and c.calls == 3
+    assert f["graded"] == 0.15 and len(f["estimates"]) == 3
+    assert "median of 3" in f["note"]

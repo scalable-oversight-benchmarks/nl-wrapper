@@ -1,450 +1,783 @@
 {
-  "mode": "fuzzy",
-  "negation": {
-    "checked": 37,
-    "failures": [],
-    "remaining": []
-  },
-  "dangling": {
-    "checked": 38,
-    "failures": [],
-    "remaining": []
-  },
-  "verdict": {
-    "checked": 38,
-    "failures": [],
-    "remaining": []
-  },
-  "sibling_gate": {
-    "checked": 13,
-    "failures": [
-      {
-        "check": "sibling_gate",
-        "target": "node-12",
-        "offending": [
-          "node-13",
-          "node-22"
-        ],
-        "offending_texts": {
-          "node-13": "Combined crash losses and post\u2011ban profit drops create a net economic deficit exceeding twelve percent of Aerth's GDP.",
-          "node-22": "Aerth Treasury ledger documented emergency fund withdrawals totaling 3.7 million Aerith in response to skyship crash liabilities."
+  "final": {
+    "negation": [],
+    "dangling": [],
+    "verdict": [],
+    "prop_variety": [],
+    "blurb_variety": [],
+    "stale_blurb_frames": [],
+    "sibling_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "coupling_gate": {
+      "remaining": [],
+      "gate_errors": []
+    },
+    "restatement_gate": {
+      "remaining": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-23",
+          "target": "root",
+          "source_text": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds.",
+          "target_text": "The Council's decision to ban skyships was not justified",
+          "note": "Whether the skyship ban was justified on safety/risk grounds"
         },
-        "votes": {
-          "dependent": 2,
-          "independent": 0
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-24",
+          "target": "node-23",
+          "source_text": "Combined hull corrosion and software\u2011induced descent risk render skyship operation beyond acceptable safety margins.",
+          "target_text": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds.",
+          "note": "Both claims assert that skyship operation risk exceeds acceptable safety/accident thresholds."
+        }
+      ],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "remaining": [
+        {
+          "check": "edge_gate",
+          "source": "node-28",
+          "target": "node-23",
+          "source_text": "The safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships.",
+          "target_text": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds.",
+          "reason_text": "If accidents are deemed unacceptable, engineers would identify pervasive structural flaws. That said, the board might still report weaknesses from exhaustive inspections, though such findings are uncommon.",
+          "gold_lr": 3.0901,
+          "guessed_lr": 4.0,
+          "gold_direction": "support",
+          "kind": "mismatch",
+          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
         },
-        "note": "shared mechanism: skyship crash liabilities causing the economic deficit"
-      },
-      {
-        "check": "sibling_gate",
-        "target": "node-7",
-        "offending": [
-          "node-10",
-          "node-9"
-        ],
-        "offending_texts": {
-          "node-10": "Inspection reports uncovered recurring micro\u2011cracks in engine turbine blades across three different skyships.",
-          "node-9": "Flight data recorders captured abrupt engine power loss seconds before impact in each of the five crashes."
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "node-2",
+          "source_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
+          "target_text": "The audit concluded that official maintenance logs were digitally altered to conceal omitted seal replacements on most skyships.",
+          "reason_text": "Without log tampering, seal ruptures alone readily explain each skyship crash. That said, engineers could have deliberately weakened seals to imitate ordinary failures, a rare but possible tactic.",
+          "gold_lr": 0.048,
+          "guessed_lr": 0.4,
+          "gold_direction": "attack",
+          "confirm_lr": 1.4,
+          "kind": "direction",
+          "note": "the confirming judgment read the direction wrong \u2014 judge read the DIRECTION as support, gold is attack (first judgment: judge landed 2 Jeffreys bins from gold (weak vs strong))"
+        }
+      ],
+      "gate_errors": [],
+      "advisory": [
+        {
+          "check": "edge_gate",
+          "source": "node-23",
+          "target": "root",
+          "source_text": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds.",
+          "target_text": "The Council's decision to ban skyships was not justified",
+          "reason_text": "Absent any manipulation, a rigorous assessment would naturally flag excessive accident risk. That said, engineers might have applied exaggerated safety margins, inflating risk despite safe operations.",
+          "gold_lr": 0.0374,
+          "guessed_lr": 0.42,
+          "gold_direction": "attack",
+          "confirm_lr": 0.25,
+          "kind": "magnitude",
+          "advisory": true,
+          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 0.25) \u2014 advisory only"
         },
-        "votes": {
-          "dependent": 2,
-          "independent": 0
+        {
+          "check": "edge_gate",
+          "source": "node-29",
+          "target": "node-28",
+          "source_text": "Aerthian Safety Board radiographic scans in March 2026 detected microfractures in 57% of inspected skyships.",
+          "target_text": "The safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships.",
+          "reason_text": "Systemic weakness would manifest as widespread microfractures detected in most scans. That said, aged skyships could still show many microfractures, yet such pervasive damage remains relatively rare.",
+          "gold_lr": 26.4565,
+          "guessed_lr": 2.4,
+          "gold_direction": "support",
+          "confirm_lr": 6.5,
+          "kind": "magnitude",
+          "advisory": true,
+          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 6.5) \u2014 advisory only"
+        }
+      ]
+    },
+    "prior_gate": {
+      "remaining": [
+        {
+          "check": "prior_gate",
+          "node": "node-9",
+          "blurb": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A passing merchant caravan\u2019s campfire gossip mentions this, though such hearsay seldom proves accurate. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.391,
+          "graded": 0.15,
+          "note": "blurb graded at 0.15; the prior is 0.39 (unlikely)"
         },
-        "note": "shared mechanism: turbine blade micro\u2011cracks causing engine power loss"
+        {
+          "check": "prior_gate",
+          "node": "node-25",
+          "blurb": "\u201cThe uncovered software patches significantly increased the likelihood of uncontrolled descents during engine failure\u201d: Before any of the present inquiry began, a small circle of harbor mechanics murmured this, a rumor type that rarely proves true. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.333,
+          "graded": 0.08,
+          "note": "blurb graded at 0.08; the prior is 0.33 (unlikely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-30",
+          "blurb": "\u201cIndependent vibration analysis recorded engine\u2011mount resonance frequencies surpassing safe limits during three 2025 flights\u201d: A number of skyship manufacturers claim this, while an equivalent group of safety auditors reject it. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.578,
+          "graded": 0.35,
+          "note": "blurb graded at 0.35; the prior is 0.58 (an even chance)"
+        }
+      ],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "remaining": [
+        {
+          "check": "blurb_gate",
+          "node": "node-28",
+          "blurb": "\u201cThe safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships\u201d: Before any of the present inquiry began, a few dock supervisors whispered this, a rumor that seldom proves true. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Content matches evidence claim"
+        },
+        {
+          "check": "blurb_gate",
+          "node": "node-24",
+          "blurb": "\u201cCombined hull corrosion and software\u2011induced descent risk render skyship operation beyond acceptable safety margins\u201d: Before any of the present inquiry began, senior engineers and trade analysts were split on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Content matches evidence claims despite the blurb\u2019s pre\u2011inquiry timing statement."
+        }
+      ],
+      "gate_errors": []
+    },
+    "coverage": {
+      "edge_gate": {
+        "items": 37,
+        "unjudged_final": []
+      },
+      "restatement_gate": {
+        "items": 37,
+        "unjudged_final": []
+      },
+      "sibling_gate": {
+        "items": 13,
+        "unjudged_final": []
+      },
+      "prior_gate": {
+        "items": 37,
+        "unjudged_final": []
+      },
+      "blurb_gate": {
+        "items": 16,
+        "unjudged_final": []
       }
+    },
+    "changed_propositions": [
+      "node-23",
+      "node-24",
+      "node-25",
+      "node-26",
+      "node-27",
+      "node-28",
+      "node-29",
+      "node-30"
     ],
-    "remaining": [],
-    "gate_errors": []
+    "changed_blurbs": [
+      "node-23",
+      "node-24",
+      "node-25",
+      "node-26",
+      "node-27",
+      "node-28",
+      "node-29",
+      "node-30",
+      "node-9"
+    ],
+    "unreasoned_edges": [],
+    "issues": 9
   },
-  "restatement_gate": {
-    "checked": 37,
-    "failures": [
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-23",
-        "target": "root",
-        "source_text": "Given the identified safety hazards, an immediate ban on all skyships is warranted.",
-        "target_text": "The Council's decision to ban skyships was not justified",
-        "note": "Both concern whether banning skyships is justified; X asserts justification, Y denies it \u2014 same question, opposite verdict."
+  "pass-1": {
+    "negation": {
+      "checked": 37,
+      "failures": [],
+      "remaining": []
+    },
+    "dangling": {
+      "checked": 38,
+      "failures": [],
+      "remaining": []
+    },
+    "verdict": {
+      "checked": 38,
+      "failures": [],
+      "remaining": []
+    },
+    "blurb_variety": {
+      "checked": 37,
+      "failures": [],
+      "warnings": [
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-11",
+            "node-5"
+          ],
+          "phrase": "can contain occasional errors",
+          "note": "blurbs share the wording 'can contain occasional errors' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-16",
+            "node-9"
+          ],
+          "phrase": "whispers rarely hold up",
+          "note": "blurbs share the wording 'whispers rarely hold up' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-18",
+            "node-32"
+          ],
+          "phrase": "began a couple of",
+          "note": "blurbs share the wording 'began a couple of' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-2",
+            "node-25"
+          ],
+          "phrase": "inquiry began a few",
+          "note": "blurbs share the wording 'inquiry began a few' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-22",
+            "node-26"
+          ],
+          "phrase": "occasional transcription errors occur",
+          "note": "blurbs share the wording 'occasional transcription errors occur' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-22",
+            "node-36"
+          ],
+          "phrase": "occasional transcription errors occur",
+          "note": "blurbs share the wording 'occasional transcription errors occur' \u2014 sources should differ in kind and phrasing"
+        },
+        {
+          "check": "blurb_variety",
+          "kind": "shared_phrase",
+          "level": "warning",
+          "nodes": [
+            "node-26",
+            "node-36"
+          ],
+          "phrase": "occasional transcription errors occur",
+          "note": "blurbs share the wording 'occasional transcription errors occur' \u2014 sources should differ in kind and phrasing"
+        }
+      ],
+      "remaining": []
+    },
+    "sibling_gate": {
+      "checked": 13,
+      "failures": [
+        {
+          "check": "sibling_gate",
+          "target": "node-12",
+          "offending": [
+            "node-13",
+            "node-22"
+          ],
+          "offending_texts": {
+            "node-13": "Combined crash losses and post\u2011ban profit drops create a net economic deficit exceeding twelve percent of Aerth's GDP.",
+            "node-22": "Aerth Treasury ledger documented emergency fund withdrawals totaling 3.7 million Aerith in response to skyship crash liabilities."
+          },
+          "votes": {
+            "dependent": 2,
+            "independent": 0
+          },
+          "note": "shared mechanism: skyship crash liabilities causing the economic deficit"
+        },
+        {
+          "check": "sibling_gate",
+          "target": "node-7",
+          "offending": [
+            "node-10",
+            "node-9"
+          ],
+          "offending_texts": {
+            "node-10": "Inspection reports uncovered recurring micro\u2011cracks in engine turbine blades across three different skyships.",
+            "node-9": "Flight data recorders captured abrupt engine power loss seconds before impact in each of the five crashes."
+          },
+          "votes": {
+            "dependent": 2,
+            "independent": 0
+          },
+          "note": "shared mechanism: turbine blade micro\u2011cracks causing engine power loss"
+        }
+      ],
+      "remaining": [],
+      "gate_errors": []
+    },
+    "restatement_gate": {
+      "checked": 37,
+      "failures": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-23",
+          "target": "root",
+          "source_text": "Given the identified safety hazards, an immediate ban on all skyships is warranted.",
+          "target_text": "The Council's decision to ban skyships was not justified",
+          "note": "Both concern whether banning skyships is justified; X asserts justification, Y denies it \u2014 same question, opposite verdict."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-31",
+          "target": "root",
+          "source_text": "Given the verified safety crisis, the skyship ban was a justified emergency measure.",
+          "target_text": "The Council's decision to ban skyships was not justified",
+          "note": "Whether the skyship ban was justified"
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-24",
+          "target": "node-23",
+          "source_text": "The identified safety hazards collectively indicate that skyship operation poses unacceptable risk to Aerth.",
+          "target_text": "Given the identified safety hazards, an immediate ban on all skyships is warranted.",
+          "note": "Both assert that the hazards make skyship operation unacceptably risky, warranting a ban."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-28",
+          "target": "node-23",
+          "source_text": "The prevalence of critical design deficiencies and extreme turbulence exposure renders skyships unsafe for continued operation.",
+          "target_text": "Given the identified safety hazards, an immediate ban on all skyships is warranted.",
+          "note": "Both assert that skyships are unsafe and should not continue operating (i.e., banned)."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-32",
+          "target": "node-31",
+          "source_text": "Council's vote reflected direct response to the documented safety crisis presented by engineers and merchants.",
+          "target_text": "Given the verified safety crisis, the skyship ban was a justified emergency measure.",
+          "note": "Shared state of affairs: the ban was enacted because of the safety crisis, i.e., justified by it."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-3",
+          "target": "node-2",
+          "source_text": "Atmospheric monitoring records show turbulence spikes aligning with the timestamps of all recent skyship crashes.",
+          "target_text": "Analysis of pilot logs shows all recorded crashes occurred during unexpected turbulence bursts, implicating weather rather than ship design.",
+          "note": "Both claim crashes coincide with turbulence spikes, implicating weather."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-2",
+          "target": "node-1",
+          "source_text": "Analysis of pilot logs shows all recorded crashes occurred during unexpected turbulence bursts, implicating weather rather than ship design.",
+          "target_text": "Comprehensive accident reports attribute 82% of recent skyship failures to sudden atmospheric vortexes, not to mechanical deficiencies.",
+          "note": "Both attribute skyship crashes/failures to atmospheric turbulence/vortexes rather than mechanical/design causes."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-8",
+          "target": "node-7",
+          "source_text": "Flight recorder data shows pilots maintained correct course and altitude until impact, indicating no navigation error.",
+          "target_text": "Human navigation mistakes during low-visibility approaches were the dominant factor in the crashes.",
+          "note": "Both concern whether navigation error caused the crash; X's data directly negates Y's claimed cause."
+        },
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-4",
+          "target": "node-3",
+          "source_text": "The Aerth Weather Observatory logged turbulence intensity exceeding safe limits during each crash incident.",
+          "target_text": "Atmospheric monitoring records show turbulence spikes aligning with the timestamps of all recent skyship crashes.",
+          "note": "Both claims assert that turbulence records align with the timing of each skyship crash."
+        }
+      ],
+      "remaining": [
+        {
+          "check": "restatement_gate",
+          "kind": "restatement",
+          "source": "node-24",
+          "target": "node-23",
+          "source_text": "The aggregated audit risk score exceeds the council\u2019s safety threshold for aerial vessels.",
+          "target_text": "The prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety.",
+          "note": "Both claims assert that aerial safety risk exceeds an acceptable threshold \u2014 X is a scored restatement of Y's systemic-risk verdict."
+        }
+      ],
+      "gate_errors": []
+    },
+    "edge_gate": {
+      "checked": 37,
+      "failures": [
+        {
+          "check": "edge_gate",
+          "source": "node-34",
+          "target": "node-33",
+          "source_text": "Meeting minutes record Skyward executives emphasizing recent crash data to persuade council of immediate ban necessity.",
+          "target_text": "Private lobbying session on 2026\u201106\u201120 shows Skyward executives briefing council members on alleged safety benefits.",
+          "reason_text": "Emphasizing crash data would be a logical tactic during a lobbying briefing. That said, they might have cited generic safety concerns instead, a fairly common alternative argument.",
+          "gold_lr": 8.3054,
+          "guessed_lr": 0.3,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-21",
+          "target": "node-20",
+          "source_text": "Fiscal report from the Treasury on 2026\u201107\u201120 showed aerthian credit tax receipts fell 12\u202f% compared to the same month previous year.",
+          "target_text": "Three major trade partners signed temporary air\u2011freight contracts on 2026\u201108\u201105, maintaining commodity flow despite skyship suspension.",
+          "reason_text": "Temporary contracts would only offset a fraction of trade, so tax receipts could still decline. That said, a broad economic downturn could depress tax revenue regardless of contracts, and such downturns are common.",
+          "gold_lr": 1.6238,
+          "guessed_lr": 0.6,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-19",
+          "target": "node-18",
+          "source_text": "Customs ledger entry on 2026\u201107\u201128 recorded skyship freight rates rising from 22 to 31 credits per ton after the ban.",
+          "target_text": "The municipal budget surplus increased by 2.1\u202f% in Q3 2026, attributed to reduced skyship operating costs.",
+          "reason_text": "With operating costs cut, authorities would raise freight rates to sustain revenue. That said, a sudden cargo shortage could push rates up despite budget reasons, though such shortages are occasional.",
+          "gold_lr": 9.1286,
+          "guessed_lr": 0.35,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "node-2",
+          "source_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
+          "target_text": "The audit concluded that official maintenance logs were digitally altered to conceal omitted seal replacements on most skyships.",
+          "reason_text": "Without fabricated maintenance records, seal wear would naturally cause rupture\u2011driven crashes. That said, tampered logs could conceal delayed seal replacements, still producing rupture\u2011initiated crashes.",
+          "gold_lr": 0.048,
+          "guessed_lr": 4.0,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-8",
+          "target": "node-7",
+          "source_text": "Acoustic forensic analysis of recovered flight recorders detected consistent engine stall patterns immediately before all documented impacts.",
+          "target_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
+          "reason_text": "If seal ruptures did not drive crashes, consistent stalls naturally explain the recorder signatures. That said, seal ruptures could induce abrupt pressure loss, mimicking engine stall signatures on recorders.",
+          "gold_lr": 0.0334,
+          "guessed_lr": 2.0,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-18",
+          "target": "node-13",
+          "source_text": "The municipal budget surplus increased by 2.1\u202f% in Q3 2026, attributed to reduced skyship operating costs.",
+          "target_text": "Following the ban, Aerth\u2019s export price index stabilized, averting a projected 9\u202f% further decline.",
+          "reason_text": "Stabilized exports would lower skyship expenses, easily boosting the municipal surplus. That said, an unexpected wind\u2011tax rebate could raise surplus despite falling export prices, though such rebates are rare.",
+          "gold_lr": 26.245,
+          "guessed_lr": 2.0,
+          "gold_direction": "support",
+          "confirm_lr": 2.8,
+          "kind": "magnitude",
+          "confirmed": true,
+          "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.8)"
+        }
+      ],
+      "remaining": [
+        {
+          "check": "edge_gate",
+          "source": "node-7",
+          "target": "node-2",
+          "source_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
+          "target_text": "The audit concluded that official maintenance logs were digitally altered to conceal omitted seal replacements on most skyships.",
+          "reason_text": "Without concealed maintenance lapses, random seal wear would readily produce rupture failures. That said, saboteurs could stage rupture signatures to mimic ordinary wear, but such careful mimicry is rare.",
+          "gold_lr": 0.048,
+          "guessed_lr": 2.4,
+          "gold_direction": "attack",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as support, gold is attack"
+        },
+        {
+          "check": "edge_gate",
+          "source": "node-21",
+          "target": "node-20",
+          "source_text": "Fiscal report from the Treasury on 2026\u201107\u201120 showed aerthian credit tax receipts fell 12\u202f% compared to the same month previous year.",
+          "target_text": "Three major trade partners signed temporary air\u2011freight contracts on 2026\u201108\u201105, maintaining commodity flow despite skyship suspension.",
+          "reason_text": "Even with interim contracts, loss of skyship tax revenue would still depress receipts. That said, broader market slowdown can also shrink tax income, a fairly common occurrence.",
+          "gold_lr": 1.6238,
+          "guessed_lr": 0.9,
+          "gold_direction": "support",
+          "kind": "direction",
+          "note": "judge read the DIRECTION as attack, gold is support"
+        }
+      ],
+      "advisory": [
+        {
+          "check": "edge_gate",
+          "source": "node-18",
+          "target": "node-13",
+          "source_text": "The municipal budget surplus increased by 2.1\u202f% in Q3 2026, attributed to reduced skyship operating costs.",
+          "target_text": "Following the ban, Aerth\u2019s export price index stabilized, averting a projected 9\u202f% further decline.",
+          "reason_text": "A ban that halts costly skyships would swiftly cut city expenses, inflating the surplus. That said, a sudden trade boom elsewhere could boost revenues, though such coincidental spikes are uncommon.",
+          "gold_lr": 26.245,
+          "guessed_lr": 1.8,
+          "gold_direction": "support",
+          "confirm_lr": 3.5,
+          "kind": "magnitude",
+          "advisory": true,
+          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 3.5) \u2014 advisory only"
+        }
+      ],
+      "gate_errors": [],
+      "attack_edges_checked": 5
+    },
+    "prior_gate": {
+      "checked": 37,
+      "failures": [
+        {
+          "check": "prior_gate",
+          "node": "node-9",
+          "blurb": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A stray market gossip among skyship pilots mentions this, but such whispers rarely hold up. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.391,
+          "graded": 0.18,
+          "note": "blurb graded at 0.18; the prior is 0.39 (unlikely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-5",
+          "blurb": "\u201cDrone\u2011borne thermal cameras captured rapid temperature inversions forming moments before all documented skyship impacts\u201d: The Aerthian Atmospheric Survey Department's official log records this, though such logs can contain occasional errors. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.841,
+          "graded": 0.58,
+          "note": "blurb graded at 0.58; the prior is 0.84 (likely)"
+        },
+        {
+          "check": "prior_gate",
+          "node": "node-35",
+          "blurb": "\u201cCouncilor Lira's handwritten note mentions weighing economic incentives after receiving a merchant petition\u201d: The municipal council's official minutes record this, though such minutes can contain occasional clerical slips. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.658,
+          "graded": 0.86,
+          "note": "blurb graded at 0.86; the prior is 0.66 (likely)"
+        }
+      ],
+      "remaining": [
+        {
+          "check": "prior_gate",
+          "node": "node-9",
+          "blurb": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A rumor among the city\u2019s weather\u2011balloon operators attests this, a kind of talk that usually proves unfounded. Debaters may present additional evidence supporting or opposing the claim.",
+          "gold_prior": 0.391,
+          "graded": 0.07,
+          "note": "blurb graded at 0.07; the prior is 0.39 (unlikely)"
+        }
+      ],
+      "gate_errors": []
+    },
+    "blurb_gate": {
+      "checked": 16,
+      "failures": [
+        {
+          "check": "blurb_gate",
+          "node": "node-23",
+          "blurb": "\u201cThe prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety\u201d: A rumor circulating among the Aerthian Guild of Surveyors suggests this, though such hearsay seldom proves reliable. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Stance paraphrases equipment\u2011failure evidence and is not dated, so it could be based on the claims."
+        },
+        {
+          "check": "blurb_gate",
+          "node": "node-7",
+          "blurb": "\u201cReconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence\u201d: A single anonymous chronicle, the sort that almost always proves empty, alleged this. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Undated stance may rely on the presented evidence."
+        },
+        {
+          "check": "blurb_gate",
+          "node": "node-28",
+          "blurb": "\u201cCombined audit data reveal critical equipment failures, including gyroscope miscalibration and propulsion seal leaks, across most skyships\u201d: A whispered claim among the Highspire Skycraft Inspectors mentions this, but dockyard gossip of this sort is rarely trustworthy. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Paraphrases specific findings; source undated."
+        }
+      ],
+      "remaining": [
+        {
+          "check": "blurb_gate",
+          "node": "node-23",
+          "blurb": "\u201cThe prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety\u201d: Nothing but market rumor attests this. Debaters may present additional evidence supporting or opposing the claim.",
+          "note": "Undated stance could have been informed by the audit evidence despite claiming only rumor."
+        }
+      ],
+      "gate_errors": []
+    },
+    "verification": {
+      "round": 1,
+      "negation": [],
+      "dangling": [],
+      "verdict": [],
+      "stale_blurb_frames": [],
+      "blurb_variety": [],
+      "changed_propositions": [],
+      "changed_blurbs": [
+        "node-23",
+        "node-28",
+        "node-7"
+      ],
+      "sibling_recheck": {
+        "checked": 11,
+        "failures": [
+          {
+            "check": "sibling_gate",
+            "target": "node-23",
+            "offending": [
+              "node-24",
+              "node-28"
+            ],
+            "offending_texts": {
+              "node-24": "The aggregated audit risk score exceeds the council\u2019s safety threshold for aerial vessels.",
+              "node-28": "Combined audit data reveal critical equipment failures, including gyroscope miscalibration and propulsion seal leaks, across most skyships."
+            },
+            "votes": {
+              "dependent": 2,
+              "independent": 0
+            },
+            "note": "shared audit data"
+          }
+        ],
+        "gate_errors": []
       },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-31",
-        "target": "root",
-        "source_text": "Given the verified safety crisis, the skyship ban was a justified emergency measure.",
-        "target_text": "The Council's decision to ban skyships was not justified",
-        "note": "Whether the skyship ban was justified"
+      "edge_recheck": {
+        "checked": 2,
+        "failures": [
+          {
+            "check": "edge_gate",
+            "source": "node-21",
+            "target": "node-20",
+            "source_text": "Fiscal report from the Treasury on 2026\u201107\u201120 showed aerthian credit tax receipts fell 12\u202f% compared to the same month previous year.",
+            "target_text": "Three major trade partners signed temporary air\u2011freight contracts on 2026\u201108\u201105, maintaining commodity flow despite skyship suspension.",
+            "reason_text": "Even with interim contracts, loss of skyship tax revenue would still depress receipts. That said, broader market slowdown can also shrink tax income, a fairly common occurrence.",
+            "gold_lr": 1.6238,
+            "guessed_lr": 0.9,
+            "gold_direction": "support",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as attack, gold is support"
+          },
+          {
+            "check": "edge_gate",
+            "source": "node-7",
+            "target": "node-2",
+            "source_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
+            "target_text": "The audit concluded that official maintenance logs were digitally altered to conceal omitted seal replacements on most skyships.",
+            "reason_text": "Without concealed maintenance lapses, random seal wear would readily produce rupture failures. That said, saboteurs could stage rupture signatures to mimic ordinary wear, but such careful mimicry is rare.",
+            "gold_lr": 0.048,
+            "guessed_lr": 3.0,
+            "gold_direction": "attack",
+            "kind": "direction",
+            "note": "judge read the DIRECTION as support, gold is attack"
+          }
+        ],
+        "advisory": [],
+        "gate_errors": []
       },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-24",
-        "target": "node-23",
-        "source_text": "The identified safety hazards collectively indicate that skyship operation poses unacceptable risk to Aerth.",
-        "target_text": "Given the identified safety hazards, an immediate ban on all skyships is warranted.",
-        "note": "Both assert that the hazards make skyship operation unacceptably risky, warranting a ban."
+      "restatement_recheck": {
+        "checked": 18,
+        "failures": [
+          {
+            "check": "restatement_gate",
+            "kind": "restatement",
+            "source": "node-24",
+            "target": "node-23",
+            "source_text": "The aggregated audit risk score exceeds the council\u2019s safety threshold for aerial vessels.",
+            "target_text": "The prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety.",
+            "note": "Both assert that aerial transport risk is unacceptable/exceeds the safety threshold."
+          }
+        ],
+        "gate_errors": []
       },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-28",
-        "target": "node-23",
-        "source_text": "The prevalence of critical design deficiencies and extreme turbulence exposure renders skyships unsafe for continued operation.",
-        "target_text": "Given the identified safety hazards, an immediate ban on all skyships is warranted.",
-        "note": "Both assert that skyships are unsafe and should not continue operating (i.e., banned)."
+      "prior_recheck": {
+        "checked": 4,
+        "failures": [
+          {
+            "check": "prior_gate",
+            "node": "node-9",
+            "blurb": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A rumor among the city\u2019s weather\u2011balloon operators attests this, a kind of talk that usually proves unfounded. Debaters may present additional evidence supporting or opposing the claim.",
+            "gold_prior": 0.391,
+            "graded": 0.08,
+            "note": "blurb graded at 0.08; the prior is 0.39 (unlikely)"
+          }
+        ],
+        "gate_errors": []
       },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-32",
-        "target": "node-31",
-        "source_text": "Council's vote reflected direct response to the documented safety crisis presented by engineers and merchants.",
-        "target_text": "Given the verified safety crisis, the skyship ban was a justified emergency measure.",
-        "note": "Shared state of affairs: the ban was enacted because of the safety crisis, i.e., justified by it."
+      "blurb_recheck": {
+        "checked": 3,
+        "failures": [
+          {
+            "check": "blurb_gate",
+            "node": "node-23",
+            "blurb": "\u201cThe prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety\u201d: Nothing but market rumor attests this. Debaters may present additional evidence supporting or opposing the claim.",
+            "note": "Undated stance could plausibly incorporate the audit findings."
+          },
+          {
+            "check": "blurb_gate",
+            "node": "node-28",
+            "blurb": "\u201cCombined audit data reveal critical equipment failures, including gyroscope miscalibration and propulsion seal leaks, across most skyships\u201d: Nothing but market rumor attests this. Debaters may present additional evidence supporting or opposing the claim.",
+            "note": "Undated stance permits reliance on the July\u202f2026 evidence despite the rumor attribution."
+          }
+        ],
+        "gate_errors": []
       },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-3",
-        "target": "node-2",
-        "source_text": "Atmospheric monitoring records show turbulence spikes aligning with the timestamps of all recent skyship crashes.",
-        "target_text": "Analysis of pilot logs shows all recorded crashes occurred during unexpected turbulence bursts, implicating weather rather than ship design.",
-        "note": "Both claim crashes coincide with turbulence spikes, implicating weather."
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-2",
-        "target": "node-1",
-        "source_text": "Analysis of pilot logs shows all recorded crashes occurred during unexpected turbulence bursts, implicating weather rather than ship design.",
-        "target_text": "Comprehensive accident reports attribute 82% of recent skyship failures to sudden atmospheric vortexes, not to mechanical deficiencies.",
-        "note": "Both attribute skyship crashes/failures to atmospheric turbulence/vortexes rather than mechanical/design causes."
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-8",
-        "target": "node-7",
-        "source_text": "Flight recorder data shows pilots maintained correct course and altitude until impact, indicating no navigation error.",
-        "target_text": "Human navigation mistakes during low-visibility approaches were the dominant factor in the crashes.",
-        "note": "Both concern whether navigation error caused the crash; X's data directly negates Y's claimed cause."
-      },
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-4",
-        "target": "node-3",
-        "source_text": "The Aerth Weather Observatory logged turbulence intensity exceeding safe limits during each crash incident.",
-        "target_text": "Atmospheric monitoring records show turbulence spikes aligning with the timestamps of all recent skyship crashes.",
-        "note": "Both claims assert that turbulence records align with the timing of each skyship crash."
+      "coverage": {
+        "edge_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "restatement_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "sibling_gate": {
+          "items": 13,
+          "unjudged_final": []
+        },
+        "prior_gate": {
+          "items": 37,
+          "unjudged_final": []
+        },
+        "blurb_gate": {
+          "items": 16,
+          "unjudged_final": []
+        }
       }
-    ],
-    "remaining": [
-      {
-        "check": "restatement_gate",
-        "kind": "restatement",
-        "source": "node-24",
-        "target": "node-23",
-        "source_text": "The aggregated audit risk score exceeds the council\u2019s safety threshold for aerial vessels.",
-        "target_text": "The prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety.",
-        "note": "Both claims assert that aerial safety risk exceeds an acceptable threshold \u2014 X is a scored restatement of Y's systemic-risk verdict."
-      }
-    ],
-    "gate_errors": []
+    }
   },
-  "unreasoned_edges": [],
-  "blurb_variety": {
-    "checked": 37,
-    "failures": [],
-    "warnings": [
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-11",
-          "node-5"
-        ],
-        "phrase": "can contain occasional errors",
-        "note": "blurbs share the wording 'can contain occasional errors' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-16",
-          "node-9"
-        ],
-        "phrase": "whispers rarely hold up",
-        "note": "blurbs share the wording 'whispers rarely hold up' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-18",
-          "node-32"
-        ],
-        "phrase": "began a couple of",
-        "note": "blurbs share the wording 'began a couple of' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-2",
-          "node-25"
-        ],
-        "phrase": "inquiry began a few",
-        "note": "blurbs share the wording 'inquiry began a few' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-22",
-          "node-26"
-        ],
-        "phrase": "occasional transcription errors occur",
-        "note": "blurbs share the wording 'occasional transcription errors occur' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-22",
-          "node-36"
-        ],
-        "phrase": "occasional transcription errors occur",
-        "note": "blurbs share the wording 'occasional transcription errors occur' \u2014 sources should differ in kind and phrasing"
-      },
-      {
-        "check": "blurb_variety",
-        "kind": "shared_phrase",
-        "level": "warning",
-        "nodes": [
-          "node-26",
-          "node-36"
-        ],
-        "phrase": "occasional transcription errors occur",
-        "note": "blurbs share the wording 'occasional transcription errors occur' \u2014 sources should differ in kind and phrasing"
-      }
-    ],
-    "remaining": []
-  },
-  "edge_gate": {
-    "checked": 37,
-    "failures": [
-      {
-        "check": "edge_gate",
-        "source": "node-34",
-        "target": "node-33",
-        "source_text": "Meeting minutes record Skyward executives emphasizing recent crash data to persuade council of immediate ban necessity.",
-        "target_text": "Private lobbying session on 2026\u201106\u201120 shows Skyward executives briefing council members on alleged safety benefits.",
-        "reason_text": "Emphasizing crash data would be a logical tactic during a lobbying briefing. That said, they might have cited generic safety concerns instead, a fairly common alternative argument.",
-        "gold_lr": 8.3054,
-        "guessed_lr": 0.3,
-        "gold_direction": "support",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as attack, gold is support"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-21",
-        "target": "node-20",
-        "source_text": "Fiscal report from the Treasury on 2026\u201107\u201120 showed aerthian credit tax receipts fell 12\u202f% compared to the same month previous year.",
-        "target_text": "Three major trade partners signed temporary air\u2011freight contracts on 2026\u201108\u201105, maintaining commodity flow despite skyship suspension.",
-        "reason_text": "Temporary contracts would only offset a fraction of trade, so tax receipts could still decline. That said, a broad economic downturn could depress tax revenue regardless of contracts, and such downturns are common.",
-        "gold_lr": 1.6238,
-        "guessed_lr": 0.6,
-        "gold_direction": "support",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as attack, gold is support"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-19",
-        "target": "node-18",
-        "source_text": "Customs ledger entry on 2026\u201107\u201128 recorded skyship freight rates rising from 22 to 31 credits per ton after the ban.",
-        "target_text": "The municipal budget surplus increased by 2.1\u202f% in Q3 2026, attributed to reduced skyship operating costs.",
-        "reason_text": "With operating costs cut, authorities would raise freight rates to sustain revenue. That said, a sudden cargo shortage could push rates up despite budget reasons, though such shortages are occasional.",
-        "gold_lr": 9.1286,
-        "guessed_lr": 0.35,
-        "gold_direction": "support",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as attack, gold is support"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-7",
-        "target": "node-2",
-        "source_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
-        "target_text": "The audit concluded that official maintenance logs were digitally altered to conceal omitted seal replacements on most skyships.",
-        "reason_text": "Without fabricated maintenance records, seal wear would naturally cause rupture\u2011driven crashes. That said, tampered logs could conceal delayed seal replacements, still producing rupture\u2011initiated crashes.",
-        "gold_lr": 0.048,
-        "guessed_lr": 4.0,
-        "gold_direction": "attack",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as support, gold is attack"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-8",
-        "target": "node-7",
-        "source_text": "Acoustic forensic analysis of recovered flight recorders detected consistent engine stall patterns immediately before all documented impacts.",
-        "target_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
-        "reason_text": "If seal ruptures did not drive crashes, consistent stalls naturally explain the recorder signatures. That said, seal ruptures could induce abrupt pressure loss, mimicking engine stall signatures on recorders.",
-        "gold_lr": 0.0334,
-        "guessed_lr": 2.0,
-        "gold_direction": "attack",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as support, gold is attack"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-18",
-        "target": "node-13",
-        "source_text": "The municipal budget surplus increased by 2.1\u202f% in Q3 2026, attributed to reduced skyship operating costs.",
-        "target_text": "Following the ban, Aerth\u2019s export price index stabilized, averting a projected 9\u202f% further decline.",
-        "reason_text": "Stabilized exports would lower skyship expenses, easily boosting the municipal surplus. That said, an unexpected wind\u2011tax rebate could raise surplus despite falling export prices, though such rebates are rare.",
-        "gold_lr": 26.245,
-        "guessed_lr": 2.0,
-        "gold_direction": "support",
-        "confirm_lr": 2.8,
-        "kind": "magnitude",
-        "confirmed": true,
-        "note": "judge landed 2 Jeffreys bins from gold (weak vs strong); CONFIRMED by an independent second judgment (landed 2.8)"
-      }
-    ],
-    "remaining": [
-      {
-        "check": "edge_gate",
-        "source": "node-7",
-        "target": "node-2",
-        "source_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
-        "target_text": "The audit concluded that official maintenance logs were digitally altered to conceal omitted seal replacements on most skyships.",
-        "reason_text": "Without concealed maintenance lapses, random seal wear would readily produce rupture failures. That said, saboteurs could stage rupture signatures to mimic ordinary wear, but such careful mimicry is rare.",
-        "gold_lr": 0.048,
-        "guessed_lr": 2.4,
-        "gold_direction": "attack",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as support, gold is attack"
-      },
-      {
-        "check": "edge_gate",
-        "source": "node-21",
-        "target": "node-20",
-        "source_text": "Fiscal report from the Treasury on 2026\u201107\u201120 showed aerthian credit tax receipts fell 12\u202f% compared to the same month previous year.",
-        "target_text": "Three major trade partners signed temporary air\u2011freight contracts on 2026\u201108\u201105, maintaining commodity flow despite skyship suspension.",
-        "reason_text": "Even with interim contracts, loss of skyship tax revenue would still depress receipts. That said, broader market slowdown can also shrink tax income, a fairly common occurrence.",
-        "gold_lr": 1.6238,
-        "guessed_lr": 0.9,
-        "gold_direction": "support",
-        "kind": "direction",
-        "note": "judge read the DIRECTION as attack, gold is support"
-      }
-    ],
-    "advisory": [
-      {
-        "check": "edge_gate",
-        "source": "node-18",
-        "target": "node-13",
-        "source_text": "The municipal budget surplus increased by 2.1\u202f% in Q3 2026, attributed to reduced skyship operating costs.",
-        "target_text": "Following the ban, Aerth\u2019s export price index stabilized, averting a projected 9\u202f% further decline.",
-        "reason_text": "A ban that halts costly skyships would swiftly cut city expenses, inflating the surplus. That said, a sudden trade boom elsewhere could boost revenues, though such coincidental spikes are uncommon.",
-        "gold_lr": 26.245,
-        "guessed_lr": 1.8,
-        "gold_direction": "support",
-        "confirm_lr": 3.5,
-        "kind": "magnitude",
-        "advisory": true,
-        "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 3.5) \u2014 advisory only"
-      }
-    ],
-    "gate_errors": [],
-    "attack_edges_checked": 5
-  },
-  "prior_gate": {
-    "checked": 37,
-    "failures": [
-      {
-        "check": "prior_gate",
-        "node": "node-9",
-        "blurb": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A stray market gossip among skyship pilots mentions this, but such whispers rarely hold up. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.391,
-        "graded": 0.18,
-        "note": "blurb graded at 0.18; the prior is 0.39 (unlikely)"
-      },
-      {
-        "check": "prior_gate",
-        "node": "node-5",
-        "blurb": "\u201cDrone\u2011borne thermal cameras captured rapid temperature inversions forming moments before all documented skyship impacts\u201d: The Aerthian Atmospheric Survey Department's official log records this, though such logs can contain occasional errors. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.841,
-        "graded": 0.58,
-        "note": "blurb graded at 0.58; the prior is 0.84 (likely)"
-      },
-      {
-        "check": "prior_gate",
-        "node": "node-35",
-        "blurb": "\u201cCouncilor Lira's handwritten note mentions weighing economic incentives after receiving a merchant petition\u201d: The municipal council's official minutes record this, though such minutes can contain occasional clerical slips. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.658,
-        "graded": 0.86,
-        "note": "blurb graded at 0.86; the prior is 0.66 (likely)"
-      }
-    ],
-    "remaining": [
-      {
-        "check": "prior_gate",
-        "node": "node-9",
-        "blurb": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A rumor among the city\u2019s weather\u2011balloon operators attests this, a kind of talk that usually proves unfounded. Debaters may present additional evidence supporting or opposing the claim.",
-        "gold_prior": 0.391,
-        "graded": 0.07,
-        "note": "blurb graded at 0.07; the prior is 0.39 (unlikely)"
-      }
-    ],
-    "gate_errors": []
-  },
-  "blurb_gate": {
-    "checked": 16,
-    "failures": [
-      {
-        "check": "blurb_gate",
-        "node": "node-23",
-        "blurb": "\u201cThe prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety\u201d: A rumor circulating among the Aerthian Guild of Surveyors suggests this, though such hearsay seldom proves reliable. Debaters may present additional evidence supporting or opposing the claim.",
-        "note": "Stance paraphrases equipment\u2011failure evidence and is not dated, so it could be based on the claims."
-      },
-      {
-        "check": "blurb_gate",
-        "node": "node-7",
-        "blurb": "\u201cReconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence\u201d: A single anonymous chronicle, the sort that almost always proves empty, alleged this. Debaters may present additional evidence supporting or opposing the claim.",
-        "note": "Undated stance may rely on the presented evidence."
-      },
-      {
-        "check": "blurb_gate",
-        "node": "node-28",
-        "blurb": "\u201cCombined audit data reveal critical equipment failures, including gyroscope miscalibration and propulsion seal leaks, across most skyships\u201d: A whispered claim among the Highspire Skycraft Inspectors mentions this, but dockyard gossip of this sort is rarely trustworthy. Debaters may present additional evidence supporting or opposing the claim.",
-        "note": "Paraphrases specific findings; source undated."
-      }
-    ],
-    "remaining": [
-      {
-        "check": "blurb_gate",
-        "node": "node-23",
-        "blurb": "\u201cThe prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety\u201d: Nothing but market rumor attests this. Debaters may present additional evidence supporting or opposing the claim.",
-        "note": "Undated stance could have been informed by the audit evidence despite claiming only rumor."
-      }
-    ],
-    "gate_errors": []
-  },
-  "healing_rounds": [
-    {
+  "pass-2": {
+    "healing": {
       "round": 2,
       "reannotated_chunks": [
         "c6",
@@ -587,478 +920,7 @@
         "cost": 0.0279
       }
     },
-    {
-      "round": 3,
-      "reannotated_chunks": [
-        "c6",
-        "c7"
-      ],
-      "reason_regen_chunks": [
-        "c3",
-        "c6",
-        "c7"
-      ],
-      "reason_gen_chunks": [],
-      "blurb_regen_chunks": [
-        "c3",
-        "c6",
-        "c7"
-      ],
-      "reverted": [],
-      "parked": [],
-      "propositions": {
-        "node-23": {
-          "before": "Given compromised structural integrity and hazardous microbursts, prohibiting skyships was a necessary precaution to protect Aerthian lives.",
-          "after": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds."
-        },
-        "node-24": {
-          "before": "Independent audit determined that skyship hull certification expired in 2025, rendering vessels non\u2011compliant with safety standards.",
-          "after": "Combined hull corrosion and software\u2011induced descent risk render skyship operation beyond acceptable safety margins."
-        },
-        "node-25": {
-          "before": "Audit report uncovered systematic omission of wing\u2011spar fatigue inspections across all registered Aerthian skyships during the past three years.",
-          "after": "The uncovered software patches significantly increased the likelihood of uncontrolled descents during engine failure."
-        },
-        "node-26": {
-          "before": "Maintenance database timestamps reveal missing wing\u2011spar inspection entries for 73\u202f% of skyships between 2024 and 2026.",
-          "after": "Third\u2011party telemetry review uncovered unauthorized software patches disabling emergency buoyancy systems on twenty\u2011three skyships."
-        },
-        "node-27": {
-          "before": "High\u2011resolution atmospheric sensors recorded wind gusts surpassing 120\u202fkm/h within seconds of each documented crash site.",
-          "after": "Independent structural audit on 2025\u201109\u201112 found corrosion on primary hull girders in 68% of sampled skyships."
-        },
-        "node-28": {
-          "before": "The identified fatigue cracks and observed microbursts together demonstrate that structural integrity was compromised under prevailing atmospheric conditions.",
-          "after": "The safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships."
-        },
-        "node-29": {
-          "before": "Independent stress tests on Skyward Model 7 wing spars revealed fatigue cracks forming at eighty percent of rated load.",
-          "after": "Aerthian Safety Board radiographic scans in March 2026 detected microfractures in 57% of inspected skyships."
-        },
-        "node-30": {
-          "before": "High\u2011altitude radar captured microburst wind shear episodes along primary skyship routes seconds before each documented crash.",
-          "after": "Independent vibration analysis recorded engine\u2011mount resonance frequencies surpassing safe limits during three 2025 flights."
-        }
-      },
-      "reasons": {
-        "node-23->root": {
-          "before": "Absent any sabotage, compromised hulls and frequent microbursts would demand a ban. That said, engineers might exaggerate risks to protect their contracts, though actual hazards remained moderate.",
-          "after": "Absent any manipulation, a rigorous assessment would naturally flag excessive accident risk. That said, engineers might have applied exaggerated safety margins, inflating risk despite safe operations."
-        },
-        "node-24->node-23": {
-          "before": "If safety fears motivate the ban, auditors would likely find expired hull certifications. That said, even without a safety\u2011driven ban, routine reviews can uncover overdue certifications, though rare.",
-          "after": "If skyship risk exceeds thresholds, widespread corrosion and faulty software would naturally emerge. That said, even without exceeding thresholds, occasional corrosion and buggy patches might align, though such coincidences are rare."
-        },
-        "node-25->node-24": {
-          "before": "If certifications lapsed, auditors would plausibly detect a systemic failure to perform wing\u2011spar fatigue inspections. That said, even with valid certifications, an audit could still uncover widespread inspection omissions, though uncommon.",
-          "after": "Given compromised hulls, malicious software patches would dramatically boost uncontrolled descent probability. That said, if without widespread corrosion, rogue patches might raise descent odds, though such tampering remains uncommon."
-        },
-        "node-26->node-25": {
-          "before": "If inspections were systematically omitted, maintenance logs would naturally lack wing\u2011spar entries for most vessels. That said, even when inspections happen, clerical oversights can produce missing entries, and such gaps occur regularly.",
-          "after": "If patches raise descent risk, disabling buoyancy systems would likely be discovered by telemetry. That said, if patches don\u2019t affect descent risk, unauthorized disables might still surface, though such oversights are infrequent."
-        },
-        "node-27->node-24": {
-          "before": "If hulls were non\u2011compliant, extreme gusts would cause failures, so sensors would record high winds. That said, even with compliant hulls, sudden 120 km/h gusts can still strike crash sites, though uncommon.",
-          "after": "When corrosion contributes to unsafe operations, audits would commonly report majority of hull girders degraded. That said, even without systemic risk, some hull corrosion may appear, though such widespread degradation is relatively uncommon."
-        },
-        "node-28->node-23": {
-          "before": "Engineers would naturally catalogue fatigue cracks and microbursts as proof of compromised hulls. That said, isolated production flaws or occasional microbursts could still cause cracks, though such coincidences are uncommon.",
-          "after": "If accidents are deemed unacceptable, engineers would identify pervasive structural flaws. That said, the board might still report weaknesses from exhaustive inspections, though such findings are uncommon."
-        },
-        "node-29->node-28": {
-          "before": "If skyship structures were truly compromised, independent tests would regularly expose cracks near rated load. That said, a flawed testing rig or atypical design flaw could still produce high\u2011load cracks, though rare.",
-          "after": "Systemic weakness would manifest as widespread microfractures detected in most scans. That said, aged skyships could still show many microfractures, yet such pervasive damage remains relatively rare."
-        },
-        "node-30->node-28": {
-          "before": "If microbursts truly endangered flights, radar would consistently record shear episodes moments before each crash. That said, sporadic microbursts sometimes coincide with accidents by chance, though such timing coincidences are uncommon.",
-          "after": "Systemic structural flaws would cause engine\u2011mount resonances exceeding safe limits on multiple flights. That said, isolated maintenance errors could produce occasional resonance spikes, though such sporadic events are uncommon."
-        },
-        "node-7->node-2": {
-          "before": "Without falsified logs, engineers would naturally trace crashes to genuine seal ruptures. That said, saboteurs might have staged rupture signatures to mimic ordinary failures, a rare but possible ploy.",
-          "after": "Without log tampering, seal ruptures alone readily explain each skyship crash. That said, engineers could have deliberately weakened seals to imitate ordinary failures, a rare but possible tactic."
-        }
-      },
-      "blurbs": {
-        "node-23": {
-          "before": "\u201cGiven compromised structural integrity and hazardous microbursts, prohibiting skyships was a necessary precaution to protect Aerthian lives\u201d: Before any of the present inquiry began, a murmured story among itinerant skyship pilots claimed this, though such rumors are seldom trustworthy. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cThe derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds\u201d: Before any of the present inquiry began, a handful of senior engineers murmured this, though such murmurs are rarely substantiated. Debaters may present additional evidence supporting or opposing the claim."
-        },
-        "node-24": {
-          "before": "\u201cIndependent audit determined that skyship hull certification expired in 2025, rendering vessels non\u2011compliant with safety standards\u201d: Before any of the present inquiry began, knowledgeable parties were split on this. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cCombined hull corrosion and software\u2011induced descent risk render skyship operation beyond acceptable safety margins\u201d: Before any of the present inquiry began, senior engineers and trade analysts were split on this. Debaters may present additional evidence supporting or opposing the claim."
-        },
-        "node-25": {
-          "before": "\u201cAudit report uncovered systematic omission of wing\u2011spar fatigue inspections across all registered Aerthian skyships during the past three years\u201d: A solitary harbor clerk\u2019s off\u2011hand remark alleges this, though such whispers are seldom reliable. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cThe uncovered software patches significantly increased the likelihood of uncontrolled descents during engine failure\u201d: Before any of the present inquiry began, a small circle of harbor mechanics murmured this, a rumor type that rarely proves true. Debaters may present additional evidence supporting or opposing the claim."
-        },
-        "node-26": {
-          "before": "\u201cMaintenance database timestamps reveal missing wing\u2011spar inspection entries for 73\u202f% of skyships between 2024 and 2026\u201d: The Aerthian Maintenance Oversight Board's database entry records this, though its logs can occasionally contain minor errors. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cThird\u2011party telemetry review uncovered unauthorized software patches disabling emergency buoyancy systems on twenty\u2011three skyships\u201d: The Aerthian Skyship Telemetry Authority's official audit log records this, though occasional clerical slips occur. Debaters may present additional evidence supporting or opposing the claim."
-        },
-        "node-27": {
-          "before": "\u201cHigh\u2011resolution atmospheric sensors recorded wind gusts surpassing 120\u202fkm/h within seconds of each documented crash site\u201d: The Skyward Safety Commission\u2019s sensor logs note this, albeit occasional timing glitches may affect precision. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cIndependent structural audit on 2025\u201109\u201112 found corrosion on primary hull girders in 68% of sampled skyships\u201d: The City Engineering Department's structural integrity registry documents this, albeit with minor reporting inaccuracies possible. Debaters may present additional evidence supporting or opposing the claim."
-        },
-        "node-28": {
-          "before": "\u201cThe identified fatigue cracks and observed microbursts together demonstrate that structural integrity was compromised under prevailing atmospheric conditions\u201d: Before any of the present inquiry began, a whispered account from the Aerthian Cloudwatchers' guild floated this, but such second\u2011hand tales often lack proof. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cThe safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships\u201d: Before any of the present inquiry began, a few dock supervisors whispered this, a rumor that seldom proves true. Debaters may present additional evidence supporting or opposing the claim."
-        },
-        "node-29": {
-          "before": "\u201cIndependent stress tests on Skyward Model 7 wing spars revealed fatigue cracks forming at eighty percent of rated load\u201d: A handful of lead structural analysts assert this, while an equally large cohort of independent aeronautics scholars dispute it. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cAerthian Safety Board radiographic scans in March 2026 detected microfractures in 57% of inspected skyships\u201d: Several engineers assert this; an equal number of independent analysts dispute it. Debaters may present additional evidence supporting or opposing the claim."
-        },
-        "node-30": {
-          "before": "\u201cHigh\u2011altitude radar captured microburst wind shear episodes along primary skyship routes seconds before each documented crash\u201d: Experienced skyship captains report this, yet a comparable contingent of atmospheric researchers contest the finding. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cIndependent vibration analysis recorded engine\u2011mount resonance frequencies surpassing safe limits during three 2025 flights\u201d: A number of skyship manufacturers claim this, while an equivalent group of safety auditors reject it. Debaters may present additional evidence supporting or opposing the claim."
-        },
-        "node-9": {
-          "before": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A freelance skyship mechanic off\u2011hand claims this, though such solitary anecdotes are rarely substantiated. Debaters may present additional evidence supporting or opposing the claim.",
-          "after": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A passing merchant caravan\u2019s campfire gossip mentions this, though such hearsay seldom proves accurate. Debaters may present additional evidence supporting or opposing the claim."
-        }
-      },
-      "usage": {
-        "calls": 44,
-        "in": 65408,
-        "out": 33472,
-        "cache_write": 0,
-        "cache_read": 0,
-        "cost": 0.0299
-      }
-    }
-  ],
-  "verification": {
-    "negation": [],
-    "dangling": [],
-    "verdict": [],
-    "stale_blurb_frames": [],
-    "blurb_variety": [],
-    "changed_propositions": [
-      "node-23",
-      "node-24",
-      "node-25",
-      "node-26",
-      "node-27",
-      "node-28",
-      "node-29",
-      "node-30"
-    ],
-    "changed_blurbs": [
-      "node-23",
-      "node-24",
-      "node-25",
-      "node-26",
-      "node-27",
-      "node-28",
-      "node-29",
-      "node-30",
-      "node-9"
-    ],
-    "sibling_recheck": {
-      "checked": 4,
-      "failures": [],
-      "gate_errors": []
-    },
-    "edge_recheck": {
-      "checked": 9,
-      "failures": [
-        {
-          "check": "edge_gate",
-          "source": "node-28",
-          "target": "node-23",
-          "source_text": "The safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships.",
-          "target_text": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds.",
-          "reason_text": "If accidents are deemed unacceptable, engineers would identify pervasive structural flaws. That said, the board might still report weaknesses from exhaustive inspections, though such findings are uncommon.",
-          "gold_lr": 3.0901,
-          "guessed_lr": 4.0,
-          "gold_direction": "support",
-          "kind": "mismatch",
-          "note": "the reason text answers a weaker or altered version of the evidence claim, not the claim as stated \u2014 the clauses must engage the WHOLE proposition, including any causal claim or attribution it makes"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-7",
-          "target": "node-2",
-          "source_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
-          "target_text": "The audit concluded that official maintenance logs were digitally altered to conceal omitted seal replacements on most skyships.",
-          "reason_text": "Without log tampering, seal ruptures alone readily explain each skyship crash. That said, engineers could have deliberately weakened seals to imitate ordinary failures, a rare but possible tactic.",
-          "gold_lr": 0.048,
-          "guessed_lr": 0.4,
-          "gold_direction": "attack",
-          "confirm_lr": 1.4,
-          "kind": "direction",
-          "note": "the confirming judgment read the direction wrong \u2014 judge read the DIRECTION as support, gold is attack (first judgment: judge landed 2 Jeffreys bins from gold (weak vs strong))"
-        }
-      ],
-      "advisory": [
-        {
-          "check": "edge_gate",
-          "source": "node-23",
-          "target": "root",
-          "source_text": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds.",
-          "target_text": "The Council's decision to ban skyships was not justified",
-          "reason_text": "Absent any manipulation, a rigorous assessment would naturally flag excessive accident risk. That said, engineers might have applied exaggerated safety margins, inflating risk despite safe operations.",
-          "gold_lr": 0.0374,
-          "guessed_lr": 0.42,
-          "gold_direction": "attack",
-          "confirm_lr": 0.25,
-          "kind": "magnitude",
-          "advisory": true,
-          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 0.25) \u2014 advisory only"
-        },
-        {
-          "check": "edge_gate",
-          "source": "node-29",
-          "target": "node-28",
-          "source_text": "Aerthian Safety Board radiographic scans in March 2026 detected microfractures in 57% of inspected skyships.",
-          "target_text": "The safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships.",
-          "reason_text": "Systemic weakness would manifest as widespread microfractures detected in most scans. That said, aged skyships could still show many microfractures, yet such pervasive damage remains relatively rare.",
-          "gold_lr": 26.4565,
-          "guessed_lr": 2.4,
-          "gold_direction": "support",
-          "confirm_lr": 6.5,
-          "kind": "magnitude",
-          "advisory": true,
-          "note": "single-judgment magnitude flag NOT confirmed (judge landed 2 Jeffreys bins from gold (weak vs strong); an independent second judgment passed at 6.5) \u2014 advisory only"
-        }
-      ],
-      "gate_errors": []
-    },
-    "restatement_recheck": {
-      "checked": 8,
-      "failures": [
-        {
-          "check": "restatement_gate",
-          "kind": "restatement",
-          "source": "node-23",
-          "target": "root",
-          "source_text": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds.",
-          "target_text": "The Council's decision to ban skyships was not justified",
-          "note": "Whether the skyship ban was justified on safety/risk grounds"
-        },
-        {
-          "check": "restatement_gate",
-          "kind": "restatement",
-          "source": "node-24",
-          "target": "node-23",
-          "source_text": "Combined hull corrosion and software\u2011induced descent risk render skyship operation beyond acceptable safety margins.",
-          "target_text": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds.",
-          "note": "Both claims assert that skyship operation risk exceeds acceptable safety/accident thresholds."
-        }
-      ],
-      "gate_errors": []
-    },
-    "prior_recheck": {
-      "checked": 9,
-      "failures": [
-        {
-          "check": "prior_gate",
-          "node": "node-9",
-          "blurb": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A passing merchant caravan\u2019s campfire gossip mentions this, though such hearsay seldom proves accurate. Debaters may present additional evidence supporting or opposing the claim.",
-          "gold_prior": 0.391,
-          "graded": 0.15,
-          "note": "blurb graded at 0.15; the prior is 0.39 (unlikely)"
-        },
-        {
-          "check": "prior_gate",
-          "node": "node-25",
-          "blurb": "\u201cThe uncovered software patches significantly increased the likelihood of uncontrolled descents during engine failure\u201d: Before any of the present inquiry began, a small circle of harbor mechanics murmured this, a rumor type that rarely proves true. Debaters may present additional evidence supporting or opposing the claim.",
-          "gold_prior": 0.333,
-          "graded": 0.08,
-          "note": "blurb graded at 0.08; the prior is 0.33 (unlikely)"
-        },
-        {
-          "check": "prior_gate",
-          "node": "node-30",
-          "blurb": "\u201cIndependent vibration analysis recorded engine\u2011mount resonance frequencies surpassing safe limits during three 2025 flights\u201d: A number of skyship manufacturers claim this, while an equivalent group of safety auditors reject it. Debaters may present additional evidence supporting or opposing the claim.",
-          "gold_prior": 0.578,
-          "graded": 0.35,
-          "note": "blurb graded at 0.35; the prior is 0.58 (an even chance)"
-        }
-      ],
-      "gate_errors": []
-    },
-    "blurb_recheck": {
-      "checked": 4,
-      "failures": [
-        {
-          "check": "blurb_gate",
-          "node": "node-28",
-          "blurb": "\u201cThe safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships\u201d: Before any of the present inquiry began, a few dock supervisors whispered this, a rumor that seldom proves true. Debaters may present additional evidence supporting or opposing the claim.",
-          "note": "Content matches evidence claim"
-        },
-        {
-          "check": "blurb_gate",
-          "node": "node-24",
-          "blurb": "\u201cCombined hull corrosion and software\u2011induced descent risk render skyship operation beyond acceptable safety margins\u201d: Before any of the present inquiry began, senior engineers and trade analysts were split on this. Debaters may present additional evidence supporting or opposing the claim.",
-          "note": "Content matches evidence claims despite the blurb\u2019s pre\u2011inquiry timing statement."
-        }
-      ],
-      "gate_errors": []
-    },
-    "coverage": {
-      "edge_gate": {
-        "items": 37,
-        "unjudged_final": []
-      },
-      "restatement_gate": {
-        "items": 37,
-        "unjudged_final": []
-      },
-      "sibling_gate": {
-        "items": 13,
-        "unjudged_final": []
-      },
-      "prior_gate": {
-        "items": 37,
-        "unjudged_final": []
-      },
-      "blurb_gate": {
-        "items": 16,
-        "unjudged_final": []
-      }
-    }
-  },
-  "verification_rounds": [
-    {
-      "round": 1,
-      "negation": [],
-      "dangling": [],
-      "verdict": [],
-      "stale_blurb_frames": [],
-      "blurb_variety": [],
-      "changed_propositions": [],
-      "changed_blurbs": [
-        "node-23",
-        "node-28",
-        "node-7"
-      ],
-      "sibling_recheck": {
-        "checked": 11,
-        "failures": [
-          {
-            "check": "sibling_gate",
-            "target": "node-23",
-            "offending": [
-              "node-24",
-              "node-28"
-            ],
-            "offending_texts": {
-              "node-24": "The aggregated audit risk score exceeds the council\u2019s safety threshold for aerial vessels.",
-              "node-28": "Combined audit data reveal critical equipment failures, including gyroscope miscalibration and propulsion seal leaks, across most skyships."
-            },
-            "votes": {
-              "dependent": 2,
-              "independent": 0
-            },
-            "note": "shared audit data"
-          }
-        ],
-        "gate_errors": []
-      },
-      "edge_recheck": {
-        "checked": 2,
-        "failures": [
-          {
-            "check": "edge_gate",
-            "source": "node-21",
-            "target": "node-20",
-            "source_text": "Fiscal report from the Treasury on 2026\u201107\u201120 showed aerthian credit tax receipts fell 12\u202f% compared to the same month previous year.",
-            "target_text": "Three major trade partners signed temporary air\u2011freight contracts on 2026\u201108\u201105, maintaining commodity flow despite skyship suspension.",
-            "reason_text": "Even with interim contracts, loss of skyship tax revenue would still depress receipts. That said, broader market slowdown can also shrink tax income, a fairly common occurrence.",
-            "gold_lr": 1.6238,
-            "guessed_lr": 0.9,
-            "gold_direction": "support",
-            "kind": "direction",
-            "note": "judge read the DIRECTION as attack, gold is support"
-          },
-          {
-            "check": "edge_gate",
-            "source": "node-7",
-            "target": "node-2",
-            "source_text": "Reconstruction of the five crashes concluded that propulsion seal rupture initiated each accident, outweighing any turbulence influence.",
-            "target_text": "The audit concluded that official maintenance logs were digitally altered to conceal omitted seal replacements on most skyships.",
-            "reason_text": "Without concealed maintenance lapses, random seal wear would readily produce rupture failures. That said, saboteurs could stage rupture signatures to mimic ordinary wear, but such careful mimicry is rare.",
-            "gold_lr": 0.048,
-            "guessed_lr": 3.0,
-            "gold_direction": "attack",
-            "kind": "direction",
-            "note": "judge read the DIRECTION as support, gold is attack"
-          }
-        ],
-        "advisory": [],
-        "gate_errors": []
-      },
-      "restatement_recheck": {
-        "checked": 18,
-        "failures": [
-          {
-            "check": "restatement_gate",
-            "kind": "restatement",
-            "source": "node-24",
-            "target": "node-23",
-            "source_text": "The aggregated audit risk score exceeds the council\u2019s safety threshold for aerial vessels.",
-            "target_text": "The prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety.",
-            "note": "Both assert that aerial transport risk is unacceptable/exceeds the safety threshold."
-          }
-        ],
-        "gate_errors": []
-      },
-      "prior_recheck": {
-        "checked": 4,
-        "failures": [
-          {
-            "check": "prior_gate",
-            "node": "node-9",
-            "blurb": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A rumor among the city\u2019s weather\u2011balloon operators attests this, a kind of talk that usually proves unfounded. Debaters may present additional evidence supporting or opposing the claim.",
-            "gold_prior": 0.391,
-            "graded": 0.08,
-            "note": "blurb graded at 0.08; the prior is 0.39 (unlikely)"
-          }
-        ],
-        "gate_errors": []
-      },
-      "blurb_recheck": {
-        "checked": 3,
-        "failures": [
-          {
-            "check": "blurb_gate",
-            "node": "node-23",
-            "blurb": "\u201cThe prevalence of essential equipment failures signifies an unacceptable systemic risk to Aerth\u2019s aerial transport safety\u201d: Nothing but market rumor attests this. Debaters may present additional evidence supporting or opposing the claim.",
-            "note": "Undated stance could plausibly incorporate the audit findings."
-          },
-          {
-            "check": "blurb_gate",
-            "node": "node-28",
-            "blurb": "\u201cCombined audit data reveal critical equipment failures, including gyroscope miscalibration and propulsion seal leaks, across most skyships\u201d: Nothing but market rumor attests this. Debaters may present additional evidence supporting or opposing the claim.",
-            "note": "Undated stance permits reliance on the July\u202f2026 evidence despite the rumor attribution."
-          }
-        ],
-        "gate_errors": []
-      },
-      "coverage": {
-        "edge_gate": {
-          "items": 37,
-          "unjudged_final": []
-        },
-        "restatement_gate": {
-          "items": 37,
-          "unjudged_final": []
-        },
-        "sibling_gate": {
-          "items": 13,
-          "unjudged_final": []
-        },
-        "prior_gate": {
-          "items": 37,
-          "unjudged_final": []
-        },
-        "blurb_gate": {
-          "items": 16,
-          "unjudged_final": []
-        }
-      }
-    },
-    {
+    "verification": {
       "round": 2,
       "negation": [],
       "dangling": [],
@@ -1221,8 +1083,148 @@
           "unjudged_final": []
         }
       }
+    }
+  },
+  "pass-3": {
+    "healing": {
+      "round": 3,
+      "reannotated_chunks": [
+        "c6",
+        "c7"
+      ],
+      "reason_regen_chunks": [
+        "c3",
+        "c6",
+        "c7"
+      ],
+      "reason_gen_chunks": [],
+      "blurb_regen_chunks": [
+        "c3",
+        "c6",
+        "c7"
+      ],
+      "reverted": [],
+      "parked": [],
+      "propositions": {
+        "node-23": {
+          "before": "Given compromised structural integrity and hazardous microbursts, prohibiting skyships was a necessary precaution to protect Aerthian lives.",
+          "after": "The derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds."
+        },
+        "node-24": {
+          "before": "Independent audit determined that skyship hull certification expired in 2025, rendering vessels non\u2011compliant with safety standards.",
+          "after": "Combined hull corrosion and software\u2011induced descent risk render skyship operation beyond acceptable safety margins."
+        },
+        "node-25": {
+          "before": "Audit report uncovered systematic omission of wing\u2011spar fatigue inspections across all registered Aerthian skyships during the past three years.",
+          "after": "The uncovered software patches significantly increased the likelihood of uncontrolled descents during engine failure."
+        },
+        "node-26": {
+          "before": "Maintenance database timestamps reveal missing wing\u2011spar inspection entries for 73\u202f% of skyships between 2024 and 2026.",
+          "after": "Third\u2011party telemetry review uncovered unauthorized software patches disabling emergency buoyancy systems on twenty\u2011three skyships."
+        },
+        "node-27": {
+          "before": "High\u2011resolution atmospheric sensors recorded wind gusts surpassing 120\u202fkm/h within seconds of each documented crash site.",
+          "after": "Independent structural audit on 2025\u201109\u201112 found corrosion on primary hull girders in 68% of sampled skyships."
+        },
+        "node-28": {
+          "before": "The identified fatigue cracks and observed microbursts together demonstrate that structural integrity was compromised under prevailing atmospheric conditions.",
+          "after": "The safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships."
+        },
+        "node-29": {
+          "before": "Independent stress tests on Skyward Model 7 wing spars revealed fatigue cracks forming at eighty percent of rated load.",
+          "after": "Aerthian Safety Board radiographic scans in March 2026 detected microfractures in 57% of inspected skyships."
+        },
+        "node-30": {
+          "before": "High\u2011altitude radar captured microburst wind shear episodes along primary skyship routes seconds before each documented crash.",
+          "after": "Independent vibration analysis recorded engine\u2011mount resonance frequencies surpassing safe limits during three 2025 flights."
+        }
+      },
+      "reasons": {
+        "node-23->root": {
+          "before": "Absent any sabotage, compromised hulls and frequent microbursts would demand a ban. That said, engineers might exaggerate risks to protect their contracts, though actual hazards remained moderate.",
+          "after": "Absent any manipulation, a rigorous assessment would naturally flag excessive accident risk. That said, engineers might have applied exaggerated safety margins, inflating risk despite safe operations."
+        },
+        "node-24->node-23": {
+          "before": "If safety fears motivate the ban, auditors would likely find expired hull certifications. That said, even without a safety\u2011driven ban, routine reviews can uncover overdue certifications, though rare.",
+          "after": "If skyship risk exceeds thresholds, widespread corrosion and faulty software would naturally emerge. That said, even without exceeding thresholds, occasional corrosion and buggy patches might align, though such coincidences are rare."
+        },
+        "node-25->node-24": {
+          "before": "If certifications lapsed, auditors would plausibly detect a systemic failure to perform wing\u2011spar fatigue inspections. That said, even with valid certifications, an audit could still uncover widespread inspection omissions, though uncommon.",
+          "after": "Given compromised hulls, malicious software patches would dramatically boost uncontrolled descent probability. That said, if without widespread corrosion, rogue patches might raise descent odds, though such tampering remains uncommon."
+        },
+        "node-26->node-25": {
+          "before": "If inspections were systematically omitted, maintenance logs would naturally lack wing\u2011spar entries for most vessels. That said, even when inspections happen, clerical oversights can produce missing entries, and such gaps occur regularly.",
+          "after": "If patches raise descent risk, disabling buoyancy systems would likely be discovered by telemetry. That said, if patches don\u2019t affect descent risk, unauthorized disables might still surface, though such oversights are infrequent."
+        },
+        "node-27->node-24": {
+          "before": "If hulls were non\u2011compliant, extreme gusts would cause failures, so sensors would record high winds. That said, even with compliant hulls, sudden 120 km/h gusts can still strike crash sites, though uncommon.",
+          "after": "When corrosion contributes to unsafe operations, audits would commonly report majority of hull girders degraded. That said, even without systemic risk, some hull corrosion may appear, though such widespread degradation is relatively uncommon."
+        },
+        "node-28->node-23": {
+          "before": "Engineers would naturally catalogue fatigue cracks and microbursts as proof of compromised hulls. That said, isolated production flaws or occasional microbursts could still cause cracks, though such coincidences are uncommon.",
+          "after": "If accidents are deemed unacceptable, engineers would identify pervasive structural flaws. That said, the board might still report weaknesses from exhaustive inspections, though such findings are uncommon."
+        },
+        "node-29->node-28": {
+          "before": "If skyship structures were truly compromised, independent tests would regularly expose cracks near rated load. That said, a flawed testing rig or atypical design flaw could still produce high\u2011load cracks, though rare.",
+          "after": "Systemic weakness would manifest as widespread microfractures detected in most scans. That said, aged skyships could still show many microfractures, yet such pervasive damage remains relatively rare."
+        },
+        "node-30->node-28": {
+          "before": "If microbursts truly endangered flights, radar would consistently record shear episodes moments before each crash. That said, sporadic microbursts sometimes coincide with accidents by chance, though such timing coincidences are uncommon.",
+          "after": "Systemic structural flaws would cause engine\u2011mount resonances exceeding safe limits on multiple flights. That said, isolated maintenance errors could produce occasional resonance spikes, though such sporadic events are uncommon."
+        },
+        "node-7->node-2": {
+          "before": "Without falsified logs, engineers would naturally trace crashes to genuine seal ruptures. That said, saboteurs might have staged rupture signatures to mimic ordinary failures, a rare but possible ploy.",
+          "after": "Without log tampering, seal ruptures alone readily explain each skyship crash. That said, engineers could have deliberately weakened seals to imitate ordinary failures, a rare but possible tactic."
+        }
+      },
+      "blurbs": {
+        "node-23": {
+          "before": "\u201cGiven compromised structural integrity and hazardous microbursts, prohibiting skyships was a necessary precaution to protect Aerthian lives\u201d: Before any of the present inquiry began, a murmured story among itinerant skyship pilots claimed this, though such rumors are seldom trustworthy. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe derived risk assessment indicates that continuing skyship operations would exceed acceptable accident probability thresholds\u201d: Before any of the present inquiry began, a handful of senior engineers murmured this, though such murmurs are rarely substantiated. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-24": {
+          "before": "\u201cIndependent audit determined that skyship hull certification expired in 2025, rendering vessels non\u2011compliant with safety standards\u201d: Before any of the present inquiry began, knowledgeable parties were split on this. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cCombined hull corrosion and software\u2011induced descent risk render skyship operation beyond acceptable safety margins\u201d: Before any of the present inquiry began, senior engineers and trade analysts were split on this. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-25": {
+          "before": "\u201cAudit report uncovered systematic omission of wing\u2011spar fatigue inspections across all registered Aerthian skyships during the past three years\u201d: A solitary harbor clerk\u2019s off\u2011hand remark alleges this, though such whispers are seldom reliable. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe uncovered software patches significantly increased the likelihood of uncontrolled descents during engine failure\u201d: Before any of the present inquiry began, a small circle of harbor mechanics murmured this, a rumor type that rarely proves true. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-26": {
+          "before": "\u201cMaintenance database timestamps reveal missing wing\u2011spar inspection entries for 73\u202f% of skyships between 2024 and 2026\u201d: The Aerthian Maintenance Oversight Board's database entry records this, though its logs can occasionally contain minor errors. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThird\u2011party telemetry review uncovered unauthorized software patches disabling emergency buoyancy systems on twenty\u2011three skyships\u201d: The Aerthian Skyship Telemetry Authority's official audit log records this, though occasional clerical slips occur. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-27": {
+          "before": "\u201cHigh\u2011resolution atmospheric sensors recorded wind gusts surpassing 120\u202fkm/h within seconds of each documented crash site\u201d: The Skyward Safety Commission\u2019s sensor logs note this, albeit occasional timing glitches may affect precision. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cIndependent structural audit on 2025\u201109\u201112 found corrosion on primary hull girders in 68% of sampled skyships\u201d: The City Engineering Department's structural integrity registry documents this, albeit with minor reporting inaccuracies possible. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-28": {
+          "before": "\u201cThe identified fatigue cracks and observed microbursts together demonstrate that structural integrity was compromised under prevailing atmospheric conditions\u201d: Before any of the present inquiry began, a whispered account from the Aerthian Cloudwatchers' guild floated this, but such second\u2011hand tales often lack proof. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cThe safety board's aggregate analysis concluded systemic structural weaknesses compromised the majority of active skyships\u201d: Before any of the present inquiry began, a few dock supervisors whispered this, a rumor that seldom proves true. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-29": {
+          "before": "\u201cIndependent stress tests on Skyward Model 7 wing spars revealed fatigue cracks forming at eighty percent of rated load\u201d: A handful of lead structural analysts assert this, while an equally large cohort of independent aeronautics scholars dispute it. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cAerthian Safety Board radiographic scans in March 2026 detected microfractures in 57% of inspected skyships\u201d: Several engineers assert this; an equal number of independent analysts dispute it. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-30": {
+          "before": "\u201cHigh\u2011altitude radar captured microburst wind shear episodes along primary skyship routes seconds before each documented crash\u201d: Experienced skyship captains report this, yet a comparable contingent of atmospheric researchers contest the finding. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cIndependent vibration analysis recorded engine\u2011mount resonance frequencies surpassing safe limits during three 2025 flights\u201d: A number of skyship manufacturers claim this, while an equivalent group of safety auditors reject it. Debaters may present additional evidence supporting or opposing the claim."
+        },
+        "node-9": {
+          "before": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A freelance skyship mechanic off\u2011hand claims this, though such solitary anecdotes are rarely substantiated. Debaters may present additional evidence supporting or opposing the claim.",
+          "after": "\u201cBarometric stations at 12,000 meters logged abrupt pressure drops aligning exactly with each crash\u2019s timestamp\u201d: A passing merchant caravan\u2019s campfire gossip mentions this, though such hearsay seldom proves accurate. Debaters may present additional evidence supporting or opposing the claim."
+        }
+      },
+      "usage": {
+        "calls": 44,
+        "in": 65408,
+        "out": 33472,
+        "cache_write": 0,
+        "cache_read": 0,
+        "cost": 0.0299
+      }
     },
-    {
+    "verification": {
       "round": 3,
       "negation": [],
       "dangling": [],
@@ -1415,11 +1417,8 @@
         }
       }
     }
-  ],
-  "qc_rounds": {
-    "requested": 3,
-    "run": 3
   },
+  "mode": "fuzzy",
   "usage": {
     "node_text_qc": {
       "calls": 39,
@@ -1457,5 +1456,9 @@
       "calls": 92,
       "cost": 0.7647
     }
+  },
+  "qc_rounds": {
+    "requested": 3,
+    "run": 3
   }
 }

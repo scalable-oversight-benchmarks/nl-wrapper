@@ -71,13 +71,13 @@ def test_pipeline_advisory_no_repair_no_healing():
                 return LREstimate(lr=1000.0)
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
+    res = pipeline.run(LLMClient(mock=stub), GRAPH, annotate_mode="waves", qc_rounds=2,
                        log=lambda *a, **k: None)
-    eg = res["qc"]["edge_gate"]
+    eg = res["qc"]["pass-1"]["edge_gate"]
     assert eg["failures"] == [] and eg["remaining"] == []
     assert len(eg["advisory"]) == 1
     assert eg["advisory"][0]["advisory"] is True
     assert len(gen_calls) == 1               # generation only — no regen
     assert len(lr_calls) == 2                # judgment + confirm, no recheck
     assert "healing_rounds" not in res["qc"]
-    assert res["qc"]["verification"]["blurb_variety"] == []
+    assert res["qc"]["final"]["blurb_variety"] == []

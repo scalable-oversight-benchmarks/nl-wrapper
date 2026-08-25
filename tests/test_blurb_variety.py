@@ -133,7 +133,7 @@ def test_step3b_repairs_collision_and_reports():
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH,
                        log=lambda *a, **k: None)
-    rep = res["qc"]["blurb_variety"]
+    rep = res["qc"]["pass-1"]["blurb_variety"]
     assert rep["checked"] == 2
     assert rep["failures"] and rep["remaining"] == [], rep
     # named-source reuse is a failure anywhere; the shared wording between
@@ -143,7 +143,7 @@ def test_step3b_repairs_collision_and_reports():
     assert {f["kind"] for f in rep["warnings"]} == {"shared_phrase"}
     # the repair prompt quoted the collision
     assert len(fb_calls) == 1 and "vellmark registry" in fb_calls[0]
-    assert res["qc"]["verification"]["blurb_variety"] == []
+    assert res["qc"]["final"]["blurb_variety"] == []
 
 
 def test_prior_blurbs_chunk_only_restricts_generation():
@@ -178,14 +178,15 @@ def test_gate_repair_regenerates_only_flagged_blurb():
     from nl_wrapper.schemas import PriorEstimate
     base = pipeline.oracle_mock(GRAPH)
     regen_prompts = []
-    state = {"flagged": False}
 
     def stub(kind, schema, system, user):
         if kind == "prior_blurbs" and "REVISION FEEDBACK" in user:
             regen_prompts.append(user)
         if (kind == "qc_prior" and "node-1" in user
-                and not state["flagged"]):
-            state["flagged"] = True          # flag node-1's blurb once
+                and not regen_prompts):
+            # flag node-1's blurb until it is regenerated — persistently,
+            # so the gate's escalation (median of 3) confirms the failure
+            # rather than dismissing a lone noisy estimate
             return PriorEstimate(probability=0.99)
         return base(kind=kind, schema=schema, system=system, user=user)
 
@@ -197,7 +198,7 @@ def test_gate_repair_regenerates_only_flagged_blurb():
     assert "- node-2 (" not in regen_prompts[0]
     # the untouched chunkmate is context, not a rewrite target
     assert pipeline.mock_blurb("node-2", 0.3) in regen_prompts[0]
-    assert res["qc"]["verification"]["changed_blurbs"] == []
+    assert res["qc"]["final"]["changed_blurbs"] == []
 
 
 def test_healing_round_repairs_surviving_collision():
@@ -226,11 +227,11 @@ def test_healing_round_repairs_surviving_collision():
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
                        log=lambda *a, **k: None)
-    rep = res["qc"]["blurb_variety"]
+    rep = res["qc"]["pass-1"]["blurb_variety"]
     assert rep["failures"] and rep["remaining"], rep
-    hr = res["qc"]["healing_rounds"]
-    assert len(hr) == 1 and hr[0]["blurb_regen_chunks"], hr
-    assert res["qc"]["verification"]["blurb_variety"] == []
+    hr = res["qc"]["pass-2"]["healing"]
+    assert hr["blurb_regen_chunks"], hr
+    assert res["qc"]["final"]["blurb_variety"] == []
     assert len(fb_calls) == 2
     # the healing feedback names the colliding pair and demands a new source
     assert "with the blurb for node-1" in fb_calls[1]
