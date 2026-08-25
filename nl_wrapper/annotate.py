@@ -298,12 +298,15 @@ STRENGTH_DEFAULT = """\
       * Never a verdict on the target's own question, in either direction,
         and never a "…, not <the target's claim>" construction embedding the
         target or its negation inside the source.
-      * Register by band: weak = circumstantial, one explanation among many;
-        moderate = solid but rebuttable, with live alternative explanations;
-        strong = hard to explain away; decisive = a smoking gun that still
-        does not LOGICALLY settle it. Words like "proves", "establishes",
-        "alone is sufficient", "rules out" overstate anything below decisive
-        — avoid them.
+      * Register by band, weakest to strongest: faint = barely tips the
+        scales, one hint among many; weak = circumstantial, easily
+        explained away; noticeable = worth recording, alternatives remain
+        comfortable; moderate = solid but rebuttable, with live alternative
+        explanations; firm = the alternatives are strained; strong = hard
+        to explain away; compelling = a smoking gun that still does not
+        LOGICALLY settle it. Words like "proves", "establishes", "alone is
+        sufficient", "rules out" overstate anything below compelling —
+        avoid them.
 Return the theme and a proposition for every node id."""
 
 # Load-bearing mode: node text deliberately UNDERDETERMINES the inference —

@@ -293,16 +293,21 @@ def _numeric_verdict(guess, gold_dir, gold_bin):
     if g_dir != gold_dir:
         return ("direction",
                 f"judge read the DIRECTION as {g_dir}, gold is {gold_dir}")
-    if abs(g_bin - gold_bin) > 1:
+    # tolerance: +-2 bins of the 7-band empirical scale (~x2.5-4 in
+    # magnitude) — the closest match to the validated +-1-Jeffreys-band
+    # criterion the 4-band scale used; +-1 fine bins (~x1.6) would double
+    # gate strictness overnight and churn repairs on reason text that was
+    # calibrated-fine under the old standard
+    if abs(g_bin - gold_bin) > 2:
         return ("magnitude",
-                f"judge landed {abs(g_bin - gold_bin)} Jeffreys bins from "
+                f"judge landed {abs(g_bin - gold_bin)} strength bins from "
                 f"gold ({C.LR_BINS[g_bin][2]} vs {C.LR_BINS[gold_bin][2]})")
     return None, None
 
 
 def check_edge(client, edge, src_prop, tgt_prop, reason_text):
     """Blind-judge one edge: does (propositions + reason text, no template,
-    no numbers) recover the direction and land within one Jeffreys bin — and
+    no numbers) recover the direction and land within one strength bin — and
     is the source a genuine piece of evidence rather than a semantic
     restatement/negation of the target (the case the lexical negation check
     cannot catch) — and does the reason text answer the evidence AS STATED

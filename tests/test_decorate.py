@@ -1322,3 +1322,32 @@ def test_prior_gate_escalates_on_failure():
     assert f is not None and c.calls == 3
     assert f["graded"] == 0.15 and len(f["estimates"]) == 3
     assert "median of 3" in f["note"]
+
+
+def test_empirical_lr_bands_2026_08_25():
+    """Pin the empirically calibrated 7-band scale: canonical titles, cut
+    points, representative decodes, and variant decoding (variants accept
+    on decode only; generation emits titles)."""
+    ladder = [(1.2, "faint"), (2.0, "weak"), (3.0, "noticeable"),
+              (5.0, "moderate"), (8.0, "firm"), (12.0, "strong"),
+              (25.0, "compelling"), (100.0, "compelling")]
+    for lr, word in ladder:
+        assert C.lr_to_phrase(lr) == ("support", word), (lr, word)
+        assert C.lr_to_phrase(1.0 / lr) == ("attack", word), (lr, word)
+    # variants decode into their band's representative
+    assert C.phrase_to_lr("slight", "support") == 1.3
+    assert C.phrase_to_lr("mild", "attack") == 0.5
+    assert C.phrase_to_lr("robust", "support") == 12.0
+    assert C.phrase_to_lr("decisive", "support") == 30.0   # legacy canonical
+    assert C.phrase_to_lr("overwhelming", "support") == 30.0
+    # boundary-unstable words were deliberately excluded from decoding
+    import pytest
+    for dropped in ("substantial", "considerable", "solid", "marginal"):
+        with pytest.raises(KeyError):
+            C.phrase_to_lr(dropped, "support")
+    # prompts offer ONLY the titles for generation
+    vocab = C.vocabulary_block()
+    lr_section = vocab.split("EVIDENCE-STRENGTH")[1]
+    assert '"faint" < "weak" < "noticeable" < "moderate" < "firm" < ' \
+           '"strong" < "compelling"' in lr_section
+    assert "robust" not in lr_section and "mild" not in lr_section

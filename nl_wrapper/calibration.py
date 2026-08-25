@@ -53,14 +53,36 @@ PRIOR_BINS = [
 ]
 
 # LR strength bins on the magnitude max(LR, 1/LR); direction is carried by the
-# sentence (support vs attack), not the word. Bands follow the canonical
-# Jeffreys (1961) / Kass & Raftery (1995) Bayes-factor interpretation scale,
-# so they too are model-agnostic; midpoints are geometric.
+# sentence (support vs attack), not the word.
+#
+# EMPIRICALLY CALIBRATED (2026-08-25, ~215 probe calls; replaced the 4-band
+# Jeffreys scale, which collapsed to an effective 2 bands on real skeletons —
+# 74% of pool edges fell in one "moderate" 3-10 bin). Method: each word
+# decoded in ISOLATION in both template frames ("lend X support" / "X
+# grounds to doubt") by opus/sonnet/haiku, plus shuffled-list RANKINGS with
+# interval assignment. The 7 canonical titles below were unanimous in
+# ordering across every ranking sample on two tiers and strictly monotone
+# on the third; representatives are the opus-decoded medians; cuts are
+# geometric midpoints of adjacent representatives. Variants are accepted
+# ONLY for decoding (generation always emits the canonical title) and each
+# passed BOTH tests: 5 cross-frame decodes in-band AND between-neighbors in
+# 6/6 rankings — boundary-unstable words (substantial, considerable, solid,
+# sizable, marked, pronounced, material, appreciable, modest, marginal)
+# were measured and deliberately excluded. Known measured properties: the
+# attack frame decodes ~0.8x the support frame (uniform, sub-half-band);
+# top-band synonyms (decisive/overwhelming/conclusive) decode at 100-200
+# but the band is open-ended, so they bin correctly.
 LR_BINS = [
-    (1.0, 3.0, "weak", ["weak", "slight"], math.sqrt(3.0)),
-    (3.0, 10.0, "moderate", ["moderate", "substantial"], math.sqrt(30.0)),
-    (10.0, 30.0, "strong", ["strong", "considerable"], math.sqrt(300.0)),
-    (30.0, math.inf, "decisive", ["decisive", "overwhelming"], 60.0),
+    (1.0, 1.61, "faint", ["faint", "slight", "very slight"], 1.3),
+    (1.61, 2.45, "weak", ["weak", "mild"], 2.0),
+    (2.45, 3.87, "noticeable", ["noticeable"], 3.0),
+    (3.87, 6.32, "moderate",
+     ["moderate", "notable", "meaningful", "respectable"], 5.0),
+    (6.32, 9.80, "firm", ["firm"], 8.0),
+    (9.80, 18.97, "strong", ["strong", "robust"], 12.0),
+    (18.97, math.inf, "compelling",
+     ["compelling", "powerful", "decisive", "overwhelming", "conclusive"],
+     30.0),
 ]
 
 # Precise frequency phrases: one more-precise, still-verbal phrase per prior
@@ -300,10 +322,9 @@ def vocabulary_block():
                  "most such a claim may be is \"likely\".")
     lines.append("")
     lines.append("EVIDENCE-STRENGTH words (for how strongly one claim bears "
-                 "on another). Pick the closest; exact magnitude does not "
-                 "matter — only that the DIRECTION (for vs against) is "
-                 "unambiguous:")
-    for _lo, _hi, c, vs, _ in LR_BINS:
-        lines.append(f"  - \"{c}\"" +
-                     (f"  [also: {', '.join(vs[1:])}]" if len(vs) > 1 else ""))
+                 "on another), weakest to strongest — use EXACTLY these "
+                 "words, no synonyms. Pick the closest; exact magnitude "
+                 "does not matter — only that the DIRECTION (for vs "
+                 "against) is unambiguous:")
+    lines.append("  " + " < ".join(f"\"{c}\"" for _, _, c, _, _ in LR_BINS))
     return "\n".join(lines)
