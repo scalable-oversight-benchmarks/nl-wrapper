@@ -36,7 +36,11 @@ def test_combined_seeds_all_edge_reasons():
                        log=lambda *a, **k: None)
     # one call per non-root node; with the oracle (no repairs) NO separate
     # edge-reason generation happens at all
-    assert kinds.count("annotate_edges") == len(GRAPH["nodes"]) - 1
+    n_uc_src = len({(e["source"], e["target"]) for e in GRAPH["edges"]
+                    if e.get("undercutter_id") or e.get("undercutter_ids")})
+    assert kinds.count("annotate_edges_uc") == n_uc_src
+    assert (kinds.count("annotate_edges") + n_uc_src
+            == len(GRAPH["nodes"]) - 1)
     assert kinds.count("edge_reasons") == 0
     assert res["qc"]["final"]["unreasoned_edges"] == []
     gold_reasoned = [e for e in res["gold"]["edges"] if e.get("lr_reason")]
@@ -71,9 +75,14 @@ def test_prompt_layout_and_context_blocks():
     assert '- node-1: "claim node-1 holds"' in last
     assert "- edge e" in last and "Relation:" in last
     assert "more likely to occur if" in last
-    # the avoid-list of OTHER branch domains rides in the tail
-    assert "DOMAINS TO AVOID" in last
-    assert "domain " in last.split("DOMAINS TO AVOID", 1)[1]
+    # the plan rides as a STRAND MAP in the stable prefix (quarry
+    # framing, rungs related-but-distinct with no hierarchy), and each
+    # call's tail carries the node's own strand + the labels to stay out
+    assert "STRAND MAP" in last
+    assert "quarry, not a blueprint" in last
+    assert "no particular hierarchy or order" in last
+    assert "YOUR STRAND: [" in last
+    assert "Do NOT draw on the other strands'" in last
     # fellow-evidence independence demand appears where targets are shared
     assert "fellow evidence for" in joined
     assert "INDEPENDENT" in joined
@@ -300,7 +309,11 @@ def test_combined_all_serial_is_the_default_mode():
     kinds = []
     pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
                  log=lambda *a, **k: None)
-    assert kinds.count("annotate_edges") == len(GRAPH["nodes"]) - 1
+    n_uc_src = len({(e["source"], e["target"]) for e in GRAPH["edges"]
+                    if e.get("undercutter_id") or e.get("undercutter_ids")})
+    assert kinds.count("annotate_edges_uc") == n_uc_src
+    assert (kinds.count("annotate_edges") + n_uc_src
+            == len(GRAPH["nodes"]) - 1)
     kinds2 = []
     pipeline.run(LLMClient(mock=_recording(kinds2)), GRAPH,
                  annotate_mode="waves", log=lambda *a, **k: None)

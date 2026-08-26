@@ -15,7 +15,9 @@ from .schemas import (
     AnnotationPlan,
     ChunkAnnotation,
     NodeAnnotationWithEdges,
+    NodeAnnotationWithEdgesUC,
     NodeProp,
+    UndercutHint,
 )
 
 _SYSTEM_INTRO_BATCH = """\
@@ -184,6 +186,16 @@ Rules for propositions:
       GOOD: keep the seal; replace the gate with an independent modality:
             "Night porter Askew testified that lamplight showed under the
             counting-house door past the second bell."
+  - DATED EVENTS — a lean, not a ban. Prefer timeless grounding (standing
+    records, stable properties, mechanisms, aggregate patterns) over
+    claims pinned to calendar dates: a dated occurrence invites
+    cross-strand dependence, because an event dated earlier anywhere in
+    the case can causally shape a later-dated event in an unrelated
+    strand, coupling claims the model treats as independent. When a claim
+    genuinely needs its date (a filing, a measurement session, an
+    attested signature), make sure no other strand's dated event could
+    plausibly sit upstream or downstream of it in time — its force must
+    not depend on what happened elsewhere in the case before or after.
   - SELF-CONTAINED, NOT CROSS-REFERENCING. No proposition may mention,
     presuppose, or hint at another node's proposition, and none may imply how
     much other evidence exists ("the three decisive tests…"). A reader shown
@@ -833,7 +845,8 @@ def _own_order_combined(graph, chunk):
 
 
 def annotate_chunk_with_edges(client, graph, chunk, topic, *,
-                              other_domains=None, root_claim=None,
+                              other_domains=None, strand_map=None,
+                              node_strands=None, root_claim=None,
                               root_id=None, case_props=None,
                               case_reasons=None, loadbearing=False,
                               min_words=None, max_words=None):
@@ -851,15 +864,20 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     links are ordered like plain feed links for now.
 
     User-message layout is cache-shaped: a run-stable prefix (world,
-    tone, bounds, root claim, the immutability header), then THE CASE SO
-    FAR — an append-only ledger of every written claim (id-keyed) and
-    every written inference (edge id, LR effect, link text) in the order
-    written — then the per-call tail: YOUR NODE (role, neighbourhood:
-    what it bears on, fellow evidence and the independence demand,
-    undercut relations, what will later feed it), the DOMAINS TO AVOID
-    note (`other_domains`: the graph's other branch subtopics), and YOUR
-    EDGES (the edges to write, orientation spelled out). Only the text
-    from the newest ledger entries down changes between calls.
+    tone, bounds, root claim, the STRAND MAP when `strand_map` is given —
+    the stage-1 plan as shared background: every strand's label, domain,
+    and planned materials, framed as a quarry rather than a blueprint —
+    and the immutability header), then THE CASE SO FAR — an append-only
+    ledger of every written claim (id-keyed) and every written inference
+    (edge id, LR effect, link text) in the order written — then the
+    per-call tail: YOUR NODE (role, neighbourhood: what it bears on,
+    fellow evidence and the independence demand, undercut relations, what
+    will later feed it), YOUR STRAND (`node_strands`: the node's own
+    strand label + domain and the labels of the strands to stay out of;
+    falls back to the DOMAINS TO AVOID note fed by `other_domains` — a
+    plain list applied to every node, or a {node_id: [domains]} dict),
+    and YOUR EDGES (the edges to write, orientation spelled out). Only
+    the text from the newest ledger entries down changes between calls.
 
     Requires annotate_mode="serial" (the ordering must be globally
     targets-first). Returns (ChunkAnnotation with theme="" — nothing
@@ -892,6 +910,20 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         else:
             bound = f"at most {max_words} words"
         prefix.append(f"LENGTH: every proposition must be {bound} long.")
+    if strand_map:
+        prefix += ["", "STRAND MAP — the plan behind the case. Each "
+                   "strand is one independent line of evidence with its "
+                   "own territory; no strand may draw on another's. The "
+                   "entries under a strand are its planned MATERIALS: "
+                   "related but distinct sub-topics of that one strand, "
+                   "with no particular hierarchy or order among them. "
+                   "They are a quarry, not a blueprint — draw on one "
+                   "where it fits your claim's role and the case so far, "
+                   "adapt or replace it freely; the skeleton and the "
+                   "case ledger always rule."]
+        for s in strand_map:
+            prefix.append(f"  [{s['label']}] {s['domain']}")
+            prefix += [f"      * {r}" for r in s.get("rungs") or []]
     prefix += ["", _CASE_HEADER]
 
     def _ledger(case, case_lr):
@@ -970,14 +1002,57 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                       f"one, will bear on it; write a claim that can "
                       f"receive evidence")
 
-        # ── DOMAINS TO AVOID + YOUR EDGES + the ask ──
+        # ── YOUR STRAND / DOMAINS TO AVOID + YOUR EDGES + the ask ──
         tail = [""] + nb
-        if other_domains:
+        ns = (node_strands or {}).get(nid)
+        if ns is None and strand_map:
+            # a mint can land mid-chunk: an undercutter co-owned with the
+            # attacked edge's own chunk misses the pipeline's per-chunk
+            # strand snapshot, so its strand resolves here, at node time,
+            # from the live registry
+            reg = {h.edge: h.undercutter_domain
+                   for h in getattr(topic, "undercut_hints", []) or []}
+            for e in graph["edges"]:
+                mkey = f"{e['source']}->{e['target']}"
+                if mkey not in reg:
+                    continue
+                ucs = (e.get("undercutter_ids")
+                       or ([e["undercutter_id"]]
+                           if e.get("undercutter_id") else []))
+                if any(nid == uc or nid in
+                       chunking.evidence_cone(graph, uc) for uc in ucs):
+                    ns = {"label": f"{mkey}/undercutter",
+                          "domain": reg[mkey],
+                          "avoid": [s["label"] for s in strand_map]}
+                    break
+        if ns:
             tail.append("")
-            tail.append("DOMAINS TO AVOID — other strands of this case "
-                        "already occupy these subtopics; keep this "
-                        "node's grounding out of all of them:")
-            tail += [f"  - {d}" for d in other_domains]
+            tail.append(f"YOUR STRAND: [{ns['label']}] — {ns['domain']}")
+            if ns.get("avoid"):
+                tail.append("Ground this node inside your strand's "
+                            "territory. Do NOT draw on the other "
+                            "strands' territories or materials — in "
+                            "particular: "
+                            + ", ".join(f"[{a}]" for a in ns["avoid"]))
+            # minted undercutter strands are resolved at NODE time (a
+            # mint can land mid-chunk, after the chunk's strand snapshot)
+            minted_now = [(f"{h.edge}/undercutter", h.undercutter_domain)
+                          for h in getattr(topic, "undercut_hints", [])
+                          or []]
+            am = [(lb, d) for lb, d in minted_now if lb != ns["label"]]
+            if am:
+                tail.append("Also avoid the undercutter strand(s) named "
+                            "during annotation:")
+                tail += [f"  - [{lb}] {d}" for lb, d in am]
+        else:
+            doms = (other_domains.get(nid)
+                    if isinstance(other_domains, dict) else other_domains)
+            if doms:
+                tail.append("")
+                tail.append("DOMAINS TO AVOID — other strands of this "
+                            "case already occupy these subtopics; keep "
+                            "this node's grounding out of all of them:")
+                tail += [f"  - {d}" for d in doms]
         if pairs:
             tail.append("")
             tail.append("YOUR EDGES — write the RELATION (two clauses) "
@@ -993,16 +1068,76 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         else:
             ask = (f"Return the proposition for {nid} ONLY — one entry, "
                    f"keyed to exactly {nid}.")
+
+        # ── mint the undercutter strand's domain at the source's turn ──
+        # (only now does the attacked inference's actual text exist, so
+        # the domain can fit what really landed there; the call runs at
+        # high effort — see client.KIND_EFFORT["annotate_edges_uc"])
+        minted_keys = {h.edge for h in
+                       getattr(topic, "undercut_hints", []) or []}
+        mint = []
+        for e in emap_out.get(nid, ()):
+            mkey = f"{e['source']}->{e['target']}"
+            ucs = (e.get("undercutter_ids")
+                   or ([e["undercutter_id"]]
+                       if e.get("undercutter_id") else []))
+            if ucs and e["target"] in case and mkey not in minted_keys:
+                mint.append((mkey, ucs))
+        if mint:
+            tail.append("")
+            tail.append("NAME THE UNDERCUTTER STRAND(S) — the inference(s)"
+                        " you just wrote are each attacked by an "
+                        "UNDERCUTTER: a separate side-debate, written "
+                        "after this call, whose claims argue that the "
+                        "inference does not carry (arguing neither for "
+                        "nor against either endpoint). For each, return "
+                        "one `undercutter_domains` entry — a short "
+                        "noun-phrase label plus a one-line description of "
+                        "the territory that side-debate's evidence will "
+                        "draw on. It must be about that inference's "
+                        "applicability, yet draw through a channel "
+                        "DISJOINT from every strand in the STRAND MAP — "
+                        "their domains AND their planned materials — and "
+                        "from this claim's own grounding: different "
+                        "records, different instruments, different "
+                        "people. It must NOT be another discretionary "
+                        "action by an actor or institution whose conduct "
+                        "any strand reads (one actor's decisions all flow"
+                        " from one underlying assessment and would rise "
+                        "and fall together); prefer definitional, "
+                        "procedural, technical, or third-party "
+                        "conditions.")
+            for mkey, ucs in mint:
+                tail.append(f"  - the {mkey} inference, undercut by "
+                            f"{', '.join(ucs)} (return key \"{mkey}\")")
+            ask += (" Also return one undercutter_domains entry per "
+                    "inference listed above, keyed by the exact edge "
+                    "key shown.")
         tail += ["", ask]
 
         user = "\n".join(prefix + _ledger(case, case_lr) + tail)
         want_pairs = {(e["source"], e["target"]): e for e in pairs}
         pair_ok, prop_err = {}, "no attempt"
+        mint_ok = {}
         for _attempt in range(2):
-            ann = client.structured(kind="annotate_edges",
-                                    schema=NodeAnnotationWithEdges,
-                                    system=sysp, user=user)
+            ann = client.structured(
+                kind="annotate_edges_uc" if mint else "annotate_edges",
+                schema=(NodeAnnotationWithEdgesUC if mint
+                        else NodeAnnotationWithEdges),
+                system=sysp, user=user)
             errs = []
+            for mkey, _ucs in mint:
+                if mkey in mint_ok:
+                    continue
+                got_d = next((d.undercutter_domain for d in
+                              getattr(ann, "undercutter_domains", [])
+                              if d.edge == mkey
+                              and d.undercutter_domain.strip()), None)
+                if got_d is None:
+                    errs.append(f"missing undercutter_domains entry for "
+                                f"edge key \"{mkey}\"")
+                else:
+                    mint_ok[mkey] = got_d.strip()
             if nid not in kept:
                 p = next((q for q in ann.propositions
                           if q.node_id == nid), None)
@@ -1062,6 +1197,13 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         case[nid] = kept[nid].proposition
         lr_texts.update(pair_ok)             # failed pairs stay absent
         case_lr.update(pair_ok)
+        # commit minted undercutter domains to the topic's registry (the
+        # undercutter chunk is ordered after this call, so its strand
+        # exists by its turn); a persistently missing mint degrades soft:
+        # the undercutter cluster simply stays strand-less
+        for mkey, dom in mint_ok.items():
+            topic.undercut_hints.append(
+                UndercutHint(edge=mkey, undercutter_domain=dom))
     # theme "" by design: nothing downstream consumes the chunk theme, so
     # the combined call does not ask for one (see NodeAnnotationWithEdges)
     return (ChunkAnnotation(theme="",

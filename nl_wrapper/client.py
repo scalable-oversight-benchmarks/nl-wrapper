@@ -299,12 +299,15 @@ class LLMClient:
                   f"backing off {delay:.1f}s", flush=True)
         return note
 
-    def _reasoning_kwargs(self) -> dict:
+    def _reasoning_kwargs(self, kind=None) -> dict:
         """Provider-native reasoning/effort knob + prompt-cache opt-in,
         passed via orchestral's llm-kwargs passthrough (forwarded into the
         provider ``call_api``). ``use_prompt_cache`` makes orchestral apply
         ephemeral cache_control on Anthropic (0.1x reads / 1.25x writes,
-        tracked in usage); Groq accepts and ignores it."""
+        tracked in usage); Groq accepts and ignores it. The effort is
+        per-call-kind: stage-1 kinds think at "high", everything else at
+        this client's own effort (see ``KIND_EFFORT``)."""
+        effort = effort_for(kind, self.effort)
         if self.provider == "anthropic":
             kw = {"max_tokens": self.max_tokens,
                   "use_prompt_cache": self.prompt_cache}
@@ -312,10 +315,10 @@ class LLMClient:
             # Anthropic model (e.g. Haiku 4.5 400s); send a plain call for those.
             if _supports_adaptive_thinking(self.model):
                 kw["thinking"] = {"type": "adaptive"}
-                kw["output_config"] = {"effort": self.effort}
+                kw["output_config"] = {"effort": effort}
             return kw
         # groq (and other open models): the gpt-oss reasoning knob
-        return {"reasoning_effort": self.effort,
+        return {"reasoning_effort": effort,
                 "max_tokens": self.max_tokens,
                 "use_prompt_cache": self.prompt_cache}
 
@@ -403,7 +406,7 @@ class LLMClient:
             def _once():
                 holder["agent"] = self._agent(system)
                 return self._gated(lambda: holder["agent"].structured(
-                    text, schema, **self._reasoning_kwargs()))
+                    text, schema, **self._reasoning_kwargs(kind)))
             return call_with_retries(_once, retries=self.max_retries,
                                      on_retry=self._note_retry(kind))
 
@@ -482,7 +485,7 @@ class LLMClient:
         def _once():
             holder["agent"] = self._agent(system)
             msg = self._gated(lambda: holder["agent"].run(
-                user, **self._reasoning_kwargs()))
+                user, **self._reasoning_kwargs(kind)))
             return getattr(msg, "text", None) or str(msg)
 
         out = call_with_retries(_once, retries=self.max_retries,
@@ -509,30 +512,43 @@ def _to_text(out):
 
 
 # ── per-task model routing ─────────────────────────────────────────────────
-# The DEFAULT distribution (validated by the 2026-08-11 blind-judge audit
-# in judgement_test/): the cheap open model everywhere EXCEPT the
-# restatement gate — the one judge task it measurably fails (it returned
-# restatement=false on 37/37 edges, including a literal negation pair) —
-# which runs on Sonnet. The other gates scored at or near the strong
-# model's level (prior gate 35/37, LR direction 34/37, blurb gate 15/16),
-# so paying more there buys nothing.
+# The DEFAULT distribution (2026-08-26): Opus everywhere — the production
+# decoration standard (the subscription-backed harness path already runs
+# it; the API path now matches). The earlier cheap-model split (gpt-oss
+# default + Sonnet restatement gate, validated by the 2026-08-11
+# blind-judge audit in judgement_test/) remains available by passing
+# `models=` explicitly.
 DEFAULT_MODELS = {
-    "default": "groq/openai/gpt-oss-120b",
-    "restatement_gate": "anthropic/claude-sonnet-5",
+    "default": "anthropic/claude-opus-5",
+    "restatement_gate": "anthropic/claude-opus-5",
 }
+
+# per-call-kind reasoning effort: stage 1 (the topic + branch/undercut
+# sub-topic planning) is a handful of calls whose output steers every
+# downstream annotation, gate, and avoid-list — it thinks at "high".
+# Every other call runs at the client's own default effort ("medium").
+KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
+               # a combined call that also MINTS an undercutter strand's
+               # domain (the attacked edge's source-node turn)
+               "annotate_edges_uc": "high"}
+
+
+def effort_for(kind, default="medium"):
+    """The reasoning effort for one call `kind` (see KIND_EFFORT)."""
+    return KIND_EFFORT.get(kind, default)
 
 # task name -> the call `kind`s it covers. Kinds not listed under any task
 # (the legacy story path's writer/reader calls included) route to the
 # default client.
 TASK_KINDS = {
-    "topic": ("topic", "branches"),
-    "annotate": ("annotate", "plan", "annotate_edges"),
+    "topic": ("topic", "branches", "subtopic_audit"),
+    "annotate": ("annotate", "plan", "annotate_edges", "annotate_edges_uc"),
     "reasons": ("edge_reasons",),
     "blurbs": ("prior_blurbs",),
     "edge_gate": ("qc_lr",),
     "prior_gate": ("qc_prior",),
     "sibling_gate": ("qc_siblings",),
-    "coupling_gate": ("qc_coupling",),
+    "coupling_gate": ("qc_coupling", "qc_dated"),
     "blurb_gate": ("qc_blurb",),
     "restatement_gate": ("qc_restatement",),
 }

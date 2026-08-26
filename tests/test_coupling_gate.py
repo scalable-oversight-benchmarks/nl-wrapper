@@ -52,6 +52,25 @@ def test_chain_and_shared_upstream_exempt():
     assert _pairs(gl, {"nodes": [], "edges": edges}) == {}
 
 
+def test_both_dated_pair_is_candidate_without_shared_anchors():
+    # a2 and b2 pin their events to the calendar; no shared entity,
+    # window, or vocabulary — the dated-pair signal alone qualifies them
+    got = _pairs(_gl(a2="a dockhand unloaded grain barges upriver in "
+                        "March 1904",
+                     b2="the mayor's travel diary places him in Ostend "
+                        "through October"))
+    assert ("a2", "b2") in got
+    assert got[("a2", "b2")]["signal"].startswith("dated events")
+    # one dated side alone is not a signal
+    got = _pairs(_gl(a2="a dockhand unloaded grain barges upriver in "
+                        "March 1904"))
+    assert ("a2", "b2") not in got
+    # geometry still rules: a dated chain pair (a2 -> a1) never qualifies
+    got = _pairs(_gl(a1="the granary reported a shortfall in June 1904",
+                     a2="a dockhand unloaded grain barges in March 1904"))
+    assert ("a1", "a2") not in got and ("a2", "a1") not in got
+
+
 def test_direct_siblings_exempt():
     # a1 and b1 are both root's sources: the sibling gate's jurisdiction
     got = _pairs(_gl(a1="the Karvel Ledger reported a shortfall in 1904",
@@ -89,6 +108,53 @@ class _StubClient:
         v = self.verdicts[self.calls % len(self.verdicts)]
         self.calls += 1
         return v
+
+
+def test_dated_pairs_run_screen_then_full_votes():
+    from nl_wrapper.schemas import TemporalScreen
+    gl = _gl(a2="a dockhand unloaded grain barges upriver in March 1904",
+             b2="the mayor's travel diary places him in Ostend through "
+                "October")
+    calls = {"screen": [], "full": 0}
+
+    class _C:
+        def structured(self, *, kind, schema, system, user):
+            if kind == "qc_dated":
+                calls["screen"].append(user)
+                # only a2's own screen flags its partner: one end
+                # flagging suffices to escalate the pair
+                flag = "dockhand" in user.split("\n")[0]
+                return TemporalScreen(reasoning="",
+                                      coupled=["b2"] if flag else [])
+            assert kind == "qc_coupling"
+            calls["full"] += 1
+            return CouplingVerdict(coupled=True, carrier="the harvest",
+                                   note="the March landing supplied the "
+                                        "October voyage")
+
+    ks, fails = qc.run_coupling_gate(_C(), G, gl, workers=2)
+    assert ("a2", "b2") in ks
+    # a1 ("1904"), a2, b2 are all dated -> one screen call per node
+    assert len(calls["screen"]) == 3
+    assert calls["full"] == 3                 # best-of-3 on the one pair
+    assert [f["nodes"] for f in fails] == [["a2", "b2"]]
+    assert fails[0]["carrier"] == "the harvest"
+
+
+def test_dated_screen_clear_skips_full_votes():
+    from nl_wrapper.schemas import TemporalScreen
+    gl = _gl(a2="a dockhand unloaded grain barges upriver in March 1904",
+             b2="the mayor's travel diary places him in Ostend through "
+                "October")
+
+    class _C:
+        def structured(self, *, kind, schema, system, user):
+            assert kind == "qc_dated"         # never reaches qc_coupling
+            return TemporalScreen(reasoning="", coupled=[])
+
+    ks, fails = qc.run_coupling_gate(_C(), G, gl, workers=2)
+    # the pair still counts as CHECKED (its screens ran) with no failure
+    assert ("a2", "b2") in ks and fails == []
 
 
 def test_check_coupling_majority_flags():

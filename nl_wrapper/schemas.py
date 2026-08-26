@@ -12,6 +12,25 @@ class BranchHint(BaseModel):
     branch_id: str          # the branch's head node id (from the prompt)
     domain: str             # sub-topic for this d-separated branch
                             # (short label + one-line description)
+    subtopics: List[str] = []   # the branch's ladder of distinct
+                                # sub-findings, one per claim of depth —
+                                # a forcing function for genuine depth and
+                                # the surface the stage-1 audit checks
+
+
+class UndercutHint(BaseModel):
+    """A specialized sub-topic for one undercut edge's UNDERCUTTER
+    cluster — the side-debate arguing that the source -> target inference
+    does not carry. MINTED DURING ANNOTATION, not at stage 1: the attacked
+    edge's source-node call names it (at high effort) once the inference's
+    actual text exists, so the domain fits what really landed there. The
+    attacked edge's own evidence needs no refinement: it stays a normal
+    part of its host branch. Minted domains accumulate on
+    `Topic.undercut_hints` (checkpointed with the topic) and join the
+    sub-topic pool, so every branch and the undercutter strand are steered
+    out of each other (an edge with several undercutters shares one)."""
+    edge: str               # "source->target" exactly as given in the prompt
+    undercutter_domain: str  # the voiding condition's separate channel
 
 
 class TopicCore(BaseModel):
@@ -23,8 +42,30 @@ class TopicCore(BaseModel):
 
 
 class BranchPlan(BaseModel):
-    """Sub-topics for the graph's d-separated branches (chosen per graph)."""
+    """Sub-topics for the graph's d-separated branches (chosen per graph).
+    Undercutter strands are NOT planned here — they are minted during
+    annotation, once the attacked inference's text exists."""
     branch_hints: List[BranchHint]
+
+
+class TemporalScreen(BaseModel):
+    """Per-node dated-events screen (coupling gate): the partner ids whose
+    dated event plausibly shares a causal path through time with the given
+    claim's event."""
+    reasoning: str
+    coupled: List[str]
+
+
+class SubtopicOverlap(BaseModel):
+    """One flagged pair from the stage-1 strand-independence audit."""
+    a: str                  # strand label (branch id, or "edge/side")
+    b: str
+    note: str               # the shared carrier, named concretely
+
+
+class SubtopicAudit(BaseModel):
+    reasoning: str
+    overlaps: List[SubtopicOverlap]
 
 
 class Topic(BaseModel):
@@ -32,6 +73,10 @@ class Topic(BaseModel):
     world: str              # setting / who is debating / what's at stake
     tone: str
     branch_hints: List[BranchHint]
+    undercut_hints: List[UndercutHint] = []   # the minted-at-annotation
+                                              # undercutter-strand registry
+    subtopic_overlaps: List[SubtopicOverlap] = []   # audit residuals after
+                                                    # the one repair round
 
 
 # ── Stage 2: per-chunk annotation ─────────────────────────────────────────
@@ -85,6 +130,15 @@ class NodeAnnotationWithEdges(BaseModel):
     call it steers nothing either."""
     propositions: List[NodeProp]     # exactly one entry: the asked node
     reasons: List[EdgeReason]        # one per listed inference (may be [])
+
+
+class NodeAnnotationWithEdgesUC(NodeAnnotationWithEdges):
+    """The combined call for a source node whose outgoing edge is
+    UNDERCUT: additionally mints the undercutter strand's domain (one
+    UndercutHint per requested edge key), now that the attacked
+    inference's actual text exists. These calls run at high effort (see
+    client.KIND_EFFORT, kind "annotate_edges_uc")."""
+    undercutter_domains: List[UndercutHint]
 
 
 class NodeBlurb(BaseModel):

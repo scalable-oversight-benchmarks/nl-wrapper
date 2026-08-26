@@ -9,7 +9,7 @@ Two steps:
     branch's depth — the model handles this (no hardcoded domain pools).
 """
 from . import chunking
-from .schemas import BranchPlan, Topic, TopicCore
+from .schemas import BranchPlan, SubtopicAudit, Topic, TopicCore
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
 # Two framing variants of the same prompt (a judge-bias control, chosen by
@@ -24,7 +24,12 @@ fictional debate it could represent: a single contested ROOT claim, a
 fictional WORLD (setting, who is arguing, what is at stake), and a TONE.
 
 {framing} Make it
-genuinely debatable. Return only those fields — branch sub-topics are chosen
+genuinely debatable. Choose subject matter that no model's safety layer
+could object to generating or judging: the decorated graphs must be usable
+with any model, and a debate whose evidence requires describing harmful
+techniques or content will see calls refused mid-pipeline. When a
+candidate topic would need such material to argue convincingly, pick a
+different topic. Return only those fields — branch sub-topics are chosen
 separately."""
 
 _FRAMING_AFFIRMATIVE = """\
@@ -58,66 +63,180 @@ def _branch_table(branches):
     return "\n".join(rows)
 
 
+def _undercut_edges(graph):
+    """[(edge_key, source, target, [undercutter ids])] per undercut edge."""
+    out = []
+    for e in graph["edges"]:
+        ucs = (e.get("undercutter_ids")
+               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+        if ucs:
+            out.append((f"{e['source']}->{e['target']}",
+                        e["source"], e["target"], ucs))
+    return out
+
+
 # ── the strong branch sub-topic prompt ─────────────────────────────────────
 BRANCH_SYSTEM = """\
-You are planning the structure of a debate. The central ROOT claim is argued
-through several lines of evidence that, in the underlying model, are
-d-separated — statistically independent of one another. In the finished
-story they must therefore read as genuinely SEPARATE strands of the case:
-different sources, different kinds of evidence, that do not overlap and do
-not depend on each other.
+You are planning the evidential structure of a debate. The central ROOT
+claim is argued through several strands of evidence that, in the
+underlying model, are d-separated — STATISTICALLY INDEPENDENT of one
+another. Everything written later inherits its territory from what you
+choose here: every claim in a strand will be grounded in that strand's
+domain, so two domains that secretly share a source, actor, or mechanism
+poison the whole case at the first step — the finished claims will rise
+and fall together when the model says they must not.
 
-Your task: give each branch its own SUB-TOPIC — the domain of evidence that
-branch explores — bearing on the root claim.
+Your task has two layers, per branch:
+  1. `domain` — the branch's SUB-TOPIC: a short noun-phrase label followed
+     by a one-line description of the domain of evidence that strand
+     explores, bearing on the root claim.
+  2. `subtopics` — the branch's ladder of SUB-FINDINGS: one entry per
+     claim of the branch's stated depth (a 1-deep branch gets exactly one;
+     a 5-deep branch five). Each entry names ONE concrete, distinct
+     record, test, event, or mechanism inside the domain — the material a
+     separate claim will later be built from. If you cannot fill the
+     ladder with genuinely different entries, the domain is too thin:
+     pick a richer one rather than restating one idea in five wordings.
 
-Hold every sub-topic to these standards:
-  - INDEPENDENT & NON-OVERLAPPING. Each branch is a distinct angle that could
-    be investigated on its own. No two branches may cover the same evidence,
-    rephrase each other, or have one's findings imply the other's. If two
-    ideas could share a source or witness, they are NOT independent — pick
-    different ones. (For a medical diagnosis, say: family history / the
-    patient's own account / laboratory results / observed symptoms — four
-    self-contained strands.)
-  - GENUINELY PROBATIVE. Each sub-topic must be a line of argument that could
-    push belief in the root claim up OR down — evidence the participants
-    would actually weigh, not scene-setting or background colour.
-  - TRUE TO THE WORLD. Sub-topics must fit the setting and the people arguing.
-  - SCALED TO DEPTH — and GENUINELY DEEP. Match each sub-topic's richness to
-    the branch's depth: a deep branch (many claims) needs a domain with real
-    internal depth — enough genuinely DISTINCT sub-findings (separate records,
-    tests, mechanisms, events) to fill every step of the chain with NEW
-    content, not the same idea restated. If a domain only really supports one
-    point, it will force the story into redundant rephrasing — so for a deep
-    branch pick a domain that naturally unfolds into several distinct,
-    escalating observations. A shallow branch should be a single crisp
-    observation. Do not give a 1-deep branch a sprawling domain or a 5-deep
-    branch a one-note one.
-  - COLLECTIVELY MANY-SIDED. Taken together the branches should feel like a
-    thorough, multi-faceted case — spread them across different FORMS of
-    evidence (documentary, physical/forensic, testimonial, statistical,
-    circumstantial, expert opinion, temporal/timeline) rather than several of
-    one kind.
+THE OPERATIVE TEST — run it for every pair drawn from DIFFERENT branches,
+domains and sub-findings alike, with the root claim left unsettled: would
+learning what one strand found, on its own, shift your expectation about
+what the other will find, through ANYTHING besides the root claim itself?
+If yes, the two are not independent — choose a different territory.
+Concretely, two strands must NEVER share:
+  - a SOURCE or CUSTODIAN: the same witness, expert, laboratory,
+    database, archive, or one institution's record-keeping vouching for
+    both strands;
+  - ONE ACTOR'S DISCRETION: two strands that both read the decisions of
+    one person or institution — its enforcement actions, accommodations,
+    approvals, waivers — are ONE strand wearing two labels, because those
+    decisions all flow from that actor's single underlying assessment;
+  - a MECHANISM or EVENT: one strand's finding being the cause,
+    component, entailed consequence, or arithmetic derivative of
+    another's;
+  - an EVIDENCE FORM, where avoidable: spread the strands across
+    documentary, physical/forensic, testimonial, statistical,
+    circumstantial, expert-opinion, and temporal/timeline evidence
+    rather than several of one kind.
+(For a medical diagnosis, say: family history / the patient's own
+account / laboratory results / observed symptoms — four self-contained
+strands with different custodians and forms.)
 
-For each branch_id given, return a `domain`: a short noun-phrase label
-followed by a one-line description of what that strand examines. Use the
-branch_ids exactly as given."""
+LEAN AWAY FROM TEMPORAL STRUCTURE — a preference, not a ban. A strand
+whose probative force is a chronology of dated events invites hidden
+dependence: an event dated early in one strand can causally precede and
+shape a later-dated event in another, coupling the two through time even
+when sources and custodians differ. Prefer strands grounded in standing
+records, stable properties, and mechanisms over sequences of occurrences;
+when a strand genuinely needs its dates, keep its dated events causally
+sealed inside it — nothing another strand reports should plausibly sit
+upstream or downstream of them in time.
+
+Every strand must also be:
+  - GENUINELY PROBATIVE: a line of argument that could push belief in the
+    root claim up OR down — evidence the participants would actually
+    weigh, not scene-setting;
+  - TRUE TO THE WORLD: it must fit the setting and the people arguing.
+
+Use the branch_ids exactly as given."""
+
+
+# ── the stage-1 independence audit (a second pair of eyes on the plan) ─────
+STRAND_AUDIT_SYSTEM = """\
+You are auditing the evidential plan of a debate for INDEPENDENCE. You
+will be given the contested root claim and a set of evidence strands —
+each with a label, a domain, and its planned sub-findings. The case
+treats every pair of strands as statistically independent: learning what
+one strand found must not shift your expectation about another strand's
+findings through anything besides the root claim itself.
+
+Flag every cross-strand pair that breaks this, judging the domains AND
+the sub-findings. The carriers to look for:
+  - a shared SOURCE or CUSTODIAN: one witness, expert, laboratory,
+    archive, or institution's record-keeping vouching for both strands;
+  - ONE ACTOR'S DISCRETION read by both strands: two strands tracking the
+    decisions of one person or institution (enforcement actions,
+    accommodations, approvals, waivers) move together, because those
+    decisions flow from that actor's single underlying assessment;
+  - a MECHANISM or EVENT: one strand's finding being the cause,
+    component, entailed consequence, or arithmetic derivative of
+    another's;
+  - RESTATEMENT: one strand's finding entailing, rephrasing, or strongly
+    predicting another's.
+
+Name the carrier concretely. A vague "both concern the same company or
+event" does NOT count — every strand shares the case's central subject by
+design; the carrier must be something narrower: a named custodian, one
+actor's decision process, one mechanism. When in doubt about a borderline
+pair, do not flag it.
+
+Return `overlaps`: one entry per flagged pair, with the two strand labels
+exactly as given and a one-line note naming the carrier — an empty list
+when the plan is clean. Fill the reasoning field briefly first."""
+
+
+def audit_strands(client, graph, root_claim, plan):
+    """One judged pass over the stage-1 plan: every branch domain +
+    sub-finding ladder, checked pairwise for independence (see
+    STRAND_AUDIT_SYSTEM). Undercutter strands do not exist yet — they are
+    minted during annotation, constrained there against this plan.
+    Returns the flagged overlaps."""
+    lines = [f"ROOT CLAIM under debate: {root_claim}", "", "STRANDS:"]
+    for h in plan.branch_hints:
+        lines.append(f"  - [{h.branch_id}] domain: {h.domain}")
+        lines += [f"      sub-finding: {s}" for s in h.subtopics]
+    audit = client.structured(kind="subtopic_audit", schema=SubtopicAudit,
+                              system=STRAND_AUDIT_SYSTEM,
+                              user="\n".join(lines))
+    return [o for o in audit.overlaps if o.a != o.b]
 
 
 def select_branch_subtopics(client, graph, root_claim, world, tone, *,
                             extra_hint=None):
+    """Returns (BranchPlan, residual overlaps): branch_hints (domain +
+    depth-many subtopics each) and whatever the independence audit still
+    flags after one repair re-ask (an empty list on the common clean
+    path). Undercutter strands are minted later, during annotation."""
     branches = chunking.top_level_branches(graph)
-    parts = [f"ROOT CLAIM under debate: {root_claim}",
-             f"WORLD: {world}",
-             f"TONE: {tone}",
-             "",
-             _branch_table(branches)]
-    if extra_hint:
-        parts.append(f"\nGuidance: {extra_hint}")
-    parts.append(f"\nReturn one branch_hint per branch_id above "
-                 f"({len(branches)} in total).")
-    plan = client.structured(kind="branches", schema=BranchPlan,
-                             system=BRANCH_SYSTEM, user="\n".join(parts))
-    return plan.branch_hints
+    depth = {b["branch_id"]: b["depth"] for b in branches}
+
+    def _ask(feedback=None):
+        parts = [f"ROOT CLAIM under debate: {root_claim}",
+                 f"WORLD: {world}",
+                 f"TONE: {tone}",
+                 "",
+                 _branch_table(branches)]
+        if extra_hint:
+            parts.append(f"\nGuidance: {extra_hint}")
+        if feedback:
+            parts.append("\n" + feedback)
+        ask = (f"\nReturn one branch_hint per branch_id above "
+               f"({len(branches)} in total), each with its `domain` and "
+               f"its `subtopics` ladder (as many entries as the branch is "
+               f"deep: " + ", ".join(f"{b} -> {d}"
+                                     for b, d in sorted(depth.items()))
+               + ")")
+        parts.append(ask + ".")
+        return client.structured(kind="branches", schema=BranchPlan,
+                                 system=BRANCH_SYSTEM,
+                                 user="\n".join(parts))
+
+    plan = _ask()
+    overlaps = audit_strands(client, graph, root_claim, plan)
+    if overlaps:
+        fb = "\n".join(
+            ["YOUR PREVIOUS PLAN FAILED AN INDEPENDENCE AUDIT. The pairs "
+             "below were found to overlap; keep every strand that is not "
+             "named, and move the flagged strands to genuinely different "
+             "territory (different custodian, actor, mechanism, and "
+             "evidence form):"]
+            + [f"  - [{o.a}] vs [{o.b}]: {o.note}" for o in overlaps]
+            + ["", "Previous plan, for reference:"]
+            + [f"  [{h.branch_id}] {h.domain}" for h in plan.branch_hints]
+            )
+        plan = _ask(feedback=fb)
+        overlaps = audit_strands(client, graph, root_claim, plan)
+    return plan, overlaps
 
 
 def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
@@ -150,7 +269,8 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
                                  user=user)
         root_claim, world, tone = core.root_claim, core.world, core.tone
 
-    hints = select_branch_subtopics(client, graph, root_claim, world, tone,
-                                    extra_hint=domain_hint)
+    plan, overlaps = select_branch_subtopics(
+        client, graph, root_claim, world, tone, extra_hint=domain_hint)
     return Topic(root_claim=root_claim, world=world, tone=tone,
-                 branch_hints=hints)
+                 branch_hints=plan.branch_hints,
+                 subtopic_overlaps=overlaps)

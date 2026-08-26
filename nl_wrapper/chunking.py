@@ -172,6 +172,15 @@ def skeleton(graph, chunk, glossary=None, priors=True, numeric=False):
     return "\n".join(lines)
 
 
+def evidence_cone(graph, head):
+    """`head` plus every node with a directed path INTO it over feed edges
+    (conjunction links included, undercutter links excluded — an inner
+    undercutter's cluster is not part of the cone it attacks)."""
+    edges = _traversal_edges(graph)
+    all_ids = {n["id"] for n in graph["nodes"]}
+    return pf_core.collect_branch_nids(head, edges, all_ids)
+
+
 def top_level_branches(graph):
     """The root's d-separated evidence strands (one per group), each as
     {branch_id (representative head), heads, cone (node ids), depth}. Used to

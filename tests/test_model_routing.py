@@ -39,18 +39,41 @@ def _tracking(base, seen):
 
 
 def test_default_distribution():
-    """The validated default: cheap open model everywhere, Sonnet on the
-    restatement gate ONLY."""
-    assert DEFAULT_MODELS["default"] == "groq/openai/gpt-oss-120b"
-    assert DEFAULT_MODELS["restatement_gate"] == "anthropic/claude-sonnet-5"
+    """The production default (2026-08-26): Opus everywhere, stage-1 kinds
+    at high effort, everything else at the client default (medium)."""
+    assert DEFAULT_MODELS["default"] == "anthropic/claude-opus-5"
+    assert DEFAULT_MODELS["restatement_gate"] == "anthropic/claude-opus-5"
     assert set(DEFAULT_MODELS) == {"default", "restatement_gate"}
+    from nl_wrapper.client import KIND_EFFORT, effort_for
+    assert KIND_EFFORT == {"topic": "high", "branches": "high",
+                           "subtopic_audit": "high",
+                           "annotate_edges_uc": "high"}
+    assert effort_for("topic") == "high"
+    assert effort_for("branches") == "high"
+    assert effort_for("subtopic_audit") == "high"
+    assert effort_for("annotate_edges_uc") == "high"
+    assert effort_for("annotate_edges") == "medium"
+    assert effort_for("qc_siblings", "low") == "low"
+
+
+def test_kind_effort_reaches_reasoning_kwargs(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    c = LLMClient(mock=lambda **k: "x", provider="anthropic",
+                  model="claude-opus-5")
+    assert c._reasoning_kwargs("branches")["output_config"] == \
+        {"effort": "high"}
+    assert c._reasoning_kwargs("qc_lr")["output_config"] == \
+        {"effort": "medium"}
+    assert c._reasoning_kwargs()["output_config"] == {"effort": "medium"}
 
 
 def test_router_builds_clients_from_specs(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     base = LLMClient(mock=lambda **k: "x")
-    r = ModelRouter(base, DEFAULT_MODELS)
+    legacy = {"default": "groq/openai/gpt-oss-120b",
+              "restatement_gate": "anthropic/claude-sonnet-5"}
+    r = ModelRouter(base, legacy)
     c = r._client("qc_restatement")
     assert (c.provider, c.model) == ("anthropic", "claude-sonnet-5")
     d = r._client("qc_lr")

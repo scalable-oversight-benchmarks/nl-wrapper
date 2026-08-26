@@ -22,6 +22,7 @@ from .schemas import (
     LREstimate,
     PriorEstimate,
     RestatementVerdict,
+    TemporalScreen,
 )
 from .util import pmap as _pmap
 
@@ -595,6 +596,20 @@ _PV_CALENDAR = {
     "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
 }
 
+# a proposition is DATED when it pins its event to the calendar: a month or
+# weekday word, or a 4-digit year. Dated events in different strands can
+# couple through temporal precedence (the earlier event causally shaping
+# the later one) with no shared anchor at all, so the coupling pre-filter
+# treats a both-dated pair as a candidate in its own right.
+_DATED_RE = re.compile(
+    r"\b(" + "|".join(sorted(_PV_CALENDAR)) + r"|[12]\d{3})\b", re.I)
+
+
+def _edge_undercutters(e):
+    """The undercutter ids attached to one edge (either schema field)."""
+    return (e.get("undercutter_ids")
+            or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+
 
 def _evidence_geometry(props, graph):
     """The directed link structure the pair-exemption rules run on: `links`
@@ -605,15 +620,23 @@ def _evidence_geometry(props, graph):
     conjunction). A pair with a common ancestor is treated like a chain:
     shared upstream evidence licenses shared anchors — in A -> B -> C the
     pair (A, B) is exempt as a chain, while a collider A -> C <- B stays
-    checked unless some D feeds both."""
+    checked unless some D feeds both.
+
+    An undercutter on the S -> T edge compiles to a latent splice node
+    (X = S AND NOT U, with X -> T replacing S's direct input — see
+    probability-flow's aspic lowering), so U is a directed ancestor of T
+    ONLY: the link recorded here is (U, T). U and S are CO-PARENTS of the
+    collider X — marginally independent in the BN, exactly like sibling
+    parents of one target — so no (U, S) link exists and nothing above U
+    reaches S. Their sanctioned surface overlap (the head must engage the
+    attacked inference's machinery) is carried by `undercut_head_pairs`,
+    and their independence is judged by the undercut gate."""
     links = [(e["source"], e["target"]) for e in graph["edges"]]
     for c in graph.get("conjunctions") or []:
         links += [(s, c["target"]) for s in c["sources"]]
     for e in graph["edges"]:
-        ucs = (e.get("undercutter_ids")
-               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
-        for uc in ucs:
-            links += [(uc, e["source"]), (uc, e["target"])]
+        for uc in _edge_undercutters(e):
+            links.append((uc, e["target"]))
     conj_pairs = {frozenset((a, b)) for g in graph.get("conjunctions") or []
                   for a in g["sources"] for b in g["sources"] if a != b}
 
@@ -639,6 +662,36 @@ def _evidence_geometry(props, graph):
     return links, reach, anc, conj_pairs
 
 
+def undercut_families(graph):
+    """{(source, target): [undercutter ids]} for every undercut edge. In
+    the BN lowering the source and the edge's undercutters are co-parents
+    of the latent splice node (X = source AND NOT U), so the family
+    {source} + undercutters must be MARGINALLY independent — the collider
+    only opens once downstream claims are conditioned on, and that
+    dependence is the modelled explaining-away."""
+    return {(e["source"], e["target"]): sorted(ucs, key=str)
+            for e in graph["edges"]
+            if (ucs := _edge_undercutters(e))}
+
+
+def undercut_head_pairs(graph):
+    """Pairs within one undercut family — frozensets of (source,
+    undercutter) and (undercutter, undercutter) for each undercut edge.
+    These pairs must be marginally independent (the undercut gate judges
+    that), but their TEXTS legitimately share surface anchors: an
+    undercutter voids one specific inference and cannot do so without
+    naming that inference's instrument, session, or procedure. The anchor
+    nets (`prop_variety`, `coupling_candidates`) therefore skip them —
+    string overlap there is sanctioned engagement, not a leak."""
+    out = set()
+    for (s, _t), ucs in undercut_families(graph).items():
+        members = [s, *ucs]
+        for i, a in enumerate(members):
+            for b in members[i + 1:]:
+                out.add(frozenset((a, b)))
+    return out
+
+
 def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
                  topical_at=4):
     """Deterministic cross-proposition variety net over the GLOSSARY — the
@@ -653,9 +706,16 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
     Exempt — each is a legitimate sharing channel:
       - the root proposition (fixed input) and every pair involving it;
       - pairs linked by a DIRECTED PATH (edges, conjunction links, an
-        undercutter and the endpoints of the edge it attacks): an evidence
-        chain legitimately stays on one subject, and its degenerate cases
-        are the negation net's and the restatement gate's job;
+        undercutter and the TARGET of the edge it attacks — the splice
+        makes it that target's ancestor): an evidence chain legitimately
+        stays on one subject, and its degenerate cases are the negation
+        net's and the restatement gate's job;
+      - undercut-family head pairs (an undercutter with the attacked
+        edge's SOURCE, or two undercutters of one edge): marginally
+        independent co-parents of the latent splice, but the head must
+        engage the attacked inference's machinery, so surface overlap is
+        sanctioned — the judged undercut gate owns their independence
+        (see `undercut_head_pairs`);
       - pairs with SHARED UPSTREAM EVIDENCE (a common ancestor in the
         directed evidence graph): both descend from one source, which
         licenses shared anchors the way a chain does. A collider
@@ -685,6 +745,7 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
     judged check). Returns collision dicts; `nodes` is sorted."""
     props = {nid: str(p) for nid, p in glossary.items() if nid != root_id}
     links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
+    uc_pairs = undercut_head_pairs(graph)
 
     # strand components: undirected connectivity over the same links with
     # the root removed — the separate channels the root's evidence arrives by
@@ -748,6 +809,7 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
         for b in nids[i + 1:]:
             if (b in reach[a] or a in reach[b]
                     or frozenset((a, b)) in conj_pairs
+                    or frozenset((a, b)) in uc_pairs
                     or (anc[a] & anc[b])):
                 continue
             shared_e = (ents[a] & ents[b]) - topical
@@ -1332,6 +1394,137 @@ def run_sibling_gate(client, graph, glossary, workers, only=None,
     return list(jobs), [f for f in res.values() if f]
 
 
+# ── blind gate: undercut families (source x undercutters at the splice) ────
+# In the BN an undercutter on the S -> T edge is a co-parent, with S, of
+# the latent splice node (X = S AND NOT U; X -> T) — the exact collider
+# geometry of sibling parents, so the family {S} + undercutters must be
+# MARGINALLY independent. The sibling gate never sees the family (an
+# undercutter is not a parent of T), and the anchor nets deliberately
+# exempt its pairs (`undercut_head_pairs`: the head must engage the
+# attacked inference's machinery, so surface overlap is sanctioned).
+# This gate is the judged check those exemptions defer to.
+
+UNDERCUT_GATE_SYSTEM = """\
+You will be given one inference from a fictional case — an evidence claim
+(the SOURCE) put forward as establishing a conclusion (the TARGET) — plus
+one or more UNDERCUTTER claims. An undercutter argues neither for nor
+against either endpoint: it voids the inference itself, describing a
+condition under which the source claim, even if true, fails to establish
+the target.
+
+The case treats the source claim and each undercutter claim as
+INDEPENDENT: learning that one of them checked out should not, on its
+own, change your expectation that another does. Their only intended
+connection is the inference — each bears on whether the source's support
+for the target actually carries.
+
+SANCTIONED OVERLAP — never report it: an undercutter voids ONE specific
+inference and cannot do so without naming that inference's own machinery.
+Sharing the inference's setting, occasion, instrument, procedure, or
+session with the source claim is the intended design, not a dependence.
+
+The operative test — run it for every pair (the source with each
+undercutter, and undercutters with each other), with it left UNSETTLED
+whether the inference actually carries (the case never conditions on
+that): would learning that one claim checked out, on its own, sharply
+shift your expectation that the other holds, through anything BESIDES its
+bearing on whether the inference carries? If yes, NAME the carrier
+concretely. The shapes this takes:
+  - one claim asserts, entails, presupposes, or contradicts the OTHER
+    CLAIM'S OWN ASSERTED FACT (not merely its setting): if the
+    undercutter can only be true when the source claim is true (or only
+    when it is false), the two rise and fall together;
+  - a shared epistemic WARRANT: the same named record, witness, expert,
+    or institution's paperwork vouching for both claims' truth;
+  - one causal chain or occurrence in the world that makes both claims
+    true (or false) together — one claim describes the other's cause,
+    mechanism, component, or consequence.
+
+A vague "they concern the same event" does not count — the inference's
+own event IS the shared subject by design. If you cannot name a carrier
+other than the inference's applicability, the family passes.
+
+A failure is a relationship BETWEEN the listed claims: `offending` must
+name at least TWO of the listed claim ids. Fill EVERY field of the
+structured output: reasoning (brief), independent (true or false),
+offending (a list of ids, empty when independent), and note (one line
+naming the carrier)."""
+
+
+def check_undercut_family(client, edge, src_prop, tgt_prop, sources,
+                          votes=SIBLING_VOTES):
+    """One undercut family — the attacked edge's source plus its
+    undercutter(s) — judged by BEST-OF-`votes` majority (the same voting
+    machinery and rationale as `check_siblings`). `edge` is the (source,
+    target) key; `sources` is {node_id: proposition} for the source and
+    every undercutter. Returns None on pass, else a failure dict. A
+    dependent vote that cannot name >= 2 listed ids is a misapplication
+    and counts as an independent vote."""
+    s_id = edge[0]
+    user = "\n".join(
+        [f'The inference under attack: the claim {src_prop!r} is put '
+         f'forward as establishing {tgt_prop!r}.', "",
+         "Claims to judge:"]
+        + [f'  - {nid}: "{p}"'
+           + ("   (the inference's source claim)" if nid == s_id
+              else "   (undercutter)")
+           for nid, p in sources.items()])
+
+    def _vote(_i):
+        v = client.structured(kind="qc_undercut",
+                              schema=IndependenceVerdict,
+                              system=UNDERCUT_GATE_SYSTEM, user=user)
+        off = [i for i in v.offending if i in sources]
+        if v.independent or len(off) < 2:
+            return None
+        return (off, v.note)
+
+    if votes <= 1:
+        results = [_vote(0)]
+    else:
+        with ThreadPoolExecutor(max_workers=votes) as ex:
+            results = list(ex.map(_vote, range(votes)))
+    dep = [r for r in results if r is not None]
+    ind = len(results) - len(dep)
+    if len(dep) < votes // 2 + 1:
+        return None
+    counts = {}
+    for off, _ in dep:
+        for i in off:
+            counts[i] = counts.get(i, 0) + 1
+    thresh = len(dep) // 2 + 1
+    common = [i for i in sorted(counts) if counts[i] >= thresh]
+    offending = common if len(common) >= 2 else sorted(counts)
+    return {"check": "undercut_gate", "edge": list(edge),
+            "offending": offending,
+            "offending_texts": {i: sources[i] for i in offending},
+            "votes": {"dependent": len(dep), "independent": ind},
+            "note": dep[0][1] or "judge found the undercutter correlated "
+                                 "with the attacked edge's source"}
+
+
+def run_undercut_gate(client, graph, glossary, workers, only=None,
+                      prime=True):
+    """The judged pass over `undercut_families`. Returns (list of edge
+    keys checked, failures). `only` restricts to the given (source,
+    target) keys."""
+    jobs = {}
+    for key, ucs in undercut_families(graph).items():
+        if only is not None and key not in only:
+            continue
+        s, t = key
+        members = [s, *ucs]
+        if t not in glossary or any(m not in glossary for m in members):
+            continue
+        jobs[key] = (lambda key=key, members=members: _guard(
+            {"check": "undercut_gate", "edge": list(key), "offending": []},
+            lambda: check_undercut_family(
+                client, key, glossary[key[0]], glossary[key[1]],
+                {m: glossary[m] for m in members})))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
+
+
 # ── blind gate: cross-strand coupling (the pairwise God-test) ──────────────
 # The sibling gate certifies channels of ONE target; this gate covers what
 # it cannot see: a pair of propositions in DIFFERENT strands whose content
@@ -1370,6 +1563,9 @@ shapes this takes:
     — one calibration, one insider, one archive vouching twice.
   - SHARED UNSTATED EVENT or CONDITION: both claims are readouts of one
     occurrence or state the case never asserts as a claim of its own.
+  - TEMPORAL MECHANISM: both claims report dated events, and the earlier
+    one plausibly produces, enables, or constrains the later one — a
+    causal path through time the case does not model.
 
 Do NOT report coupling for:
   - tension or support that runs ENTIRELY through the meeting claim (or
@@ -1378,6 +1574,8 @@ Do NOT report coupling for:
     carrier is the meeting claim itself, which is the intended design;
   - a shared setting, era, or topic (the case's furniture), or two claims
     that merely use the same KIND of evidence on different facts;
+  - two dated events with no plausible causal or evidential path between
+    them — coincidence of era or season is furniture, not a mechanism;
   - generic hypotheticals ("one forger could have faked both") with no
     specific shared actor, instrument, or mechanism.
 
@@ -1393,16 +1591,23 @@ def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
     qualifies iff BOTH hold:
       1. geometry — a and b are not connected upstream: no directed path
          between them, no shared upstream evidence (common ancestor), not
-         members of one conjunction, and not direct siblings of one target
-         (the sibling gate's jurisdiction);
+         members of one conjunction, not direct siblings of one target
+         (the sibling gate's jurisdiction), and not an undercut-family
+         head pair (the undercut gate's jurisdiction — see
+         `undercut_head_pairs`);
       2. signal — they share a non-topical invented entity, a >=
          `min_ngram`-token content window, or >= `token_overlap_at`
          informative tokens (stop/register words, exempt-text vocabulary
-         and graph-wide topical tokens excluded).
+         and graph-wide topical tokens excluded) — OR both carry a
+         calendar anchor (a month, weekday, or 4-digit year; see
+         `_DATED_RE`): dated events in different strands can couple
+         through temporal precedence with no shared anchor, so every
+         geometry-eligible both-dated pair is judged.
     Returns [{"a", "b", "meet", "signal"}] with a < b; `meet` is the claim
     where the two strands first join (root when nothing nearer)."""
     props = {nid: str(p) for nid, p in glossary.items() if nid != root_id}
     _links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
+    uc_pairs = undercut_head_pairs(graph)
 
     sib_pairs = set()
     tgt_sources = {}
@@ -1468,6 +1673,8 @@ def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
                 if w not in ex_wins and any(_informative(t) for t in w)}
 
     win = {nid: _wins(p) for nid, p in props.items()}
+    date_tok = {nid: (m.group(0) if (m := _DATED_RE.search(p)) else None)
+                for nid, p in props.items()}
 
     def _meet(a, b):
         common = reach[a] & reach[b]
@@ -1482,6 +1689,7 @@ def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
             if (b in reach[a] or a in reach[b]
                     or frozenset((a, b)) in conj_pairs
                     or frozenset((a, b)) in sib_pairs
+                    or frozenset((a, b)) in uc_pairs
                     or (anc[a] & anc[b])):
                 continue
             shared_e = (ents[a] & ents[b]) - topical
@@ -1494,6 +1702,9 @@ def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
             elif len(shared_t) >= token_overlap_at:
                 signal = ("shared vocabulary "
                           + ", ".join(sorted(shared_t)[:6]))
+            elif date_tok[a] and date_tok[b]:
+                signal = (f"dated events ({date_tok[a]!r} vs "
+                          f"{date_tok[b]!r})")
             else:
                 continue
             out.append({"a": a, "b": b, "meet": _meet(a, b),
@@ -1537,16 +1748,62 @@ def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
                                  f"{dep[0][0]}"}
 
 
+TEMPORAL_SCREEN_SYSTEM = """\
+You will be given one dated claim from a fictional case, plus other dated
+claims drawn from evidence strands the case treats as INDEPENDENT of it:
+learning that one checked out should not shift your expectation that
+another holds. Events, however, live in time — so screen every partner
+claim for a TEMPORAL MECHANISM: is it plausible that the earlier of the
+two events produces, enables, constrains, or is a stage of the same
+unfolding process as the later one? If two dated events would sit on one
+causal path through time, the claims are hiddenly dependent.
+
+Do NOT flag mere coincidence of era, season, or date — shared furniture,
+two unrelated things happening in the same month — nor tension or support
+that runs entirely through the case's central question. Flag only pairs
+where you can articulate the causal path between the two events.
+
+Return `coupled`: the ids of the partner claims flagged (usually an empty
+list), after brief reasoning."""
+
+
+def check_dated_node(client, nid, prop, partners):
+    """The dated-events SCREEN: one call for one dated claim against its
+    cross-strand dated partners. A cheap recall filter — every flagged
+    pair is confirmed by the full best-of-N `check_coupling` before it
+    becomes a failure, so a single screening vote suffices. Returns the
+    flagged partner ids."""
+    user = "\n".join(
+        [f'The claim: "{prop}"', "",
+         "Partner claims (independent strands, also dated):"]
+        + [f'  - {p}: "{t}"' for p, t in partners.items()])
+    v = client.structured(kind="qc_dated", schema=TemporalScreen,
+                          system=TEMPORAL_SCREEN_SYSTEM, user=user)
+    return [i for i in v.coupled if i in partners]
+
+
 def run_coupling_gate(client, graph, glossary, workers, root_id="root",
                       exempt_texts=(), only=None, prime=True):
     """The judged pass over `coupling_candidates`. Returns (list of pair
     keys checked, failures). `only` restricts to the given pair keys —
-    tuples of (a, b) with a < b, the same keys the first pass returned."""
-    jobs = {}
+    tuples of (a, b) with a < b, the same keys the first pass returned.
+
+    Anchor-signalled pairs go straight to the best-of-N `check_coupling`.
+    Dated-only pairs (both propositions calendar-anchored, no shared
+    anchor) are far too numerous for that — a date-heavy graph yields
+    hundreds — so they run through a per-NODE screen instead: one
+    `check_dated_node` call per participating proposition (each pair seen
+    from both ends), and only screen-flagged pairs get the full coupling
+    judgment. A dated pair counts as CHECKED once either end's screen
+    succeeded."""
+    jobs, dated = {}, []
     for c in coupling_candidates(glossary, graph, root_id,
                                  exempt_texts=exempt_texts):
         key = (c["a"], c["b"])
         if only is not None and key not in only:
+            continue
+        if c["signal"].startswith("dated events"):
+            dated.append(c)
             continue
         meet_prop = glossary.get(c["meet"], glossary.get(root_id, ""))
         jobs[key] = (lambda c=c, mp=meet_prop: _guard(
@@ -1554,7 +1811,42 @@ def run_coupling_gate(client, graph, glossary, workers, root_id="root",
             lambda: check_coupling(client, c["a"], glossary[c["a"]],
                                    c["b"], glossary[c["b"]], mp)))
     res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+    failures = [f for f in res.values() if f]
+    checked = list(jobs)
+    if dated:
+        partners = {}
+        for c in dated:
+            partners.setdefault(c["a"], set()).add(c["b"])
+            partners.setdefault(c["b"], set()).add(c["a"])
+        sjobs = {nid: (lambda nid=nid, ps=ps: _guard(
+            {"check": "coupling_gate", "nodes": [nid], "offending": []},
+            lambda: check_dated_node(client, nid, glossary[nid],
+                                     {p: glossary[p] for p in sorted(ps)})))
+                 for nid, ps in sorted(partners.items())}
+        sres = _pmap(sjobs, workers, prime=prime and not jobs)
+        ok = {nid for nid, r in sres.items()
+              if not (isinstance(r, dict) and r.get("kind") == "gate_error")}
+        failures += [r for r in sres.values()
+                     if isinstance(r, dict) and r.get("kind") == "gate_error"]
+        checked += [(c["a"], c["b"]) for c in dated
+                    if c["a"] in ok or c["b"] in ok]
+        flagged = {}
+        for c in dated:
+            a, b = c["a"], c["b"]
+            if ((a in ok and b in (sres.get(a) or []))
+                    or (b in ok and a in (sres.get(b) or []))):
+                flagged[(a, b)] = c
+        cjobs = {key: (lambda c=c, mp=glossary.get(c["meet"],
+                                                   glossary.get(root_id, "")):
+                       _guard({"check": "coupling_gate",
+                               "nodes": [c["a"], c["b"]]},
+                              lambda: check_coupling(
+                                  client, c["a"], glossary[c["a"]],
+                                  c["b"], glossary[c["b"]], mp)))
+                 for key, c in flagged.items()}
+        cres = _pmap(cjobs, workers, prime=False)
+        failures += [f for f in cres.values() if f]
+    return checked, failures
 
 
 # ── blind gate: internal blurb vs children ─────────────────────────────────
