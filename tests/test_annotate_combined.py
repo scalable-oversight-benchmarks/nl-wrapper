@@ -18,13 +18,15 @@ GRAPH = json.loads((Path(__file__).resolve().parent.parent /
 N_DEFEAS = sum(1 for e in GRAPH["edges"] if e.get("etype") != "strict")
 
 
-def _recording(kinds, prompts=None):
+def _recording(kinds, prompts=None, systems=None):
     base = pipeline.oracle_mock(GRAPH)
 
     def stub(kind, schema, system, user):
         kinds.append(kind)
         if prompts is not None:
             prompts.append((kind, user))
+        if systems is not None:
+            systems.append((kind, system))
         return base(kind=kind, schema=schema, system=system, user=user)
     return stub
 
@@ -51,8 +53,8 @@ def test_prompt_layout_and_context_blocks():
     """v6 user message: immutability header + id-keyed case ledger with
     edge ids, LR effects, and link text; YOUR NODE neighbourhood; DOMAINS
     TO AVOID in the tail; none of the old chunk-batch blocks."""
-    kinds, prompts = [], []
-    pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
+    kinds, prompts, systems = [], [], []
+    pipeline.run(LLMClient(mock=_recording(kinds, prompts, systems)), GRAPH,
                  annotate_mode="serial", annotate_edges=True,
                  log=lambda *a, **k: None)
     users = [u for k, u in prompts if k == "annotate_edges"]
@@ -75,12 +77,16 @@ def test_prompt_layout_and_context_blocks():
     assert '- node-1: "claim node-1 holds"' in last
     assert "- edge e" in last and "Relation:" in last
     assert "more likely to occur if" in last
-    # the plan rides as a STRAND MAP in the stable prefix (quarry
-    # framing, rungs related-but-distinct with no hierarchy), and each
+    # the plan rides as a STRAND MAP in the SYSTEM prompt (the harness
+    # path caches system, never the user message), with the quarry
+    # framing and rungs related-but-distinct with no hierarchy; each
     # call's tail carries the node's own strand + the labels to stay out
-    assert "STRAND MAP" in last
-    assert "quarry, not a blueprint" in last
-    assert "no particular hierarchy or order" in last
+    sys_last = [sp for k, sp in systems if k == "annotate_edges"][-1]
+    assert "STRAND MAP" in sys_last
+    assert "quarry, not a blueprint" in sys_last
+    assert "no particular hierarchy or order" in sys_last
+    assert "World: " in sys_last          # run-stable context moved too
+    assert "STRAND MAP" not in last and "World: " not in last
     assert "YOUR STRAND: [" in last
     assert "Do NOT draw on the other strands'" in last
     # fellow-evidence independence demand appears where targets are shared

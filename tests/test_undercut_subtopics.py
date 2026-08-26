@@ -133,7 +133,7 @@ def test_pipeline_per_node_avoid_lists():
         if kind in ("annotate_edges", "annotate_edges_uc"):
             nid = user.rsplit("proposition for ", 1)[1].split()[0]
             with lock:
-                prompts.setdefault(nid, (kind, user))
+                prompts.setdefault(nid, (kind, system, user))
         return base(kind=kind, schema=schema, system=system, user=user)
 
     pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
@@ -144,27 +144,29 @@ def test_pipeline_per_node_avoid_lists():
 
     # node-1's call (source of the undercut node-1 -> root edge) MINTS
     # the undercutter strand's domain, at the high-effort kind
-    k1, p1 = prompts["node-1"]
+    k1, s1, p1 = prompts["node-1"]
     assert k1 == "annotate_edges_uc"
     assert "NAME THE UNDERCUTTER STRAND" in p1
     assert 'return key "node-1->root"' in p1
     assert "discretionary" in p1           # the seed130 lesson rides along
-    # the cached prefix map holds BRANCHES only (rungs included) — minted
-    # undercutter strands must never enter it (cache stability)
-    prefix1 = p1.split("THE CASE SO FAR", 1)[0]
-    assert "STRAND MAP" in prefix1 and "* sub node-1 0" in prefix1
-    assert "/undercutter" not in prefix1
+    # the cached SYSTEM map holds BRANCHES only (rungs included) — minted
+    # undercutter strands must never enter it (cache stability), and the
+    # user message carries no static map at all
+    assert "STRAND MAP — the plan behind the case" in s1
+    assert "* sub node-1 0" in s1
+    assert "/undercutter" not in s1
+    assert "STRAND MAP — the plan behind the case" not in p1
     # node-2 (annotated after node-1, same branch) sees the minted strand
     # inline in its tail avoid block
-    k2, u2 = prompts["node-2"]
+    k2, s2, u2 = prompts["node-2"]
     p2 = tail(u2)
     assert p2.startswith(": [node-1] — domain node-1")
     assert "named during annotation" in p2
     assert "[node-1->root/undercutter] uc domain node-1->root" in p2
-    assert "/undercutter" not in u2.split("THE CASE SO FAR", 1)[0]
+    assert "/undercutter" not in s2
     # node-5 (the undercutter, annotated after the mint) anchors to the
     # minted strand and is steered out of every branch, the host included
-    _, u5 = prompts["node-5"]
+    _, _, u5 = prompts["node-5"]
     p5 = tail(u5)
     assert p5.startswith(": [node-1->root/undercutter] — "
                          "uc domain node-1->root")

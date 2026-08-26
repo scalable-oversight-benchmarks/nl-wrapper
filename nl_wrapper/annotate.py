@@ -863,21 +863,23 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     that do not exist yet under this order) — a known TODO; conjunction
     links are ordered like plain feed links for now.
 
-    User-message layout is cache-shaped: a run-stable prefix (world,
-    tone, bounds, root claim, the STRAND MAP when `strand_map` is given —
-    the stage-1 plan as shared background: every strand's label, domain,
-    and planned materials, framed as a quarry rather than a blueprint —
-    and the immutability header), then THE CASE SO FAR — an append-only
-    ledger of every written claim (id-keyed) and every written inference
-    (edge id, LR effect, link text) in the order written — then the
-    per-call tail: YOUR NODE (role, neighbourhood: what it bears on,
-    fellow evidence and the independence demand, undercut relations, what
-    will later feed it), YOUR STRAND (`node_strands`: the node's own
-    strand label + domain and the labels of the strands to stay out of;
-    falls back to the DOMAINS TO AVOID note fed by `other_domains` — a
-    plain list applied to every node, or a {node_id: [domains]} dict),
-    and YOUR EDGES (the edges to write, orientation spelled out). Only
-    the text from the newest ledger entries down changes between calls.
+    Layout is cache-shaped for the harness path, which caches the SYSTEM
+    prompt across its one-turn sessions but never the user message: all
+    run-stable context — world, tone, bounds, root claim, and the STRAND
+    MAP when `strand_map` is given (the stage-1 plan as shared
+    background: every strand's label, domain, and planned materials,
+    framed as a quarry rather than a blueprint) — is appended to the
+    system prompt. The USER message carries only the immutability header,
+    THE CASE SO FAR — an append-only ledger of every written claim
+    (id-keyed) and every written inference (edge id, LR effect, link
+    text) in the order written — and the per-call tail: YOUR NODE (role,
+    neighbourhood: what it bears on, fellow evidence and the independence
+    demand, undercut relations, what will later feed it), YOUR STRAND
+    (`node_strands`: the node's own strand label + domain and the labels
+    of the strands to stay out of; falls back to the DOMAINS TO AVOID
+    note fed by `other_domains` — a plain list applied to every node, or
+    a {node_id: [domains]} dict), and YOUR EDGES (the edges to write,
+    orientation spelled out).
 
     Requires annotate_mode="serial" (the ordering must be globally
     targets-first). Returns (ChunkAnnotation with theme="" — nothing
@@ -898,10 +900,19 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     conj_sources = {t: list(g["sources"])
                     for t, g in conj_of_target.items()}
 
-    # ── run-stable prefix (byte-identical for every call of the run) ──
-    prefix = [f"World: {topic.world}", f"Tone: {topic.tone}"]
+    # ── run-stable context RIDES IN THE SYSTEM PROMPT (byte-identical
+    # for every call of the run). Measured on the Claude Code harness
+    # path (2026-08-26): the CLI's one-turn sessions cache the system
+    # prefix reliably but NEVER the user message — its cache breakpoint
+    # sits at the end of the whole message, and each call's per-node tail
+    # breaks the prefix match, so user-side static content was re-written
+    # to cache on every call. Everything byte-stable therefore goes in
+    # the system prompt; the user message carries only the growing ledger
+    # and the per-call tail. (The API path caches the system prompt the
+    # same way, so nothing is lost there.)
+    ctx = ["", f"World: {topic.world}", f"Tone: {topic.tone}"]
     if root_claim:
-        prefix.append(f"The overall debate is about whether: {root_claim}")
+        ctx.append(f"The overall debate is about whether: {root_claim}")
     if min_words or max_words:
         if min_words and max_words:
             bound = f"between {min_words} and {max_words} words"
@@ -909,22 +920,23 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             bound = f"at least {min_words} words"
         else:
             bound = f"at most {max_words} words"
-        prefix.append(f"LENGTH: every proposition must be {bound} long.")
+        ctx.append(f"LENGTH: every proposition must be {bound} long.")
     if strand_map:
-        prefix += ["", "STRAND MAP — the plan behind the case. Each "
-                   "strand is one independent line of evidence with its "
-                   "own territory; no strand may draw on another's. The "
-                   "entries under a strand are its planned MATERIALS: "
-                   "related but distinct sub-topics of that one strand, "
-                   "with no particular hierarchy or order among them. "
-                   "They are a quarry, not a blueprint — draw on one "
-                   "where it fits your claim's role and the case so far, "
-                   "adapt or replace it freely; the skeleton and the "
-                   "case ledger always rule."]
+        ctx += ["", "STRAND MAP — the plan behind the case. Each "
+                "strand is one independent line of evidence with its "
+                "own territory; no strand may draw on another's. The "
+                "entries under a strand are its planned MATERIALS: "
+                "related but distinct sub-topics of that one strand, "
+                "with no particular hierarchy or order among them. "
+                "They are a quarry, not a blueprint — draw on one "
+                "where it fits your claim's role and the case so far, "
+                "adapt or replace it freely; the skeleton and the "
+                "case ledger always rule."]
         for s in strand_map:
-            prefix.append(f"  [{s['label']}] {s['domain']}")
-            prefix += [f"      * {r}" for r in s.get("rungs") or []]
-    prefix += ["", _CASE_HEADER]
+            ctx.append(f"  [{s['label']}] {s['domain']}")
+            ctx += [f"      * {r}" for r in s.get("rungs") or []]
+    sysp = sysp + "\n" + "\n".join(ctx)
+    prefix = [_CASE_HEADER]
 
     def _ledger(case, case_lr):
         return case_ledger_lines(graph, case, case_lr)
