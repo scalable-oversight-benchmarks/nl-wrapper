@@ -157,6 +157,9 @@ def test_rubric_scope():
     assert "SANCTIONED OVERLAP" in s          # machinery sharing licensed
     assert "UNSETTLED" in s                   # marginal, not conditioned
     assert "NAME the carrier" in s            # no vague verdicts
+    # the predicts-the-finding probe (27-aug audit: seed840 n22->root miss)
+    assert "the undercutter ALONE" in s
+    assert "coarse pre-screen" in s
 
 
 # ── pipeline: gate flags -> the UNDERCUTTER is repaired, never the source ──

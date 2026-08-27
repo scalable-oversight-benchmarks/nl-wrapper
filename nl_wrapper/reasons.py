@@ -154,7 +154,26 @@ the OTHER clause lands in the concession slot. Write each for its slot:
       BAD:  "without manipulation, such a disparity would require an
             unlikely accounting mistake"    (re-argues the link)
       GOOD: "a stark disparity could still arise from an accounting error
-            or coincidence, though such cases are rare"
+            or coincidence, though such cases are rare"  (a FIRM-band
+            tail — at noticeable it would end "…or coincidence in some
+            cases")
+  - THE CONCESSION TAIL CARRIES THE BAND. How you quantify the
+    concession mechanism's frequency IS the strength a reader recovers —
+    calibrate it to the edge's stated band, never by habit:
+      faint / weak:   the alternative is ordinary — "commonly", "often
+                      enough", or no qualifier at all;
+      noticeable:     the alternative is live and unremarkable — "can",
+                      "in some cases"; no rarity word;
+      moderate:       the alternative is real but secondary — "less
+                      often", "not the usual course";
+      firm / strong:  the alternative is strained — "rarely", "seldom",
+                      "only in unusual cases";
+      compelling:     the alternative is barely tenable — "almost
+                      never", "all but unheard of".
+    The two habits that shift a band by two steps: closing a mid-band
+    concession with "though such cases are rare" (reads as firm), and
+    leaving a firm-or-stronger concession as an unqualified live
+    alternative (reads as weak).
 
 Fill each named field by its MEANING, never by the order you want the
 finished sentence to read: reason_if_true is ALWAYS about the world where Y
@@ -427,6 +446,8 @@ Rules for relations:
           accelerant traces at several distinct seats"
       GOOD reason_if_false: "an accidental blaze could ignite stored
           lamp oil, though such residue rarely forms distinct seats"
+          (a FIRM-band tail — at noticeable it would end "…lamp oil,
+          which can leave similar residue")
     Each proposition stands alone as one claim; the clauses carry only
     what the evidence means for its target in this world, and their
     balance carries the strength.
@@ -443,6 +464,23 @@ Rules for relations:
     elsewhere or by other means), STAGING (the Y-party manufactured the
     exculpatory sign), a BROKEN CHAIN in the world (the usual chain from
     Y to the sign failed this once).
+  - THE CONCESSION TAIL CARRIES THE BAND. How you quantify the
+    concession mechanism's frequency IS the strength a reader recovers —
+    calibrate it to the edge's stated band, never by habit:
+      faint / weak:   the alternative is ordinary — "commonly", "often
+                      enough", or no qualifier at all;
+      noticeable:     the alternative is live and unremarkable — "can",
+                      "in some cases"; no rarity word;
+      moderate:       the alternative is real but secondary — "less
+                      often", "not the usual course";
+      firm / strong:  the alternative is strained — "rarely", "seldom",
+                      "only in unusual cases";
+      compelling:     the alternative is barely tenable — "almost
+                      never", "all but unheard of".
+    The two habits that shift a band by two steps: closing a mid-band
+    concession with "though such cases are rare" (reads as firm), and
+    leaving a firm-or-stronger concession as an unqualified live
+    alternative (reads as weak).
   - X EXACTLY AS STATED. Both clauses must reason about the evidence X
     as a whole — the entire claim, including any cause, agent, or
     attribution it asserts or denies; never quietly substitute a weaker

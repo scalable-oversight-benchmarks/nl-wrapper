@@ -206,6 +206,11 @@ Rules for propositions:
     "those same records", "this season", "the aforementioned audit") whose
     referent is stated in some OTHER claim — name the referent inside the
     proposition itself (a dated event, a named place, record, or actor).
+    Never imply an UNSHOWN PRIOR ACT: phrasings like "repeating the
+    ten transfers", "a rerun of the diagnostic battery", "re-tested",
+    "a second series" tell the reader an earlier, unshown piece of
+    evidence exists. State the work as its own named, dated act — or
+    name the earlier act inside the same sentence.
     Never state a COUNT, TOTALITY, or UNIQUENESS over the case's own
     records, exhibits, or observations — "the only surviving text", "the
     sole archived capture", "the original message" (implying a copy exists
@@ -803,7 +808,15 @@ _UC_PHRASING = ("phrase this node as a conclusion that, if established, "
                 "edge (think 'the evidence is inadmissible', 'the test "
                 "was run incorrectly', 'the witness is not credible'); "
                 "it argues neither for nor against either of the "
-                "edge's propositions")
+                "edge's propositions. The test: in the absence of the "
+                "source claim, your claim ALONE must not bear on the "
+                "target being more or less likely — and it must not by "
+                "itself make the source's reported finding more or less "
+                "expected either; it speaks only to whether the "
+                "inference between them carries. Name any of the main "
+                "case's records, instruments, or apparatus you touch "
+                "with the exact names the case already uses — never a "
+                "bare definite whose referent lives in another claim")
 
 
 def _own_order_combined(graph, chunk):
@@ -963,7 +976,12 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             nb.append("  - it belongs to a SIDE-DEBATE: a self-contained "
                       "sub-argument, distinct in grounding from the main "
                       "case, whose conclusion voids an edge's "
-                      "relation elsewhere")
+                      "relation elsewhere. When your claim touches the "
+                      "main case's records, instruments, or apparatus, "
+                      "NAME them with the exact names the case has "
+                      "already used — never a bare definite ('the "
+                      "network's digitisers', 'the certified recording "
+                      "chain') whose referent lives in another claim")
         for e in emap_out.get(nid, ()):
             t, eid = e["target"], _reasons.edge_id(e)
             if _reasons._is_strict(e):

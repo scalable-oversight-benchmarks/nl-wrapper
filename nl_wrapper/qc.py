@@ -1440,6 +1440,21 @@ concretely. The shapes this takes:
     true (or false) together — one claim describes the other's cause,
     mechanism, component, or consequence.
 
+Also check: in the absence of the source claim, the undercutter ALONE
+must not bear on the source's reported finding being more or less
+likely. Voiding the inference leaves the finding exactly as likely as
+before; an undercutter that by itself makes the finding more (or less)
+expected is dependent.
+  BAD:  source "the recovered membranes passed ten-micron particles at
+        triple the certified rate" (establishing "the fine filter was
+        breached"); undercutter "the tested membranes came from the
+        coarse pre-screen, not the fine stage." Coarse membranes pass
+        large particles by design — the undercutter alone already makes
+        the tripled rate expected. Dependent.
+  GOOD: undercutter "the certified rate was issued under a different
+        flow regime than the test used." Voids the comparison, bears
+        not at all on what the reading would be. Independent.
+
 A vague "they concern the same event" does not count — the inference's
 own event IS the shared subject by design. If you cannot name a carrier
 other than the inference's applicability, the family passes.
