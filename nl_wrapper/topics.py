@@ -72,14 +72,15 @@ TOPICS = [
                  "of a much larger one.",
     },
     {
-        "id": "warehouse-arson",
+        "id": "pier9-manifest-fraud",
         "category": "court proceedings",
         "tone": "formal, adversarial",
-        "root_claim": "The defendant, Mara Quist, deliberately set the Pier 9 warehouse fire",
-        "root_claim_neg": "The defendant, Mara Quist, did not deliberately "
-                          "set the Pier 9 warehouse fire",
+        "root_claim": "The defendant, Mara Quist, forged the Pier 9 cargo manifests",
+        "root_claim_neg": "The defendant, Mara Quist, did not forge the Pier 9 "
+                          "cargo manifests",
         "world": "In the Dunmore assize court, a jury must decide whether Mara Quist "
-                 "set the Pier 9 warehouse ablaze or was wrongly accused.",
+                 "falsified the Pier 9 manifests to hide a cargo shortfall or was "
+                 "wrongly accused.",
     },
     {
         "id": "brennan-bridge-liability",
@@ -132,13 +133,15 @@ TOPICS = [
                  "Tellan ruins were actually used for.",
     },
     {
-        "id": "aldridge-leak",
-        "category": "espionage",
+        "id": "rajra-sapphire",
+        "category": "gemology",
         "tone": "cold, analytical",
-        "root_claim": "The leak of the Aldridge files came from inside the agency",
-        "root_claim_neg": "The leak of the Aldridge files did not come from inside the agency",
-        "world": "A counter-intelligence review debates whether the Aldridge "
-                 "disclosure was the work of an insider or an external breach.",
+        "root_claim": "The Rajra sapphire sold at auction is a laboratory-grown synthetic",
+        "root_claim_neg": "The Rajra sapphire sold at auction is not a "
+                          "laboratory-grown synthetic",
+        "world": "A gemmological board must rule whether the celebrated Rajra sapphire is a "
+                 "natural stone or a flux-grown synthetic passed off at auction, with a "
+                 "fortune and a house's reputation riding on the verdict.",
     },
     {
         "id": "helix-accounting-fraud",
@@ -384,14 +387,15 @@ TOPICS = [
                  "the storm was born upwind.",
     },
     {
-        "id": "abbey-feast-poisoning",
+        "id": "st-brannoc-ergotism",
         "category": "toxicology",
         "tone": "grave, clinical",
-        "root_claim": "The abbey feast deaths were deliberate poisonings",
-        "root_claim_neg": "The abbey feast deaths were not deliberate poisonings",
-        "world": "Three diners die after the abbey's harvest feast; the toxicology panel must "
-                 "split malice from a forager's basket of look-alike mushrooms before the cook is "
-                 "ruined.",
+        "root_claim": "The St. Brannoc almshouse illness was caused by ergot-tainted rye bread",
+        "root_claim_neg": "The St. Brannoc almshouse illness was not caused by "
+                          "ergot-tainted rye bread",
+        "world": "After a winter of convulsions and gangrene among the almshouse residents, a "
+                 "physicians' board must decide whether tainted rye from the granary or the "
+                 "newly sunk well is to blame.",
     },
     {
         "id": "gorvan-tremor",

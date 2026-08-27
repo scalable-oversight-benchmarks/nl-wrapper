@@ -22,6 +22,7 @@ from .schemas import (
     LREstimate,
     PriorEstimate,
     RestatementVerdict,
+    StrandScreen,
     TemporalScreen,
 )
 from .util import pmap as _pmap
@@ -1861,6 +1862,120 @@ def run_coupling_gate(client, graph, glossary, workers, root_id="root",
                  for key, c in flagged.items()}
         cres = _pmap(cjobs, workers, prime=False)
         failures += [f for f in cres.values() if f]
+    return checked, failures
+
+
+# ── blind gate: cluster pairs (cross-strand screen, anchor-free) ───────────
+# The anchor pre-filter cannot see couplings carried by latent semantics
+# (one actor's assessment, a physical chain, a shared unstated state) —
+# blind-confirmed misses: seed130's Ardmore pairs, seed840's cement/
+# pore-throat pair. NLI entailment probes do not separate them either
+# (2026-08-27: 0/6 recall; couplings are probabilistic, not entailment).
+# So the general case runs as judged SCREENS at STRAND-pair granularity:
+# one recall-oriented call per pair of strands, dumping both clusters'
+# claims with the meeting claim explicitly undecided; every flagged
+# cross-cluster node pair is then confirmed by the best-of-N
+# `check_coupling` before it becomes a failure. Stage-1 audit residuals
+# ride along as hints. O(strand-pairs) per graph, ~one extra gate's cost.
+
+STRAND_SCREEN_SYSTEM = """\
+You will be given two CLUSTERS of claims from one fictional case, drawn
+from two evidence strands the case treats as INDEPENDENT, plus the claim
+where the strands meet. With the meeting claim left UNDECIDED (the case
+never conditions on its truth or falsity), the clusters must be mutually
+uninformative: learning that any claim in one cluster checked out should
+not shift your expectation about any claim in the other.
+
+Screen every cross-cluster pair for a violation. The carriers to look
+for:
+  - a shared WARRANT: the same named record, instrument, institution, or
+    person doing evidential work in both clusters;
+  - ONE ACTOR'S DISCRETION: both claims read decisions of one person or
+    institution — its enforcement actions, accommodations, approvals —
+    which all flow from that actor's single underlying assessment;
+  - a CAUSAL or ARITHMETIC chain: one claim's fact produces, constrains,
+    or is computed from the other's;
+  - a shared LATENT STATE: both claims are readouts of one underlying
+    condition the case never states as a claim of its own.
+Mere shared setting or subject matter is the case's furniture — name the
+carrier concretely or do not flag the pair. This is a SCREEN: flag every
+pair you genuinely suspect (each flagged pair gets an independent
+confirming judgment afterwards), but a pair whose only connection runs
+through the meeting claim itself must not be flagged.
+
+Return `coupled`: one entry per suspected pair — `a` (a claim id from
+the FIRST cluster), `b` (a claim id from the SECOND cluster), and the
+`carrier` named in one line. Empty list when the clusters are clean.
+Brief reasoning first."""
+
+
+def check_strand_pair(client, key, a_props, b_props, meet_prop, hint=None):
+    """One strand-pair SCREEN (single recall-oriented call — flagged
+    pairs are confirmed separately). `key` = (label_a, label_b);
+    `a_props`/`b_props` are {node_id: proposition}. Returns the flagged
+    (a, b, carrier) triples, filtered to valid cross-cluster ids."""
+    lines = []
+    if hint:
+        lines += [f"The case's own planner suspected these strands "
+                  f"overlap: {hint}", ""]
+    lines += [f"FIRST cluster [{key[0]}]:"]
+    lines += [f'  - {nid}: "{p}"' for nid, p in sorted(a_props.items())]
+    lines += ["", f"SECOND cluster [{key[1]}]:"]
+    lines += [f'  - {nid}: "{p}"' for nid, p in sorted(b_props.items())]
+    lines += ["", f'The claim where the strands meet: "{meet_prop}"']
+    v = client.structured(kind="qc_cluster", schema=StrandScreen,
+                          system=STRAND_SCREEN_SYSTEM,
+                          user="\n".join(lines))
+    return [(c.a, c.b, c.carrier.strip()) for c in v.coupled
+            if c.a in a_props and c.b in b_props and c.carrier.strip()]
+
+
+def run_cluster_gate(client, pairs, glossary, workers, only=None,
+                     prime=True):
+    """The judged pass over prepared strand pairs. `pairs` is a list of
+    {"key": (label_a, label_b), "a": {nid: prop}, "b": {nid: prop},
+    "meet": prop, "hint": str|None} (built by the pipeline from the
+    strand map; the (undercutter strand, host branch) pair is excluded
+    there — that is the undercut gate's jurisdiction). Screens run one
+    call per strand pair; screen-flagged node pairs are then confirmed
+    by the best-of-N `check_coupling`. Returns (list of strand-pair keys
+    checked, coupling-style failures carrying a `strands` field)."""
+    jobs = {}
+    by_key = {}
+    for sp in pairs:
+        key = tuple(sp["key"])
+        if only is not None and key not in only:
+            continue
+        by_key[key] = sp
+        jobs[key] = (lambda sp=sp, key=key: _guard(
+            {"check": "cluster_gate", "strands": list(key), "nodes": []},
+            lambda: check_strand_pair(client, key, sp["a"], sp["b"],
+                                      sp["meet"], hint=sp.get("hint"))))
+    res = _pmap(jobs, workers, prime=prime)
+    failures, checked = [], []
+    flagged = {}
+    for key, r in res.items():
+        if isinstance(r, dict) and r.get("kind") == "gate_error":
+            failures.append(r)
+            continue
+        checked.append(key)
+        for a, b, carrier in (r or []):
+            flagged.setdefault((a, b), (key, carrier))
+    cjobs = {}
+    for (a, b), (key, carrier) in flagged.items():
+        sp = by_key[key]
+        cjobs[(a, b)] = (lambda a=a, b=b, key=key, sp=sp: _guard(
+            {"check": "cluster_gate", "strands": list(key),
+             "nodes": [a, b]},
+            lambda: check_coupling(client, a, glossary[a], b, glossary[b],
+                                   sp["meet"])))
+    cres = _pmap(cjobs, workers, prime=False)
+    for (a, b), f in cres.items():
+        if f:
+            f["check"] = "cluster_gate"
+            f["strands"] = list(flagged[(a, b)][0])
+            f.setdefault("screen_carrier", flagged[(a, b)][1])
+            failures.append(f)
     return checked, failures
 
 

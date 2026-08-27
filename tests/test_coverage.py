@@ -64,7 +64,7 @@ def test_clean_run_reports_full_coverage():
     res = _run(pipeline.oracle_mock(GRAPH))
     cov = res["qc"]["final"]["coverage"]
     assert set(cov) == {"edge_gate", "restatement_gate", "sibling_gate",
-                        "undercut_gate", "coupling_gate", "prior_gate",
-                        "blurb_gate"}
+                        "undercut_gate", "coupling_gate", "cluster_gate",
+                        "prior_gate", "blurb_gate"}
     assert all(c["unjudged_final"] == [] for c in cov.values())
     assert cov["prior_gate"]["items"] == 1    # node-1's blurb

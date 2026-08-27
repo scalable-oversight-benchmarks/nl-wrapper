@@ -1186,7 +1186,7 @@ def test_negate_root():
     for t in topics.TOPICS:
         assert re.search(r"\bnot\b", t["root_claim_neg"]), t["id"]
         assert not re.search(r"\bnot\b", t["root_claim"]), t["id"]
-    t = topics.get("warehouse-arson")
+    t = topics.get("pier9-manifest-fraud")
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
     res = pipeline.run(client, GRAPH, seed_topic=t,
                        negate_root=True, log=lambda *a, **k: None)

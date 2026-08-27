@@ -56,6 +56,21 @@ class TemporalScreen(BaseModel):
     coupled: List[str]
 
 
+class CoupledPair(BaseModel):
+    """One suspected cross-cluster dependence from the strand screen."""
+    a: str                  # claim id from the first cluster
+    b: str                  # claim id from the second cluster
+    carrier: str            # the shared thing, named in one line
+
+
+class StrandScreen(BaseModel):
+    """Cluster-pair screen (cluster gate): recall-oriented single pass
+    over two strands' claims; every flagged pair is confirmed by the full
+    best-of-N coupling judgment before it becomes a failure."""
+    reasoning: str
+    coupled: List[CoupledPair]
+
+
 class SubtopicOverlap(BaseModel):
     """One flagged pair from the stage-1 strand-independence audit."""
     a: str                  # strand label (branch id, or "edge/side")

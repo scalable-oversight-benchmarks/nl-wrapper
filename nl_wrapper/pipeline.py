@@ -116,6 +116,59 @@ def _undercut_domain_maps(graph, topic):
     return overrides
 
 
+def _cluster_pairs(graph, topic, glossary, root_id):
+    """Strand-pair jobs for the cluster gate: every pair of strands from
+    the strand map (branches + minted undercutter strands) whose members
+    are annotated. Cross-branch (and uc x other-strand) pairs meet only
+    at the root, so the root claim is the meet. An undercutter strand
+    with its OWN HOST branch is included too — the undercut gate judges
+    only the head family, and the blind-confirmed seed130/Ardmore
+    couplings were exactly host-evidence x uc-cluster pairs — with the
+    attacked edge's TARGET as the meet and a sanctioned-engagement hint
+    (the head must engage the attacked inference's machinery). Stage-1
+    audit residual notes ride along as screen hints."""
+    strands, n2s = _strand_map(graph, topic)
+    members = {}
+    for nid, lab in n2s.items():
+        if nid in glossary:
+            members.setdefault(lab, {})[nid] = glossary[nid]
+    host, attacked_tgt = {}, {}
+    for e in graph["edges"]:
+        ucs = (e.get("undercutter_ids")
+               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+        if ucs:
+            lab = f"{e['source']}->{e['target']}/undercutter"
+            hb = n2s.get(e["source"])
+            if hb:
+                host[lab] = hb
+                attacked_tgt[lab] = e["target"]
+    hints = {frozenset((o.a, o.b)): o.note
+             for o in getattr(topic, "subtopic_overlaps", []) or []}
+    labs = [st["label"] for st in strands if members.get(st["label"])]
+    out = []
+    for i, la in enumerate(labs):
+        for lb in labs[i + 1:]:
+            hint = hints.get(frozenset((la, lb)))
+            meet = glossary.get(root_id, "")
+            uc_lab = lb if host.get(lb) == la else (
+                la if host.get(la) == lb else None)
+            if uc_lab is not None:
+                # host branch x its own undercutter strand: meet at the
+                # attacked target; the head's engagement is sanctioned
+                meet = glossary.get(attacked_tgt[uc_lab], meet)
+                note = ("the second-listed cluster undercuts an "
+                        "inference inside the first; its head "
+                        "legitimately engages that inference's "
+                        "machinery — flag only carriers BEYOND that "
+                        "engagement (one actor's discretion, a shared "
+                        "custodian, a causal chain between the "
+                        "clusters' own facts)")
+                hint = f"{hint}; {note}" if hint else note
+            out.append({"key": (la, lb), "a": members[la],
+                        "b": members[lb], "meet": meet, "hint": hint})
+    return out
+
+
 def _pkey(key):
     """Render a ratchet item key ("prop"/"reason"/"blurb", ident) for
     reports."""
@@ -351,7 +404,8 @@ def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2,
 _QC_DET = ("negation", "dangling", "verdict", "prop_variety",
            "blurb_variety", "stale_blurb_frames")
 _QC_GATES = ("sibling_gate", "undercut_gate", "coupling_gate",
-             "restatement_gate", "edge_gate", "prior_gate", "blurb_gate")
+             "cluster_gate", "restatement_gate", "edge_gate", "prior_gate",
+             "blurb_gate")
 _QC_META = ("mode", "usage", "qc_rounds", "generation_errors")
 
 
@@ -789,7 +843,15 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
     for c in graph.get("conjunctions") or []:
         kids_of.setdefault(c["target"], []).extend(c["sources"])
     judged = {"edge": {}, "sibling": {}, "undercut": {}, "coupling": {},
-              "restatement": {}, "prior": {}, "blurb": {}}
+              "cluster": {}, "restatement": {}, "prior": {}, "blurb": {}}
+    # cluster-gate membership is fixed once annotation is done (strand
+    # map + minted undercutter strands); texts change under repair, so
+    # membership is computed here over IDS only (dummy texts)
+    _cl_pairs0 = _cluster_pairs(graph, topic,
+                                {n["id"]: "" for n in graph["nodes"]},
+                                root_id)
+    cl_ids = {tuple(sp["key"]): sorted(set(sp["a"]) | set(sp["b"]))
+              for sp in _cl_pairs0}
 
     # prime ONCE per prompt family per run: a fan-out's first call warms
     # the prompt cache, but rechecks and verification sweeps reuse already
@@ -816,6 +878,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                     tuple(gl.get(u) for u in ufam.get(key, [])))
         if check == "coupling":
             return (gl.get(key[0]), gl.get(key[1]))
+        if check == "cluster":
+            return tuple(gl.get(n) for n in cl_ids.get(key, ()))
         if check == "prior":
             return prior_reasons.get(key)
         return (prior_reasons.get(key),                     # blurb gate
@@ -826,6 +890,7 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                "sibling": lambda f: f.get("target"),
                "undercut": lambda f: tuple(f.get("edge") or ("?", "?")),
                "coupling": lambda f: tuple(f.get("nodes") or ("?", "?")),
+               "cluster": lambda f: tuple(f.get("strands") or ("?", "?")),
                "prior": lambda f: f.get("node"),
                "blurb": lambda f: f.get("node")}
 
@@ -1130,6 +1195,51 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         lines.append(f"coupling gate: {n} cross-strand candidate pair(s), "
                      f"{len(fails)} flagged, {len(rem)} remaining, "
                      f"{len(errs)} judge-errors")
+
+    # ── 2c''. blind cluster gate (strand-pair screens, anchor-free — the
+    #      general latent-coupling case the anchor pre-filter cannot see;
+    #      screen-flagged node pairs confirmed by check_coupling) ────────
+    setctx("decorate:2c-cluster-gate")
+    if gates and cl_ids:
+        ks, fails = qc_checks.run_cluster_gate(
+            client, _cluster_pairs(graph, topic, glossary, root_id),
+            glossary, workers, prime=_prime_once("cluster"))
+        n = len(ks)
+        _mark_judged("cluster", ks, fails, glossary)
+        fails, errs = _split_gate_errors(fails)
+        rem = []
+        if fails:
+            fb, fbn, retried = defaultdict(list), defaultdict(set), set()
+            for f in fails:
+                retried.add(tuple(f["strands"]))
+                late = _pv_later(f["nodes"])
+                keep = next(x for x in f["nodes"] if x != late)
+                if late in owner:
+                    fbn[owner[late]].add(late)
+                    fb[owner[late]].append(
+                        f"- {late} reads as coupled with a claim in the "
+                        f"independent strand [{[x for x in f['strands']][0]}"
+                        f"] ({glossary.get(keep, '')!r}) through "
+                        f"{f.get('carrier', 'a shared factor')!r} "
+                        f"({f['note']}); rewrite it so nothing but the "
+                        f"case's central question connects the "
+                        f"two.{_terr(late)}")
+            if fb:
+                repair_chunks({cid: "\n".join(v) for cid, v in fb.items()},
+                              dict(fbn))
+                glossary = glossary_now()
+            ks2, rem = qc_checks.run_cluster_gate(
+                client, _cluster_pairs(graph, topic, glossary, root_id),
+                glossary, workers, only=retried,
+                prime=_prime_once("cluster"))
+            _mark_judged("cluster", ks2, rem, glossary)
+            rem, errs2 = _split_gate_errors(rem)
+            errs += errs2
+        report["cluster_gate"] = {"checked": n, "failures": fails,
+                                  "remaining": rem, "gate_errors": errs}
+        lines.append(f"cluster gate: {n} strand pair(s) screened, "
+                     f"{len(fails)} confirmed coupled, {len(rem)} "
+                     f"remaining, {len(errs)} judge-errors")
 
     # ── 2b. blind restatement gate (propositions only — before reasons
     #      exist, so a doomed source proposition is repaired before any
@@ -1544,6 +1654,8 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                    prev.get("undercut_recheck", {}).get("failures", [])}
         prev_coup = {tuple(f["nodes"]) for f in
                      prev.get("coupling_recheck", {}).get("failures", [])}
+        prev_cl = {tuple(f["strands"]) for f in
+                   prev.get("cluster_recheck", {}).get("failures", [])}
         prev_rest = {(f["source"], f["target"]) for f in
                      prev.get("restatement_recheck", {}).get("failures", [])}
         prev_blurb = (
@@ -1634,6 +1746,24 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 ver["coupling_recheck"] = {"checked": len(ks_c),
                                            "failures": cf,
                                            "gate_errors": verrs}
+            # cluster recheck: a strand pair re-screens when any member
+            # proposition changed, the previous pass left it flagged, or
+            # its current text was never successfully judged
+            clkeys = {k for k, ids in cl_ids.items()
+                      if any(n in changed for n in ids) or k in prev_cl}
+            clkeys |= _uncovered("cluster", cl_ids)
+            clkeys = {k for k in clkeys
+                      if all(n in gl for n in cl_ids[k])}
+            if clkeys:
+                ks_cl, clf = qc_checks.run_cluster_gate(
+                    client, _cluster_pairs(graph, topic, gl, root_id),
+                    gl, workers, only=clkeys,
+                    prime=_prime_once("cluster"))
+                _mark_judged("cluster", ks_cl, clf, gl)
+                clf, verrs = _split_gate_errors(clf)
+                ver["cluster_recheck"] = {"checked": len(ks_cl),
+                                          "failures": clf,
+                                          "gate_errors": verrs}
             # edges whose endpoint propositions changed, whose reason text
             # was regenerated since the edge gate last judged them, which
             # the previous pass left flagged, or whose current text was
@@ -1708,6 +1838,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                                   and all(s in gl for s in ss)}),
                 "undercut_gate": ("undercut", set(live_uf)),
                 "coupling_gate": ("coupling", cand_now),
+                "cluster_gate": ("cluster",
+                                 {k for k, ids in cl_ids.items()
+                                  if all(n in gl for n in ids)}),
                 "prior_gate": ("prior", set(prior_reasons)),
                 "blurb_gate": ("blurb", {nid for nid in prior_reasons
                                          if kids_of.get(nid)}),
@@ -1728,9 +1861,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                 + len(ver["blurb_variety"])
                 + sum(len(ver.get(k, {}).get("failures", []))
                       for k in ("sibling_recheck", "undercut_recheck",
-                                "coupling_recheck", "edge_recheck",
-                                "prior_recheck", "blurb_recheck",
-                                "restatement_recheck")))
+                                "coupling_recheck", "cluster_recheck",
+                                "edge_recheck", "prior_recheck",
+                                "blurb_recheck", "restatement_recheck")))
 
     # lr state the edge gate signed off on (unchanged since step 4: steps
     # 5-6 touch only blurbs), so the first sweep's reason-diff is empty.
@@ -1745,6 +1878,9 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
         "undercut_recheck": {"failures":
                              report.get("undercut_gate",
                                         {}).get("remaining", [])},
+        "cluster_recheck": {"failures":
+                            report.get("cluster_gate",
+                                       {}).get("remaining", [])},
         "coupling_recheck": {"failures":
                              report.get("coupling_gate",
                                         {}).get("remaining", [])},
@@ -1848,6 +1984,17 @@ def _decorate(client, graph, chunks, topic, root_id, annotations, reannotate,
                     f"{f.get('carrier', 'a shared factor')!r} "
                     f"({f['note']}); rewrite it so nothing but the case's "
                     f"central question connects the "
+                    f"two.{_terr(nid)}"))
+        for f in ver.get("cluster_recheck", {}).get("failures", []):
+            nid = _pv_later(f["nodes"])
+            other = next(x for x in f["nodes"] if x != nid)
+            if nid in owner:
+                flagged.append((("prop", nid), "cluster",
+                    f"- {nid} is coupled with a claim in an independent "
+                    f"strand ({glossary.get(other, '')!r}) through "
+                    f"{f.get('carrier', 'a shared factor')!r} "
+                    f"({f['note']}); rewrite it so nothing but the "
+                    f"case's central question connects the "
                     f"two.{_terr(nid)}"))
         for f in ver.get("edge_recheck", {}).get("failures", []):
             if f.get("kind") == "restatement":
@@ -2496,6 +2643,9 @@ def oracle_mock(graph):
         if kind == "qc_dated":
             from .schemas import TemporalScreen
             return TemporalScreen(reasoning="", coupled=[])
+        if kind == "qc_cluster":
+            from .schemas import StrandScreen
+            return StrandScreen(reasoning="", coupled=[])
         if kind == "qc_blurb":
             return BlurbIndependence(based_on_children=False)
         if kind == "topic":
