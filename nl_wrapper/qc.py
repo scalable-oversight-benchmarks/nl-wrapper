@@ -1125,9 +1125,10 @@ def run_prior_gate(client, graph, prior_reasons, workers, only=None,
 SIBLING_GATE_SYSTEM = """\
 You will be given a target claim from a fictional world and several evidence
 claims that each bear on it. The case treats the evidence claims as
-INDEPENDENT channels: once the target's truth or falsity is settled, learning
-that one evidence claim checked out should not change your expectation about
-whether the others do.
+INDEPENDENT channels: with the target left unsettled, learning that one
+evidence claim checked out should not change your expectation about
+whether the others do — their only intended connection is the target
+itself.
 
 There are exactly TWO failure modes, and both require you to NAME the shared
 thing concretely — either in the claims' own wording, or (failure mode 2
@@ -1327,7 +1328,7 @@ def licensed_sibling_pairs(graph):
     `_evidence_geometry`). On a polytree it is empty; on loopy benchmark
     graphs it is most of what the gate used to flag — e.g. sources A and B
     of target T with an edge A -> B are a chain through T's evidence, not
-    two parallel channels, and a judge applying the ¬target test to them
+    two parallel channels, and a judge applying the marginal test to them
     will (correctly, but irrelevantly) find them correlated."""
     ids = {e["source"] for e in graph["edges"]} | {e["target"] for e in graph["edges"]}
     for c in graph.get("conjunctions") or []:
@@ -1767,8 +1768,9 @@ def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
 TEMPORAL_SCREEN_SYSTEM = """\
 You will be given one dated claim from a fictional case, plus other dated
 claims drawn from evidence strands the case treats as INDEPENDENT of it:
-learning that one checked out should not shift your expectation that
-another holds. Events, however, live in time — so screen every partner
+with the case's central question left unsettled, learning that one
+checked out should not shift your expectation that another holds.
+Events, however, live in time — so screen every partner
 claim for a TEMPORAL MECHANISM: is it plausible that the earlier of the
 two events produces, enables, constrains, or is a stage of the same
 unfolding process as the later one? If two dated events would sit on one

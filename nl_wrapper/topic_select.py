@@ -146,9 +146,10 @@ STRAND_AUDIT_SYSTEM = """\
 You are auditing the evidential plan of a debate for INDEPENDENCE. You
 will be given the contested root claim and a set of evidence strands —
 each with a label, a domain, and its planned sub-findings. The case
-treats every pair of strands as statistically independent: learning what
-one strand found must not shift your expectation about another strand's
-findings through anything besides the root claim itself.
+treats every pair of strands as statistically independent: with the
+root claim left unsettled, learning what one strand found must not shift
+your expectation about another strand's findings through anything
+besides the root claim itself.
 
 Flag every cross-strand pair that breaks this, judging the domains AND
 the sub-findings. The carriers to look for:
