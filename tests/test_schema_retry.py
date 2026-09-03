@@ -29,7 +29,7 @@ class _FakeAgent:
                      "restatement": False}, attempts=2)
         assert "YOUR PREVIOUS STRUCTURED REPLY was rejected" in user
         assert "Field required" in user
-        return LREstimate(lr=3.0, lead_world="target_true")
+        return LREstimate(lr=3.0, lead_direction="promotes")
 
     def get_total_cost(self):
         return 0.01
@@ -107,7 +107,7 @@ def test_qc_schemas_answer_fields_first():
                        (schemas.PriorEstimate, "probability"),
                        (schemas.RestatementVerdict, "restatement"),
                        (schemas.IndependenceVerdict, "independent"),
-                       (schemas.BlurbIndependence, "based_on_children")):
+                       (schemas.BlurbIndependence, "based_on_causes")):
         order = list(cls.model_fields)
         assert order[0] == first, (cls.__name__, order)
         assert order[-1] == "reasoning", (cls.__name__, order)

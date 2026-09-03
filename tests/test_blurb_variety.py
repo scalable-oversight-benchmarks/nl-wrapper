@@ -8,13 +8,13 @@ from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import ChunkBlurbs, NodeBlurb
 
 GRAPH = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0},
             {"id": "node-2", "ntype": "ordinary", "prior": 0.3,
              "label": "node-2", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""},
                    {"id": "e2", "source": "node-2", "target": "node-1",
                     "etype": "defeas", "lr": 2.0, "label": ""}]}
@@ -40,19 +40,19 @@ def test_named_source_collision_flagged():
     assert f["phrase"] == "vellmark registry"
 
 
-def test_shared_phrase_scoped_by_siblinghood():
+def test_shared_phrase_scoped_by_coparenthood():
     pr = {"node-1": _filled("node-1", "a note from the tower's maintenance "
                                       "crew alleges this"),
           "node-2": _filled("node-2", "the tower's maintenance crew logged "
                                       "this in passing")}
-    # without graph context (or when the pair are not siblings): warning
+    # without graph context (or when the pair are not co-parents): warning
     out = qc.blurb_variety(pr)
     assert [f["level"] for f in out
             if f["kind"] == "shared_phrase"] == ["warning"], out
-    # siblings — sources of a common target: hard failure
+    # co-parents — sources of a common target: hard failure
     sib_graph = {"nodes": [], "edges": [
-        {"source": "node-1", "target": "root", "etype": "defeas", "lr": 3.0},
-        {"source": "node-2", "target": "root", "etype": "defeas",
+        {"source": "node-1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
+        {"source": "node-2", "target": "hypothesis", "etype": "defeas",
          "lr": 2.0}]}
     out = qc.blurb_variety(pr, sib_graph)
     assert [f["level"] for f in out
@@ -137,7 +137,7 @@ def test_step3b_repairs_collision_and_reports():
     assert rep["checked"] == 2
     assert rep["failures"] and rep["remaining"] == [], rep
     # named-source reuse is a failure anywhere; the shared wording between
-    # these NON-sibling nodes is a warning (node-1 and node-2 feed
+    # these NON-co-parent nodes is a warning (node-1 and node-2 feed
     # different targets)
     assert {f["kind"] for f in rep["failures"]} == {"named_source"}
     assert {f["kind"] for f in rep["warnings"]} == {"shared_phrase"}

@@ -26,10 +26,6 @@ REVISION_PLAN.md
 # Editor temp files
 *.tmp.*
 
-# ...but keep the committed sample run and all its artifacts
-!example_output/
-!example_output/**
-
 # Credentials — never commit
 .env
 *.env

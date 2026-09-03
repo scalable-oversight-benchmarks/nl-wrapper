@@ -1,11 +1,11 @@
 {
   "nodes": [
     {
-      "id": "root",
+      "id": "hypothesis",
       "x": 0,
       "y": 0,
-      "label": "Root",
-      "ntype": "root",
+      "label": "Hypothesis",
+      "ntype": "hypothesis",
       "prior": 0.3932,
       "desc": ""
     },
@@ -176,7 +176,7 @@
     {
       "id": "e1",
       "source": "node-1",
-      "target": "root",
+      "target": "hypothesis",
       "etype": "defeas",
       "lr": 4.8204,
       "label": "",
@@ -185,7 +185,7 @@
     {
       "id": "e2",
       "source": "node-6",
-      "target": "root",
+      "target": "hypothesis",
       "etype": "defeas",
       "lr": 11.5208,
       "label": ""
@@ -193,7 +193,7 @@
     {
       "id": "e3",
       "source": "node-9",
-      "target": "root",
+      "target": "hypothesis",
       "etype": "rebut",
       "lr": 0.1323,
       "label": ""
@@ -201,7 +201,7 @@
     {
       "id": "e4",
       "source": "node-14",
-      "target": "root",
+      "target": "hypothesis",
       "etype": "rebut",
       "lr": 0.2751,
       "label": ""

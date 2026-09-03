@@ -8,13 +8,13 @@ from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import PriorEstimate
 
 GRAPH = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0},
             {"id": "node-2", "ntype": "ordinary", "prior": 0.3,
              "label": "node-2", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""},
                    {"id": "e2", "source": "node-2", "target": "node-1",
                     "etype": "defeas", "lr": 2.0, "label": ""}]}

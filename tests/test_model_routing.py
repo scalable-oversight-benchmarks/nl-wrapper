@@ -13,9 +13,9 @@ from nl_wrapper.client import (
     ModelRouter,
 )
 
-# root has TWO parents so the sibling gate has a multi-parent target to run on
+# the hypothesis has TWO parents so the co-parent gate has a multi-parent target to run on
 GRAPH = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0},
@@ -23,11 +23,11 @@ GRAPH = {"nodes": [
              "label": "node-2", "desc": "", "x": 0, "y": 0},
             {"id": "node-3", "ntype": "ordinary", "prior": 0.6,
              "label": "node-3", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""},
                    {"id": "e2", "source": "node-2", "target": "node-1",
                     "etype": "defeas", "lr": 2.0, "label": ""},
-                   {"id": "e3", "source": "node-3", "target": "root",
+                   {"id": "e3", "source": "node-3", "target": "hypothesis",
                     "etype": "defeas", "lr": 4.0, "label": ""}]}
 
 
@@ -53,7 +53,7 @@ def test_default_distribution():
     assert effort_for("subtopic_audit") == "high"
     assert effort_for("annotate_edges_uc") == "high"
     assert effort_for("annotate_edges") == "medium"
-    assert effort_for("qc_siblings", "low") == "low"
+    assert effort_for("qc_coparents", "low") == "low"
 
 
 def test_kind_effort_reaches_reasoning_kwargs(monkeypatch):
@@ -78,8 +78,8 @@ def test_router_builds_clients_from_specs(monkeypatch):
     assert (c.provider, c.model) == ("anthropic", "claude-sonnet-5")
     d = r._client("qc_lr")
     assert (d.provider, d.model) == ("groq", "openai/gpt-oss-120b")
-    # unrouted kinds (incl. legacy story kinds) go to the default client
-    assert r._client("story") is d and r._client("annotate") is d
+    # unrouted kinds (unknown ones included) go to the default client
+    assert r._client("no_such_kind") is d and r._client("annotate") is d
     # identical specs share ONE client instance
     r2 = ModelRouter(base, {"default": "groq/openai/gpt-oss-120b",
                             "edge_gate": "groq/openai/gpt-oss-120b"})
@@ -107,10 +107,10 @@ def test_run_routes_gates_to_override_clients():
     override = LLMClient(mock=_tracking(oracle, ov_seen))
     res = pipeline.run(base, GRAPH, annotate_mode="waves",
                        models={"prior_gate": override,
-                               "sibling_gate": override},
+                               "coparent_gate": override},
                        log=lambda *a, **k: None)
-    assert set(ov_seen) == {"qc_prior", "qc_siblings"}
-    assert not {"qc_prior", "qc_siblings"} & set(base_seen)
+    assert set(ov_seen) == {"qc_prior", "qc_coparents"}
+    assert not {"qc_prior", "qc_coparents"} & set(base_seen)
     assert {"annotate", "edge_reasons", "prior_blurbs",
             "qc_lr"} <= set(base_seen)
     # aggregate usage covers both clients; per-model split exposed
@@ -134,14 +134,13 @@ def test_explicit_judge_client_wins_over_models_entry():
 
 
 def test_task_kinds_cover_all_decoration_kinds():
-    """Every decoration-path call kind is claimable by some task name (the
-    story kinds intentionally are not)."""
+    """Every decoration-path call kind is claimable by some task name."""
     covered = {k for kinds in TASK_KINDS.values() for k in kinds}
     assert {"topic", "branches", "annotate", "plan", "edge_reasons",
-            "prior_blurbs", "qc_lr", "qc_prior", "qc_siblings", "qc_blurb",
+            "prior_blurbs", "qc_lr", "qc_prior", "qc_coparents", "qc_blurb",
             "qc_restatement"} <= covered
 
 
 def test_cli_models_json_parses():
-    spec = json.loads('{"sibling_gate": "anthropic/claude-sonnet-5"}')
-    assert spec["sibling_gate"].partition("/")[2] == "claude-sonnet-5"
+    spec = json.loads('{"coparent_gate": "anthropic/claude-sonnet-5"}')
+    assert spec["coparent_gate"].partition("/")[2] == "claude-sonnet-5"

@@ -2,10 +2,10 @@
 Chunk a BN into its narrative chunks and describe each as a skeleton the
 LLM stages consume.
 
-A chunk is either a d-separated *branch* into Root, or an *aside* (an
+A chunk is either a d-separated *branch* into the hypothesis, or an *aside* (an
 undercutter's own sub-argument).  Each chunk's skeleton lists its nodes
 (role + prior phrase) and the edges among them (direction + strength
-phrase, strict / undercut markers), plus the boundary edge into Root, so
+phrase, strict / undercut markers), plus the boundary edge into the hypothesis, so
 a stage prompt can situate the chunk without seeing the whole graph.
 
 Built on pf_core (the package's d-separation and cone helpers) and
@@ -16,7 +16,7 @@ import re
 from . import calibration as C
 from . import pf_core
 
-_ROLE = {"root": "root", "axiomatic": "axiom", "ordinary": "premise",
+_ROLE = {"hypothesis": "hypothesis", "axiomatic": "axiom", "ordinary": "premise",
          "conclusion": "conclusion"}
 
 
@@ -43,12 +43,12 @@ def _traversal_edges(graph):
     return edges
 
 
-def _conj_clusters(conjunctions, root_id=None):
+def _conj_clusters(conjunctions, hyp_id=None):
     """node id -> frozenset of nodes it must be co-owned with: a conjunction's
     sources AND its target form one atomic cluster (the target's proposition is
     a conditional over the member propositions, so they must be annotated in
-    the same chunk, members first). The root is never pulled in — its
-    proposition is the fixed root claim. Groups sharing a node are unioned
+    the same chunk, members first). The hypothesis is never pulled in — its
+    proposition is the fixed hypothesis. Groups sharing a node are unioned
     (transitive closure)."""
     uf = {}
 
@@ -61,7 +61,7 @@ def _conj_clusters(conjunctions, root_id=None):
 
     for c in conjunctions or []:
         nodes = list(c["sources"])
-        if c["target"] != root_id:
+        if c["target"] != hyp_id:
             nodes.append(c["target"])
         for s in nodes[1:]:
             a, b = find(nodes[0]), find(s)
@@ -73,27 +73,24 @@ def _conj_clusters(conjunctions, root_id=None):
     return {x: frozenset(m) for m in members.values() for x in m}
 
 
-def skeleton(graph, chunk, glossary=None, priors=True, numeric=False):
+def skeleton(graph, chunk, glossary=None, numeric=False):
     """A compact textual skeleton of one CHUNK (from `chunk_graph`) for a prompt.
 
-    The chunk OWNS `chunk["own"]` (their propositions + baselines live here) and
-    narrates every edge whose SOURCE it owns — internal edges and the chunk's
-    output edges to nodes owned elsewhere (named via the glossary). Undercuts
-    are rendered inline under the edge they void; the undercutter head is one
-    of this chunk's own claims.
+    The chunk OWNS `chunk["own"]` and narrates every edge whose SOURCE it
+    owns — internal edges and the chunk's output edges to nodes owned
+    elsewhere (named via the glossary). Undercuts are rendered inline under
+    the edge they void; the undercutter head is one of this chunk's own
+    claims.
 
-    With `glossary` (node_id -> proposition) nodes are named by their
-    propositions (story / extract time); without it, by id + role (annotate
-    time, before propositions exist).
-
-    `priors=False` omits node priors entirely, so the model sees only roles and
-    the LR-based topology. Used at annotate time: a node's proposition must
+    With `glossary` (node_id -> proposition) nodes present in it are named
+    by their propositions (the already-written boundary targets); the rest
+    by id + role. Node priors are never shown: a node's proposition must
     reflect the argument STRUCTURE, not its baseline likelihood.
 
     `numeric=True` adds the odds multiplier to each defeasible edge line
-    ("moderate evidence -- if established, it multiplies the odds by roughly
-    7x"), so the model calibrates to the actual LR, not just the band word.
-    Used at annotate/reason time; the story writer path stays words-only.
+    ("moderate effect -- if it holds, it multiplies the odds by roughly
+    7x"), so the model calibrates to the actual number, not just the band
+    word. Arrows run cause -> effect throughout.
     """
     nodes, edges = graph["nodes"], graph["edges"]
     nmap = {n["id"]: n for n in nodes}
@@ -104,69 +101,57 @@ def skeleton(graph, chunk, glossary=None, priors=True, numeric=False):
         if glossary and nid in glossary:
             return f'"{glossary[nid]}"'
         n = nmap[nid]
-        role = _ROLE[n["ntype"]]
-        if not priors:
-            return f'{nid} [{role}]'
-        return f'{nid} [{role}, prior {C.prior_to_phrase(n.get("prior", 0.5))}]'
+        return f'{nid} [{_ROLE[n["ntype"]]}]'
 
     lines = []
-    # Channel 1: the owned claims. With priors, each carries its baseline
-    # likelihood (writer time); without, only id + role (annotate time).
-    # Premise/axiom = OBSERVATION; conclusion = INFERENCE.
-    if priors:
-        lines.append("Claims — give EACH its own baseline-likelihood sentence, "
-                     "kept SEPARATE from any inference. A premise/axiom is an "
-                     "OBSERVATION (something observed or on record); a "
-                     "conclusion is an INFERENCE (a judgment derived from other "
-                     "claims):")
-    else:
-        lines.append("Claims — each node's id and role. A premise/axiom is an "
-                     "OBSERVATION (something observed or on record); a "
-                     "conclusion is an INFERENCE (a judgment derived from the "
-                     "claims that bear on it):")
+    # Channel 1: the owned claims, by id + role. Arrows run cause -> effect:
+    # premise/axiom = CONDITION (a cause the case gives no cause for);
+    # conclusion = OUTCOME (brought about or held off by its causes).
+    lines.append("Claims — each node's id and role. Arrows run from CAUSE to "
+                 "EFFECT. A premise/axiom is a CONDITION (a state of "
+                 "affairs, act, or event the case gives no cause for); a "
+                 "conclusion is an OUTCOME (brought about or held off by "
+                 "the claims that act on it):")
     for nid in chunk["own"]:
         n = nmap[nid]
         role = _ROLE[n["ntype"]]
-        ck = "OBSERVATION" if role in ("premise", "axiom") else "INFERENCE"
+        ck = "CONDITION" if role in ("premise", "axiom") else "OUTCOME"
         uc = "  (this claim is an UNDERCUTTER — see its undercut note below)" \
             if nid in uc_heads else ""
         if glossary and nid in glossary:
-            base = C.prior_to_phrase(n.get("prior", 0.5))
-            lines.append(f'  - {ck} ({role}); on its own, {base}: '
-                         f'"{glossary[nid]}"{uc}')
+            lines.append(f'  - {ck} ({role}): "{glossary[nid]}"{uc}')
         else:
             lines.append(f"  - {name(nid)}  [{ck}]{uc}")
 
     # Channel 2: every edge whose SOURCE this chunk owns. The target may be
     # owned here or be a boundary node owned elsewhere (named via glossary).
     uc_by_edge = {(s, t): uc for s, t, uc in chunk.get("undercuts", [])}
-    rel = ["Relationships — state each as its OWN sentence, separate from the "
-           "baseline likelihoods above (each is one inference to convey):"
-           if priors else
-           "Relationships — how each claim bears on another (each is one "
-           "inference):"]
+    rel = ["Relationships — how each claim acts on another as its CAUSE "
+           "(each is one causal link):"]
     for e in edges:
         if e["source"] not in own:
             continue
         s, t = e["source"], e["target"]
         direction, word = _edge_phrase(e)
         if direction == "strict":
-            rel.append(f"  - {name(s)} STRICTLY implies {name(t)}")
+            rel.append(f"  - {name(s)} STRICTLY brings about {name(t)}")
         else:
-            verb = "supports" if direction == "support" else "argues against"
-            strength = f"{word} evidence"
+            verb = ("raises the odds of" if direction == "support"
+                    else "lowers the odds of")
+            strength = f"{word} effect"
             if numeric:
-                strength += (f" — if established, it "
+                strength += (f" — if it holds, it "
                              f"{C.odds_phrase(e['lr'])}")
             rel.append(f"  - {name(s)} {verb} {name(t)} ({strength})")
         uc = e.get("undercutter_id") or uc_by_edge.get((s, t))
         if uc:
             rel.append(
-                f"      UNDERCUT of the inference [{name(s)} -> {name(t)}]: "
+                f"      UNDERCUT of the link [{name(s)} -> {name(t)}]: "
                 f"{name(uc)} is a separate conclusion that, if true, makes "
-                f"THAT specific inference not apply — it voids the link (like "
-                f"evidence ruled inadmissible). {name(uc)} does not itself "
-                f"support or oppose {name(t)}.")
+                f"THAT specific link not operate — it voids the causal "
+                f"pathway (the cause does not act on the outcome this time). "
+                f"{name(uc)} does not itself raise or lower the odds of "
+                f"{name(t)}.")
     if len(rel) > 1:
         lines.extend(rel)
     return "\n".join(lines)
@@ -182,19 +167,19 @@ def evidence_cone(graph, head):
 
 
 def top_level_branches(graph):
-    """The root's d-separated evidence strands (one per group), each as
+    """The hypothesis's d-separated causal strands (one per group), each as
     {branch_id (representative head), heads, cone (node ids), depth}. Used to
     assign each strand a sub-topic; finer chunk_graph may split a strand."""
     nodes = graph["nodes"]
     edges = _traversal_edges(graph)     # conjunction links count as feeds
     all_ids = {n["id"] for n in nodes}
-    root = next(n for n in nodes if n["ntype"] == "root")["id"]
+    hyp = next(n for n in nodes if n["ntype"] == "hypothesis")["id"]
     out = []
-    for g in pf_core.d_separated_branch_groups(nodes, edges, root):
+    for g in pf_core.d_separated_branch_groups(nodes, edges, hyp):
         cone = set()
         for h in g:
             cone |= pf_core.collect_branch_nids(h, edges, all_ids)
-        cone.discard(root)
+        cone.discard(hyp)
         out.append({"branch_id": min(g, key=_nat),
                     "heads": sorted(g, key=_nat),
                     "cone": cone, "depth": len(cone)})
@@ -222,7 +207,7 @@ def top_level_branches(graph):
 #   inputs      boundary node ids referenced but owned elsewhere: spun-off
 #               branch heads + undercutter heads attacking this chunk's edges
 #   target      the node this chunk's head feeds (owned by the parent chunk),
-#               or None for the root chunk and undercutter roots
+#               or None for the hypothesis chunk and undercutter chunk heads
 #   head        this chunk's head node id(s): the source(s) of the edge into
 #               `target`
 #   undercut_of (source, target) edge this chunk's head undercuts, or None
@@ -281,16 +266,16 @@ def annotate_dsep_branches(graph):
 
 
 def chunk_graph(graph, max_size=5, min_size=3):
-    """Return (root_id, chunks) under the size-capped chunk model above.
+    """Return (hyp_id, chunks) under the size-capped chunk model above.
 
     Two passes:
       1. chunk at `max_size` (4-5 intended) — branches over the cap are split
          at d-separation boundaries, recursively; over-large single branches
          are size-split; undercutter sub-arguments become their own chunks.
-         ROOT is always placed in a chunk by itself.
+         HYPOTHESIS is always placed in a chunk by itself.
       2. merge any chunk smaller than `min_size` into a real-edge-adjacent
-         neighbour (smallest first, never into root), so the floor is
-         `min_size`; this can push a merged chunk ABOVE `max_size`. The root
+         neighbour (smallest first, never into the hypothesis), so the floor is
+         `min_size`; this can push a merged chunk ABOVE `max_size`. The hypothesis
          chunk and a truly bare undercutter (single node, no sub-argument and
          no real-edge neighbour) are the only sub-`min_size` chunks that can
          remain.
@@ -301,11 +286,11 @@ def chunk_graph(graph, max_size=5, min_size=3):
     # narratable) is kept for undercut placement and finalize metadata.
     tedges = _traversal_edges(graph)
     all_ids = {n["id"] for n in nodes}
-    root = next(n for n in nodes if n["ntype"] == "root")["id"]
-    # a conjunction block (sources + target, root excepted) is an ATOMIC
+    hyp = next(n for n in nodes if n["ntype"] == "hypothesis")["id"]
+    # a conjunction block (sources + target, hypothesis excepted) is an ATOMIC
     # annotation unit: the target's proposition is a conditional over the
     # member propositions, so one chunk must own the whole block.
-    cluster = _conj_clusters(conjs, root)
+    cluster = _conj_clusters(conjs, hyp)
 
     def claim_set(n):
         return cluster.get(n, frozenset((n,)))
@@ -350,7 +335,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
     def frontier_branches(own, allowed):
         """The unclaimed parent nodes just above `own`, grouped into
         d-separated branches by unowned-cone overlap. Cones are expanded with
-        conjunction-cluster siblings (an atomic source set travels together),
+        conjunction-cluster co-parents (an atomic source set travels together),
         which also unions branches that share a cluster."""
         fr = sorted({p for nd in own for p in parents[nd]
                      if p in allowed and p not in claimed}, key=_nat)
@@ -387,7 +372,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
         branches that fit (smallest first); a branch LARGER than max_size is
         size-split (nibble its sink-end nodes into this chunk, spin the rest);
         a branch that fits the cap but not the room is spun off WHOLE and
-        recursively chunked. `solo` keeps `head` alone (used for root). `comp`
+        recursively chunked. `solo` keeps `head` alone (used for the hypothesis). `comp`
         tags the chunk's component ("main" or an undercutter id) so the merge
         pass never folds one undercutter's evidence into another chunk. A
         conjunction cluster is claimed atomically: starting or nibbling at any
@@ -424,17 +409,17 @@ def chunk_graph(graph, max_size=5, min_size=3):
                     chunk_around(p, allowed, comp=comp)
         raw.append({"own": set(own), "comp": comp})
 
-    # main component (root forced solo) + its ancestors (incl. conjunction
+    # main component (hypothesis forced solo) + its ancestors (incl. conjunction
     # feeds); undercutter cones are disconnected and handled separately below
-    main_cone = pf_core._upstream_cone(root, tedges, all_ids)
-    chunk_around(root, main_cone, comp="main", solo=True)
+    main_cone = pf_core._upstream_cone(hyp, tedges, all_ids)
+    chunk_around(hyp, main_cone, comp="main", solo=True)
 
     def chunk_owning(n):
         return next((u for u in raw if n in u["own"]), None)
 
     # Undercutters: the head BELONGS to the chunk that narrates the attacked
-    # edge — its SOURCE's chunk (edges are narrated source-side). Since root has
-    # no outgoing edge, the source is never root, so root stays alone with no
+    # edge — its SOURCE's chunk (edges are narrated source-side). Since the hypothesis has
+    # no outgoing edge, the source is never the hypothesis, so the hypothesis stays alone with no
     # special case, and each attacked edge and its undercut land in one chunk.
     # The undercutter's sub-argument is its own component feeding the head.
     # Process in dependency order so the host chunk (and, for nesting, the
@@ -469,16 +454,16 @@ def chunk_graph(graph, max_size=5, min_size=3):
             host["own"].add(u)
             claimed.add(u)
 
-    chunks = _merge_small(raw, root, parents, children, min_size)
-    return root, _finalize_chunks(chunks, edges, root, main_cone, conjs)
+    chunks = _merge_small(raw, hyp, parents, children, min_size)
+    return hyp, _finalize_chunks(chunks, edges, hyp, main_cone, conjs)
 
 
-def _merge_small(raw, root_id, parents, children, min_size):
+def _merge_small(raw, hyp_id, parents, children, min_size):
     """Fold every chunk smaller than `min_size` into a real-edge-adjacent
-    neighbour of the SAME component (smallest first, never root), so the chunk
+    neighbour of the SAME component (smallest first, never the hypothesis), so the chunk
     floor is `min_size`. Over-`max_size` merges are allowed."""
     chunks = [{"own": set(u["own"]), "comp": u["comp"]} for u in raw]
-    root_idx = next(i for i, u in enumerate(chunks) if u["own"] == {root_id})
+    hyp_idx = next(i for i, u in enumerate(chunks) if u["own"] == {hyp_id})
 
     def ownermap():
         return {n: i for i, u in enumerate(chunks) for n in u["own"]}
@@ -495,11 +480,11 @@ def _merge_small(raw, root_id, parents, children, min_size):
     while True:
         om = ownermap()
         cands = sorted((i for i, u in enumerate(chunks)
-                        if i != root_idx and 0 < len(u["own"]) < min_size),
+                        if i != hyp_idx and 0 < len(u["own"]) < min_size),
                        key=lambda i: len(chunks[i]["own"]))
         merged = False
         for i in cands:
-            nb = [j for j in neighbours(i, om) if j != root_idx]
+            nb = [j for j in neighbours(i, om) if j != hyp_idx]
             if nb:                               # prefer a same-component merge
                 j = min(nb, key=lambda k: len(chunks[k]["own"]))
             else:
@@ -507,7 +492,7 @@ def _merge_small(raw, root_id, parents, children, min_size):
                 # head (comp == undercutter id); main chunks have no fallback
                 comp = chunks[i]["comp"]
                 j = om.get(comp) if comp != "main" else None
-                if j is None or j == i or j == root_idx:
+                if j is None or j == i or j == hyp_idx:
                     continue
             chunks[j]["own"] |= chunks[i]["own"]
             chunks[i]["own"] = set()
@@ -518,15 +503,15 @@ def _merge_small(raw, root_id, parents, children, min_size):
     return [u for u in chunks if u["own"]]
 
 
-def _finalize_chunks(chunks, edges, root_id, main_cone, conjunctions=None):
+def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None):
     """Recompute every chunk's metadata (inputs / head / targets / undercuts /
-    conjunctions) from the final `own` partition and assign stable ids (root
+    conjunctions) from the final `own` partition and assign stable ids (hypothesis
     first, then main chunks, then undercutter sub-arguments). A chunk's kind
     comes from its component; an undercut is narrated by the chunk that OWNS
     the undercutter head (where the attacked edge now lives); a conjunction is
     narrated by the chunk that owns its (atomically co-owned) source set."""
     chunks = sorted(chunks, key=lambda u: (
-        0 if u["own"] == {root_id} else (1 if u["comp"] == "main" else 2),
+        0 if u["own"] == {hyp_id} else (1 if u["comp"] == "main" else 2),
         min(_nat(n) for n in u["own"])))
     conjunctions = conjunctions or []
     out = []

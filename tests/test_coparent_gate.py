@@ -1,6 +1,6 @@
-"""Sibling gate overhaul (T-J1): best-of-3 majority voting (votes run
+"""Co-parent gate overhaul (T-J1): best-of-3 majority voting (votes run
 CONCURRENTLY — outcomes must be order-agnostic), misapplied-verdict
-coercion (a dependent vote that cannot name two sibling ids counts as
+coercion (a dependent vote that cannot name two co-parent ids counts as
 independent), majority offending sets, and the conjunction-member
 exemption. Offline."""
 import threading
@@ -13,7 +13,7 @@ SOURCES = {"node-1": "prop one", "node-2": "prop two", "node-3": "prop three"}
 
 
 def _judge(script):
-    """A client whose qc_siblings votes consume `script` entries
+    """A client whose qc_coparents votes consume `script` entries
     ((independent, offending)) one per call — votes run concurrently, so
     the entry->vote assignment is arbitrary and tests must assert
     order-agnostic outcomes only."""
@@ -21,7 +21,7 @@ def _judge(script):
     lock = threading.Lock()
 
     def stub(kind, schema, system, user):
-        assert kind == "qc_siblings"
+        assert kind == "qc_coparents"
         with lock:
             idx = len(calls)
             calls.append(user)
@@ -33,7 +33,7 @@ def _judge(script):
 
 def _check(script, votes=3):
     c, calls = _judge(script)
-    f = qc.check_siblings(c, "t", "target prop", SOURCES, votes=votes)
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, votes=votes)
     return f, calls
 
 
@@ -76,57 +76,57 @@ def test_votes_one_behaves_like_single_judgment():
 
 
 def test_rubric_carries_v2_guards():
-    s = qc.SIBLING_GATE_SYSTEM
-    assert "TWO evidence-claim ids" in s
-    assert "the target is never a valid entry" in s
+    s = qc.COPARENT_GATE_SYSTEM
+    assert "TWO cause-claim ids" in s
+    assert "the outcome is never a valid entry" in s
     assert "DERIVED QUANTITIES" in s
 
 
-def test_conjunction_members_exempt_from_sibling_sets():
+def test_conjunction_members_exempt_from_coparent_sets():
     g = {"nodes": [], "edges": [
             {"source": "z", "target": "t", "etype": "defeas", "lr": 3.0},
-            {"source": "a", "target": "root", "etype": "defeas", "lr": 2.0},
-            {"source": "b", "target": "root", "etype": "defeas", "lr": 4.0}],
+            {"source": "a", "target": "hypothesis", "etype": "defeas", "lr": 2.0},
+            {"source": "b", "target": "hypothesis", "etype": "defeas", "lr": 4.0}],
          "conjunctions": [{"target": "t", "sources": ["x", "y"],
                            "leak": 0.0, "rule": None}]}
-    # full sets: t has [z, x, y], root has [a, b]
-    assert set(qc.multi_parent_targets(g)) == {"t", "root"}
-    # sibling gate: x/y are NoisyAnd antecedents of one rule -> exempt;
+    # full sets: t has [z, x, y], the hypothesis has [a, b]
+    assert set(qc.multi_parent_targets(g)) == {"t", "hypothesis"}
+    # co-parent gate: x/y are NoisyAnd antecedents of one rule -> exempt;
     # t drops below two ordinary channels and leaves the gate entirely
-    ss = qc.sibling_sets(g)
-    assert set(ss) == {"root"} and sorted(ss["root"]) == ["a", "b"]
+    ss = qc.coparent_sets(g)
+    assert set(ss) == {"hypothesis"} and sorted(ss["hypothesis"]) == ["a", "b"]
 
 
-def test_run_sibling_gate_skips_exempt_targets():
+def test_run_coparent_gate_skips_exempt_targets():
     g = {"nodes": [], "edges": [
             {"source": "z", "target": "t", "etype": "defeas", "lr": 3.0},
-            {"source": "a", "target": "root", "etype": "defeas", "lr": 2.0},
-            {"source": "b", "target": "root", "etype": "defeas", "lr": 4.0}],
+            {"source": "a", "target": "hypothesis", "etype": "defeas", "lr": 2.0},
+            {"source": "b", "target": "hypothesis", "etype": "defeas", "lr": 4.0}],
          "conjunctions": [{"target": "t", "sources": ["x", "y"],
                            "leak": 0.0, "rule": None}]}
-    gl = {n: f"claim {n} holds" for n in ("t", "z", "x", "y", "root",
+    gl = {n: f"claim {n} holds" for n in ("t", "z", "x", "y", "hypothesis",
                                           "a", "b")}
     c, calls = _judge([(True, [])] * 10)
-    ks, fails = qc.run_sibling_gate(c, g, gl, workers=2)
-    assert ks == ["root"] and fails == []
+    ks, fails = qc.run_coparent_gate(c, g, gl, workers=2)
+    assert ks == ["hypothesis"] and fails == []
 
 
 # ── geometry exemptions (2026-08-22): pairs the graph itself links ─────────
-# root <- a, b ; a <- b (chain inside the sibling set) ; root <- c, d ; e -> c, e -> d
-# (shared upstream) ; root <- f (free)
+# hypothesis <- a, b ; a <- b (chain inside the co-parent set) ; hypothesis <- c, d ; e -> c, e -> d
+# (shared upstream) ; hypothesis <- f (free)
 G_GEO = {"nodes": [], "edges": [
-    {"source": "a", "target": "root", "etype": "defeas", "lr": 3.0},
-    {"source": "b", "target": "root", "etype": "defeas", "lr": 3.0},
+    {"source": "a", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
+    {"source": "b", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
     {"source": "b", "target": "a", "etype": "strict"},          # b => a: chain
-    {"source": "c", "target": "root", "etype": "defeas", "lr": 3.0},
-    {"source": "d", "target": "root", "etype": "defeas", "lr": 3.0},
+    {"source": "c", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
+    {"source": "d", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
     {"source": "e", "target": "c", "etype": "defeas", "lr": 2.0},
     {"source": "e", "target": "d", "etype": "defeas", "lr": 2.0},  # shared upstream
-    {"source": "f", "target": "root", "etype": "defeas", "lr": 3.0}]}
+    {"source": "f", "target": "hypothesis", "etype": "defeas", "lr": 3.0}]}
 
 
 def test_licensed_pairs_chain_and_shared_upstream():
-    lic = qc.licensed_sibling_pairs(G_GEO)["root"]
+    lic = qc.licensed_coparent_pairs(G_GEO)["hypothesis"]
     assert frozenset(("a", "b")) in lic          # chain (via a strict edge)
     assert frozenset(("c", "d")) in lic          # shared upstream e
     assert frozenset(("a", "f")) not in lic      # genuinely parallel
@@ -139,33 +139,33 @@ def test_fully_licensed_set_leaves_the_gate():
         {"source": "b", "target": "t", "etype": "defeas", "lr": 3.0},
         {"source": "b", "target": "a", "etype": "defeas", "lr": 2.0}]}
     assert qc.multi_parent_targets(g) == {"t": ["a", "b"]}
-    assert qc.sibling_sets(g) == {}              # nothing unlicensed to judge
-    assert "root" in qc.sibling_sets(G_GEO)      # mixed set stays
+    assert qc.coparent_sets(g) == {}              # nothing unlicensed to judge
+    assert "hypothesis" in qc.coparent_sets(G_GEO)      # mixed set stays
 
 
 def test_vote_naming_only_licensed_pair_counts_independent():
     ex = {frozenset(("node-1", "node-2"))}
     c, calls = _judge([(False, ["node-1", "node-2"])] * 3)
-    f = qc.check_siblings(c, "t", "target prop", SOURCES, votes=3,
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, votes=3,
                           exempt_pairs=ex)
     assert f is None
     assert "node-1 & node-2" in calls[0]         # the judge was told
     # an unlicensed pair among the named ids still fails, and the offending
     # list is trimmed to the ids taking part in unlicensed pairs
     c, _ = _judge([(False, ["node-1", "node-2", "node-3"])] * 3)
-    f = qc.check_siblings(c, "t", "target prop", SOURCES, votes=3,
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, votes=3,
                           exempt_pairs=ex)
     assert f is not None and set(f["offending"]) == {"node-1", "node-2", "node-3"}
     c, _ = _judge([(False, ["node-1", "node-3"])] * 3)
-    f = qc.check_siblings(c, "t", "target prop", SOURCES, votes=3,
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, votes=3,
                           exempt_pairs=ex)
     assert f is not None and sorted(f["offending"]) == ["node-1", "node-3"]
 
 
-def test_run_sibling_gate_passes_exemptions():
-    gl = {n: f"claim {n} holds" for n in ("root", "a", "b", "c", "d", "e", "f")}
+def test_run_coparent_gate_passes_exemptions():
+    gl = {n: f"claim {n} holds" for n in ("hypothesis", "a", "b", "c", "d", "e", "f")}
     # every vote names the chain pair a,b -> must NOT register as a failure
     c, calls = _judge([(False, ["a", "b"])] * 10)
-    ks, fails = qc.run_sibling_gate(c, G_GEO, gl, workers=2)
-    assert ks == ["root"] and fails == []
+    ks, fails = qc.run_coparent_gate(c, G_GEO, gl, workers=2)
+    assert ks == ["hypothesis"] and fails == []
     assert "a & b" in calls[0] and "c & d" in calls[0]

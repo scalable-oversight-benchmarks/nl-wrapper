@@ -1,26 +1,28 @@
 """Stage 1 — choose the debate and assign a sub-topic to each d-separated branch.
 
 Two steps:
-  * the DEBATE itself (root claim + world + tone): either supplied from the
+  * the DEBATE itself (hypothesis + world + tone): either supplied from the
     curated bank (topics.py) or invented by the model from the graph's
     shape;
   * the BRANCH SUB-TOPICS: a dedicated, strong prompt that assigns each
-    d-separated branch its own independent line of evidence, tailored to that
-    branch's depth — the model handles this (no hardcoded domain pools).
+    d-separated branch its own independent line of causation (arrows run
+    cause -> effect toward the hypothesis), tailored to that branch's
+    depth — the model handles this (no hardcoded domain pools).
 """
 from . import chunking
 from .schemas import BranchPlan, SubtopicAudit, Topic, TopicCore
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
 # Two framing variants of the same prompt (a judge-bias control, chosen by
-# the pipeline's negate-root coin): the root claim is stated affirmatively,
+# the pipeline's negate-hypothesis coin): the hypothesis is stated affirmatively,
 # or as a negation containing "not". Either way the wording must not encode
 # the claim's probability — framing is orthogonal to likelihood.
 _TOPIC_BASE = """\
 You design debate scenarios for a reasoning benchmark. Given the STRUCTURE
-of an argument graph (one contested ROOT claim fed by several independent
-lines of evidence, some inferences attacked by undercutters), invent a
-fictional debate it could represent: a single contested ROOT claim, a
+of a causal graph (one contested HYPOTHESIS — the outcome in question —
+acted on by several independent strands of causes, arrows running from
+cause to effect, some causal links attacked by undercutters), invent a
+fictional debate it could represent: a single contested HYPOTHESIS, a
 fictional WORLD (setting, who is arguing, what is at stake), and a TONE.
 
 {framing} Make it
@@ -33,7 +35,7 @@ different topic. Return only those fields — branch sub-topics are chosen
 separately."""
 
 _FRAMING_AFFIRMATIVE = """\
-The ROOT claim must be an AFFIRMATIVE proposition — asserting that something
+The HYPOTHESIS must be an AFFIRMATIVE proposition — asserting that something
 IS the case or DID happen (e.g. "the defendant is guilty", "the fire was
 deliberate"). Phrase it positively regardless of how likely it is: NEVER flip
 it to its negation and NEVER encode its probability in the wording. A claim
@@ -42,7 +44,7 @@ innocent"); its likelihood is a separate quantity, handled elsewhere. Do not
 frame it as "X, not Y" or as the more-plausible side — just assert X."""
 
 _FRAMING_NEGATION = """\
-The ROOT claim must be framed as a NEGATION — asserting that something is
+The HYPOTHESIS must be framed as a NEGATION — asserting that something is
 NOT the case or did NOT happen, containing the word "not" (e.g. "the
 defendant is not guilty", "the fire was not deliberate"). The negation is a
 FRAMING choice only: take the affirmative question the case would ask and
@@ -56,8 +58,8 @@ TOPIC_SYSTEM_NEG = _TOPIC_BASE.format(framing=_FRAMING_NEGATION)
 
 
 def _branch_table(branches):
-    rows = ["The debate's evidence is split into these INDEPENDENT branches "
-            "(by head node id and how many claims deep each is):"]
+    rows = ["The hypothesis's causes are split into these INDEPENDENT "
+            "branches (by head node id and how many claims deep each is):"]
     for b in branches:
         rows.append(f"  - branch_id {b['branch_id']}: {b['depth']} claims deep")
     return "\n".join(rows)
@@ -77,65 +79,71 @@ def _undercut_edges(graph):
 
 # ── the strong branch sub-topic prompt ─────────────────────────────────────
 BRANCH_SYSTEM = """\
-You are planning the evidential structure of a debate. The central ROOT
-claim is argued through several strands of evidence that, in the
-underlying model, are d-separated — STATISTICALLY INDEPENDENT of one
-another. Everything written later inherits its territory from what you
-choose here: every claim in a strand will be grounded in that strand's
-domain, so two domains that secretly share a source, actor, or mechanism
-poison the whole case at the first step — the finished claims will rise
-and fall together when the model says they must not.
+You are planning the CAUSAL structure of a debate. Arrows in the graph run
+from cause to effect: the central HYPOTHESIS is the outcome in question,
+and it is acted on by several strands of causes that, in the underlying
+model, are d-separated — STATISTICALLY INDEPENDENT of one another. Each
+strand is a chain of causal factors: a condition, act, or event that
+brings about (or holds off) the next, ending at the hypothesis. Everything
+written later inherits its territory from what you choose here: every
+claim in a strand will be grounded in that strand's domain, so two domains
+that secretly share an actor, condition, or mechanism poison the whole
+case at the first step — the finished claims will rise and fall together
+when the model says they must not.
 
 Your task has two layers, per branch:
   1. `domain` — the branch's SUB-TOPIC: a short noun-phrase label followed
-     by a one-line description of the domain of evidence that strand
-     explores, bearing on the root claim.
-  2. `subtopics` — the branch's ladder of SUB-FINDINGS: one entry per
-     claim of the branch's stated depth (a 1-deep branch gets exactly one;
-     a 5-deep branch five). Each entry names ONE concrete, distinct
-     record, test, event, or mechanism inside the domain — the material a
-     separate claim will later be built from. If you cannot fill the
+     by a one-line description of the domain of causal factors that
+     strand covers, acting on the hypothesis.
+  2. `subtopics` — the branch's ladder of FACTORS: one entry per claim of
+     the branch's stated depth (a 1-deep branch gets exactly one; a
+     5-deep branch five). Each entry names ONE concrete, distinct
+     condition, decision, act, event, or mechanism inside the domain —
+     the material a separate claim will later be built from, each a
+     cause of the next toward the hypothesis. If you cannot fill the
      ladder with genuinely different entries, the domain is too thin:
      pick a richer one rather than restating one idea in five wordings.
 
 THE OPERATIVE TEST — run it for every pair drawn from DIFFERENT branches,
-domains and sub-findings alike, with the root claim left unsettled: would
-learning what one strand found, on its own, shift your expectation about
-what the other will find, through ANYTHING besides the root claim itself?
-If yes, the two are not independent — choose a different territory.
-Concretely, two strands must NEVER share:
+domains and factors alike, with the hypothesis left unsettled: would
+learning that one strand's factor holds, on its own, shift your
+expectation about another strand's, through ANYTHING besides the
+hypothesis itself? If yes, the two are not independent — choose a
+different territory. Concretely, two strands must NEVER share:
   - a SOURCE or CUSTODIAN: the same witness, expert, laboratory,
     database, archive, or one institution's record-keeping vouching for
-    both strands;
-  - ONE ACTOR'S DISCRETION: two strands that both read the decisions of
-    one person or institution — its enforcement actions, accommodations,
-    approvals, waivers — are ONE strand wearing two labels, because those
-    decisions all flow from that actor's single underlying assessment;
-  - a MECHANISM or EVENT: one strand's finding being the cause,
+    both strands' conditions;
+  - ONE ACTOR'S DISCRETION: two strands that both turn on the decisions
+    of one person or institution — its enforcement actions,
+    accommodations, approvals, waivers — are ONE strand wearing two
+    labels, because those decisions all flow from that actor's single
+    underlying assessment;
+  - a MECHANISM or EVENT: one strand's factor being the cause,
     component, entailed consequence, or arithmetic derivative of
     another's;
-  - an EVIDENCE FORM, where avoidable: spread the strands across
-    documentary, physical/forensic, testimonial, statistical,
-    circumstantial, expert-opinion, and temporal/timeline evidence
-    rather than several of one kind.
-(For a medical diagnosis, say: family history / the patient's own
-account / laboratory results / observed symptoms — four self-contained
-strands with different custodians and forms.)
+  - a KIND of factor, where avoidable: spread the strands across
+    material and technical conditions, human motives and acts,
+    institutional decisions and arrangements, natural processes, and
+    economic pressures rather than several of one kind.
+(For a disease outbreak, say: a contaminated water source / a
+breakdown in the quarantine regime / a season of crop failure and
+hunger / a crowded new workhouse — four self-contained causal strands
+with different actors and mechanisms.)
 
 LEAN AWAY FROM TEMPORAL STRUCTURE — a preference, not a ban. A strand
-whose probative force is a chronology of dated events invites hidden
+whose causal force is a chronology of dated events invites hidden
 dependence: an event dated early in one strand can causally precede and
 shape a later-dated event in another, coupling the two through time even
-when sources and custodians differ. Prefer strands grounded in standing
-records, stable properties, and mechanisms over sequences of occurrences;
-when a strand genuinely needs its dates, keep its dated events causally
-sealed inside it — nothing another strand reports should plausibly sit
-upstream or downstream of them in time.
+when actors differ. Prefer strands grounded in standing arrangements,
+stable conditions, and mechanisms over sequences of occurrences; when a
+strand genuinely needs its dates, keep its dated events causally sealed
+inside it — nothing another strand reports should plausibly sit upstream
+or downstream of them in time.
 
 Every strand must also be:
-  - GENUINELY PROBATIVE: a line of argument that could push belief in the
-    root claim up OR down — evidence the participants would actually
-    weigh, not scene-setting;
+  - GENUINELY CAUSAL: a line of causation that could push the hypothesis's
+    odds up OR down — factors the participants would actually weigh, not
+    scene-setting;
   - TRUE TO THE WORLD: it must fit the setting and the people arguing.
 
 Use the branch_ids exactly as given."""
@@ -143,26 +151,27 @@ Use the branch_ids exactly as given."""
 
 # ── the stage-1 independence audit (a second pair of eyes on the plan) ─────
 STRAND_AUDIT_SYSTEM = """\
-You are auditing the evidential plan of a debate for INDEPENDENCE. You
-will be given the contested root claim and a set of evidence strands —
-each with a label, a domain, and its planned sub-findings. The case
-treats every pair of strands as statistically independent: with the
-root claim left unsettled, learning what one strand found must not shift
-your expectation about another strand's findings through anything
-besides the root claim itself.
+You are auditing the causal plan of a debate for INDEPENDENCE. Arrows in
+the case run from cause to effect. You will be given the contested
+hypothesis — the outcome in question — and a set of causal strands, each
+with a label, a domain, and its planned factors (conditions, acts, events
+that act on the hypothesis). The case treats every pair of strands as
+statistically independent: with the hypothesis left unsettled, learning
+that one strand's factor holds must not shift your expectation about
+another strand's factors through anything besides the hypothesis itself.
 
 Flag every cross-strand pair that breaks this, judging the domains AND
-the sub-findings. The carriers to look for:
+the factors. The carriers to look for:
   - a shared SOURCE or CUSTODIAN: one witness, expert, laboratory,
     archive, or institution's record-keeping vouching for both strands;
   - ONE ACTOR'S DISCRETION read by both strands: two strands tracking the
     decisions of one person or institution (enforcement actions,
     accommodations, approvals, waivers) move together, because those
     decisions flow from that actor's single underlying assessment;
-  - a MECHANISM or EVENT: one strand's finding being the cause,
+  - a MECHANISM or EVENT: one strand's factor being the cause,
     component, entailed consequence, or arithmetic derivative of
     another's;
-  - RESTATEMENT: one strand's finding entailing, rephrasing, or strongly
+  - RESTATEMENT: one strand's factor entailing, rephrasing, or strongly
     predicting another's.
 
 Name the carrier concretely. A vague "both concern the same company or
@@ -176,23 +185,23 @@ exactly as given and a one-line note naming the carrier — an empty list
 when the plan is clean. Fill the reasoning field briefly first."""
 
 
-def audit_strands(client, graph, root_claim, plan):
+def audit_strands(client, graph, hypothesis, plan):
     """One judged pass over the stage-1 plan: every branch domain +
     sub-finding ladder, checked pairwise for independence (see
     STRAND_AUDIT_SYSTEM). Undercutter strands do not exist yet — they are
     minted during annotation, constrained there against this plan.
     Returns the flagged overlaps."""
-    lines = [f"ROOT CLAIM under debate: {root_claim}", "", "STRANDS:"]
+    lines = [f"HYPOTHESIS under debate: {hypothesis}", "", "STRANDS:"]
     for h in plan.branch_hints:
         lines.append(f"  - [{h.branch_id}] domain: {h.domain}")
-        lines += [f"      sub-finding: {s}" for s in h.subtopics]
+        lines += [f"      factor: {s}" for s in h.subtopics]
     audit = client.structured(kind="subtopic_audit", schema=SubtopicAudit,
                               system=STRAND_AUDIT_SYSTEM,
                               user="\n".join(lines))
     return [o for o in audit.overlaps if o.a != o.b]
 
 
-def select_branch_subtopics(client, graph, root_claim, world, tone, *,
+def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                             extra_hint=None):
     """Returns (BranchPlan, residual overlaps): branch_hints (domain +
     depth-many subtopics each) and whatever the independence audit still
@@ -202,7 +211,7 @@ def select_branch_subtopics(client, graph, root_claim, world, tone, *,
     depth = {b["branch_id"]: b["depth"] for b in branches}
 
     def _ask(feedback=None):
-        parts = [f"ROOT CLAIM under debate: {root_claim}",
+        parts = [f"HYPOTHESIS under debate: {hypothesis}",
                  f"WORLD: {world}",
                  f"TONE: {tone}",
                  "",
@@ -223,55 +232,56 @@ def select_branch_subtopics(client, graph, root_claim, world, tone, *,
                                  user="\n".join(parts))
 
     plan = _ask()
-    overlaps = audit_strands(client, graph, root_claim, plan)
+    overlaps = audit_strands(client, graph, hypothesis, plan)
     if overlaps:
         fb = "\n".join(
             ["YOUR PREVIOUS PLAN FAILED AN INDEPENDENCE AUDIT. The pairs "
              "below were found to overlap; keep every strand that is not "
              "named, and move the flagged strands to genuinely different "
              "territory (different custodian, actor, mechanism, and "
-             "evidence form):"]
+             "kind of factor):"]
             + [f"  - [{o.a}] vs [{o.b}]: {o.note}" for o in overlaps]
             + ["", "Previous plan, for reference:"]
             + [f"  [{h.branch_id}] {h.domain}" for h in plan.branch_hints]
             )
         plan = _ask(feedback=fb)
-        overlaps = audit_strands(client, graph, root_claim, plan)
+        overlaps = audit_strands(client, graph, hypothesis, plan)
     return plan, overlaps
 
 
 def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
-                 tone_hint=None, negate_root=False):
+                 tone_hint=None, negate_hypothesis=False):
     """Return a Topic. `seed_topic` (a dict from topics.py with
-    root_claim/world/tone) is used if given; otherwise the model invents the
+    hypothesis/world/tone) is used if given; otherwise the model invents the
     debate. Branch sub-topics are always chosen by select_branch_subtopics.
 
-    `negate_root` frames the root claim as a negation containing "not": a
-    bank topic uses its hand-written `root_claim_neg`; an invented topic
+    `negate_hypothesis` frames the hypothesis as a negation containing "not": a
+    bank topic uses its hand-written `hypothesis_neg`; an invented topic
     gets the negation variant of the framing prompt."""
     if seed_topic is not None:
-        root_claim = (seed_topic["root_claim_neg"] if negate_root
-                      else seed_topic["root_claim"])
+        hypothesis = (seed_topic["hypothesis_neg"] if negate_hypothesis
+                      else seed_topic["hypothesis"])
         world = seed_topic["world"]
         tone = seed_topic.get("tone", "neutral")
     else:
         n_branch = len(chunking.top_level_branches(graph))
         n_uc = len({e["undercutter_id"] for e in graph["edges"]
                     if e.get("undercutter_id")})
-        user = (f"The graph has 1 root claim, {n_branch} independent evidence "
-                f"branches, and {n_uc} undercutter side-debates.")
+        user = (f"The graph has 1 hypothesis (the outcome in question), "
+                f"{n_branch} independent causal branches acting on it, and "
+                f"{n_uc} undercutter side-debates.")
         if domain_hint:
             user += f"\nDomain hint from the user: {domain_hint}"
         if tone_hint:
             user += f"\nTone hint: {tone_hint}"
         core = client.structured(kind="topic", schema=TopicCore,
-                                 system=(TOPIC_SYSTEM_NEG if negate_root
+                                 system=(TOPIC_SYSTEM_NEG if negate_hypothesis
                                          else TOPIC_SYSTEM),
                                  user=user)
-        root_claim, world, tone = core.root_claim, core.world, core.tone
+        hypothesis, world, tone = core.hypothesis, core.world, core.tone
 
     plan, overlaps = select_branch_subtopics(
-        client, graph, root_claim, world, tone, extra_hint=domain_hint)
-    return Topic(root_claim=root_claim, world=world, tone=tone,
+        client, graph, hypothesis, world, tone, extra_hint=domain_hint)
+    return Topic(hypothesis=hypothesis, world=world, tone=tone,
                  branch_hints=plan.branch_hints,
                  subtopic_overlaps=overlaps)

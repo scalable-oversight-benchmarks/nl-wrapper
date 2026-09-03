@@ -6,13 +6,13 @@ from nl_wrapper import pf_core, pipeline
 from nl_wrapper.client import LLMClient
 
 LEGACY = {"nodes": [
-             {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+             {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
               "desc": "", "x": 0, "y": 0},
              {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
               "label": "node-1", "desc": "", "x": 0, "y": 0},
              {"id": "node-2", "ntype": "ordinary", "prior": 0.3,
               "label": "node-2", "desc": "", "x": 0, "y": 0}],
-          "edges": [{"id": "e1", "source": "node-1", "target": "root",
+          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                      "etype": "defeas", "lr": 3.0, "label": ""},
                     {"id": "e2", "source": "node-2", "target": "node-1",
                      "etype": "defeas", "lr": 2.0, "label": ""}]}
@@ -36,13 +36,13 @@ def test_native_input_runs_and_emits_superset_gold():
     assert any("fuzzy" in n for n in res["gold"]["nodes"])
     # the superset: native payload + decoration fields, desc dropped
     sup = res["gold_native"]
-    assert sup is not None and sup["target"] == "root"
+    assert sup is not None and sup["target"] == "hypothesis"
     for n in sup["nodes"]:
         assert "type" in n and "ntype" not in n       # still native schema
         assert "proposition" in n and "fuzzy" in n
         assert "desc" not in n
     by_key = {(e["source"], e["target"]): e for e in sup["edges"]}
-    e = by_key[("node-1", "root")]
+    e = by_key[("node-1", "hypothesis")]
     assert e["type"] == "support/defeas"
     assert "fuzzy" in e and "lr_reason" in e and "lr_template" in e
     # blurb-eligible nodes carry the prior decoration fields

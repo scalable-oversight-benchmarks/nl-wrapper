@@ -34,8 +34,8 @@ def test_nonfuzzy_is_the_proposition_core_only():
         assert key not in qc_rep["pass-1"], key
     assert "unreasoned_edges" not in qc_rep["final"]
     # the proposition core still runs in full
-    assert "qc_siblings" in kinds and "qc_restatement" in kinds
-    assert ("sibling_gate" in qc_rep["pass-1"]
+    assert "qc_coparents" in kinds and "qc_restatement" in kinds
+    assert ("coparent_gate" in qc_rep["pass-1"]
             and "restatement_gate" in qc_rep["pass-1"])
     assert ("negation" in qc_rep["pass-1"]
             and "verification" in qc_rep["pass-1"])

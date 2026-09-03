@@ -1,10 +1,9 @@
 """Pydantic schemas for the structured LLM stages (used with the client's
 structured() / orchestral Agent.structured). Kept simple — no numeric/length
 constraints, which structured outputs don't support."""
-from typing import List, Optional
+from typing import List
 
 from pydantic import BaseModel
-from typing_extensions import Literal
 
 
 # ── Stage 1: topic / world ────────────────────────────────────────────────
@@ -36,7 +35,7 @@ class UndercutHint(BaseModel):
 class TopicCore(BaseModel):
     """The debate itself, without per-branch structure (may also come from
     the curated bank in topics.py)."""
-    root_claim: str         # the contested proposition for Root
+    hypothesis: str         # the contested proposition (the hypothesis node)
     world: str              # setting / who is debating / what's at stake
     tone: str
 
@@ -84,7 +83,7 @@ class SubtopicAudit(BaseModel):
 
 
 class Topic(BaseModel):
-    root_claim: str         # the contested proposition for Root
+    hypothesis: str         # the contested proposition (the hypothesis node)
     world: str              # setting / who is debating / what's at stake
     tone: str
     branch_hints: List[BranchHint]
@@ -126,10 +125,18 @@ class AnnotationPlan(BaseModel):
 
 # ── Decoration: per-edge reason pairs + per-node prior blurbs (reasons.py) ──
 class EdgeReason(BaseModel):
-    source: str             # edge's source node id
-    target: str             # edge's target node id
-    reason_if_true: str     # bears on P(evidence | target TRUE); 8-16 words
-    reason_if_false: str    # bears on P(evidence | target FALSE); 8-16 words
+    """The RELATION text of one edge X -> Y. Arrows run in the CAUSAL
+    direction: the source X is a cause (causal factor) acting on the
+    outcome Y. Both clauses are written for the world in which X HOLDS;
+    the mechanism always leads the assembled sentence."""
+    source: str             # the cause's node id
+    target: str             # the outcome's node id
+    mechanism: str          # how X brings Y about (promoting edge) or holds
+                            # it off (inhibiting edge); 8-16 words
+    exception: str          # how Y can still fail to follow X (promoting) /
+                            # still come about despite X (inhibiting) — an
+                            # affirmative alternative course whose rarity
+                            # or commonness carries the band; 8-16 words
 
 
 class ChunkEdgeReasons(BaseModel):
@@ -158,8 +165,10 @@ class NodeAnnotationWithEdgesUC(NodeAnnotationWithEdges):
 
 class NodeBlurb(BaseModel):
     node_id: str
-    blurb: str              # source-credibility blurb; refers to the claim
-                            # only as "this" (frame prefixed mechanically)
+    blurb: str              # baseline blurb (a source archetype for a root,
+                            # a background rate for an outcome); refers to
+                            # the claim only as "this" (frame prefixed
+                            # mechanically)
 
 
 class ChunkBlurbs(BaseModel):
@@ -177,13 +186,16 @@ class ChunkBlurbs(BaseModel):
 # retry) handles the rest. Both default judges reason natively, so nothing
 # is lost by putting the scratchpad last.
 class LREstimate(BaseModel):
-    lr: float               # estimated Bayes factor (odds multiplier on Y)
+    lr: float               # estimated odds multiplier on Y — the odds
+                            # ratio odds(Y|X)/odds(Y|not-X) under "odds"
+                            # semantics, the Bayes factor under "lr" (the
+                            # gate prompt defines it; calibration.SEMANTICS)
     restatement: bool = False   # X is essentially Y (or its negation) reworded
-    addresses_evidence: bool = True   # reason text engages X as stated (not a
-                                      # weakened/altered version of the claim)
-    lead_world: str = ""    # which world the FIRST clause substantiates X
-                            # under: "target_true" | "target_false" |
-                            # "unclear" (slot-fidelity check; "" = not asked)
+    addresses_cause: bool = True   # relation text engages the cause X as
+                                   # stated (not a weakened/altered version)
+    lead_direction: str = ""   # which way the FIRST clause (the mechanism)
+                               # pushes Y: "promotes" | "inhibits" |
+                               # "unclear" ("" = not asked)
     reasoning: str = ""     # scratchpad; kept last (see note above)
 
 
@@ -201,7 +213,7 @@ class RestatementVerdict(BaseModel):
 
 
 class IndependenceVerdict(BaseModel):
-    independent: bool       # channels stay independent given the target?
+    independent: bool       # the causes stay independent (outcome unsettled)?
     offending: List[str] = []   # ids of a correlated pair/set (when not)
     note: str = ""          # one line: the shared factor found
     reasoning: str = ""
@@ -216,62 +228,7 @@ class CouplingVerdict(BaseModel):
 
 
 class BlurbIndependence(BaseModel):
-    based_on_children: bool  # could the blurb's source rest on the children?
+    based_on_causes: bool   # does the outcome's baseline blurb rest on,
+                            # presuppose, or cite one of its listed causes?
     note: str = ""
     reasoning: str = ""
-
-
-# ── Stage 4: extraction (the BLIND reader) ────────────────────────────────
-# The reader gets ONLY the section prose — no glossary, no node ids. It
-# DISCOVERS the claims the text states, labels them locally (C1, C2, …), and
-# relates them by those labels. A separate alignment step (scoring-side) maps
-# each discovered claim to a gold node, so the reader never sees gold ids.
-class Relation(BaseModel):
-    source_id: str          # a discovered claim's LOCAL label (e.g. "C2")
-    target_id: str          # a discovered claim's LOCAL label
-    kind: Literal["support", "attack", "strict"]
-    strength: Optional[str] = None       # calibration strength word (None if strict)
-    undercutter_id: Optional[str] = None  # local label that undercuts this link
-
-
-class DiscoveredClaim(BaseModel):
-    label: str              # local id the reader assigns within this section
-    text: str               # the claim as the reader reads it from the prose
-    likelihood: str         # a phrase from the calibration vocabulary
-
-
-class JointRelation(BaseModel):
-    """A conjunctive (noisy-AND) inference the passage states: the sources
-    establish the target ONLY TOGETHER — one joint inference, not N
-    independent supports."""
-    source_ids: List[str]   # LOCAL labels of ALL member claims (>= 2)
-    target_id: str          # LOCAL label of the jointly-established conclusion
-    strength: Optional[str] = None       # calibration strength word, if stated
-
-
-class DiscoveredGraph(BaseModel):
-    # CoT scratchpad, filled FIRST — used to elicit reasoning on models without
-    # adaptive thinking (Haiku/Groq). Ignored downstream; optional so models
-    # with thinking can leave it empty.
-    reasoning: str = ""
-    claims: List[DiscoveredClaim]
-    relations: List[Relation]
-    # joint/conjunctive inferences (empty when the passage states none)
-    conjunctions: List[JointRelation] = []
-
-
-# ── Stage 3 (CoT writer): plan-then-prose for models without adaptive thinking
-class StorySection(BaseModel):
-    plan: str               # CoT: each claim's baseline; each inference's
-                            # direction + strict/defeasible; each undercut
-    prose: str              # the section prose (the only field used downstream)
-
-
-# alignment (scoring-side): map a discovered claim to a gold node by meaning
-class ClaimMatch(BaseModel):
-    discovered_key: str             # "<chunk_id>::<label>" global handle
-    gold_id: Optional[str] = None   # the gold node id, or None if no match
-
-
-class Alignment(BaseModel):
-    matches: List[ClaimMatch]

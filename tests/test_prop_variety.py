@@ -8,15 +8,15 @@ from nl_wrapper import pipeline, qc
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import ChunkAnnotation, NodeProp
 
-# root <- a1 <- a2, a3 (a2/a3 siblings under a1); root <- b1; root <- c1
-EDGES = [{"source": "a1", "target": "root", "etype": "defeas", "lr": 3.0},
+# hypothesis <- a1 <- a2, a3 (a2/a3 co-parents under a1); hypothesis <- b1; hypothesis <- c1
+EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
          {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
          {"source": "a3", "target": "a1", "etype": "defeas", "lr": 2.0},
-         {"source": "b1", "target": "root", "etype": "defeas", "lr": 0.3},
-         {"source": "c1", "target": "root", "etype": "defeas", "lr": 4.0}]
+         {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3},
+         {"source": "c1", "target": "hypothesis", "etype": "defeas", "lr": 4.0}]
 G = {"nodes": [], "edges": EDGES}
 
-BASE = {"root": "the root question",
+BASE = {"hypothesis": "the hypothesis",
         "a1": "the northern granary reported a shortfall in 1904",
         "a2": "a dockhand saw grain barges leave upriver at night",
         "a3": "the harvest tally for the northern district ran short",
@@ -33,7 +33,7 @@ def _gl(**over):
 def test_cross_branch_entity_is_failure():
     gl = _gl(a2="the Karvel Ledger lists a forty-mark payment for March",
              b1="an audit of the Karvel Ledger found three missing pages")
-    out = qc.prop_variety(gl, G, "root")
+    out = qc.prop_variety(gl, G, "hypothesis")
     assert len(out) == 1, out
     f = out[0]
     assert f["kind"] == "shared_entity" and f["level"] == "failure"
@@ -45,15 +45,15 @@ def test_chained_pair_exempt():
     # a2 -> a1: an evidence chain legitimately stays on one subject
     gl = _gl(a2="the Karvel Ledger lists a forty-mark payment for March",
              a1="the Karvel Ledger was seized by the auditors in April")
-    assert qc.prop_variety(gl, G, "root") == []
+    assert qc.prop_variety(gl, G, "hypothesis") == []
 
 
 def test_same_strand_pair_is_warning():
-    # a2 and a3 are siblings under a1: same strand, not chained — advisory
-    # here (the sibling gate provides the judged check)
+    # a2 and a3 are co-parents under a1: same strand, not chained — advisory
+    # here (the co-parent gate provides the judged check)
     gl = _gl(a2="the Karvel Ledger lists a forty-mark payment for March",
              a3="the Karvel Ledger omits the harbor fees for that season")
-    out = qc.prop_variety(gl, G, "root")
+    out = qc.prop_variety(gl, G, "hypothesis")
     assert [f["level"] for f in out] == ["warning"], out
     assert not out[0]["cross_branch"]
 
@@ -62,10 +62,10 @@ def test_topic_furniture_exempt_by_phrase_and_token():
     gl = _gl(b1="Finch's Workshop billed the crown for repairs in 1902",
              c1="a fire watch log notes smoke over Finch's Workshop")
     # without exemptions: cross-branch failure
-    assert [f["level"] for f in qc.prop_variety(gl, G, "root")] == ["failure"]
-    # the root claim names Aldous Finch: token-level exemption covers
+    assert [f["level"] for f in qc.prop_variety(gl, G, "hypothesis")] == ["failure"]
+    # the hypothesis names Aldous Finch: token-level exemption covers
     # derived phrases like "Finch's Workshop"
-    out = qc.prop_variety(gl, G, "root",
+    out = qc.prop_variety(gl, G, "hypothesis",
                           exempt_texts=("Aldous Finch forged the deed",))
     assert out == []
 
@@ -76,12 +76,12 @@ def test_topical_entity_exempt():
              a2="a Meridian Guild clerk kept a private duplicate register",
              b1="the Meridian Guild paid the harbor levy twice that year",
              c1="two wagons bore the Meridian Guild crest at the crossing")
-    assert qc.prop_variety(gl, G, "root") == []
+    assert qc.prop_variety(gl, G, "hypothesis") == []
     # at three occurrences (below the default threshold) it still flags
     gl4 = dict(gl)
     gl4["c1"] = BASE["c1"]
     assert any(f["phrase"] == "meridian guild"
-               for f in qc.prop_variety(gl4, G, "root"))
+               for f in qc.prop_variety(gl4, G, "hypothesis"))
 
 
 def test_cross_branch_long_ngram_is_failure():
@@ -90,7 +90,7 @@ def test_cross_branch_long_ngram_is_failure():
                 "that night",
              c1="customs officers counted twelve barrels of refined pitch "
                 "at dawn")
-    out = qc.prop_variety(gl, G, "root")
+    out = qc.prop_variety(gl, G, "hypothesis")
     assert len(out) == 1 and out[0]["kind"] == "shared_phrase"
     assert out[0]["level"] == "failure"
     assert "barrels of refined" in out[0]["phrase"]
@@ -103,7 +103,7 @@ def test_single_plain_window_is_advisory():
                 "wide margin",
              c1="voting returns favored the levy by a wide margin across "
                 "wards")
-    out = qc.prop_variety(gl, G, "root")
+    out = qc.prop_variety(gl, G, "hypothesis")
     assert [f["level"] for f in out] == ["warning"], out
     assert out[0]["cross_branch"]
 
@@ -112,7 +112,7 @@ def test_numeral_window_is_failure():
     # a numeral-bearing shared window is specific enough to be strong
     gl = _gl(b1="the ledger entry records 4,700 marks paid at the gate",
              c1="a receipt copy shows 4,700 marks paid at settlement")
-    out = qc.prop_variety(gl, G, "root")
+    out = qc.prop_variety(gl, G, "hypothesis")
     assert [f["level"] for f in out] == ["failure"], out
 
 
@@ -124,7 +124,7 @@ def test_topical_window_exempt():
              a2=f"a template defect memo circulated {tail} internally",
              b1=f"the exercise calendar shifted {tail} by two weeks",
              c1=f"trading access logs were rotated {tail} as scheduled")
-    assert qc.prop_variety(gl, G, "root") == []
+    assert qc.prop_variety(gl, G, "hypothesis") == []
 
 
 def test_conjunction_members_exempt():
@@ -132,17 +132,17 @@ def test_conjunction_members_exempt():
          "conjunctions": [{"target": "a1", "sources": ["b1", "c1"]}]}
     gl = _gl(b1="the Vessel Arna cleared the strait before the storm",
              c1="the Vessel Arna carried no registered pilot aboard")
-    assert qc.prop_variety(gl, g, "root") == []
+    assert qc.prop_variety(gl, g, "hypothesis") == []
 
 
 def test_undercutter_linked_to_attacked_edge_exempt():
     g = {"nodes": [], "edges":
          [dict(EDGES[3], undercutter_id="c1")] + [e for e in EDGES
                                                   if e["source"] != "b1"]}
-    # c1 undercuts the b1 -> root edge: c1 may share b1's subject matter
+    # c1 undercuts the b1 -> hypothesis edge: c1 may share b1's subject matter
     gl = _gl(b1="the Ostrel Assay reported tin in the north seam",
              c1="the Ostrel Assay was run on a contaminated sample")
-    assert qc.prop_variety(gl, g, "root") == []
+    assert qc.prop_variety(gl, g, "hypothesis") == []
 
 
 # ── pipeline: step-1 detect → repair (later chunk) → recheck ───────────────
@@ -206,9 +206,9 @@ def test_shared_upstream_evidence_exempt():
     gl = _gl(a2="the Karvel Ledger lists a forty-mark payment for March",
              b1="an audit of the Karvel Ledger found three missing pages",
              d1="a clerk resigned from the counting house that winter")
-    assert qc.prop_variety(gl, g, "root") == []
+    assert qc.prop_variety(gl, g, "hypothesis") == []
     # negative control: same glossary, no shared ancestor -> still a failure
     out = qc.prop_variety({k: v for k, v in gl.items() if k != "d1"},
-                          G, "root")
+                          G, "hypothesis")
     assert [f["level"] for f in out] == ["failure"], out
     assert out[0]["nodes"] == ["a2", "b1"]

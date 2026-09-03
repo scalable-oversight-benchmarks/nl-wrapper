@@ -1,5 +1,5 @@
 """
-Adapter between the story pipeline and the `probability-flow` package.
+Adapter between the decoration pipeline and the `probability-flow` package.
 
 probability-flow (>=0.3) is the source of truth for all Bayesian-network
 semantics — generation, inference, and the ASPIC+ type conventions.  This
@@ -13,8 +13,8 @@ What comes from the package vs. what is plain graph code
     solver (LoopySolver on a polytree, ExactSolver otherwise), exactly the
     ground truth the package itself reports.
   * assign_types   -> the package's role conventions for TYPELESS graphs
-                      (story-path reader, example builders; native ingestion
-                      trusts the generator's types instead — see generate.py /
+                      (the synthetic example builders in tools/; native
+                      ingestion trusts the generator's types — see generate.py /
     handle.py): a node is a conclusion iff it has an incoming support or
     strict edge, otherwise a premise (axiomatic when its prior is 1);
     an LR<1 edge is an undermine into a premise and a rebut into a
@@ -44,7 +44,9 @@ from probability_flow.aspic.handle import _assign_ids
 from probability_flow.core import LoopySolver
 
 # legacy <-> native type vocabularies
-_NT_L2N = {"root": "root", "ordinary": "premise",
+# NOTE: probability-flow's native type for the hypothesis node is "root" (its
+# own vocabulary, untouched here); nl-wrapper's legacy ntype is "hypothesis".
+_NT_L2N = {"hypothesis": "root", "ordinary": "premise",
            "axiomatic": "axiomatic premise", "conclusion": "conclusion"}
 _ET_L2N = {"defeas": "support/defeas", "rebut": "rebut",
            "undermine": "undermine", "strict": "strict"}
@@ -68,9 +70,8 @@ def assign_types(nodes, edges, conjunctions=None):
     `conjunctions` (optional): the graph's noisy-AND groups; a conjunction
     target has incoming joint support, so it types as a conclusion.
 
-    Applied identically when loading a generated graph and when parsing a
-    story, so the two always agree on types — the round-trip check never
-    sees a spurious type mismatch.
+    Applied when loading a TYPELESS generated graph (the example builders
+    in tools/); native payloads keep the generator's types instead.
     """
     nmap = {n["id"]: n for n in nodes}
     incoming = {n["id"]: [] for n in nodes}
@@ -83,7 +84,7 @@ def assign_types(nodes, edges, conjunctions=None):
     # conjunction is joint support); otherwise a premise (axiomatic when its
     # prior is 1).
     for n in nodes:
-        if n["ntype"] == "root":
+        if n["ntype"] == "hypothesis":
             continue
         ie = incoming[n["id"]]
         if n["id"] in conj_targets:
@@ -98,7 +99,7 @@ def assign_types(nodes, edges, conjunctions=None):
             n["ntype"] = "ordinary"
 
     # Edges: strict; defeas (LR>=1); else undermine into a premise / rebut
-    # into a conclusion (or root).
+    # into a conclusion (or the hypothesis).
     for e in edges:
         if _is_strict(e):
             e["etype"] = "strict"
@@ -120,6 +121,17 @@ def is_native(graph):
     (nodes carry `type`) rather than the legacy pipeline dict (`ntype`)."""
     nodes = graph.get("nodes") or []
     return bool(nodes) and "ntype" not in nodes[0] and "type" in nodes[0]
+
+
+def normalize_legacy(graph):
+    """Legacy graph files written before the terminology switch mark the
+    hypothesis node `ntype: "root"`; today's value is "hypothesis" ("root"
+    now means a node with no parents). Rewrites the old value in place and
+    returns the graph, so pre-switch files keep loading."""
+    for n in graph.get("nodes") or []:
+        if n.get("ntype") == "root":
+            n["ntype"] = "hypothesis"
+    return graph
 
 
 # decoration fields grafted onto the native payload (see graft_native)
@@ -147,6 +159,10 @@ def graft_native(native, enriched):
         for f in _EDGE_GRAFT:
             if f in src:
                 e[f] = src[f]
+    # the number-semantics mode the decoration text was rendered under
+    # (describe.enrich stamps it; see calibration.SEMANTICS)
+    if "semantics" in enriched:
+        out["semantics"] = enriched["semantics"]
     return out
 
 
@@ -154,15 +170,15 @@ def from_native(native):
     """A probability-flow Argument.to_dict() payload -> legacy graph dict.
 
     Types are TRUSTED as given: the generator's node types (premise /
-    conclusion / axiomatic premise / root) and edge types (support/defeas /
+    conclusion / axiomatic premise / root — pf's name for the hypothesis
+    node) and edge types (support/defeas /
     rebut / undermine / strict) map 1:1 to legacy ntype/etype with no
     structural re-derivation. In particular a conclusion whose incoming
     edges are all attacks STAYS a conclusion (pf models that as
     rebut-into-conclusion; the compiled numbers are identical to the
     premise+undermine encoding, but the role drives the annotation
     prompts, blurb framing, and renderer marker). `assign_types` remains
-    only for TYPELESS inputs — the story-path reader's discovered graphs
-    and synthetic example builders."""
+    only for TYPELESS inputs (the synthetic example builders in tools/)."""
     nodes = [{"id": n["id"], "x": 0, "y": 0,
               "label": n.get("label") or n["id"],
               "ntype": _NT_N2L[n["type"]],
@@ -234,8 +250,8 @@ def _to_native(nodes, edges, conjunctions=None, *, label_is_id=False):
         clist.append({"target": c["target"], "sources": list(c["sources"]),
                       "lr": lr, "leak": float(c.get("leak", 0.0)),
                       "rule": c.get("rule")})
-    root = next(n for n in nodes if n["ntype"] == "root")
-    return {"version": "0.3", "target": root["id"],
+    hyp = next(n for n in nodes if n["ntype"] == "hypothesis")
+    return {"version": "0.3", "target": hyp["id"],
             "nodes": nlist, "edges": elist, "correlations": [],
             "conjunctions": clist}
 
@@ -309,16 +325,16 @@ def collect_branch_nids(head, edges, all_ids):
     return _upstream_cone(head, edges, all_ids)
 
 
-def d_separated_branch_groups(nodes, edges, root_id):
+def d_separated_branch_groups(nodes, edges, hyp_id):
     """
-    Partition the root's direct parents into d-separated groups, nothing
+    Partition the hypothesis's direct parents into d-separated groups, nothing
     observed: two parents share a group iff their upstream cones overlap
     (the package's union-find-over-cones rule, applied to the argument
     graph).  Returns a list of frozensets of parent ids.
     """
     all_ids = {n["id"] for n in nodes}
-    parents = list({e["source"] for e in edges if e["target"] == root_id})
-    cones = {p: _upstream_cone(p, edges, all_ids, stop=root_id)
+    parents = list({e["source"] for e in edges if e["target"] == hyp_id})
+    cones = {p: _upstream_cone(p, edges, all_ids, stop=hyp_id)
              for p in parents}
 
     uf = {p: p for p in parents}

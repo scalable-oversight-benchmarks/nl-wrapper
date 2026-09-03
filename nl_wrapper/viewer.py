@@ -49,7 +49,7 @@ from . import pf_core  # noqa: E402
 
 def load(path):
     """(legacy graph with ids as labels, node info, edge info, stem,
-    root_id) for a decorated dir, a gold-graph.json, or a legacy graph."""
+    hyp_id) for a decorated dir, a gold-graph.json, or a legacy graph."""
     p = Path(path)
     if p.is_dir():
         p = p / "gold-graph.json"
@@ -59,18 +59,24 @@ def load(path):
 
 
 def prepare(raw, stem=""):
-    """As `load`, from an in-memory native superset or legacy graph."""
+    """As `load`, from an in-memory native superset or legacy graph.
+    Returns (legacy, node info, edge info, stem, hyp_id, semantics) —
+    `semantics` is the graph's own `semantics` key when the decoration
+    stamped one, else the calibration default (the engine's reading, which
+    is the right one for every graph whatever it was decorated under)."""
+    semantics = C.check_semantics(raw.get("semantics")
+                                  or C.DEFAULT_SEMANTICS)
     if pf_core.is_native(raw):
         legacy = pf_core.from_native(copy.deepcopy(raw))
         nat_nodes = {n["id"]: n for n in raw["nodes"]}
         nat_edges = {(e["source"], e["target"]): e for e in raw["edges"]}
-        root_id = raw.get("target")
+        hyp_id = raw.get("target")
     else:
-        legacy = copy.deepcopy(raw)
+        legacy = pf_core.normalize_legacy(copy.deepcopy(raw))
         nat_nodes = {n["id"]: n for n in raw["nodes"]}
         nat_edges = {(e["source"], e["target"]): e for e in raw["edges"]}
-        root_id = next((n["id"] for n in raw["nodes"]
-                        if n.get("ntype") == "root"), None)
+        hyp_id = next((n["id"] for n in raw["nodes"]
+                        if n.get("ntype") == "hypothesis"), None)
     for n in legacy["nodes"]:
         n["label"] = n["id"]
 
@@ -99,9 +105,10 @@ def prepare(raw, stem=""):
             "type": src.get("type") or e.get("etype") or "",
             "strict": strict,
             "lr": None if strict else lr,
-            "effect": ("strict — the evidence logically entails the target"
+            "effect": ("strict — the cause necessarily brings about the "
+                       "outcome"
                        if strict or lr is None else
-                       C.lr_effect_phrase(lr, e["target"])),
+                       C.lr_effect_phrase(lr, e["target"], semantics)),
             "relation": src.get("lr_reason") or "",
             "template": src.get("lr_template") or "",
             "fuzzy": src.get("fuzzy") or "",
@@ -113,7 +120,7 @@ def prepare(raw, stem=""):
             if uc in ninfo:
                 ninfo[uc]["undercuts"].append(e["id"])
             ninfo[e["source"]]["undercut_by"].append(uc)
-    return legacy, ninfo, einfo, stem, root_id
+    return legacy, ninfo, einfo, stem, hyp_id, semantics
 
 
 # ── render + hit areas ─────────────────────────────────────────────────────
@@ -287,6 +294,10 @@ function edgeLine(eid){const e=D.edges[eid];if(!e)return esc(eid);
   return `${ref('edge:'+eid, eid)} &nbsp;<span style="color:#666">${esc(e.source)} → ${esc(e.target)}</span>`;}
 function tabs(){const names={numeric:'Numeric (judge)',fuzzy:'Fuzzy',parts:'Parts'};
   return `<div class="tabs">${Object.keys(names).map(v=>`<button class="tab${v===view?' on':''}" data-v="${v}">${names[v]}</button>`).join('')}</div>`;}
+// number semantics (calibration.SEMANTICS): 'odds' = edge numbers are odds
+// ratios and node numbers baselines given no evidence; 'lr' = the legacy
+// likelihood-ratio / prior wording
+const ABBR = D.semantics==='odds' ? 'OR' : 'LR';
 function render(h2, sub, views, connections){
   let h=`<h2>${h2}</h2><div class="sub">${sub}</div>`+tabs();
   h+=`<div class="view">${views[view]||'<div class="empty">(nothing for this view)</div>'}</div>`;
@@ -295,21 +306,29 @@ function render(h2, sub, views, connections){
 }
 function nodeViews(nid){
   const n=D.nodes[nid]; const beliefs=D.beliefs||{};
-  const isRoot=(n.type||'').toLowerCase()==='root'||nid===D.root;
+  // native graphs type the hypothesis node 'root' (probability-flow's name); legacy 'hypothesis'
+  const isHyp=['root','hypothesis'].includes((n.type||'').toLowerCase())||nid===D.hypothesis;
   const prior=n.prior!=null?Number(n.prior):null;
   let numeric=sec('Proposition', `<div class="prop">${propOf(nid)}</div>`);
-  if(prior!=null) numeric+=sec('Prior probability',
-    `<div class="num">P = <b>${prior.toFixed(2)}</b> — before any other evidence in the case is weighed, the probability that this claim is true is <b>${prior.toFixed(2)}</b>${isRoot?' (the question in dispute)':''}.</div>`);
+  if(prior!=null){
+    const p=prior.toFixed(2), q=isHyp?' (the question in dispute)':'';
+    if(D.semantics==='odds'){
+      const gloss=n.in.length?`if none of the causes the case puts forward for it held, the probability that this claim is true would be <b>${p}</b>`:`taken on its own (nothing in the case bears on it), the probability that this claim is true is <b>${p}</b>`;
+      numeric+=sec('Baseline probability', `<div class="num">P = <b>${p}</b> — ${gloss}${q}.</div>`);
+    } else {
+      numeric+=sec('Prior probability', `<div class="num">P = <b>${p}</b> — before any other evidence in the case is weighed, the probability that this claim is true is <b>${p}</b>${q}.</div>`);
+    }
+  }
   if(beliefs[nid]!=null) numeric+=sec('Belief under the full graph', `<div class="num">P = <b>${Number(beliefs[nid]).toFixed(3)}</b> (LoopySolver, no evidence observed)</div>`);
   const fuzzy=n.fuzzy?sec('Fuzzy', `<div class="text">${esc(n.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this node)</div>';
-  let parts=n.blurb?sec('Reason (prior blurb, source credibility, raw)', `<div class="text">${esc(n.blurb)}</div>`):'<div class="empty">(no blurb — root/axiom, or template-only)</div>';
+  let parts=n.blurb?sec('Baseline blurb (raw)', `<div class="text">${esc(n.blurb)}</div>`):'<div class="empty">(no blurb — hypothesis/axiom, or template-only)</div>';
   if(n.template) parts+=sec('Template (calibrated prior sentence)', `<div class="text">${esc(n.template)}</div>`);
   return {numeric, fuzzy, parts};
 }
 function nodeConnections(nid){
   const n=D.nodes[nid]; let h='';
-  if(n.out.length) h+=sec('Bears on', n.out.map(e=>`<div>${edgeLine(e)}</div>`).join(''));
-  if(n.in.length) h+=sec('Evidence into it', n.in.map(e=>`<div>${edgeLine(e)}</div>`).join(''));
+  if(n.out.length) h+=sec('Acts on (its outcomes)', n.out.map(e=>`<div>${edgeLine(e)}</div>`).join(''));
+  if(n.in.length) h+=sec('Its causes', n.in.map(e=>`<div>${edgeLine(e)}</div>`).join(''));
   if(n.undercuts.length) h+=sec('Undercuts', n.undercuts.map(e=>`<div>${edgeLine(e)}</div>`).join(''));
   if(n.undercut_by.length) h+=sec('Its outgoing edge is undercut by', n.undercut_by.map(u=>`<div>${ref('node:'+u,u)}</div>`).join(''));
   return h;
@@ -323,12 +342,12 @@ function showNode(nid){
 }
 function edgeViews(eid){
   const e=D.edges[eid];
-  let numeric=sec('Evidence (source)', `<div>${ref('node:'+e.source,e.source)}</div><div class="prop">${propOf(e.source)}</div>`);
-  numeric+=sec('Target', `<div>${ref('node:'+e.target,e.target)}</div><div class="prop">${propOf(e.target)}</div>`);
-  numeric+=sec(e.strict?'Strength':'Likelihood ratio',
-    `<div class="num">${e.lr!=null?`LR = <b>${Number(e.lr).toFixed(3)}</b> — `:''}${esc(e.effect)}.</div>`);
+  let numeric=sec('Cause (source, parent)', `<div>${ref('node:'+e.source,e.source)}</div><div class="prop">${propOf(e.source)}</div>`);
+  numeric+=sec('Outcome (target, child)', `<div>${ref('node:'+e.target,e.target)}</div><div class="prop">${propOf(e.target)}</div>`);
+  numeric+=sec(e.strict?'Strength':(D.semantics==='odds'?'Odds ratio':'Likelihood ratio'),
+    `<div class="num">${e.lr!=null?`${ABBR} = <b>${Number(e.lr).toFixed(3)}</b> — `:''}${esc(e.effect)}.</div>`);
   const fuzzy=e.fuzzy?sec('Fuzzy', `<div class="text">${esc(e.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this edge)</div>';
-  let parts=e.relation?sec('Reason (evidential-link text, raw)', `<div class="text">${esc(e.relation)}</div>`):'<div class="empty">(no reason — strict edge or unreasoned)</div>';
+  let parts=e.relation?sec('Relation (mechanism + exception, raw)', `<div class="text">${esc(e.relation)}</div>`):'<div class="empty">(no reason — strict edge or unreasoned)</div>';
   if(e.template) parts+=sec('Template (calibrated strength sentence)', `<div class="text">${esc(e.template)}</div>`);
   return {numeric, fuzzy, parts};
 }
@@ -339,7 +358,7 @@ function edgeConnections(eid){
 function showEdge(eid){
   const e=D.edges[eid]; if(!e) return;
   current=()=>render(`<span class="kind">edge</span>${esc(eid)}`,
-    `${esc(e.type||'')} · ${esc(e.source)} → ${esc(e.target)}${e.lr!=null?` · LR ${Number(e.lr).toFixed(3)}`:''}`,
+    `${esc(e.type||'')} · ${esc(e.source)} → ${esc(e.target)}${e.lr!=null?` · ${ABBR} ${Number(e.lr).toFixed(3)}`:''}`,
     edgeViews(eid), edgeConnections(eid));
   current();
 }
@@ -398,10 +417,16 @@ sel.onchange=()=>{if(sel.value) select(sel.value);};
 """
 
 
-def build_html(svg, ninfo, einfo, beliefs, title, subtitle, root_id=None):
+def build_html(svg, ninfo, einfo, beliefs, title, subtitle, hyp_id=None,
+               semantics=C.DEFAULT_SEMANTICS):
     data = {"nodes": ninfo, "edges": einfo, "beliefs": beliefs,
-            "root": root_id}
+            "hypothesis": hyp_id, "semantics": C.check_semantics(semantics)}
     data_js = json.dumps(data).replace("</", "<\\/")
+    if semantics == "odds":
+        numbers = ("the explicit baseline probability (given none of the "
+                   "node's causes) / odds ratio")
+    else:
+        numbers = "the explicit prior probability / likelihood ratio"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>{html.escape(title)}</title>
@@ -415,7 +440,7 @@ def build_html(svg, ninfo, einfo, beliefs, title, subtitle, root_id=None):
 <div id="graph"><div class="wrap">{svg}</div></div>
 <aside id="panel"><div class="hint">Click any node (disc/box) or edge (its curve or
 its <b>eNN</b> badge) to read its text here. <b>Numeric (judge)</b> shows the
-proposition with the explicit prior probability / likelihood ratio; <b>Fuzzy</b>
+proposition with {numbers} (number semantics: <b>{semantics}</b>); <b>Fuzzy</b>
 shows the fuzzy field only; <b>Parts</b> shows the raw blurb / reason + template. Links in
 the panel jump to neighbours; Esc clears; ±/100%/fit zoom; the picker lists every
 id.</div></aside>
@@ -430,9 +455,9 @@ def write_viewer(source, out, title=None):
     or a decorated dir) to a self-contained viewer.html at `out`. Returns
     the output path."""
     if isinstance(source, (str, Path)):
-        legacy, ninfo, einfo, stem, root_id = load(source)
+        legacy, ninfo, einfo, stem, hyp_id, semantics = load(source)
     else:
-        legacy, ninfo, einfo, stem, root_id = prepare(source, "")
+        legacy, ninfo, einfo, stem, hyp_id, semantics = prepare(source, "")
     n_nodes, n_edges = len(legacy["nodes"]), len(legacy["edges"])
     title = title or f"{stem or 'graph'} — decorated graph"
     svg = render_svg(legacy, einfo, title=f"{n_nodes} nodes, {n_edges} edges")
@@ -441,11 +466,11 @@ def write_viewer(source, out, title=None):
     m = LoopySolver(arg.bn).marginals(None)
     beliefs = {c.name: float(m[c][1]) for c in _reachable(arg.target)
                if isinstance(c, _Claim)}
-    root_p = beliefs.get(root_id)
+    hyp_p = beliefs.get(hyp_id)
     subtitle = (f"{n_nodes} nodes · {n_edges} edges"
-                + (f" · root P={root_p:.3f}" if root_p is not None else ""))
+                + (f" · hypothesis P={hyp_p:.3f}" if hyp_p is not None else ""))
     page = build_html(svg, ninfo, einfo, beliefs, title, subtitle,
-                      root_id=root_id)
+                      hyp_id=hyp_id, semantics=semantics)
     out = Path(out)
     out.write_text(page)
     return out

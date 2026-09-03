@@ -36,7 +36,7 @@ def test_combined_seeds_all_edge_reasons():
     res = pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
                        annotate_mode="serial", annotate_edges=True,
                        log=lambda *a, **k: None)
-    # one call per non-root node; with the oracle (no repairs) NO separate
+    # one call per non-hypothesis node; with the oracle (no repairs) NO separate
     # edge-reason generation happens at all
     n_uc_src = len({(e["source"], e["target"]) for e in GRAPH["edges"]
                     if e.get("undercutter_id") or e.get("undercutter_ids")})
@@ -69,14 +69,16 @@ def test_prompt_layout_and_context_blocks():
     assert all("THE CASE SO FAR (in the order written):" in u
                for u in users)
     assert all("YOUR NODE — " in u for u in users)
-    # the root claim opens every ledger
-    assert all('- root: "claim root holds"' in u for u in users)
+    # the hypothesis opens every ledger
+    assert all('- hypothesis: "claim hypothesis holds"' in u for u in users)
     # ledger entries are id-keyed for edges too, with the LR effect and
     # the written link text
     last = users[-1]
     assert '- node-1: "claim node-1 holds"' in last
     assert "- edge e" in last and "Relation:" in last
-    assert "more likely to occur if" in last
+    # the edge number is spelled out under the default "odds" semantics
+    assert "multiplies the odds that" in last or "divides the odds that" in last
+    assert "more likely to occur if" not in last
     # the plan rides as a STRAND MAP in the SYSTEM prompt (the harness
     # path caches system, never the user message), with the quarry
     # framing and rungs related-but-distinct with no hierarchy; each
@@ -89,8 +91,8 @@ def test_prompt_layout_and_context_blocks():
     assert "STRAND MAP" not in last and "World: " not in last
     assert "YOUR STRAND: [" in last
     assert "Do NOT draw on the other strands'" in last
-    # fellow-evidence independence demand appears where targets are shared
-    assert "fellow evidence for" in joined
+    # fellow-cause independence demand appears where outcomes are shared
+    assert "fellow causes of" in joined
     assert "INDEPENDENT" in joined
 
 
@@ -147,7 +149,7 @@ def test_topdown_order_and_edges_per_call():
     u6 = users[pos["node-6"]]
     tail6 = u6.split("YOUR EDGES", 1)[1]
     assert "[node-7 -> node-6]" not in tail6
-    assert "[node-6 -> root]" in tail6
+    assert "[node-6 -> hypothesis]" in tail6
 
 
 def test_undercutter_sees_attacked_link_text():
@@ -232,8 +234,8 @@ def test_repair_invalidates_seed_and_step3_regenerates():
         if k != "edge_reasons":
             continue
         tail = u.split("Inferences", 1)[1]
-        pairs = list(zip(_re.findall(r"- source (\S+):", tail),
-                         _re.findall(r"target (\S+):", tail)))
+        pairs = list(zip(_re.findall(r"- source (\S+) ", tail),
+                         _re.findall(r"target (\S+) ", tail)))
         assert pairs
         for s_, t_ in pairs:
             assert "node-2" in (s_, t_), (s_, t_)
@@ -279,12 +281,12 @@ def test_targeted_repair_preserves_chunkmates_classic_mode():
 def test_failed_pair_tolerated_prop_kept():
     """A reason pair that fails validation twice is absent from the
     result; the proposition still lands."""
-    root_id, chunks = chunking.chunk_graph(GRAPH)
+    hyp_id, chunks = chunking.chunk_graph(GRAPH)
     chunk = next(c for c in chunks if c["own"] == ["node-6", "node-7",
                                                    "node-8"])
-    topic = SimpleNamespace(world="w", tone="t", root_claim="rc")
+    topic = SimpleNamespace(world="w", tone="t", hypothesis="rc")
     base = pipeline.oracle_mock(GRAPH)
-    bad_edge = ("node-6", "root")
+    bad_edge = ("node-6", "hypothesis")
 
     def stub(kind, schema, system, user):
         out = base(kind=kind, schema=schema, system=system, user=user)
@@ -292,15 +294,15 @@ def test_failed_pair_tolerated_prop_kept():
             out = NodeAnnotationWithEdges(
                 propositions=out.propositions,
                 reasons=[EdgeReason(source=r.source, target=r.target,
-                                    reason_if_true="too short",
-                                    reason_if_false=r.reason_if_false)
+                                    mechanism="too short",
+                                    exception=r.exception)
                          if (r.source, r.target) == bad_edge else r
                          for r in out.reasons])
         return out
 
     ann, reasons = annotate.annotate_chunk_with_edges(
-        LLMClient(mock=stub), GRAPH, chunk, topic, root_claim="rc",
-        root_id=root_id, case_props={root_id: "rc"})
+        LLMClient(mock=stub), GRAPH, chunk, topic, hypothesis="rc",
+        hyp_id=hyp_id, case_props={hyp_id: "rc"})
     assert bad_edge not in reasons
     assert [p.node_id for p in ann.propositions] == chunk["own"]
     own_defeas = {(e["source"], e["target"]) for e in GRAPH["edges"]

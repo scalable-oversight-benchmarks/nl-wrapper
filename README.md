@@ -3,7 +3,7 @@
 Dress a **Bayesian-network argument graph** in **natural language**: a
 one-line proposition for every claim, plus worded, blind-QC-gated
 descriptions of every prior (source-credibility blurbs) and every
-evidential link (two-clause reason pairs) — the decorated **gold graph**
+causal link (two-clause relations: mechanism + exception) — the decorated **gold graph**
 that debate benchmarks consume.
 
 ```
@@ -21,31 +21,27 @@ full API call log.
 
 | # | Stage | Module | What it does |
 |---|-------|--------|--------------|
-| 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, root always alone in a chunk, undercutter heads co-located with the edge they attack). |
-| 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's root claim, world, tone, and per-branch sub-topics. |
-| 2 | Annotate | `annotate` | Per chunk, write a one-line **proposition** for every node → the glossary (per-node salvage: one bad proposition costs only its own node's retry). |
-| 3 | Decorate | `reasons`, `qc` | LLM-written edge reason pairs + prior blurbs, deterministic validators, blind QC gates with targeted repair, then verification / healing rounds (see [QC](#qc-gates-verification-healing)). |
-
-A legacy story mode (`--story`) still exists — see
-[Legacy story mode](#legacy-story-mode---story) at the end.
+| 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, the hypothesis always alone in a chunk, undercutter heads co-located with the edge they attack). |
+| 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's hypothesis, world, tone, and per-branch sub-topics. |
+| 2 | Annotate | `annotate` | Write a one-line **proposition** for every node → the glossary. By default one node per call, serially from the hypothesis outward, each call also writing the relations of the node's outgoing edges against the case ledger so far (see [Annotation modes](#annotation-modes)); per-node salvage: one bad proposition costs only its own node's retry. |
+| 3 | Decorate | `reasons`, `qc` | LLM-written edge relations (mechanism + exception) + baseline blurbs, deterministic validators, blind QC gates with targeted repair, then verification / healing rounds (see [QC](#qc-gates-verification-healing)). |
 
 Supporting modules the stages call — not steps in the sequence:
 
 | Module | Role |
 |--------|------|
 | `describe` | Add `proposition` + `fuzzy` (numbers → words) to every node/edge, composing the fuzzy from the reason/blurb components per the mode flags. |
-| `reasons` | Per-edge two-clause reason pairs (the two conditionals whose ratio IS the LR; support and attack edges get separate dedicated prompts) and per-node source-credibility blurbs registered to the calibration `SOURCE_LADDER`. |
-| `qc` | Decoration QC: deterministic validators (negation/restatement, dangling references, verdict-shaped claims, blurb source-variety) + blind judge gates (edge LR recovery / restatement / as-stated / slot fidelity, prior band, sibling independence, internal-blurb independence). |
+| `reasons` | Per-edge two-clause relations (a *mechanism* — how the cause brings its outcome about or holds it off — and an *exception* — how the outcome can still go the other way; promoting and inhibiting edges get separate dedicated prompts) and per-node baseline blurbs registered to the calibration `SOURCE_LADDER` (a source archetype for a root, a background rate for an outcome with causes). |
+| `qc` | Decoration QC: deterministic validators (negation/restatement, dangling references, verdict-shaped claims, blurb source-variety) + blind judge gates (edge-strength recovery / restatement / cause-as-stated / mechanism direction, baseline band, co-parent independence, baseline-vs-causes independence). |
 | `pf_core` | Adapter over the `probability-flow` engine (typing, inference, d-separation, cycles). |
-| `calibration` | Map probabilities / likelihood-ratios ↔ calibrated phrases ("unlikely", "weak support", …) and the source-credibility ladder. |
+| `calibration` | Map node / edge numbers ↔ calibrated phrases ("unlikely", "weak support", …), the source-credibility ladder, and the **number semantics** (what `lr` and `prior` mean — see [Number semantics](#number-semantics)). |
 | `schemas` | The Pydantic types exchanged with the model. |
 | `client` | The single LLM client (`LLMClient`), built on native **orchestral**. One class, two providers (`--provider anthropic\|groq`); structured output, provider-native reasoning, prompt caching, retries with backoff, running usage/cost, CSV logging, and an offline mock. See [Providers](#providers). |
 | `batch_client` | The same `structured()`/`text()` surface over the providers' batch APIs at 50% token price (`--batch`). |
 | `render` | Graph → PNG. Runs in the CLI (`main()`), **not** `run()`. |
 | `pipeline` | The orchestrator. `run()` does all computation and returns data; the CLI `main()` is the only part that touches the filesystem (writes JSON, calls `render`). |
-| `story` | The legacy story round trip (`--story`), built on the shared front half. |
 
-Benchmark building (generate graphs → pin root priors → tune LRs →
+Benchmark building (generate graphs → pin hypothesis priors → tune LRs →
 decorate → package with an HTML explorer) lives in the **benchmarks repo**
 (`tools/make_benchmark.py` there); this repo is the decoration engine it
 calls, and it accepts the generator's native graphs directly (see
@@ -120,7 +116,7 @@ decoration (the default pipeline):
 
 **Default model distribution.** A blind-judge audit (see
 `client.DEFAULT_MODELS`) showed the cheap open model judges the prior,
-edge-direction, sibling, and blurb gates at or near the strong model's
+edge-direction, co-parent, and blurb gates at or near the strong model's
 level, but is blind to restatement. The default is therefore: **generation
 and all gates on groq/gpt-oss-120b, the restatement gate on
 claude-sonnet-5** (`--judge-provider` / `--judge-model` override it;
@@ -129,7 +125,7 @@ spend is reported separately in `qc_report.json`'s `usage` section.
 
 **Per-task routing.** Any task can run on any model: pass
 `run(..., models={...})` — a dict mapping task names (`topic`, `annotate`,
-`reasons`, `blurbs`, `edge_gate`, `prior_gate`, `sibling_gate`,
+`reasons`, `blurbs`, `edge_gate`, `prior_gate`, `coparent_gate`,
 `blurb_gate`, `restatement_gate`, `default`) to a `"provider/model"` spec
 or a ready `LLMClient` — or the CLI `--models` flag with the same dict as
 JSON. Spec-built clients inherit the main client's effort/caching/log
@@ -143,9 +139,6 @@ as `usage.by_model`. An explicit `judge_client` wins over a
 
 The repo bundles a sample input graph at `examples/example-graph.json` (a
 19-node / 18-edge debate graph with strict edges, undercutters, and axioms).
-A committed run of it lives under `example_output/` (note: from the legacy
-story mode — decoration runs produce the [Outputs](#outputs-in--o-dir)
-below instead).
 
 **Offline** — exercise the whole pipeline with no API key (a built-in oracle
 mock stands in for the model):
@@ -162,13 +155,13 @@ python -m nl_wrapper examples/example-graph.json -o out/ \
     --env-file /path/to/.env --world "a courtroom drama"
 ```
 
-**Reproducible debate** — pin the root/world/tone from the bundled topic bank:
+**Reproducible debate** — pin the hypothesis/world/tone from the bundled topic bank:
 
 ```bash
 python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ...
 ```
 
-> The seed pins only the *debate* (root claim, world, tone). Model outputs
+> The seed pins only the *debate* (hypothesis, world, tone). Model outputs
 > still vary run-to-run: adaptive thinking forces temperature 1 and the API
 > exposes no sampling seed.
 
@@ -179,15 +172,12 @@ python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ..
 | File | Contents |
 |------|----------|
 | `glossary.json` | `node_id → one-line proposition`. |
-| `gold-graph.json` | Input graph + this run's propositions + gold priors/LRs, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `prior_template` / `lr_template` and the raw `prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself). |
+| `gold-graph.json` | Input graph + this run's propositions + the gold numbers, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `prior_template` / `lr_template` and the raw `prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself). A top-level `semantics` key records the number reading the text was rendered under (see [Number semantics](#number-semantics)). |
 | `qc_report.json` | Per-gate QC results: what was checked, flagged, repaired, and left unresolved; the verification sweep(s); healing-round before/after diffs; and the spend breakdown. |
 | `decoration_checkpoint.json` | Atomic progress checkpoint (topic, annotations, reasons, blurbs) — see `--resume`. |
 | `input-graph.png` | The input graph (generic node labels). |
 | `gold-graph.png` | The input topology with the gold propositions as node labels. |
 | `api_log_<ts>.csv` | One row per model call: full inputs, outputs, thinking, tokens (incl. cache reads/writes), cost, timing, and a stage/round `context` stamp. |
-
-`--story` runs additionally write `story.md` and (with `--max-rounds` ≥ 1)
-`recovered-graph.json` / `recovered-graph.png`.
 
 ---
 
@@ -196,7 +186,8 @@ python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ..
 The pipeline accepts **either schema** and detects which it was given:
 
 - **native** — a probability-flow `Argument.to_dict()` payload (nodes carry
-  `type`: root/premise/conclusion, edges `support/defeas`/`rebut`/
+  `type`: root/premise/conclusion — `root` being probability-flow's own
+  name for the hypothesis node; edges `support/defeas`/`rebut`/
   `undermine`/`strict`), exactly as the generator writes it. It is
   converted internally (`pf_core.from_native`), and `gold-graph.json` is
   then the **superset**: the native payload with every decoration field
@@ -210,36 +201,120 @@ A legacy graph is `{"nodes": [...], "edges": [...]}` in this shape:
 ```jsonc
 {
   "nodes": [
-    {"id": "root", "label": "Root", "ntype": "root",      "prior": 0.39, "desc": "", "x": 0, "y": 0},
+    {"id": "hypothesis", "label": "Hypothesis", "ntype": "hypothesis",      "prior": 0.39, "desc": "", "x": 0, "y": 0},
     {"id": "node-1", "label": "...", "ntype": "ordinary",  "prior": 0.55, "desc": "", "x": 0, "y": 0},
     {"id": "node-7", "label": "...", "ntype": "axiomatic",  "prior": 1.0,  "desc": "", "x": 0, "y": 0}
   ],
   "edges": [
-    {"id": "e1", "source": "node-1", "target": "root",
+    {"id": "e1", "source": "node-1", "target": "hypothesis",
      "etype": "defeas", "lr": 4.82, "label": "", "undercutter_id": "node-5"}
   ]
 }
 ```
 
-- **Node `ntype`**: `root` (the contested question), `ordinary` / `conclusion`
-  (defeasible claims with a prior), or `axiomatic` (taken as given).
-- **Edge `etype`**: `defeas` (defeasible support/attack, direction encoded by the
-  likelihood ratio `lr` — `>1` supports, `<1` attacks) or `strict` (necessary
-  implication, `lr: null`). `lr` is the Bayes factor; `undercutter_id`
-  (optional) names a node that, if true, *voids the inference* rather than
-  bearing on the target.
+- **Node `ntype`**: `hypothesis` (the contested question — files written
+  before the terminology switch say `root` here and still load), `ordinary` / `conclusion`
+  (defeasible claims carrying a `prior` number), or `axiomatic` (taken as
+  given).
+- **Edge `etype`**: `defeas` (a defeasible causal link, direction encoded by
+  the `lr` number — `>1` the cause promotes the outcome, `<1` it inhibits
+  it) or `strict` (the cause necessarily brings the outcome about,
+  `lr: null`). `undercutter_id` (optional) names a node that, if true,
+  *voids the link* (the cause does not act on the outcome that time)
+  rather than acting on the outcome itself.
+- **What the numbers mean** is governed by the number semantics below; the
+  field names are historical.
 
 `x`/`y` are layout hints (unused by the pipeline). To generate your own test
 graphs, see `tools/` (`make_example_graph.py`, `generate_graph.py`).
 
 ---
 
+## The causal convention
+
+Edges point in the **causal direction**: an edge `X -> Y` means the
+source `X` (the **parent**) is a *cause* — a condition, act, or event —
+acting on the outcome `Y` (the **child**). Nodes with no parents are
+**roots** (conditions the case gives no cause for); the **hypothesis** is
+the outcome in question, the node nothing points out of. Every stage
+reads the graph this way:
+
+- **Annotation** writes each proposition as a condition or event that sits
+  *upstream* of the outcomes it points to — never a record, trace,
+  symptom, or measurement *of* an outcome (those are its effects, and an
+  arrow from them would run backwards). Co-parents must be independent
+  causes of their shared outcome; propositions never rule on the outcome
+  ("conditions, not verdicts") and never append the outcome ("no causal
+  tails").
+- **Relations** are two clauses, both written for the world in which the
+  cause holds: the *mechanism* (how the cause brings the outcome about,
+  or holds it off) always leads; the *exception* (how the outcome can
+  still go the other way despite the cause) follows after "That said,"
+  and its rarity or commonness carries the calibrated band.
+- **Baselines**: a root's blurb is a source archetype vouching for the
+  condition; an outcome's blurb is a *background rate* — how often such
+  an outcome comes about when none of the causes the case puts forward
+  for it hold, which is exactly the engine's `P(node | all causes false)`.
+- **QC** judges in the same direction: the edge gate estimates how much
+  the cause multiplies the outcome's odds and checks that the mechanism
+  clause pushes the stated way; the co-parent gate checks that the causes
+  of one outcome are independent with the outcome unsettled; the
+  undercut gate checks that an undercutter voids the link without making
+  the cause itself more or less likely; the baseline gate checks that an
+  outcome's background rate does not rest on any of its listed causes.
+
+---
+
+## Number semantics
+
+The `lr` and `prior` fields are *named* after likelihood ratios and prior
+probabilities, but that is not what the engine does with them. A node's
+conditional distribution in probability-flow is
+
+```
+logit P(node | inputs) = logit(prior) + Σ over TRUE inputs of log(lr)
+```
+
+so an edge's `lr` is an **odds ratio** — the factor the outcome's odds are
+multiplied by when the cause holds, relative to when it does not, all
+else fixed — and a node's `prior` is its **baseline probability**: how
+likely the claim is when *none* of its causes hold (for a root — a node
+with no parents — simply its probability). Every worded rendering of
+a number in nl-wrapper — the deterministic template sentences, the ledger
+lines in the combined annotation calls, the blurb brief, the definitional
+paragraph of each blind judge gate, the viewer's Numeric tab — states the
+number's meaning per the **`--semantics`** mode (`run(semantics=...)`):
+
+| Mode | Edge `lr` reads as | Node `prior` reads as |
+|------|--------------------|-----------------------|
+| **`odds`** (default) | an odds ratio: "promotes *Y* (moderate) — if it holds, it multiplies the odds that *Y* is true by *N*x, relative to it not holding" ("inhibits … divides …" below 1) | the baseline given none of the node's causes: "If none of the causes the case puts forward for it held, the claim … would be likely to be true" (roots — no parents: "Taken on its own, the claim … is likely to be true") |
+| `lr` (legacy) | a likelihood ratio: "this evidence is *N*x more likely to occur if *Y* is true than if *Y* is false" | a marginal prior: "Before the other evidence in the case is weighed, the claim … is likely to be true" |
+
+`odds` is the reading that matches the engine and is the default. `lr` is
+kept so artefacts decorated before the switch reproduce byte-for-byte, and
+as the slot for a future input schema that carries genuine likelihood
+ratios and marginal priors (which would need converting before inference —
+nothing converts today; the mode changes *wording only*). The calibrated
+band words and bins are shared by both modes. The enriched gold graph
+(`semantics`), the QC report (`semantics`), the checkpoint (a resume under
+a different mode logs a warning) and the viewer all record the mode; a
+graph without the key is shown under the engine's (`odds`) reading.
+
+In the debate game an unrevealed claim is treated as *not holding*, so the
+odds reading is also the operational one: a judge starts each outcome at
+its baseline and multiplies its odds by the edge's factor when a cause is
+revealed — exactly the engine's computation. The relation text is written
+the same way (both clauses for the world in which the cause holds — see
+[The causal convention](#the-causal-convention)).
+
+---
+
 ## Decoration modes
 
 **Two pipelines** (`--mode`): `fuzzy` (default) is the full pipeline —
-blurbs and reason pairs generated and blind-QC-gated on top of the
+blurbs and relations generated and blind-QC-gated on top of the
 propositions. `nonfuzzy` is the proposition core only: annotation plus the
-proposition-level QC (deterministic checks, sibling gate, restatement
+proposition-level QC (deterministic checks, co-parent gate, restatement
 gate) with **no** prior/LR text generation and none of the QC related to
 those two; the gold graph then carries the deterministic template fuzzy
 only.
@@ -255,16 +330,19 @@ never does.)
 
 - **`--lr-template`** — the deterministic strength sentence ("… being true
   would lend moderate support to …").
-- **`--lr-reason`** — an LLM-written pair of clauses per defeasible edge
-  ("{why the evidence is expected if the target holds}. That said, {why it
-  retains probability if not}."), ordered by direction, calibrated to the
-  numeric LR. Support and attack edges are generated in separate calls
-  under dedicated prompts. Both on → "{reasons} Overall, {template}".
-- **`--prior-template`** — the deterministic prior sentence ("Before the
-  other evidence in the case is weighed, …").
-- **`--prior-reason`** — an LLM-written source-credibility blurb per node
-  (leaves: a source archetype from the fixed ladder in `calibration.py`;
-  internal nodes: a pre-investigation stance; root/axioms keep their fixed
+- **`--lr-reason`** — an LLM-written relation per defeasible edge
+  ("{how the cause brings the outcome about, or holds it off}. That said,
+  {how the outcome can still go the other way despite it}."), mechanism
+  first, calibrated to the edge's number. Promoting and inhibiting edges
+  are generated in separate calls under dedicated prompts. Both on →
+  "{relation} Overall, {template}".
+- **`--prior-template`** — the deterministic baseline sentence ("If none of
+  the causes the case puts forward for it held, …"; wording per
+  [Number semantics](#number-semantics)).
+- **`--prior-reason`** — an LLM-written baseline blurb per node (roots —
+  nodes with no parents: a source archetype from the fixed ladder in
+  `calibration.py`; outcomes with causes: a background rate stated with
+  the case's causes set aside; hypothesis/axioms keep their fixed
   framing). Both on → "{blurb} Overall, {template}".
 - **`--loadbearing-lrs`** — node propositions stay strength-neutral; the
   edge text carries direction and strength.
@@ -275,17 +353,23 @@ never does.)
 
 **Deterministic validators** always run (even `--no-qc`): the
 negation/restatement check between linked claims, the dangling-reference
-check (every proposition must stand alone), the verdict check (causal
-rulings, not evidence), and the **blurb source-variety net** — a zero-API
-post-hoc check that no named source vouches for two claims and that
-sibling blurbs (sources of a common target) share no content wording;
-non-sibling wording overlaps are reported as warnings.
+check (every proposition must stand alone), the verdict check (a cause
+states a condition, never a ruling on its outcome), and the **blurb
+source-variety net** — a zero-API post-hoc check that no named source
+vouches for two claims and that co-parent blurbs (causes of a common
+outcome) share no content wording; non-co-parent wording overlaps are
+reported as warnings.
 
 **Blind judge gates** (`--qc`, default on) ask one blind question per item,
-with the gold numbers hidden: edge LR recovery (plus restatement,
-reasons-address-the-evidence-as-stated, and lead-clause slot fidelity),
-prior band (the blurb alone must land the judge's credence in the node's
-band), sibling independence, and internal-blurb independence. The
+with the gold numbers hidden: edge-strength recovery (the judge estimates
+how much the cause multiplies the outcome's odds, as defined by the
+[number semantics](#number-semantics); plus restatement, relation
+addresses the cause as stated, and mechanism-clause direction), baseline
+band (the blurb alone must land the judge's credence in the node's band),
+co-parent independence (the causes of one outcome, outcome unsettled),
+undercut-family independence, cross-strand coupling, and baseline-vs-causes
+independence (an outcome's background rate must not rest on its listed
+causes). The
 **restatement gate** runs pre-generation on the judge client (see split
 judge above). Each gate repairs its failures once — **targeted**: only the
 flagged edges/nodes regenerate; untouched chunkmates keep their text and
@@ -342,35 +426,47 @@ that graphs overlap in wall time.)
 
 ## Annotation modes
 
-Adjacent chunks meet at *seams* (an edge from a node in one chunk to a node in
-another); their propositions should be thematically close but not overlap. A
-single branch sub-topic covers this for small graphs, but for large graphs
-`--annotate-mode` coordinates the seams directly:
+**The default is combined all-serial annotation.** Chunks are annotated
+one at a time from the hypothesis outward (`--annotate-mode serial`), and
+within each chunk one node per call, top-down: every outcome a node acts
+on is written before the node itself, and each call writes the node's
+proposition *together with* the relation text (mechanism + exception) of
+all its outgoing edges toward those already-fixed outcomes
+(`--annotate-edges`, on by default under `serial`). Every call carries THE
+CASE SO FAR — an append-only, id-keyed ledger of every proposition and
+relation already written anywhere in the graph — plus the node's own
+neighbourhood (what it acts on, its fellow causes and the independence
+demand on them, undercut relations, the causes that will later be written
+for it) and its strand from the stage-1 strand map, so distinct strands
+cannot silently converge on the same fact, actor or wording. The
+run-stable context (world, tone, bounds, root claim, strand map) rides in
+the system prompt so it caches; only the ledger tail and the per-node ask
+change from call to call. Relations written this way are *seeds*: step 3
+of decoration keeps a seed only while both endpoint propositions still
+read exactly as they did when it was written, and regenerates the rest.
+At set scale the serial order costs per-graph latency only, since
+throughput is budget-bound across graphs.
 
-- **`waves`** (default) — annotate chunks outward from Root, in waves. Each
-  chunk is handed *only* the propositions of the claims directly across its
-  outgoing boundary (already written in earlier waves), so its nodes connect to
-  real neighbouring text. Exact, and the prompt stays small regardless of graph
-  size; more serial (≈ chunk-depth waves).
-- **`plan`** — one upfront call assigns every chunk a theme and every seam a
-  shared link descriptor, then all chunks annotate fully in parallel. Cheaper
-  and fully parallel; the coordination is a plan rather than the neighbour's
-  final text.
+Adjacent chunks meet at *seams* (an edge from a node in one chunk to a node
+in another). The two older modes coordinate seams without the ledger and
+write propositions only (relations are then generated in a separate
+decoration step under the dedicated promoter / inhibitor prompts):
 
-## Legacy story mode (`--story`)
+- **`waves`** — annotate chunks outward from the hypothesis in parallel
+  waves. Each chunk is handed *only* the propositions of the claims
+  directly across its outgoing boundary (already written in earlier
+  waves). Exact, and the prompt stays small regardless of graph size.
+- **`plan`** — one upfront call assigns every chunk a theme and every seam
+  a shared link descriptor, then all chunks annotate fully in parallel.
+  Cheaper and fully parallel; the coordination is a plan rather than the
+  neighbour's final text.
 
-The repo's original mode — turn the graph into a **debate story**, then
-reconstruct the graph *blind* from that story as a faithfulness check —
-lives in `nl_wrapper/story.py` (with `writer`, `reader`, `compare`). A
-reader that never sees the graph rebuilds the network from the *text
-alone*; its claims are aligned to the gold nodes scoring-side, and the
-round trip gates on structure, prior bins, acyclicity, and the root
-posterior (|Δ| ≤ `--tol`, up to `--max-rounds` revision rounds). Recovered
-nodes carry an `origin` flag (`"gold"` / `"invented"`); spurious and
-disconnected artifacts are counted informationally. `--cot` (explicit
-plan/reasoning fields for models without adaptive thinking) applies here.
-New features land on the decoration path; the story path is kept working
-but frozen.
+`--no-annotate-edges` selects the classic split pipeline on the serial
+ordering (propositions first, relations in decoration, with a cumulative
+avoid-list of everything written so far instead of the ledger);
+`--serial-nodes` adds one-node-per-call serialism to that classic path.
+Under `waves` / `plan` the combined mode is auto-disabled, because it
+needs a strict global targets-first order that only `serial` provides.
 
 ## CLI options
 
@@ -383,20 +479,27 @@ python -m nl_wrapper <graph.json> [options]
   --world TEXT          domain/world hint for the debate
   --tone TEXT           tone hint
   --topic ID            seed the debate from a bundled topic id
-  --seed N              deterministically pick a bundled debate (pins root/world/tone only)
-  --negate-root / --no-negate-root      force the root claim's framing:
+  --seed N              deterministically pick a bundled debate (pins hypothesis/world/tone only)
+  --negate-hypothesis / --no-negate-hypothesis      force the hypothesis's framing:
                         negation (contains "not") vs affirmative. Default: a
                         50/50 coin per run (deterministic under --seed); the
-                        choice is reported as `root_negated` in the result
+                        choice is reported as `hypothesis_negated` in the result
   --mode fuzzy|nonfuzzy full decoration (default) vs the proposition core
                         only (no blurbs/reasons or their gates)
+  --semantics odds|lr   what the graph's lr/prior numbers MEAN and how every
+                        worded rendering of them is phrased: odds (default)
+                        = odds ratios + baselines given none of a node's
+                        causes, the engine's reading; lr = the legacy
+                        likelihood-ratio / prior wording (see Number
+                        semantics)
   --lr-template / --no-lr-template      edge template sentence (default on)
-  --lr-reason / --no-lr-reason          edge reason pair (default on)
-  --prior-template / --no-prior-template  prior template sentence (default on)
-  --prior-reason / --no-prior-reason    prior source blurb (default on)
+  --lr-reason / --no-lr-reason          edge relation, mechanism + exception (default on)
+  --prior-template / --no-prior-template  baseline template sentence (default on)
+  --prior-reason / --no-prior-reason    baseline blurb (default on)
   --loadbearing-lrs / --no-loadbearing-lrs
                         strength-neutral node text; edge text carries the
-                        LR (default ON — the benchmark-build mode)
+                        direction and strength (default ON — the
+                        benchmark-build mode)
   --min-node-text-length N / --max-node-text-length N
                         proposition word bounds as stated to the model
                         (defaults 8 / 25; enforced with silent slack,
@@ -409,9 +512,18 @@ python -m nl_wrapper <graph.json> [options]
                         (default: anthropic/claude-sonnet-5; "none" puts
                         everything on the main client)
   --models JSON         per-task model routing, e.g.
-                        '{"sibling_gate": "anthropic/claude-sonnet-5"}'
-  --annotate-mode M     how adjacent chunks are kept thematically connected:
-                        waves (default) | plan (see Annotation modes)
+                        '{"coparent_gate": "anthropic/claude-sonnet-5"}'
+  --annotate-mode M     serial (default) | waves | plan — how chunks see
+                        each other while being annotated (see Annotation
+                        modes)
+  --annotate-edges / --no-annotate-edges
+                        combined node+edge annotation, top-down, one node
+                        per call writing its proposition plus the relations
+                        of all its outgoing edges (default ON under serial;
+                        auto-off under waves/plan)
+  --serial-nodes / --no-serial-nodes
+                        classic split path only: one node per call within
+                        a chunk (default off)
   --batch               route calls through the provider batch API (50% price)
   --resume              resume from <out>/decoration_checkpoint.json
   --effort LEVEL        reasoning effort for every client: low | medium
@@ -421,15 +533,6 @@ python -m nl_wrapper <graph.json> [options]
   --mock                offline oracle mock (no API key)
   --env-file PATH       load credentials from a KEY=VALUE file
   --log PATH            API-log CSV path (default: <out>/api_log_<ts>.csv)
-
-  legacy story mode:
-  --story               run the legacy story pipeline (prose + blind round trip)
-  --max-rounds N        0 = write story.md only; N>=1 = round trip with up
-                        to N revision rounds (default 1)
-  --tol FLOAT           max |Δ| root posterior for the round-trip gate
-                        (default 0.2)
-  --cot                 explicit chain-of-thought for models without
-                        adaptive thinking (off by default)
 ```
 
 ---
@@ -440,7 +543,7 @@ python -m nl_wrapper <graph.json> [options]
 python -m pytest tests/ -q
 ```
 
-81 offline tests (no API key needed): chunking, the unified client and
+189 offline tests (no API key needed): chunking, the unified client and
 batch client, fuzzy composition and reason assembly, the deterministic
 validators and QC repair paths, the blurb source-variety net, decoration
 modes, prompt-cache plumbing, annotation salvage, checkpoint/resume and

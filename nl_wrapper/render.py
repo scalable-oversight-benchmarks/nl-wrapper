@@ -12,7 +12,7 @@ graph.
 
 Labels are the graph's node names. With `brief=True` long labels (e.g. the
 output graph's propositions) are shortened to a few words for readability;
-the input graph's generic "Node 7" / "Root" names are already short.
+the input graph's generic "Node 7" / "Hypothesis" names are already short.
 
     python -m nl_wrapper.render graph.json -o graph.png [--brief]
 """
@@ -78,13 +78,13 @@ def render(graph, out_path, *, title=None, layout="radial", brief=False):
     m = LoopySolver(arg.bn).marginals(None)
     claims = [c for c in _reachable(arg.target) if isinstance(c, _Claim)]
     values = {c: float(m[c][1]) for c in claims}
-    root_p = values[arg.target]
+    hyp_p = values[arg.target]
     if title is None:
         title = (f"{len(claims)} nodes, {len(graph['edges'])} edges, "
-                 f"root P={root_p:.3f}")
+                 f"hypothesis P={hyp_p:.3f}")
     arg.render(values=values, beliefs=True, legend=True, colorbar=True,
                layout=layout, title=title, path=str(out_path))
-    return root_p
+    return hyp_p
 
 
 def main():
@@ -101,7 +101,7 @@ def main():
     out = args.out or (args.graph.rsplit(".", 1)[0] + ".png")
     rp = render(graph, out, title=args.title, layout=args.layout,
                 brief=args.brief)
-    print(f"Wrote {out}  (root P = {rp:.4f}, package renderer)")
+    print(f"Wrote {out}  (hypothesis P = {rp:.4f}, package renderer)")
 
 
 if __name__ == "__main__":

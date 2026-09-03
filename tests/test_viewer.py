@@ -32,9 +32,17 @@ def test_viewer_carries_decorated_text():
         n["prior_reason"] = f"a registry attests {n['id']}"
     for e in g["edges"]:
         e["lr_reason"] = f"because {e['id']}. That said, maybe not."
-    legacy, ninfo, einfo, stem, root = viewer.prepare(g, "x")
+    legacy, ninfo, einfo, stem, hyp, sem = viewer.prepare(g, "x")
     assert ninfo["node-1"]["proposition"] == "claim node-1 holds in the story"
     assert ninfo["node-1"]["blurb"].startswith("a registry")
     e0 = next(e for e in g["edges"] if e.get("etype") != "strict")
     assert einfo[e0["id"]]["relation"].startswith("because")
-    assert "more likely to occur" in einfo[e0["id"]]["effect"]
+    # no `semantics` key on the graph -> the engine's ("odds") reading
+    assert sem == "odds"
+    assert "the odds that" in einfo[e0["id"]]["effect"]
+    # a graph decorated under the legacy wording carries its key
+    g["semantics"] = "lr"
+    *_, sem2 = viewer.prepare(g, "x")
+    assert sem2 == "lr"
+    _, _, einfo2, _, _, _ = viewer.prepare(g, "x")
+    assert "more likely to occur" in einfo2[e0["id"]]["effect"]

@@ -44,7 +44,7 @@ def _client(answer, **kw):
 
 def test_coalescing_and_accounting():
     c = _client(lambda item: _ok(
-        TopicCore(root_claim=f"claim {item.custom_id}", world="w",
+        TopicCore(hypothesis=f"claim {item.custom_id}", world="w",
                   tone="t").model_dump_json()))
     with ThreadPoolExecutor(max_workers=8) as ex:
         futs = [ex.submit(c.structured, kind="topic", schema=TopicCore,
@@ -53,7 +53,7 @@ def test_coalescing_and_accounting():
     assert len(c.transport.submits) == 1, "8 concurrent calls != 1 batch"
     assert len(c.transport.submits[0]) == 8
     assert all(isinstance(o, TopicCore) for o in outs)
-    assert len({o.root_claim for o in outs}) == 8   # routed by custom_id
+    assert len({o.hypothesis for o in outs}) == 8   # routed by custom_id
     u = c.usage_total()
     assert u["calls"] == 8 and u["in"] == 800 and u["out"] == 400
     # gpt-oss rates (0.15, 0.60) $/MTok, halved for batch
@@ -72,13 +72,13 @@ def test_retry_once_then_error():
         if "dead" in item.user:
             return {"ok": False, "text": None, "error": "permanent",
                     "in": 10, "out": 0}
-        return _ok(TopicCore(root_claim="r", world="w",
+        return _ok(TopicCore(hypothesis="r", world="w",
                              tone="t").model_dump_json())
 
     c = _client(answer)
     out = c.structured(kind="topic", schema=TopicCore, system="s",
                        user="flaky one")
-    assert out.root_claim == "r"
+    assert out.hypothesis == "r"
     assert len(c.transport.submits) == 2        # original + retry batch
     try:
         c.structured(kind="topic", schema=TopicCore, system="s",
@@ -95,12 +95,12 @@ def test_schema_validation_failure_retries():
         calls["n"] += 1
         if calls["n"] == 1:
             return _ok("{\"not\": \"the schema\"}")   # valid JSON, wrong shape
-        return _ok(TopicCore(root_claim="r", world="w",
+        return _ok(TopicCore(hypothesis="r", world="w",
                              tone="t").model_dump_json())
 
     c = _client(answer)
     out = c.structured(kind="topic", schema=TopicCore, system="s", user="u")
-    assert out.root_claim == "r" and calls["n"] == 2
+    assert out.hypothesis == "r" and calls["n"] == 2
 
 
 def test_schema_dict_strictness():
@@ -129,7 +129,7 @@ def test_pipeline_e2e_through_batch_client():
     assert c.batched
     res = pipeline.run(c, GRAPH, log=lambda *a, **k: None)
     qc_rep = res["qc"]
-    for gate in ("negation", "sibling_gate", "edge_gate", "prior_gate",
+    for gate in ("negation", "coparent_gate", "edge_gate", "prior_gate",
                  "blurb_gate"):
         assert (gate in qc_rep["pass-1"]
                 and qc_rep["pass-1"][gate]["failures"] == []), gate
@@ -146,9 +146,9 @@ def test_per_call_csv_log_and_context():
     import tempfile
     path = os.path.join(tempfile.mkdtemp(), "llm_log.csv")
     c = _client(lambda item: _ok(
-        TopicCore(root_claim=f"claim {item.custom_id}", world="w",
+        TopicCore(hypothesis=f"claim {item.custom_id}", world="w",
                   tone="t").model_dump_json()), log_path=path)
-    c.set_context("decorate:2-sibling-gate")
+    c.set_context("decorate:2-coparent-gate")
     c.structured(kind="topic", schema=TopicCore, system="sys-text",
                  user="user-text")
     with open(path, newline="", encoding="utf-8") as f:
@@ -156,7 +156,7 @@ def test_per_call_csv_log_and_context():
     assert len(rows) == 1, rows
     r = rows[0]
     assert r["kind"] == "topic" and r["mode"] == "batch"
-    assert r["context"] == "decorate:2-sibling-gate"
+    assert r["context"] == "decorate:2-coparent-gate"
     assert r["system"] == "sys-text" and r["user"] == "user-text"
     assert "claim" in r["output"] and float(r["cost"]) > 0
     # a failing item logs a batch-failed row per attempt

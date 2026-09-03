@@ -9,43 +9,43 @@ from nl_wrapper import pipeline, qc
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import CoupledPair, CouplingVerdict, StrandScreen, Topic
 
-EDGES = [{"source": "a1", "target": "root", "etype": "defeas", "lr": 3.0},
+EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
          {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
-         {"source": "b1", "target": "root", "etype": "defeas", "lr": 0.3,
+         {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3,
           "undercutter_id": "u1"},
          {"source": "b2", "target": "b1", "etype": "defeas", "lr": 2.0},
          {"source": "u2", "target": "u1", "etype": "defeas", "lr": 2.0}]
-G = {"nodes": [{"id": n, "ntype": "root" if n == "root" else "ordinary"}
-               for n in ("root", "a1", "a2", "b1", "b2", "u1", "u2")],
+G = {"nodes": [{"id": n, "ntype": "hypothesis" if n == "hypothesis" else "ordinary"}
+               for n in ("hypothesis", "a1", "a2", "b1", "b2", "u1", "u2")],
      "edges": EDGES}
-GL = {"root": "the root question", "a1": "claim a1", "a2": "claim a2",
+GL = {"hypothesis": "the hypothesis", "a1": "claim a1", "a2": "claim a2",
       "b1": "claim b1", "b2": "claim b2", "u1": "claim u1",
       "u2": "claim u2"}
-TOPIC = Topic(root_claim="rc", world="w", tone="t",
+TOPIC = Topic(hypothesis="rc", world="w", tone="t",
               branch_hints=[{"branch_id": "a1", "domain": "dA"},
                             {"branch_id": "b1", "domain": "dB"}],
-              undercut_hints=[{"edge": "b1->root",
+              undercut_hints=[{"edge": "b1->hypothesis",
                                "undercutter_domain": "dU"}],
               subtopic_overlaps=[{"a": "a1", "b": "b1",
                                   "note": "planner suspected overlap"}])
 
 
 def test_cluster_pairs_enumeration():
-    pairs = pipeline._cluster_pairs(G, TOPIC, GL, "root")
+    pairs = pipeline._cluster_pairs(G, TOPIC, GL, "hypothesis")
     keys = {tuple(p["key"]) for p in pairs}
     # branch x branch, uc x other branch, AND uc x its host branch (the
     # Ardmore class — undercut gate only judges the head family)
     assert ("a1", "b1") in keys
-    assert ("a1", "b1->root/undercutter") in keys
-    assert ("b1", "b1->root/undercutter") in keys
+    assert ("a1", "b1->hypothesis/undercutter") in keys
+    assert ("b1", "b1->hypothesis/undercutter") in keys
     hostp = next(p for p in pairs
-                 if tuple(p["key"]) == ("b1", "b1->root/undercutter"))
-    assert hostp["meet"] == GL["root"]         # attacked target is root here
+                 if tuple(p["key"]) == ("b1", "b1->hypothesis/undercutter"))
+    assert hostp["meet"] == GL["hypothesis"]         # attacked target is hypothesis here
     assert "legitimately engages" in hostp["hint"]
     # residual hint rides on the matching pair
     hinted = next(p for p in pairs if tuple(p["key"]) == ("a1", "b1"))
     assert hinted["hint"] == "planner suspected overlap"
-    assert hinted["meet"] == GL["root"]
+    assert hinted["meet"] == GL["hypothesis"]
     assert set(hinted["a"]) == {"a1", "a2"} and set(hinted["b"]) == {"b1", "b2"}
 
 
@@ -65,7 +65,7 @@ def test_screen_filters_invalid_ids():
 
 
 def _pairs():
-    return pipeline._cluster_pairs(G, TOPIC, GL, "root")
+    return pipeline._cluster_pairs(G, TOPIC, GL, "hypothesis")
 
 
 def test_run_cluster_gate_screen_then_escalate():

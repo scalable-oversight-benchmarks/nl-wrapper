@@ -6,10 +6,10 @@ from nl_wrapper import pipeline, qc
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import LREstimate
 
-EDGE = {"id": "e1", "source": "node-1", "target": "root",
+EDGE = {"id": "e1", "source": "node-1", "target": "hypothesis",
         "etype": "defeas", "lr": 3.0, "label": ""}
 GRAPH = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],

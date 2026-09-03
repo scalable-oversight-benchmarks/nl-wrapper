@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from nl_wrapper import calibration as C  # noqa: E402
 from nl_wrapper import pipeline, util  # noqa: E402
 from nl_wrapper.client import LLMClient  # noqa: E402
 
@@ -62,7 +63,7 @@ def decorate_one(gpath, outdir, args, say):
         max_node_words=args.max_node_text_length or None,
         qc=args.qc, qc_rounds=args.qc_rounds, judge_client=judge,
         checkpoint_path=str(outdir / "decoration_checkpoint.json"),
-        resume=not args.no_resume, log=say)
+        resume=not args.no_resume, log=say, semantics=args.semantics)
     (outdir / "glossary.json").write_text(
         json.dumps(res["glossary"], indent=2))
     (outdir / "gold-graph.json").write_text(
@@ -78,7 +79,7 @@ def decorate_one(gpath, outdir, args, say):
     cov = fin.get("coverage", {})
     return {
         "status": "ok",
-        "topic": getattr(res["topic"], "root_claim", "")[:80],
+        "topic": getattr(res["topic"], "hypothesis", "")[:80],
         "cost": round(res["usage"]["cost"], 4),
         "calls": res["usage"]["calls"],
         "final_issues": fin.get("issues"),
@@ -139,6 +140,13 @@ def main():
                          "--no-annotate-edges = classic split pipeline")
     ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"],
                     default="fuzzy")
+    ap.add_argument("--semantics", choices=list(C.SEMANTICS),
+                    default=C.DEFAULT_SEMANTICS,
+                    help="what the graphs' lr/prior numbers mean — 'odds' "
+                         "(default: odds ratios + baselines given no "
+                         "evidence, the engine's reading) or 'lr' (legacy "
+                         "likelihood-ratio / prior wording); see "
+                         "`python -m nl_wrapper --help`")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True)
     ap.add_argument("--qc-rounds", type=int, default=3)

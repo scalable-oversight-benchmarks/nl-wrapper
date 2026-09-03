@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Generate an example ASPIC+/BN graph with the probability-flow package:
-4 d-separated branches into Root, per-branch depth 3-5, with loops,
+4 d-separated branches into the hypothesis, per-branch depth 3-5, with loops,
 undercuts, strict edges, and axioms in reasonable amounts.
 
 Why loops are injected rather than sampled
@@ -76,7 +76,7 @@ def serialize_legacy(arg):
     nodes = []
     for c in claims:
         if c is arg.target:
-            nt = "root"
+            nt = "hypothesis"
         elif isinstance(c, Axiom):
             nt = "axiomatic"
         elif isinstance(c, Premise):
@@ -112,20 +112,20 @@ def serialize_legacy(arg):
 
 
 def _argument_depth(nodes, edges):
-    """Longest path (in edges) from any node to the root, over real edges
+    """Longest path (in edges) from any node to the hypothesis, over real edges
     only — i.e. the realized per-branch depth (undercutters hang off edges
     and don't lengthen this)."""
     import functools
     inc = {}
     for e in edges:
         inc.setdefault(e["target"], []).append(e["source"])
-    root = next(nd["id"] for nd in nodes if nd["ntype"] == "root")
+    hyp = next(nd["id"] for nd in nodes if nd["ntype"] == "hypothesis")
 
     @functools.lru_cache(maxsize=None)
     def depth(nid):
         ps = inc.get(nid, [])
         return 0 if not ps else 1 + max(depth(p) for p in ps)
-    return depth(root)
+    return depth(hyp)
 
 
 def feature_counts(graph):
@@ -204,7 +204,7 @@ def main():
     Path(args.out).write_text(json.dumps(graph, indent=2))
 
     P = pf_core.run_inference(graph["nodes"], graph["edges"])
-    root = next(n for n in graph["nodes"] if n["ntype"] == "root")
+    hyp = next(n for n in graph["nodes"] if n["ntype"] == "hypothesis")
     et, n_uc, n_ax = feature_counts(graph)
     depth = _argument_depth(graph["nodes"], graph["edges"])
     print(f"Saved {args.out}  (inner seed {used})")
@@ -214,7 +214,7 @@ def main():
           f"undermine={et['undermine']} strict={et['strict']}  "
           f"undercutters={n_uc}  axioms={n_ax}")
     print(f"  within-branch loop edges added: {added}")
-    print(f"  root posterior (LoopySolver) = {P[root['id']]:.4f}")
+    print(f"  hypothesis posterior (LoopySolver) = {P[hyp['id']]:.4f}")
 
 
 if __name__ == "__main__":

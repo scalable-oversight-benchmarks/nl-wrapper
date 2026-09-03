@@ -5,14 +5,14 @@ are stubbed."""
 from nl_wrapper import qc
 from nl_wrapper.schemas import CouplingVerdict
 
-# root <- a1 <- a2 ; root <- b1 <- b2 : two strands meeting at root
-EDGES = [{"source": "a1", "target": "root", "etype": "defeas", "lr": 3.0},
+# hypothesis <- a1 <- a2 ; hypothesis <- b1 <- b2 : two strands meeting at hypothesis
+EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
          {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
-         {"source": "b1", "target": "root", "etype": "defeas", "lr": 0.3},
+         {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3},
          {"source": "b2", "target": "b1", "etype": "defeas", "lr": 2.0}]
 G = {"nodes": [], "edges": EDGES}
 
-BASE = {"root": "the root question",
+BASE = {"hypothesis": "the hypothesis",
         "a1": "the northern granary reported a shortfall in 1904",
         "a2": "a dockhand saw grain barges leave upriver at night",
         "b1": "a customs seal on the east gate was found broken",
@@ -27,14 +27,14 @@ def _gl(**over):
 
 def _pairs(gl, g=G):
     return {(c["a"], c["b"]): c for c in
-            qc.coupling_candidates(gl, g, "root")}
+            qc.coupling_candidates(gl, g, "hypothesis")}
 
 
 def test_cross_strand_shared_entity_is_candidate():
     got = _pairs(_gl(a2="the Karvel Ledger lists a forty-mark payment",
                      b2="an audit of the Karvel Ledger found missing pages"))
     assert set(got) == {("a2", "b2")}
-    assert got[("a2", "b2")]["meet"] == "root"
+    assert got[("a2", "b2")]["meet"] == "hypothesis"
     assert "karvel ledger" in got[("a2", "b2")]["signal"]
 
 
@@ -71,8 +71,8 @@ def test_both_dated_pair_is_candidate_without_shared_anchors():
     assert ("a1", "a2") not in got and ("a2", "a1") not in got
 
 
-def test_direct_siblings_exempt():
-    # a1 and b1 are both root's sources: the sibling gate's jurisdiction
+def test_direct_coparents_exempt():
+    # a1 and b1 are both the hypothesis's sources: the co-parent gate's jurisdiction
     got = _pairs(_gl(a1="the Karvel Ledger reported a shortfall in 1904",
                      b1="a Karvel Ledger page on the east gate was torn"))
     assert ("a1", "b1") not in got
@@ -86,7 +86,7 @@ def test_token_overlap_triggers_without_entity():
     assert "shared" in got[("a2", "b2")]["signal"]
 
 
-def test_meet_is_nearest_join_not_root():
+def test_meet_is_nearest_join_not_hypothesis():
     # c1 and c2 both hang under a1 via separate mid nodes -> meet at a1
     edges = EDGES + [
         {"source": "m1", "target": "a1", "etype": "defeas", "lr": 2.0},

@@ -12,7 +12,7 @@ from nl_wrapper.schemas import ChunkAnnotation, NodeProp
 
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
-N_NONROOT = len(GRAPH["nodes"]) - 1
+N_NONHYP = len(GRAPH["nodes"]) - 1
 
 
 def _recording(prompts):
@@ -29,7 +29,7 @@ def test_serial_mode_cumulative_avoid_list():
     prompts = []
     res = pipeline.run(LLMClient(mock=_recording(prompts)), GRAPH,
                        annotate_mode="serial", annotate_edges=False, log=lambda *a, **k: None)
-    # one call per non-root chunk (example graph: 4), no repairs needed
+    # one call per non-hypothesis chunk (example graph: 4), no repairs needed
     assert len(prompts) == 4
     # the first chunk starts with nothing to avoid; every later chunk sees
     # the ALREADY-USED list, and the last sees the first chunk's text
@@ -55,7 +55,7 @@ def test_node_serial_one_call_per_node():
     res = pipeline.run(LLMClient(mock=_recording(prompts)), GRAPH,
                        annotate_mode="serial", annotate_edges=False, annotate_node_serial=True,
                        log=lambda *a, **k: None)
-    assert len(prompts) == N_NONROOT
+    assert len(prompts) == N_NONHYP
     assert all("SERIAL MODE" in p for p in prompts)
     # within a chunk: the theme pins after the first call, and each later
     # call carries the chunkmates already written as FIXED context
@@ -66,10 +66,10 @@ def test_node_serial_one_call_per_node():
 
 
 def test_node_serial_retries_bad_proposition():
-    root_id, chunks = chunking.chunk_graph(GRAPH)
+    hyp_id, chunks = chunking.chunk_graph(GRAPH)
     chunk = next(c for c in chunks if c["own"] == ["node-6", "node-7",
                                                    "node-8"])
-    topic = SimpleNamespace(world="w", tone="t", root_claim="rc")
+    topic = SimpleNamespace(world="w", tone="t", hypothesis="rc")
     base = pipeline.oracle_mock(GRAPH)
     calls = []
 
@@ -82,8 +82,8 @@ def test_node_serial_retries_bad_proposition():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     ann = annotate.annotate_chunk(
-        LLMClient(mock=stub), GRAPH, chunk, topic, root_claim="rc",
-        root_id=root_id, node_serial=True)
+        LLMClient(mock=stub), GRAPH, chunk, topic, hypothesis="rc",
+        hyp_id=hyp_id, node_serial=True)
     # 3 nodes + 1 retry for node-7's opinion-marker proposition
     assert len(calls) == 4
     retry = next(c for c in calls if "PREVIOUS ATTEMPT was rejected" in c)
@@ -105,7 +105,7 @@ def test_conjunctive_target_ordered_after_members():
     chunk = {"id": "cx", "kind": "main", "own": ["t1", "m1", "m2"],
              "targets": [], "undercuts": [],
              "conjunctions": g["conjunctions"]}
-    topic = SimpleNamespace(world="w", tone="t", root_claim="rc")
+    topic = SimpleNamespace(world="w", tone="t", hypothesis="rc")
     order = []
 
     def stub(kind, schema, system, user):

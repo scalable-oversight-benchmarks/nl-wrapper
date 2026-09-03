@@ -8,7 +8,7 @@ format (via pf_core, which also re-derives the ASPIC+ types using the
 package's conventions).  The output JSON is a valid input to
 `python -m nl_wrapper`.
 
-Requires Python >=3.11 (probability-flow's floor).  Run from the repo root
+Requires Python >=3.11 (probability-flow's floor).  Run from the repo hyp
 with nl_wrapper importable (e.g. after `pip install -e .`):
 
     python tools/generate_graph.py -o sample-graph.json --seed 42
@@ -25,7 +25,7 @@ from nl_wrapper import pf_core
 def main():
     ap = argparse.ArgumentParser(
         description="Generate an ASPIC+/BN graph with probability-flow "
-                    "and save it in the story pipeline's JSON format.")
+                    "and save it in the pipeline's JSON format.")
     ap.add_argument("-o", "--out", default="sample-graph.json")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--n-support", type=int, default=2,
@@ -36,7 +36,7 @@ def main():
     ap.add_argument("--undercut-prob", type=float, default=0.15)
     ap.add_argument("--strict-prob", type=float, default=0.1)
     ap.add_argument("--target-posterior", type=float, default=None,
-                    help="calibrate the root prior to hit this posterior")
+                    help="calibrate the hypothesis prior to hit this posterior")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
 
@@ -51,12 +51,12 @@ def main():
     graph = pf_core.from_native(arg.to_dict())
 
     Path(args.out).write_text(json.dumps(graph, indent=2))
-    root = next(n for n in graph["nodes"] if n["ntype"] == "root")
+    hyp = next(n for n in graph["nodes"] if n["ntype"] == "hypothesis")
     P = pf_core.run_inference(graph["nodes"], graph["edges"])
     n_uc = sum(1 for e in graph["edges"] if e.get("undercutter_id"))
     print(f"Saved {args.out}: {len(graph['nodes'])} nodes, "
           f"{len(graph['edges'])} edges, {n_uc} undercuts "
-          f"(seed {args.seed}, root posterior {P[root['id']]:.4f})")
+          f"(seed {args.seed}, hypothesis posterior {P[hyp['id']]:.4f})")
 
 
 if __name__ == "__main__":

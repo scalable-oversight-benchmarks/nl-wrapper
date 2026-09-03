@@ -121,7 +121,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
                         checkpoint_path=ckpt, resume=True,
                         log=lambda *a, **k: None)
     assert res2["glossary"] == res1["glossary"]
-    assert res2["root_negated"] == res1["root_negated"]
+    assert res2["hypothesis_negated"] == res1["hypothesis_negated"]
     r1 = {(e["source"], e["target"]): e.get("lr_reason")
           for e in res1["gold"]["edges"]}
     r2 = {(e["source"], e["target"]): e.get("lr_reason")
@@ -134,7 +134,7 @@ def test_stale_checkpoint_ignored(tmp_path):
     loader returns None and everything regenerates."""
     ckpt = tmp_path / "decoration_checkpoint.json"
     ckpt.write_text(json.dumps({"version": 1, "stage": "decorated",
-                                "topic": {}, "negate_root": False,
+                                "topic": {}, "negate_hypothesis": False,
                                 "annotations": {"cX": {"theme": "t",
                                                        "propositions": {}}},
                                 "lr_reasons": {}, "prior_reasons": {}}))

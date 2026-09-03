@@ -5,8 +5,8 @@ from pathlib import Path
 from nl_wrapper import chunking as B
 
 
-def _root(nid="root"):
-    return {"id": nid, "ntype": "root", "prior": 0.5, "label": nid}
+def _hyp(nid="hypothesis"):
+    return {"id": nid, "ntype": "hypothesis", "prior": 0.5, "label": nid}
 
 
 def _node(nid):
@@ -43,31 +43,31 @@ def _neighbours(own, chunks, par, ch):
     return nb
 
 
-def check(graph, chunks, root, *, min_size=3, label=""):
+def check(graph, chunks, hyp, *, min_size=3, label=""):
     par, ch = _maps(graph)
     ids = [n["id"] for n in graph["nodes"]]
     owned = [n for c in chunks for n in c["own"]]
     assert sorted(owned) == sorted(ids), (
         f"[{label}] not a partition: missing={sorted(set(ids)-set(owned))} "
         f"dupes={sorted([x for x in owned if owned.count(x) > 1])}")
-    rc = [c for c in chunks if c["own"] == [root]]
-    assert len(rc) == 1, f"[{label}] root must be alone in its own chunk"
+    rc = [c for c in chunks if c["own"] == [hyp]]
+    assert len(rc) == 1, f"[{label}] hyp must be alone in its own chunk"
     for c in chunks:
-        if c["own"] == [root]:
+        if c["own"] == [hyp]:
             continue
         if len(c["own"]) < min_size:
             # a remaining sub-min chunk must be a MAIN branch with no same-comp
-            # non-root neighbour (e.g. feeds only root); undercut sub-args always
+            # non-hyp neighbour (e.g. feeds only hyp); undercut sub-args always
             # have a fallback (fold into the head's chunk) so none should remain
             assert c["comp"] == "main", (
                 f"[{label}] {c['id']} undercut sub-arg left at "
                 f"{len(c['own'])} < {min_size} (should fold into head's chunk)")
             nb = _neighbours(c["own"], chunks, par, ch)
-            nb = [j for j in nb if chunks[j]["own"] != [root]
+            nb = [j for j in nb if chunks[j]["own"] != [hyp]
                   and chunks[j]["comp"] == c["comp"]]
             assert not nb, (f"[{label}] {c['id']} size {len(c['own'])} "
                             f"< {min_size} but has mergeable neighbour(s)")
-    print(f"[{label}] OK — {len(chunks)} chunks; partition + root-alone + "
+    print(f"[{label}] OK — {len(chunks)} chunks; partition + hyp-alone + "
           f"min-size(>= {min_size} or unmergeable) hold")
 
 
@@ -81,9 +81,9 @@ def show(chunks):
             print(f"        undercut: {u} voids {s}->{t}")
 
 
-# 1. split spec: intermediate A (NOT root) with a 5-node and a 3-node branch
+# 1. split spec: intermediate A (NOT hyp) with a 5-node and a 3-node branch
 def test_split():
-    nodes = [_root("R"), _node("A")] + [_node(x) for x in
+    nodes = [_hyp("R"), _node("A")] + [_node(x) for x in
              ["P1", "Q1", "Q2", "Q3", "Q4",     # 5-cone
               "P2", "R1", "R2"]]                  # 3-cone
     edges = [_e("A", "R"),
@@ -95,13 +95,13 @@ def test_split():
     a = next(n for n in graph["nodes"] if n["id"] == "A")
     print(f"\n[split] A.dsep_in={a['dsep_in']} sizes={a['dsep_in_sizes']}")
     assert a["dsep_in_sizes"] == [3, 5]
-    root, chunks = B.chunk_graph(graph, max_size=5)
+    hyp, chunks = B.chunk_graph(graph, max_size=5)
     show(chunks)
-    check(graph, chunks, root, label="split")
+    check(graph, chunks, hyp, label="split")
     owns = sorted(sorted(c["own"]) for c in chunks)
     assert owns == [["A", "P2", "R1", "R2"],
                     ["P1", "Q1", "Q2", "Q3", "Q4"], ["R"]], owns
-    print("[split] OK — root alone; A+3-branch one chunk; 5-branch the second")
+    print("[split] OK — hyp alone; A+3-branch one chunk; 5-branch the second")
 
 
 # 2. canonical example graph
@@ -109,10 +109,10 @@ def test_example():
     graph = json.loads((Path(__file__).resolve().parent.parent
                         / "examples" / "example-graph.json").read_text())
     B.annotate_dsep_branches(graph)
-    root, chunks = B.chunk_graph(graph, max_size=5)
+    hyp, chunks = B.chunk_graph(graph, max_size=5)
     print("\n[example]")
     show(chunks)
-    check(graph, chunks, root, label="example")
+    check(graph, chunks, hyp, label="example")
     owner = {n: c for c in chunks for n in c["own"]}
     for e in graph["edges"]:
         u = e.get("undercutter_id")
@@ -129,16 +129,16 @@ def test_example():
 # 3. nested undercutter (degenerate tiny graph: chunks stay small but
 #    unmergeable, which check() permits)
 def test_nested():
-    nodes = [_root("root")] + [_node(x) for x in
+    nodes = [_hyp("hypothesis")] + [_node(x) for x in
              ["s", "t", "u1", "u1a", "u2", "u2a"]]
-    edges = [_e("t", "root"), _e("s", "t", uc="u1"),
+    edges = [_e("t", "hypothesis"), _e("s", "t", uc="u1"),
              _e("u1a", "u1", uc="u2"), _e("u2a", "u2")]
     graph = {"nodes": nodes, "edges": edges}
     B.annotate_dsep_branches(graph)
-    root, chunks = B.chunk_graph(graph, max_size=5)
+    hyp, chunks = B.chunk_graph(graph, max_size=5)
     print("\n[nested]")
     show(chunks)
-    check(graph, chunks, root, label="nested")
+    check(graph, chunks, hyp, label="nested")
     owner = {n: c for c in chunks for n in c["own"]}
     assert "u1" in owner["s"]["own"]      # u1 owned by s->t's source chunk
     assert "u2" in owner["u1a"]["own"]    # u2 owned by u1a->u1's source chunk
@@ -151,22 +151,22 @@ def test_nested():
 def test_conjunctions():
     # deep enough that plain d-sep chunking would tear a/b apart: without the
     # cluster union each conjunct + its 3-node chain is its own branch.
-    nodes = [_root("root")] + [_node(x) for x in
+    nodes = [_hyp("hypothesis")] + [_node(x) for x in
              ["t", "a", "a1", "a2", "b", "b1", "b2"]]
-    edges = [_e("t", "root"),
+    edges = [_e("t", "hypothesis"),
              _e("a1", "a"), _e("a2", "a1"),
              _e("b1", "b"), _e("b2", "b1")]
     graph = {"nodes": nodes, "edges": edges,
              "conjunctions": [{"sources": ["a", "b"], "target": "t",
                                "lr": 6.0, "leak": 0.05, "rule": None}]}
-    root, chunks = B.chunk_graph(graph, max_size=5)
+    hyp, chunks = B.chunk_graph(graph, max_size=5)
     print("\n[conj]")
     show(chunks)
-    check(graph, chunks, root, label="conj")
+    check(graph, chunks, hyp, label="conj")
     owner = {n: c for c in chunks for n in c["own"]}
     assert owner["a"] is owner["b"], "conjunct heads split across chunks"
     assert owner["t"] is owner["a"], \
-        "conjunction target must be co-owned with its members (non-root)"
+        "conjunction target must be co-owned with its members (non-hyp)"
     host = owner["a"]
     assert host["conjunctions"] and \
         set(host["conjunctions"][0]["sources"]) == {"a", "b"}, host
@@ -174,27 +174,27 @@ def test_conjunctions():
     assert all("conjunctions" in c for c in chunks)
     print("[conj] OK — atomic source set; group narrated by its owner chunk")
 
-    # boundary metadata: group straight into root (owned elsewhere) — the
-    # source chunk heads into the target; root's chunk sees sources as inputs
-    nodes2 = [_root("root")] + [_node(x) for x in ["a", "b", "a1", "b1"]]
+    # boundary metadata: group straight into the hypothesis (owned elsewhere) — the
+    # source chunk heads into the target; hyp's chunk sees sources as inputs
+    nodes2 = [_hyp("hypothesis")] + [_node(x) for x in ["a", "b", "a1", "b1"]]
     edges2 = [_e("a1", "a"), _e("b1", "b")]
     graph2 = {"nodes": nodes2, "edges": edges2,
-              "conjunctions": [{"sources": ["a", "b"], "target": "root",
+              "conjunctions": [{"sources": ["a", "b"], "target": "hypothesis",
                                 "lr": 4.0, "leak": 0.0, "rule": "joint rule"}]}
-    root2, chunks2 = B.chunk_graph(graph2, max_size=5)
+    hyp2, chunks2 = B.chunk_graph(graph2, max_size=5)
     show(chunks2)
-    check(graph2, chunks2, root2, label="conj-root")
+    check(graph2, chunks2, hyp2, label="conj-hyp")
     owner2 = {n: c for c in chunks2 for n in c["own"]}
     src = owner2["a"]
     assert owner2["a"] is owner2["b"]
-    assert "root" in src["targets"] and {"a", "b"} <= set(src["head"]), src
-    rc = owner2["root"]
+    assert "hypothesis" in src["targets"] and {"a", "b"} <= set(src["head"]), src
+    rc = owner2["hypothesis"]
     assert {"a", "b"} <= set(rc["inputs"]), rc
-    print("[conj-root] OK — conj links drive heads/targets/inputs metadata")
+    print("[conj-hyp] OK — conj links drive heads/targets/inputs metadata")
 
     # overlapping groups chain into ONE atomic cluster: {a,b}=>t1, {b,c}=>t2
-    nodes3 = [_root("root")] + [_node(x) for x in ["t1", "t2", "a", "b", "c"]]
-    edges3 = [_e("t1", "root"), _e("t2", "root")]
+    nodes3 = [_hyp("hypothesis")] + [_node(x) for x in ["t1", "t2", "a", "b", "c"]]
+    edges3 = [_e("t1", "hypothesis"), _e("t2", "hypothesis")]
     graph3 = {"nodes": nodes3, "edges": edges3,
               "conjunctions": [
                   {"sources": ["a", "b"], "target": "t1", "lr": 3.0,
@@ -208,7 +208,7 @@ def test_conjunctions():
     assert owner3["a"] is owner3["b"] is owner3["c"], \
         "overlapping conjunctions must co-own transitively"
     assert owner3["t1"] is owner3["t2"] is owner3["a"], \
-        "non-root targets join the atomic cluster"
+        "non-hyp targets join the atomic cluster"
     print("[conj-overlap] OK — overlapping groups form one atomic cluster")
 
 

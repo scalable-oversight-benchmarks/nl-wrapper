@@ -1,5 +1,5 @@
 """
-Unified LLM client for the story pipeline, built on **native orchestral**.
+Unified LLM client for the decoration pipeline, built on **native orchestral**.
 
 ONE client, two providers, selected by ``provider=`` (CLI ``--provider
 {anthropic,groq}``). The *only* per-provider difference is which
@@ -36,7 +36,7 @@ The pipeline surface (unchanged):
   * ``text(*, kind, system, user)`` → str.
   * ``usage_total()`` → cumulative ``{calls, in, out, cost}``.
   * a ``mock`` mode (no API key) that calls a per-call stub so the whole
-    orchestration — schemas, chunking, calibration, compare — is testable
+    orchestration — schemas, chunking, calibration, gates — is testable
     offline. Provide stubs via ``LLMClient(mock=fn)`` where
     ``fn(kind, schema, system, user) -> schema instance / str``.
 
@@ -538,8 +538,7 @@ def effort_for(kind, default="medium"):
     return KIND_EFFORT.get(kind, default)
 
 # task name -> the call `kind`s it covers. Kinds not listed under any task
-# (the legacy story path's writer/reader calls included) route to the
-# default client.
+# route to the default client.
 TASK_KINDS = {
     "topic": ("topic", "branches", "subtopic_audit"),
     "annotate": ("annotate", "plan", "annotate_edges", "annotate_edges_uc"),
@@ -547,7 +546,7 @@ TASK_KINDS = {
     "blurbs": ("prior_blurbs",),
     "edge_gate": ("qc_lr",),
     "prior_gate": ("qc_prior",),
-    "sibling_gate": ("qc_siblings",),
+    "coparent_gate": ("qc_coparents",),
     "coupling_gate": ("qc_coupling", "qc_dated", "qc_cluster"),
     "blurb_gate": ("qc_blurb",),
     "restatement_gate": ("qc_restatement",),

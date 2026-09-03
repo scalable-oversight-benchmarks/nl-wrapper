@@ -6,11 +6,11 @@ from nl_wrapper import pipeline
 from nl_wrapper.client import LLMClient
 
 GRAPH = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""}]}
 
 
@@ -55,7 +55,7 @@ def test_persistent_error_reported_as_coverage_gap():
 
     res = _run(stub)
     cov = res["qc"]["final"]["coverage"]
-    assert cov["edge_gate"]["unjudged_final"] == ["node-1->root"]
+    assert cov["edge_gate"]["unjudged_final"] == ["node-1->hypothesis"]
     # gate errors are advisory: nothing counted as an issue, no crash
     assert res["qc"]["final"]["edge_gate"]["remaining"] == []
 
@@ -63,7 +63,7 @@ def test_persistent_error_reported_as_coverage_gap():
 def test_clean_run_reports_full_coverage():
     res = _run(pipeline.oracle_mock(GRAPH))
     cov = res["qc"]["final"]["coverage"]
-    assert set(cov) == {"edge_gate", "restatement_gate", "sibling_gate",
+    assert set(cov) == {"edge_gate", "restatement_gate", "coparent_gate",
                         "undercut_gate", "coupling_gate", "cluster_gate",
                         "prior_gate", "blurb_gate"}
     assert all(c["unjudged_final"] == [] for c in cov.values())

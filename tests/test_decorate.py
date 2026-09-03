@@ -24,24 +24,31 @@ GRAPH = json.loads((Path(__file__).resolve().parent.parent /
 # ── describe composition ───────────────────────────────────────────────────
 
 def test_node_fuzzy_composition():
+    """Default ("odds") semantics: the node sentence reads the number as
+    the baseline given no evidence (conditional mood); the legacy "lr"
+    sentence is still rendered byte-for-byte on request."""
     n = {"id": "x", "ntype": "ordinary", "prior": 0.5}
     plain = describe.node_fuzzy(n, "It rained.")
-    assert plain == ('Before the other evidence in the case is weighed, the '
-                     'claim “It rained” is as likely as not to be '
-                     'true.'), plain
+    assert plain == ('If none of the causes the case puts forward for it '
+                     'held, the claim “It rained” would be as likely as not '
+                     'to be true.'), plain
+    legacy = describe.node_fuzzy(n, "It rained.", semantics="lr")
+    assert legacy == ('Before the other evidence in the case is weighed, the '
+                      'claim “It rained” is as likely as not to be '
+                      'true.'), legacy
     blurb = "Several experts assert **It rained**"
     both = describe.node_fuzzy(n, "It rained.", blurb=blurb)
     assert both.startswith("Several experts assert")
-    assert ". Overall, before the other evidence" in both, both
+    assert ". Overall, if none of the causes" in both, both
     only = describe.node_fuzzy(n, "It rained.", blurb=blurb, template=False)
     assert only == blurb + "."
     # template=False with no blurb falls back to the template (never empty)
     fallback = describe.node_fuzzy(n, "It rained.", template=False)
     assert fallback == plain
-    # root and axiom framing never take a blurb
-    root = describe.node_fuzzy({"id": "r", "ntype": "root", "prior": 0.5},
+    # hyp and axiom framing never take a blurb
+    hyp = describe.node_fuzzy({"id": "r", "ntype": "hypothesis", "prior": 0.5},
                                "P.", blurb=blurb)
-    assert root.startswith("The question in dispute:")
+    assert hyp.startswith("The question in dispute:")
     ax = describe.node_fuzzy({"id": "a", "ntype": "axiomatic", "prior": 1.0},
                              "P.", blurb=blurb)
     assert "beyond dispute by all parties" in ax
@@ -64,7 +71,7 @@ def test_edge_text_composition():
     # strict edges ignore reasons in every mode
     _, st = describe.edge_text({"etype": "strict"}, "X.", "Y.",
                                lr_reason=reason, template=False)
-    assert "strictly (necessarily) implies" in st and reason not in st
+    assert "strictly (necessarily) brings about" in st and reason not in st
 
 
 def test_enrich_raw_fields_and_flags():
@@ -90,7 +97,8 @@ def test_enrich_raw_fields_and_flags():
     assert "Lead." not in edge["lr_template"]
     assert ("would lend" in edge["lr_template"]
             or "grounds to doubt" in edge["lr_template"])
-    assert node["prior_template"].startswith("Before the other evidence")
+    assert node["prior_template"].startswith("If none of the causes")
+    assert out["semantics"] == "odds"
     # e0 carries an undercutter: NO field mentions it (the old suffix quoted
     # the undercutter's whole proposition — an unrevealed-node leak on edge
     # reveal, removed 2026-08-22); the undercut lives only in undercutter_id
@@ -116,9 +124,9 @@ def test_enrich_raw_fields_and_flags():
                   if (e["source"], e["target"]) == key)
     assert edge_r["fuzzy"].startswith("Lead. That said, foil.")
     assert edge_r["lr_template"] == edge["lr_template"]
-    # root and axioms keep their fixed framing and never carry variants
-    root = next(n for n in out["nodes"] if n.get("ntype") == "root")
-    assert "prior_template" not in root
+    # hyp and axioms keep their fixed framing and never carry variants
+    hyp = next(n for n in out["nodes"] if n.get("ntype") == "hypothesis")
+    assert "prior_template" not in hyp
     # with nothing supplied, fuzzy is byte-identical to the legacy template
     # output (and the template-only variants are attached alongside)
     assert describe.enrich(GRAPH, glossary) == describe.enrich(
@@ -135,9 +143,9 @@ def test_enrich_raw_fields_and_flags():
 def test_edge_reason_per_edge_salvage_and_direction_split():
     """One bad clause must cost ONLY its own edge: valid pairs survive, the
     retry covers just the failing pair, and a pair still failing is absent —
-    never an exception. Support and attack edges are generated in SEPARATE
-    calls: supports under EDGE_SYSTEM, attacks under ATTACK_EDGE_SYSTEM
-    (fixed slots, attack-flavored examples)."""
+    never an exception. Promoting and inhibiting edges are generated in
+    SEPARATE calls: promoters under EDGE_SYSTEM, inhibitors under
+    ATTACK_EDGE_SYSTEM (fixed slots, inhibitor-flavored examples)."""
     g = {"nodes": [{"id": x, "ntype": "ordinary", "prior": 0.5}
                    for x in ("a", "b", "t")],
          "edges": [{"id": "e1", "source": "a", "target": "t",
@@ -152,17 +160,17 @@ def test_edge_reason_per_edge_salvage_and_direction_split():
 
     def stub(kind, schema, system, user):
         calls.append((system, user))
-        pairs = list(zip(re.findall(r"source (\S+):", user),
-                         re.findall(r"target (\S+):", user)))
+        pairs = list(zip(re.findall(r"source (\S+) ", user),
+                         re.findall(r"target (\S+) ", user)))
         rs = []
         for s, t in pairs:
-            good = "a plausible mechanism makes this evidence expected here"
+            good = "a plausible pathway carries this cause to its outcome"
             over = ("word " * 35).strip()          # 35 words: over the cap
             rs.append(EdgeReason(
                 source=s, target=t,
-                reason_if_true=over if s == "b" else good,
-                reason_if_false="an innocent path could still produce this "
-                                "evidence, though such cases stay rare"))
+                mechanism=over if s == "b" else good,
+                exception="the outcome can still go the other way despite "
+                          "it, though such cases stay rare"))
         return ChunkEdgeReasons(reasons=rs)
 
     out = reasons.edge_reasons_chunk(LLMClient(mock=stub), g, chunk,
@@ -171,10 +179,14 @@ def test_edge_reason_per_edge_salvage_and_direction_split():
     # 3 calls: support group, attack group, attack retry
     assert len(calls) == 3
     sup, att, retry = calls
-    assert sup[0] == reasons.EDGE_SYSTEM and "source a:" in sup[1]
-    assert att[0] == reasons.ATTACK_EDGE_SYSTEM and "source b:" in att[1]
-    assert "always the CONCESSION" in att[0]              # fixed slots stated
-    assert "MIMICRY" in att[0]                            # coexistence menu
+    assert sup[0] == reasons.EDGE_SYSTEM and "source a" in sup[1]
+    assert "(the cause)" in sup[1] and "(the outcome)" in sup[1]
+    assert att[0] == reasons.ATTACK_EDGE_SYSTEM and "source b" in att[1]
+    assert "CONCESSION" in att[0]                         # fixed slots stated
+    assert "OVERRIDE" in att[0] and "BYPASS" in att[0]    # route-around menu
+    # both prompts state the causal convention and the clause contract
+    for s in (reasons.EDGE_SYSTEM, reasons.ATTACK_EDGE_SYSTEM):
+        assert "CAUSE to EFFECT" in s and "mechanism" in s and "exception" in s
     assert retry[0] == reasons.ATTACK_EDGE_SYSTEM
     assert "Inferences (1)" in retry[1]     # retry asks ONLY for the bad pair
     assert "want 8-16" in retry[1]          # states the strict target (the
@@ -192,12 +204,14 @@ def test_edge_reason_per_edge_salvage_and_direction_split():
     assert set(out) == {("a", "t")} and len(calls) == 1
 
 
-def test_assemble_lr_reason_ordering():
-    up = reasons.assemble_lr_reason(4.0, "true-side reason", "false-side reason")
-    assert up == "True-side reason. That said, false-side reason."
-    down = reasons.assemble_lr_reason(0.25, "true-side reason",
-                                      "false-side reason")
-    assert down == "False-side reason. That said, true-side reason."
+def test_assemble_relation_ordering():
+    """The mechanism always leads and the exception follows, whatever the
+    edge's polarity — both clauses are written for the world in which the
+    cause holds, so there is no direction-dependent swap."""
+    out = reasons.assemble_relation("the pathway fires", "it can still fail")
+    assert out == "The pathway fires. That said, it can still fail."
+    assert reasons.assemble_relation("x blocks y.", "y sneaks through ") == \
+        "X blocks y. That said, y sneaks through."
 
 
 def test_fill_blurb():
@@ -341,11 +355,11 @@ def test_validate_should_ban_and_bounds():
 
 def test_negation_check_river_delta():
     # the real Benchmark 2 failure: literal negation at LR 0.142
-    g = {"nodes": [], "edges": [{"source": "node-28", "target": "root",
+    g = {"nodes": [], "edges": [{"source": "node-28", "target": "hypothesis",
                                  "etype": "defeas", "lr": 0.142}]}
     gl = {"node-28": "The River Delta Flood Insurance Company is not liable "
                      "for the damages caused by the 2026 delta flood.",
-          "root": "The River Delta Flood Insurance Company is liable for "
+          "hypothesis": "The River Delta Flood Insurance Company is liable for "
                   "the damages caused by the 2026 delta flood."}
     fails = qc.negation_pairs(g, gl)
     assert len(fails) == 1 and fails[0]["kind"] == "negation", fails
@@ -386,10 +400,10 @@ def test_dangling_ref_check():
         {"node-19": "Repeated deliveries of contaminated casting sand to "
                     "the Goldsmiths' workshops in 1524 forced the guild to "
                     "suspend production for an entire harvest season."}) == []
-    # skip exempts the root claim (fixed input, cannot be re-annotated)
+    # skip exempts the hypothesis (fixed input, cannot be re-annotated)
     assert qc.dangling_refs(
-        {"root": "These findings indicate systematic manipulation."},
-        skip={"root"}) == []
+        {"hypothesis": "These findings indicate systematic manipulation."},
+        skip={"hypothesis"}) == []
 
 
 def test_verdict_check():
@@ -434,9 +448,9 @@ def test_verdict_check():
                "squeeze.",
                "The guild used oak rather than pine for its loom frames."):
         assert qc.verdict_shaped({"n": ok}) == [], ok
-    # skip exempts the root claim (fixed input)
+    # skip exempts the hypothesis (fixed input)
     assert qc.verdict_shaped(
-        {"root": "The flood was not caused by the dam."}, skip={"root"}) == []
+        {"hypothesis": "The flood was not caused by the dam."}, skip={"hypothesis"}) == []
 
 
 # ── calibration ladder + odds phrase ───────────────────────────────────────
@@ -448,7 +462,7 @@ def test_ladder_and_odds():
     for r in C.SOURCE_LADDER:
         # every ladder phrasing follows the blurb contract: refer to the
         # claim only as "this", never a {P} slot or a restatement
-        for kind in ("leaf", "internal", "fallback"):
+        for kind in ("root", "internal", "fallback"):   # "root" = no parents
             assert reasons._blurb_ok(r[kind]), (r["rung"], kind)
     assert C.odds_phrase(7.0) == "multiplies the odds by roughly 7x"
     assert C.odds_phrase(1 / 7.0) == "divides the odds by roughly 7x"
@@ -477,9 +491,9 @@ def test_system_prompt_modes():
     load = annotate.system_prompt(True)
     assert "STRENGTH COMPATIBILITY" in default and "negation" in default
     assert "STRENGTH-NEUTRAL" in load and "STRENGTH COMPATIBILITY" not in load
-    for common in ("FACT, NOT OPINION", "INDEPENDENT CHANNELS",
+    for common in ("FACT, NOT OPINION", "INDEPENDENT CAUSES",
                    "SPECIFIC AND NEWSWORTHY", "OWN WORLD ONLY",
-                   "FINDINGS, NOT VERDICTS", "STAND ALONE"):
+                   "CONDITIONS, NOT VERDICTS", "STAND ALONE"):
         assert common in default and common in load, common
 
 
@@ -498,14 +512,14 @@ def test_mock_pipeline_defaults():
                 if not C.is_strict(e))
     assert sum("lr_reason" in e for e in gold["edges"]) == n_def
     n_eligible = sum(1 for n in GRAPH["nodes"]
-                     if n["ntype"] not in ("root", "axiomatic"))
+                     if n["ntype"] not in ("hypothesis", "axiomatic"))
     assert sum("prior_reason" in n for n in gold["nodes"]) == n_eligible
     # the template variant rides along on every eligible node/edge
     assert sum("lr_template" in e for e in gold["edges"]) == n_def
     assert sum("prior_template" in n for n in gold["nodes"]) == n_eligible
     assert not any("lr_reason_and_template" in e for e in gold["edges"])
     assert not any("prior_reason_and_template" in n for n in gold["nodes"])
-    for gate in ("negation", "dangling", "verdict", "sibling_gate",
+    for gate in ("negation", "dangling", "verdict", "coparent_gate",
                  "edge_gate", "prior_gate", "blurb_gate"):
         assert (gate in qc_rep["pass-1"]
                 and qc_rep["pass-1"][gate]["failures"] == []), gate
@@ -515,7 +529,7 @@ def test_mock_pipeline_defaults():
     assert ver["stale_blurb_frames"] == []
     for det in ("negation", "dangling", "verdict"):
         assert ver[det] == [], det
-    assert "sibling_recheck" not in ver     # nothing changed → no re-judging
+    assert "coparent_recheck" not in ver     # nothing changed → no re-judging
     # spend breakdown: calls attributed per phase (cost is $0 under the mock)
     u = qc_rep["usage"]
     assert set(u) == {"node_text_qc", "reasons", "reason_gates",
@@ -550,7 +564,8 @@ def test_mock_pipeline_flag_combos():
     # qc off: deterministic checks only (spend breakdown and log-only
     # verification sweep always present)
     res = _run(qc=False)
-    assert sorted(res["qc"]) == ["final", "mode", "pass-1", "usage"]
+    assert sorted(res["qc"]) == ["final", "mode", "pass-1", "semantics",
+                                 "usage"]
     assert sorted(res["qc"]["pass-1"]) == ["blurb_variety", "dangling",
                                            "negation", "prop_variety",
                                            "verdict", "verification"]
@@ -572,11 +587,11 @@ def test_repair_paths_and_loadbearing():
     (fixable on retry), the prior gate stays broken (recorded as remaining).
     Also asserts the loadbearing flag reaches the annotate system prompt."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.3,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 0.2, "label": ""}]}
     base = pipeline.oracle_mock(g)
     seen_systems, lr_calls = [], []
@@ -589,7 +604,7 @@ def test_repair_paths_and_loadbearing():
             return ChunkAnnotation(theme="t", propositions=[NodeProp(
                 node_id="node-1",
                 proposition=("an archive survey found no compensation record"
-                             if fixed else "claim root holds not"))])
+                             if fixed else "claim hypothesis holds not"))])
         if kind == "qc_lr":
             lr_calls.append(user)
             if len(lr_calls) == 1:          # first judgment: wrong direction
@@ -620,11 +635,11 @@ def test_restatement_routing():
     RE-ANNOTATION (not reason regeneration), with the reasons rebuilt for the
     changed node afterwards."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 0.2, "label": ""}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import ChunkAnnotation, LREstimate
@@ -666,11 +681,11 @@ def test_dangling_repair_routing():
     a dangling demonstrative is flagged by the deterministic check and
     repaired by re-annotation with the phrase quoted back."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import ChunkAnnotation
@@ -700,11 +715,11 @@ def test_verdict_repair_routing():
     causal-denial proposition is flagged by the deterministic verdict check
     and repaired by re-annotation with the construction quoted back."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 0.3, "label": ""}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import ChunkAnnotation
@@ -732,16 +747,16 @@ def test_verdict_repair_routing():
 
 
 def test_edge_gate_mismatch_routing():
-    """A reason pair that answers a WEAKENED version of the evidence claim
-    (the node-19 'ore shortage could also stall output' failure) is flagged
-    kind='mismatch' by the edge gate and repaired by reason REGENERATION —
-    the proposition itself survives."""
+    """A relation that answers a WEAKENED version of the cause claim (the
+    node-19 'ore shortage could also stall output' failure) is flagged
+    kind='mismatch' by the edge gate and repaired by relation REGENERATION
+    — the proposition itself survives."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import LREstimate
@@ -754,7 +769,7 @@ def test_edge_gate_mismatch_routing():
         if kind == "qc_lr":
             lr_calls.append(user)
             if len(lr_calls) == 1:      # first judgment: weakened-claim answer
-                return LREstimate(lr=3.0, addresses_evidence=False)
+                return LREstimate(lr=3.0, addresses_cause=False)
             return base(kind=kind, schema=schema, system=system, user=user)
         return base(kind=kind, schema=schema, system=system, user=user)
 
@@ -776,11 +791,11 @@ def test_verification_catches_stale_blurb_frame():
     regeneration fails, the surviving blurb's frame quotes the OLD
     proposition — no gate re-checks that, but the sweep flags it."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 0.2, "label": ""}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import ChunkAnnotation, LREstimate
@@ -826,13 +841,13 @@ def test_blurb_regrade_and_healing_rounds():
     its prior band — the prior gate ran in step 5 and would otherwise never
     see it. Default qc_rounds=1 logs the drift; qc_rounds=2 heals it."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0},
             {"id": "node-2", "ntype": "ordinary", "prior": 0.3,
              "label": "node-2", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""},
                    {"id": "e2", "source": "node-2", "target": "node-1",
                     "etype": "defeas", "lr": 2.0, "label": ""}]}
@@ -856,7 +871,7 @@ def test_blurb_regrade_and_healing_rounds():
             if kind == "qc_blurb":
                 qcb_calls.append(user)
                 if len(qcb_calls) == 1:  # first check: flag node-1
-                    return BlurbIndependence(based_on_children=True,
+                    return BlurbIndependence(based_on_causes=True,
                                              note="stance rests on children")
                 return base(kind=kind, schema=schema, system=system,
                             user=user)
@@ -897,11 +912,11 @@ def test_regen_reasons_are_rejudged_in_healing():
     RE-JUDGE it in the re-verify, even when neither endpoint proposition
     changed — otherwise the round would claim health it never checked."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import ChunkAnnotation, LREstimate
@@ -952,11 +967,11 @@ def test_call_log_contexts():
     import os
     import tempfile
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import LREstimate
@@ -993,28 +1008,28 @@ def test_call_log_contexts():
                for r in rows)
 
 
-def test_sibling_gate_prompt_has_both_modes():
-    s = qc.SIBLING_GATE_SYSTEM
+def test_coparent_gate_prompt_has_both_modes():
+    s = qc.COPARENT_GATE_SYSTEM
     assert "shared epistemic WARRANT" in s
-    assert "shared EVENT or MECHANISM" in s
+    assert "shared EVENT, CONDITION, or MECHANISM" in s
     # the operative test is MARGINAL: the target is never conditioned on
     assert "left UNSETTLED" in s
-    assert "BESIDES the target's own assertion" in s
+    assert "BESIDES the outcome's own assertion" in s
     assert "settle the target claim FALSE" not in s
 
 
-def test_slot_swap_routing():
-    """The benchmark-4 v5smokeLBLRs node-32 failure: the model filled
-    reason_if_true/reason_if_false with swapped content on an attack edge,
-    so the assembled pair led with the target-true clause. The gate's
-    lead_world question catches it (kind='slot_swap') and repair regenerates
-    the reasons — the proposition survives."""
+def test_lead_direction_routing():
+    """The benchmark-4 v5smokeLBLRs node-32 failure, in causal terms: the
+    model wrote a mechanism clause that PROMOTES the outcome on an edge that
+    inhibits it. The gate's lead_direction question catches it
+    (kind='lead_direction') and repair regenerates the relation — the
+    proposition survives."""
     g = {"nodes": [
-            {"id": "root", "ntype": "root", "prior": 0.5, "label": "root",
+            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
             {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
              "label": "node-1", "desc": "", "x": 0, "y": 0}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "root",
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 0.2, "label": ""}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import LREstimate
@@ -1026,9 +1041,9 @@ def test_slot_swap_routing():
             return base(kind=kind, schema=schema, system=system, user=user)
         if kind == "qc_lr":
             lr_calls.append(user)
-            if len(lr_calls) == 1:  # judge: the lead clause is target-TRUE,
-                                    # but the attack edge favors target-false
-                return LREstimate(lr=0.2, lead_world="target_true")
+            if len(lr_calls) == 1:  # judge: the mechanism reads as PROMOTING,
+                                    # but the edge inhibits the outcome
+                return LREstimate(lr=0.2, lead_direction="promotes")
             return base(kind=kind, schema=schema, system=system, user=user)
         return base(kind=kind, schema=schema, system=system, user=user)
 
@@ -1036,7 +1051,7 @@ def test_slot_swap_routing():
     res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
     eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["failures"]) == 1, eg
-    assert eg["failures"][0]["kind"] == "slot_swap", eg
+    assert eg["failures"][0]["kind"] == "lead_direction", eg
     assert eg["remaining"] == [], eg
     # repaired by regenerating the reasons (with feedback), not re-annotation
     assert len(reason_calls) == 2 and "REVISION FEEDBACK" in reason_calls[1]
@@ -1123,7 +1138,7 @@ def test_ratchet_reverts_traded_rewrite_and_accumulates_feedback():
     base = pipeline.oracle_mock(GRAPH)
     nmap = {n["id"]: n for n in GRAPH["nodes"]}
     X = sorted(nid for nid in reasons.internal_ids(GRAPH)
-               if nmap[nid].get("ntype") not in ("root", "axiomatic"))[0]
+               if nmap[nid].get("ntype") not in ("hypothesis", "axiomatic"))[0]
     p = nmap[X].get("prior", 0.5)
     gen = {"n": 0}
     prompts = []
@@ -1147,7 +1162,7 @@ def test_ratchet_reverts_traded_rewrite_and_accumulates_feedback():
             return PriorEstimate(probability=0.99 if p < 0.5 else 0.01)
         if kind == "qc_blurb" and "XMARK2" in user:
             # violation B: the rewrite reads as resting on the children
-            return BlurbIndependence(based_on_children=True,
+            return BlurbIndependence(based_on_causes=True,
                                      note="stance leans on case evidence")
         return out
 
@@ -1164,8 +1179,8 @@ def test_ratchet_reverts_traded_rewrite_and_accumulates_feedback():
     # heal:2's repair prompt carries only violation A; heal:3's carries BOTH
     heal2 = next(u for c, u in prompts if c == "heal:2")
     heal3 = next(u for c, u in prompts if c == "heal:3")
-    assert "graded at" in heal2 and "restate as a stance" not in heal2
-    assert "graded at" in heal3 and "restate as a stance" in heal3
+    assert "graded at" in heal2 and "restate as a background rate" not in heal2
+    assert "graded at" in heal3 and "restate as a background rate" in heal3
     assert "ALL of the following at once" in heal3
     # the third rewrite (against combined feedback) passes both judges
     ver = qc_rep["final"]
@@ -1175,8 +1190,8 @@ def test_ratchet_reverts_traded_rewrite_and_accumulates_feedback():
     assert "XMARK3" in node["prior_reason"]
 
 
-def test_negate_root():
-    """The negate-root framing (judge-bias control): a bank topic swaps to
+def test_negate_hypothesis():
+    """The negate-hypothesis framing (judge-bias control): a bank topic swaps to
     its hand-written negation, an invented topic gets the negation variant
     of the framing prompt, and the choice is reported in the result. Bank
     invariant: every topic carries both framings, distinguished by "not"."""
@@ -1184,15 +1199,15 @@ def test_negate_root():
 
     from nl_wrapper import topics
     for t in topics.TOPICS:
-        assert re.search(r"\bnot\b", t["root_claim_neg"]), t["id"]
-        assert not re.search(r"\bnot\b", t["root_claim"]), t["id"]
+        assert re.search(r"\bnot\b", t["hypothesis_neg"]), t["id"]
+        assert not re.search(r"\bnot\b", t["hypothesis"]), t["id"]
     t = topics.get("pier9-manifest-fraud")
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
     res = pipeline.run(client, GRAPH, seed_topic=t,
-                       negate_root=True, log=lambda *a, **k: None)
-    assert res["root_negated"] is True
-    root = next(n for n in res["gold"]["nodes"] if n.get("ntype") == "root")
-    assert root["proposition"] == t["root_claim_neg"]
+                       negate_hypothesis=True, log=lambda *a, **k: None)
+    assert res["hypothesis_negated"] is True
+    hyp = next(n for n in res["gold"]["nodes"] if n.get("ntype") == "hypothesis")
+    assert hyp["proposition"] == t["hypothesis_neg"]
     # invented-topic path: the framing prompt variant follows the flag
     seen = {}
     base = pipeline.oracle_mock(GRAPH)
@@ -1203,30 +1218,18 @@ def test_negate_root():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH,
-                       negate_root=True, log=lambda *a, **k: None)
-    assert "NEGATION" in seen["system"] and res["root_negated"] is True
+                       negate_hypothesis=True, log=lambda *a, **k: None)
+    assert "NEGATION" in seen["system"] and res["hypothesis_negated"] is True
     res = pipeline.run(LLMClient(mock=stub), GRAPH,
-                       negate_root=False, log=lambda *a, **k: None)
-    assert "AFFIRMATIVE" in seen["system"] and res["root_negated"] is False
-
-
-def test_mock_pipeline_story_path_unchanged():
-    from nl_wrapper import story
-    client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    res = story.run_story(client, GRAPH, log=lambda *a, **k: None)
-    assert res["ok"] and res["qc"] is None
-    # no reasons on the legacy story path (decoration is the main
-    # pipeline's feature); the
-    # deterministic template variants still ride along
-    assert not any("lr_reason" in e for e in res["gold"]["edges"])
-    assert any("lr_template" in e for e in res["gold"]["edges"])
+                       negate_hypothesis=False, log=lambda *a, **k: None)
+    assert "AFFIRMATIVE" in seen["system"] and res["hypothesis_negated"] is False
 
 
 if __name__ == "__main__":
     test_node_fuzzy_composition()
     test_edge_text_composition()
     test_enrich_raw_fields_and_flags()
-    test_assemble_lr_reason_ordering()
+    test_assemble_relation_ordering()
     test_fill_blurb()
     test_blurb_ok_frame_suffix_and_restatement()
     test_frame_ok_rejects_doubled_frame()
@@ -1244,15 +1247,14 @@ if __name__ == "__main__":
     test_dangling_repair_routing()
     test_verdict_repair_routing()
     test_edge_gate_mismatch_routing()
-    test_slot_swap_routing()
+    test_lead_direction_routing()
     test_verification_catches_stale_blurb_frame()
     test_blurb_regrade_and_healing_rounds()
     test_regen_reasons_are_rejudged_in_healing()
     test_call_log_contexts()
-    test_sibling_gate_prompt_has_both_modes()
+    test_coparent_gate_prompt_has_both_modes()
     test_gate_and_generation_failures_are_not_fatal()
-    test_negate_root()
-    test_mock_pipeline_story_path_unchanged()
+    test_negate_hypothesis()
     print("ALL DECORATE TESTS PASSED")
 
 
@@ -1347,7 +1349,7 @@ def test_empirical_lr_bands_2026_08_25():
             C.phrase_to_lr(dropped, "support")
     # prompts offer ONLY the titles for generation
     vocab = C.vocabulary_block()
-    lr_section = vocab.split("EVIDENCE-STRENGTH")[1]
+    lr_section = vocab.split("STRENGTH words")[1]
     assert '"faint" < "weak" < "noticeable" < "moderate" < "firm" < ' \
            '"strong" < "compelling"' in lr_section
     assert "robust" not in lr_section and "mild" not in lr_section

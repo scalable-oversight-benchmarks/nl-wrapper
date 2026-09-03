@@ -81,7 +81,7 @@ def test_prior_blurb_stable_context_lives_in_system():
     (s1, u1), (s2, u2) = calls
     assert s1 == s2                       # byte-identical cacheable prefix
     for marker in ("CREDIBILITY LADDER", "World: a river kingdom",
-                   "pre-investigation stance"):
+                   "background-rate stances"):
         assert marker in s1 and marker not in u1, marker
     assert u1.startswith("Claims needing blurbs")
     # per-call material stays in the user message

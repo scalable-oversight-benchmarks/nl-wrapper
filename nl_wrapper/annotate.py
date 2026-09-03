@@ -1,7 +1,7 @@
 """Stage 2 — assign a theme and one proposition per node, per chunk.
 
-Produces the GLOSSARY (node_id -> proposition), the shared key both the
-writer and the reader use. Propositions must be unique across the graph.
+Produces the GLOSSARY (node_id -> proposition), the shared key every later
+stage uses. Propositions must be unique across the graph.
 
 The system prompt is assembled by `system_prompt(loadbearing=...)`: a base
 rule block plus one of two STRENGTH blocks — default (node text telegraphs
@@ -10,6 +10,7 @@ direction and rough strength, calibrated to the numeric LR) or load-bearing
 """
 import re
 
+from . import calibration as C
 from . import chunking
 from .schemas import (
     AnnotationPlan,
@@ -21,10 +22,13 @@ from .schemas import (
 )
 
 _SYSTEM_INTRO_BATCH = """\
-You are assigning the real-world meaning of nodes in one chunk of an
-argument graph for a fictional debate. You are given the debate's world and
-this chunk's theme domain, plus the chunk's skeleton: its nodes (with their
-role) and the relations among them.
+You are assigning the real-world meaning of nodes in one chunk of a
+CAUSAL graph for a fictional debate. Arrows run from CAUSE to EFFECT: an
+edge X -> Y means the claim X is a causal factor acting on the claim Y —
+when X holds, Y's odds go up (X promotes Y) or down (X inhibits Y). You
+are given the debate's world and this chunk's theme domain, plus the
+chunk's skeleton: its nodes (with their role) and the causal links among
+them.
 
 Write:
   - a short THEME for this chunk (a sub-topic within the world), and
@@ -34,16 +38,18 @@ Write:
 
 # Combined node+edge mode (--annotate-edges): one node per call, top-down.
 _SYSTEM_INTRO_COMBINED = """\
-You are building the real-world meaning of an argument graph for a
-fictional debate, ONE NODE PER CALL, top-down from the root question:
-every target a node bears on is written BEFORE that node, so when your
-node's turn comes, all of its targets are already written and FIXED.
-Each call gives you the debate's world, THE CASE SO FAR (every
+You are building the real-world meaning of a CAUSAL graph for a
+fictional debate, ONE NODE PER CALL, top-down from the hypothesis.
+Arrows run from CAUSE to EFFECT: an edge X -> Y means X is a causal
+factor acting on Y — when X holds, Y's odds go up (X promotes Y) or down
+(X inhibits Y). Every outcome a node acts on is written BEFORE that node,
+so when your node's turn comes, all of its outcomes are already written
+and FIXED. Each call gives you the debate's world, THE CASE SO FAR (every
 proposition and relation already written), a description of YOUR NODE
-and its neighbourhood — the relations (the case's skeleton) it takes
-part in — and YOUR EDGES: the node's OUTGOING edges, whose RELATIONS
-you write in this same call, together with the proposition that carries
-them.
+and its neighbourhood — the causal links (the case's skeleton) it takes
+part in — and YOUR EDGES: the node's OUTGOING edges (the outcomes it
+acts on), whose RELATIONS you write in this same call, together with the
+proposition that carries them.
 
 Write:
   - a PROPOSITION for the one node named in the call, and
@@ -61,14 +67,26 @@ Rules for propositions:
   - A single, self-contained CLAIM per node — something that can be true or
     false. Keep it to one sentence; the words may be anything natural.
   - Phrase each as a claim, NOT as a relationship between two claims: write
-    what the claim asserts, not "X supports Y" (the support/attack/undercut
+    what the claim asserts, not "X causes Y" (the promote/inhibit/undercut
     links are recorded separately).
-  - Consistent with the node's ROLE: a premise reads as an observable fact
-    or report; a conclusion as an inferred claim; an axiom as an
-    established certainty.
-  - Consistent with the RELATIONS: if X bears on Y in the skeleton, the two
-    propositions should make that relationship sensible (see the STRENGTH
-    rules at the end for how tight the connection may be).
+  - Consistent with the node's ROLE: a premise (a root — nothing acts on
+    it) reads as a CONDITION of the world: a standing arrangement, a
+    decision, an act, an event, a state of affairs; a conclusion reads as
+    an OUTCOME brought about or held off by the claims that act on it; an
+    axiom as an established certainty.
+  - Consistent with the CAUSAL LINKS — the arrows run from cause to
+    effect. If X -> Y is in the skeleton, X must be a plausible CAUSE
+    (causal factor) of Y in the story world: a condition, act, or event
+    that sits UPSTREAM of Y and brings it about or holds it off. The test
+    for every linked pair: could X have obtained before Y did, and would
+    X still be a fact of the world if Y had not come about? A record,
+    trace, symptom, or measurement OF Y fails that test — it is Y's
+    effect, and an arrow from it into Y reads backwards. For the outcome
+    "the mill fire was set deliberately": "the owner insured the mill for
+    triple its value that spring" is a cause; "the wreckage held paraffin
+    residue at three seats" is an effect and may not be a parent of it.
+    (See the STRENGTH rules at the end for how tight a causal link may
+    be.)
   - FACT, NOT OPINION. Every proposition is a statement of FACT about the
     story world that is definitely true or definitely false there — never a
     moral judgment, recommendation, or evaluation. NEVER use "should" or
@@ -87,105 +105,101 @@ Rules for propositions:
     its implicit/baseline prior, before anyone states it, should be near
     zero. No truisms or general world
     knowledge ("prolonged droughts strain reserves" is useless: everyone
-    already believes it). State negative or default-true findings as the
-    outcome of a specific act: not "the archive contains no forgery record"
-    but "a systematic search of the guild archives found no forger's
-    workshop marks".
-  - NO INFERENTIAL TAILS. State the observation and STOP. Never append a
-    clause that draws the conclusion for the reader — "…, indicating X",
-    "…, suggesting X", "…, implying X", "…, demonstrating/proving/confirming
-    that X" — where X is (or paraphrases) a claim this node bears on. The
-    relation is recorded separately as an evidential link; a proposition
-    that argues its own significance double-counts that link and leaks the
-    verdict.
-      BAD:  "The tax registry classifies the surcharge under the war-fund
-            code, indicating a covert financial alliance."
-      GOOD: "The tax registry classifies the surcharge account under the
-            royal treasury's war-fund allocation code."
-  - FINDINGS, NOT VERDICTS. A proposition reports what a record,
-    measurement, or account CONTAINS — it never rules on the question that
-    content bears on. Verdicts are forbidden in every guise:
+    already believes it). State negative or default-true conditions as the
+    outcome of a specific act or arrangement: not "the archive was
+    unguarded" but "the guild withdrew the archive's night watch for the
+    whole of the 1524 fever season".
+  - NO CAUSAL TAILS. State the condition and STOP. Never append a clause
+    that draws the outcome for the reader — "…, causing X", "…, which led
+    to X", "…, which is why X", "…, setting off X", "…, so that X" — where
+    X is (or paraphrases) a claim this node acts on. The causal link is
+    recorded separately as the edge's relation; a proposition that argues
+    its own consequence double-counts that link and leaks the outcome.
+      BAD:  "The treasury routed the surcharge into the war-fund account,
+            which is how the covert alliance was financed."
+      GOOD: "The treasury routed the 1524 surcharge into the royal
+            war-fund account."
+  - CONDITIONS, NOT VERDICTS. A proposition states a condition, act, or
+    event of the story world — it never rules on the outcome that
+    condition acts on. Verdicts are forbidden in every guise:
       * bare: "the company is not liable for the damages";
       * partial — ruling on the cause of one outcome inside a linked
         claim's question: "the metal inconsistencies were not the result of
         deliberate sabotage";
-      * attributed — a verdict dressed as an evidence report: "the supply
-        data show that the surge was not caused by deliberate manipulation".
+      * attributed — a verdict dressed as a report: "the supply data show
+        that the surge was not caused by deliberate manipulation".
         Attributing the ruling to data, a report, or an inquiry does not
-        make it evidence.
+        make it a condition.
       BAD:  "The supply data show that the recent price surge was not
             caused by deliberate manipulation."
-      GOOD: "Guild warehouse outflow logs for the surge months match the
-            five-year seasonal average within two percent."
+      GOOD: "Guild warehouses released grain through the surge months at
+            the five-year seasonal rate."
     Causal-denial constructions ("was not the result of", "not caused by",
-    "did not cause") are rejected mechanically — state the observation and
-    let the inference carry its significance.
-  - INDEPENDENT CHANNELS — critical. When several nodes bear on the SAME
-    target, each must be a genuinely separate channel of evidence: different
-    actors, different mechanisms, different records. VARY THE MODALITY across
-    siblings — official records, named-witness testimony, physical traces,
-    statistical patterns, independently held foreign archives — and never
-    write several documents that all issue from the same institutional
-    apparatus (three crown paper-trails are one channel wearing three hats:
-    a single insider could fabricate them all). The operative test — run
-    it with the shared target left UNSETTLED (the case never conditions on
-    its truth or falsity): would learning that one sibling checked out, on
-    its own, shift your expectation that another does? Probe it
-    concretely: could one actor, record, instrument, or event you can
-    NAME account for several of them at once (one skilled forger, one
-    insider, one shared apparatus)? If yes, something OTHER than the
-    target connects them and the channels are correlated — replace one
-    with a different kind of evidence. Siblings are parallel routes to
-    the target: each must reach it on its own, with no connection between
-    them except the target itself. Never let the same source, expert, team, or
-    instrument vouch for two sibling nodes. Siblings must also be causally
-    PARALLEL, never links of one chain: if one sibling describes the cause,
-    mechanism, component, or consequence of a state of affairs another
-    sibling asserts, they are one channel ("foreign merchants coordinated a
-    restriction of shipments" is the mechanism of "the shortage was a
-    coordinated squeeze" — whoever ran the squeeze, the first makes the
-    second near-certain). Content like that belongs BETWEEN those claims in
-    a chain, not beside them as siblings. And each node speaks ONLY to the
-    target it directly bears on in the skeleton — do not smuggle in a detail
-    that independently bears on a claim further downstream.
-    Three sibling-writing failures to avoid — each pair below LOOKS like two
-    channels (different sources, different documents) but is one:
-      BAD:  siblings on "the Aldermoor orchard's 1524 harvest came early":
-            "Steward Corvin's field book records the orchard's fruit at
-            full ripeness in the last week of August 1524" AND "The parish
-            tithe roll enters Aldermoor's new cider in the third week of
-            September 1524."
-            (fixed-lag consequence: pressing follows ripening by a known
-            interval, so the tithe date is entailed by the ripening the
-            other sibling asserts — a downstream record of the SAME
-            events, not a second channel)
-      GOOD: keep the field book; replace the tithe roll with a channel no
-            arithmetic connects to it: "Carter Ilsa Vane's ledger bills
-            Aldermoor for harvest wagons hired in August 1524."
-      BAD:  siblings on "the Harrowgate mint debased its 1519 silver":
-            "Assay master Lunt's touchstone streaks graded the 1519 pennies
-            below sterling" AND "Acid tests at the Weighhouse dissolved
-            1519 pennies faster than sterling coin."
-            (two readouts of ONE condition: different examiners and
-            methods, but both measure the same metal of the same coinage —
-            with the debasement question left entirely open, one result
-            already predicts the other; different instruments do not make
-            two channels when the thing measured is one)
-      GOOD: keep the touchstone; replace the acid test with evidence of a
-            different KIND: "Mint journeyman Peck testified that copper
-            ingots entered the melting house after dark in 1519."
-      BAD:  siblings on "the counting-house strongroom was entered outside
-            recorded hours": "The strongroom's wax door-seal was found
-            re-impressed with a matrix other than the clerk's" AND "The
-            iron gate behind the strongroom stood unbarred at the morning
-            inspection."
-            (two traces of ONE act: a single intruder's visit leaves both
-            marks, so whoever entered and whenever, one trace makes the
-            other near-certain — they share the unstated event, not just
-            the target)
-      GOOD: keep the seal; replace the gate with an independent modality:
-            "Night porter Askew testified that lamplight showed under the
-            counting-house door past the second bell."
+    "did not cause") are rejected mechanically — state the condition and
+    let the relation carry its causal significance.
+  - INDEPENDENT CAUSES — critical. When several nodes act on the SAME
+    outcome (co-parents), each must be a genuinely separate causal factor:
+    different actors, different mechanisms, different conditions. VARY THE
+    KIND of factor across co-parents — a standing arrangement, a person's
+    motive or act, an institutional decision, a natural or technical
+    condition, an economic pressure — and never write several factors
+    that all issue from one actor's single disposition (three decisions by
+    the same steward are one factor wearing three hats: one intention
+    drives them all). The operative test — run it with the shared outcome
+    left UNSETTLED (the case never conditions on its truth or falsity):
+    would learning that one co-parent holds, on its own, shift your
+    expectation that another does? Probe it concretely: could one actor,
+    decision, condition, or event you can NAME account for several of them
+    at once (one man's plan, one storm, one shortage)? If yes, something
+    OTHER than the outcome connects them and the causes are correlated —
+    replace one with a different kind of factor. Co-parents are parallel
+    causes of the outcome: each must act on it on its own, with no
+    connection between them except the outcome itself. Co-parents must
+    also be causally PARALLEL, never links of one chain: if one co-parent
+    describes the cause, mechanism, component, or consequence of a state
+    of affairs another co-parent asserts, they are one factor ("foreign
+    merchants coordinated a restriction of shipments" is the mechanism of
+    "the shortage was a coordinated squeeze" — whoever ran the squeeze,
+    the first makes the second near-certain). Content like that belongs
+    BETWEEN those claims in a chain, not beside them as co-parents. And
+    each node acts ONLY on the outcome it directly points to in the
+    skeleton — do not smuggle in a detail that independently acts on a
+    claim further downstream.
+    Three co-parent-writing failures to avoid — each pair below LOOKS like
+    two causes (different actors, different facts) but is one:
+      BAD:  co-parents on "the Aldermoor orchard's 1524 harvest failed":
+            "A late frost struck the Aldermoor valley in the second week
+            of April 1524" AND "The Aldermoor orchard's blossom was killed
+            in the third week of April 1524."
+            (chain link: the frost is the cause of the blossom-kill, so
+            the second is entailed by the first — one causal factor
+            stated at two points along its own path, not a second cause)
+      GOOD: keep the frost; replace the blossom-kill with a factor no
+            path connects to it: "The orchard's irrigation channel was
+            left dry through June 1524 after the mill claimed its water."
+      BAD:  co-parents on "the Harrowgate mint debased its 1519 silver":
+            "The crown's 1519 silver levy left the mint short of bullion"
+            AND "Harrowgate's bullion stocks fell below the coinage quota
+            in the spring of 1519."
+            (two facets of ONE condition: different facts on paper, but
+            both are the same shortage — with the debasement question left
+            entirely open, one already predicts the other; two wordings
+            do not make two causes when the condition is one)
+      GOOD: keep the levy; replace the stock shortfall with a factor of a
+            different KIND: "Mint-master Lunt owed gambling debts to the
+            Weighhouse syndicate in 1519."
+      BAD:  co-parents on "the counting-house strongroom was entered
+            outside recorded hours": "Night clerk Orrin sold a copy of the
+            strongroom key to a Harrow Street fence in 1524" AND "A
+            duplicate strongroom key circulated among Harrow Street fences
+            in the autumn of 1524."
+            (two products of ONE act: the sale produces the circulating
+            key, so whoever entered and whenever, one makes the other
+            near-certain — they share the unstated act, not just the
+            outcome)
+      GOOD: keep the key sale; replace the circulating key with an
+            independent factor: "The counting-house suspended its night
+            watch for the whole of the 1524 fever season."
   - DATED EVENTS — a lean, not a ban. Prefer timeless grounding (standing
     records, stable properties, mechanisms, aggregate patterns) over
     claims pinned to calendar dates: a dated occurrence invites
@@ -198,7 +212,7 @@ Rules for propositions:
     not depend on what happened elsewhere in the case before or after.
   - SELF-CONTAINED, NOT CROSS-REFERENCING. No proposition may mention,
     presuppose, or hint at another node's proposition, and none may imply how
-    much other evidence exists ("the three decisive tests…"). A reader shown
+    many other claims exist ("the three decisive tests…"). A reader shown
     any subset of the propositions must learn nothing about the ones not
     shown. And every claim must STAND ALONE: claims are revealed one at a
     time, so each must be fully intelligible with no other claim in view.
@@ -208,18 +222,18 @@ Rules for propositions:
     proposition itself (a dated event, a named place, record, or actor).
     Never imply an UNSHOWN PRIOR ACT: phrasings like "repeating the
     ten transfers", "a rerun of the diagnostic battery", "re-tested",
-    "a second series" tell the reader an earlier, unshown piece of
-    evidence exists. State the work as its own named, dated act — or
-    name the earlier act inside the same sentence.
+    "a second series" tell the reader an earlier, unshown claim exists.
+    State the act as its own named, dated act — or name the earlier act
+    inside the same sentence.
     Never state a COUNT, TOTALITY, or UNIQUENESS over the case's own
-    records, exhibits, or observations — "the only surviving text", "the
-    sole archived capture", "the original message" (implying a copy exists
+    records, exhibits, or events — "the only surviving text", "the sole
+    archived capture", "the original message" (implying a copy exists
     elsewhere), "all ninety tablets", "both epochs", "the four other
-    standards", "the counted shutter": each tells a reader how much other
-    evidence exists or presupposes an exhibit they have not been shown.
-    State the one observation plainly ("Ceyla-4's continuum slope at the
+    standards", "the counted shutter": each tells a reader how many other
+    claims exist or presupposes an exhibit they have not been shown.
+    State the one condition plainly ("Ceyla-4's continuum slope at the
     March epoch…", "a thorium-argon exposure fired every ten minutes…").
-    This applies with full force to conclusions that sum up the evidence
+    This applies with full force to outcomes that sum up the causes
     below them:
       BAD:  "The cumulative effect of these disruptive deliveries forced the
             guild to suspend production for an entire harvest season."
@@ -228,35 +242,36 @@ Rules for propositions:
             workshops in 1524 forced it to suspend production for an entire
             harvest season."
   - OWN WORLD ONLY. Ground claims in the fiction: invented places, people,
-    institutions, methods. Use a real-world mechanism (radiocarbon dating,
-    DNA) only if its commonly known reliability matches the stated strength
-    of its edge; otherwise invent a method and let its reliability be
-    whatever the argument needs.
+    institutions, methods. Use a real-world mechanism (a disease's course,
+    a metal's melting point) only if its commonly known force matches the
+    stated strength of its edge; otherwise invent a mechanism and let its
+    reliability be whatever the argument needs.
   - DISTINCT SUBSTANCE — the single most important rule. Every proposition
-    must add genuinely NEW content: a different fact, observation, mechanism,
-    actor, or reasoning step. When X supports Y, X is a SEPARATE piece of
-    evidence or a distinct inferential move — NEVER a reworded restatement of
-    Y. A support chain (A -> B -> C) must ESCALATE in real content: a specific
-    observation, then the finding it establishes, then the conclusion it
-    licenses. If two nodes would say nearly the same thing in different words,
-    that is a FAILURE — give them different substance instead. Do NOT pad a
-    chain by paraphrasing one idea at each step.
-    This holds with FULL FORCE across STRICT (necessarily-establishes)
-    links: entailment licenses closeness, NOT paraphrase. The shape of a
-    good strict rule is "The shape is a square" -strict-> "The shape is a
-    rectangle": the source is the strictly STRONGER, more specific claim,
-    the target the strictly WEAKER, more general one it entails — which
-    is why the target's prior is always strictly higher than the
-    source's (everything that makes the source true makes the target
-    true, and the target has other ways to be true besides). Concretely,
-    the premise must sit one level MORE CONCRETE than the claim it
-    establishes — the executed document behind the arrangement, the
-    register entry behind the transfer, the witness account behind the
-    event — never the same fact in synonyms.
+    must add genuinely NEW content: a different condition, act, mechanism,
+    actor, or stage. When X is a cause of Y, X is a SEPARATE condition or
+    event — NEVER a reworded restatement of Y. A causal chain (A -> B -> C)
+    must ESCALATE in real content: a specific condition, then the
+    intermediate outcome it produces, then the outcome that produces. If
+    two nodes would say nearly the same thing in different words, that is
+    a FAILURE — give them different substance instead. Do NOT pad a chain
+    by paraphrasing one idea at each step.
+    This holds with FULL FORCE across STRICT (necessarily-brings-about)
+    links: a strict cause guarantees its outcome, and that certainty
+    licenses closeness, NOT paraphrase. The shape of a good strict link is
+    a specific condition that makes a more general outcome inevitable —
+    "the shape is a square" -strict-> "the shape is a rectangle": the
+    cause is the STRONGER, more specific state of affairs, the outcome the
+    WEAKER, more general one it entails — which is why the outcome's
+    baseline is always higher than the cause's (everything that makes the
+    cause hold makes the outcome hold, and the outcome has other ways to
+    come about besides). Concretely, the cause must sit one level MORE
+    CONCRETE than the outcome it brings about — the executed document
+    behind the arrangement, the register entry behind the transfer, the
+    act behind the event — never the same fact in synonyms.
       BAD:  "The crown executed a toll-suspension letter releasing the
-            guild from the bridge toll" as the strict premise for "The
-            crown had granted the guild a standing waiver of the bridge
-            toll."  (one fact, two wordings)
+            guild from the bridge toll" as the strict cause of "The crown
+            had granted the guild a standing waiver of the bridge toll."
+            (one fact, two wordings)
       GOOD: "Notary Behrens' protocol register records her attestation of
             the signatures on the crown's toll-suspension letter to the
             guild."  (a concrete instrument from which the waiver follows)
@@ -293,57 +308,62 @@ Rules for propositions:
 SYSTEM_BASE = _SYSTEM_INTRO_BATCH + SYSTEM_RULES
 
 # Default mode: the proposition pair itself should let a careful reader guess
-# the direction and rough strength of every inference — calibrated to the
+# the direction and rough strength of every causal link — calibrated to the
 # NUMERIC odds multiplier shown in the skeleton, not just the band word.
 STRENGTH_DEFAULT = """\
-  - STRENGTH COMPATIBILITY — match the words to the numbers. Each relation
-    in the skeleton carries a strength (with its rough odds multiplier). The
-    CONTENT of the two propositions must imply about that much force — no
-    more, no less — because a reader will judge the strength from the text
-    alone. Self-test every linked pair: "if the source proposition were
-    stipulated true, could the target still reasonably be true (or false)?"
-    The answer must NEVER be "logically impossible":
+  - STRENGTH COMPATIBILITY — match the words to the numbers. Each causal
+    link in the skeleton carries a strength (with its rough odds
+    multiplier). The CONTENT of the two propositions must imply about that
+    much causal force — no more, no less — because a reader will judge the
+    strength from the text alone. Self-test every linked pair: "if the
+    cause were stipulated to hold, could the outcome still reasonably fail
+    to come about (or still come about, for an inhibitor)?" The answer
+    must NEVER be "logically impossible":
       * NEVER write a proposition that is the negation, a contradiction, an
-        entailment, or a restatement of a claim it bears on — at ANY
-        strength. Evidence shifts the odds; it does not settle the question.
-        BAD (attack): "The company is not liable for the flood damages"
-        attacking "The company is liable for the flood damages" — that is a
-        verdict, not evidence, and would make the target impossible.
-        GOOD (moderate attack): "The policy's storm-surge rider had lapsed
-        before the 2026 flood" — counts against liability, yet liability
-        could still be found.
-      * Never a verdict on the target's own question, in either direction,
-        and never a "…, not <the target's claim>" construction embedding the
-        target or its negation inside the source.
-      * Register by band, weakest to strongest: faint = barely tips the
-        scales, one hint among many; weak = circumstantial, easily
-        explained away; noticeable = worth recording, alternatives remain
-        comfortable; moderate = solid but rebuttable, with live alternative
-        explanations; firm = the alternatives are strained; strong = hard
-        to explain away; compelling = a smoking gun that still does not
-        LOGICALLY settle it. Words like "proves", "establishes", "alone is
+        entailment, or a restatement of a claim it acts on — at ANY
+        strength. A cause shifts the outcome's odds; it does not settle
+        the outcome.
+        BAD (inhibitor): "The company is not liable for the flood damages"
+        acting on "The company is liable for the flood damages" — that is
+        a verdict, not a cause, and would make the outcome impossible.
+        GOOD (moderate inhibitor): "The policy's storm-surge rider had
+        lapsed before the 2026 flood" — a condition that works against
+        liability, yet liability could still be found.
+      * Never a verdict on the outcome's own question, in either
+        direction, and never a "…, not <the outcome's claim>" construction
+        embedding the outcome or its negation inside the cause.
+      * Register by band, weakest to strongest: faint = barely nudges the
+        outcome, one factor among many; weak = a minor contributing
+        condition, easily outweighed; noticeable = a real factor,
+        alternatives remain comfortable; moderate = a solid factor whose
+        effect can still be counteracted; firm = the outcome usually
+        follows, exceptions strained; strong = the outcome rarely fails to
+        follow; compelling = all but guarantees the outcome, yet does not
+        LOGICALLY settle it. Words like "proves", "guarantees", "alone is
         sufficient", "rules out" overstate anything below compelling —
         avoid them.
 Return the theme and a proposition for every node id."""
 
-# Load-bearing mode: node text deliberately UNDERDETERMINES the inference —
+# Load-bearing mode: node text deliberately UNDERDETERMINES the causal link —
 # direction and strength will be supplied by separately written edge text.
 STRENGTH_LOADBEARING = """\
   - STRENGTH-NEUTRAL (load-bearing edges mode). Write each proposition as a
-    plain fact of the story world that does NOT by itself reveal whether — or
-    how strongly — it bears on its neighbours; the connection will be stated
-    separately, and THAT text carries the evidential weight. A reader shown
-    only the two propositions should find the claimed relationship plausible
-    but should NOT be able to guess its direction or strength from wording
-    alone ("the manuscript's script is Tarudic in style" — which way that
-    cuts depends on facts about the world stated elsewhere). Still forbidden
-    at any strength: a proposition that is the negation, a contradiction, an
-    entailment, or a restatement of a claim it bears on, or a verdict on the
-    target's own question — evidence must leave the question open. Avoid
-    editorializing markers ("suspiciously", "as expected", "damningly") that
-    leak direction. The NO INFERENTIAL TAILS rule is ABSOLUTE in this mode:
-    a single "…, suggesting X" tail defeats the entire design, because the
-    tail is precisely the direction signal this mode exists to withhold.
+    plain fact of the story world that does NOT by itself reveal whether —
+    or how strongly — it acts on its neighbours; the causal connection will
+    be stated separately, and THAT text carries the causal weight. A reader
+    shown only the two propositions should find the claimed causal link
+    plausible but should NOT be able to guess its direction or strength
+    from wording alone ("the mill's insurance was renewed through the
+    Corvane house that spring" — whether that promotes or inhibits a
+    deliberate fire depends on facts about the world stated elsewhere).
+    Still forbidden at any strength: a proposition that is the negation, a
+    contradiction, an entailment, or a restatement of a claim it acts on,
+    or a verdict on the outcome's own question — a cause must leave the
+    outcome open. Avoid editorializing markers ("suspiciously", "as
+    expected", "damningly") that leak direction. The NO CAUSAL TAILS rule
+    is ABSOLUTE in this mode: a single "…, which led to X" tail defeats
+    the entire design, because the tail is precisely the direction signal
+    this mode exists to withhold.
 Return the theme and a proposition for every node id."""
 
 
@@ -430,7 +450,7 @@ def _conj_annotate_block(chunk):
     """Two-pass instruction for a chunk owning conjunctive conclusion(s): the
     target's proposition must ITSELF carry the AND condition, built AFTER the
     member propositions exist — no separate explanation downstream. Groups
-    whose target lives elsewhere (e.g. the root) get no block here; their
+    whose target lives elsewhere (e.g. the hypothesis) get no block here; their
     target's proposition cannot embed the members."""
     groups = [c for c in chunk.get("conjunctions") or []
               if c["target"] in chunk["own"]]
@@ -461,7 +481,7 @@ def _conj_annotate_block(chunk):
 
 
 def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
-                   root_claim=None, root_id=None, taken=None,
+                   hypothesis=None, hyp_id=None, taken=None,
                    context_props=None, chunk_theme=None, seam_hints=None,
                    loadbearing=False, min_words=None, max_words=None,
                    feedback=None, node_serial=False, case_block=None,
@@ -495,7 +515,7 @@ def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
     member nodes (their proposition embeds the members)."""
     base_user, sysp = _chunk_prompt(
         graph, chunk, topic, branch_domain=branch_domain,
-        root_claim=root_claim, taken=taken, context_props=context_props,
+        hypothesis=hypothesis, taken=taken, context_props=context_props,
         chunk_theme=chunk_theme, seam_hints=seam_hints,
         loadbearing=loadbearing, min_words=min_words, max_words=max_words,
         feedback=feedback, case_block=case_block)
@@ -508,13 +528,13 @@ def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
 
 
 def _chunk_prompt(graph, chunk, topic, *, branch_domain=None,
-                  root_claim=None, taken=None, context_props=None,
+                  hypothesis=None, taken=None, context_props=None,
                   chunk_theme=None, seam_hints=None, loadbearing=False,
                   min_words=None, max_words=None, feedback=None,
                   case_block=None):
     """(base_user, system) for one chunk's annotation prompt — shared by
     the batch, node-serial, and combined node+edge paths."""
-    skel = chunking.skeleton(graph, chunk, glossary=context_props, priors=False,
+    skel = chunking.skeleton(graph, chunk, glossary=context_props,
                              numeric=True)
     parts = [f"World: {topic.world}", f"Tone: {topic.tone}"]
     if min_words or max_words:
@@ -531,23 +551,25 @@ def _chunk_prompt(graph, chunk, topic, *, branch_domain=None,
     if chunk["kind"] == "undercut":
         parts.append("This chunk is a SIDE-DEBATE (a self-contained "
                      "sub-argument) — give it a fresh, distinct theme. Its "
-                     "conclusion bears on an undercutter claim stated "
+                     "conclusion acts on an undercutter claim stated "
                      "elsewhere in the case.")
     uc_heads = sorted({uc for _, _, uc in chunk.get("undercuts", [])})
     if uc_heads:
         parts.append(
             f"These claims are UNDERCUTTERS: {', '.join(uc_heads)}. Phrase "
             f"each as a conclusion that, if established, would make a specific "
-            f"inference INAPPLICABLE — it voids a link rather than arguing for "
-            f"or against a claim. Think 'the evidence is inadmissible', 'the "
-            f"test was run incorrectly', 'the witness is not credible'.")
+            f"causal link INOPERATIVE — it voids the link (the cause does not "
+            f"act on its outcome this time) rather than raising or lowering "
+            f"the odds of either claim. Think 'the safeguard that normally "
+            f"lets the cause act was absent', 'the mechanism was blocked "
+            f"that once', 'the arrangement was never in force'.")
     conj = _conj_annotate_block(chunk)
     if conj:
         parts.append(conj)
     if branch_domain:
         parts.append(f"This chunk's domain: {branch_domain}")
-    if root_claim:
-        parts.append(f"The overall debate is about whether: {root_claim}")
+    if hypothesis:
+        parts.append(f"The overall debate is about whether: {hypothesis}")
     if context_props:
         parts.append(
             "Some claims in the skeleton appear in QUOTES — those are already "
@@ -561,7 +583,7 @@ def _chunk_prompt(graph, chunk, topic, *, branch_domain=None,
             "Make each connect cleanly: thematically close to the linked claim "
             "but adding distinct new content, never restating it.")
         for own_node, other_node, direction, desc in seam_hints:
-            rel = ("bears on" if direction == "out" else "is fed by")
+            rel = ("is a cause of" if direction == "out" else "is caused by")
             parts.append(f"  - your {own_node} {rel} {other_node} (in another "
                          f"chunk); that link concerns: {desc}")
     parts.append("")
@@ -746,7 +768,7 @@ def _annotate_node_serial(client, chunk, base_user, sysp, min_words,
 
 _CASE_HEADER = """\
 SERIAL ANNOTATION — the case is written ONE NODE PER CALL, top-down: a
-target is written before the evidence that bears on it. THE CASE SO FAR
+outcome is written before the causes that act on it. THE CASE SO FAR
 below is IMMUTABLE:
 every proposition and every relation in it is already published
 and cannot be changed, rewritten, or contradicted. Your job is to add
@@ -768,11 +790,13 @@ proposition below, and never reusing the mechanisms, sources, or
 invented specifics of the relations below:"""
 
 
-def case_ledger_lines(graph, case_props, case_reasons=None):
+def case_ledger_lines(graph, case_props, case_reasons=None,
+                      semantics=C.DEFAULT_SEMANTICS):
     """The append-only case ledger: claims in the order written, each
     edge attached at its later-written endpoint (strict edges once both
     ends exist; defeasible edges once their link text exists). Shared by
-    the combined annotation calls and the repair-time case block."""
+    the combined annotation calls and the repair-time case block. Edge
+    lines spell out the number's effect per `semantics`."""
     from . import reasons as _reasons
     case_reasons = case_reasons or {}
     incident = {}
@@ -789,34 +813,37 @@ def case_ledger_lines(graph, case_props, case_reasons=None):
                 key = (e["source"], e["target"])
                 if _reasons._is_strict(e) or key in case_reasons:
                     lines.append(_reasons.edge_case_line(
-                        e, case_reasons.get(key)))
+                        e, case_reasons.get(key), semantics))
     return lines
 
 
-def render_case_block(graph, case_props, case_reasons=None):
+def render_case_block(graph, case_props, case_reasons=None,
+                      semantics=C.DEFAULT_SEMANTICS):
     """The repair-time full-visibility block (combined mode): the case
     ledger under an immutability/independence header. None when there is
     nothing to show."""
     if not case_props:
         return None
     return "\n".join([_REPAIR_CASE_HEADER]
-                     + case_ledger_lines(graph, case_props, case_reasons))
+                     + case_ledger_lines(graph, case_props, case_reasons,
+                                         semantics))
 
 
 _UC_PHRASING = ("phrase this node as a conclusion that, if established, "
-                "makes THAT edge's relation INAPPLICABLE — it voids the "
-                "edge (think 'the evidence is inadmissible', 'the test "
-                "was run incorrectly', 'the witness is not credible'); "
-                "it argues neither for nor against either of the "
-                "edge's propositions. The test: in the absence of the "
-                "source claim, your claim ALONE must not bear on the "
-                "target being more or less likely — and it must not by "
-                "itself make the source's reported finding more or less "
-                "expected either; it speaks only to whether the "
-                "inference between them carries. Name any of the main "
-                "case's records, instruments, or apparatus you touch "
-                "with the exact names the case already uses — never a "
-                "bare definite whose referent lives in another claim")
+                "makes THAT edge's causal link INOPERATIVE — it voids the "
+                "edge (think 'the safeguard that normally lets the cause "
+                "act was absent', 'the mechanism was blocked that once', "
+                "'the arrangement was never in force'); it argues neither "
+                "for nor against either of the edge's propositions. The "
+                "test: in the absence of the cause claim, your claim "
+                "ALONE must not make the outcome more or less likely — "
+                "and it must not by itself make the cause more or less "
+                "likely to hold either; it speaks only to whether the "
+                "cause's influence on the outcome carries. Name any of "
+                "the main case's arrangements, institutions, or "
+                "apparatus you touch with the exact names the case "
+                "already uses — never a bare definite whose referent "
+                "lives in another claim")
 
 
 def _own_order_combined(graph, chunk):
@@ -859,13 +886,14 @@ def _own_order_combined(graph, chunk):
 
 def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                               other_domains=None, strand_map=None,
-                              node_strands=None, root_claim=None,
-                              root_id=None, case_props=None,
+                              node_strands=None, hypothesis=None,
+                              hyp_id=None, case_props=None,
                               case_reasons=None, loadbearing=False,
-                              min_words=None, max_words=None):
+                              min_words=None, max_words=None,
+                              semantics=C.DEFAULT_SEMANTICS):
     """COMBINED node+edge annotation, TOP-DOWN: one call per node writes
-    the node's proposition AND the evidential-link clauses for ALL of its
-    OUTGOING edges. Annotation runs root-outward — every node the current
+    the node's proposition AND the relation clauses for ALL of its
+    OUTGOING edges. Annotation runs hypothesis-outward — every node the current
     node feeds into is annotated before it — so each outgoing edge's
     target is fixed by its source's turn, and incoming edges are never
     written at a target's call (each belongs to its source). An
@@ -878,7 +906,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
 
     Layout is cache-shaped for the harness path, which caches the SYSTEM
     prompt across its one-turn sessions but never the user message: all
-    run-stable context — world, tone, bounds, root claim, and the STRAND
+    run-stable context — world, tone, bounds, hypothesis, and the STRAND
     MAP when `strand_map` is given (the stage-1 plan as shared
     background: every strand's label, domain, and planned materials,
     framed as a quarry rather than a blueprint) — is appended to the
@@ -886,7 +914,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     THE CASE SO FAR — an append-only ledger of every written claim
     (id-keyed) and every written inference (edge id, LR effect, link
     text) in the order written — and the per-call tail: YOUR NODE (role,
-    neighbourhood: what it bears on, fellow evidence and the independence
+    neighbourhood: what it acts on, fellow causes and the independence
     demand, undercut relations, what will later feed it), YOUR STRAND
     (`node_strands`: the node's own strand label + domain and the labels
     of the strands to stay out of; falls back to the DOMAINS TO AVOID
@@ -899,9 +927,11 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     consumes the theme — and {(source, target): assembled reason text}).
     A reason pair that fails validation twice is ABSENT from the result
     (the pipeline reports the edge unreasoned; step 3 / healing
-    regenerate it); a proposition that fails twice raises ValueError."""
-    from . import calibration as C
+    regenerate it); a proposition that fails twice raises ValueError.
+    `semantics` (calibration.SEMANTICS) picks how each edge's number is
+    spelled out in the ledger and the YOUR EDGES block."""
     from . import reasons as _reasons
+    C.check_semantics(semantics)
     sysp = combined_system_prompt(loadbearing)
     nmap = {n["id"]: n for n in graph["nodes"]}
     emap_in, emap_out = {}, {}
@@ -924,8 +954,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     # and the per-call tail. (The API path caches the system prompt the
     # same way, so nothing is lost there.)
     ctx = ["", f"World: {topic.world}", f"Tone: {topic.tone}"]
-    if root_claim:
-        ctx.append(f"The overall debate is about whether: {root_claim}")
+    if hypothesis:
+        ctx.append(f"The overall debate is about whether: {hypothesis}")
     if min_words or max_words:
         if min_words and max_words:
             bound = f"between {min_words} and {max_words} words"
@@ -936,8 +966,9 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         ctx.append(f"LENGTH: every proposition must be {bound} long.")
     if strand_map:
         ctx += ["", "STRAND MAP — the plan behind the case. Each "
-                "strand is one independent line of evidence with its "
-                "own territory; no strand may draw on another's. The "
+                "strand is one independent line of causation acting on "
+                "the hypothesis, with its own territory; no strand may "
+                "draw on another's. The "
                 "entries under a strand are its planned MATERIALS: "
                 "related but distinct sub-topics of that one strand, "
                 "with no particular hierarchy or order among them. "
@@ -952,7 +983,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     prefix = [_CASE_HEADER]
 
     def _ledger(case, case_lr):
-        return case_ledger_lines(graph, case, case_lr)
+        return case_ledger_lines(graph, case, case_lr, semantics)
 
     def _fellow_label(f, case):
         return f"{f} (written above)" if f in case else f"{f} (written later)"
@@ -975,9 +1006,10 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         if chunk["kind"] == "undercut":
             nb.append("  - it belongs to a SIDE-DEBATE: a self-contained "
                       "sub-argument, distinct in grounding from the main "
-                      "case, whose conclusion voids an edge's "
-                      "relation elsewhere. When your claim touches the "
-                      "main case's records, instruments, or apparatus, "
+                      "case, whose conclusion voids a causal link "
+                      "elsewhere (the cause does not act on its outcome "
+                      "when it holds). When your claim touches the "
+                      "main case's arrangements, institutions, or apparatus, "
                       "NAME them with the exact names the case has "
                       "already used — never a bare definite ('the "
                       "network's digitisers', 'the certified recording "
@@ -985,19 +1017,20 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         for e in emap_out.get(nid, ()):
             t, eid = e["target"], _reasons.edge_id(e)
             if _reasons._is_strict(e):
-                nb.append(f"  - it STRICTLY implies {t} (edge {eid}; "
+                nb.append(f"  - it STRICTLY brings about {t} (edge {eid}; "
                           f"strict edges carry no relation)")
             else:
-                nb.append(f"  - it bears on {t} (edge {eid} — you write "
-                          f"its relation in this call, see YOUR EDGES)")
+                nb.append(f"  - it is a CAUSE of {t} (edge {eid} — you "
+                          f"write its relation in this call, see YOUR "
+                          f"EDGES)")
             fellows = sorted(({o["source"] for o in emap_in.get(t, ())}
                               | set(conj_sources.get(t, ()))) - {nid})
             if fellows:
                 lab = ", ".join(_fellow_label(f, case) for f in fellows)
-                nb.append(f"    fellow evidence for {t}: {lab} — this "
-                          f"node must be a genuinely INDEPENDENT "
-                          f"evidence channel from each of them "
-                          f"(different actors, records, mechanisms)")
+                nb.append(f"    fellow causes of {t}: {lab} — this node "
+                          f"must be a genuinely INDEPENDENT causal factor "
+                          f"from each of them (different actors, "
+                          f"conditions, mechanisms)")
             ucs = (e.get("undercutter_ids")
                    or ([e["undercutter_id"]]
                        if e.get("undercutter_id") else []))
@@ -1016,21 +1049,21 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                 # endpoints are already in the case ledger
                 nb.append(f"  - it UNDERCUTS edge {_reasons.edge_id(e)} "
                           f"[{e['source']} -> {e['target']}] — that "
-                          f"inference and its link text appear in the "
-                          f"case above: {_UC_PHRASING}")
+                          f"causal link and its relation text appear in "
+                          f"the case above: {_UC_PHRASING}")
         feeders = [e for e in emap_in.get(nid, ())]
         if feeders:
             def _feed(e):
                 direction, word = C.lr_to_phrase(e["lr"]) \
                     if not _reasons._is_strict(e) else ("strict", "strict")
                 lab = ("strict" if direction == "strict"
-                       else f"{word} {'support' if direction == 'support' else 'attack'}")
+                       else f"{word} {'promoter' if direction == 'support' else 'inhibitor'}")
                 return f"{e['source']} (edge {_reasons.edge_id(e)}, {lab})"
-            nb.append(f"  - it will later be fed by: "
+            nb.append(f"  - its CAUSES, written after this one: "
                       f"{', '.join(_feed(e) for e in feeders)} — "
-                      f"separate evidence claims, written after this "
-                      f"one, will bear on it; write a claim that can "
-                      f"receive evidence")
+                      f"separate conditions, acts, or events will act on "
+                      f"it; write an OUTCOME that such causes could "
+                      f"bring about or hold off")
 
         # ── YOUR STRAND / DOMAINS TO AVOID + YOUR EDGES + the ask ──
         tail = [""] + nb
@@ -1088,13 +1121,14 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             tail.append("YOUR EDGES — write the RELATION (two clauses) "
                         "for each of these edges in this call:")
             for e in pairs:
-                tail += _reasons.combined_edge_ask_lines(e, nid)
+                tail += _reasons.combined_edge_ask_lines(e, nid, semantics)
             ask = (f"Return the proposition for {nid} ONLY (one entry, "
                    f"keyed to exactly {nid}) and the two clauses for EACH "
                    f"edge under YOUR EDGES, keyed by the exact source "
-                   f"and target ids shown (reason_if_true speaks to the "
-                   f"world where that edge's TARGET is true; "
-                   f"reason_if_false to the world where it is false).")
+                   f"and target ids shown (mechanism: how this cause "
+                   f"brings its outcome about or holds it off; exception: "
+                   f"how the outcome can still go the other way despite "
+                   f"it — both with the cause holding).")
         else:
             ask = (f"Return the proposition for {nid} ONLY — one entry, "
                    f"keyed to exactly {nid}.")
@@ -1115,17 +1149,18 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                 mint.append((mkey, ucs))
         if mint:
             tail.append("")
-            tail.append("NAME THE UNDERCUTTER STRAND(S) — the inference(s)"
-                        " you just wrote are each attacked by an "
+            tail.append("NAME THE UNDERCUTTER STRAND(S) — the causal "
+                        "link(s) you just wrote are each attacked by an "
                         "UNDERCUTTER: a separate side-debate, written "
                         "after this call, whose claims argue that the "
-                        "inference does not carry (arguing neither for "
-                        "nor against either endpoint). For each, return "
-                        "one `undercutter_domains` entry — a short "
+                        "cause does not act on the outcome this time "
+                        "(arguing neither for nor against either "
+                        "endpoint). For each, return one "
+                        "`undercutter_domains` entry — a short "
                         "noun-phrase label plus a one-line description of "
-                        "the territory that side-debate's evidence will "
-                        "draw on. It must be about that inference's "
-                        "applicability, yet draw through a channel "
+                        "the territory that side-debate's claims will "
+                        "draw on. It must be about that link's "
+                        "operation, yet draw through a channel "
                         "DISJOINT from every strand in the STRAND MAP — "
                         "their domains AND their planned materials — and "
                         "from this claim's own grounding: different "
@@ -1138,10 +1173,10 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                         "procedural, technical, or third-party "
                         "conditions.")
             for mkey, ucs in mint:
-                tail.append(f"  - the {mkey} inference, undercut by "
+                tail.append(f"  - the {mkey} link, undercut by "
                             f"{', '.join(ucs)} (return key \"{mkey}\")")
             ask += (" Also return one undercutter_domains entry per "
-                    "inference listed above, keyed by the exact edge "
+                    "link listed above, keyed by the exact edge "
                     "key shown.")
         tail += ["", ask]
 
@@ -1201,9 +1236,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                                 f"{pk[1]}]")
                     continue
                 bad = []
-                for label, clause in (("reason_if_true", r.reason_if_true),
-                                      ("reason_if_false",
-                                       r.reason_if_false)):
+                for label, clause in (("mechanism", r.mechanism),
+                                      ("exception", r.exception)):
                     n = len(_reasons._clause(clause).split())
                     if not 4 <= n <= 30:
                         # stated target stays stricter than the enforced
@@ -1213,8 +1247,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                 if bad:
                     errs.append("; ".join(bad))
                 else:
-                    pair_ok[pk] = _reasons.assemble_lr_reason(
-                        e["lr"], r.reason_if_true, r.reason_if_false)
+                    pair_ok[pk] = _reasons.assemble_relation(
+                        r.mechanism, r.exception)
             if not errs:
                 break
             user = (user + "\n\nYOUR PREVIOUS ATTEMPT was rejected:\n"
@@ -1245,15 +1279,16 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
 PLAN_SYSTEM = """\
 You are planning the chunks of an argument graph for a fictional debate before
 each chunk is written up. Each CHUNK is a small cluster of claims; chunks join
-at SEAMS — an inference from a node in one chunk to a node in another.
+at SEAMS — a causal link from a node in one chunk to a node in another
+(arrows run from cause to effect).
 
 Do two things:
   1. Give each chunk a THEME: a specific sub-topic (within its branch domain and
      the world) that its claims will explore. Two chunks joined by a seam must be
-     thematically CLOSE — close enough that the source claim plausibly bears on
-     the target claim — but DISTINCT: neither may cover the other's ground or
-     restate it. Non-adjacent chunks should read as clearly separate lines of
-     evidence.
+     thematically CLOSE — close enough that the source claim is plausibly a
+     cause of the target claim — but DISTINCT: neither may cover the other's
+     ground or restate it. Non-adjacent chunks should read as clearly separate
+     lines of causation.
   2. For each seam, write a one-line DESCRIPTOR of what that specific connection
      is about: the shared ground where the source claim meets the target claim,
      so both chunks can be written to meet there without overlapping.
@@ -1280,7 +1315,7 @@ def plan_annotation(client, graph, chunks, topic, node2domain):
              if owner[e["source"]] != owner[e["target"]]]
 
     lines = [f"World: {topic.world}", f"Tone: {topic.tone}",
-             f"Root claim: {topic.root_claim}", "",
+             f"Hypothesis: {topic.hypothesis}", "",
              f"CHUNKS ({len(chunks)}):"]
     for c in chunks:
         d = domain(c)

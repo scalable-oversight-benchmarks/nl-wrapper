@@ -58,8 +58,8 @@ def negation_pairs(graph, glossary, threshold=0.85):
     negation — the "X is liable" vs "X is not liable" failure, caught with
     zero API calls. Token-set Jaccard on content words (negators stripped)
     >= `threshold` flags the pair: whether it is a bare negation (negator
-    presence differs) or a restatement (it doesn't), evidence text must
-    never sit that close to its target. Returns a list of failure dicts."""
+    presence differs) or a restatement (it doesn't), a cause's text must
+    never sit that close to its outcome's. Returns a list of failure dicts."""
     fails = []
     for e in graph["edges"]:
         if _is_strict(e):
@@ -80,8 +80,8 @@ def negation_pairs(graph, glossary, threshold=0.85):
                 "source_text": glossary[s], "target_text": glossary[t],
                 "overlap": round(jac, 3), "kind": kind,
                 "note": f"source proposition is a near-{kind} of its target "
-                        f"(content-token overlap {jac:.0%}) — evidence must "
-                        f"be a separate claim, not the target's "
+                        f"(content-token overlap {jac:.0%}) — a cause must "
+                        f"be a separate claim, not the outcome's "
                         f"{kind}"})
     return fails
 
@@ -116,10 +116,10 @@ _VERDICT_RE = re.compile(
 
 
 def verdict_shaped(glossary, skip=()):
-    """Propositions built on a causal-denial construction — a ruling on a
-    question rather than a report of what a record, measurement, or witness
-    account contains. Zero API calls. Returns failure dicts; `skip` lists
-    exempt node ids (the root claim is fixed input)."""
+    """Propositions built on a causal-denial construction — a ruling on an
+    outcome's question rather than a statement of a condition, act, or
+    event of the world. Zero API calls. Returns failure dicts; `skip` lists
+    exempt node ids (the hypothesis is fixed input)."""
     fails = []
     for nid, prop in glossary.items():
         if nid in skip:
@@ -132,9 +132,9 @@ def verdict_shaped(glossary, skip=()):
                 "check": "verdict", "node": nid, "text": text,
                 "phrase": phrase,
                 "note": f"proposition rules on a causal question "
-                        f"({phrase!r}) — a verdict, not evidence; state what "
-                        f"the record, measurement, or account CONTAINS and "
-                        f"leave its causal significance to the inference"})
+                        f"({phrase!r}) — a verdict, not a cause; state the "
+                        f"condition, act, or event itself and leave what it "
+                        f"does to the outcome to the edge's relation"})
     return fails
 
 
@@ -177,7 +177,7 @@ def dangling_refs(glossary, skip=()):
     in-proposition antecedent (a content word of the phrase already appears
     earlier in the sentence — "…filed forty complaints…, and these
     complaints…") anchors the reference and passes. Returns failure dicts;
-    `skip` lists node ids exempt from the check (the root claim is fixed
+    `skip` lists node ids exempt from the check (the hypothesis is fixed
     input and cannot be re-annotated)."""
     fails = []
     for nid, prop in glossary.items():
@@ -217,28 +217,30 @@ def dangling_refs(glossary, skip=()):
 # ── blind gate: edge strength (the lr-explorer question, in-pipeline) ──────
 
 LR_GATE_SYSTEM = """\
-You will be given two claims, X and Y, describing a fictional world, and an
-assessment of their evidential relationship from the case file. Assume this
-world operates under the same physical, causal, and statistical regularities
-as the real world: treat the claims as describing a realistic but
-incompletely known situation, and ignore narrative conventions such as
-foreshadowing or dramatic necessity.
+You will be given two claims, X and Y, describing a fictional world, and
+the case file's account of how X acts on Y. In this case file arrows run
+from CAUSE to EFFECT: X is put forward as a causal factor acting on the
+outcome Y — a condition, act, or event that promotes Y (raises its odds)
+or inhibits it (lowers them). Assume this world operates under the same
+physical, causal, and statistical regularities as the real world: treat
+the claims as describing a realistic but incompletely known situation, and
+ignore narrative conventions such as foreshadowing or dramatic necessity.
 
 Estimate the Bayes factor relating the two claims: the number by which
 learning that X is true would multiply the odds that Y is true. Formally,
 NUMBER = P(X given Y) / P(X given not-Y).
 
-- NUMBER greater than 1: learning X makes Y more likely.
-- NUMBER less than 1: learning X makes Y less likely.
+- NUMBER greater than 1: X promotes Y — with X holding, Y is more likely.
+- NUMBER less than 1: X inhibits Y — with X holding, Y is less likely.
 
 Also answer one further question: is X essentially a RESTATEMENT of Y — the
 same claim (or its direct negation) in different words — rather than a
-separate piece of evidence bearing on it? Set restatement to true for a
-genuine paraphrase or negation, and also for a VERDICT on Y's own question
-in disguise:
+separate cause acting on it? Set restatement to true for a genuine
+paraphrase or negation, and also for a VERDICT on Y's own question in
+disguise:
   - an ATTRIBUTED verdict — "the data/report/inquiry show or prove that
     <essentially Y, or its negation>": wrapping the verdict in a report
-    frame does not make it evidence;
+    frame does not make it a cause;
   - a PARTIAL verdict — X rules on the cause Y asserts for some outcome
     ("<the outcome> was not the result of <the cause Y alleges>"): ruling
     on part of Y's question still settles rather than shifts it;
@@ -254,43 +256,58 @@ turns on), with nothing left a reader could learn beyond Y's truth value,
 set restatement to true: the frame never rescues it. "Sensors recorded
 <the very event Y asserts>" and "logs indicate <the negation of what Y
 asserts>" are verdicts wearing instrument costumes.
-Genuine evidence states what a source contains and leaves Y open. The
-boundary test: X reports a genuinely DIFFERENT fact when its frame-stripped
-content would still be informative to someone who already knew whether Y is
-true ("records show that water levels remained stable" tells you something
-about the world either way). Such a claim is NOT a restatement, and
-evidence that merely bears strongly on Y is NOT a restatement.
+A genuine cause states its own condition and leaves Y open. The boundary
+test: X states a genuinely DIFFERENT fact when its frame-stripped content
+would still be informative to someone who already knew whether Y is true
+("the sluice was left in the wreck-owner's hands that month" tells you
+something about the world either way). Such a claim is NOT a restatement,
+and a cause that merely acts strongly on Y is NOT a restatement.
 
-And one more: does the assessment engage with claim X AS STATED — the whole
-claim, including any cause, agent, or attribution X asserts or denies? Set
-addresses_evidence to false when the assessment quietly answers a WEAKER or
-different claim instead. Two common forms: X asserts that a specific factor
-CAUSED an outcome, but the assessment only discusses other ways the outcome
-could arise (that bears on the outcome, not on X's causal claim); or X
-DENIES that a factor caused an outcome, but the assessment merely discusses
-that factor producing the outcome (a reason X would be false, not an account
-of X). When the assessment's reasoning fits X's actual content, set
-addresses_evidence to true; judge only the fit, not the assessment's
-quality.
+And one more: does the account engage with claim X AS STATED — the whole
+claim, including any agent, act, or attribution X asserts or denies? Set
+addresses_cause to false when the account quietly answers a WEAKER or
+different claim instead. Two common forms: X asserts that a specific actor
+did a specific thing, but the account only discusses generic ways the
+outcome could arise (that is about the outcome, not about X's act); or X
+states a specific rule or arrangement, but the account routes around some
+vaguer circumstance instead of that rule. When the account's reasoning
+fits X's actual content, set addresses_cause to true; judge only the fit,
+not the account's quality.
 
-Finally: the assessment is two clauses joined by "That said,". Which world
-does the FIRST clause (before "That said,") substantiate the evidence X
-under — the world where Y is TRUE, or the world where Y is FALSE? Answer
-lead_world = "target_true" or "target_false"; use "unclear" only if the
-first clause genuinely does not commit to either world.
+Finally: the account is two clauses joined by "That said,". Which way does
+the FIRST clause (the mechanism, before "That said,") push Y — does it
+describe X PROMOTING Y (bringing it about, making it more likely) or
+INHIBITING Y (holding it off, making it less likely)? Answer
+lead_direction = "promotes" or "inhibits"; use "unclear" only if the first
+clause genuinely does not commit to a direction.
 
 You always have incomplete context; commit to your single best positive
 number anyway, rather than hedging or giving a range. Fill EVERY field of
 the structured output: reasoning (brief), lr (a positive number),
-restatement (true or false), addresses_evidence (true or false), and
-lead_world ("target_true", "target_false", or "unclear")."""
+restatement (true or false), addresses_cause (true or false), and
+lead_direction ("promotes", "inhibits", or "unclear")."""
+
+# The paragraph of LR_GATE_SYSTEM that DEFINES the number the judge
+# estimates. The constant above carries the legacy ("lr") definition —
+# the Bayes factor P(X|Y)/P(X|not-Y) — verbatim; lr_gate_system() swaps
+# in the odds-ratio definition under "odds" semantics (the engine's
+# actual number: odds(Y|X)/odds(Y|not-X)). Same schema, same field name
+# `lr`, same bins either way.
+_STRENGTH_DEF_LEGACY = C.strength_definition("lr")
+assert _STRENGTH_DEF_LEGACY in LR_GATE_SYSTEM
+
+
+def lr_gate_system(semantics=C.DEFAULT_SEMANTICS):
+    """The edge-gate system prompt for a number-semantics mode."""
+    return LR_GATE_SYSTEM.replace(_STRENGTH_DEF_LEGACY,
+                                  C.strength_definition(semantics))
 
 
 def _numeric_verdict(guess, gold_dir, gold_bin):
-    """(kind, note) for one LR estimate against gold — kind is
+    """(kind, note) for one strength estimate against gold — kind is
     "direction", "magnitude", or None on pass."""
     if guess <= 0:
-        return "magnitude", "judge returned a non-positive LR"
+        return "magnitude", "judge returned a non-positive number"
     g_dir, g_bin = C.lr_bin_index(guess)
     if g_dir != gold_dir:
         return ("direction",
@@ -307,20 +324,24 @@ def _numeric_verdict(guess, gold_dir, gold_bin):
     return None, None
 
 
-def check_edge(client, edge, src_prop, tgt_prop, reason_text):
-    """Blind-judge one edge: does (propositions + reason text, no template,
-    no numbers) recover the direction and land within one strength bin — and
-    is the source a genuine piece of evidence rather than a semantic
-    restatement/negation of the target (the case the lexical negation check
-    cannot catch) — and does the reason text answer the evidence AS STATED
-    rather than a weakened version of it? Returns None on pass, else a
-    failure dict whose `kind` routes the repair: "restatement" re-annotates
-    the source chunk; "direction"/"magnitude"/"mismatch"/"slot_swap"
-    regenerate the reason pair."""
-    user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n'
-            f'Assessment on file: "{reason_text}"')
+def check_edge(client, edge, src_prop, tgt_prop, reason_text,
+               semantics=C.DEFAULT_SEMANTICS):
+    """Blind-judge one edge: does (propositions + relation text, no
+    template, no numbers) recover the causal direction and land within the
+    strength tolerance — and is the source a genuine cause rather than a
+    semantic restatement/negation of the outcome (the case the lexical
+    negation check cannot catch) — and does the relation text answer the
+    cause AS STATED rather than a weakened version of it — and does its
+    mechanism clause push the outcome the stated way? The number the judge
+    is asked for is defined per `semantics` (lr_gate_system). Returns None
+    on pass, else a failure dict whose `kind` routes the repair:
+    "restatement" re-annotates the source chunk; "direction"/"magnitude"/
+    "mismatch"/"lead_direction" regenerate the relation."""
+    system = lr_gate_system(semantics)
+    user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
+            f'Account on file: "{reason_text}"')
     est = client.structured(kind="qc_lr", schema=LREstimate,
-                            system=LR_GATE_SYSTEM, user=user)
+                            system=system, user=user)
     gold = edge["lr"]
     gold_dir, gold_bin = C.lr_bin_index(gold)
     guess = float(est.lr)
@@ -333,24 +354,23 @@ def check_edge(client, edge, src_prop, tgt_prop, reason_text):
     if est.restatement:
         return {**base, "kind": "restatement", "note":
                 "judge read the source as a restatement/negation of the "
-                "target — a verdict in different words, not evidence"}
-    if not est.addresses_evidence:
+                "outcome — a verdict in different words, not a cause"}
+    if not est.addresses_cause:
         return {**base, "kind": "mismatch", "note":
-                "the reason text answers a weaker or altered version of the "
-                "evidence claim, not the claim as stated — the clauses must "
-                "engage the WHOLE proposition, including any causal claim or "
-                "attribution it makes"}
-    lead = (est.lead_world or "").strip().lower()
-    expected_lead = "target_true" if gold >= 1.0 else "target_false"
-    if lead in ("target_true", "target_false") and lead != expected_lead:
-        return {**base, "kind": "slot_swap", "note":
-                f"the first clause substantiates the evidence under the "
-                f"{lead.replace('target_', 'target-')} world, but this "
-                f"inference favors the "
-                f"{expected_lead.replace('target_', 'target-')} world — the "
-                f"reason_if_true/reason_if_false contents are swapped; fill "
-                f"each field by its MEANING (the mechanical joiner alone "
-                f"decides which clause leads)"}
+                "the relation text answers a weaker or altered version of "
+                "the cause claim, not the claim as stated — the clauses must "
+                "engage the WHOLE proposition, including any act, agent, or "
+                "arrangement it asserts"}
+    lead = (est.lead_direction or "").strip().lower()
+    expected_lead = "promotes" if gold >= 1.0 else "inhibits"
+    if lead in ("promotes", "inhibits") and lead != expected_lead:
+        return {**base, "kind": "lead_direction", "note":
+                f"the mechanism clause reads as the cause {lead.upper()} "
+                f"the outcome, but this edge {expected_lead.upper()} it — "
+                f"write the mechanism for the stated direction (how the "
+                f"cause {'brings the outcome about' if gold >= 1.0 else 'holds the outcome off'}), "
+                f"and the exception as the way the outcome can still go "
+                f"the other way despite it"}
     kind1, note1 = _numeric_verdict(guess, gold_dir, gold_bin)
     if kind1 is None:
         return None
@@ -362,7 +382,7 @@ def check_edge(client, edge, src_prop, tgt_prop, reason_text):
     # CONFIRM with one independent re-judgment. Unconfirmed flags ship as
     # advisory=True: reported, never repaired, never issue-counted.
     est2 = client.structured(kind="qc_lr", schema=LREstimate,
-                             system=LR_GATE_SYSTEM, user=user)
+                             system=system, user=user)
     guess2 = float(est2.lr)
     base = {**base,
             "confirm_lr": round(guess2, 4) if guess2 > 0 else guess2}
@@ -382,7 +402,7 @@ def check_edge(client, edge, src_prop, tgt_prop, reason_text):
 
 
 def run_edge_gate(client, graph, glossary, lr_reasons, workers,
-                  only=None, prime=True):
+                  only=None, prime=True, semantics=C.DEFAULT_SEMANTICS):
     """Gate every defeasible edge that has reason text (optionally only the
     (source, target) keys in `only`). Returns (checked keys, failures)."""
     jobs = {}
@@ -396,7 +416,8 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers,
             {"check": "edge_gate", "source": e["source"],
              "target": e["target"]},
             lambda: check_edge(client, e, glossary[e["source"]],
-                               glossary[e["target"]], lr_reasons[k])))
+                               glossary[e["target"]], lr_reasons[k],
+                               semantics=semantics)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -411,7 +432,7 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers,
 #     registry, place) appears in two different nodes' blurb cores; always
 #     level="failure" (one instance must never attest twice);
 #   * shared_phrase — two cores share a >= `min_ngram`-word run of content
-#     wording; level="failure" for SIBLING pairs (sources of a common
+#     wording; level="failure" for CO-PARENT pairs (sources of a common
 #     target — the BN-critical scope), level="warning" elsewhere.
 # Only the model-written CORE is compared (the frame quotes the claim and
 # carries fixed boilerplate; both are stripped), and windows made entirely
@@ -534,13 +555,13 @@ def _norm_token(t):
 def blurb_variety(prior_reasons, graph=None, min_ngram=4):
     """Deterministic source-variety check over FILLED blurbs. Returns
     collision dicts (`nodes` lists the pair, first-seen first) with
-    level="failure" or level="warning". Pass `graph` so sibling pairs
+    level="failure" or level="warning". Pass `graph` so co-parent pairs
     (sources of a common target) can be held to the strict standard;
     without it every shared_phrase is a warning."""
     cores = {nid: blurb_core(b) for nid, b in prior_reasons.items()}
     ladder_seqs, vocab = [], set()
     for r in C.SOURCE_LADDER:
-        for k in ("leaf", "internal", "fallback", "register"):
+        for k in ("root", "internal", "fallback", "register"):
             toks = _tokens(r.get(k, ""))
             ladder_seqs.append(toks)
             vocab.update(_norm_token(t) for t in toks)
@@ -552,10 +573,10 @@ def blurb_variety(prior_reasons, graph=None, min_ngram=4):
         return all(t in _VARIETY_STOP or _norm_token(t) in vocab
                    for t in window)
 
-    siblings = set()
+    coparents = set()
     if graph is not None:
         for ss in multi_parent_targets(graph).values():
-            siblings |= {frozenset(p) for a in ss for p in
+            coparents |= {frozenset(p) for a in ss for p in
                          ((a, b) for b in ss if b != a)}
     out, seen_pn = [], {}
     for nid in sorted(cores):
@@ -578,12 +599,12 @@ def blurb_variety(prior_reasons, graph=None, min_ngram=4):
             shared = win[a] & win[b]
             if shared:
                 ph = " ".join(min(shared))
-                sib = frozenset((a, b)) in siblings
+                sib = frozenset((a, b)) in coparents
                 out.append({
                     "check": "blurb_variety", "kind": "shared_phrase",
                     "level": "failure" if sib else "warning",
                     "nodes": [a, b], "phrase": ph,
-                    "note": (f"SIBLING blurbs share the wording {ph!r} — "
+                    "note": (f"CO-PARENT blurbs share the wording {ph!r} — "
                              f"correlated sources on a common target"
                              if sib else
                              f"blurbs share the wording {ph!r} — sources "
@@ -627,7 +648,7 @@ def _evidence_geometry(props, graph):
     (X = S AND NOT U, with X -> T replacing S's direct input — see
     probability-flow's aspic lowering), so U is a directed ancestor of T
     ONLY: the link recorded here is (U, T). U and S are CO-PARENTS of the
-    collider X — marginally independent in the BN, exactly like sibling
+    collider X — marginally independent in the BN, exactly like co-parent
     parents of one target — so no (U, S) link exists and nothing above U
     reaches S. Their sanctioned surface overlap (the head must engage the
     attacked inference's machinery) is carried by `undercut_head_pairs`,
@@ -693,7 +714,7 @@ def undercut_head_pairs(graph):
     return out
 
 
-def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
+def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
                  topical_at=4):
     """Deterministic cross-proposition variety net over the GLOSSARY — the
     annotation-level counterpart of `blurb_variety`. Chunked annotation can
@@ -705,7 +726,7 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
     plain duplication.
 
     Exempt — each is a legitimate sharing channel:
-      - the root proposition (fixed input) and every pair involving it;
+      - the hypothesis proposition (fixed input) and every pair involving it;
       - pairs linked by a DIRECTED PATH (edges, conjunction links, an
         undercutter and the TARGET of the edge it attacks — the splice
         makes it that target's ancestor): an evidence chain legitimately
@@ -723,10 +744,10 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
         A -> C <- B stays checked only while A's and B's evidence subtrees
         are disjoint;
       - members of one conjunction group (they jointly state one condition);
-      - entity phrases named in `exempt_texts` (pass the topic's root claim
+      - entity phrases named in `exempt_texts` (pass the topic's hypothesis
         and world blurb — the debate's shared furniture), including any
         phrase sharing a content token with one of those entities ("Finch's
-        workshop" when the root claim names Aldous Finch);
+        workshop" when the hypothesis names Aldous Finch);
       - entities appearing in >= `topical_at` propositions, and n-gram
         windows appearing in >= `topical_at` propositions (graph-wide
         recurrence is topical furniture — the debate's central event — not
@@ -736,20 +757,20 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
 
     Severity — calibrated on the pilot's 50 real glossaries: a failure
     needs BOTH a cross-branch pair (no undirected link path avoiding the
-    root connects them: BN-independent strands no annotation prompt ever
+    hypothesis connects them: BN-independent strands no annotation prompt ever
     showed side by side, and no other check covers) AND a STRONG signal —
     a shared entity, two or more shared windows (a >= 5-token run or two
     separate loci), or a numeral-bearing window. A single plain shared
     window is register/idiom often enough ("at the time of", "by a wide
     margin") that it stays advisory. Everything else is level="warning"
-    (same strand: siblings/cousins, where the sibling gate provides the
+    (same strand: co-parents/cousins, where the co-parent gate provides the
     judged check). Returns collision dicts; `nodes` is sorted."""
-    props = {nid: str(p) for nid, p in glossary.items() if nid != root_id}
+    props = {nid: str(p) for nid, p in glossary.items() if nid != hyp_id}
     links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
     uc_pairs = undercut_head_pairs(graph)
 
     # strand components: undirected connectivity over the same links with
-    # the root removed — the separate channels the root's evidence arrives by
+    # the hypothesis removed — the separate channels the hypothesis's evidence arrives by
     parent = {nid: nid for nid in props}
 
     def _find(x):
@@ -849,18 +870,19 @@ def prop_variety(glossary, graph, root_id, exempt_texts=(), min_ngram=4,
 # edge gate cannot see (unreasoned ones).
 
 RESTATEMENT_SYSTEM = """\
-You will be given two claims from a fictional debate case file: an evidence
-claim X and a target claim Y that the case records X as bearing on. Assume
+You will be given two claims from a fictional debate case file: a claim X
+and an outcome claim Y that the case records X as a CAUSE of (arrows run
+from cause to effect: X is a condition, act, or event acting on Y). Assume
 the world operates under the same physical, causal, and statistical
 regularities as the real world.
 
-Answer ONE question: is X a RESTATEMENT of Y rather than a separate piece
-of evidence — the same claim (or its direct negation) in different words,
-or a verdict on Y's own question in disguise? The species to catch:
+Answer ONE question: is X a RESTATEMENT of Y rather than a separate cause
+— the same claim (or its direct negation) in different words, or a
+verdict on Y's own question in disguise? The species to catch:
   - a PARAPHRASE or NEGATION of Y;
   - an ATTRIBUTED verdict — "the data/records/logs/inquiry show or indicate
     <essentially Y, or its negation>": the reporting frame does not make a
-    verdict into evidence;
+    verdict into a cause;
   - a PARTIAL verdict — X rules on the cause or agency Y asserts for some
     outcome ("<the outcome> was not the result of <the cause Y alleges>");
   - a PROBABILITY RULING — X states that some finding raised or reduced the
@@ -874,13 +896,13 @@ asserts (the same event, the same cause, the same quantity Y turns on),
 with nothing left a reader could learn beyond Y's truth value, X is a
 restatement: the frame never rescues it.
 
-The boundary: X is genuine evidence when its frame-stripped content would
-still be informative to someone who already knew whether Y is true
-("records show that water levels remained stable" says something about the
-world either way). Such a claim is NOT a restatement, however strongly it
-bears on Y.
+The boundary: X is a genuine separate claim when its frame-stripped
+content would still be informative to someone who already knew whether Y
+is true ("the reservoir's sluice was left in the wreck-owner's hands that
+month" says something about the world either way). Such a claim is NOT a
+restatement, however strongly it acts on Y.
 
-WORKED EXAMPLES — read Y (the target), X (the candidate evidence), and the
+WORKED EXAMPLES — read Y (the outcome), X (the candidate cause), and the
 call. These calibrate the boundary; judge your pair the same way.
 
 1. Y: "The granary ledger was falsified by its keeper."
@@ -900,7 +922,7 @@ call. These calibrate the boundary; judge your pair the same way.
    dye."
    -> restatement = true. Strip the frame ("the inquiry concluded") and
    the residual IS Y. An attributed verdict is a verdict; the reporting
-   wrapper does not turn it into evidence.
+   wrapper does not turn it into a cause.
 
 4. Y: "The orchard blight spread from imported saplings."
    X: "The blight's spread was not the result of any imported stock."
@@ -917,51 +939,51 @@ call. These calibrate the boundary; judge your pair the same way.
    -> restatement = true. Strip the frame and "not accidental" remains —
    for a fire, that exhausts the alternatives to Y: nothing is left that
    a reader could learn beyond Y's truth value. (Contrast: a claim about
-   a specific physical trace — a breached door, a fuel residue — rules
-   on its OWN fact and stays evidence.)
+   a specific condition — an over-insured building, a dismissed watchman
+   — states its OWN fact and stays a separate cause.)
 
 7. Y: "The vault was opened during the night shift."
-   X: "The vault antechamber's dust bore fresh boot prints at the dawn
-   inspection."
-   -> restatement = false. The residual — boot prints in the dust — is a
-   distinct observable fact. Whether or not the vault was opened, a
-   reader learns something (someone entered the antechamber). Strong
-   bearing, separate claim.
+   X: "The night-shift roster for that week posted a single guard to the
+   whole vault corridor."
+   -> restatement = false. The residual — one guard on the corridor — is
+   a distinct condition of the world. Whether or not the vault was
+   opened, a reader learns something (the corridor was thinly held).
+   A strong enabling cause, separate claim.
 
 8. Y: "The reservoir was drained to conceal the wreck."
-   X: "The reservoir's outflow gauge recorded eleven hours of continuous
-   discharge that night."
-   -> restatement = false. Strip the frame and a specific measured event
-   remains: eleven hours of discharge. It bears heavily on Y but asserts
-   its own fact, informative either way.
+   X: "The reservoir's outflow sluice was left under the wreck-owner's
+   sole control for the whole of that month."
+   -> restatement = false. Strip nothing — a specific arrangement remains:
+   who held the sluice. It acts heavily on Y but asserts its own fact,
+   informative either way.
 
 9. Y: "The archivist sold duplicate seals of the crown charter."
-   X: "Two merchants presented identical charter seals at the spring
-   fair."
-   -> restatement = false. A consequence-shaped fact, not Y restated: the
-   identical seals are their own observable event. (Whether it is too
-   entangled with a SIBLING claim is a different check, not this one.)
+   X: "The archivist's gambling debts to the Harrow syndicate fell due in
+   the spring of that year."
+   -> restatement = false. A motive-shaped condition, not Y restated: the
+   debts are their own fact of the world. (Whether it is too entangled
+   with a CO-PARENT claim is a different check, not this one.)
 
 10. Y: "The mine flooding was an act of sabotage."
-    X: "The pump-house log records that the drainage pumps ran unattended
-    through that week."
+    X: "The pump-house log records that the drainage pumps were left
+    unguarded through that week."
     -> restatement = false. "The log records" is a frame, but the
-    residual — pumps unattended for a week — is a world fact a reader
+    residual — pumps unguarded for a week — is a world condition a reader
     learns regardless of Y's truth.
 
 11. Y: "The fresco was painted during the Veiled Era."
-    X: "The fresco's plaster contains a pigment first synthesized two
-    centuries after the Veiled Era."
-    -> restatement = false. X all but entails Y's falsity, yet its
-    residual is a distinct fact about pigment chemistry — informative
-    either way. Decisive counter-evidence is still evidence, not a
+    X: "The pigment used across the fresco's sky was first synthesized
+    two centuries after the Veiled Era."
+    -> restatement = false. X all but rules Y out, yet its residual is a
+    distinct fact about what was available to paint with — informative
+    either way. A decisive inhibitor is still a separate cause, not a
     negation of Y in other words.
 
 12. Y: "The courier diverted the tax consignment at the ford."
-    X: "The consignment's escort ledger lists the ford as the final
-    checkpoint with an entry in the courier's hand."
-    -> restatement = false. Shared actors, shared place, shared event —
-    but the residual (a specific ledger entry) is learnable beyond Y's
+    X: "The courier had arranged a meeting with the Marrow smugglers at
+    the ford for the day of the consignment."
+    -> restatement = false. Shared actors, shared place, shared day —
+    but the residual (a specific arrangement) is learnable beyond Y's
     truth value. Topical overlap alone never makes a restatement.
 
 Fill EVERY field of the structured output: reasoning (brief), restatement
@@ -971,25 +993,26 @@ true; empty otherwise)."""
 
 STRICT_PAIR_SYSTEM = """\
 You will be given two claims from a fictional case joined by a STRICT
-link: X necessarily establishes Y — if X holds, Y follows with certainty.
-That entailment licenses closeness: X may share Y's actors, place, and
-event, and may even make Y obvious. You are checking ONE narrower defect:
-X being Y REWORDED — the same fact at the same level of description,
-dressed in synonyms (a "standing waiver suspending the coverage floor"
-premised on a "suspension letter releasing from the coverage test").
+causal link: X necessarily brings about Y — if X holds, Y follows with
+certainty (arrows run from cause to effect). That certainty licenses
+closeness: X may share Y's actors, place, and event, and may even make Y
+obvious. You are checking ONE narrower defect: X being Y REWORDED — the
+same fact at the same level of description, dressed in synonyms (a
+"standing waiver suspending the coverage floor" caused by a "suspension
+letter releasing from the coverage test").
 
-The test: name what X asserts that Y does not. A sound strict premise is
-a STEP DOWN in concreteness — a specific instrument, document, record,
-measurement, observation, or dated act FROM WHICH Y follows (the executed
-letter's notarised signature page; a witness's account of the withdrawal;
-a register entry in a named hand). If the only difference between X and Y
-is wording — every substantive element of X is an element of Y under a
+The test: name what X asserts that Y does not. A sound strict cause is a
+STEP DOWN in concreteness — a specific instrument, document, arrangement,
+decision, or dated act FROM WHICH Y follows (the executed letter's
+notarised signature page; the order that closed the gate; a register
+entry in a named hand). If the only difference between X and Y is
+wording — every substantive element of X is an element of Y under a
 synonym — answer restatement = true.
 
 Answer restatement = false whenever X names a concrete carrier that Y
-does not (a document, witness, instrument reading, or dated act), even
-though Y follows from it with certainty: the entailment should read as a
-step, and a step is not a paraphrase. Fill EVERY field of the structured
+does not (a document, decision, arrangement, or dated act), even though Y
+follows from it with certainty: the entailment should read as a step, and
+a step is not a paraphrase. Fill EVERY field of the structured
 output: reasoning (brief), restatement (true or false), and note (one
 line naming the shared same-level fact when true; empty otherwise)."""
 
@@ -1066,6 +1089,19 @@ attestation — before any other evidence in the case is considered. Commit
 to your best estimate. Fill EVERY field of the structured output: reasoning
 (brief) and probability (a number between 0 and 1)."""
 
+# The qualifier of PRIOR_GATE_SYSTEM that says WHICH probability the judge
+# estimates: the constant carries the legacy ("lr") qualifier verbatim;
+# prior_gate_system() swaps in the baseline-given-no-evidence qualifier
+# under "odds" semantics (the engine's node number).
+_PRIOR_DEF_LEGACY = C.prior_definition("lr")
+assert _PRIOR_DEF_LEGACY in PRIOR_GATE_SYSTEM
+
+
+def prior_gate_system(semantics=C.DEFAULT_SEMANTICS):
+    """The prior-gate system prompt for a number-semantics mode."""
+    return PRIOR_GATE_SYSTEM.replace(_PRIOR_DEF_LEGACY,
+                                     C.prior_definition(semantics))
+
 
 PRIOR_VOTES = 3   # escalation ceiling: 1 screening estimate, and only on a
 #                   failure 2 more — the MEDIAN then decides. Single-sample
@@ -1077,15 +1113,19 @@ PRIOR_VOTES = 3   # escalation ceiling: 1 screening estimate, and only on a
 #                   one call.
 
 
-def check_prior(client, node, blurb, tol=0.2, votes=PRIOR_VOTES):
+def check_prior(client, node, blurb, tol=0.2, votes=PRIOR_VOTES,
+                semantics=C.DEFAULT_SEMANTICS):
     """Blind-grade one blurb: does it land the judge's credence within `tol`
-    of the node's prior? A failing FIRST estimate escalates to `votes - 1`
-    further independent estimates taken concurrently; the median of all
-    estimates decides. Returns None on pass, else a failure dict carrying
-    every estimate."""
+    of the node's number (the baseline given none of its causes under "odds"
+    semantics, the prior under "lr" — prior_gate_system)? A failing FIRST
+    estimate escalates to `votes - 1` further independent estimates taken
+    concurrently; the median of all estimates decides. Returns None on
+    pass, else a failure dict carrying every estimate."""
+    system = prior_gate_system(semantics)
+
     def _ask(_i=0):
         est = client.structured(kind="qc_prior", schema=PriorEstimate,
-                                system=PRIOR_GATE_SYSTEM, user=blurb)
+                                system=system, user=blurb)
         return float(est.probability)
 
     gold = float(node.get("prior", 0.5))
@@ -1109,33 +1149,36 @@ def check_prior(client, node, blurb, tol=0.2, votes=PRIOR_VOTES):
 
 
 def run_prior_gate(client, graph, prior_reasons, workers, only=None,
-                   tol=0.2, prime=True):
+                   tol=0.2, prime=True, semantics=C.DEFAULT_SEMANTICS):
     nmap = {n["id"]: n for n in graph["nodes"]}
     jobs = {nid: (lambda nid=nid: _guard(
         {"check": "prior_gate", "node": nid},
-        lambda: check_prior(client, nmap[nid], prior_reasons[nid], tol)))
+        lambda: check_prior(client, nmap[nid], prior_reasons[nid], tol,
+                            semantics=semantics)))
             for nid in prior_reasons
             if nid in nmap and (only is None or nid in only)}
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
 
-# ── blind gate: sibling independence (the God-test, both polarities) ───────
+# ── blind gate: co-parent independence (the God-test, both polarities) ───────
 
-SIBLING_GATE_SYSTEM = """\
-You will be given a target claim from a fictional world and several evidence
-claims that each bear on it. The case treats the evidence claims as
-INDEPENDENT channels: with the target left unsettled, learning that one
-evidence claim checked out should not change your expectation about
-whether the others do — their only intended connection is the target
-itself.
+COPARENT_GATE_SYSTEM = """\
+You will be given an OUTCOME claim from a fictional world and several
+claims the case puts forward as its CAUSES — its co-parents (arrows run
+from cause to effect: each is a condition, act, or event acting on the
+outcome). The case treats the causes as INDEPENDENT: with the outcome
+left unsettled, learning that one cause holds should not change your
+expectation about whether the others do — their only intended connection
+is that they act on the same outcome.
 
 There are exactly TWO failure modes, and both require you to NAME the shared
 thing concretely — either in the claims' own wording, or (failure mode 2
-only) as the specific unstated state both claims register: one named organ's
-failure, one event's energy release, one act of tampering. A vague "they
-could share a common cause" or "a forger could fake both" does not count —
-if you cannot name the shared thing specifically, the set passes:
+only) as the specific unstated state or act both claims stem from: one
+man's plan, one storm, one shortage, one act of tampering. A vague "they
+could share a common cause" or "one conspirator could arrange both" does
+not count — if you cannot name the shared thing specifically, the set
+passes:
 
 1. A shared epistemic WARRANT: the same named expert, witness, or team
    vouching twice; the same instrument or test behind two results; the same
@@ -1143,76 +1186,80 @@ if you cannot name the shared thing specifically, the set passes:
    claims (e.g. every claim is a different piece of the royal treasury's own
    paperwork, which one treasury insider could fabricate wholesale).
 
-2. A shared EVENT or MECHANISM in the world: the claims sit on ONE causal
-   chain, or hang off ONE shared occurrence or condition, rather than
-   being parallel channels. The operative test — run it for EVERY pair
-   of siblings, not just pairs with overlapping wording, and with the
-   target claim left UNSETTLED (the case never conditions on its truth
-   or falsity): would learning that one sibling checked out, on its own,
-   sharply shift your expectation that the other does through anything
-   BESIDES the target's own assertion? If yes, the pair is correlated by
-   something other than the target — name it, and the set fails. The shapes this takes:
-     - CHAIN LINKS: one claim asserts an occurrence and a sibling
-       describes that same occurrence's cause, mechanism, component, or
-       consequence. (Example shape: sibling A "the shortage was the
-       product of a coordinated squeeze"; sibling B "foreign merchants
+2. A shared EVENT, CONDITION, or MECHANISM in the world: the claims sit on
+   ONE causal chain, or stem from ONE shared occurrence, decision, or
+   condition, rather than being parallel causes. The operative test — run
+   it for EVERY pair of co-parents, not just pairs with overlapping
+   wording, and with the outcome left UNSETTLED (the case never
+   conditions on its truth or falsity): would learning that one co-parent
+   holds, on its own, sharply shift your expectation that the other does
+   through anything BESIDES the outcome's own assertion? If yes, the pair
+   is correlated by something other than the outcome — name it, and the
+   set fails. The shapes this takes:
+     - CHAIN LINKS: one claim asserts a condition or event and a co-parent
+       describes that same thing's cause, mechanism, component, or
+       consequence. (Example shape: co-parent A "the shortage was the
+       product of a coordinated squeeze"; co-parent B "foreign merchants
        coordinated a restriction of shipments" — B is the mechanism of
        A's squeeze, so whoever ran the squeeze, B true makes A
-       near-certain.)
-     - ENTAILED CONSEQUENCES at a fixed lag: one sibling's asserted
+       near-certain. Likewise "a late frost struck the valley in April"
+       and "the orchard's blossom was killed in April": the frost is the
+       blossom-kill's cause — one factor stated at two points on its own
+       path.)
+     - ENTAILED CONSEQUENCES at a fixed lag: one co-parent's asserted
        events fix — by arithmetic or a known biological, seasonal, or
-       procedural constant — the date, count, or content that another
-       sibling's record shows (a conception season entails the birth
-       month a breeding log will show; a harvest date entails the tithe
-       date). The record is downstream of the first sibling's events,
-       not a second channel.
-     - TWO READOUTS OF ONE CONDITION: different tests, laboratories, or
-       examiners each measuring the same underlying state, organ,
-       property, or single instant one step below the target (a hormone
-       assay and a tissue section both reading one gland's failure; two
-       instruments both registering how one event released its energy;
-       two physical traces left by one act of tampering). Distinct
-       instruments and institutions defeat failure mode 1, NOT this one —
-       what is shared is the measured condition, not the measuring
-       apparatus.
-     - DERIVED QUANTITIES: one sibling's measured value is computed from,
-       a component of, or arithmetically entailed by another sibling's
+       procedural constant — the date, count, or content of what another
+       co-parent asserts (a conception season entails the birth month; a
+       harvest date entails the pressing date). The second is downstream
+       of the first co-parent's events, not a second cause.
+     - TWO FACETS OF ONE CONDITION: two claims that are the same
+       underlying state, shortage, decision, or act described from
+       different sides (a levy that left the mint short of bullion and
+       the mint's stocks falling below quota; a key sold to a fence and a
+       duplicate key circulating among fences). Different wording and
+       different actors on paper defeat failure mode 1, NOT this one —
+       what is shared is the condition itself.
+     - DERIVED QUANTITIES: one co-parent's measured value is computed from,
+       a component of, or arithmetically entailed by another co-parent's
        measured value (a concentration and the volume it is diluted in; a
-       total and one of its addends) — one measurement channel wearing
-       two labels.
+       total and one of its addends) — one condition wearing two labels.
+     - ONE ACTOR'S SINGLE DISPOSITION: several decisions, acts, or
+       accommodations by one person or institution that all flow from
+       one underlying intention or assessment (a steward who both waived
+       the toll and dismissed the watch and altered the ledger, if one
+       plan drives all three) — one cause wearing several hats.
 
    SCOPE LIMIT on failure mode 2 — the shared thing must be something
-   OTHER than the state the target itself asserts. Every sibling is
-   evidence ABOUT the target, so several different observations, records,
-   or witness accounts OF the target's own asserted event (a sensor
-   reading, a log entry, a witness account of the same shutdown) are the
-   INTENDED parallel channels, not one causal chain. The line to draw:
-   name the correlation's carrier. If it is exactly the target's own
+   OTHER than the outcome itself. Every co-parent acts ON the outcome, so
+   several different causes that each, separately, make the same outcome
+   more or less likely (a motive, an opportunity, a lapsed safeguard) are
+   the INTENDED parallel causes, not one chain. The line to draw: name
+   the correlation's carrier. If it is exactly the outcome's own
    assertion, the set passes. If it is anything narrower or different —
-   an intermediate event, a shared underlying condition, an upstream
-   cause standing between the target and the observations, or one
-   sibling's own asserted occurrence — the set fails, and the note must
-   name that carrier. (Target "the hybrids are sterile" with siblings
-   reporting a chromosome study and a semen study passes only if the two
-   connect solely through sterility itself; if both are readouts of one
-   testis's failed development, that condition — not sterility — is the
-   carrier, and the set fails.)
+   an intermediate event, a shared underlying condition, an upstream act
+   standing behind two of the causes, or one co-parent's own asserted
+   occurrence — the set fails, and the note must name that carrier.
+   (Outcome "the hybrids are sterile" with co-parents naming a chromosome
+   mismatch and a hormone deficiency passes only if the two connect
+   solely through sterility itself; if both stem from one testis's failed
+   development, that condition — not sterility — is the carrier, and the
+   set fails.)
 
 Do NOT report a failure for:
-  - claims that merely bear on the same target through different channels —
-    including several independent observations, records, or measurements
-    of the target's own event — that is exactly what the case intends;
-  - generic hypotheticals ("a sufficiently skilled forger could fake all of
-    these", "documents can be fabricated") with no specific shared actor or
-    mechanism named in the claims themselves;
+  - claims that merely act on the same outcome as different causes —
+    including several independent conditions, acts, or events that each
+    push it the same way — that is exactly what the case intends;
+  - generic hypotheticals ("a sufficiently determined conspirator could
+    have arranged all of these", "records can be fabricated") with no
+    specific shared actor or mechanism named in the claims themselves;
   - thematic overlap, a shared setting, or a shared time period without a
     shared epistemic warrant or a shared causal chain.
 
-A failure is a relationship BETWEEN SIBLINGS: `offending` must list at
-least TWO evidence-claim ids, and the target is never a valid entry — a
-dependency you can only state as "this claim overlaps the target" is the
+A failure is a relationship BETWEEN CO-PARENTS: `offending` must list at
+least TWO cause-claim ids, and the outcome is never a valid entry — a
+dependency you can only state as "this claim overlaps the outcome" is the
 intended design, not a failure. A dependent verdict that cannot name two
-sibling ids will be discarded.
+co-parent ids will be discarded.
 
 If a failure exists, report independent = false with the offending ids and
 the one-line note naming the shared warrant, event, or mechanism. Fill EVERY
@@ -1220,40 +1267,41 @@ field of the structured output: reasoning (brief), independent (true or
 false), offending (a list of ids, empty when independent), and note."""
 
 
-SIBLING_VOTES = 3       # best-of-N majority per sibling judgment. (Trialled
+COPARENT_VOTES = 3       # best-of-N majority per co-parent judgment. (Trialled
 #                         at 5 on 2026-08-21: positives went 5-0/5-0/4-1, and
 #                         the suspected best-of-3 miss turned out to be a
 #                         correct 0/5 scope-limit pass — so 3 is kept.)
 COUPLING_VOTES = 3      # the coupling gate's own majority
 
 
-def check_siblings(client, target_id, target_prop, sources,
-                   votes=SIBLING_VOTES, exempt_pairs=frozenset()):
+def check_coparents(client, target_id, target_prop, sources,
+                   votes=COPARENT_VOTES, exempt_pairs=frozenset()):
     """One multi-parent target, judged by BEST-OF-`votes` majority.
     `sources` is {node_id: proposition}. Returns None on pass, else a
     failure dict. `exempt_pairs` (frozensets of two source ids) are pairs
     whose correlation the graph itself encodes (see
-    `licensed_sibling_pairs`): the judge is told about them, and a
+    `licensed_coparent_pairs`): the judge is told about them, and a
     dependent vote is counted only for the UNLICENSED pairs it names — a
     vote naming nothing but licensed pairs counts as independent.
 
-    The judge audit measured ~60% self-consistency on single sibling
+    The judge audit measured ~60% self-consistency on single co-parent
     judgments (repeats of identical input flipped verdicts, on both
     audited models), so one vote must never trigger a repair. The votes
     are independent samples and run CONCURRENTLY — on a plain bounded
     thread pool, not pmap, whose global-cap semaphore is held for a whole
     thunk and would deadlock when nested. Latency is one call instead of
     up to three; the trade is losing the sequential early-stop's ~1/3
-    call saving. A dependent vote that cannot NAME >= 2 valid sibling ids
+    call saving. A dependent vote that cannot NAME >= 2 valid co-parent ids
     is a misapplication (e.g. flagging the target itself) and counts as
     an independent vote."""
     exempt = {frozenset(p) for p in exempt_pairs}
-    lines = ([f'Target claim: "{target_prop}"', "", "Evidence claims:"]
+    lines = ([f'Outcome claim: "{target_prop}"', "",
+              "Cause claims (each acts on the outcome):"]
              + [f'  - {nid}: "{p}"' for nid, p in sources.items()])
     if exempt:
-        lines += ["", "Pairs ALREADY LINKED by the case's own inference "
-                  "structure (one is evidence for the other, or both rest "
-                  "on shared upstream evidence) — their correlation is "
+        lines += ["", "Pairs ALREADY LINKED by the case's own causal "
+                  "structure (one is a cause of the other, or both stem "
+                  "from a shared upstream cause) — their correlation is "
                   "modelled and must NOT be reported; judge the other pairs:"]
         lines += [f"  - {a} & {b}" for a, b in
                   sorted(tuple(sorted(p)) for p in exempt)]
@@ -1269,9 +1317,9 @@ def check_siblings(client, target_id, target_prop, sources,
         return [i for i in ids if i in keep]
 
     def _vote(_i):
-        v = client.structured(kind="qc_siblings",
+        v = client.structured(kind="qc_coparents",
                               schema=IndependenceVerdict,
-                              system=SIBLING_GATE_SYSTEM, user=user)
+                              system=COPARENT_GATE_SYSTEM, user=user)
         off = [i for i in v.offending if i in sources]
         off = _unlicensed(off) if exempt else off
         if v.independent or len(off) < 2:
@@ -1297,12 +1345,12 @@ def check_siblings(client, target_id, target_prop, sources,
     thresh = len(dep) // 2 + 1
     common = [i for i in sorted(counts) if counts[i] >= thresh]
     offending = common if len(common) >= 2 else sorted(counts)
-    return {"check": "sibling_gate", "target": target_id,
+    return {"check": "coparent_gate", "target": target_id,
             "offending": offending,
             "offending_texts": {i: sources[i] for i in offending},
             "votes": {"dependent": len(dep), "independent": ind},
             "note": dep[0][1] or
-            "judge found a shared factor between sibling channels"}
+            "judge found a shared factor between co-parent channels"}
 
 
 def multi_parent_targets(graph):
@@ -1317,9 +1365,9 @@ def multi_parent_targets(graph):
     return {t: ss for t, ss in parents.items() if len(ss) >= 2}
 
 
-def licensed_sibling_pairs(graph):
+def licensed_coparent_pairs(graph):
     """{target: {frozenset((a, b)), ...}} — for each multi-parent target, the
-    source pairs whose correlation the graph ITSELF encodes and the sibling
+    source pairs whose correlation the graph ITSELF encodes and the co-parent
     gate must therefore not flag: pairs connected by a directed path (over
     every link, strict edges included — a strict edge is premise-entails-
     conclusion, so near-identical content is the design) or sharing
@@ -1350,10 +1398,10 @@ def licensed_sibling_pairs(graph):
     return out
 
 
-def sibling_sets(graph):
-    """The sets the sibling gate examines: multi_parent_targets MINUS each
+def coparent_sets(graph):
+    """The sets the co-parent gate examines: multi_parent_targets MINUS each
     target's conjunction members, MINUS any set whose every source pair is
-    structurally licensed (see `licensed_sibling_pairs`) — a set with no
+    structurally licensed (see `licensed_coparent_pairs`) — a set with no
     unlicensed pair has nothing left for the gate to judge. NoisyAnd
     antecedents are deliberately co-dependent parts of ONE deduction rule —
     the independent-channels rubric does not apply to them. (The blurb-level
@@ -1363,7 +1411,7 @@ def sibling_sets(graph):
     conj_members = {}
     for c in graph.get("conjunctions") or []:
         conj_members.setdefault(c["target"], set()).update(c["sources"])
-    licensed = licensed_sibling_pairs(graph)
+    licensed = licensed_coparent_pairs(graph)
     out = {}
     for t, ss in multi_parent_targets(graph).items():
         keep = [s for s in ss if s not in conj_members.get(t, ())]
@@ -1378,18 +1426,18 @@ def sibling_sets(graph):
     return out
 
 
-def run_sibling_gate(client, graph, glossary, workers, only=None,
+def run_coparent_gate(client, graph, glossary, workers, only=None,
                      prime=True):
     jobs = {}
-    licensed = licensed_sibling_pairs(graph)
-    for t, ss in sibling_sets(graph).items():
+    licensed = licensed_coparent_pairs(graph)
+    for t, ss in coparent_sets(graph).items():
         if only is not None and t not in only:
             continue
         if t not in glossary or any(s not in glossary for s in ss):
             continue
         jobs[t] = (lambda t=t, ss=ss, ex=licensed.get(t, set()): _guard(
-            {"check": "sibling_gate", "target": t, "offending": []},
-            lambda: check_siblings(client, t, glossary[t],
+            {"check": "coparent_gate", "target": t, "offending": []},
+            lambda: check_coparents(client, t, glossary[t],
                                    {s: glossary[s] for s in ss},
                                    exempt_pairs=ex)))
     res = _pmap(jobs, workers, prime=prime)
@@ -1399,39 +1447,39 @@ def run_sibling_gate(client, graph, glossary, workers, only=None,
 # ── blind gate: undercut families (source x undercutters at the splice) ────
 # In the BN an undercutter on the S -> T edge is a co-parent, with S, of
 # the latent splice node (X = S AND NOT U; X -> T) — the exact collider
-# geometry of sibling parents, so the family {S} + undercutters must be
-# MARGINALLY independent. The sibling gate never sees the family (an
+# geometry of co-parent parents, so the family {S} + undercutters must be
+# MARGINALLY independent. The co-parent gate never sees the family (an
 # undercutter is not a parent of T), and the anchor nets deliberately
 # exempt its pairs (`undercut_head_pairs`: the head must engage the
 # attacked inference's machinery, so surface overlap is sanctioned).
 # This gate is the judged check those exemptions defer to.
 
 UNDERCUT_GATE_SYSTEM = """\
-You will be given one inference from a fictional case — an evidence claim
-(the SOURCE) put forward as establishing a conclusion (the TARGET) — plus
-one or more UNDERCUTTER claims. An undercutter argues neither for nor
-against either endpoint: it voids the inference itself, describing a
-condition under which the source claim, even if true, fails to establish
-the target.
+You will be given one causal link from a fictional case — a claim (the
+SOURCE, a cause) put forward as acting on an outcome (the TARGET); arrows
+run from cause to effect — plus one or more UNDERCUTTER claims. An
+undercutter argues neither for nor against either endpoint: it voids the
+link itself, describing a condition under which the cause, even if it
+holds, does not act on the outcome this time.
 
 The case treats the source claim and each undercutter claim as
-INDEPENDENT: learning that one of them checked out should not, on its
-own, change your expectation that another does. Their only intended
-connection is the inference — each bears on whether the source's support
-for the target actually carries.
+INDEPENDENT: learning that one of them holds should not, on its own,
+change your expectation that another does. Their only intended
+connection is the link — each bears on whether the cause's influence on
+the outcome actually carries.
 
 SANCTIONED OVERLAP — never report it: an undercutter voids ONE specific
-inference and cannot do so without naming that inference's own machinery.
-Sharing the inference's setting, occasion, instrument, procedure, or
-session with the source claim is the intended design, not a dependence.
+link and cannot do so without naming that link's own machinery. Sharing
+the link's setting, occasion, arrangement, procedure, or session with the
+source claim is the intended design, not a dependence.
 
 The operative test — run it for every pair (the source with each
 undercutter, and undercutters with each other), with it left UNSETTLED
-whether the inference actually carries (the case never conditions on
-that): would learning that one claim checked out, on its own, sharply
-shift your expectation that the other holds, through anything BESIDES its
-bearing on whether the inference carries? If yes, NAME the carrier
-concretely. The shapes this takes:
+whether the link actually carries (the case never conditions on that):
+would learning that one claim holds, on its own, sharply shift your
+expectation that the other holds, through anything BESIDES its bearing on
+whether the link carries? If yes, NAME the carrier concretely. The shapes
+this takes:
   - one claim asserts, entails, presupposes, or contradicts the OTHER
     CLAIM'S OWN ASSERTED FACT (not merely its setting): if the
     undercutter can only be true when the source claim is true (or only
@@ -1443,23 +1491,22 @@ concretely. The shapes this takes:
     mechanism, component, or consequence.
 
 Also check: in the absence of the source claim, the undercutter ALONE
-must not bear on the source's reported finding being more or less
-likely. Voiding the inference leaves the finding exactly as likely as
-before; an undercutter that by itself makes the finding more (or less)
-expected is dependent.
-  BAD:  source "the recovered membranes passed ten-micron particles at
-        triple the certified rate" (establishing "the fine filter was
-        breached"); undercutter "the tested membranes came from the
-        coarse pre-screen, not the fine stage." Coarse membranes pass
-        large particles by design — the undercutter alone already makes
-        the tripled rate expected. Dependent.
-  GOOD: undercutter "the certified rate was issued under a different
-        flow regime than the test used." Voids the comparison, bears
-        not at all on what the reading would be. Independent.
+must not make the cause itself more or less likely to hold. Voiding the
+link leaves the cause exactly as likely as before; an undercutter that by
+itself makes the cause more (or less) expected is dependent.
+  BAD:  source "the mill's night watch was stood down for the fever
+        season" (a cause acting on "the strongroom was entered"); an
+        undercutter "the mill had already been shuttered and emptied
+        that summer." An emptied mill needs no watch — the undercutter
+        alone already makes the stand-down expected. Dependent.
+  GOOD: undercutter "the strongroom's iron door was fitted with a
+        time-lock that season, barring entry whether watched or not."
+        Voids the pathway from a missing watch to an entry, bears not at
+        all on whether the watch was stood down. Independent.
 
-A vague "they concern the same event" does not count — the inference's
-own event IS the shared subject by design. If you cannot name a carrier
-other than the inference's applicability, the family passes.
+A vague "they concern the same event" does not count — the link's own
+event IS the shared subject by design. If you cannot name a carrier
+other than the link's operation, the family passes.
 
 A failure is a relationship BETWEEN the listed claims: `offending` must
 name at least TWO of the listed claim ids. Fill EVERY field of the
@@ -1469,21 +1516,21 @@ naming the carrier)."""
 
 
 def check_undercut_family(client, edge, src_prop, tgt_prop, sources,
-                          votes=SIBLING_VOTES):
+                          votes=COPARENT_VOTES):
     """One undercut family — the attacked edge's source plus its
     undercutter(s) — judged by BEST-OF-`votes` majority (the same voting
-    machinery and rationale as `check_siblings`). `edge` is the (source,
+    machinery and rationale as `check_coparents`). `edge` is the (source,
     target) key; `sources` is {node_id: proposition} for the source and
     every undercutter. Returns None on pass, else a failure dict. A
     dependent vote that cannot name >= 2 listed ids is a misapplication
     and counts as an independent vote."""
     s_id = edge[0]
     user = "\n".join(
-        [f'The inference under attack: the claim {src_prop!r} is put '
-         f'forward as establishing {tgt_prop!r}.', "",
+        [f'The causal link under attack: the claim {src_prop!r} is put '
+         f'forward as a cause acting on {tgt_prop!r}.', "",
          "Claims to judge:"]
         + [f'  - {nid}: "{p}"'
-           + ("   (the inference's source claim)" if nid == s_id
+           + ("   (the link's source claim — the cause)" if nid == s_id
               else "   (undercutter)")
            for nid, p in sources.items()])
 
@@ -1543,7 +1590,7 @@ def run_undercut_gate(client, graph, glossary, workers, only=None,
 
 
 # ── blind gate: cross-strand coupling (the pairwise God-test) ──────────────
-# The sibling gate certifies channels of ONE target; this gate covers what
+# The co-parent gate certifies channels of ONE target; this gate covers what
 # it cannot see: a pair of propositions in DIFFERENT strands whose content
 # couples them directly — contradiction, entailment, a shared instrument or
 # unstated condition — so that revealing one moves a reader's implicit
@@ -1557,18 +1604,20 @@ def run_undercut_gate(client, graph, glossary, workers, only=None,
 
 COUPLING_GATE_SYSTEM = """\
 You will be given two claims from one fictional case, drawn from two
-DIFFERENT evidence strands, plus the single claim where those strands meet
-(their only intended connection). The case treats the two claims as
-mutually uninformative except through that meeting claim: revealed on its
-own, each claim should tell a reader nothing about whether the other holds.
+DIFFERENT causal strands (arrows in the case run from cause to effect),
+plus the single claim where those strands meet — the outcome both strands
+eventually act on, their only intended connection. The case treats the
+two claims as mutually uninformative except through that meeting claim:
+revealed on its own, each claim should tell a reader nothing about whether
+the other holds.
 
 The operative test — run it with the meeting claim left UNSETTLED (the
 case never conditions on its truth or falsity): would learning that claim
-A checked out, on its own, shift your expectation that claim B does
-through anything BESIDES the case's own inference channel (A bearing on
-the meeting claim, which B also bears on)? If yes, the pair is coupled by
-something other than the meeting claim. NAME that carrier concretely. The
-shapes this takes:
+A holds, on its own, shift your expectation that claim B does through
+anything BESIDES the case's own causal channel (A acting on the meeting
+claim, which B also acts on)? If yes, the pair is coupled by something
+other than the meeting claim. NAME that carrier concretely. The shapes
+this takes:
   - CONTRADICTION or mutual exclusion: the two claims cannot comfortably
     both hold (or one entails the other cannot), more strongly than the
     meeting claim alone explains.
@@ -1576,9 +1625,9 @@ shapes this takes:
     scope covers the other, or asserts a fact that arithmetically or
     logically fixes part of the other.
   - SHARED WARRANT across strands: the same named instrument, expert,
-    record system, or institution is doing evidential work in both claims
-    — one calibration, one insider, one archive vouching twice.
-  - SHARED UNSTATED EVENT or CONDITION: both claims are readouts of one
+    record system, or institution is vouching in both claims — one
+    calibration, one insider, one archive vouching twice.
+  - SHARED UNSTATED EVENT or CONDITION: both claims stem from one
     occurrence or state the case never asserts as a claim of its own.
   - TEMPORAL MECHANISM: both claims report dated events, and the earlier
     one plausibly produces, enables, or constrains the later one — a
@@ -1586,11 +1635,11 @@ shapes this takes:
 
 Do NOT report coupling for:
   - tension or support that runs ENTIRELY through the meeting claim (or
-    the case's central question): evidence for and against one hypothesis
-    is supposed to pull in opposite directions — that connection's only
+    the case's central question): causes for and against one outcome are
+    supposed to pull in opposite directions — that connection's only
     carrier is the meeting claim itself, which is the intended design;
   - a shared setting, era, or topic (the case's furniture), or two claims
-    that merely use the same KIND of evidence on different facts;
+    that merely involve the same KIND of factor on different facts;
   - two dated events with no plausible causal or evidential path between
     them — coincidence of era or season is furniture, not a mechanism;
   - generic hypotheticals ("one forger could have faked both") with no
@@ -1602,14 +1651,14 @@ structured output: reasoning (brief), coupled (true or false), carrier
 (the named shared thing, empty when not coupled), and note (one line)."""
 
 
-def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
+def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
                         min_ngram=4, topical_at=4, token_overlap_at=3):
     """Deterministic pre-filter for the coupling gate. A pair (a, b)
     qualifies iff BOTH hold:
       1. geometry — a and b are not connected upstream: no directed path
          between them, no shared upstream evidence (common ancestor), not
-         members of one conjunction, not direct siblings of one target
-         (the sibling gate's jurisdiction), and not an undercut-family
+         members of one conjunction, not direct co-parents of one target
+         (the co-parent gate's jurisdiction), and not an undercut-family
          head pair (the undercut gate's jurisdiction — see
          `undercut_head_pairs`);
       2. signal — they share a non-topical invented entity, a >=
@@ -1621,8 +1670,8 @@ def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
          through temporal precedence with no shared anchor, so every
          geometry-eligible both-dated pair is judged.
     Returns [{"a", "b", "meet", "signal"}] with a < b; `meet` is the claim
-    where the two strands first join (root when nothing nearer)."""
-    props = {nid: str(p) for nid, p in glossary.items() if nid != root_id}
+    where the two strands first join (the hypothesis when nothing nearer)."""
+    props = {nid: str(p) for nid, p in glossary.items() if nid != hyp_id}
     _links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
     uc_pairs = undercut_head_pairs(graph)
 
@@ -1698,7 +1747,7 @@ def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
         for m in common:
             if common - {m} <= reach.get(m, set()):
                 return m
-        return root_id
+        return hyp_id
 
     out, nids = [], sorted(props)
     for i, a in enumerate(nids):
@@ -1732,7 +1781,7 @@ def coupling_candidates(glossary, graph, root_id, exempt_texts=(),
 def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
                    votes=COUPLING_VOTES):
     """One candidate pair, judged by BEST-OF-`votes` majority (the same
-    machinery and rationale as `check_siblings`). Returns None on pass,
+    machinery and rationale as `check_coparents`). Returns None on pass,
     else a failure dict. A coupled vote that cannot name a carrier is a
     misapplication and counts as an uncoupled vote."""
     user = "\n".join([
@@ -1767,9 +1816,9 @@ def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
 
 TEMPORAL_SCREEN_SYSTEM = """\
 You will be given one dated claim from a fictional case, plus other dated
-claims drawn from evidence strands the case treats as INDEPENDENT of it:
-with the case's central question left unsettled, learning that one
-checked out should not shift your expectation that another holds.
+claims drawn from causal strands the case treats as INDEPENDENT of it:
+with the case's central question left unsettled, learning that one holds
+should not shift your expectation that another holds.
 Events, however, live in time — so screen every partner
 claim for a TEMPORAL MECHANISM: is it plausible that the earlier of the
 two events produces, enables, constrains, or is a stage of the same
@@ -1800,7 +1849,7 @@ def check_dated_node(client, nid, prop, partners):
     return [i for i in v.coupled if i in partners]
 
 
-def run_coupling_gate(client, graph, glossary, workers, root_id="root",
+def run_coupling_gate(client, graph, glossary, workers, hyp_id="hypothesis",
                       exempt_texts=(), only=None, prime=True):
     """The judged pass over `coupling_candidates`. Returns (list of pair
     keys checked, failures). `only` restricts to the given pair keys —
@@ -1815,7 +1864,7 @@ def run_coupling_gate(client, graph, glossary, workers, root_id="root",
     judgment. A dated pair counts as CHECKED once either end's screen
     succeeded."""
     jobs, dated = {}, []
-    for c in coupling_candidates(glossary, graph, root_id,
+    for c in coupling_candidates(glossary, graph, hyp_id,
                                  exempt_texts=exempt_texts):
         key = (c["a"], c["b"])
         if only is not None and key not in only:
@@ -1823,7 +1872,7 @@ def run_coupling_gate(client, graph, glossary, workers, root_id="root",
         if c["signal"].startswith("dated events"):
             dated.append(c)
             continue
-        meet_prop = glossary.get(c["meet"], glossary.get(root_id, ""))
+        meet_prop = glossary.get(c["meet"], glossary.get(hyp_id, ""))
         jobs[key] = (lambda c=c, mp=meet_prop: _guard(
             {"check": "coupling_gate", "nodes": [c["a"], c["b"]]},
             lambda: check_coupling(client, c["a"], glossary[c["a"]],
@@ -1855,7 +1904,7 @@ def run_coupling_gate(client, graph, glossary, workers, root_id="root",
                     or (b in ok and a in (sres.get(b) or []))):
                 flagged[(a, b)] = c
         cjobs = {key: (lambda c=c, mp=glossary.get(c["meet"],
-                                                   glossary.get(root_id, "")):
+                                                   glossary.get(hyp_id, "")):
                        _guard({"check": "coupling_gate",
                                "nodes": [c["a"], c["b"]]},
                               lambda: check_coupling(
@@ -1882,16 +1931,17 @@ def run_coupling_gate(client, graph, glossary, workers, root_id="root",
 
 STRAND_SCREEN_SYSTEM = """\
 You will be given two CLUSTERS of claims from one fictional case, drawn
-from two evidence strands the case treats as INDEPENDENT, plus the claim
-where the strands meet. With the meeting claim left UNDECIDED (the case
+from two causal strands the case treats as INDEPENDENT (arrows run from
+cause to effect), plus the claim where the strands meet — the outcome
+both eventually act on. With the meeting claim left UNDECIDED (the case
 never conditions on its truth or falsity), the clusters must be mutually
-uninformative: learning that any claim in one cluster checked out should
-not shift your expectation about any claim in the other.
+uninformative: learning that any claim in one cluster holds should not
+shift your expectation about any claim in the other.
 
 Screen every cross-cluster pair for a violation. The carriers to look
 for:
   - a shared WARRANT: the same named record, instrument, institution, or
-    person doing evidential work in both clusters;
+    person vouching in both clusters;
   - ONE ACTOR'S DISCRETION: both claims read decisions of one person or
     institution — its enforcement actions, accommodations, approvals —
     which all flow from that actor's single underlying assessment;
@@ -1981,48 +2031,51 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
     return checked, failures
 
 
-# ── blind gate: internal blurb vs children ─────────────────────────────────
+# ── blind gate: an outcome's baseline blurb vs its listed causes ───────────
 
 BLURB_GATE_SYSTEM = """\
-You are checking one source-credibility blurb from a fictional case file. The
-blurb states how a CONCLUSION was regarded before the case's evidence is
-weighed (the conclusion is quoted at the start of the entry). You are also
-given the evidence claims that bear on that conclusion within the case.
+You are checking one baseline blurb from a fictional case file. Arrows in
+the case run from cause to effect. The blurb states how likely an OUTCOME
+is when none of the causes the case puts forward for it hold — its
+background rate (the outcome is quoted at the start of the entry). You
+are also given those causes.
 
-Answer one question: could the blurb's stated source or stance plausibly have
-been BASED ON any of those evidence claims — i.e., formed with knowledge of
-them? Decide in this order — content, then timing, then availability:
-1. CONTENT first: if the stance's own wording cites or paraphrases the
-   specific content of an evidence claim — the record, reading, or finding
-   that claim reports (whatever timing the stance asserts) — it is based
-   on the children: answer true. Merely concerning the same topic, actors,
-   or event as the evidence does NOT count; every stance about the claim
-   naturally shares its subject matter.
-2. TIMING is otherwise decisive, judged from the blurb AS WRITTEN: a stance
-   the blurb explicitly dates BEFORE the case's inquiry or evidence existed
-   ("before any of the present inquiry began…") could NOT have been formed
-   with knowledge of them — answer false. Do not substitute a hypothetical
-   better-informed source: that the records would have been AVAILABLE to
-   someone is not the question; availability is not use, and the blurb's
-   dating is part of the stipulated fiction. Reference-class base rates and
-   general theoretical plausibility are likewise could-not-have-been.
-3. Only an UNDATED or contemporary stance ("experts assert…", "officials
-   have concluded…") naturally rests on whatever evidence exists, and
-   counts as based on it. Fill EVERY field of the
-structured output: reasoning (brief), based_on_children (true or false), and
-note (one line)."""
+Answer one question: does the blurb's stance REST ON, presuppose, or cite
+any of those causes — i.e., is the stated baseline really a judgment made
+with one of the listed causes in view? Decide in this order — content,
+then framing, then availability:
+1. CONTENT first: if the blurb's own wording cites or paraphrases the
+   specific content of a listed cause — the act, condition, arrangement,
+   or event that claim asserts — it rests on the causes: answer true.
+   Merely concerning the same topic, actors, or setting as the causes
+   does NOT count; every stance about the outcome naturally shares its
+   subject matter.
+2. FRAMING is otherwise decisive, judged from the blurb AS WRITTEN: a
+   stance that explicitly sets the case's factors aside ("absent any of
+   the factors put forward…", "on its own such an outcome…") or states a
+   general background rate for outcomes of this kind could NOT rest on
+   the listed causes — answer false. Do not substitute a hypothetical
+   better-informed judge: that the causes would have been AVAILABLE to
+   someone is not the question; availability is not use. Reference-class
+   base rates and general theoretical plausibility are likewise
+   could-not-have-rested.
+3. Only an undated, contemporary VERDICT on the outcome ("officials have
+   concluded…", "experts now believe…") naturally rests on whatever the
+   case contains, and counts as based on the causes. Fill EVERY field of
+the structured output: reasoning (brief), based_on_causes (true or
+false), and note (one line)."""
 
 
-def check_blurb(client, node_id, blurb, children_props):
-    lines = [f"Blurb: {blurb}", "", "Evidence claims bearing on it:"]
-    lines += [f'  - "{p}"' for p in children_props]
+def check_blurb(client, node_id, blurb, cause_props):
+    lines = [f"Blurb: {blurb}", "", "The causes the case puts forward for it:"]
+    lines += [f'  - "{p}"' for p in cause_props]
     v = client.structured(kind="qc_blurb", schema=BlurbIndependence,
                           system=BLURB_GATE_SYSTEM, user="\n".join(lines))
-    if not v.based_on_children:
+    if not v.based_on_causes:
         return None
     return {"check": "blurb_gate", "node": node_id, "blurb": blurb,
-            "note": v.note or "blurb's stance could rest on the node's own "
-                              "sub-argument (double-counting)"}
+            "note": v.note or "blurb's baseline rests on the outcome's own "
+                              "listed causes (double-counting)"}
 
 
 def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
@@ -2036,7 +2089,7 @@ def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
     for nid, blurb in prior_reasons.items():
         ch = [glossary[k] for k in kids.get(nid, []) if k in glossary]
         if not ch:
-            continue                      # leaves: nothing to rest on
+            continue                      # roots (no parents): nothing to rest on
         if only is not None and nid not in only:
             continue
         jobs[nid] = (lambda nid=nid, blurb=blurb, ch=ch: _guard(

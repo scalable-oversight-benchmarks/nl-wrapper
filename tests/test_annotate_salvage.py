@@ -11,7 +11,7 @@ GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
 _, CHUNKS = chunking.chunk_graph(GRAPH)
 CHUNK = max(CHUNKS, key=lambda c: len(c["own"]))     # a multi-node chunk
-TOPIC = SimpleNamespace(world="w", tone="neutral", root_claim="claim r")
+TOPIC = SimpleNamespace(world="w", tone="neutral", hypothesis="claim r")
 
 
 def _props(pairs):
