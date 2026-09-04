@@ -541,7 +541,7 @@ def effort_for(kind, default="medium"):
 # route to the default client.
 TASK_KINDS = {
     "topic": ("topic", "branches", "subtopic_audit"),
-    "annotate": ("annotate", "plan", "annotate_edges", "annotate_edges_uc"),
+    "annotate": ("annotate_edges", "annotate_edges_uc", "annotate_repair"),
     "reasons": ("edge_reasons",),
     "blurbs": ("prior_blurbs",),
     "edge_gate": ("qc_lr",),

@@ -6,7 +6,7 @@ topic furniture, topical entities) plus the step-1 detect → repair →
 recheck routing. Offline, no API."""
 from nl_wrapper import pipeline, qc
 from nl_wrapper.client import LLMClient
-from nl_wrapper.schemas import ChunkAnnotation, NodeProp
+from nl_wrapper.schemas import NodeProp
 
 # hypothesis <- a1 <- a2, a3 (a2/a3 co-parents under a1); hypothesis <- b1; hypothesis <- c1
 EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
@@ -157,11 +157,10 @@ def test_step1_repairs_cross_branch_collision_and_reports():
     state = {"injected": set()}
 
     def stub(kind, schema, system, user):
-        if kind == "annotate":
-            if "REVISION FEEDBACK" in user:
-                fb_calls.append(user)
-                return base(kind=kind, schema=schema, system=system,
-                            user=user)
+        if kind == "annotate_repair":
+            fb_calls.append(user)
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        if kind in ("annotate_edges", "annotate_edges_uc"):
             # inject a cross-branch entity collision on the first pass:
             # node-1 (one branch cone) and node-9 (another) both cite the
             # invented Karvel Ledger
@@ -169,19 +168,16 @@ def test_step1_repairs_cross_branch_collision_and_reports():
                                          "forty-mark payment for March"),
                               ("node-9", "an audit of the Karvel Ledger "
                                          "found three missing pages")):
-                if f"{nid} [" in user and nid not in state["injected"]:
+                if (f"proposition for {nid} ONLY" in user
+                        and nid not in state["injected"]):
                     state["injected"].add(nid)
-                    ann = base(kind=kind, schema=schema, system=system,
-                               user=user)
-                    return ChunkAnnotation(
-                        theme=ann.theme,
-                        propositions=[NodeProp(node_id=p.node_id,
-                                               proposition=text)
-                                      if p.node_id == nid else p
-                                      for p in ann.propositions])
-        return base(kind=kind, schema=schema, system=system, user=user)
+                    return out.model_copy(update={"propositions": [
+                        NodeProp(node_id=p.node_id, proposition=text)
+                        if p.node_id == nid else p
+                        for p in out.propositions]})
+        return out
 
-    res = pipeline.run(LLMClient(mock=stub), graph, annotate_mode="waves", log=lambda *a, **k: None)
+    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None)
     rep = res["qc"]["pass-1"]["prop_variety"]
     assert rep["failures"], rep
     assert {f["kind"] for f in rep["failures"]} == {"shared_entity"}

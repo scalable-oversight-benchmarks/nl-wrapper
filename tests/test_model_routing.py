@@ -105,14 +105,13 @@ def test_run_routes_gates_to_override_clients():
     oracle = pipeline.oracle_mock(GRAPH)
     base = LLMClient(mock=_tracking(oracle, base_seen))
     override = LLMClient(mock=_tracking(oracle, ov_seen))
-    res = pipeline.run(base, GRAPH, annotate_mode="waves",
+    res = pipeline.run(base, GRAPH,
                        models={"prior_gate": override,
                                "coparent_gate": override},
                        log=lambda *a, **k: None)
     assert set(ov_seen) == {"qc_prior", "qc_coparents"}
     assert not {"qc_prior", "qc_coparents"} & set(base_seen)
-    assert {"annotate", "edge_reasons", "prior_blurbs",
-            "qc_lr"} <= set(base_seen)
+    assert {"annotate_edges", "prior_blurbs", "qc_lr"} <= set(base_seen)
     # aggregate usage covers both clients; per-model split exposed
     total = base.usage_total()["calls"] + override.usage_total()["calls"]
     assert res["usage"]["calls"] == total
@@ -126,7 +125,7 @@ def test_explicit_judge_client_wins_over_models_entry():
     base = LLMClient(mock=oracle)
     jc = LLMClient(mock=_tracking(oracle, jc_seen))
     override = LLMClient(mock=_tracking(oracle, ov_seen))
-    pipeline.run(base, GRAPH, annotate_mode="waves", judge_client=jc,
+    pipeline.run(base, GRAPH, judge_client=jc,
                  models={"restatement_gate": override},
                  log=lambda *a, **k: None)
     assert "qc_restatement" in jc_seen
@@ -136,7 +135,8 @@ def test_explicit_judge_client_wins_over_models_entry():
 def test_task_kinds_cover_all_decoration_kinds():
     """Every decoration-path call kind is claimable by some task name."""
     covered = {k for kinds in TASK_KINDS.values() for k in kinds}
-    assert {"topic", "branches", "annotate", "plan", "edge_reasons",
+    assert {"topic", "branches", "annotate_edges", "annotate_edges_uc",
+            "annotate_repair", "edge_reasons",
             "prior_blurbs", "qc_lr", "qc_prior", "qc_coparents", "qc_blurb",
             "qc_restatement"} <= covered
 

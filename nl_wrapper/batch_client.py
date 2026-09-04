@@ -11,8 +11,8 @@ proven batch runner).
 
 How it composes with the pipeline: a call to ``structured()`` enqueues the
 request and BLOCKS the calling thread until the batch round-trip completes.
-The pipeline already fans each stage out across threads (annotate waves,
-reason generation, QC gates), so all of a stage's calls arrive within the
+The pipeline already fans each stage out across threads (reason generation,
+QC gates), so all of a stage's calls arrive within the
 ``linger`` window and coalesce into ONE provider batch — nothing upstream
 changes except which client you construct. The trade is latency for cost:
 every sequential pipeline stage costs one batch round trip (small batches

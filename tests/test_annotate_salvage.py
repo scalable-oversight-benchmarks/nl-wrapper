@@ -1,100 +1,125 @@
-"""Per-node annotation salvage with strict exact-id matching. Offline."""
+"""QC repair of one node (`annotate.repair_node`): the repair prompt's
+layout, the exact-id rule, the retry with the deterministic error quoted
+back, and the failure modes. Offline."""
 import json
 from pathlib import Path
 from types import SimpleNamespace
 
 from nl_wrapper import annotate, chunking
 from nl_wrapper.client import LLMClient
-from nl_wrapper.schemas import ChunkAnnotation, NodeProp
+from nl_wrapper.schemas import NodeAnnotationWithEdges, NodeProp
 
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
-_, CHUNKS = chunking.chunk_graph(GRAPH)
+HYP, CHUNKS = chunking.chunk_graph(GRAPH)
 CHUNK = max(CHUNKS, key=lambda c: len(c["own"]))     # a multi-node chunk
+NID = CHUNK["own"][-1]
 TOPIC = SimpleNamespace(world="w", tone="neutral", hypothesis="claim r")
+CASE = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}
+CASE[HYP] = "claim r"
 
 
-def _props(pairs):
-    return [NodeProp(node_id=n, proposition=p) for n, p in pairs]
+def _out(nid, text):
+    return NodeAnnotationWithEdges(
+        propositions=[NodeProp(node_id=nid, proposition=text)], reasons=[])
+
+
+def _repair(stub, **kw):
+    return annotate.repair_node(
+        LLMClient(mock=stub), GRAPH, CHUNK, NID, TOPIC,
+        current=CASE[NID], feedback="- vague", case_props=CASE,
+        hypothesis="claim r", **kw)
 
 
 def test_exact_id_instruction_in_prompt():
     for lb in (False, True):
-        s = annotate.system_prompt(lb)
+        s = annotate.combined_system_prompt(lb)
         assert "FULL id EXACTLY as listed" in s and "DISCARDED" in s
 
 
-def test_one_bad_proposition_costs_only_its_node():
-    """Attempt 1: all nodes but one valid ('should' in one). The retry asks
-    ONLY for that node (accepted ones listed as fixed) and the final result
-    keeps the attempt-1 texts verbatim."""
-    own = CHUNK["own"]
-    bad = own[-1]
+def test_repair_prompt_layout():
+    """The repair call sees the whole case minus the node being rewritten,
+    the node's neighbourhood, and a TARGETED REPAIR block quoting the
+    current text and the finding; it asks for that node only."""
+    calls = []
+
+    def stub(kind, schema, system, user):
+        calls.append((kind, system, user))
+        return _out(NID, f"claim {NID} is freshly attested")
+
+    got = _repair(stub)
+    assert got == f"claim {NID} is freshly attested"
+    kind, system, user = calls[0]
+    assert kind == "annotate_repair"
+    assert "THE CASE SO FAR" in user
+    assert f'- {NID}: "' not in user            # being rewritten -> excluded
+    other = next(n for n in CASE if n != NID and n != HYP
+                 and n not in CHUNK["own"])
+    assert f'- {other}: "claim {other} holds"' in user   # rest visible
+    assert f"YOUR NODE — {NID} " in user
+    assert "TARGETED REPAIR" in user and f'"{CASE[NID]}"' in user
+    assert "- vague" in user
+    assert f"Return a corrected proposition for {NID} ONLY" in user
+    assert "Return no relations" in user
+    assert system.startswith(annotate.combined_system_prompt(False))
+
+
+def test_bad_first_attempt_is_retried_with_the_error_quoted():
     calls = []
 
     def stub(kind, schema, system, user):
         calls.append(user)
         if len(calls) == 1:
-            return ChunkAnnotation(theme="t", propositions=_props(
-                [(n, f"claim {n} stands on record")
-                 for n in own if n != bad]
-                + [(bad, f"the registry should reflect {bad}")]))
-        return ChunkAnnotation(theme="t2", propositions=_props(
-            [(bad, f"claim {bad} stands on record too")]))
+            return _out(NID, f"the registry should reflect {NID}")
+        return _out(NID, f"claim {NID} stands on record too")
 
-    ann = annotate.annotate_chunk(LLMClient(mock=stub), GRAPH, CHUNK, TOPIC)
+    got = _repair(stub)
     assert len(calls) == 2
-    assert "PARTIALLY accepted" in calls[1]
-    assert f"- {bad}: contains 'should'" in calls[1]
-    # accepted nodes are listed as fixed, not re-asked
-    assert all(f"- {n}: claim {n} stands on record" in calls[1]
-               for n in own if n != bad)
-    got = {p.node_id: p.proposition for p in ann.propositions}
-    assert set(got) == set(own)
-    assert got[bad] == f"claim {bad} stands on record too"
-    assert ann.theme == "t"                    # attempt-1 theme kept
+    assert "YOUR PREVIOUS ATTEMPT was rejected" in calls[1]
+    assert "'should'" in calls[1]
+    assert got == f"claim {NID} stands on record too"
 
 
 def test_bare_number_ids_are_discarded_not_normalized():
-    """The exact failure from the killed groq run: the retry returns bare
-    numeric ids. They are discarded, the node stays failing with the
-    exact-id error, and after the budget the raise names it."""
-    own = CHUNK["own"]
-    bad = own[0]
+    """A reply keyed to a bare numeric id is discarded, the node stays
+    failing with the exact-id error, and after the budget the raise names
+    it."""
+    calls = []
 
     def stub(kind, schema, system, user):
-        good = _props([(n, f"claim {n} stands on record")
-                       for n in own if n != bad])
-        # every attempt keys the last node WRONG (prefix dropped)
-        return ChunkAnnotation(theme="t", propositions=good + _props(
-            [(bad.replace("node-", ""), f"claim {bad} stands on record")]))
+        calls.append(user)
+        return _out(NID.replace("node-", ""), f"claim {NID} stands on record")
 
     try:
-        annotate.annotate_chunk(LLMClient(mock=stub), GRAPH, CHUNK, TOPIC)
+        _repair(stub)
         raise AssertionError("should have raised")
     except ValueError as e:
-        assert bad in str(e) and "EXACTLY this id" in str(e)
+        assert NID in str(e) and "EXACTLY this id" in str(e)
+    assert len(calls) == 2
 
 
-def test_duplicate_across_attempts_rejected():
-    """A retry that duplicates an ACCEPTED proposition is rejected for that
-    node (uniqueness holds across kept + new)."""
-    own = CHUNK["own"]
-    a, b = own[0], own[1]
+def test_duplicate_of_a_case_proposition_rejected():
+    other = next(n for n in CHUNK["own"] if n != NID)
+
+    def stub(kind, schema, system, user):
+        return _out(NID, CASE[other])           # verbatim copy of a chunkmate
+
+    try:
+        _repair(stub)
+        raise AssertionError("should have raised")
+    except ValueError as e:
+        assert NID in str(e) and "duplicates" in str(e)
+
+
+def test_word_bounds_reach_the_repair():
     calls = []
 
     def stub(kind, schema, system, user):
         calls.append(user)
         if len(calls) == 1:
-            return ChunkAnnotation(theme="t", propositions=_props(
-                [(n, f"claim {n} stands on record") for n in own
-                 if n != b] + [(b, "it ought to be so")]))
-        # retry duplicates a's accepted text for b
-        return ChunkAnnotation(theme="t", propositions=_props(
-            [(b, f"claim {a} stands on record")]))
+            return _out(NID, "too short")
+        return _out(NID, f"claim {NID} is attested by three separate "
+                         f"registries kept in the town")
 
-    try:
-        annotate.annotate_chunk(LLMClient(mock=stub), GRAPH, CHUNK, TOPIC)
-        raise AssertionError("should have raised")
-    except ValueError as e:
-        assert b in str(e) and "duplicates" in str(e)
+    got = _repair(stub, min_words=10, max_words=30)
+    assert len(calls) == 2 and got.startswith(f"claim {NID}")

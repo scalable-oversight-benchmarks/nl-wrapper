@@ -362,7 +362,7 @@ Return a relation for every listed link, keyed by the given source and
 target ids."""
 
 
-# ── combined node+edge annotation (--annotate-edges) ───────────────────────
+# ── per-node annotation: proposition + outgoing relations ───────────────────────
 # A condensed merge of EDGE_SYSTEM / ATTACK_EDGE_SYSTEM for the per-node
 # combined call (annotate.annotate_chunk_with_edges): each call carries at
 # most a few links, individually labeled with their direction, so the

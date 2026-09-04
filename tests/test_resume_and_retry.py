@@ -106,7 +106,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
     output is identical."""
     ckpt = str(tmp_path / "decoration_checkpoint.json")
     base = pipeline.oracle_mock(GRAPH)
-    res1 = pipeline.run(LLMClient(mock=base), GRAPH, annotate_mode="waves",
+    res1 = pipeline.run(LLMClient(mock=base), GRAPH,
                         checkpoint_path=ckpt, log=lambda *a, **k: None)
     data = json.loads(Path(ckpt).read_text())
     assert data["stage"] == "decorated" and data["lr_reasons"]
@@ -117,7 +117,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
             f"resume regenerated {kind}")
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res2 = pipeline.run(LLMClient(mock=poisoned), GRAPH, annotate_mode="waves",
+    res2 = pipeline.run(LLMClient(mock=poisoned), GRAPH,
                         checkpoint_path=ckpt, resume=True,
                         log=lambda *a, **k: None)
     assert res2["glossary"] == res1["glossary"]
@@ -145,10 +145,10 @@ def test_stale_checkpoint_ignored(tmp_path):
         return pipeline.oracle_mock(GRAPH)(kind=kind, schema=schema,
                                            system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=counting), GRAPH, annotate_mode="waves",
+    res = pipeline.run(LLMClient(mock=counting), GRAPH,
                        checkpoint_path=str(ckpt), resume=True,
                        log=lambda *a, **k: None)
-    assert "annotate" in kinds and "edge_reasons" in kinds   # regenerated
+    assert "annotate_edges" in kinds                        # regenerated
     assert res["glossary"]
 
 

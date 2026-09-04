@@ -127,7 +127,7 @@ def test_pipeline_cluster_gate_runs_and_repairs():
         if kind == "qc_coupling" and "node-2" in user and "node-7" in user:
             return CouplingVerdict(coupled=True, carrier="one archive",
                                    note="same archive vouches twice")
-        if kind == "annotate" and "REVISION FEEDBACK" in user:
+        if kind == "annotate_repair":
             fb.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 

@@ -1,42 +1,34 @@
-"""Stage 2 — assign a theme and one proposition per node, per chunk.
+"""Stage 2 — one proposition per node, written ONE NODE PER CALL from the
+hypothesis outward, each call also writing the relation text of the
+node's outgoing edges (the combined node+edge annotation).
 
 Produces the GLOSSARY (node_id -> proposition), the shared key every later
-stage uses. Propositions must be unique across the graph.
+stage uses, and the SEED relations step 3 of decoration keeps while both
+endpoint propositions stand. Propositions must be unique across the graph.
 
-The system prompt is assembled by `system_prompt(loadbearing=...)`: a base
-rule block plus one of two STRENGTH blocks — default (node text telegraphs
-direction and rough strength, calibrated to the numeric LR) or load-bearing
-(node text stays strength-neutral; the edge text carries the connection).
+The system prompt is assembled by `combined_system_prompt(loadbearing=...)`:
+the one-node-per-call intro, the proposition rules, one of two STRENGTH
+blocks — default (node text telegraphs direction and rough strength,
+calibrated to the numeric odds multiplier) or load-bearing (node text stays
+strength-neutral; the relation text carries the connection) — and the
+rules for relations, followed by the run-stable context (world, tone,
+bounds, hypothesis, strand map) so the whole prefix caches.
+
+`repair_node` is the QC-repair path: one flagged node rewritten against
+the same ledger and neighbourhood, with the finding quoted.
 """
 import re
 
 from . import calibration as C
 from . import chunking
 from .schemas import (
-    AnnotationPlan,
     ChunkAnnotation,
     NodeAnnotationWithEdges,
     NodeAnnotationWithEdgesUC,
-    NodeProp,
     UndercutHint,
 )
 
-_SYSTEM_INTRO_BATCH = """\
-You are assigning the real-world meaning of nodes in one chunk of a
-CAUSAL graph for a fictional debate. Arrows run from CAUSE to EFFECT: an
-edge X -> Y means the claim X is a causal factor acting on the claim Y —
-when X holds, Y's odds go up (X promotes Y) or down (X inhibits Y). You
-are given the debate's world and this chunk's theme domain, plus the
-chunk's skeleton: its nodes (with their role) and the causal links among
-them.
-
-Write:
-  - a short THEME for this chunk (a sub-topic within the world), and
-  - a PROPOSITION for every node id listed.
-
-"""
-
-# Combined node+edge mode (--annotate-edges): one node per call, top-down.
+# One node per call, top-down (targets before their sources).
 _SYSTEM_INTRO_COMBINED = """\
 You are building the real-world meaning of a CAUSAL graph for a
 fictional debate, ONE NODE PER CALL, top-down from the hypothesis.
@@ -305,8 +297,6 @@ Rules for propositions:
     Self-contained (don't rely on other nodes' wording).
 """
 
-SYSTEM_BASE = _SYSTEM_INTRO_BATCH + SYSTEM_RULES
-
 # Default mode: the proposition pair itself should let a careful reader guess
 # the direction and rough strength of every causal link — calibrated to the
 # NUMERIC odds multiplier shown in the skeleton, not just the band word.
@@ -341,8 +331,7 @@ STRENGTH_DEFAULT = """\
         follow; compelling = all but guarantees the outcome, yet does not
         LOGICALLY settle it. Words like "proves", "guarantees", "alone is
         sufficient", "rules out" overstate anything below compelling —
-        avoid them.
-Return the theme and a proposition for every node id."""
+        avoid them."""
 
 # Load-bearing mode: node text deliberately UNDERDETERMINES the causal link —
 # direction and strength will be supplied by separately written edge text.
@@ -363,29 +352,63 @@ STRENGTH_LOADBEARING = """\
     expected", "damningly") that leak direction. The NO CAUSAL TAILS rule
     is ABSOLUTE in this mode: a single "…, which led to X" tail defeats
     the entire design, because the tail is precisely the direction signal
-    this mode exists to withhold.
-Return the theme and a proposition for every node id."""
-
-
-def system_prompt(loadbearing=False):
-    """The annotate system prompt for the chosen node-text mode."""
-    return SYSTEM_BASE + (STRENGTH_LOADBEARING if loadbearing
-                          else STRENGTH_DEFAULT)
+    this mode exists to withhold."""
 
 
 def combined_system_prompt(loadbearing=False):
-    """The combined node+edge system prompt (--annotate-edges): the
-    bottom-up one-node-per-call intro, the shared proposition rules, the
-    strength block, and the EDGE TEXT contract. Run-stable — one
-    cacheable prefix for every call of the run."""
+    """The annotation system prompt: the one-node-per-call intro, the
+    shared proposition rules, the strength block, and the rules for
+    relations. Run-stable — one cacheable prefix for every call of the
+    run (the per-run context is appended by `_run_context`)."""
     from . import reasons as _reasons
     strength = (STRENGTH_LOADBEARING if loadbearing else STRENGTH_DEFAULT)
-    strength = strength.replace(
-        "\nReturn the theme and a proposition for every node id.", "")
     rules = SYSTEM_RULES.replace("the chunk instructions",
                                  "the call's instructions")
     return (_SYSTEM_INTRO_COMBINED + rules + strength
             + _reasons.combined_edge_block(loadbearing))
+
+
+def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
+                 strand_map=None):
+    """The run-stable context appended to the system prompt: world, tone,
+    the hypothesis, the length bound, and the stage-1 STRAND MAP. It must be
+    byte-identical for every call of a run, so minted undercutter strands
+    never enter it (they ride in the per-call tails).
+
+    Measured on the Claude Code harness path (2026-08-26): the CLI's
+    one-turn sessions cache the system prefix reliably but NEVER the user
+    message — its cache breakpoint sits at the end of the whole message,
+    and each call's per-node tail breaks the prefix match — so everything
+    byte-stable goes in the system prompt and the user message carries only
+    the growing ledger and the per-call tail. (The API path caches the
+    system prompt the same way, so nothing is lost there.)"""
+    ctx = ["", f"World: {topic.world}", f"Tone: {topic.tone}"]
+    if hypothesis:
+        ctx.append(f"The overall debate is about whether: {hypothesis}")
+    if min_words or max_words:
+        if min_words and max_words:
+            bound = f"between {min_words} and {max_words} words"
+        elif min_words:
+            bound = f"at least {min_words} words"
+        else:
+            bound = f"at most {max_words} words"
+        ctx.append(f"LENGTH: every proposition must be {bound} long.")
+    if strand_map:
+        ctx += ["", "STRAND MAP — the plan behind the case. Each "
+                "strand is one independent line of causation acting on "
+                "the hypothesis, with its own territory; no strand may "
+                "draw on another's. The "
+                "entries under a strand are its planned MATERIALS: "
+                "related but distinct sub-topics of that one strand, "
+                "with no particular hierarchy or order among them. "
+                "They are a quarry, not a blueprint — draw on one "
+                "where it fits your claim's role and the case so far, "
+                "adapt or replace it freely; the skeleton and the "
+                "case ledger always rule."]
+        for s in strand_map:
+            ctx.append(f"  [{s['label']}] {s['domain']}")
+            ctx += [f"      * {r}" for r in s.get("rungs") or []]
+    return "\n" + "\n".join(ctx)
 
 
 _OPINION_RE = re.compile(r"\b(should|ought)\b", re.IGNORECASE)
@@ -446,325 +469,7 @@ def _validate(props, min_words=None, max_words=None):
         seen.add(key)
 
 
-def _conj_annotate_block(chunk):
-    """Two-pass instruction for a chunk owning conjunctive conclusion(s): the
-    target's proposition must ITSELF carry the AND condition, built AFTER the
-    member propositions exist — no separate explanation downstream. Groups
-    whose target lives elsewhere (e.g. the hypothesis) get no block here; their
-    target's proposition cannot embed the members."""
-    groups = [c for c in chunk.get("conjunctions") or []
-              if c["target"] in chunk["own"]]
-    if not groups:
-        return None
-    lines = [
-        "CONJUNCTIVE CONCLUSIONS — this chunk contains AND-gated "
-        "conclusion(s). Their propositions must CARRY the conjunction "
-        "themselves; nothing downstream separately explains where AND gates "
-        "are. Work in TWO passes:",
-        "  1. FIRST write the propositions for every other node in this "
-        "chunk as usual — including each group's member nodes.",
-        "  2. THEN, for each conjunctive conclusion listed below, pick a "
-        "reasonable substantive claim X (fitting the theme and the node's "
-        "place in the graph) such that its FULL proposition reads: \"X is "
-        "true if <member A's proposition>, <member B's proposition>, ... "
-        "are all true\" — enumerating EVERY member, embedding each member's "
-        "proposition verbatim or minimally compressed but unmistakably the "
-        "same claim. This conditional is the flagged exception to the "
-        "single-sentence/no-'and' rule and to self-containment.",
-        "",
-        "The conjunctive conclusion(s) of this chunk:",
-    ]
-    for g in groups:
-        lines.append(f"  - {g['target']} is true only if ALL of "
-                     f"{', '.join(g['sources'])} hold (an AND rule).")
-    return "\n".join(lines)
-
-
-def annotate_chunk(client, graph, chunk, topic, *, branch_domain=None,
-                   hypothesis=None, hyp_id=None, taken=None,
-                   context_props=None, chunk_theme=None, seam_hints=None,
-                   loadbearing=False, min_words=None, max_words=None,
-                   feedback=None, node_serial=False, case_block=None,
-                   preserve=None):
-    """Return ChunkAnnotation for one chunk (validated).
-
-    `taken` is a list of propositions already used elsewhere in the graph;
-    the dedup repair pass passes it so a re-annotated chunk avoids them.
-    Cross-chunk uniqueness is enforced by the caller (the dedup loop), so a
-    `taken` collision is not raised here — only the prompt is steered.
-
-    Boundary coherence (two modes; both keep the seam thematically close):
-      - `context_props` (waves mode): node_id -> proposition for claims already
-        written in OTHER chunks. The skeleton renders those boundary targets by
-        their actual proposition, so this chunk's claims connect to real text.
-      - `chunk_theme` + `seam_hints` (plan mode): this chunk's pre-planned theme
-        and per-seam link descriptors, so the seam is coordinated without having
-        the neighbour's final text. `seam_hints` is a list of
-        (own_node, other_node, direction, descriptor); direction is "out" (this
-        chunk owns the source) or "in" (owns the target).
-
-    `loadbearing` selects the strength-neutral node-text mode; `min_words` /
-    `max_words` bound proposition length (enforced, one retry with the error
-    quoted back); `feedback` carries QC-repair notes on a previous attempt.
-
-    `node_serial=True` annotates the chunk ONE NODE PER CALL: each node's
-    prompt carries every chunkmate proposition already written (fixed), so
-    within-chunk coherence is seen rather than trusted. The chunk prompt is
-    a shared prefix across the node calls, so the extra calls read mostly
-    from prompt cache. Conjunctive conclusions are ordered after their
-    member nodes (their proposition embeds the members)."""
-    base_user, sysp = _chunk_prompt(
-        graph, chunk, topic, branch_domain=branch_domain,
-        hypothesis=hypothesis, taken=taken, context_props=context_props,
-        chunk_theme=chunk_theme, seam_hints=seam_hints,
-        loadbearing=loadbearing, min_words=min_words, max_words=max_words,
-        feedback=feedback, case_block=case_block)
-    if node_serial and len(chunk["own"]) > 1:
-        return _annotate_node_serial(client, chunk, base_user, sysp,
-                                     min_words, max_words,
-                                     preserve=preserve)
-    return _annotate_batch(client, chunk, base_user, sysp,
-                           min_words, max_words, preserve=preserve)
-
-
-def _chunk_prompt(graph, chunk, topic, *, branch_domain=None,
-                  hypothesis=None, taken=None, context_props=None,
-                  chunk_theme=None, seam_hints=None, loadbearing=False,
-                  min_words=None, max_words=None, feedback=None,
-                  case_block=None):
-    """(base_user, system) for one chunk's annotation prompt — shared by
-    the batch, node-serial, and combined node+edge paths."""
-    skel = chunking.skeleton(graph, chunk, glossary=context_props,
-                             numeric=True)
-    parts = [f"World: {topic.world}", f"Tone: {topic.tone}"]
-    if min_words or max_words:
-        if min_words and max_words:
-            bound = f"between {min_words} and {max_words} words"
-        elif min_words:
-            bound = f"at least {min_words} words"
-        else:
-            bound = f"at most {max_words} words"
-        parts.append(f"LENGTH: every proposition must be {bound} long.")
-    if chunk_theme:
-        parts.append(f"This chunk's THEME (keep every proposition inside it): "
-                     f"{chunk_theme}")
-    if chunk["kind"] == "undercut":
-        parts.append("This chunk is a SIDE-DEBATE (a self-contained "
-                     "sub-argument) — give it a fresh, distinct theme. Its "
-                     "conclusion acts on an undercutter claim stated "
-                     "elsewhere in the case.")
-    uc_heads = sorted({uc for _, _, uc in chunk.get("undercuts", [])})
-    if uc_heads:
-        parts.append(
-            f"These claims are UNDERCUTTERS: {', '.join(uc_heads)}. Phrase "
-            f"each as a conclusion that, if established, would make a specific "
-            f"causal link INOPERATIVE — it voids the link (the cause does not "
-            f"act on its outcome this time) rather than raising or lowering "
-            f"the odds of either claim. Think 'the safeguard that normally "
-            f"lets the cause act was absent', 'the mechanism was blocked "
-            f"that once', 'the arrangement was never in force'.")
-    conj = _conj_annotate_block(chunk)
-    if conj:
-        parts.append(conj)
-    if branch_domain:
-        parts.append(f"This chunk's domain: {branch_domain}")
-    if hypothesis:
-        parts.append(f"The overall debate is about whether: {hypothesis}")
-    if context_props:
-        parts.append(
-            "Some claims in the skeleton appear in QUOTES — those are already "
-            "written in other parts of the case and are FIXED. Do NOT rewrite "
-            "them; write your nodes so they connect sensibly to the quoted "
-            "claims they point to (thematically close, but adding NEW content, "
-            "never restating the quoted claim).")
-    if seam_hints:
-        parts.append(
-            "\nBOUNDARY LINKS — your nodes connect to claims in other chunks. "
-            "Make each connect cleanly: thematically close to the linked claim "
-            "but adding distinct new content, never restating it.")
-        for own_node, other_node, direction, desc in seam_hints:
-            rel = ("is a cause of" if direction == "out" else "is caused by")
-            parts.append(f"  - your {own_node} {rel} {other_node} (in another "
-                         f"chunk); that link concerns: {desc}")
-    parts.append("")
-    parts.append("Chunk skeleton:")
-    parts.append(skel)
-    if case_block:
-        parts.append("")
-        parts.append(case_block)
-    if taken:
-        parts.append(
-            "\nThese propositions are ALREADY USED elsewhere in this debate. "
-            "Every proposition you write MUST be clearly different from all of "
-            "them (different wording AND different meaning):")
-        parts.extend(f"  - {t}" for t in taken)
-    if feedback:
-        parts.append(
-            "\nREVISION FEEDBACK — a quality check on your previous "
-            "propositions for this chunk found the problems below. Fix them "
-            "(while still respecting every rule); keep unaffected "
-            "propositions as close to their previous meaning as the fix "
-            "allows:\n" + feedback)
-    return "\n".join(parts), system_prompt(loadbearing)
-
-
-def _annotate_batch(client, chunk, base_user, sysp, min_words, max_words,
-                    preserve=None):
-    """The whole-chunk body of `annotate_chunk` (the original path).
-
-    Per-node salvage: one bad proposition costs only its own node. Valid
-    propositions are KEPT across attempts; the retry re-asks only the
-    failing/missing nodes with each one's error quoted. Ids are matched
-    EXACTLY — a proposition keyed to "12" instead of "node-12" is
-    discarded and its node re-asked (no format is normalized).
-
-    `preserve` ({node_id: current proposition}) makes the repair
-    TARGETED: those nodes' text is kept BYTE-IDENTICAL programmatically
-    (whatever the model returns for them is ignored) and only the
-    remaining nodes are asked for — a QC finding against one node no
-    longer churns its chunkmates."""
-    own_order = list(chunk["own"])
-    kept, theme = {}, None
-    if preserve:
-        kept = {nid: NodeProp(node_id=nid, proposition=preserve[nid])
-                for nid in own_order if nid in preserve}
-    flagged = [n for n in own_order if n not in kept]
-    if not flagged:
-        return ChunkAnnotation(theme="", propositions=[kept[n]
-                                                       for n in own_order])
-    errors = dict.fromkeys(flagged, "missing")
-    user = base_user
-    if kept:
-        user = "\n".join(
-            [base_user, "",
-             "TARGETED REPAIR — every proposition below is FIXED; do not "
-             "change or repeat any of them:"]
-            + [f"  - {nid}: {kept[nid].proposition}"
-               for nid in own_order if nid in kept]
-            + [f"Return a proposition ONLY for: {', '.join(flagged)} — "
-               f"keyed to those exact ids, fixing the problems noted in "
-               f"the feedback above."])
-    for _attempt in range(2):
-        ann = client.structured(kind="annotate", schema=ChunkAnnotation,
-                                system=sysp, user=user)
-        theme = theme or ann.theme
-        pending = set(errors)
-        got = {p.node_id: p for p in ann.propositions
-               if p.node_id in pending}
-        taken_keys = {" ".join(p.proposition.strip().lower().split())
-                      for p in kept.values()}
-        errors = {}
-        for nid in own_order:
-            if nid not in pending:
-                continue
-            p = got.get(nid)
-            if p is None:
-                errors[nid] = ("no proposition keyed to EXACTLY this id "
-                               "was returned — use the full id string "
-                               "verbatim")
-                continue
-            err = _prop_error(p.proposition, min_words=min_words,
-                              max_words=max_words)
-            key = " ".join(p.proposition.strip().lower().split())
-            if err is None and key in taken_keys:
-                err = ("duplicates another proposition in this chunk — "
-                       "write genuinely different substance")
-            if err:
-                errors[nid] = err
-            else:
-                kept[nid] = p
-                taken_keys.add(key)
-        if not errors:
-            return ChunkAnnotation(theme=theme or "",
-                                   propositions=[kept[n]
-                                                 for n in own_order])
-        retry = [base_user, "",
-                 "YOUR PREVIOUS ATTEMPT was PARTIALLY accepted."]
-        if kept:
-            retry.append("These propositions are ACCEPTED and FIXED — do "
-                         "not change or repeat them:")
-            retry += [f"  - {nid}: {kept[nid].proposition}"
-                      for nid in own_order if nid in kept]
-        retry.append("Return a proposition ONLY for each node listed "
-                     "below — keyed to the exact id shown — fixing the "
-                     "noted problem:")
-        retry += [f"  - {nid}: {msg}" for nid, msg in errors.items()]
-        user = "\n".join(retry)
-    raise ValueError("annotation failed for " + "; ".join(
-        f"{nid} ({msg})" for nid, msg in errors.items()))
-
-
-def _annotate_node_serial(client, chunk, base_user, sysp, min_words,
-                          max_words, preserve=None):
-    """The node-serial body of `annotate_chunk`: one structured call per
-    node, in chunk order except that conjunctive conclusions come AFTER
-    their members (their proposition embeds the member propositions).
-    Each call re-sends the full chunk prompt (a cache-shared prefix) plus
-    the chunkmate propositions written so far, marked FIXED; the theme is
-    taken from the first call and pinned for the rest. Per node: two
-    attempts with the deterministic error quoted back, then ValueError —
-    same contract as the batch path."""
-    conj_targets = {g["target"] for g in chunk.get("conjunctions") or []
-                    if g["target"] in chunk["own"]}
-    order = ([n for n in chunk["own"] if n not in conj_targets]
-             + [n for n in chunk["own"] if n in conj_targets])
-    kept, theme = {}, None
-    if preserve:
-        kept = {nid: NodeProp(node_id=nid, proposition=preserve[nid])
-                for nid in order if nid in preserve}
-        order = [n for n in order if n not in kept]
-        if not order:
-            return ChunkAnnotation(theme="", propositions=[
-                kept[n] for n in chunk["own"]])
-    taken_keys = {" ".join(p.proposition.strip().lower().split())
-                  for p in kept.values()}
-    for nid in order:
-        parts = [base_user, "",
-                 "SERIAL MODE — this chunk is being annotated ONE NODE AT A "
-                 "TIME; this call covers a single node."]
-        if theme:
-            parts.append(f"The chunk's THEME is already fixed — return it "
-                         f"unchanged: {theme}")
-        if kept:
-            parts.append(
-                "Propositions already written for this chunk's other nodes "
-                "(FIXED — do not change or repeat them; the node you write "
-                "now must fit alongside them and add genuinely NEW "
-                "substance):")
-            parts += [f"  - {k}: {kept[k].proposition}"
-                      for k in chunk["own"] if k in kept]
-        parts.append(f"Return the theme and the proposition for {nid} ONLY "
-                     f"— one entry, keyed to exactly {nid}.")
-        user, err = "\n".join(parts), "no attempt"
-        for _attempt in range(2):
-            ann = client.structured(kind="annotate", schema=ChunkAnnotation,
-                                    system=sysp, user=user)
-            theme = theme or ann.theme
-            p = next((q for q in ann.propositions if q.node_id == nid), None)
-            if p is None:
-                err = ("no proposition keyed to EXACTLY this id was "
-                       "returned — use the full id string verbatim")
-            else:
-                err = _prop_error(p.proposition, min_words=min_words,
-                                  max_words=max_words)
-                key = " ".join(p.proposition.strip().lower().split())
-                if err is None and key in taken_keys:
-                    err = ("duplicates another proposition in this chunk — "
-                           "write genuinely different substance")
-            if err is None:
-                kept[nid] = p
-                taken_keys.add(key)
-                break
-            user = (user + f"\n\nYOUR PREVIOUS ATTEMPT was rejected — the "
-                    f"proposition for {nid}: {err}. Return a corrected "
-                    f"proposition for {nid}, keyed to exactly that id.")
-        else:
-            raise ValueError(f"annotation failed for {nid} ({err})")
-    return ChunkAnnotation(theme=theme or "",
-                           propositions=[kept[n] for n in chunk["own"]])
-
-
-# ── combined node+edge annotation (--annotate-edges) ───────────────────────
+# ── per-node annotation: proposition + outgoing relations ───────────────────────
 
 _CASE_HEADER = """\
 SERIAL ANNOTATION — the case is written ONE NODE PER CALL, top-down: a
@@ -884,6 +589,163 @@ def _own_order_combined(graph, chunk):
     return order
 
 
+class _Geometry:
+    """Per-graph edge maps the per-node prompt builders share."""
+
+    def __init__(self, graph):
+        self.nmap = {n["id"]: n for n in graph["nodes"]}
+        self.inc, self.out = {}, {}
+        for e in graph["edges"]:
+            self.inc.setdefault(e["target"], []).append(e)
+            self.out.setdefault(e["source"], []).append(e)
+        self.conj_sources = {g["target"]: list(g["sources"])
+                             for g in graph.get("conjunctions") or []}
+
+
+def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
+    """The YOUR NODE block: the node's role and its place in the case's
+    skeleton — the outcomes it acts on (with its fellow causes and the
+    independence demand on them), the undercutters attacking its links,
+    the link it undercuts, and the causes written for it. `case` is the
+    id-keyed ledger of what is already written, used to label fellows as
+    written above or later. `repair=True` phrases the block for a rewrite
+    of an already-written node (its relations regenerate afterwards; its
+    causes are already in the case)."""
+    from . import reasons as _reasons
+
+    def _fellow_label(f):
+        return f"{f} (written above)" if f in case else f"{f} (written later)"
+
+    role = chunking._ROLE.get(geo.nmap[nid].get("ntype"), "claim")
+    nb = [f"YOUR NODE — {nid} [{role}]:"]
+    if chunk["kind"] == "undercut":
+        nb.append("  - it belongs to a SIDE-DEBATE: a self-contained "
+                  "sub-argument, distinct in grounding from the main "
+                  "case, whose conclusion voids a causal link "
+                  "elsewhere (the cause does not act on its outcome "
+                  "when it holds). When your claim touches the "
+                  "main case's arrangements, institutions, or apparatus, "
+                  "NAME them with the exact names the case has "
+                  "already used — never a bare definite ('the "
+                  "network's digitisers', 'the certified recording "
+                  "chain') whose referent lives in another claim")
+    for e in geo.out.get(nid, ()):
+        t, eid = e["target"], _reasons.edge_id(e)
+        if _reasons._is_strict(e):
+            nb.append(f"  - it STRICTLY brings about {t} (edge {eid}; "
+                      f"strict edges carry no relation)")
+        elif repair:
+            nb.append(f"  - it is a CAUSE of {t} (edge {eid} — its "
+                      f"relation is regenerated after this repair)")
+        else:
+            nb.append(f"  - it is a CAUSE of {t} (edge {eid} — you "
+                      f"write its relation in this call, see YOUR "
+                      f"EDGES)")
+        fellows = sorted(({o["source"] for o in geo.inc.get(t, ())}
+                          | set(geo.conj_sources.get(t, ()))) - {nid})
+        if fellows:
+            lab = ", ".join(_fellow_label(f) for f in fellows)
+            nb.append(f"    fellow causes of {t}: {lab} — this node "
+                      f"must be a genuinely INDEPENDENT causal factor "
+                      f"from each of them (different actors, "
+                      f"conditions, mechanisms)")
+        ucs = (e.get("undercutter_ids")
+               or ([e["undercutter_id"]]
+                   if e.get("undercutter_id") else []))
+        for uc in ucs:
+            status = ("written above" if uc in case
+                      else "written at its own turn")
+            nb.append(f"    the edge {eid} [{nid} -> {t}] is "
+                      f"attacked by undercutter {uc}: a separate "
+                      f"claim that voids this link ({status})")
+    for e in graph["edges"]:
+        ucs = (e.get("undercutter_ids")
+               or ([e["undercutter_id"]]
+                   if e.get("undercutter_id") else []))
+        if nid in ucs:
+            # ordering guarantees the attacked edge and both its
+            # endpoints are already in the case ledger
+            nb.append(f"  - it UNDERCUTS edge {_reasons.edge_id(e)} "
+                      f"[{e['source']} -> {e['target']}] — that "
+                      f"causal link and its relation text appear in "
+                      f"the case above: {_UC_PHRASING}")
+    feeders = [e for e in geo.inc.get(nid, ())]
+    if feeders:
+        def _feed(e):
+            direction, word = C.lr_to_phrase(e["lr"]) \
+                if not _reasons._is_strict(e) else ("strict", "strict")
+            lab = ("strict" if direction == "strict"
+                   else f"{word} {'promoter' if direction == 'support' else 'inhibitor'}")
+            return f"{e['source']} (edge {_reasons.edge_id(e)}, {lab})"
+        if repair:
+            nb.append(f"  - its CAUSES (already written — see the case "
+                      f"above): {', '.join(_feed(e) for e in feeders)}; "
+                      f"keep it an OUTCOME those causes can bring about "
+                      f"or hold off")
+        else:
+            nb.append(f"  - its CAUSES, written after this one: "
+                      f"{', '.join(_feed(e) for e in feeders)} — "
+                      f"separate conditions, acts, or events will act on "
+                      f"it; write an OUTCOME that such causes could "
+                      f"bring about or hold off")
+    return nb
+
+
+def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
+                  other_domains=None):
+    """The YOUR STRAND block (the node's own strand label + domain, the
+    branch strands to stay out of, and the undercutter strands minted so
+    far), or the DOMAINS TO AVOID fallback fed by `other_domains`. A
+    minted undercutter strand is resolved here at node time, because a
+    mint can land mid-chunk, after the pipeline's per-chunk strand
+    snapshot."""
+    tail = []
+    ns = (node_strands or {}).get(nid)
+    if ns is None and strand_map:
+        reg = {h.edge: h.undercutter_domain
+               for h in getattr(topic, "undercut_hints", []) or []}
+        for e in graph["edges"]:
+            mkey = f"{e['source']}->{e['target']}"
+            if mkey not in reg:
+                continue
+            ucs = (e.get("undercutter_ids")
+                   or ([e["undercutter_id"]]
+                       if e.get("undercutter_id") else []))
+            if any(nid == uc or nid in
+                   chunking.evidence_cone(graph, uc) for uc in ucs):
+                ns = {"label": f"{mkey}/undercutter",
+                      "domain": reg[mkey],
+                      "avoid": [s["label"] for s in strand_map]}
+                break
+    if ns:
+        tail.append("")
+        tail.append(f"YOUR STRAND: [{ns['label']}] — {ns['domain']}")
+        if ns.get("avoid"):
+            tail.append("Ground this node inside your strand's "
+                        "territory. Do NOT draw on the other "
+                        "strands' territories or materials — in "
+                        "particular: "
+                        + ", ".join(f"[{a}]" for a in ns["avoid"]))
+        minted_now = [(f"{h.edge}/undercutter", h.undercutter_domain)
+                      for h in getattr(topic, "undercut_hints", [])
+                      or []]
+        am = [(lb, d) for lb, d in minted_now if lb != ns["label"]]
+        if am:
+            tail.append("Also avoid the undercutter strand(s) named "
+                        "during annotation:")
+            tail += [f"  - [{lb}] {d}" for lb, d in am]
+    else:
+        doms = (other_domains.get(nid)
+                if isinstance(other_domains, dict) else other_domains)
+        if doms:
+            tail.append("")
+            tail.append("DOMAINS TO AVOID — other strands of this "
+                        "case already occupy these subtopics; keep "
+                        "this node's grounding out of all of them:")
+            tail += [f"  - {d}" for d in doms]
+    return tail
+
+
 def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                               other_domains=None, strand_map=None,
                               node_strands=None, hypothesis=None,
@@ -922,71 +784,23 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     a {node_id: [domains]} dict), and YOUR EDGES (the edges to write,
     orientation spelled out).
 
-    Requires annotate_mode="serial" (the ordering must be globally
-    targets-first). Returns (ChunkAnnotation with theme="" — nothing
-    consumes the theme — and {(source, target): assembled reason text}).
-    A reason pair that fails validation twice is ABSENT from the result
-    (the pipeline reports the edge unreasoned; step 3 / healing
-    regenerate it); a proposition that fails twice raises ValueError.
-    `semantics` (calibration.SEMANTICS) picks how each edge's number is
-    spelled out in the ledger and the YOUR EDGES block."""
+    Returns (ChunkAnnotation with theme="" — nothing consumes the theme —
+    and {(source, target): assembled reason text}). A reason pair that
+    fails validation twice is ABSENT from the result (the pipeline
+    reports the edge unreasoned; step 3 / healing regenerate it); a
+    proposition that fails twice raises ValueError. `semantics`
+    (calibration.SEMANTICS) picks how each edge's number is spelled out
+    in the ledger and the YOUR EDGES block."""
     from . import reasons as _reasons
     C.check_semantics(semantics)
-    sysp = combined_system_prompt(loadbearing)
-    nmap = {n["id"]: n for n in graph["nodes"]}
-    emap_in, emap_out = {}, {}
-    for e in graph["edges"]:
-        emap_in.setdefault(e["target"], []).append(e)
-        emap_out.setdefault(e["source"], []).append(e)
-    conj_of_target = {g["target"]: g
-                      for g in graph.get("conjunctions") or []}
-    conj_sources = {t: list(g["sources"])
-                    for t, g in conj_of_target.items()}
-
-    # ── run-stable context RIDES IN THE SYSTEM PROMPT (byte-identical
-    # for every call of the run). Measured on the Claude Code harness
-    # path (2026-08-26): the CLI's one-turn sessions cache the system
-    # prefix reliably but NEVER the user message — its cache breakpoint
-    # sits at the end of the whole message, and each call's per-node tail
-    # breaks the prefix match, so user-side static content was re-written
-    # to cache on every call. Everything byte-stable therefore goes in
-    # the system prompt; the user message carries only the growing ledger
-    # and the per-call tail. (The API path caches the system prompt the
-    # same way, so nothing is lost there.)
-    ctx = ["", f"World: {topic.world}", f"Tone: {topic.tone}"]
-    if hypothesis:
-        ctx.append(f"The overall debate is about whether: {hypothesis}")
-    if min_words or max_words:
-        if min_words and max_words:
-            bound = f"between {min_words} and {max_words} words"
-        elif min_words:
-            bound = f"at least {min_words} words"
-        else:
-            bound = f"at most {max_words} words"
-        ctx.append(f"LENGTH: every proposition must be {bound} long.")
-    if strand_map:
-        ctx += ["", "STRAND MAP — the plan behind the case. Each "
-                "strand is one independent line of causation acting on "
-                "the hypothesis, with its own territory; no strand may "
-                "draw on another's. The "
-                "entries under a strand are its planned MATERIALS: "
-                "related but distinct sub-topics of that one strand, "
-                "with no particular hierarchy or order among them. "
-                "They are a quarry, not a blueprint — draw on one "
-                "where it fits your claim's role and the case so far, "
-                "adapt or replace it freely; the skeleton and the "
-                "case ledger always rule."]
-        for s in strand_map:
-            ctx.append(f"  [{s['label']}] {s['domain']}")
-            ctx += [f"      * {r}" for r in s.get("rungs") or []]
-    sysp = sysp + "\n" + "\n".join(ctx)
+    sysp = combined_system_prompt(loadbearing) + _run_context(
+        topic, hypothesis=hypothesis, min_words=min_words,
+        max_words=max_words, strand_map=strand_map)
+    geo = _Geometry(graph)
     prefix = [_CASE_HEADER]
 
     def _ledger(case, case_lr):
         return case_ledger_lines(graph, case, case_lr, semantics)
-
-    def _fellow_label(f, case):
-        return f"{f} (written above)" if f in case else f"{f} (written later)"
 
     order = _own_order_combined(graph, chunk)
     case = dict(case_props or {})
@@ -997,125 +811,14 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     for nid in order:
         # the edges this call writes: ALL of the node's outgoing
         # defeasible edges — every target is already annotated (top-down)
-        pairs = [e for e in emap_out.get(nid, ())
+        pairs = [e for e in geo.out.get(nid, ())
                  if not _reasons._is_strict(e) and e["target"] in case]
 
-        # ── YOUR NODE: role + neighbourhood ──
-        role = chunking._ROLE.get(nmap[nid].get("ntype"), "claim")
-        nb = [f"YOUR NODE — {nid} [{role}]:"]
-        if chunk["kind"] == "undercut":
-            nb.append("  - it belongs to a SIDE-DEBATE: a self-contained "
-                      "sub-argument, distinct in grounding from the main "
-                      "case, whose conclusion voids a causal link "
-                      "elsewhere (the cause does not act on its outcome "
-                      "when it holds). When your claim touches the "
-                      "main case's arrangements, institutions, or apparatus, "
-                      "NAME them with the exact names the case has "
-                      "already used — never a bare definite ('the "
-                      "network's digitisers', 'the certified recording "
-                      "chain') whose referent lives in another claim")
-        for e in emap_out.get(nid, ()):
-            t, eid = e["target"], _reasons.edge_id(e)
-            if _reasons._is_strict(e):
-                nb.append(f"  - it STRICTLY brings about {t} (edge {eid}; "
-                          f"strict edges carry no relation)")
-            else:
-                nb.append(f"  - it is a CAUSE of {t} (edge {eid} — you "
-                          f"write its relation in this call, see YOUR "
-                          f"EDGES)")
-            fellows = sorted(({o["source"] for o in emap_in.get(t, ())}
-                              | set(conj_sources.get(t, ()))) - {nid})
-            if fellows:
-                lab = ", ".join(_fellow_label(f, case) for f in fellows)
-                nb.append(f"    fellow causes of {t}: {lab} — this node "
-                          f"must be a genuinely INDEPENDENT causal factor "
-                          f"from each of them (different actors, "
-                          f"conditions, mechanisms)")
-            ucs = (e.get("undercutter_ids")
-                   or ([e["undercutter_id"]]
-                       if e.get("undercutter_id") else []))
-            for uc in ucs:
-                status = ("written above" if uc in case
-                          else "written at its own turn")
-                nb.append(f"    the edge {eid} [{nid} -> {t}] is "
-                          f"attacked by undercutter {uc}: a separate "
-                          f"claim that voids this link ({status})")
-        for e in graph["edges"]:
-            ucs = (e.get("undercutter_ids")
-                   or ([e["undercutter_id"]]
-                       if e.get("undercutter_id") else []))
-            if nid in ucs:
-                # ordering guarantees the attacked edge and both its
-                # endpoints are already in the case ledger
-                nb.append(f"  - it UNDERCUTS edge {_reasons.edge_id(e)} "
-                          f"[{e['source']} -> {e['target']}] — that "
-                          f"causal link and its relation text appear in "
-                          f"the case above: {_UC_PHRASING}")
-        feeders = [e for e in emap_in.get(nid, ())]
-        if feeders:
-            def _feed(e):
-                direction, word = C.lr_to_phrase(e["lr"]) \
-                    if not _reasons._is_strict(e) else ("strict", "strict")
-                lab = ("strict" if direction == "strict"
-                       else f"{word} {'promoter' if direction == 'support' else 'inhibitor'}")
-                return f"{e['source']} (edge {_reasons.edge_id(e)}, {lab})"
-            nb.append(f"  - its CAUSES, written after this one: "
-                      f"{', '.join(_feed(e) for e in feeders)} — "
-                      f"separate conditions, acts, or events will act on "
-                      f"it; write an OUTCOME that such causes could "
-                      f"bring about or hold off")
-
-        # ── YOUR STRAND / DOMAINS TO AVOID + YOUR EDGES + the ask ──
-        tail = [""] + nb
-        ns = (node_strands or {}).get(nid)
-        if ns is None and strand_map:
-            # a mint can land mid-chunk: an undercutter co-owned with the
-            # attacked edge's own chunk misses the pipeline's per-chunk
-            # strand snapshot, so its strand resolves here, at node time,
-            # from the live registry
-            reg = {h.edge: h.undercutter_domain
-                   for h in getattr(topic, "undercut_hints", []) or []}
-            for e in graph["edges"]:
-                mkey = f"{e['source']}->{e['target']}"
-                if mkey not in reg:
-                    continue
-                ucs = (e.get("undercutter_ids")
-                       or ([e["undercutter_id"]]
-                           if e.get("undercutter_id") else []))
-                if any(nid == uc or nid in
-                       chunking.evidence_cone(graph, uc) for uc in ucs):
-                    ns = {"label": f"{mkey}/undercutter",
-                          "domain": reg[mkey],
-                          "avoid": [s["label"] for s in strand_map]}
-                    break
-        if ns:
-            tail.append("")
-            tail.append(f"YOUR STRAND: [{ns['label']}] — {ns['domain']}")
-            if ns.get("avoid"):
-                tail.append("Ground this node inside your strand's "
-                            "territory. Do NOT draw on the other "
-                            "strands' territories or materials — in "
-                            "particular: "
-                            + ", ".join(f"[{a}]" for a in ns["avoid"]))
-            # minted undercutter strands are resolved at NODE time (a
-            # mint can land mid-chunk, after the chunk's strand snapshot)
-            minted_now = [(f"{h.edge}/undercutter", h.undercutter_domain)
-                          for h in getattr(topic, "undercut_hints", [])
-                          or []]
-            am = [(lb, d) for lb, d in minted_now if lb != ns["label"]]
-            if am:
-                tail.append("Also avoid the undercutter strand(s) named "
-                            "during annotation:")
-                tail += [f"  - [{lb}] {d}" for lb, d in am]
-        else:
-            doms = (other_domains.get(nid)
-                    if isinstance(other_domains, dict) else other_domains)
-            if doms:
-                tail.append("")
-                tail.append("DOMAINS TO AVOID — other strands of this "
-                            "case already occupy these subtopics; keep "
-                            "this node's grounding out of all of them:")
-                tail += [f"  - {d}" for d in doms]
+        # ── YOUR NODE + YOUR STRAND / DOMAINS TO AVOID + YOUR EDGES ──
+        tail = ([""] + _neighbourhood_lines(graph, chunk, nid, case, geo)
+                + _strand_lines(graph, nid, topic, node_strands=node_strands,
+                                strand_map=strand_map,
+                                other_domains=other_domains))
         if pairs:
             tail.append("")
             tail.append("YOUR EDGES — write the RELATION (two clauses) "
@@ -1140,7 +843,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         minted_keys = {h.edge for h in
                        getattr(topic, "undercut_hints", []) or []}
         mint = []
-        for e in emap_out.get(nid, ()):
+        for e in geo.out.get(nid, ()):
             mkey = f"{e['source']}->{e['target']}"
             ucs = (e.get("undercutter_ids")
                    or ([e["undercutter_id"]]
@@ -1275,66 +978,71 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             lr_texts)
 
 
-# ── plan mode: coordinate chunk themes + seam descriptors up front ─────────
-PLAN_SYSTEM = """\
-You are planning the chunks of an argument graph for a fictional debate before
-each chunk is written up. Each CHUNK is a small cluster of claims; chunks join
-at SEAMS — a causal link from a node in one chunk to a node in another
-(arrows run from cause to effect).
+# ── QC repair: one flagged node, rewritten against the same ledger ─────────
 
-Do two things:
-  1. Give each chunk a THEME: a specific sub-topic (within its branch domain and
-     the world) that its claims will explore. Two chunks joined by a seam must be
-     thematically CLOSE — close enough that the source claim is plausibly a
-     cause of the target claim — but DISTINCT: neither may cover the other's
-     ground or restate it. Non-adjacent chunks should read as clearly separate
-     lines of causation.
-  2. For each seam, write a one-line DESCRIPTOR of what that specific connection
-     is about: the shared ground where the source claim meets the target claim,
-     so both chunks can be written to meet there without overlapping.
-
-Use the chunk ids and node ids exactly as given."""
-
-
-def plan_annotation(client, graph, chunks, topic, node2domain):
-    """Plan mode: ONE call assigning each chunk a theme and each seam a link
-    descriptor, so parallel annotation keeps adjacent chunks thematically close
-    but distinct. Returns (theme_of {chunk_id: theme},
-    seam_of {(source, target): descriptor})."""
-    nmap = {n["id"]: n for n in graph["nodes"]}
-    owner = {nid: c["id"] for c in chunks for nid in c["own"]}
-
-    def domain(c):
-        return next((node2domain[n] for n in c["own"] if n in node2domain), None)
-
-    def roles(c):
-        return ", ".join(f"{nid}:{chunking._ROLE[nmap[nid]['ntype']]}"
-                         for nid in c["own"])
-
-    seams = [(e["source"], e["target"], e) for e in graph["edges"]
-             if owner[e["source"]] != owner[e["target"]]]
-
-    lines = [f"World: {topic.world}", f"Tone: {topic.tone}",
-             f"Hypothesis: {topic.hypothesis}", "",
-             f"CHUNKS ({len(chunks)}):"]
-    for c in chunks:
-        d = domain(c)
-        lines.append(f"  - {c['id']} [{c['kind']}]"
-                     + (f" domain: {d}" if d else "")
-                     + f"; nodes: {roles(c)}")
-    lines += ["", "SEAMS (source_node -> target_node, the connecting inference):"]
-    for s, t, e in seams:
-        direction, word = chunking._edge_phrase(e)
-        rel = ("STRICTLY implies" if direction == "strict"
-               else "supports" if direction == "support" else "argues against")
-        strg = "" if direction == "strict" else f" ({word})"
-        lines.append(f"  - {s} {rel} {t}{strg}   [chunk {owner[s]} -> "
-                     f"chunk {owner[t]}]")
-    lines += ["", f"Return a theme for every chunk id and a descriptor for "
-              f"every seam ({len(seams)} seams)."]
-
-    plan = client.structured(kind="plan", schema=AnnotationPlan,
-                             system=PLAN_SYSTEM, user="\n".join(lines))
-    theme_of = {c.chunk_id: c.theme for c in plan.chunks}
-    seam_of = {(s.source, s.target): s.descriptor for s in plan.seams}
-    return theme_of, seam_of
+def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
+                case_props, case_reasons=None, strand_map=None,
+                node_strands=None, other_domains=None, hypothesis=None,
+                loadbearing=False, min_words=None, max_words=None,
+                semantics=C.DEFAULT_SEMANTICS):
+    """Rewrite ONE node's proposition after a QC finding. The prompt is the
+    annotation call's own: the same system prompt and run-stable context,
+    THE CASE SO FAR (every proposition and relation except this node's,
+    under the immutability header), the node's neighbourhood and strand,
+    then a TARGETED REPAIR block quoting the current text and the finding.
+    Only the proposition is asked for — the relations touching the node
+    are regenerated by step 3 / healing once the new text stands. Two
+    attempts with the deterministic error quoted back; the new text must
+    differ from every proposition in the case. Returns the new
+    proposition; raises ValueError when both attempts fail."""
+    C.check_semantics(semantics)
+    sysp = combined_system_prompt(loadbearing) + _run_context(
+        topic, hypothesis=hypothesis, min_words=min_words,
+        max_words=max_words, strand_map=strand_map)
+    geo = _Geometry(graph)
+    case = {k: v for k, v in case_props.items() if k != nid}
+    case_lr = {k: v for k, v in (case_reasons or {}).items()
+               if nid not in k}
+    lines = ([_REPAIR_CASE_HEADER]
+             + case_ledger_lines(graph, case, case_lr, semantics)
+             + [""] + _neighbourhood_lines(graph, chunk, nid, case, geo,
+                                           repair=True)
+             + _strand_lines(graph, nid, topic, node_strands=node_strands,
+                             strand_map=strand_map,
+                             other_domains=other_domains)
+             + ["", f"TARGETED REPAIR — the proposition for {nid} currently "
+                    f"reads:",
+                f'  "{current}"',
+                "A quality check flagged it:",
+                feedback, "",
+                f"Return a corrected proposition for {nid} ONLY (one entry, "
+                f"keyed to exactly {nid}): fix exactly the problems noted "
+                f"while respecting every rule, keep the node's role and its "
+                f"place in the case, and add genuinely different substance "
+                f"from every proposition in the case. Return no relations — "
+                f"the case's relation text is regenerated separately."])
+    user = "\n".join(lines)
+    taken_keys = {" ".join(str(p).strip().lower().split())
+                  for p in case.values()}
+    err = "no attempt"
+    for _attempt in range(2):
+        ann = client.structured(kind="annotate_repair",
+                                schema=NodeAnnotationWithEdges,
+                                system=sysp, user=user)
+        p = next((q for q in ann.propositions if q.node_id == nid), None)
+        if p is None:
+            err = ("no proposition keyed to EXACTLY this id was returned — "
+                   "use the full id string verbatim")
+        else:
+            err = _prop_error(p.proposition, min_words=min_words,
+                              max_words=max_words)
+            key = " ".join(p.proposition.strip().lower().split())
+            if err is None and key in taken_keys:
+                err = ("duplicates a proposition already in the case — "
+                       "write genuinely different substance")
+            if err is None:
+                return p.proposition
+        user = (user + f"\n\nYOUR PREVIOUS ATTEMPT was rejected — the "
+                f"proposition for {nid}: {err}. Return a corrected "
+                f"proposition for {nid}, keyed to exactly that id.")
+    raise ValueError(f"repair failed for {nid} ({err})")

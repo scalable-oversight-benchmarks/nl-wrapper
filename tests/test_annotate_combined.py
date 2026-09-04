@@ -34,7 +34,7 @@ def _recording(kinds, prompts=None, systems=None):
 def test_combined_seeds_all_edge_reasons():
     kinds, prompts = [], []
     res = pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                       annotate_mode="serial", annotate_edges=True,
+                       
                        log=lambda *a, **k: None)
     # one call per non-hypothesis node; with the oracle (no repairs) NO separate
     # edge-reason generation happens at all
@@ -55,7 +55,7 @@ def test_prompt_layout_and_context_blocks():
     TO AVOID in the tail; none of the old chunk-batch blocks."""
     kinds, prompts, systems = [], [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts, systems)), GRAPH,
-                 annotate_mode="serial", annotate_edges=True,
+                 
                  log=lambda *a, **k: None)
     users = [u for k, u in prompts if k == "annotate_edges"]
     joined = "\n".join(users)
@@ -102,7 +102,7 @@ def test_prefix_is_stable_and_ledger_append_only():
     the previous call's."""
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 annotate_mode="serial", annotate_edges=True,
+                 
                  log=lambda *a, **k: None)
     users = [u for k, u in prompts if k == "annotate_edges"
              and "PREVIOUS ATTEMPT" not in u]
@@ -129,7 +129,7 @@ def test_topdown_order_and_edges_per_call():
     comes after the attacked edge's source."""
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 annotate_mode="serial", annotate_edges=True,
+                 
                  log=lambda *a, **k: None)
     users = [u for k, u in prompts if k == "annotate_edges"]
     seq = [u.split("YOUR NODE — ", 1)[1].split(" ", 1)[0] for u in users]
@@ -155,7 +155,7 @@ def test_topdown_order_and_edges_per_call():
 def test_undercutter_sees_attacked_link_text():
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 annotate_mode="serial", annotate_edges=True,
+                 
                  log=lambda *a, **k: None)
     users = [u for k, u in prompts if k == "annotate_edges"]
     uc_edges = {e["undercutter_id"]: e for e in GRAPH["edges"]
@@ -167,17 +167,6 @@ def test_undercutter_sees_attacked_link_text():
         # the attacked inference's written link text is in the ledger
         eid = e["id"]
         assert f"- edge {eid} [" in u and "Relation:" in u
-
-
-def test_combined_requires_serial_mode():
-    for mode in ("waves", "plan"):
-        try:
-            pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
-                         annotate_mode=mode, annotate_edges=True,
-                         log=lambda *a, **k: None)
-            raise AssertionError(f"{mode} + annotate_edges should raise")
-        except ValueError as e:
-            assert "annotate-edges" in str(e)
 
 
 def test_repair_invalidates_seed_and_step3_regenerates():
@@ -206,28 +195,27 @@ def test_repair_invalidates_seed_and_step3_regenerates():
                 reasons=out.reasons)
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), GRAPH, annotate_mode="serial",
-                       annotate_edges=True, log=lambda *a, **k: None)
+    res = pipeline.run(LLMClient(mock=stub), GRAPH, 
+                       log=lambda *a, **k: None)
     assert res["qc"]["pass-1"]["dangling"]["failures"], "injection did not trigger"
     assert res["qc"]["pass-1"]["dangling"]["remaining"] == []
     assert kinds.count("edge_reasons") >= 1
     assert res["qc"]["final"]["unreasoned_edges"] == []
     assert res["glossary"]["node-2"] == "claim node-2 holds"
-    # repair-time full visibility: the chunk re-annotation prompt carries
-    # the case ledger WITHOUT the node being rewritten...
-    rep = next(u for k, u in prompts if k == "annotate"
-               and "REVISION FEEDBACK" in u)
-    assert "THE CASE SO FAR" in rep and "IMMUTABLE" in rep
+    # repair-time full visibility: the repair prompt carries the case
+    # ledger WITHOUT the node being rewritten...
+    rep = next(u for k, u in prompts if k == "annotate_repair")
+    assert "THE CASE SO FAR" in rep
     assert '- node-2: "' not in rep          # being rewritten -> excluded
     assert '- node-9: "claim node-9 holds"' in rep   # other chunk visible
     # ...and the edge-reason regeneration prompt carries it too
     regen = next(u for k, u in prompts if k == "edge_reasons")
     assert "THE CASE SO FAR" in regen and "Relation:" in regen
     # TARGETED repair: only the flagged node is asked for; its chunkmates
-    # are preserved and listed as FIXED
+    # stay in the ledger as written
     assert "TARGETED REPAIR" in rep
-    assert "Return a proposition ONLY for: node-2 —" in rep
-    assert '- node-1: claim node-1 holds' in rep
+    assert "Return a corrected proposition for node-2 ONLY" in rep
+    assert '- node-1: "claim node-1 holds"' in rep
     # locality of seed invalidation: only edges TOUCHING node-2 regenerate
     import re as _re
     for k, u in prompts:
@@ -241,37 +229,35 @@ def test_repair_invalidates_seed_and_step3_regenerates():
             assert "node-2" in (s_, t_), (s_, t_)
 
 
-def test_targeted_repair_preserves_chunkmates_classic_mode():
-    """Locality holds outside combined mode too: a single flagged node is
-    rewritten alone; chunkmates ship byte-identical."""
+def test_targeted_repair_rewrites_only_the_flagged_node():
+    """A single flagged node is rewritten alone (one repair call for it);
+    chunkmates ship byte-identical."""
     base = pipeline.oracle_mock(GRAPH)
     state = {"injected": False}
     repair_prompts = []
 
     def stub(kind, schema, system, user):
-        if kind == "annotate":
-            if "REVISION FEEDBACK" in user:
-                repair_prompts.append(user)
-            elif not state["injected"] and "node-2 [" in user:
-                state["injected"] = True
-                out = base(kind=kind, schema=schema, system=system,
-                           user=user)
-                out.propositions = [
-                    NodeProp(node_id=p.node_id,
-                             proposition="those same records also list "
-                                         "the tally for the season")
-                    if p.node_id == "node-2" else p
-                    for p in out.propositions]
-                return out
-        return base(kind=kind, schema=schema, system=system, user=user)
+        if kind == "annotate_repair":
+            repair_prompts.append(user)
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        if (kind == "annotate_edges" and not state["injected"]
+                and "proposition for node-2 ONLY" in user):
+            state["injected"] = True
+            out = NodeAnnotationWithEdges(
+                propositions=[NodeProp(
+                    node_id="node-2",
+                    proposition="those same records also list the tally "
+                                "for the season")],
+                reasons=out.reasons)
+        return out
 
-    res = pipeline.run(LLMClient(mock=stub), GRAPH, annotate_mode="waves",
+    res = pipeline.run(LLMClient(mock=stub), GRAPH,
                        log=lambda *a, **k: None)
     assert res["qc"]["pass-1"]["dangling"]["failures"]
     assert res["qc"]["pass-1"]["dangling"]["remaining"] == []
     assert len(repair_prompts) == 1
     assert "TARGETED REPAIR" in repair_prompts[0]
-    assert "Return a proposition ONLY for: node-2 —" in repair_prompts[0]
+    assert "Return a corrected proposition for node-2 ONLY" in repair_prompts[0]
     # every chunkmate survives byte-identical; only node-2 was rewritten
     for nid in ("node-1", "node-3", "node-4", "node-5"):
         assert res["glossary"][nid] == f"claim {nid} holds"
@@ -311,9 +297,10 @@ def test_failed_pair_tolerated_prop_kept():
     assert set(reasons) == own_defeas - {bad_edge}
 
 
-def test_combined_all_serial_is_the_default_mode():
-    """run() with no mode args = combined all-serial; explicitly choosing
-    waves auto-disables the edge writing instead of erroring."""
+def test_one_call_per_node_props_and_edges_together():
+    """run() annotates every non-hypothesis node in exactly one call
+    (`annotate_edges`, or `annotate_edges_uc` for an undercut edge's
+    source), writing its proposition and outgoing relations together."""
     kinds = []
     pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
                  log=lambda *a, **k: None)
@@ -322,8 +309,4 @@ def test_combined_all_serial_is_the_default_mode():
     assert kinds.count("annotate_edges_uc") == n_uc_src
     assert (kinds.count("annotate_edges") + n_uc_src
             == len(GRAPH["nodes"]) - 1)
-    kinds2 = []
-    pipeline.run(LLMClient(mock=_recording(kinds2)), GRAPH,
-                 annotate_mode="waves", log=lambda *a, **k: None)
-    assert kinds2.count("annotate_edges") == 0
-    assert kinds2.count("annotate") > 0
+    assert "annotate" not in kinds and "plan" not in kinds

@@ -54,9 +54,6 @@ def decorate_one(gpath, outdir, args, say):
                               effort=args.effort, log_path=log_path)
     res = pipeline.run(
         client, graph, concurrency=args.concurrency,
-        annotate_mode=args.annotate_mode,
-        annotate_node_serial=args.serial_nodes,
-        annotate_edges=args.annotate_edges,
         fuzzy=(args.mode == "fuzzy"),
         loadbearing_lrs=args.loadbearing_lrs,
         min_node_words=args.min_node_text_length or None,
@@ -120,24 +117,6 @@ def main():
     ap.add_argument("--judge-model", default=None)
     ap.add_argument("--effort", choices=["low", "medium", "high"],
                     default="medium")
-    ap.add_argument("--annotate-mode", choices=["serial", "waves", "plan"],
-                    default="serial",
-                    help="'serial' (default): one chunk at a time with full "
-                         "cross-branch visibility — at set scale throughput "
-                         "is budget-bound, so serial costs per-graph "
-                         "latency only; 'waves'/'plan' are the parallel "
-                         "modes")
-    ap.add_argument("--serial-nodes",
-                    action=argparse.BooleanOptionalAction, default=False,
-                    help="intra-chunk serialism: one NODE per call, each "
-                         "seeing the chunkmates already written")
-    ap.add_argument("--annotate-edges",
-                    action=argparse.BooleanOptionalAction, default=None,
-                    help="combined node+edge annotation, top-down: one "
-                         "node per call plus the edge text for all its "
-                         "outgoing edges. DEFAULT ON under the default "
-                         "serial mode (auto-off under waves/plan); "
-                         "--no-annotate-edges = classic split pipeline")
     ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"],
                     default="fuzzy")
     ap.add_argument("--semantics", choices=list(C.SEMANTICS),
@@ -215,8 +194,7 @@ def main():
         "anthropic_budget": args.anthropic_budget,
         "config": {k: getattr(args, k) for k in
                    ("provider", "model", "judge_provider", "judge_model",
-                    "effort", "mode", "annotate_mode", "serial_nodes",
-                    "annotate_edges", "qc", "qc_rounds",
+                    "effort", "mode", "semantics", "qc", "qc_rounds",
                     "loadbearing_lrs", "min_node_text_length",
                     "max_node_text_length", "concurrency", "workers")},
     }

@@ -1,19 +1,14 @@
 """
-Chunk a BN into its narrative chunks and describe each as a skeleton the
-LLM stages consume.
+Chunk a BN into the units the annotation stage walks: a chunk is either a
+d-separated *branch* into the hypothesis, or an *aside* (an undercutter's
+own sub-argument). Chunks order the annotation calls (hypothesis outward)
+and scope QC repairs; the per-node prompts themselves are built from the
+graph and the case ledger in `annotate`, not from a chunk skeleton.
 
-A chunk is either a d-separated *branch* into the hypothesis, or an *aside* (an
-undercutter's own sub-argument).  Each chunk's skeleton lists its nodes
-(role + prior phrase) and the edges among them (direction + strength
-phrase, strict / undercut markers), plus the boundary edge into the hypothesis, so
-a stage prompt can situate the chunk without seeing the whole graph.
-
-Built on pf_core (the package's d-separation and cone helpers) and
-calibration (number -> phrase).
+Built on pf_core (the package's d-separation and cone helpers).
 """
 import re
 
-from . import calibration as C
 from . import pf_core
 
 _ROLE = {"hypothesis": "hypothesis", "axiomatic": "axiom", "ordinary": "premise",
@@ -23,13 +18,6 @@ _ROLE = {"hypothesis": "hypothesis", "axiomatic": "axiom", "ordinary": "premise"
 def _nat(nid):
     m = re.match(r"([a-zA-Z]*)(\d+)$", nid)
     return (m.group(1), int(m.group(2))) if m else (nid, 0)
-
-
-def _edge_phrase(e):
-    if C.is_strict(e):
-        return "strict", None
-    direction, word = C.lr_to_phrase(e["lr"])
-    return direction, word
 
 
 def _traversal_edges(graph):
@@ -71,90 +59,6 @@ def _conj_clusters(conjunctions, hyp_id=None):
     for x in uf:
         members.setdefault(find(x), set()).add(x)
     return {x: frozenset(m) for m in members.values() for x in m}
-
-
-def skeleton(graph, chunk, glossary=None, numeric=False):
-    """A compact textual skeleton of one CHUNK (from `chunk_graph`) for a prompt.
-
-    The chunk OWNS `chunk["own"]` and narrates every edge whose SOURCE it
-    owns — internal edges and the chunk's output edges to nodes owned
-    elsewhere (named via the glossary). Undercuts are rendered inline under
-    the edge they void; the undercutter head is one of this chunk's own
-    claims.
-
-    With `glossary` (node_id -> proposition) nodes present in it are named
-    by their propositions (the already-written boundary targets); the rest
-    by id + role. Node priors are never shown: a node's proposition must
-    reflect the argument STRUCTURE, not its baseline likelihood.
-
-    `numeric=True` adds the odds multiplier to each defeasible edge line
-    ("moderate effect -- if it holds, it multiplies the odds by roughly
-    7x"), so the model calibrates to the actual number, not just the band
-    word. Arrows run cause -> effect throughout.
-    """
-    nodes, edges = graph["nodes"], graph["edges"]
-    nmap = {n["id"]: n for n in nodes}
-    own = set(chunk["own"])
-    uc_heads = {uc for _, _, uc in chunk.get("undercuts", [])}
-
-    def name(nid):
-        if glossary and nid in glossary:
-            return f'"{glossary[nid]}"'
-        n = nmap[nid]
-        return f'{nid} [{_ROLE[n["ntype"]]}]'
-
-    lines = []
-    # Channel 1: the owned claims, by id + role. Arrows run cause -> effect:
-    # premise/axiom = CONDITION (a cause the case gives no cause for);
-    # conclusion = OUTCOME (brought about or held off by its causes).
-    lines.append("Claims — each node's id and role. Arrows run from CAUSE to "
-                 "EFFECT. A premise/axiom is a CONDITION (a state of "
-                 "affairs, act, or event the case gives no cause for); a "
-                 "conclusion is an OUTCOME (brought about or held off by "
-                 "the claims that act on it):")
-    for nid in chunk["own"]:
-        n = nmap[nid]
-        role = _ROLE[n["ntype"]]
-        ck = "CONDITION" if role in ("premise", "axiom") else "OUTCOME"
-        uc = "  (this claim is an UNDERCUTTER — see its undercut note below)" \
-            if nid in uc_heads else ""
-        if glossary and nid in glossary:
-            lines.append(f'  - {ck} ({role}): "{glossary[nid]}"{uc}')
-        else:
-            lines.append(f"  - {name(nid)}  [{ck}]{uc}")
-
-    # Channel 2: every edge whose SOURCE this chunk owns. The target may be
-    # owned here or be a boundary node owned elsewhere (named via glossary).
-    uc_by_edge = {(s, t): uc for s, t, uc in chunk.get("undercuts", [])}
-    rel = ["Relationships — how each claim acts on another as its CAUSE "
-           "(each is one causal link):"]
-    for e in edges:
-        if e["source"] not in own:
-            continue
-        s, t = e["source"], e["target"]
-        direction, word = _edge_phrase(e)
-        if direction == "strict":
-            rel.append(f"  - {name(s)} STRICTLY brings about {name(t)}")
-        else:
-            verb = ("raises the odds of" if direction == "support"
-                    else "lowers the odds of")
-            strength = f"{word} effect"
-            if numeric:
-                strength += (f" — if it holds, it "
-                             f"{C.odds_phrase(e['lr'])}")
-            rel.append(f"  - {name(s)} {verb} {name(t)} ({strength})")
-        uc = e.get("undercutter_id") or uc_by_edge.get((s, t))
-        if uc:
-            rel.append(
-                f"      UNDERCUT of the link [{name(s)} -> {name(t)}]: "
-                f"{name(uc)} is a separate conclusion that, if true, makes "
-                f"THAT specific link not operate — it voids the causal "
-                f"pathway (the cause does not act on the outcome this time). "
-                f"{name(uc)} does not itself raise or lower the odds of "
-                f"{name(t)}.")
-    if len(rel) > 1:
-        lines.extend(rel)
-    return "\n".join(lines)
 
 
 def evidence_cone(graph, head):
@@ -213,9 +117,9 @@ def top_level_branches(graph):
 #   undercut_of (source, target) edge this chunk's head undercuts, or None
 #   undercuts   [(source, target, undercutter_id)] undercuts narrated here
 #
-# The relations/undercuts a chunk narrates are derived (by `skeleton`/the
-# stages) as the edges whose TARGET is in `own`, with sources drawn from
-# `own + inputs`; plus the `head -> target` boundary edge.
+# The relations a chunk narrates are the edges whose SOURCE is in `own`
+# (each node's call writes its outgoing edges); the undercuts listed here
+# are narrated by the chunk owning the attacked edge's source.
 
 
 def _dsep_partition(heads, edges, allowed, stop=None):

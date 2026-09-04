@@ -100,27 +100,8 @@ class NodeProp(BaseModel):
 
 
 class ChunkAnnotation(BaseModel):
-    theme: str
+    theme: str              # record-keeping only ("" from the combined calls)
     propositions: List[NodeProp]
-
-
-# ── Stage 2 (plan mode): coordinate chunk themes + seams before annotating ──
-class ChunkTheme(BaseModel):
-    chunk_id: str
-    theme: str              # this chunk's sub-topic (distinct from neighbours,
-                            # adjacent across seams)
-
-
-class SeamHint(BaseModel):
-    source: str             # boundary edge's source node id (owned by one chunk)
-    target: str             # its target node id (owned by another chunk)
-    descriptor: str         # what the source->target link is about (both chunks
-                            # honour it so the seam reads as connected)
-
-
-class AnnotationPlan(BaseModel):
-    chunks: List[ChunkTheme]
-    seams: List[SeamHint]
 
 
 # ── Decoration: per-edge reason pairs + per-node prior blurbs (reasons.py) ──
@@ -144,7 +125,7 @@ class ChunkEdgeReasons(BaseModel):
 
 
 class NodeAnnotationWithEdges(BaseModel):
-    """Combined per-node annotation (--annotate-edges): the node's
+    """Per-node annotation: the node's
     proposition plus a reason pair for each of its outgoing inferences to
     already-annotated targets, written together in one call. No theme
     field: the batch schema's chunk theme is record-keeping nothing

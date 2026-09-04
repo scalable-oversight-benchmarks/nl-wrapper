@@ -13,6 +13,7 @@ from nl_wrapper.schemas import (
     BlurbIndependence,
     ChunkEdgeReasons,
     EdgeReason,
+    NodeAnnotationWithEdges,
     NodeProp,
     PriorEstimate,
 )
@@ -486,9 +487,31 @@ def test_is_strict_both_schemas():
 
 # ── annotate prompt modes ──────────────────────────────────────────────────
 
+
+def _single_node_stub(base, first, fixed, nid="node-1", extra=None):
+    """Mock for one-node graphs: the node's annotation call (proposition +
+    outgoing relations) says `first`; every QC repair of it says `fixed`.
+    `extra(kind, schema, system, user)` may answer other kinds first."""
+    def stub(kind, schema, system, user):
+        if extra is not None:
+            out = extra(kind, schema, system, user)
+            if out is not None:
+                return out
+        if kind in ("annotate_edges", "annotate_edges_uc"):
+            out = base(kind=kind, schema=schema, system=system, user=user)
+            return out.model_copy(update={"propositions": [
+                NodeProp(node_id=nid, proposition=first)]})
+        if kind == "annotate_repair":
+            return NodeAnnotationWithEdges(
+                propositions=[NodeProp(node_id=nid, proposition=fixed)],
+                reasons=[])
+        return base(kind=kind, schema=schema, system=system, user=user)
+    return stub
+
+
 def test_system_prompt_modes():
-    default = annotate.system_prompt(False)
-    load = annotate.system_prompt(True)
+    default = annotate.combined_system_prompt(False)
+    load = annotate.combined_system_prompt(True)
     assert "STRENGTH COMPATIBILITY" in default and "negation" in default
     assert "STRENGTH-NEUTRAL" in load and "STRENGTH COMPATIBILITY" not in load
     for common in ("FACT, NOT OPINION", "INDEPENDENT CAUSES",
@@ -501,7 +524,7 @@ def test_system_prompt_modes():
 
 def _run(**kw):
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    return pipeline.run(client, GRAPH, annotate_mode="waves",
+    return pipeline.run(client, GRAPH,
                         log=lambda *a, **k: None, **kw)
 
 
@@ -595,16 +618,11 @@ def test_repair_paths_and_loadbearing():
                     "etype": "defeas", "lr": 0.2, "label": ""}]}
     base = pipeline.oracle_mock(g)
     seen_systems, lr_calls = [], []
-    from nl_wrapper.schemas import ChunkAnnotation, LREstimate, PriorEstimate
+    from nl_wrapper.schemas import LREstimate, PriorEstimate
 
-    def stub(kind, schema, system, user):
-        if kind == "annotate":
+    def extra(kind, schema, system, user):
+        if kind in ("annotate_edges", "annotate_repair"):
             seen_systems.append(system)
-            fixed = "REVISION FEEDBACK" in user or "FAILED validation" in user
-            return ChunkAnnotation(theme="t", propositions=[NodeProp(
-                node_id="node-1",
-                proposition=("an archive survey found no compensation record"
-                             if fixed else "claim hypothesis holds not"))])
         if kind == "qc_lr":
             lr_calls.append(user)
             if len(lr_calls) == 1:          # first judgment: wrong direction
@@ -612,10 +630,13 @@ def test_repair_paths_and_loadbearing():
             return base(kind=kind, schema=schema, system=system, user=user)
         if kind == "qc_prior":              # broken forever: grader pins 0.99
             return PriorEstimate(probability=0.99)
-        return base(kind=kind, schema=schema, system=system, user=user)
+        return None
 
+    stub = _single_node_stub(
+        base, "claim hypothesis holds not",
+        "an archive survey found no compensation record", extra=extra)
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, annotate_mode="waves", loadbearing_lrs=True,
+    res = pipeline.run(client, g, loadbearing_lrs=True,
                        log=lambda *a, **k: None)
     neg = res["qc"]["pass-1"]["negation"]
     assert len(neg["failures"]) == 1 and neg["remaining"] == [], neg
@@ -642,26 +663,23 @@ def test_restatement_routing():
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 0.2, "label": ""}]}
     base = pipeline.oracle_mock(g)
-    from nl_wrapper.schemas import ChunkAnnotation, LREstimate
+    from nl_wrapper.schemas import LREstimate
     lr_calls = []
 
-    def stub(kind, schema, system, user):
-        if kind == "annotate":
-            fixed = "REVISION FEEDBACK" in user
-            return ChunkAnnotation(theme="t", propositions=[NodeProp(
-                node_id="node-1",
-                proposition=("a dockside witness reported seeing crates of "
-                             "silver unloaded at night" if fixed else
-                             "the guild acted openly and within its rights"))])
+    def extra(kind, schema, system, user):
         if kind == "qc_lr":
             lr_calls.append(user)
             if len(lr_calls) == 1:      # first judgment: semantic restatement
                 return LREstimate(lr=8.0, restatement=True)
             return base(kind=kind, schema=schema, system=system, user=user)
-        return base(kind=kind, schema=schema, system=system, user=user)
+        return None
 
+    stub = _single_node_stub(
+        base, "the guild acted openly and within its rights",
+        "a dockside witness reported seeing crates of silver unloaded at "
+        "night", extra=extra)
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["failures"]) == 1 and eg["failures"][0]["kind"] == "restatement"
     assert eg["remaining"] == [], eg
@@ -688,21 +706,14 @@ def test_dangling_repair_routing():
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""}]}
     base = pipeline.oracle_mock(g)
-    from nl_wrapper.schemas import ChunkAnnotation
 
-    def stub(kind, schema, system, user):
-        if kind == "annotate":
-            fixed = "REVISION FEEDBACK" in user
-            return ChunkAnnotation(theme="t", propositions=[NodeProp(
-                node_id="node-1",
-                proposition=("a harbor registry dated 1524 records repeated "
-                             "deliveries of spoiled casting sand" if fixed
-                             else "the cumulative effect of these disruptive "
-                             "deliveries halted the guild's production"))])
-        return base(kind=kind, schema=schema, system=system, user=user)
-
+    stub = _single_node_stub(
+        base, "the cumulative effect of these disruptive deliveries halted "
+              "the guild's production",
+        "a harbor registry dated 1524 records repeated deliveries of "
+        "spoiled casting sand")
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     d = res["qc"]["pass-1"]["dangling"]
     assert len(d["failures"]) == 1 and d["remaining"] == [], d
     assert "these disruptive deliveries" in d["failures"][0]["phrase"]
@@ -722,23 +733,14 @@ def test_verdict_repair_routing():
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 0.3, "label": ""}]}
     base = pipeline.oracle_mock(g)
-    from nl_wrapper.schemas import ChunkAnnotation
 
-    def stub(kind, schema, system, user):
-        if kind == "annotate":
-            fixed = "REVISION FEEDBACK" in user
-            return ChunkAnnotation(theme="t", propositions=[NodeProp(
-                node_id="node-1",
-                proposition=("metallurgical assay of the flawed batches "
-                             "found only furnace-temperature variation"
-                             if fixed else
-                             "the metal inconsistencies in the guild's "
-                             "products were not the result of deliberate "
-                             "sabotage"))])
-        return base(kind=kind, schema=schema, system=system, user=user)
-
+    stub = _single_node_stub(
+        base, "the metal inconsistencies in the guild's products were not "
+              "the result of deliberate sabotage",
+        "metallurgical assay of the flawed batches found only "
+        "furnace-temperature variation")
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     v = res["qc"]["pass-1"]["verdict"]
     assert len(v["failures"]) == 1 and v["remaining"] == [], v
     assert "not the result of" in v["failures"][0]["phrase"]
@@ -774,14 +776,15 @@ def test_edge_gate_mismatch_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["failures"]) == 1, eg
     assert eg["failures"][0]["kind"] == "mismatch", eg
     assert "reason_text" in eg["failures"][0]        # judged text snapshotted
     assert eg["remaining"] == [], eg
     # repaired by regenerating the reasons (with feedback), not re-annotation
-    assert len(reason_calls) == 2 and "REVISION FEEDBACK" in reason_calls[1]
+    # (the seed written with the proposition needs no generation call)
+    assert len(reason_calls) == 1 and "REVISION FEEDBACK" in reason_calls[0]
     n1 = next(n for n in res["gold"]["nodes"] if n["id"] == "node-1")
     assert n1["proposition"] == "claim node-1 holds"     # prop untouched
 
@@ -798,17 +801,10 @@ def test_verification_catches_stale_blurb_frame():
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 0.2, "label": ""}]}
     base = pipeline.oracle_mock(g)
-    from nl_wrapper.schemas import ChunkAnnotation, LREstimate
+    from nl_wrapper.schemas import LREstimate
     lr_calls, blurb_calls = [], []
 
-    def stub(kind, schema, system, user):
-        if kind == "annotate":
-            fixed = "REVISION FEEDBACK" in user
-            return ChunkAnnotation(theme="t", propositions=[NodeProp(
-                node_id="node-1",
-                proposition=("a dockside witness reported seeing crates of "
-                             "silver unloaded at night" if fixed else
-                             "the guild acted openly and within its rights"))])
+    def extra(kind, schema, system, user):
         if kind == "prior_blurbs":
             blurb_calls.append(user)
             if len(blurb_calls) > 1:        # the regen after repair dies
@@ -819,10 +815,14 @@ def test_verification_catches_stale_blurb_frame():
             if len(lr_calls) == 1:
                 return LREstimate(lr=8.0, restatement=True)
             return base(kind=kind, schema=schema, system=system, user=user)
-        return base(kind=kind, schema=schema, system=system, user=user)
+        return None
 
+    stub = _single_node_stub(
+        base, "the guild acted openly and within its rights",
+        "a dockside witness reported seeing crates of silver unloaded at "
+        "night", extra=extra)
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     assert len(blurb_calls) == 2            # regen was attempted and failed
     ver = res["qc"]["final"]
     assert ver["changed_propositions"] == ["node-1"], ver
@@ -879,7 +879,7 @@ def test_blurb_regrade_and_healing_rounds():
         return stub
 
     # default (log-only): the band drift is detected, not healed
-    res = pipeline.run(LLMClient(mock=make_stub()), g, annotate_mode="waves",
+    res = pipeline.run(LLMClient(mock=make_stub()), g,
                        log=lambda *a, **k: None)
     ver = res["qc"]["final"]
     assert ver["changed_blurbs"] == ["node-1"], ver
@@ -888,7 +888,7 @@ def test_blurb_regrade_and_healing_rounds():
             and pr["remaining"][0]["node"] == "node-1"), pr
     assert "qc_rounds" not in res["qc"]
     # with a healing round, the same run converges to clean
-    res = pipeline.run(LLMClient(mock=make_stub()), g, annotate_mode="waves",
+    res = pipeline.run(LLMClient(mock=make_stub()), g,
                        qc_rounds=2, log=lambda *a, **k: None)
     ver = res["qc"]["final"]
     assert ver["prior_gate"]["remaining"] == [], ver
@@ -919,17 +919,10 @@ def test_regen_reasons_are_rejudged_in_healing():
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "etype": "defeas", "lr": 3.0, "label": ""}]}
     base = pipeline.oracle_mock(g)
-    from nl_wrapper.schemas import ChunkAnnotation, LREstimate
+    from nl_wrapper.schemas import LREstimate
     lr_calls = []
 
-    def stub(kind, schema, system, user):
-        if kind == "annotate":
-            fixed = "REVISION FEEDBACK" in user
-            return ChunkAnnotation(theme="t", propositions=[NodeProp(
-                node_id="node-1",
-                proposition=("a dockside witness reported crates of silver "
-                             "unloaded at night" if fixed else
-                             "the guild acted openly and within its rights"))])
+    def extra(kind, schema, system, user):
         if kind == "qc_lr":
             lr_calls.append(user)
             if len(lr_calls) == 1:      # step 4: restatement → re-annotate
@@ -940,10 +933,14 @@ def test_regen_reasons_are_rejudged_in_healing():
                 # reads way off, confirmed both times
                 return LREstimate(lr=1000.0)
             return base(kind=kind, schema=schema, system=system, user=user)
-        return base(kind=kind, schema=schema, system=system, user=user)
+        return None
 
+    stub = _single_node_stub(
+        base, "the guild acted openly and within its rights",
+        "a dockside witness reported crates of silver unloaded at night",
+        extra=extra)
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, annotate_mode="waves", qc_rounds=2,
+    res = pipeline.run(client, g, qc_rounds=2,
                        log=lambda *a, **k: None)
     # verify:1 caught (and confirmed) the magnitude miss on the rebuilt
     # pair; heal:2 regenerated it, and verify:2 RE-JUDGED the regenerated
@@ -989,7 +986,7 @@ def test_call_log_contexts():
 
     path = os.path.join(tempfile.mkdtemp(), "llm_log.csv")
     client = LLMClient(mock=stub, log_path=path)
-    pipeline.run(client, g, annotate_mode="waves", qc_rounds=2,
+    pipeline.run(client, g, qc_rounds=2,
                  log=lambda *a, **k: None)
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csvmod.DictReader(f))
@@ -1048,13 +1045,13 @@ def test_lead_direction_routing():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, annotate_mode="waves", log=lambda *a, **k: None)
+    res = pipeline.run(client, g, log=lambda *a, **k: None)
     eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["failures"]) == 1, eg
     assert eg["failures"][0]["kind"] == "lead_direction", eg
     assert eg["remaining"] == [], eg
     # repaired by regenerating the reasons (with feedback), not re-annotation
-    assert len(reason_calls) == 2 and "REVISION FEEDBACK" in reason_calls[1]
+    assert len(reason_calls) == 1 and "REVISION FEEDBACK" in reason_calls[0]
     n1 = next(n for n in res["gold"]["nodes"] if n["id"] == "node-1")
     assert n1["proposition"] == "claim node-1 holds"     # prop untouched
 
@@ -1067,6 +1064,10 @@ def test_gate_and_generation_failures_are_not_fatal():
     base = pipeline.oracle_mock(GRAPH)
 
     def stub(kind, schema, system, user):
+        if kind in ("annotate_edges", "annotate_edges_uc"):
+            # no seeds: every relation must come from step-3 generation
+            out = base(kind=kind, schema=schema, system=system, user=user)
+            return out.model_copy(update={"reasons": []})
         if kind == "qc_blurb":
             raise RuntimeError("Could not obtain a valid BlurbIndependence "
                                "after 2 attempt(s)")
@@ -1076,7 +1077,7 @@ def test_gate_and_generation_failures_are_not_fatal():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, GRAPH, annotate_mode="waves", log=lambda *a, **k: None)
+    res = pipeline.run(client, GRAPH, log=lambda *a, **k: None)
     qc_rep = res["qc"]
     # blurb gate: every judge call errored — recorded, not repaired, not fatal
     bg = qc_rep["pass-1"]["blurb_gate"]
@@ -1112,6 +1113,9 @@ def test_unreasoned_edges_healed_in_round_two():
     holder = {}
 
     def stub(kind, schema, system, user):
+        if kind in ("annotate_edges", "annotate_edges_uc"):
+            out = base(kind=kind, schema=schema, system=system, user=user)
+            return out.model_copy(update={"reasons": []})   # no seeds
         # kill the whole initial reason wave; heal-round calls succeed
         if (kind == "edge_reasons"
                 and holder["c"]._context == "decorate:3-reasons"):
@@ -1120,7 +1124,7 @@ def test_unreasoned_edges_healed_in_round_two():
 
     client = LLMClient(mock=stub)
     holder["c"] = client
-    res = pipeline.run(client, GRAPH, annotate_mode="waves", qc_rounds=2,
+    res = pipeline.run(client, GRAPH, qc_rounds=2,
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
     assert qc_rep["final"]["unreasoned_edges"] == []
@@ -1258,10 +1262,9 @@ if __name__ == "__main__":
     print("ALL DECORATE TESTS PASSED")
 
 
-def test_dedup_passes_case_block_to_rewrites():
-    # two chunks emit the same proposition; the later one is re-annotated.
-    # With case_block_for given (combined runs), the rewrite call carries
-    # the ledger for exactly the colliding chunk; without it, None.
+def test_dedup_passes_case_to_rewrites():
+    # two chunks emit the same proposition; the later one is rewritten
+    # against the current case (every proposition + the written relations)
     from nl_wrapper.pipeline import _dedup_glossary
     from nl_wrapper.schemas import ChunkAnnotation, NodeProp
 
@@ -1276,19 +1279,24 @@ def test_dedup_passes_case_block_to_rewrites():
     chunks = [{"id": "c1", "own": ["a"]}, {"id": "c2", "own": ["b"]}]
     got = []
 
-    def reannotate(cid, taken, feedback=None, case_block=None, only=None):
-        got.append((cid, sorted(only or []), case_block))
+    def reannotate(cid, only, feedback, case_props, case_reasons):
+        got.append((cid, sorted(only), feedback, case_props, case_reasons))
         return ChunkAnnotation(theme="t2", propositions=[
             NodeProp(node_id="b", proposition="A siren sounded at dawn.")])
 
     out, n = _dedup_glossary(chunks, anns(), reannotate, workers=2,
-                             case_block_for=lambda cid, ns:
-                             f"CASE[{cid}:{','.join(sorted(ns))}]")
-    assert n == 1 and got == [("c2", ["b"], "CASE[c2:b]")]
+                             case_reasons={("a", "b"): "because"})
+    assert n == 1 and len(got) == 1
+    cid, only, fb, props, lr = got[0]
+    assert (cid, only) == ("c2", ["b"])
+    assert "duplicates a proposition" in fb and "1904" in fb
+    assert props == {"a": "The dam broke in 1904.",
+                     "b": "The dam broke in 1904."}
+    assert lr == {("a", "b"): "because"}
     assert out["c2"].propositions[0].proposition == "A siren sounded at dawn."
     got.clear()
     out, n = _dedup_glossary(chunks, anns(), reannotate, workers=2)
-    assert n == 1 and got == [("c2", ["b"], None)]
+    assert n == 1 and got[0][4] == {}
 
 
 def test_prior_gate_escalates_on_failure():

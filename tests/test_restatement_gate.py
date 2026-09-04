@@ -112,7 +112,7 @@ def test_strict_pair_paraphrase_flagged_and_repaired():
                                       if first else "")
         if kind == "qc_restatement":
             return RestatementVerdict(restatement=False)
-        if kind == "annotate" and "MORE CONCRETE" in user:
+        if kind == "annotate_repair" and "MORE CONCRETE" in user:
             repair_fb.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 

@@ -23,7 +23,7 @@ full API call log.
 |---|-------|--------|--------------|
 | 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, the hypothesis always alone in a chunk, undercutter heads co-located with the edge they attack). |
 | 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's hypothesis, world, tone, and per-branch sub-topics. |
-| 2 | Annotate | `annotate` | Write a one-line **proposition** for every node → the glossary. By default one node per call, serially from the hypothesis outward, each call also writing the relations of the node's outgoing edges against the case ledger so far (see [Annotation modes](#annotation-modes)); per-node salvage: one bad proposition costs only its own node's retry. |
+| 2 | Annotate | `annotate` | Write a one-line **proposition** for every node → the glossary. By default one node per call, serially from the hypothesis outward, each call also writing the relations of the node's outgoing edges against the case ledger so far (see [Annotation](#annotation)); per-node salvage: one bad proposition costs only its own node's retry. |
 | 3 | Decorate | `reasons`, `qc` | LLM-written edge relations (mechanism + exception) + baseline blurbs, deterministic validators, blind QC gates with targeted repair, then verification / healing rounds (see [QC](#qc-gates-verification-healing)). |
 
 Supporting modules the stages call — not steps in the sequence:
@@ -424,22 +424,22 @@ table when adding models. (The benchmarks repo's `make_benchmark.py
 --batch` uses the same client per graph; run it with enough `--workers`
 that graphs overlap in wall time.)
 
-## Annotation modes
+## Annotation
 
-**The default is combined all-serial annotation.** Chunks are annotated
-one at a time from the hypothesis outward (`--annotate-mode serial`), and
-within each chunk one node per call, top-down: every outcome a node acts
-on is written before the node itself, and each call writes the node's
-proposition *together with* the relation text (mechanism + exception) of
-all its outgoing edges toward those already-fixed outcomes
-(`--annotate-edges`, on by default under `serial`). Every call carries THE
+Annotation is **one node per call, from the hypothesis outward**. Chunks
+(the d-separated branches into the hypothesis, plus undercutter asides)
+are annotated one at a time, each after every chunk its edges point into;
+within a chunk the order is targets-first, so every outcome a node acts on
+is written before the node itself. Each call writes the node's proposition
+*together with* the relation text (mechanism + exception) of all its
+outgoing edges toward those already-fixed outcomes. Every call carries THE
 CASE SO FAR — an append-only, id-keyed ledger of every proposition and
 relation already written anywhere in the graph — plus the node's own
 neighbourhood (what it acts on, its fellow causes and the independence
 demand on them, undercut relations, the causes that will later be written
 for it) and its strand from the stage-1 strand map, so distinct strands
 cannot silently converge on the same fact, actor or wording. The
-run-stable context (world, tone, bounds, root claim, strand map) rides in
+run-stable context (world, tone, bounds, hypothesis, strand map) rides in
 the system prompt so it caches; only the ledger tail and the per-node ask
 change from call to call. Relations written this way are *seeds*: step 3
 of decoration keeps a seed only while both endpoint propositions still
@@ -447,26 +447,13 @@ read exactly as they did when it was written, and regenerates the rest.
 At set scale the serial order costs per-graph latency only, since
 throughput is budget-bound across graphs.
 
-Adjacent chunks meet at *seams* (an edge from a node in one chunk to a node
-in another). The two older modes coordinate seams without the ledger and
-write propositions only (relations are then generated in a separate
-decoration step under the dedicated promoter / inhibitor prompts):
-
-- **`waves`** — annotate chunks outward from the hypothesis in parallel
-  waves. Each chunk is handed *only* the propositions of the claims
-  directly across its outgoing boundary (already written in earlier
-  waves). Exact, and the prompt stays small regardless of graph size.
-- **`plan`** — one upfront call assigns every chunk a theme and every seam
-  a shared link descriptor, then all chunks annotate fully in parallel.
-  Cheaper and fully parallel; the coordination is a plan rather than the
-  neighbour's final text.
-
-`--no-annotate-edges` selects the classic split pipeline on the serial
-ordering (propositions first, relations in decoration, with a cumulative
-avoid-list of everything written so far instead of the ledger);
-`--serial-nodes` adds one-node-per-call serialism to that classic path.
-Under `waves` / `plan` the combined mode is auto-disabled, because it
-needs a strict global targets-first order that only `serial` provides.
+QC repairs and the global-uniqueness pass reuse the same prompt for one
+node at a time (`annotate.repair_node`): the case ledger minus the node
+being rewritten, its neighbourhood and strand, then a TARGETED REPAIR
+block quoting the current text and the finding. Only the proposition is
+asked for; the relations touching the node are regenerated by step 3 or
+healing once the new text stands, and unflagged chunkmates ship
+byte-identical.
 
 ## CLI options
 
@@ -513,17 +500,6 @@ python -m nl_wrapper <graph.json> [options]
                         everything on the main client)
   --models JSON         per-task model routing, e.g.
                         '{"coparent_gate": "anthropic/claude-sonnet-5"}'
-  --annotate-mode M     serial (default) | waves | plan — how chunks see
-                        each other while being annotated (see Annotation
-                        modes)
-  --annotate-edges / --no-annotate-edges
-                        combined node+edge annotation, top-down, one node
-                        per call writing its proposition plus the relations
-                        of all its outgoing edges (default ON under serial;
-                        auto-off under waves/plan)
-  --serial-nodes / --no-serial-nodes
-                        classic split path only: one node per call within
-                        a chunk (default off)
   --batch               route calls through the provider batch API (50% price)
   --resume              resume from <out>/decoration_checkpoint.json
   --effort LEVEL        reasoning effort for every client: low | medium

@@ -368,16 +368,15 @@ class _Ratchet:
 
 
 def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2,
-                    case_block_for=None):
-    """Global node-prose uniqueness across chunks. Parallel annotate can let two
-    chunks emit the same proposition, and identical prose is unrecoverable for
-    the reader. First chunk (in order) keeps a proposition; later chunks that
-    clash are re-annotated via `reannotate(cid, taken)` (the caller binds each
-    chunk's mode-specific boundary context). `case_block_for(cid, node_ids)`,
-    when given (combined runs), supplies the CASE SO FAR ledger for each
-    rewrite — the dedup rewrite then keeps the same whole-graph view every
-    other combined call and repair gets. Raises if still colliding.
-    Returns (annotations, n_chunks_reannotated)."""
+                    case_reasons=None):
+    """Global node-prose uniqueness across chunks: identical prose is
+    unrecoverable for a reader. First chunk (in order) keeps a proposition;
+    a later chunk's colliding node is rewritten via
+    `reannotate(cid, only, feedback, case_props, case_reasons)` with the
+    collision quoted, against the current case ledger (every proposition,
+    plus `case_reasons` — the written relations — so the rewrite keeps the
+    same whole-graph view every annotation call and repair gets). Raises
+    if still colliding. Returns (annotations, n_chunks_reannotated)."""
     repaired = 0
     for _ in range(max_passes + 1):
         seen, colliding = {}, {}      # colliding: cid -> node ids to redo
@@ -391,15 +390,17 @@ def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2,
         if not colliding:
             return annotations, repaired
         repaired += len(colliding)
-        taken = sorted({p.proposition for c in chunks
-                        if c["id"] not in colliding
-                        for p in annotations[c["id"]].propositions})
-        redo = _parallel({cid: (lambda cid=cid, ns=ns:
-                                reannotate(cid, taken, only=ns,
-                                           case_block=(case_block_for(cid, ns)
-                                                       if case_block_for
-                                                       else None)))
-                          for cid, ns in colliding.items()}, workers)
+        props = {p.node_id: p.proposition for c in chunks
+                 for p in annotations[c["id"]].propositions}
+        redo = _parallel({cid: (lambda cid=cid, ns=ns: reannotate(
+            cid, ns,
+            "\n".join(f"- your proposition for {n} duplicates a proposition "
+                      f"already used elsewhere in the case "
+                      f"({props[n]!r}) — write genuinely different "
+                      f"substance (different wording AND meaning)"
+                      for n in sorted(ns)),
+            props, case_reasons or {}))
+            for cid, ns in colliding.items()}, workers)
         annotations.update(redo)
     raise RuntimeError("could not make all node propositions unique after "
                        "re-annotation; tighten the dedup prompt or graph")
@@ -492,7 +493,7 @@ def _chunk_levels(chunks, downstream):
     their levels, and a chunk fed by two others is referenced by both — and is
     cycle-safe (bounded to `len(chunks)` passes, so an accidental directed loop
     can't hang or misorder past the cap). A chunk always outranks every chunk it
-    feeds, so its targets are all annotated in earlier waves."""
+    feeds, so its targets are all annotated before it."""
     level = {c["id"]: 0 for c in chunks}
     for _ in range(len(chunks)):
         changed = False
@@ -506,107 +507,55 @@ def _chunk_levels(chunks, downstream):
     return level
 
 
-def _annotate_waves(client, graph, chunks, topic, hyp_id, node2domain, workers,
-                    ann_kwargs=None):
-    """Waves mode: annotate chunks outward from the hypothesis. Each chunk is handed ONLY
-    the propositions of the claims directly across its outgoing boundary (its
-    `targets`, already written in earlier waves) — not the whole glossary — so
-    its nodes connect to real neighbouring text without the prompt growing with
-    graph size. the hypothesis's proposition is the fixed hypothesis (its chunk isn't
-    annotated). `ann_kwargs` (loadbearing / word bounds) pass through to every
-    annotate_chunk call. Returns (annotations, reannotate, n_waves);
-    `reannotate(cid, taken, feedback=None)` also carries QC-repair feedback."""
-    from .schemas import ChunkAnnotation, NodeProp
-    ak = ann_kwargs or {}
-    owner = {nid: c["id"] for c in chunks for nid in c["own"]}
-    by_id = {c["id"]: c for c in chunks}
-    downstream = defaultdict(set)                  # chunk -> chunks it feeds
-    for s, t in _seams(graph, owner):
-        downstream[owner[s]].add(owner[t])
-    level = _chunk_levels(chunks, downstream)
-
-    waves = defaultdict(list)
-    for c in chunks:
-        waves[level[c["id"]]].append(c)
-
-    def boundary_ctx(chunk, known):
-        # only the claims just outside this chunk's boundary that it points to
-        return {t: known[t] for t in chunk["targets"] if t in known}
-
-    hyp_cid = owner[hyp_id]
-    known = {hyp_id: topic.hypothesis}            # fixed; not annotated
-    annotations = {hyp_cid: ChunkAnnotation(
-        theme="hypothesis", propositions=[NodeProp(node_id=hyp_id,
-                                             proposition=topic.hypothesis)])}
-    n_waves = 0
-    for lvl in sorted(waves):
-        wave = [c for c in waves[lvl] if c["id"] != hyp_cid]
-        if not wave:
+def _node_strands_for(graph, topic, chunk, branch_labels):
+    """Per-node strand anchors for one chunk's calls: the node's own strand
+    label + domain and the BRANCH labels to stay out of (minted undercutter
+    strands are resolved at node time inside annotate — a mint can land
+    mid-chunk, after this per-chunk snapshot)."""
+    strands, n2s = _strand_map(graph, topic)   # + minted-so-far
+    dom = {s["label"]: s["domain"] for s in strands}
+    out = {}
+    for nid in chunk["own"]:
+        lab = n2s.get(nid)
+        if lab is None or lab not in dom:
             continue
-        n_waves += 1
-        snap = dict(known)                         # this wave's targets are all in snap
-        res = _parallel({c["id"]: (lambda c=c, snap=snap:
-            annotate.annotate_chunk(
-                client, graph, c, topic,
-                branch_domain=_domain_for(c, node2domain),
-                hypothesis=topic.hypothesis, hyp_id=hyp_id,
-                context_props=boundary_ctx(c, snap), **ak)) for c in wave},
-            workers, prime=(n_waves == 1))
-        annotations.update(res)
-        for c in wave:
-            for p in res[c["id"]].propositions:
-                known[p.node_id] = p.proposition
-
-    def reannotate(cid, taken, feedback=None, case_block=None, only=None):
-        preserve = None
-        if only:
-            preserve = {q.node_id: q.proposition
-                        for q in annotations[cid].propositions
-                        if q.node_id not in set(only)}
-        return annotate.annotate_chunk(
-            client, graph, by_id[cid], topic,
-            branch_domain=_domain_for(by_id[cid], node2domain),
-            hypothesis=topic.hypothesis, hyp_id=hyp_id, taken=taken,
-            context_props=boundary_ctx(by_id[cid], known),
-            feedback=feedback, case_block=case_block, preserve=preserve,
-            **ak)
-
-    return annotations, reannotate, n_waves
+        out[nid] = {"label": lab, "domain": dom[lab],
+                    "avoid": [s["label"] for s in strands
+                              if s["label"] != lab
+                              and s["label"] in branch_labels]}
+    return out
 
 
 def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
-                     ann_kwargs=None, edge_texts=False, seed=None,
+                     ann_kwargs=None, seed=None,
                      semantics=C.DEFAULT_SEMANTICS):
-    """Serial mode: the same hypothesis→out dependency order as waves, but chunks
-    are annotated ONE AT A TIME, each seeing (a) its boundary targets quoted
-    in the skeleton exactly as waves does, and (b) EVERY proposition already
-    written anywhere in the graph as the ALREADY-USED avoid-list — full
-    cross-branch visibility, so disconnected strands cannot silently
-    converge on the same fact, entity, or wording (the `qc.prop_variety`
-    net then VERIFIES what this mode steers). The price is per-graph
-    latency only: at set scale throughput is budget-bound and the in-flight
-    slots a serial graph frees are used by the other graphs.
-    `edge_texts=True` (--annotate-edges) uses the combined node+edge path
-    per chunk, accumulating the reason texts into `seed`. Returns
-    (annotations, reannotate, n_chunks_annotated)."""
+    """Annotate the chunks ONE AT A TIME from the hypothesis outward — a
+    chunk comes after every chunk its edges point into, and an undercutter
+    chunk after the chunk owning the attacked edge's source, so by any
+    node's turn all of its outcomes (and, for an undercutter, the attacked
+    link and both its endpoints) are written and FIXED. Each chunk goes
+    through `annotate.annotate_chunk_with_edges`: one call per node, the
+    proposition plus the relations of the node's outgoing edges, against
+    THE CASE SO FAR — the id-keyed ledger of everything written anywhere
+    in the graph, which is what keeps disconnected strands from silently
+    converging on the same fact, entity, or wording (the `qc.prop_variety`
+    net then VERIFIES what the ledger steers). Written relations
+    accumulate into `seed`. The price is per-graph latency only: at set
+    scale throughput is budget-bound and the in-flight slots a serial
+    graph frees are used by the other graphs. Returns (annotations,
+    n_chunks_annotated)."""
     from .schemas import ChunkAnnotation, NodeProp
     ak = ann_kwargs or {}
-    ck = {k: v for k, v in ak.items() if k != "node_serial"}
     owner = {nid: c["id"] for c in chunks for nid in c["own"]}
-    by_id = {c["id"]: c for c in chunks}
     downstream = defaultdict(set)
     for s, t in _seams(graph, owner):
         downstream[owner[s]].add(owner[t])
-    if edge_texts:
-        # an undercutter chunk must come AFTER the chunk owning the
-        # attacked edge's source: by the undercutter's turn the attacked
-        # inference and both its endpoints are all written
-        for e in graph["edges"]:
-            for uc in (e.get("undercutter_ids")
-                       or ([e["undercutter_id"]]
-                           if e.get("undercutter_id") else [])):
-                if uc in owner and owner[uc] != owner[e["source"]]:
-                    downstream[owner[uc]].add(owner[e["source"]])
+    for e in graph["edges"]:
+        for uc in (e.get("undercutter_ids")
+                   or ([e["undercutter_id"]]
+                       if e.get("undercutter_id") else [])):
+            if uc in owner and owner[uc] != owner[e["source"]]:
+                downstream[owner[uc]].add(owner[e["source"]])
     level = _chunk_levels(chunks, downstream)
     hyp_cid = owner[hyp_id]
     order = sorted((c for c in chunks if c["id"] != hyp_cid),
@@ -615,134 +564,40 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
     annotations = {hyp_cid: ChunkAnnotation(
         theme="hypothesis", propositions=[NodeProp(node_id=hyp_id,
                                              proposition=topic.hypothesis)])}
-
-    def boundary_ctx(chunk):
-        return {t: known[t] for t in chunk["targets"] if t in known}
-
-    def _ann(c, taken=None, feedback=None, case_block=None, preserve=None):
-        return annotate.annotate_chunk(
-            client, graph, c, topic,
-            branch_domain=_domain_for(c, node2domain),
-            hypothesis=topic.hypothesis, hyp_id=hyp_id, taken=taken,
-            context_props=boundary_ctx(c), feedback=feedback,
-            case_block=case_block, preserve=preserve, **ak)
-
     # the stage-1 plan, flattened: the BRANCH strand map goes into every
-    # combined call's run-stable (cached) prefix — it must stay
-    # byte-identical for the whole run, so undercutter strands (minted
-    # mid-run at the attacked edge's source-node call) never enter it;
-    # they ride in the per-call tails instead, with their domain text
-    # inline. Each node's tail gets a positive anchor (its own strand),
-    # the branch labels to stay out of, and the minted undercutter
-    # strands to avoid.
+    # call's run-stable (cached) prefix — it must stay byte-identical for
+    # the whole run, so undercutter strands (minted mid-run at the attacked
+    # edge's source-node call) never enter it; they ride in the per-call
+    # tails instead, with their domain text inline.
     base_strands, _ = _strand_map(graph, topic)
     branch_labels = {s["label"] for s in base_strands}
-
-    def _node_strands(c):
-        strands, n2s = _strand_map(graph, topic)   # + minted-so-far
-        dom = {s["label"]: s["domain"] for s in strands}
-        out = {}
-        for nid in c["own"]:
-            lab = n2s.get(nid)
-            if lab is None or lab not in dom:
-                continue
-            out[nid] = {
-                "label": lab, "domain": dom[lab],
-                # branch labels only — minted undercutter strands are
-                # resolved at node time inside the annotate call (a mint
-                # can land mid-chunk, after this per-chunk snapshot)
-                "avoid": [s["label"] for s in strands
-                          if s["label"] != lab
-                          and s["label"] in branch_labels]}
-        return out
-
     for c in order:
-        taken = sorted(p for nid, p in known.items() if nid != hyp_id)
-        if edge_texts:
-            # the combined call gets the id-keyed CASE state (all written
-            # props + their edge texts); the ledger + neighbourhood carry
-            # all context, so no skeleton/avoid-list is passed. The call
-            # for an undercut edge's source node also MINTS the
-            # undercutter strand's domain (appended to
-            # topic.undercut_hints inside annotate_chunk_with_edges)
-            ann, rs = annotate.annotate_chunk_with_edges(
-                client, graph, c, topic,
-                strand_map=base_strands or None,
-                node_strands=_node_strands(c) or None,
-                hypothesis=topic.hypothesis, hyp_id=hyp_id,
-                case_props=dict(known),
-                case_reasons=dict(seed or {}), semantics=semantics, **ck)
-            if seed is not None:
-                seed.update(rs)
-            annotations[c["id"]] = ann
-            # minted undercutter domains flow into node2domain (in place:
-            # the repair closures and classic paths share this dict)
-            node2domain.update(_undercut_domain_maps(graph, topic))
-            # extend `known` in the chunk's CALL order (not own-order):
-            # the next chunk's case ledger must be an append-only
-            # extension of this chunk's last call, or the cache prefix
-            # breaks at every chunk boundary
-            by_id_p = {p.node_id: p.proposition for p in ann.propositions}
-            for nid in annotate._own_order_combined(graph, c):
-                known[nid] = by_id_p[nid]
-            continue
-        else:
-            ann = _ann(c, taken=taken or None)
+        # the call for an undercut edge's source node also MINTS the
+        # undercutter strand's domain (appended to topic.undercut_hints
+        # inside annotate_chunk_with_edges)
+        ann, rs = annotate.annotate_chunk_with_edges(
+            client, graph, c, topic,
+            strand_map=base_strands or None,
+            node_strands=_node_strands_for(graph, topic, c, branch_labels)
+            or None,
+            hypothesis=topic.hypothesis, hyp_id=hyp_id,
+            case_props=dict(known),
+            case_reasons=dict(seed if seed is not None else {}),
+            semantics=semantics, **ak)
+        if seed is not None:
+            seed.update(rs)
         annotations[c["id"]] = ann
-        for p in ann.propositions:
-            known[p.node_id] = p.proposition
-
-    def reannotate(cid, taken, feedback=None, case_block=None, only=None):
-        preserve = None
-        if only:
-            preserve = {q.node_id: q.proposition
-                        for q in annotations[cid].propositions
-                        if q.node_id not in set(only)}
-        return _ann(by_id[cid], taken=taken, feedback=feedback,
-                    case_block=case_block, preserve=preserve)
-
-    return annotations, reannotate, len(order)
-
-
-def _annotate_plan(client, graph, chunks, topic, hyp_id, node2domain, workers,
-                   ann_kwargs=None):
-    """Plan mode: plan chunk themes + seam descriptors in ONE call, then annotate
-    every chunk in parallel with that coordination (seams get a shared link
-    descriptor both sides honour). Returns (annotations, reannotate, n_seams);
-    `reannotate(cid, taken, feedback=None)` also carries QC-repair feedback."""
-    ak = ann_kwargs or {}
-    theme_of, seam_of = annotate.plan_annotation(client, graph, chunks, topic,
-                                                 node2domain)
-    owner = {nid: c["id"] for c in chunks for nid in c["own"]}
-    by_id = {c["id"]: c for c in chunks}
-    hints = defaultdict(list)
-    for s, t in _seams(graph, owner):
-        desc = seam_of.get((s, t))
-        if desc:
-            hints[owner[s]].append((s, t, "out", desc))
-            hints[owner[t]].append((t, s, "in", desc))
-
-    def _ann(c, taken=None, feedback=None, case_block=None, preserve=None):
-        return annotate.annotate_chunk(
-            client, graph, c, topic, branch_domain=_domain_for(c, node2domain),
-            hypothesis=topic.hypothesis, hyp_id=hyp_id, taken=taken,
-            chunk_theme=theme_of.get(c["id"]), seam_hints=hints.get(c["id"]),
-            feedback=feedback, case_block=case_block, preserve=preserve,
-            **ak)
-
-    annotations = _parallel({c["id"]: (lambda c=c: _ann(c)) for c in chunks},
-                            workers, prime=True)
-
-    def reannotate(cid, taken, feedback=None, case_block=None, only=None):
-        preserve = None
-        if only:
-            preserve = {q.node_id: q.proposition
-                        for q in annotations[cid].propositions
-                        if q.node_id not in set(only)}
-        return _ann(by_id[cid], taken=taken, feedback=feedback,
-                    case_block=case_block, preserve=preserve)
-
-    return annotations, reannotate, len(seam_of)
+        # minted undercutter domains flow into node2domain (in place: the
+        # repair closures share this dict)
+        node2domain.update(_undercut_domain_maps(graph, topic))
+        # extend `known` in the chunk's CALL order (not own-order): the
+        # next chunk's case ledger must be an append-only extension of
+        # this chunk's last call, or the cache prefix breaks at every
+        # chunk boundary
+        by_id_p = {p.node_id: p.proposition for p in ann.propositions}
+        for nid in annotate._own_order_combined(graph, c):
+            known[nid] = by_id_p[nid]
+    return annotations, len(order)
 
 
 def _build_glossary(chunks, annotations, topic, hyp_id):
@@ -756,7 +611,7 @@ def _build_glossary(chunks, annotations, topic, hyp_id):
 
 def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
               workers, *, loadbearing, gates, qc_rounds=1, judge_client=None,
-              preload=None, ckpt=None, fuzzy=True, case_visibility=False,
+              preload=None, ckpt=None, fuzzy=True,
               semantics=C.DEFAULT_SEMANTICS):
     """Decoration extras (see README "Decoration modes"): the
     deterministic negation check, the blind QC gates, the LLM-written edge
@@ -923,12 +778,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     # closures below reference them from step 1 on (empty until then)
 
     def _case_block(exclude_nodes=(), exclude_edges=()):
-        """Repair-time full-visibility ledger (combined mode only): the
-        CURRENT case — every proposition and written edge text — minus
-        the text being rewritten, so repairs keep the same whole-graph
-        view the combined annotation calls had."""
-        if not case_visibility:
-            return None
+        """Regeneration-time full-visibility ledger: the CURRENT case —
+        every proposition and written edge text — minus the text being
+        rewritten, so relation regeneration keeps the same whole-graph
+        view the annotation calls had."""
         ex_n, ex_e = set(exclude_nodes), set(exclude_edges)
         case = {k: v for k, v in glossary.items() if k not in ex_n}
         lr = {k: v for k, v in lr_reasons.items()
@@ -936,31 +789,26 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         return annotate.render_case_block(graph, case, lr, semantics)
 
     def repair_chunks(fb_by_chunk, nodes_by_chunk=None):
-        """Re-annotate FLAGGED NODES with QC feedback (targeted: the
-        chunk's other propositions are preserved byte-identical), then
-        re-enforce global uniqueness. `nodes_by_chunk` maps cid -> the
-        flagged node ids; a cid missing from it falls back to a full
-        chunk rewrite. A failed re-annotation keeps the chunk's previous
-        propositions. In combined mode the repair prompt carries the
-        case ledger (minus the text being rewritten)."""
+        """Rewrite FLAGGED NODES with QC feedback (targeted: the chunk's
+        other propositions are preserved byte-identical), then re-enforce
+        global uniqueness. `nodes_by_chunk` maps cid -> the flagged node
+        ids; a cid missing from it falls back to rewriting every node of
+        the chunk. A failed rewrite keeps the chunk's previous
+        propositions. Each rewrite sees the current case ledger (minus the
+        text being rewritten)."""
         nodes_by_chunk = nodes_by_chunk or {}
         for cid, fb in fb_by_chunk.items():
-            only = nodes_by_chunk.get(cid)
-            taken = sorted({p.proposition for c in chunks if c["id"] != cid
-                            for p in annotations[c["id"]].propositions})
-            cb = _case_block(exclude_nodes=(set(only) if only
-                                            else set(by_id[cid]["own"])))
+            only = nodes_by_chunk.get(cid) or set(by_id[cid]["own"])
             new = _try(f"re-annotation of {cid}",
-                       lambda cid=cid, taken=taken, fb=fb, cb=cb, only=only:
-                       reannotate(cid, taken, feedback=fb, case_block=cb,
-                                  only=only))
+                       lambda cid=cid, fb=fb, only=only:
+                       reannotate(cid, only, fb, glossary_now(),
+                                  dict(lr_reasons)))
             if new is not None:
                 annotations[cid] = new
         fixed = _try("dedup after repair",
                      lambda: _dedup_glossary(
                          chunks, annotations, reannotate, workers,
-                         case_block_for=lambda cid, ns: _case_block(
-                             exclude_nodes=set(ns))))
+                         case_reasons=dict(lr_reasons)))
         if fixed is not None:
             annotations.update(fixed[0])
 
@@ -1330,7 +1178,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if fuzzy:
         # A resumed run preloads checkpointed reasons/blurbs and generates
         # only what is missing (only= per chunk; covered chunks skipped).
-        # Combined-annotation seeds (--annotate-edges) arrive the same way,
+        # Annotation seeds (relations written with the props) arrive the same way,
         # plus lr_seed_glossary: a seed survives only while BOTH endpoint
         # propositions still read exactly as when it was written — a
         # dedup/QC repair invalidates it and the missing-reason path below
@@ -2264,27 +2112,20 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
 
 def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
-             tone_hint=None, concurrency=8, annotate_mode="waves",
-             annotate_node_serial=False, annotate_edges=False,
+             tone_hint=None, concurrency=8,
              loadbearing_lrs=False, min_node_words=None, max_node_words=None,
              negate_hypothesis=None, checkpoint_path=None, resume=False,
              log=print, semantics=C.DEFAULT_SEMANTICS):
     """The front half of the pipeline: chunk the graph, pick (or resume)
     the topic and hypothesis framing (stage 1), annotate + dedup (stage 2), and
     wire checkpointing. Returns the working set `run` decorates.
-    `semantics` reaches the combined annotation calls (how edge numbers
-    are spelled out in the ledger) and is recorded in the checkpoint."""
+    `semantics` reaches the annotation calls (how edge numbers are spelled
+    out in the ledger) and is recorded in the checkpoint."""
+    from .schemas import ChunkAnnotation, NodeProp
     C.check_semantics(semantics)
     ann_kwargs = {"loadbearing": loadbearing_lrs,
-                  "min_words": min_node_words, "max_words": max_node_words,
-                  "node_serial": annotate_node_serial}
-    if annotate_edges and annotate_mode != "serial":
-        raise ValueError("--annotate-edges requires --annotate-mode serial: "
-                         "the combined node+edge path needs a strict global "
-                         "targets-first order (every node a node feeds into "
-                         "is annotated before it), which only the serial "
-                         "ordering provides")
-    reason_seed = {} if annotate_edges else None
+                  "min_words": min_node_words, "max_words": max_node_words}
+    reason_seed = {}            # relations written by the annotation calls
     hyp_id, chunks = chunking.chunk_graph(graph)
     by_id = {c["id"]: c for c in chunks}
     ck = (_load_checkpoint(checkpoint_path, chunks, hyp_id)
@@ -2346,36 +2187,17 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
           ["subtopic audit: clean"]),
     ])
 
-    # ── Stage 2: annotate (mode-specific boundary coherence) + dedup ──────
+    # ── Stage 2: annotate (one node per call, hypothesis outward) + dedup ──
+    base_strands, _ = _strand_map(graph, topic)
+    branch_labels = {s["label"] for s in base_strands}
     if ck is not None:
-        from .schemas import ChunkAnnotation, NodeProp
         annotations = {cid: ChunkAnnotation(
             theme=a["theme"],
             propositions=[NodeProp(node_id=nid, proposition=p)
                           for nid, p in a["propositions"].items()])
             for cid, a in ck["annotations"].items()}
-        known = {p.node_id: p.proposition for a in annotations.values()
-                 for p in a.propositions}
-        known[hyp_id] = topic.hypothesis
-
-        def reannotate(cid, taken, feedback=None, case_block=None,
-                       only=None):
-            # repairs on a resumed run: same boundary context waves mode
-            # gives its reannotate (targets' current propositions)
-            preserve = None
-            if only:
-                preserve = {q.node_id: q.proposition
-                            for q in annotations[cid].propositions
-                            if q.node_id not in set(only)}
-            return annotate.annotate_chunk(
-                client, graph, by_id[cid], topic,
-                branch_domain=_domain_for(by_id[cid], node2domain),
-                hypothesis=topic.hypothesis, hyp_id=hyp_id, taken=taken,
-                context_props={t: known[t]
-                               for t in by_id[cid]["targets"] if t in known},
-                feedback=feedback, case_block=case_block, preserve=preserve,
-                **ann_kwargs)
-
+        reason_seed = None          # a resumed run preloads from checkpoint
+        n = len(chunks) - 1
         mode_line = (f"mode: RESUMED from checkpoint "
                      f"(stage {ck['stage']!r} — annotation reused)")
         if ck.get("semantics") not in (None, semantics):
@@ -2384,58 +2206,50 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
             mode_line += (f" — WARNING: checkpoint written under number "
                           f"semantics {ck['semantics']!r}, this run uses "
                           f"{semantics!r}")
-    elif annotate_mode == "waves":
-        _setctx("annotate")
-        annotations, reannotate, n = _annotate_waves(
-            client, graph, chunks, topic, hyp_id, node2domain, concurrency,
-            ann_kwargs)
-        mode_line = f"mode: waves — annotated hypothesis→out in {n} wave(s)"
-    elif annotate_mode == "serial":
-        _setctx("annotate")
-        annotations, reannotate, n = _annotate_serial(
-            client, graph, chunks, topic, hyp_id, node2domain, ann_kwargs,
-            edge_texts=annotate_edges, seed=reason_seed,
-            semantics=semantics)
-        mode_line = (f"mode: serial — {n} chunk(s)"
-                     + (", top-down, props + outgoing edge text per node"
-                        if annotate_edges
-                        else " one at a time, cumulative avoid-list"
-                        + (", one node per call" if annotate_node_serial
-                           else "")))
-    elif annotate_mode == "plan":
-        _setctx("annotate")
-        annotations, reannotate, n = _annotate_plan(
-            client, graph, chunks, topic, hyp_id, node2domain, concurrency,
-            ann_kwargs)
-        mode_line = f"mode: plan — {n} seam descriptor(s), then parallel"
     else:
-        raise ValueError(f"unknown annotate_mode {annotate_mode!r} "
-                         f"(expected 'waves', 'serial', or 'plan')")
-    if ck is not None:
-        reason_seed = None          # a resumed run preloads from checkpoint
+        _setctx("annotate")
+        annotations, n = _annotate_serial(
+            client, graph, chunks, topic, hyp_id, node2domain, ann_kwargs,
+            seed=reason_seed, semantics=semantics)
+        mode_line = (f"annotated {n} chunk(s) one node per call, hypothesis "
+                     f"outward, props + outgoing relations together")
+
+    def reannotate(cid, only, feedback, case_props, case_reasons):
+        """QC repair of the flagged nodes `only` of chunk `cid`, one node at
+        a time in the chunk's call order, each against the CURRENT case
+        (`case_props`: every proposition; `case_reasons`: the written
+        relations) minus its own text. Unflagged chunkmates are preserved
+        byte-identical. Returns the chunk's new ChunkAnnotation."""
+        c = by_id[cid]
+        props = {p.node_id: p.proposition
+                 for p in annotations[cid].propositions}
+        case = dict(case_props)
+        case.setdefault(hyp_id, topic.hypothesis)
+        for nid in annotate._own_order_combined(graph, c):
+            if nid not in set(only):
+                continue
+            new = annotate.repair_node(
+                client, graph, c, nid, topic, current=props[nid],
+                feedback=feedback, case_props=case,
+                case_reasons=case_reasons, strand_map=base_strands or None,
+                node_strands=_node_strands_for(graph, topic, c,
+                                               branch_labels) or None,
+                hypothesis=topic.hypothesis, semantics=semantics,
+                **ann_kwargs)
+            props[nid] = case[nid] = new
+        return ChunkAnnotation(theme=annotations[cid].theme,
+                               propositions=[NodeProp(node_id=k,
+                                                      proposition=props[k])
+                                             for k in c["own"]])
+
     # the glossary the seeded edge texts were written against — step 3
     # keeps a seed only while BOTH its endpoint propositions still read
     # exactly like this (dedup/QC repairs invalidate; step 3 regenerates)
     seed_gl = (_build_glossary(chunks, annotations, topic, hyp_id)
                if reason_seed is not None else None)
-    cb_for = None
-    if annotate_edges:
-        # combined runs: the dedup rewrite carries the CASE SO FAR ledger
-        # (every proposition written so far minus the colliding nodes, plus
-        # the seeded edge texts), the same view the annotation calls had
-        def cb_for(cid, ns):
-            ex = set(ns)
-            props = {p.node_id: p.proposition
-                     for c2 in chunks
-                     for p in annotations[c2["id"]].propositions
-                     if p.node_id not in ex}
-            reasons_ = {k: v for k, v in (reason_seed or {}).items()
-                        if k[0] not in ex and k[1] not in ex}
-            return annotate.render_case_block(graph, props, reasons_,
-                                              semantics)
     annotations, repaired = _dedup_glossary(chunks, annotations, reannotate,
                                             concurrency,
-                                            case_block_for=cb_for)
+                                            case_reasons=reason_seed)
     glossary = _build_glossary(chunks, annotations, topic, hyp_id)
     sample = [p.proposition for c in chunks
               for p in annotations[c["id"]].propositions][:3]
@@ -2476,8 +2290,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
 
 
 def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
-        concurrency=8, annotate_mode="serial", annotate_node_serial=False,
-        annotate_edges=None, fuzzy=True,
+        concurrency=8, fuzzy=True,
         lr_template=True, lr_reason=True,
         prior_template=True, prior_reason=True,
         loadbearing_lrs=False, min_node_words=None, max_node_words=None,
@@ -2508,13 +2321,8 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     instance or a "provider/model" spec string — see `client.ModelRouter`.
     `judge_client`, when given, takes precedence over a `models`
     "restatement_gate" entry (backward compatibility)."""
-    # THE DEFAULT MODE (since 2026-08-25): combined all-serial — one node
-    # per call, top-down, proposition + all outgoing relations together.
-    # annotate_edges=None means "auto": on under the serial ordering, off
-    # under waves/plan (which cannot host it); pass False explicitly for
-    # the classic split pipeline on serial ordering.
-    if annotate_edges is None:
-        annotate_edges = annotate_mode == "serial"
+    # Annotation is one node per call, hypothesis outward, proposition +
+    # outgoing relations together (the only mode since 2026-09-03).
     C.check_semantics(semantics)
     if fuzzy and not (lr_template or lr_reason):
         raise ValueError("at least one of lr_template / lr_reason must be on")
@@ -2534,9 +2342,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         graph = pf_core.normalize_legacy(graph)   # pre-switch ntype "root"
     p = _prepare(client, graph, seed_topic=seed_topic,
                  domain_hint=domain_hint, tone_hint=tone_hint,
-                 concurrency=concurrency, annotate_mode=annotate_mode,
-                 annotate_node_serial=annotate_node_serial,
-                 annotate_edges=annotate_edges,
+                 concurrency=concurrency,
                  loadbearing_lrs=loadbearing_lrs,
                  min_node_words=min_node_words,
                  max_node_words=max_node_words, negate_hypothesis=negate_hypothesis,
@@ -2552,8 +2358,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         p["annotations"], p["reannotate"], concurrency,
         loadbearing=loadbearing_lrs, gates=qc, qc_rounds=qc_rounds,
         judge_client=judge_client, preload=p["preload"],
-        ckpt=p["save_ckpt"], fuzzy=fuzzy, case_visibility=annotate_edges,
-        semantics=semantics)
+        ckpt=p["save_ckpt"], fuzzy=fuzzy, semantics=semantics)
     qc_report = _structure_qc_report(qc_report)
     gold = describe.enrich(graph, glossary,
                            prior_reasons=prior_reasons,
@@ -2604,14 +2409,11 @@ def oracle_mock(graph):
         graph = pf_core.normalize_legacy(graph)
 
     from .schemas import (
-        AnnotationPlan,
         BlurbIndependence,
         BranchHint,
         BranchPlan,
-        ChunkAnnotation,
         ChunkBlurbs,
         ChunkEdgeReasons,
-        ChunkTheme,
         CouplingVerdict,
         EdgeReason,
         IndependenceVerdict,
@@ -2621,7 +2423,6 @@ def oracle_mock(graph):
         NodeProp,
         PriorEstimate,
         RestatementVerdict,
-        SeamHint,
         TopicCore,
     )
     nmap = {n["id"]: n for n in graph["nodes"]}
@@ -2695,22 +2496,14 @@ def oracle_mock(graph):
         if kind == "subtopic_audit":
             from .schemas import SubtopicAudit
             return SubtopicAudit(reasoning="", overlaps=[])
-        if kind == "plan":
-            _, chs = chunking.chunk_graph(graph)
-            own = {n: c["id"] for c in chs for n in c["own"]}
-            seams = [(e["source"], e["target"]) for e in graph["edges"]
-                     if own.get(e["source"]) != own.get(e["target"])]
-            return AnnotationPlan(
-                chunks=[ChunkTheme(chunk_id=c["id"], theme=f"theme {c['id']}")
-                        for c in chs],
-                seams=[SeamHint(source=s, target=t, descriptor=f"link {s}->{t}")
-                       for s, t in seams])
-        if kind == "annotate":
-            ids = [nid for nid in nmap if f"{nid} [" in user]
-            return ChunkAnnotation(theme="(mock theme)",
-                                   propositions=[NodeProp(node_id=i,
-                                                          proposition=prop(i))
-                                                 for i in ids])
+        if kind == "annotate_repair":
+            # a QC repair rewrites ONE node against the case ledger; the
+            # oracle hands back the node's canonical text (tests that need
+            # a genuinely different rewrite stub this kind themselves)
+            nid = re.search(r"proposition for (\S+)\s+ONLY", user).group(1)
+            return NodeAnnotationWithEdges(
+                propositions=[NodeProp(node_id=nid, proposition=prop(nid))],
+                reasons=[])
         if kind in ("annotate_edges", "annotate_edges_uc"):
             # combined node+edge call: one proposition plus a reason pair
             # per edge under YOUR EDGES (same gold-marker clauses as the
@@ -2798,35 +2591,6 @@ def main():
                          "trusting")
     ap.add_argument("--concurrency", type=int, default=8,
                     help="max parallel API calls per stage wave")
-    ap.add_argument("--annotate-mode", choices=["serial", "waves", "plan"],
-                    default="serial",
-                    help="how chunks see each other while being annotated: "
-                         "'serial' (default) annotates one chunk at a time "
-                         "hypothesis→out, each seeing every proposition already "
-                         "written anywhere (full cross-branch visibility; "
-                         "costs per-graph latency only); 'waves' annotates "
-                         "in parallel waves, feeding each chunk only its "
-                         "boundary neighbours' real text; 'plan' pre-plans "
-                         "chunk themes + seam descriptors then annotates "
-                         "fully in parallel")
-    ap.add_argument("--serial-nodes", action=argparse.BooleanOptionalAction,
-                    default=False,
-                    help="intra-chunk serialism: annotate ONE NODE per call, "
-                         "each seeing the chunkmate propositions already "
-                         "written (default off). Composes with any "
-                         "--annotate-mode; most useful with 'serial'")
-    ap.add_argument("--annotate-edges",
-                    action=argparse.BooleanOptionalAction, default=None,
-                    help="combined node+edge annotation, top-down: one "
-                         "node per call, every node it feeds into "
-                         "annotated before it; each call writes the "
-                         "node's proposition plus the edge text for ALL "
-                         "its outgoing edges. DEFAULT ON under the "
-                         "default serial ordering (auto-off under "
-                         "waves/plan); --no-annotate-edges selects the "
-                         "classic split pipeline. Edge relations "
-                         "invalidated by later proposition repairs "
-                         "regenerate in step 3")
     ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"], default="fuzzy",
                     help="'fuzzy' (default): the full pipeline — blurbs and "
                          "reason pairs generated and blind-QC-gated on top "
@@ -3047,9 +2811,6 @@ def main():
     res = run(client, graph, seed_topic=seed_topic,
               domain_hint=args.domain_hint, tone_hint=args.tone_hint,
               concurrency=args.concurrency,
-              annotate_mode=args.annotate_mode,
-              annotate_node_serial=args.serial_nodes,
-              annotate_edges=args.annotate_edges,
               fuzzy=(args.mode == "fuzzy"),
               lr_template=args.lr_template, lr_reason=args.lr_reason,
               prior_template=args.prior_template,

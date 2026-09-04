@@ -185,7 +185,7 @@ def test_pipeline_repairs_undercutter_and_reports():
                 return IndependenceVerdict(
                     independent=False, offending=["node-1", "node-5"],
                     note="both rest on the harbor ledger")
-        if kind == "annotate" and "REVISION FEEDBACK" in user:
+        if kind == "annotate_repair":
             fb_calls.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 
@@ -197,8 +197,10 @@ def test_pipeline_repairs_undercutter_and_reports():
     assert rep["failures"][0]["edge"] == ["node-1", "hypothesis"]
     assert rep["remaining"] == []
     # the repair targeted the UNDERCUTTER node-5; node-1 keeps its text
-    uc_fb = [u for u in fb_calls if "node-5 undercuts" in u]
-    assert uc_fb and all("node-1 undercuts" not in u for u in fb_calls)
+    uc_fb = [u for u in fb_calls
+             if "corrected proposition for node-5 ONLY" in u]
+    assert uc_fb and all("corrected proposition for node-1 ONLY" not in u
+                         for u in fb_calls)
     assert res["qc"]["final"]["undercut_gate"]["remaining"] == []
     cov = res["qc"]["final"]["coverage"]["undercut_gate"]
     assert cov["items"] == 2 and cov["unjudged_final"] == []
