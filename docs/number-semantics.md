@@ -88,3 +88,17 @@ Still open:
    template frames ("lend X support" / "X grounds to doubt"); those frames are
    kept verbatim for that reason, but a re-measurement in the causal reading
    (mechanism + exception text) is due.
+
+## Effect-side edges (2026-09-04)
+
+An edge into the hypothesis's effect side (`hypothesis -> E`, or a co-cause
+`K -> E`) carries the same odds ratio on `E` as any other edge, and is shown
+to writers and judges as that odds ratio — the decision taken when effect
+cones landed. The number a *reveal* of `E` applies to the hypothesis is the
+diagnostic likelihood ratio `P(E | H) / P(E | not H)`; with `E`'s other
+causes clamped false that is `calibration.diagnostic_lr(odds_ratio,
+baseline_E, observed)`. It is computed on request for the benchmark side and
+NOT rendered anywhere in nl-wrapper (ledger, edge text, viewer all show the
+odds ratio). If the reveal protocol ever settles on a different clamp
+convention (co-causes at their baselines rather than false), only that
+helper changes.

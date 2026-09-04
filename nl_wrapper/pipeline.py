@@ -71,7 +71,8 @@ def _strand_map(graph, topic):
         if bid not in dom_by_branch:
             continue
         strands.append({"label": bid, "domain": dom_by_branch[bid],
-                        "rungs": subs.get(bid, [])})
+                        "rungs": subs.get(bid, []),
+                        "side": b.get("side", "up")})
         for nid in b["cone"]:
             node2strand[nid] = bid
     for u in getattr(topic, "undercut_hints", []) or []:
@@ -130,12 +131,13 @@ def _cluster_pairs(graph, topic, glossary, hyp_id):
         if nid in glossary:
             members.setdefault(lab, {})[nid] = glossary[nid]
     host, attacked_tgt = {}, {}
+    narr = chunking.narrators(graph)
     for e in graph["edges"]:
         ucs = (e.get("undercutter_ids")
                or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
         if ucs:
             lab = f"{e['source']}->{e['target']}/undercutter"
-            hb = n2s.get(e["source"])
+            hb = n2s.get(narr[(e["source"], e["target"])])
             if hb:
                 host[lab] = hb
                 attacked_tgt[lab] = e["target"]
@@ -485,20 +487,23 @@ def _seams(graph, owner):
     return [(s, t) for s, t in links if owner[s] != owner[t]]
 
 
-def _chunk_levels(chunks, downstream):
-    """Longest-path distance from each chunk to the hypothesis chunk along feed edges
-    (a chunk feeds the chunks its edges point INTO, i.e. toward the hypothesis). Level 0 =
-    chunks with no downstream (the hypothesis). Computed by relaxation, so it is correct
-    for arbitrary DAG shape — a chunk that feeds two others gets 1 + the max of
-    their levels, and a chunk fed by two others is referenced by both — and is
-    cycle-safe (bounded to `len(chunks)` passes, so an accidental directed loop
-    can't hang or misorder past the cap). A chunk always outranks every chunk it
-    feeds, so its targets are all annotated before it."""
+def _chunk_levels(chunks, before):
+    """Longest-path distance from each chunk to the hypothesis chunk along
+    the chunk dependencies: `before[c]` = the chunks c must be annotated
+    after (the chunks holding the other endpoints of the edges c
+    narrates — toward the hypothesis on the cause side, away from it on
+    the effect side). Level 0 = chunks with no dependency (the
+    hypothesis). Computed by relaxation, so it is correct for arbitrary
+    DAG shape — a chunk depending on two others gets 1 + the max of their
+    levels — and is cycle-safe (bounded to `len(chunks)` passes, so an
+    accidental directed loop can't hang or misorder past the cap). A
+    chunk always outranks every chunk it depends on, so the nodes its
+    edges are written against are all annotated before it."""
     level = {c["id"]: 0 for c in chunks}
     for _ in range(len(chunks)):
         changed = False
         for cid in level:
-            ds = downstream.get(cid, ())
+            ds = before.get(cid, ())
             new = 0 if not ds else 1 + max(level[d] for d in ds)
             if new > level[cid]:
                 level[cid], changed = new, True
@@ -529,13 +534,15 @@ def _node_strands_for(graph, topic, chunk, branch_labels):
 def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
                      ann_kwargs=None, seed=None,
                      semantics=C.DEFAULT_SEMANTICS):
-    """Annotate the chunks ONE AT A TIME from the hypothesis outward — a
-    chunk comes after every chunk its edges point into, and an undercutter
-    chunk after the chunk owning the attacked edge's source, so by any
-    node's turn all of its outcomes (and, for an undercutter, the attacked
-    link and both its endpoints) are written and FIXED. Each chunk goes
+    """Annotate the chunks ONE AT A TIME from the hypothesis outward —
+    cause side first (a chunk comes after every chunk its edges point
+    into), then the effect side (a chunk comes after every chunk whose
+    nodes its edges come FROM), and an undercutter chunk after the chunk
+    narrating the attacked edge, so by any node's turn the other ends of
+    all the edges it writes (and, for an undercutter, the attacked link
+    and both its endpoints) are written and FIXED. Each chunk goes
     through `annotate.annotate_chunk_with_edges`: one call per node, the
-    proposition plus the relations of the node's outgoing edges, against
+    proposition plus the relations of the node's narrated edges, against
     THE CASE SO FAR — the id-keyed ledger of everything written anywhere
     in the graph, which is what keeps disconnected strands from silently
     converging on the same fact, entity, or wording (the `qc.prop_variety`
@@ -547,19 +554,38 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
     from .schemas import ChunkAnnotation, NodeProp
     ak = ann_kwargs or {}
     owner = {nid: c["id"] for c in chunks for nid in c["own"]}
-    downstream = defaultdict(set)
+    narr = chunking.narrators(graph)
+    # before[c] = the chunks c must come after: every chunk holding the
+    # other endpoint of an edge c narrates (conjunction links count as
+    # source-narrated), and the chunk narrating an edge one of c's
+    # undercutters attacks
+    before = defaultdict(set)
     for s, t in _seams(graph, owner):
-        downstream[owner[s]].add(owner[t])
+        n = narr.get((s, t), s)
+        before[owner[n]].add(owner[t if n == s else s])
     for e in graph["edges"]:
+        n = narr[(e["source"], e["target"])]
         for uc in (e.get("undercutter_ids")
                    or ([e["undercutter_id"]]
                        if e.get("undercutter_id") else [])):
-            if uc in owner and owner[uc] != owner[e["source"]]:
-                downstream[owner[uc]].add(owner[e["source"]])
-    level = _chunk_levels(chunks, downstream)
+            if uc in owner and owner[uc] != owner[n]:
+                before[owner[uc]].add(owner[n])
+    level = _chunk_levels(chunks, before)
+    # CAUSES FIRST, THEN EFFECTS: an effect-side chunk — and any chunk
+    # that must follow one (an undercutter of an effect-side edge) —
+    # ranks after the whole cause side, so every effect is written
+    # against the complete causal case
+    rank = {c["id"]: 1 if c.get("side") == "down" else 0 for c in chunks}
+    for _ in range(len(chunks)):
+        moved = False
+        for cid, deps in before.items():
+            if rank[cid] == 0 and any(rank[d] for d in deps):
+                rank[cid], moved = 1, True
+        if not moved:
+            break
     hyp_cid = owner[hyp_id]
     order = sorted((c for c in chunks if c["id"] != hyp_cid),
-                   key=lambda c: (level[c["id"]], c["id"]))
+                   key=lambda c: (rank[c["id"]], level[c["id"]], c["id"]))
     known = {hyp_id: topic.hypothesis}            # fixed; not annotated
     annotations = {hyp_cid: ChunkAnnotation(
         theme="hypothesis", propositions=[NodeProp(node_id=hyp_id,
@@ -647,6 +673,18 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     owner = {nid: c["id"] for c in chunks for nid in c["own"]}
     by_id = {c["id"]: c for c in chunks}
     emap = {(e["source"], e["target"]): e for e in graph["edges"]}
+    # every edge is narrated (written, regenerated, repaired) at ONE
+    # endpoint: the source on the cause side, the target on the effect
+    # side (pf_core.narrator); the hypothesis is never a narrator
+    narr = chunking.narrators(graph)
+
+    def _nrole(s, t):
+        """(narrator, other, phrase for the other) of the (s, t) edge, for
+        repair feedback: a cause is told about "the outcome it acts on",
+        an effect about "the cause it is an effect of"."""
+        n = narr[(s, t)]
+        return ((s, t, "the outcome it acts on") if n == s
+                else (t, s, "the cause it is an effect of"))
     report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
               "semantics": semantics}
     lines = [f"number semantics: {semantics} — "
@@ -855,12 +893,15 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if neg or dang or verd or pv:
         fb, fbn = defaultdict(list), defaultdict(set)
         for f in neg:
-            fbn[owner[f["source"]]].add(f["source"])
-            fb[owner[f["source"]]].append(
-                f"- your proposition for {f['source']} is a near-{f['kind']} "
-                f"of the outcome it acts on ({glossary[f['target']]!r}) — "
-                f"a cause must be a separate condition, act, or event; "
-                f"write a genuinely different cause instead")
+            nn, o, rel = _nrole(f["source"], f["target"])
+            fbn[owner[nn]].add(nn)
+            fb[owner[nn]].append(
+                f"- your proposition for {nn} is a near-{f['kind']} "
+                f"of {rel} ({glossary[o]!r}) — "
+                + ("a cause must be a separate condition, act, or event; "
+                   "write a genuinely different cause instead" if nn == f["source"]
+                   else "an effect must be a separate consequence its cause "
+                        "produces; write a genuinely different effect instead"))
         for f in dang:
             if f["node"] in owner:
                 fbn[owner[f["node"]]].add(f["node"])
@@ -936,8 +977,13 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             fb, fbn, retried = defaultdict(list), defaultdict(set), set()
             for f in fails:
                 retried.add(f["target"])
-                # keep the first offending channel, replace the rest
-                for nid in f["offending"][1:]:
+                # keep the first offending channel, replace the rest; the
+                # hypothesis (a co-cause of its effects) is never rewritten
+                # — when it is named, every other named cause is
+                off = [i for i in f["offending"] if i != hyp_id]
+                if hyp_id not in f["offending"]:
+                    off = off[1:]
+                for nid in off:
                     if nid in owner:
                         fbn[owner[nid]].add(nid)
                         fb[owner[nid]].append(
@@ -1124,24 +1170,28 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             fb, fbn, retried = defaultdict(list), defaultdict(set), set()
             for f in fails:
                 retried.add((f["source"], f["target"]))
-                fbn[owner[f["source"]]].add(f["source"])
+                nn, o, rel = _nrole(f["source"], f["target"])
+                fbn[owner[nn]].add(nn)
                 if f.get("kind") == "strict_paraphrase":
-                    fb[owner[f["source"]]].append(
-                        f"- your proposition for {f['source']} merely "
-                        f"REWORDS the claim it strictly establishes "
-                        f"({glossary[f['target']]!r}) — {f['note']}; "
+                    fb[owner[nn]].append(
+                        f"- your proposition for {nn} merely REWORDS the "
+                        f"claim it is strictly joined to "
+                        f"({glossary[o]!r}) — {f['note']}; "
                         f"restate it one level MORE CONCRETE: the specific "
-                        f"document, record, measurement, or dated act from "
-                        f"which that claim follows with certainty")
+                        f"document, record, measurement, or dated act "
+                        + ("from which that claim follows with certainty"
+                           if nn == f["source"] else
+                           "that follows from that claim with certainty"))
                 else:
-                    fb[owner[f["source"]]].append(
-                        f"- your proposition for {f['source']} is "
+                    fb[owner[nn]].append(
+                        f"- your proposition for {nn} is "
                         f"essentially a restatement, negation, or verdict "
-                        f"on the outcome it acts on "
-                        f"({glossary[f['target']]!r}) — {f['note']}; "
-                        f"write a genuinely different cause "
+                        f"on {rel} "
+                        f"({glossary[o]!r}) — {f['note']}; "
+                        f"write a genuinely different "
+                        f"{'cause' if nn == f['source'] else 'effect'} "
                         f"(different condition, actor, "
-                        f"mechanism).{_terr(f['source'])}")
+                        f"mechanism).{_terr(nn)}")
             repair_chunks({cid: "\n".join(v) for cid, v in fb.items()},
                           dict(fbn))
             glossary = glossary_now()
@@ -1203,7 +1253,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         for c in chunks:
             cown = set(c["own"])
             missing = {(e["source"], e["target"]) for e in graph["edges"]
-                       if e["source"] in cown
+                       if narr[(e["source"], e["target"])] in cown
                        and not qc_checks._is_strict(e)} - set(lr_reasons)
             if missing:
                 todo[c["id"]] = missing
@@ -1354,22 +1404,23 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             if rest:
                 fb, fbn = defaultdict(list), defaultdict(set)
                 for f in rest:
-                    fbn[owner[f["source"]]].add(f["source"])
-                    fb[owner[f["source"]]].append(
-                        f"- your proposition for {f['source']} is essentially "
-                        f"a restatement or negation of the outcome it acts on "
-                        f"({glossary[f['target']]!r}) — write a genuinely "
-                        f"different cause (different condition, actor, "
-                        f"mechanism)")
+                    nn, o, rel = _nrole(f["source"], f["target"])
+                    fbn[owner[nn]].add(nn)
+                    fb[owner[nn]].append(
+                        f"- your proposition for {nn} is essentially "
+                        f"a restatement or negation of {rel} "
+                        f"({glossary[o]!r}) — write a genuinely "
+                        f"different {'cause' if nn == f['source'] else 'effect'} "
+                        f"(different condition, actor, mechanism)")
                 repair_chunks({cid: "\n".join(v) for cid, v in fb.items()},
                               dict(fbn))
                 glossary = glossary_now()
                 changed = {nid for f in rest
-                           for nid in by_id[owner[f["source"]]]["own"]}
+                           for nid in by_id[owner[narr[(f["source"], f["target"])]]]["own"]}
                 # the affected chunks' blurbs were generated against the old
                 # propositions (their frames quote stale claim text) —
                 # regenerate them; steps 5-6 gate the fresh ones as usual
-                regen_blurbs({owner[f["source"]]:
+                regen_blurbs({owner[narr[(f["source"], f["target"])]]:
                               "several propositions in this chunk were "
                               "rewritten after your blurbs were generated; "
                               "write fresh blurbs for the current claims"
@@ -1382,15 +1433,16 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             for f in mags:
                 e = emap[(f["source"], f["target"])]
                 _, word = C.lr_to_phrase(e["lr"])
-                regen[owner[f["source"]]].append(
+                nc = owner[narr[(f["source"], f["target"])]]
+                regen[nc].append(
                     f"- edge {f['source']} -> {f['target']}: {f['note']}; "
                     f"the pair must read as {word} — if established, it "
                     f"{C.odds_phrase(e['lr'])}")
-                regen_keys[owner[f["source"]]].add((f["source"], f["target"]))
+                regen_keys[nc].add((f["source"], f["target"]))
             for s, t in list(lr_reasons):
                 if s in changed or t in changed:
-                    regen.setdefault(owner[s], [])
-                    regen_keys[owner[s]].add((s, t))
+                    regen.setdefault(owner[narr[(s, t)]], [])
+                    regen_keys[owner[narr[(s, t)]]].add((s, t))
                     keys.add((s, t))
             for cid, v in regen.items():
                 lr_reasons.update(_try(
@@ -1818,7 +1870,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                     f"different facts (a different entity, event, and "
                     f"wording).{_terr(nid)}"))
         for f in ver.get("coparent_recheck", {}).get("failures", []):
-            for nid in f["offending"][1:]:
+            off = [i for i in f["offending"] if i != hyp_id]
+            if hyp_id not in f["offending"]:
+                off = off[1:]
+            for nid in off:
                 if nid in owner:
                     flagged.append((("prop", nid), "coparent",
                         f"- {nid} is correlated with a co-parent cause "
@@ -1967,8 +2022,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 fbn[owner[ident]].add(ident)
                 fb[owner[ident]].extend(fb_lines)
             elif group == "reason":
-                regen_fb[owner[ident[0]]].extend(fb_lines)
-                regen_fb_keys[owner[ident[0]]].add(ident)
+                regen_fb[owner[narr[ident]]].extend(fb_lines)
+                regen_fb_keys[owner[narr[ident]]].add(ident)
             else:
                 bonly[owner[ident]].add(ident)
                 bfb[owner[ident]].extend(fb_lines)
@@ -1989,8 +2044,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         # rebuild dependents of rewritten propositions: reasons quoting them
         for s, t in list(lr_reasons):
             if s in changed or t in changed:
-                regen_fb.setdefault(owner[s], [])
-                regen_fb_keys[owner[s]].add((s, t))
+                regen_fb.setdefault(owner[narr[(s, t)]], [])
+                regen_fb_keys[owner[narr[(s, t)]]].add((s, t))
         for cid, v in regen_fb.items():
             lr_reasons.update(_try(
                 f"edge-reason regen for {cid} (round {rnd})",
@@ -2006,7 +2061,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         # verification like any other regenerated pair
         gen_missing = defaultdict(set)
         for s, t in _unreasoned():
-            gen_missing[owner[s]].add((s, t))
+            gen_missing[owner[narr[(s, t)]]].add((s, t))
         for cid, ks in gen_missing.items():
             lr_reasons.update(_try(
                 f"edge-reason gen for {cid} (round {rnd})",
@@ -2226,7 +2281,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         case = dict(case_props)
         case.setdefault(hyp_id, topic.hypothesis)
         for nid in annotate._own_order_combined(graph, c):
-            if nid not in set(only):
+            if nid not in set(only) or nid == hyp_id:
                 continue
             new = annotate.repair_node(
                 client, graph, c, nid, topic, current=props[nid],

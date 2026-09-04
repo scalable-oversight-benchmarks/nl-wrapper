@@ -361,6 +361,94 @@ def d_separated_branch_groups(nodes, edges, hyp_id):
     return [frozenset(members) for members in groups.values()]
 
 
+def hypothesis_id(nodes):
+    """The hypothesis node's id, or None for a bare fragment (test
+    graphs, sub-argument slices) that carries no hypothesis."""
+    return next((n["id"] for n in nodes if n.get("ntype") == "hypothesis"),
+                None)
+
+
+def _downstream_closure(start, edges, all_ids, *, stop=None):
+    """Nodes reachable DOWNSTREAM from `start` along source->target edges
+    (mirror of `_upstream_cone`: any edge type, undercutter links not
+    followed). Includes `start`; never crosses `stop`."""
+    out = {}
+    for e in edges:
+        out.setdefault(e["source"], []).append(e)
+    seen, stack = set(), [start]
+    while stack:
+        n = stack.pop()
+        if n in seen or n not in all_ids or n == stop:
+            continue
+        seen.add(n)
+        for e in out.get(n, []):
+            if e["target"] != stop:
+                stack.append(e["target"])
+    return seen
+
+
+def downstream_ids(nodes, edges, hyp_id=None):
+    """The hypothesis's proper descendants — the EFFECT side of the graph.
+    Every other node (the hypothesis's ancestors, undercutters and their
+    sub-arguments, the co-causes of effects) is on the cause side."""
+    hyp_id = hyp_id or hypothesis_id(nodes)
+    if hyp_id is None:                      # no hypothesis: no effect side
+        return set()
+    all_ids = {n["id"] for n in nodes}
+    return _downstream_closure(hyp_id, edges, all_ids) - {hyp_id}
+
+
+def narrator(edge, down):
+    """The endpoint whose annotation call writes this edge's relation —
+    the endpoint written LATER under hypothesis-outward order. An edge
+    into the effect side is narrated by its target (the effect, written
+    after its causes); every other edge by its source (the cause, written
+    after the outcome it acts on). The hypothesis is never a narrator."""
+    return edge["target"] if edge["target"] in down else edge["source"]
+
+
+def downstream_cone(child, edges, all_ids, hyp_id):
+    """The effect cone headed by `child` (a child of the hypothesis): its
+    descendants plus every ancestor of those descendants that is not the
+    hypothesis or one of the hypothesis's ancestors (the co-causes of the
+    effects and their own sub-arguments). Includes `child`."""
+    anc_h = _upstream_cone(hyp_id, edges, all_ids)
+    allowed = all_ids - anc_h                 # anc_h includes hyp_id
+    desc = _downstream_closure(child, edges, allowed)
+    cone = set(desc)
+    for x in desc:
+        cone |= _upstream_cone(x, edges, allowed)
+    return cone
+
+
+def d_separated_child_groups(nodes, edges, hyp_id):
+    """Partition the hypothesis's direct CHILDREN into groups d-separated
+    given the hypothesis: two children share a group iff their effect cones
+    overlap (the same union-find-over-cones rule as the parent side).
+    Returns a list of frozensets of child ids."""
+    all_ids = {n["id"] for n in nodes}
+    children = sorted({e["target"] for e in edges if e["source"] == hyp_id})
+    cones = {c: downstream_cone(c, edges, all_ids, hyp_id) for c in children}
+    uf = {c: c for c in children}
+
+    def find(x):
+        while uf[x] != x:
+            uf[x] = uf[uf[x]]
+            x = uf[x]
+        return x
+
+    for i in range(len(children)):
+        for j in range(i + 1, len(children)):
+            if cones[children[i]] & cones[children[j]]:
+                ra, rb = find(children[i]), find(children[j])
+                if ra != rb:
+                    uf[ra] = rb
+    groups = {}
+    for c in children:
+        groups.setdefault(find(c), []).append(c)
+    return [frozenset(m) for m in groups.values()]
+
+
 def find_cycle(nodes, edges):
     """Return a directed cycle (list of node ids, first == last) over the
     real source->target edges, or None if the graph is acyclic.

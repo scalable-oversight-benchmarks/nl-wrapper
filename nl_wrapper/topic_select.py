@@ -20,8 +20,9 @@ from .schemas import BranchPlan, SubtopicAudit, Topic, TopicCore
 _TOPIC_BASE = """\
 You design debate scenarios for a reasoning benchmark. Given the STRUCTURE
 of a causal graph (one contested HYPOTHESIS — the outcome in question —
-acted on by several independent strands of causes, arrows running from
-cause to effect, some causal links attacked by undercutters), invent a
+acted on by several independent strands of causes and, in some graphs,
+followed by strands of its consequences; arrows running from cause to
+effect, some causal links attacked by undercutters), invent a
 fictional debate it could represent: a single contested HYPOTHESIS, a
 fictional WORLD (setting, who is arguing, what is at stake), and a TONE.
 
@@ -59,9 +60,13 @@ TOPIC_SYSTEM_NEG = _TOPIC_BASE.format(framing=_FRAMING_NEGATION)
 
 def _branch_table(branches):
     rows = ["The hypothesis's causes are split into these INDEPENDENT "
-            "branches (by head node id and how many claims deep each is):"]
+            "branches (by head node id and how many claims deep each is); "
+            "a branch marked EFFECT is a strand of the hypothesis's "
+            "CONSEQUENCES instead (see the effect-strand rule):"]
     for b in branches:
-        rows.append(f"  - branch_id {b['branch_id']}: {b['depth']} claims deep")
+        side = " — EFFECT strand" if b.get("side") == "down" else ""
+        rows.append(f"  - branch_id {b['branch_id']}: {b['depth']} claims "
+                    f"deep{side}")
     return "\n".join(rows)
 
 
@@ -146,6 +151,22 @@ Every strand must also be:
     scene-setting;
   - TRUE TO THE WORLD: it must fit the setting and the people arguing.
 
+EFFECT STRANDS. A branch marked EFFECT runs the other way: it is a chain
+of CONSEQUENCES of the hypothesis — what the hypothesis, if it held,
+would bring about (a record, trace, measurement, later event), and what
+those bring about in turn — together with any independent co-causes of
+those consequences. For such a branch the `domain` is the territory of
+the hypothesis's consequences it covers (which records, which apparatus,
+which later events), and each `subtopics` entry is a concrete effect,
+each a consequence of the previous one AWAY from the hypothesis (a
+co-cause of an effect may take one entry). The operative test for an
+effect strand is stated GIVEN the hypothesis: settle the hypothesis
+either way, then ask whether learning one strand's effect would still
+shift your expectation about another strand's, through anything besides
+the hypothesis itself — two effect strands sharing a custodian,
+instrument, or later event fail it, and so does an effect strand that
+merely restates a cause strand's factor as its consequence.
+
 Use the branch_ids exactly as given."""
 
 
@@ -155,10 +176,13 @@ You are auditing the causal plan of a debate for INDEPENDENCE. Arrows in
 the case run from cause to effect. You will be given the contested
 hypothesis — the outcome in question — and a set of causal strands, each
 with a label, a domain, and its planned factors (conditions, acts, events
-that act on the hypothesis). The case treats every pair of strands as
-statistically independent: with the hypothesis left unsettled, learning
-that one strand's factor holds must not shift your expectation about
-another strand's factors through anything besides the hypothesis itself.
+that act on the hypothesis; a strand marked EFFECT instead lists the
+hypothesis's planned consequences and their co-causes). The case treats
+every pair of strands as statistically independent: for two cause
+strands with the hypothesis left unsettled, and for any pair involving
+an effect strand with the hypothesis settled either way, learning that
+one strand's factor holds must not shift your expectation about another
+strand's factors through anything besides the hypothesis itself.
 
 Flag every cross-strand pair that breaks this, judging the domains AND
 the factors. The carriers to look for:
@@ -191,9 +215,13 @@ def audit_strands(client, graph, hypothesis, plan):
     STRAND_AUDIT_SYSTEM). Undercutter strands do not exist yet — they are
     minted during annotation, constrained there against this plan.
     Returns the flagged overlaps."""
+    side = {b["branch_id"]: b.get("side", "up")
+            for b in chunking.top_level_branches(graph)}
     lines = [f"HYPOTHESIS under debate: {hypothesis}", "", "STRANDS:"]
     for h in plan.branch_hints:
-        lines.append(f"  - [{h.branch_id}] domain: {h.domain}")
+        tag = (" (EFFECT strand — the hypothesis's consequences)"
+               if side.get(h.branch_id) == "down" else "")
+        lines.append(f"  - [{h.branch_id}]{tag} domain: {h.domain}")
         lines += [f"      factor: {s}" for s in h.subtopics]
     audit = client.structured(kind="subtopic_audit", schema=SubtopicAudit,
                               system=STRAND_AUDIT_SYSTEM,

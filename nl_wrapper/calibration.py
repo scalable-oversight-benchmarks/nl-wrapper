@@ -203,6 +203,24 @@ def _magnitude_str(lr):
     return int(n) if float(n).is_integer() else n
 
 
+def diagnostic_lr(odds_ratio, baseline, observed=True):
+    """The likelihood ratio a REVEAL of an effect applies to its cause:
+    P(effect = observed | cause) / P(effect = observed | not cause), under
+    the engine's CPD with the effect's other causes clamped FALSE — so
+    P(effect | not cause) is the effect's `baseline` and P(effect | cause)
+    is the baseline's odds multiplied by the edge's `odds_ratio`. This is
+    the number a benchmark's reveal protocol would apply to the hypothesis
+    when an effect below it is disclosed; nl-wrapper computes it here but
+    does not render it — every edge, above or below the hypothesis, is
+    shown to writers and judges as its odds ratio."""
+    p0 = float(baseline)
+    if not 0.0 < p0 < 1.0:
+        raise ValueError(f"baseline must be strictly inside (0, 1): {p0}")
+    o1 = (p0 / (1.0 - p0)) * float(odds_ratio)
+    p1 = o1 / (1.0 + o1)
+    return p1 / p0 if observed else (1.0 - p1) / (1.0 - p0)
+
+
 def lr_effect_phrase(lr, target, semantics=DEFAULT_SEMANTICS):
     """The reading of a non-strict edge's number, spelled out against its
     target, per the semantics mode. Used in the combined-annotation

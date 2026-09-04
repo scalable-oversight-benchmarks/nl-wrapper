@@ -71,23 +71,46 @@ def evidence_cone(graph, head):
 
 
 def top_level_branches(graph):
-    """The hypothesis's d-separated causal strands (one per group), each as
-    {branch_id (representative head), heads, cone (node ids), depth}. Used to
-    assign each strand a sub-topic; finer chunk_graph may split a strand."""
+    """The hypothesis's d-separated strands (one per group), each as
+    {branch_id (representative head), heads, cone (node ids), depth, side}.
+    `side` is "up" for a CAUSE strand (a d-separated group of the
+    hypothesis's parents with their upstream cones) and "down" for an
+    EFFECT strand (a group of its children, d-separated given the
+    hypothesis, with their effect cones — descendants plus the co-causes of
+    those descendants). Cause strands come first. Used to assign each
+    strand a sub-topic; finer chunk_graph may split a strand."""
     nodes = graph["nodes"]
     edges = _traversal_edges(graph)     # conjunction links count as feeds
     all_ids = {n["id"] for n in nodes}
-    hyp = next(n for n in nodes if n["ntype"] == "hypothesis")["id"]
-    out = []
+    hyp = pf_core.hypothesis_id(nodes)
+    up, down = [], []
     for g in pf_core.d_separated_branch_groups(nodes, edges, hyp):
         cone = set()
         for h in g:
             cone |= pf_core.collect_branch_nids(h, edges, all_ids)
         cone.discard(hyp)
-        out.append({"branch_id": min(g, key=_nat),
-                    "heads": sorted(g, key=_nat),
-                    "cone": cone, "depth": len(cone)})
-    return sorted(out, key=lambda b: _nat(b["branch_id"]))
+        up.append({"branch_id": min(g, key=_nat),
+                   "heads": sorted(g, key=_nat),
+                   "cone": cone, "depth": len(cone), "side": "up"})
+    for g in pf_core.d_separated_child_groups(nodes, edges, hyp):
+        cone = set()
+        for h in g:
+            cone |= pf_core.downstream_cone(h, edges, all_ids, hyp)
+        down.append({"branch_id": min(g, key=_nat),
+                     "heads": sorted(g, key=_nat),
+                     "cone": cone, "depth": len(cone), "side": "down"})
+    return (sorted(up, key=lambda b: _nat(b["branch_id"]))
+            + sorted(down, key=lambda b: _nat(b["branch_id"])))
+
+
+def narrators(graph):
+    """{(source, target): narrating node id} for every real edge — the
+    endpoint whose annotation call writes the edge's relation (see
+    pf_core.narrator): the target for edges into the effect side, the
+    source elsewhere."""
+    down = pf_core.downstream_ids(graph["nodes"], graph["edges"])
+    return {(e["source"], e["target"]): pf_core.narrator(e, down)
+            for e in graph["edges"]}
 
 
 # ---------------------------------------------------------------------------
@@ -102,24 +125,35 @@ def top_level_branches(graph):
 #   - an undercutter's HEAD claim is co-located as a boundary input in the
 #     chunk that owns the edge it attacks, while the undercutter's OWN
 #     sub-argument is a separate chunk (recursively chunked) — so deep nesting
-#     yields more small chunks rather than one oversized chunk.
+#     yields more small chunks rather than one oversized chunk;
+#   - the EFFECT side (the hypothesis's descendants and the co-causes of
+#     those descendants) is chunked the same way, cone by cone, growing away
+#     from the hypothesis.
 #
 # Chunk fields:
 #   id          "c1", "c2", ...
 #   kind        "main" | "undercut"
+#   side        "up" (cause side: the hypothesis's ancestors and every
+#               undercutter sub-argument) | "down" (effect side)
 #   own         node ids owned here (sorted)      — prop + prior live here
-#   inputs      boundary node ids referenced but owned elsewhere: spun-off
-#               branch heads + undercutter heads attacking this chunk's edges
-#   target      the node this chunk's head feeds (owned by the parent chunk),
-#               or None for the hypothesis chunk and undercutter chunk heads
-#   head        this chunk's head node id(s): the source(s) of the edge into
-#               `target`
+#   inputs      boundary node ids owned elsewhere that this chunk's nodes
+#               are linked to by edges NARRATED elsewhere (written after
+#               this chunk): spun-off branch heads above a cause chunk, the
+#               effects below an effect chunk, undercutter heads
+#   targets     boundary node ids that this chunk's own edges are written
+#               AGAINST (owned by an earlier chunk): the node(s) the head
+#               feeds for a cause chunk, the cause(s) the head is an effect
+#               of for an effect chunk; `target` is the first of them, None
+#               for the hypothesis chunk and a bare undercutter chunk
+#   head        the own node(s) narrating an edge to a `targets` node
 #   undercut_of (source, target) edge this chunk's head undercuts, or None
 #   undercuts   [(source, target, undercutter_id)] undercuts narrated here
 #
-# The relations a chunk narrates are the edges whose SOURCE is in `own`
-# (each node's call writes its outgoing edges); the undercuts listed here
-# are narrated by the chunk owning the attacked edge's source.
+# The relations a chunk narrates are the edges whose NARRATOR is in `own`
+# (pf_core.narrator: the target for an edge into the effect side, the
+# source elsewhere — each node's call writes the edges that join it to
+# already-written nodes); the undercuts listed here are narrated by the
+# chunk owning the attacked edge's narrator.
 
 
 def _dsep_partition(heads, edges, allowed, stop=None):
@@ -175,7 +209,9 @@ def chunk_graph(graph, max_size=5, min_size=3):
     Two passes:
       1. chunk at `max_size` (4-5 intended) — branches over the cap are split
          at d-separation boundaries, recursively; over-large single branches
-         are size-split; undercutter sub-arguments become their own chunks.
+         are size-split; undercutter sub-arguments become their own chunks;
+         effect cones (below the hypothesis) are chunked after the cause
+         side, growing away from the hypothesis.
          HYPOTHESIS is always placed in a chunk by itself.
       2. merge any chunk smaller than `min_size` into a real-edge-adjacent
          neighbour (smallest first, never into the hypothesis), so the floor is
@@ -222,8 +258,15 @@ def chunk_graph(graph, max_size=5, min_size=3):
 
     raw, claimed = [], set()
 
-    def cone_unowned(n, allowed):
-        """n's upstream cone within `allowed`, stopping at already-claimed
+    # Growth adjacency: `nxt[n]` = the nodes a chunk grows into from n —
+    # the nodes written AFTER n under hypothesis-outward order. On the
+    # cause side that is n's parents; on the effect side it is the
+    # neighbours farther from the hypothesis (effects below n and the
+    # co-causes of n), see `_downstream_growth`. `lvl(n)` orders nibbling
+    # of an over-large branch: lowest first = closest to the owned area.
+
+    def cone_unowned(n, allowed, nxt):
+        """n's growth cone within `allowed`, stopping at already-claimed
         nodes (which belong to other chunks and act as boundaries)."""
         seen, stack = set(), [n]
         while stack:
@@ -231,21 +274,21 @@ def chunk_graph(graph, max_size=5, min_size=3):
             if x in seen or x not in allowed or x in claimed:
                 continue
             seen.add(x)
-            for p in parents[x]:
+            for p in nxt[x]:
                 if p in allowed and p not in claimed:
                     stack.append(p)
         return seen
 
-    def frontier_branches(own, allowed):
-        """The unclaimed parent nodes just above `own`, grouped into
+    def frontier_branches(own, allowed, nxt):
+        """The unclaimed growth nodes just beyond `own`, grouped into
         d-separated branches by unowned-cone overlap. Cones are expanded with
         conjunction-cluster co-parents (an atomic source set travels together),
         which also unions branches that share a cluster."""
-        fr = sorted({p for nd in own for p in parents[nd]
+        fr = sorted({p for nd in own for p in nxt[nd]
                      if p in allowed and p not in claimed}, key=_nat)
 
         def expanded_cone(p):
-            cone = cone_unowned(p, allowed)
+            cone = cone_unowned(p, allowed, nxt)
             for x in list(cone):
                 cone |= {s for s in claim_set(x) if s not in claimed}
             return cone
@@ -271,20 +314,24 @@ def chunk_graph(graph, max_size=5, min_size=3):
         return [(mem, set().union(*(cones[m] for m in mem)))
                 for mem in groups.values()]
 
-    def chunk_around(head, allowed, comp, solo=False):
+    def chunk_around(head, allowed, comp, solo=False, nxt=None, lvl=None):
         """Grow a chunk (<= max_size) from `head`: absorb whole d-separated
         branches that fit (smallest first); a branch LARGER than max_size is
-        size-split (nibble its sink-end nodes into this chunk, spin the rest);
+        size-split (nibble its nearest nodes into this chunk, spin the rest);
         a branch that fits the cap but not the room is spun off WHOLE and
         recursively chunked. `solo` keeps `head` alone (used for the hypothesis). `comp`
-        tags the chunk's component ("main" or an undercutter id) so the merge
-        pass never folds one undercutter's evidence into another chunk. A
-        conjunction cluster is claimed atomically: starting or nibbling at any
-        conjunct head claims the whole source set."""
+        tags the chunk's component ("main", "down", or an undercutter id) so
+        the merge pass never folds one undercutter's evidence into another
+        chunk. A conjunction cluster is claimed atomically: starting or
+        nibbling at any conjunct head claims the whole source set. `nxt` /
+        `lvl` are the growth adjacency and nibble order (cause-side defaults:
+        parents / distance to a sink)."""
+        nxt = parents if nxt is None else nxt
+        lvl = level if lvl is None else lvl
         own = {head} if solo else set(claim_set(head))
         claimed.update(own)
         while not solo and len(own) < max_size:
-            branches = frontier_branches(own, allowed)
+            branches = frontier_branches(own, allowed, nxt)
             if not branches:
                 break
             room = max_size - len(own)
@@ -298,7 +345,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
             if not big:                               # remaining branches all
                 break                                 # fit the cap -> spin whole
             mem, _ = min(big, key=lambda b: len(b[1]))  # size-split smallest
-            for nib in sorted(mem, key=lambda p: (level(p), _nat(p))):
+            for nib in sorted(mem, key=lambda p: (lvl(p), _nat(p))):
                 nib_set = {x for x in claim_set(nib) if x not in claimed}
                 if nib_set and len(nib_set) <= room:  # cluster nibbles whole
                     claimed.update(nib_set)
@@ -306,11 +353,11 @@ def chunk_graph(graph, max_size=5, min_size=3):
                     break
             else:
                 break     # no member (nor its atomic cluster) fits the room
-        # spin remaining unclaimed parents (each heads its own chunk)
+        # spin remaining unclaimed growth nodes (each heads its own chunk)
         for nd in list(own):
-            for p in parents[nd]:
+            for p in nxt[nd]:
                 if p in allowed and p not in own and p not in claimed:
-                    chunk_around(p, allowed, comp=comp)
+                    chunk_around(p, allowed, comp=comp, nxt=nxt, lvl=lvl)
         raw.append({"own": set(own), "comp": comp})
 
     # main component (hypothesis forced solo) + its ancestors (incl. conjunction
@@ -318,16 +365,31 @@ def chunk_graph(graph, max_size=5, min_size=3):
     main_cone = pf_core._upstream_cone(hyp, tedges, all_ids)
     chunk_around(hyp, main_cone, comp="main", solo=True)
 
+    # Effect side: one cone per d-separated (given the hypothesis) group of
+    # the hypothesis's children, chunked outward from the hypothesis with
+    # the mirrored growth adjacency.
+    for g in pf_core.d_separated_child_groups(nodes, tedges, hyp):
+        cone = set()
+        for h in g:
+            cone |= pf_core.downstream_cone(h, tedges, all_ids, hyp)
+        nxt_d, dist = _downstream_growth(cone, hyp, parents, children)
+        for h in sorted(g, key=_nat):
+            if h not in claimed:
+                chunk_around(h, cone, comp="down", nxt=nxt_d,
+                             lvl=lambda n, d=dist: d.get(n, 0))
+
     def chunk_owning(n):
         return next((u for u in raw if n in u["own"]), None)
 
     # Undercutters: the head BELONGS to the chunk that narrates the attacked
-    # edge — its SOURCE's chunk (edges are narrated source-side). Since the hypothesis has
-    # no outgoing edge, the source is never the hypothesis, so the hypothesis stays alone with no
-    # special case, and each attacked edge and its undercut land in one chunk.
-    # The undercutter's sub-argument is its own component feeding the head.
-    # Process in dependency order so the host chunk (and, for nesting, the
-    # enclosing sub-argument) already exists.
+    # edge — its NARRATOR's chunk (the source for a cause-side edge, the
+    # target for an edge into the effect side). The hypothesis is never a
+    # narrator, so it stays alone with no special case, and each attacked
+    # edge and its undercut land in one chunk. The undercutter's
+    # sub-argument is its own component feeding the head. Process in
+    # dependency order so the host chunk (and, for nesting, the enclosing
+    # sub-argument) already exists.
+    down = pf_core.downstream_ids(nodes, edges, hyp)
     todo = [(e["source"], e["target"], e["undercutter_id"]) for e in edges
             if e.get("undercutter_id")]
     progress = True
@@ -336,7 +398,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
         for s, t, u in todo:
             if u in claimed:
                 continue
-            host = chunk_owning(s)
+            host = chunk_owning(t if t in down else s)
             if host is None:                          # host chunk not formed yet
                 deferred.append((s, t, u))
                 continue
@@ -359,7 +421,29 @@ def chunk_graph(graph, max_size=5, min_size=3):
             claimed.add(u)
 
     chunks = _merge_small(raw, hyp, parents, children, min_size)
-    return hyp, _finalize_chunks(chunks, edges, hyp, main_cone, conjs)
+    return hyp, _finalize_chunks(chunks, edges, hyp, main_cone, conjs, down)
+
+
+def _downstream_growth(cone, hyp_id, parents, children):
+    """Growth adjacency for one effect cone: `nxt[n]` = n's neighbours in
+    the cone (either edge direction) that lie FARTHER from the hypothesis,
+    by undirected distance within the cone; `dist` is that distance (the
+    nibble order). Effects below n and the co-causes of n are both
+    "farther", so a chunk grows away from the hypothesis over both."""
+    dist, frontier = {hyp_id: 0}, [hyp_id]
+    while frontier:
+        nxt_front = []
+        for n in frontier:
+            for m in parents[n] + children[n]:
+                if m in cone and m not in dist:
+                    dist[m] = dist[n] + 1
+                    nxt_front.append(m)
+        frontier = nxt_front
+    nxt = {n: sorted({m for m in parents[n] + children[n]
+                      if m in cone and dist.get(m, 0) > dist.get(n, 0)},
+                     key=_nat)
+           for n in cone}
+    return nxt, dist
 
 
 def _merge_small(raw, hyp_id, parents, children, min_size):
@@ -395,7 +479,7 @@ def _merge_small(raw, hyp_id, parents, children, min_size):
                 # isolated tiny sub-argument: fold into the chunk owning its
                 # head (comp == undercutter id); main chunks have no fallback
                 comp = chunks[i]["comp"]
-                j = om.get(comp) if comp != "main" else None
+                j = om.get(comp) if comp not in ("main", "down") else None
                 if j is None or j == i or j == hyp_idx:
                     continue
             chunks[j]["own"] |= chunks[i]["own"]
@@ -407,15 +491,20 @@ def _merge_small(raw, hyp_id, parents, children, min_size):
     return [u for u in chunks if u["own"]]
 
 
-def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None):
+def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None,
+                     down=None):
     """Recompute every chunk's metadata (inputs / head / targets / undercuts /
-    conjunctions) from the final `own` partition and assign stable ids (hypothesis
-    first, then main chunks, then undercutter sub-arguments). A chunk's kind
-    comes from its component; an undercut is narrated by the chunk that OWNS
-    the undercutter head (where the attacked edge now lives); a conjunction is
-    narrated by the chunk that owns its (atomically co-owned) source set."""
+    conjunctions) from the final `own` partition and assign stable ids
+    (hypothesis first, then cause-side main chunks, then effect-side chunks,
+    then undercutter sub-arguments). A chunk's kind comes from its
+    component; an undercut is narrated by the chunk that OWNS the
+    undercutter head (where the attacked edge now lives); a conjunction is
+    narrated by the chunk that owns its (atomically co-owned) source set.
+    `down` (the effect-side node ids) decides each edge's narrator."""
+    down = down or set()
     chunks = sorted(chunks, key=lambda u: (
-        0 if u["own"] == {hyp_id} else (1 if u["comp"] == "main" else 2),
+        0 if u["own"] == {hyp_id} else
+        {"main": 1, "down": 2}.get(u["comp"], 3),
         min(_nat(n) for n in u["own"])))
     conjunctions = conjunctions or []
     out = []
@@ -424,11 +513,15 @@ def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None):
         inputs, heads, targets = set(), set(), set()
         for e in edges:
             s, t = e["source"], e["target"]
-            if t in own and s not in own:
-                inputs.add(s)
-            if s in own and t not in own:
-                heads.add(s)
-                targets.add(t)
+            if (s in own) == (t in own):
+                continue
+            narr = pf_core.narrator(e, down)
+            other = t if narr == s else s
+            if narr in own:              # written here, against `other`
+                heads.add(narr)
+                targets.add(other)
+            else:                        # written elsewhere, after this chunk
+                inputs.add(narr)
         # conjunction links count like edges for the boundary metadata: the
         # source-set-owning chunk heads into the target; the target's chunk
         # (when different) sees the sources as inputs.
@@ -453,7 +546,9 @@ def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None):
                         inputs.add(x)
         targets = sorted(targets, key=_nat)
         out.append({"id": f"c{idx}", "comp": u["comp"],
-                    "kind": "main" if u["comp"] == "main" else "undercut",
+                    "kind": ("main" if u["comp"] in ("main", "down")
+                             else "undercut"),
+                    "side": "down" if u["comp"] == "down" else "up",
                     "own": sorted(own, key=_nat),
                     "inputs": sorted(inputs, key=_nat),
                     "head": sorted(heads, key=_nat),

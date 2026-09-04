@@ -1,0 +1,452 @@
+{
+  "nodes": [
+    {
+      "id": "hypothesis",
+      "x": 0,
+      "y": 0,
+      "label": "Hypothesis",
+      "ntype": "hypothesis",
+      "prior": 0.3932,
+      "desc": ""
+    },
+    {
+      "id": "node-5",
+      "x": 0,
+      "y": 0,
+      "label": "Node 5",
+      "ntype": "ordinary",
+      "prior": 0.0658,
+      "desc": ""
+    },
+    {
+      "id": "node-14",
+      "x": 0,
+      "y": 0,
+      "label": "Node 14",
+      "ntype": "conclusion",
+      "prior": 0.246,
+      "desc": ""
+    },
+    {
+      "id": "node-15",
+      "x": 0,
+      "y": 0,
+      "label": "Node 15",
+      "ntype": "ordinary",
+      "prior": 0.1837,
+      "desc": ""
+    },
+    {
+      "id": "node-17",
+      "x": 0,
+      "y": 0,
+      "label": "Node 17",
+      "ntype": "ordinary",
+      "prior": 0.2077,
+      "desc": ""
+    },
+    {
+      "id": "node-16",
+      "x": 0,
+      "y": 0,
+      "label": "Node 16",
+      "ntype": "ordinary",
+      "prior": 0.5117,
+      "desc": ""
+    },
+    {
+      "id": "node-18",
+      "x": 0,
+      "y": 0,
+      "label": "Node 18",
+      "ntype": "axiomatic",
+      "prior": 1.0,
+      "desc": ""
+    },
+    {
+      "id": "node-9",
+      "x": 0,
+      "y": 0,
+      "label": "Node 9",
+      "ntype": "conclusion",
+      "prior": 0.1471,
+      "desc": ""
+    },
+    {
+      "id": "node-10",
+      "x": 0,
+      "y": 0,
+      "label": "Node 10",
+      "ntype": "conclusion",
+      "prior": 0.1146,
+      "desc": ""
+    },
+    {
+      "id": "node-12",
+      "x": 0,
+      "y": 0,
+      "label": "Node 12",
+      "ntype": "ordinary",
+      "prior": 0.625,
+      "desc": ""
+    },
+    {
+      "id": "node-11",
+      "x": 0,
+      "y": 0,
+      "label": "Node 11",
+      "ntype": "axiomatic",
+      "prior": 1.0,
+      "desc": ""
+    },
+    {
+      "id": "node-13",
+      "x": 0,
+      "y": 0,
+      "label": "Node 13",
+      "ntype": "ordinary",
+      "prior": 0.5314,
+      "desc": ""
+    },
+    {
+      "id": "node-6",
+      "x": 0,
+      "y": 0,
+      "label": "Node 6",
+      "ntype": "conclusion",
+      "prior": 0.2204,
+      "desc": ""
+    },
+    {
+      "id": "node-8",
+      "x": 0,
+      "y": 0,
+      "label": "Node 8",
+      "ntype": "ordinary",
+      "prior": 0.6126,
+      "desc": ""
+    },
+    {
+      "id": "node-7",
+      "x": 0,
+      "y": 0,
+      "label": "Node 7",
+      "ntype": "ordinary",
+      "prior": 0.1021,
+      "desc": ""
+    },
+    {
+      "id": "node-1",
+      "x": 0,
+      "y": 0,
+      "label": "Node 1",
+      "ntype": "conclusion",
+      "prior": 0.2214,
+      "desc": ""
+    },
+    {
+      "id": "node-3",
+      "x": 0,
+      "y": 0,
+      "label": "Node 3",
+      "ntype": "conclusion",
+      "prior": 0.1181,
+      "desc": ""
+    },
+    {
+      "id": "node-4",
+      "x": 0,
+      "y": 0,
+      "label": "Node 4",
+      "ntype": "ordinary",
+      "prior": 0.6108,
+      "desc": ""
+    },
+    {
+      "id": "node-2",
+      "x": 0,
+      "y": 0,
+      "label": "Node 2",
+      "ntype": "conclusion",
+      "prior": 0.1821,
+      "desc": ""
+    },
+    {
+      "id": "node-20",
+      "x": 0,
+      "y": 0,
+      "label": "Node 20",
+      "ntype": "conclusion",
+      "prior": 0.12,
+      "desc": ""
+    },
+    {
+      "id": "node-21",
+      "x": 0,
+      "y": 0,
+      "label": "Node 21",
+      "ntype": "conclusion",
+      "prior": 0.09,
+      "desc": ""
+    },
+    {
+      "id": "node-22",
+      "x": 0,
+      "y": 0,
+      "label": "Node 22",
+      "ntype": "ordinary",
+      "prior": 0.31,
+      "desc": ""
+    },
+    {
+      "id": "node-23",
+      "x": 0,
+      "y": 0,
+      "label": "Node 23",
+      "ntype": "ordinary",
+      "prior": 0.08,
+      "desc": ""
+    },
+    {
+      "id": "node-24",
+      "x": 0,
+      "y": 0,
+      "label": "Node 24",
+      "ntype": "conclusion",
+      "prior": 0.35,
+      "desc": ""
+    },
+    {
+      "id": "node-25",
+      "x": 0,
+      "y": 0,
+      "label": "Node 25",
+      "ntype": "conclusion",
+      "prior": 0.2,
+      "desc": ""
+    },
+    {
+      "id": "node-26",
+      "x": 0,
+      "y": 0,
+      "label": "Node 26",
+      "ntype": "ordinary",
+      "prior": 0.44,
+      "desc": ""
+    },
+    {
+      "id": "node-27",
+      "x": 0,
+      "y": 0,
+      "label": "Node 27",
+      "ntype": "conclusion",
+      "prior": 0.15,
+      "desc": ""
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "node-1",
+      "target": "hypothesis",
+      "etype": "defeas",
+      "lr": 4.8204,
+      "label": "",
+      "undercutter_id": "node-5"
+    },
+    {
+      "id": "e2",
+      "source": "node-6",
+      "target": "hypothesis",
+      "etype": "defeas",
+      "lr": 11.5208,
+      "label": ""
+    },
+    {
+      "id": "e3",
+      "source": "node-9",
+      "target": "hypothesis",
+      "etype": "rebut",
+      "lr": 0.1323,
+      "label": ""
+    },
+    {
+      "id": "e4",
+      "source": "node-14",
+      "target": "hypothesis",
+      "etype": "rebut",
+      "lr": 0.2751,
+      "label": ""
+    },
+    {
+      "id": "e5",
+      "source": "node-18",
+      "target": "node-14",
+      "etype": "defeas",
+      "lr": 8.1493,
+      "label": ""
+    },
+    {
+      "id": "e6",
+      "source": "node-15",
+      "target": "node-14",
+      "etype": "strict",
+      "lr": null,
+      "label": ""
+    },
+    {
+      "id": "e7",
+      "source": "node-16",
+      "target": "node-15",
+      "etype": "undermine",
+      "lr": 0.2613,
+      "label": "",
+      "undercutter_id": "node-17"
+    },
+    {
+      "id": "e8",
+      "source": "node-13",
+      "target": "node-9",
+      "etype": "defeas",
+      "lr": 4.7685,
+      "label": ""
+    },
+    {
+      "id": "e9",
+      "source": "node-10",
+      "target": "node-9",
+      "etype": "strict",
+      "lr": null,
+      "label": ""
+    },
+    {
+      "id": "e10",
+      "source": "node-11",
+      "target": "node-10",
+      "etype": "defeas",
+      "lr": 5.3424,
+      "label": ""
+    },
+    {
+      "id": "e11",
+      "source": "node-12",
+      "target": "node-10",
+      "etype": "strict",
+      "lr": null,
+      "label": ""
+    },
+    {
+      "id": "e12",
+      "source": "node-7",
+      "target": "node-6",
+      "etype": "defeas",
+      "lr": 1.7741,
+      "label": ""
+    },
+    {
+      "id": "e13",
+      "source": "node-8",
+      "target": "node-6",
+      "etype": "defeas",
+      "lr": 5.515,
+      "label": ""
+    },
+    {
+      "id": "e14",
+      "source": "node-8",
+      "target": "node-7",
+      "etype": "undermine",
+      "lr": 0.2266,
+      "label": ""
+    },
+    {
+      "id": "e15",
+      "source": "node-2",
+      "target": "node-1",
+      "etype": "defeas",
+      "lr": 7.5806,
+      "label": ""
+    },
+    {
+      "id": "e16",
+      "source": "node-3",
+      "target": "node-1",
+      "etype": "defeas",
+      "lr": 4.598,
+      "label": ""
+    },
+    {
+      "id": "e17",
+      "source": "node-4",
+      "target": "node-3",
+      "etype": "defeas",
+      "lr": 2.2373,
+      "label": ""
+    },
+    {
+      "id": "e18",
+      "source": "node-3",
+      "target": "node-2",
+      "etype": "defeas",
+      "lr": 4.8056,
+      "label": ""
+    },
+    {
+      "id": "e19",
+      "source": "hypothesis",
+      "target": "node-20",
+      "etype": "defeas",
+      "lr": 6.2,
+      "label": "",
+      "undercutter_id": "node-23"
+    },
+    {
+      "id": "e20",
+      "source": "node-20",
+      "target": "node-21",
+      "etype": "defeas",
+      "lr": 3.4,
+      "label": ""
+    },
+    {
+      "id": "e21",
+      "source": "node-22",
+      "target": "node-21",
+      "etype": "defeas",
+      "lr": 4.1,
+      "label": ""
+    },
+    {
+      "id": "e22",
+      "source": "hypothesis",
+      "target": "node-24",
+      "etype": "rebut",
+      "lr": 0.21,
+      "label": ""
+    },
+    {
+      "id": "e23",
+      "source": "node-26",
+      "target": "node-24",
+      "etype": "defeas",
+      "lr": 5.0,
+      "label": ""
+    },
+    {
+      "id": "e24",
+      "source": "node-24",
+      "target": "node-25",
+      "etype": "strict",
+      "lr": null,
+      "label": ""
+    },
+    {
+      "id": "e25",
+      "source": "node-25",
+      "target": "node-27",
+      "etype": "defeas",
+      "lr": 2.9,
+      "label": ""
+    }
+  ]
+}

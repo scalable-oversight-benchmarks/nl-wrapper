@@ -10,8 +10,9 @@ writes and every judge in qc.py reads the graph that way.
 Runs AFTER annotation (the glossary exists; see README "Decoration
 modes"). Two per-chunk generators:
 
-  * `edge_reasons_chunk` — for every defeasible edge whose SOURCE the chunk
-    owns, a two-clause RELATION (`mechanism` / `exception`, 8-16 words
+  * `edge_reasons_chunk` — for every defeasible edge the chunk NARRATES
+    (its source on the cause side of the hypothesis, its target on the
+    effect side), a two-clause RELATION (`mechanism` / `exception`, 8-16 words
     each), both written for the world in which the cause X HOLDS: the
     mechanism says how X brings Y about (or holds it off), the exception
     how Y can still go the other way despite X. Assembled by
@@ -41,7 +42,7 @@ deterministic template.
 import re
 
 from . import calibration as C
-from . import describe
+from . import chunking, describe
 from .schemas import ChunkBlurbs, ChunkEdgeReasons
 
 # ── assembly helpers (deterministic) ───────────────────────────────────────
@@ -379,13 +380,17 @@ Rules for relations:
     the case carries a RELATION — its causal-link text — pointing from
     its CAUSE node X (the parent) to its OUTCOME node Y (the child): X is
     a condition, act, or event that acts on Y, promoting it (raising its
-    odds) or inhibiting it (lowering them). The hypothesis is always an
-    outcome; root nodes — nodes with no parents — are always causes; X
-    and Y name the two propositions. The case is annotated top-down, so
-    when a node's turn comes, every outcome it acts on is already
-    written: you write the node's proposition — it is the cause X of each
-    listed edge — and, in the same call, that edge's relation toward its
-    already-FIXED outcome Y.
+    odds) or inhibiting it (lowering them). Root nodes — nodes with no
+    parents — are always causes; the hypothesis is the outcome of the
+    causes above it and the cause of the effects below it; X and Y name
+    the two propositions. The case is annotated outward from the
+    hypothesis, so when a node's turn comes, the other end of each of
+    its listed edges is already written: ABOVE the hypothesis you write
+    the node's proposition — it is the cause X of each listed edge — and,
+    in the same call, that edge's relation toward its already-FIXED
+    outcome Y; BELOW the hypothesis you write the proposition of the
+    outcome Y and the relation from each of its already-FIXED causes X.
+    Either way the relation reads from the cause to the outcome.
   - CAUSAL DIRECTION. X must sit UPSTREAM of Y in the story world: a
     condition, decision, act, or event that brings Y about or holds it
     off — never a sign, symptom, trace, measurement, or record OF Y
@@ -564,8 +569,10 @@ def combined_edge_ask_lines(edge, writing_nid, semantics=C.DEFAULT_SEMANTICS):
 def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
                        loadbearing=False, feedback=None, only=None,
                        case_block=None):
-    """Generate relations for defeasible edges whose SOURCE (cause) this
-    chunk owns — all of them, or just the `only` (source, target) keys.
+    """Generate relations for the defeasible edges this chunk NARRATES
+    (chunking.narrators: it owns the source on the cause side, the target
+    on the effect side) — all of them, or just the `only` (source, target)
+    keys.
     Returns {(source, target): assembled relation text} for every pair
     that VALIDATES.
 
@@ -583,8 +590,9 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
     assembly, same validators either way; healing feedback for an
     inhibiting edge therefore also routes through the inhibitor prompt."""
     own = set(chunk["own"])
+    narr = chunking.narrators(graph)
     edges = [e for e in graph["edges"]
-             if e["source"] in own and not _is_strict(e)]
+             if narr[(e["source"], e["target"])] in own and not _is_strict(e)]
     if only is not None:
         edges = [e for e in edges if (e["source"], e["target"]) in only]
     if not edges:

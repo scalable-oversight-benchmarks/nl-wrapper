@@ -20,7 +20,7 @@ the same ledger and neighbourhood, with the finding quoted.
 import re
 
 from . import calibration as C
-from . import chunking
+from . import chunking, pf_core
 from .schemas import (
     ChunkAnnotation,
     NodeAnnotationWithEdges,
@@ -28,20 +28,28 @@ from .schemas import (
     UndercutHint,
 )
 
-# One node per call, top-down (targets before their sources).
+# One node per call, hypothesis-outward: on the cause side a node comes
+# after the outcomes it acts on; on the effect side after its causes.
 _SYSTEM_INTRO_COMBINED = """\
 You are building the real-world meaning of a CAUSAL graph for a
-fictional debate, ONE NODE PER CALL, top-down from the hypothesis.
+fictional debate, ONE NODE PER CALL, outward from the hypothesis.
 Arrows run from CAUSE to EFFECT: an edge X -> Y means X is a causal
 factor acting on Y — when X holds, Y's odds go up (X promotes Y) or down
-(X inhibits Y). Every outcome a node acts on is written BEFORE that node,
-so when your node's turn comes, all of its outcomes are already written
-and FIXED. Each call gives you the debate's world, THE CASE SO FAR (every
-proposition and relation already written), a description of YOUR NODE
-and its neighbourhood — the causal links (the case's skeleton) it takes
-part in — and YOUR EDGES: the node's OUTGOING edges (the outcomes it
-acts on), whose RELATIONS you write in this same call, together with the
-proposition that carries them.
+(X inhibits Y). The hypothesis sits in the middle: ABOVE it are its
+causes (and their causes), BELOW it are its effects (what it would
+bring about, and what those bring about in turn, each with any
+independent co-causes of its own). Every node is written AFTER the
+neighbours it is joined to by the edges it writes: on the cause side,
+every outcome a node acts on is written before that node; on the effect
+side, every cause of an effect is written before the effect. So when
+your node's turn comes, the other end of each edge under YOUR EDGES is
+already written and FIXED. Each call gives you the debate's world, THE
+CASE SO FAR (every proposition and relation already written), a
+description of YOUR NODE and its neighbourhood — the causal links (the
+case's skeleton) it takes part in — and YOUR EDGES: the edges joining
+the node to already-written nodes (the outcomes it acts on, or the
+causes it is an effect of), whose RELATIONS you write in this same
+call, together with the proposition that carries them.
 
 Write:
   - a PROPOSITION for the one node named in the call, and
@@ -79,6 +87,21 @@ Rules for propositions:
     residue at three seats" is an effect and may not be a parent of it.
     (See the STRENGTH rules at the end for how tight a causal link may
     be.)
+  - EFFECT NODES. A node BELOW the hypothesis — an effect of it, or of
+    something it brings about — is what its causes PRODUCE: a
+    consequence, record, trace, measurement, or later event that would
+    follow if they held; exactly the kind of claim the previous rule
+    keeps OUT of a cause. The test runs the other way: could the effect
+    have come about before its cause did, or stand as a fact of the
+    world with the cause absent? Then it is not that cause's effect. An
+    effect is still an OUTCOME (something brought about or held off) —
+    never a verdict on its causes, never a restatement of one of them,
+    and never a bare consequence-in-name ("the effects of X were
+    felt"). Fellow effects of one cause are SEPARATE consequences: given
+    that cause, nothing but the cause itself connects them (different
+    records, instruments, actors, events). An effect with several
+    causes is one outcome that each of them could bring about or hold
+    off on its own, by a different mechanism.
   - FACT, NOT OPINION. Every proposition is a statement of FACT about the
     story world that is definitely true or definitely false there — never a
     moral judgment, recommendation, or evaluation. NEVER use "should" or
@@ -396,7 +419,9 @@ def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
     if strand_map:
         ctx += ["", "STRAND MAP — the plan behind the case. Each "
                 "strand is one independent line of causation acting on "
-                "the hypothesis, with its own territory; no strand may "
+                "the hypothesis — or, for a strand marked EFFECT, one "
+                "independent line of the hypothesis's consequences — "
+                "with its own territory; no strand may "
                 "draw on another's. The "
                 "entries under a strand are its planned MATERIALS: "
                 "related but distinct sub-topics of that one strand, "
@@ -406,7 +431,8 @@ def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
                 "adapt or replace it freely; the skeleton and the "
                 "case ledger always rule."]
         for s in strand_map:
-            ctx.append(f"  [{s['label']}] {s['domain']}")
+            tag = " (EFFECT strand)" if s.get("side") == "down" else ""
+            ctx.append(f"  [{s['label']}]{tag} {s['domain']}")
             ctx += [f"      * {r}" for r in s.get("rungs") or []]
     return "\n" + "\n".join(ctx)
 
@@ -472,9 +498,10 @@ def _validate(props, min_words=None, max_words=None):
 # ── per-node annotation: proposition + outgoing relations ───────────────────────
 
 _CASE_HEADER = """\
-SERIAL ANNOTATION — the case is written ONE NODE PER CALL, top-down: a
-outcome is written before the causes that act on it. THE CASE SO FAR
-below is IMMUTABLE:
+SERIAL ANNOTATION — the case is written ONE NODE PER CALL, outward from
+the hypothesis: above it an outcome is written before the causes that
+act on it; below it a cause is written before its effects. THE CASE SO
+FAR below is IMMUTABLE:
 every proposition and every relation in it is already published
 and cannot be changed, rewritten, or contradicted. Your job is to add
 NEW text that stands on its own: a proposition clearly different in
@@ -551,28 +578,35 @@ _UC_PHRASING = ("phrase this node as a conclusion that, if established, "
                 "lives in another claim")
 
 
-def _own_order_combined(graph, chunk):
-    """Top-down within-chunk order for the combined path: a node comes
-    AFTER every own node it feeds — every target is annotated before its
-    sources, so each node's call can write ALL of its outgoing edge text
-    against fixed targets. An undercutter head additionally comes AFTER
-    the source of the edge it attacks: by its turn the attacked edge and
+def _own_order_combined(graph, chunk, down=None):
+    """Hypothesis-outward within-chunk order: every edge's NARRATOR (the
+    endpoint whose call writes the relation — the source on the cause
+    side, the target on the effect side, see pf_core.narrator) comes
+    AFTER the edge's other endpoint, so each node's call can write ALL of
+    its edges against fixed neighbours: on the cause side every target is
+    annotated before its sources, on the effect side every cause before
+    its effects. An undercutter head additionally comes AFTER the
+    narrator of the edge it attacks: by its turn the attacked edge and
     both its endpoints are all written. (Conjunction links are ordered
     like plain feed links; the conjunctive-conclusion embedding needs its
     own combined-mode handling — a known TODO.) Topological with the
     original own-order as tiebreak; falls back to original order on an
     (impossible in a DAG) cycle."""
+    if down is None:
+        down = pf_core.downstream_ids(graph["nodes"], graph["edges"])
     own = list(chunk["own"])
     own_set = set(own)
     after = {n: set() for n in own}          # n comes after these
     for e in graph["edges"]:
-        if e["source"] in own_set and e["target"] in own_set:
-            after[e["source"]].add(e["target"])
+        narr = pf_core.narrator(e, down)
+        other = e["target"] if narr == e["source"] else e["source"]
+        if narr in own_set and other in own_set:
+            after[narr].add(other)
         ucs = (e.get("undercutter_ids")
                or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
         for uc in ucs:
-            if uc in own_set and e["source"] in own_set:
-                after[uc].add(e["source"])
+            if uc in own_set and narr in own_set:
+                after[uc].add(narr)
     for g in chunk.get("conjunctions") or []:
         for m in g["sources"]:
             if m in own_set and g["target"] in own_set:
@@ -590,34 +624,62 @@ def _own_order_combined(graph, chunk):
 
 
 class _Geometry:
-    """Per-graph edge maps the per-node prompt builders share."""
+    """Per-graph edge maps the per-node prompt builders share. `down` is
+    the effect side (the hypothesis's descendants); `narrated[n]` lists
+    the edges node n's call writes — its outgoing edges on the cause
+    side, its incoming edges on the effect side (pf_core.narrator)."""
 
     def __init__(self, graph):
         self.nmap = {n["id"]: n for n in graph["nodes"]}
-        self.inc, self.out = {}, {}
+        self.down = pf_core.downstream_ids(graph["nodes"], graph["edges"])
+        self.inc, self.out, self.narrated = {}, {}, {}
         for e in graph["edges"]:
             self.inc.setdefault(e["target"], []).append(e)
             self.out.setdefault(e["source"], []).append(e)
+            self.narrated.setdefault(pf_core.narrator(e, self.down),
+                                     []).append(e)
         self.conj_sources = {g["target"]: list(g["sources"])
                              for g in graph.get("conjunctions") or []}
+
+    def other(self, e, nid):
+        return e["target"] if e["source"] == nid else e["source"]
 
 
 def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
     """The YOUR NODE block: the node's role and its place in the case's
-    skeleton — the outcomes it acts on (with its fellow causes and the
-    independence demand on them), the undercutters attacking its links,
-    the link it undercuts, and the causes written for it. `case` is the
-    id-keyed ledger of what is already written, used to label fellows as
-    written above or later. `repair=True` phrases the block for a rewrite
-    of an already-written node (its relations regenerate afterwards; its
-    causes are already in the case)."""
+    skeleton — the edges its call writes (on the cause side the outcomes
+    it acts on, with its fellow causes and the independence demand on
+    them; on the effect side the causes it is an effect of, with its
+    fellow effects and the given-the-cause independence demand), the
+    undercutters attacking those links, the link it undercuts, and the
+    edges written at other nodes' calls (its causes, written after it on
+    the cause side; its effects, written after it on the effect side).
+    `case` is the id-keyed ledger of what is already written, used to
+    label fellows as written above or later. `repair=True` phrases the
+    block for a rewrite of an already-written node (its relations
+    regenerate afterwards; every neighbour is already in the case)."""
     from . import reasons as _reasons
 
     def _fellow_label(f):
         return f"{f} (written above)" if f in case else f"{f} (written later)"
 
+    def _feed(e):
+        direction, word = C.lr_to_phrase(e["lr"]) \
+            if not _reasons._is_strict(e) else ("strict", "strict")
+        lab = ("strict" if direction == "strict"
+               else f"{word} {'promoter' if direction == 'support' else 'inhibitor'}")
+        return f"{geo.other(e, nid)} (edge {_reasons.edge_id(e)}, {lab})"
+
+    def _ucs(e):
+        return (e.get("undercutter_ids")
+                or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+
     role = chunking._ROLE.get(geo.nmap[nid].get("ntype"), "claim")
     nb = [f"YOUR NODE — {nid} [{role}]:"]
+    if nid in geo.down:
+        nb.append("  - it lies BELOW the hypothesis, on the EFFECT side of "
+                  "the case: an outcome its causes produce (see the "
+                  "EFFECT NODES rule)")
     if chunk["kind"] == "undercut":
         nb.append("  - it belongs to a SIDE-DEBATE: a self-contained "
                   "sub-argument, distinct in grounding from the main "
@@ -629,54 +691,85 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                   "already used — never a bare definite ('the "
                   "network's digitisers', 'the certified recording "
                   "chain') whose referent lives in another claim")
-    for e in geo.out.get(nid, ()):
-        t, eid = e["target"], _reasons.edge_id(e)
-        if _reasons._is_strict(e):
-            nb.append(f"  - it STRICTLY brings about {t} (edge {eid}; "
-                      f"strict edges carry no relation)")
-        elif repair:
-            nb.append(f"  - it is a CAUSE of {t} (edge {eid} — its "
-                      f"relation is regenerated after this repair)")
-        else:
-            nb.append(f"  - it is a CAUSE of {t} (edge {eid} — you "
-                      f"write its relation in this call, see YOUR "
-                      f"EDGES)")
-        fellows = sorted(({o["source"] for o in geo.inc.get(t, ())}
-                          | set(geo.conj_sources.get(t, ()))) - {nid})
-        if fellows:
-            lab = ", ".join(_fellow_label(f) for f in fellows)
-            nb.append(f"    fellow causes of {t}: {lab} — this node "
-                      f"must be a genuinely INDEPENDENT causal factor "
-                      f"from each of them (different actors, "
-                      f"conditions, mechanisms)")
-        ucs = (e.get("undercutter_ids")
-               or ([e["undercutter_id"]]
-                   if e.get("undercutter_id") else []))
-        for uc in ucs:
-            status = ("written above" if uc in case
-                      else "written at its own turn")
-            nb.append(f"    the edge {eid} [{nid} -> {t}] is "
-                      f"attacked by undercutter {uc}: a separate "
-                      f"claim that voids this link ({status})")
+    # ── the edges this node's call writes ──
+    as_effect_of = []
+    for e in geo.narrated.get(nid, ()):
+        eid = _reasons.edge_id(e)
+        if e["source"] == nid:                      # cause role
+            t = e["target"]
+            if _reasons._is_strict(e):
+                nb.append(f"  - it STRICTLY brings about {t} (edge {eid}; "
+                          f"strict edges carry no relation)")
+            elif repair:
+                nb.append(f"  - it is a CAUSE of {t} (edge {eid} — its "
+                          f"relation is regenerated after this repair)")
+            else:
+                nb.append(f"  - it is a CAUSE of {t} (edge {eid} — you "
+                          f"write its relation in this call, see YOUR "
+                          f"EDGES)")
+            fellows = sorted(({o["source"] for o in geo.inc.get(t, ())}
+                              | set(geo.conj_sources.get(t, ()))) - {nid})
+            if fellows:
+                lab = ", ".join(_fellow_label(f) for f in fellows)
+                nb.append(f"    fellow causes of {t}: {lab} — this node "
+                          f"must be a genuinely INDEPENDENT causal factor "
+                          f"from each of them (different actors, "
+                          f"conditions, mechanisms)")
+            for uc in _ucs(e):
+                status = ("written above" if uc in case
+                          else "written at its own turn")
+                nb.append(f"    the edge {eid} [{nid} -> {t}] is "
+                          f"attacked by undercutter {uc}: a separate "
+                          f"claim that voids this link ({status})")
+        else:                                       # effect role
+            s = e["source"]
+            if _reasons._is_strict(e):
+                nb.append(f"  - it is STRICTLY brought about by {s} "
+                          f"(edge {eid}; {s} is written above and "
+                          f"FIXED; strict edges carry no relation)")
+            elif repair:
+                nb.append(f"  - it is an EFFECT of {s} (edge {eid}; {s} "
+                          f"is written above and FIXED — the relation "
+                          f"is regenerated after this repair)")
+            else:
+                nb.append(f"  - it is an EFFECT of {s} (edge {eid}; {s} "
+                          f"is written above and FIXED — you write "
+                          f"the relation in this call, see YOUR EDGES)")
+            as_effect_of.append(e)
+            siblings = sorted({o["target"] for o in geo.out.get(s, ())}
+                              - {nid})
+            if siblings:
+                lab = ", ".join(_fellow_label(f) for f in siblings)
+                nb.append(f"    fellow effects of {s}: {lab} — given "
+                          f"{s}, this node must be a genuinely SEPARATE "
+                          f"consequence from each of them (different "
+                          f"records, instruments, actors, events; "
+                          f"nothing in common beyond {s} itself)")
+            for uc in _ucs(e):
+                status = ("written above" if uc in case
+                          else "written at its own turn")
+                nb.append(f"    the edge {eid} [{s} -> {nid}] is "
+                          f"attacked by undercutter {uc}: a separate "
+                          f"claim that voids this link ({status})")
+    if len(as_effect_of) > 1:
+        nb.append(f"    it is ONE outcome with "
+                  f"{len(as_effect_of)} causes above: each must be able "
+                  f"to bring it about or hold it off on its own, and "
+                  f"the relations you write for them must go by "
+                  f"different mechanisms")
     for e in graph["edges"]:
-        ucs = (e.get("undercutter_ids")
-               or ([e["undercutter_id"]]
-                   if e.get("undercutter_id") else []))
-        if nid in ucs:
+        if nid in _ucs(e):
             # ordering guarantees the attacked edge and both its
             # endpoints are already in the case ledger
             nb.append(f"  - it UNDERCUTS edge {_reasons.edge_id(e)} "
                       f"[{e['source']} -> {e['target']}] — that "
                       f"causal link and its relation text appear in "
                       f"the case above: {_UC_PHRASING}")
-    feeders = [e for e in geo.inc.get(nid, ())]
+    # ── the edges written at other nodes' calls ──
+    narrated_here = {id(e) for e in geo.narrated.get(nid, ())}
+    feeders = [e for e in geo.inc.get(nid, ()) if id(e) not in narrated_here]
+    effects = [e for e in geo.out.get(nid, ()) if id(e) not in narrated_here]
     if feeders:
-        def _feed(e):
-            direction, word = C.lr_to_phrase(e["lr"]) \
-                if not _reasons._is_strict(e) else ("strict", "strict")
-            lab = ("strict" if direction == "strict"
-                   else f"{word} {'promoter' if direction == 'support' else 'inhibitor'}")
-            return f"{e['source']} (edge {_reasons.edge_id(e)}, {lab})"
         if repair:
             nb.append(f"  - its CAUSES (already written — see the case "
                       f"above): {', '.join(_feed(e) for e in feeders)}; "
@@ -688,6 +781,18 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                       f"separate conditions, acts, or events will act on "
                       f"it; write an OUTCOME that such causes could "
                       f"bring about or hold off")
+    if effects:
+        if repair:
+            nb.append(f"  - its EFFECTS (already written — see the case "
+                      f"above): {', '.join(_feed(e) for e in effects)}; "
+                      f"keep it a cause that could bring about or hold "
+                      f"off those effects")
+        else:
+            nb.append(f"  - its EFFECTS, written after this one: "
+                      f"{', '.join(_feed(e) for e in effects)} — each "
+                      f"relation is written at the effect's own call; "
+                      f"write a condition, act, event, or outcome that "
+                      f"such effects could follow from")
     return nb
 
 
@@ -753,15 +858,15 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                               case_reasons=None, loadbearing=False,
                               min_words=None, max_words=None,
                               semantics=C.DEFAULT_SEMANTICS):
-    """COMBINED node+edge annotation, TOP-DOWN: one call per node writes
-    the node's proposition AND the relation clauses for ALL of its
-    OUTGOING edges. Annotation runs hypothesis-outward — every node the current
-    node feeds into is annotated before it — so each outgoing edge's
-    target is fixed by its source's turn, and incoming edges are never
-    written at a target's call (each belongs to its source). An
-    undercutter head is ordered after the source of the edge it attacks,
-    so the attacked inference and both its endpoints are all written by
-    the undercutter's turn. Conjunctive conclusions need their own
+    """COMBINED node+edge annotation, hypothesis-outward: one call per
+    node writes the node's proposition AND the relation clauses for ALL
+    of the edges it NARRATES (pf_core.narrator) — on the cause side its
+    outgoing edges (every node it feeds into is annotated before it, so
+    each target is fixed by its source's turn), on the effect side its
+    incoming edges (every cause of an effect is annotated before it). An
+    undercutter head is ordered after the narrator of the edge it
+    attacks, so the attacked inference and both its endpoints are all
+    written by the undercutter's turn. Conjunctive conclusions need their own
     combined-mode handling (their proposition embeds member propositions
     that do not exist yet under this order) — a known TODO; conjunction
     links are ordered like plain feed links for now.
@@ -802,17 +907,17 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     def _ledger(case, case_lr):
         return case_ledger_lines(graph, case, case_lr, semantics)
 
-    order = _own_order_combined(graph, chunk)
+    order = _own_order_combined(graph, chunk, geo.down)
     case = dict(case_props or {})
     case_lr = dict(case_reasons or {})
     kept, lr_texts = {}, {}
     taken_keys = {" ".join(str(p).strip().lower().split())
                   for p in case.values()}
     for nid in order:
-        # the edges this call writes: ALL of the node's outgoing
-        # defeasible edges — every target is already annotated (top-down)
-        pairs = [e for e in geo.out.get(nid, ())
-                 if not _reasons._is_strict(e) and e["target"] in case]
+        # the edges this call writes: ALL of the node's narrated
+        # defeasible edges — the other endpoint is already annotated
+        pairs = [e for e in geo.narrated.get(nid, ())
+                 if not _reasons._is_strict(e) and geo.other(e, nid) in case]
 
         # ── YOUR NODE + YOUR STRAND / DOMAINS TO AVOID + YOUR EDGES ──
         tail = ([""] + _neighbourhood_lines(graph, chunk, nid, case, geo)
@@ -836,19 +941,19 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             ask = (f"Return the proposition for {nid} ONLY — one entry, "
                    f"keyed to exactly {nid}.")
 
-        # ── mint the undercutter strand's domain at the source's turn ──
+        # ── mint the undercutter strand's domain at the narrator's turn ──
         # (only now does the attacked inference's actual text exist, so
         # the domain can fit what really landed there; the call runs at
         # high effort — see client.KIND_EFFORT["annotate_edges_uc"])
         minted_keys = {h.edge for h in
                        getattr(topic, "undercut_hints", []) or []}
         mint = []
-        for e in geo.out.get(nid, ()):
+        for e in geo.narrated.get(nid, ()):
             mkey = f"{e['source']}->{e['target']}"
             ucs = (e.get("undercutter_ids")
                    or ([e["undercutter_id"]]
                        if e.get("undercutter_id") else []))
-            if ucs and e["target"] in case and mkey not in minted_keys:
+            if ucs and geo.other(e, nid) in case and mkey not in minted_keys:
                 mint.append((mkey, ucs))
         if mint:
             tail.append("")

@@ -652,8 +652,19 @@ def _evidence_geometry(props, graph):
     parents of one target — so no (U, S) link exists and nothing above U
     reaches S. Their sanctioned surface overlap (the head must engage the
     attacked inference's machinery) is carried by `undercut_head_pairs`,
-    and their independence is judged by the undercut gate."""
-    links = [(e["source"], e["target"]) for e in graph["edges"]]
+    and their independence is judged by the undercut gate.
+
+    THE HYPOTHESIS IS A CUT VERTEX. Its outgoing edges (to its effects)
+    are left out of `links`: an effect's ancestry never runs up through
+    the hypothesis into the cause side, and two effects of the
+    hypothesis share no ancestor through it. Effects of one cause are
+    independent only GIVEN that cause, and the case's own inference
+    channel — the hypothesis — is exactly what may not license a shared
+    anchor between them or between an effect and a cause."""
+    hyp = next((n["id"] for n in graph.get("nodes") or []
+                if n.get("ntype") == "hypothesis"), None)
+    links = [(e["source"], e["target"]) for e in graph["edges"]
+             if e["source"] != hyp]
     for c in graph.get("conjunctions") or []:
         links += [(s, c["target"]) for s in c["sources"]]
     for e in graph["edges"]:

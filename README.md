@@ -21,7 +21,7 @@ full API call log.
 
 | # | Stage | Module | What it does |
 |---|-------|--------|--------------|
-| 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, the hypothesis always alone in a chunk, undercutter heads co-located with the edge they attack). |
+| 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, the hypothesis always alone in a chunk, undercutter heads co-located with the chunk that narrates the edge they attack; effect cones below the hypothesis chunked after the cause side). |
 | 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's hypothesis, world, tone, and per-branch sub-topics. |
 | 2 | Annotate | `annotate` | Write a one-line **proposition** for every node → the glossary. By default one node per call, serially from the hypothesis outward, each call also writing the relations of the node's outgoing edges against the case ledger so far (see [Annotation](#annotation)); per-node salvage: one bad proposition costs only its own node's retry. |
 | 3 | Decorate | `reasons`, `qc` | LLM-written edge relations (mechanism + exception) + baseline blurbs, deterministic validators, blind QC gates with targeted repair, then verification / healing rounds (see [QC](#qc-gates-verification-healing)). |
@@ -236,8 +236,9 @@ Edges point in the **causal direction**: an edge `X -> Y` means the
 source `X` (the **parent**) is a *cause* — a condition, act, or event —
 acting on the outcome `Y` (the **child**). Nodes with no parents are
 **roots** (conditions the case gives no cause for); the **hypothesis** is
-the outcome in question, the node nothing points out of. Every stage
-reads the graph this way:
+the outcome in question. Edges may run into it (its causes, and their
+causes above them) and out of it (its **effects** — see below). Every
+stage reads the graph this way:
 
 - **Annotation** writes each proposition as a condition or event that sits
   *upstream* of the outcomes it points to — never a record, trace,
@@ -262,6 +263,63 @@ reads the graph this way:
   undercut gate checks that an undercutter voids the link without making
   the cause itself more or less likely; the baseline gate checks that an
   outcome's background rate does not rest on any of its listed causes.
+
+### Effect cones below the hypothesis
+
+A graph may also carry edges **out of** the hypothesis. The nodes reached
+that way are its **effects** (`pf_core.downstream_ids`): what the
+hypothesis would bring about, what those bring about in turn, and any
+independent **co-causes** of those effects (a root feeding an effect
+alongside the hypothesis). Each child of the hypothesis heads an **effect
+cone** (`pf_core.downstream_cone`: its descendants plus their co-causes),
+and children whose cones overlap form one strand; effect strands are
+d-separated from each other and from every cause strand *given* the
+hypothesis, which is therefore the case's single cut vertex.
+
+What changes on the effect side, and what does not:
+
+- **Narration.** Every edge's relation is written at ONE endpoint, its
+  **narrator** (`pf_core.narrator`, `chunking.narrators`): the *source* for
+  an edge on the cause side, the *target* for an edge into the effect
+  side — always the endpoint written later. The hypothesis is never a
+  narrator (its proposition is fixed by the topic stage). Step-3
+  generation, repairs, seed invalidation, healing, and undercutter
+  co-location all key off the narrator.
+- **Order.** Annotation runs hypothesis-outward in both directions:
+  every cause strand first (targets-first, as before), then every effect
+  strand, parents-first — an effect's call comes after all of its causes
+  and writes its proposition together with the relations of its
+  **incoming** edges. An undercutter of an effect-side edge follows the
+  effect that narrates it.
+- **Prompts.** An effect node is told it lies below the hypothesis and is
+  held to the mirror of the cause rule (`EFFECT NODES` in the annotation
+  rules): it must be what its causes *produce* — a consequence, record,
+  trace, measurement, or later event — never a verdict on or restatement
+  of a cause, and a *separate* consequence from its fellow effects given
+  their shared cause. The topic stage plans effect strands as
+  consequences (`_branch_table`, `BRANCH_SYSTEM`, the strand audit) and
+  the strand map tags them `(EFFECT strand)`.
+- **Numbers.** An effect-side edge is shown as its odds ratio exactly like
+  any other edge. The likelihood ratio a *reveal* of an effect applies to
+  the hypothesis (`calibration.diagnostic_lr`, other causes clamped
+  false) is computed on request but not rendered.
+- **Gates.** The relation contract, the edge gate, the restatement gate,
+  the undercut gate and the baselines are unchanged (an effect gets a
+  background-rate blurb; a co-cause root gets a source archetype). The
+  co-parent gate now also covers an effect's causes, and never rewrites
+  the hypothesis when it is named — the other cause is repaired. The
+  variety nets and the coupling pre-filter treat the hypothesis as a cut
+  vertex: ancestry through it exempts nothing, so two effects sharing an
+  invented entity, or an effect sharing one with a cause, are
+  cross-strand failures. There is no separate co-child gate yet.
+
+Known limits: probability-flow still compiles only the hypothesis's
+*ancestors*, so posteriors, beliefs and the rendered pictures
+(`input-graph.png`, `gold-graph.png`, the viewer's map) omit effect nodes
+until the engine's closure includes descendants; conjunctions on the
+effect side are untested. `examples/example-graph-downstream.json` is the
+sample graph with two effect cones (a co-cause, an undercut effect edge,
+a strict effect link).
 
 ---
 
@@ -427,17 +485,23 @@ that graphs overlap in wall time.)
 ## Annotation
 
 Annotation is **one node per call, from the hypothesis outward**. Chunks
-(the d-separated branches into the hypothesis, plus undercutter asides)
-are annotated one at a time, each after every chunk its edges point into;
-within a chunk the order is targets-first, so every outcome a node acts on
-is written before the node itself. Each call writes the node's proposition
-*together with* the relation text (mechanism + exception) of all its
-outgoing edges toward those already-fixed outcomes. Every call carries THE
+(the d-separated branches into the hypothesis, the effect cones below it,
+plus undercutter asides) are annotated one at a time: every cause-side
+chunk after the chunks its edges point into, then every effect-side chunk
+after the chunks its edges come from. Within a cause-side chunk the order
+is targets-first, so every outcome a node acts on is written before the
+node itself; within an effect-side chunk it is parents-first. Each call
+writes the node's proposition *together with* the relation text
+(mechanism + exception) of all the edges it narrates — its outgoing edges
+toward already-fixed outcomes on the cause side, its incoming edges from
+already-fixed causes on the effect side (see [Effect cones below the
+hypothesis](#effect-cones-below-the-hypothesis)). Every call carries THE
 CASE SO FAR — an append-only, id-keyed ledger of every proposition and
 relation already written anywhere in the graph — plus the node's own
-neighbourhood (what it acts on, its fellow causes and the independence
-demand on them, undercut relations, the causes that will later be written
-for it) and its strand from the stage-1 strand map, so distinct strands
+neighbourhood (what it acts on or is an effect of, its fellow causes or
+fellow effects and the independence demand on them, undercut relations,
+the neighbours that will be written after it) and its strand from the
+stage-1 strand map, so distinct strands
 cannot silently converge on the same fact, actor or wording. The
 run-stable context (world, tone, bounds, hypothesis, strand map) rides in
 the system prompt so it caches; only the ledger tail and the per-node ask
