@@ -2569,13 +2569,16 @@ def oracle_mock(graph):
             # per requested edge key.
             from .schemas import NodeAnnotationWithEdgesUC, UndercutHint
             nid = re.search(r"proposition for (\S+)\s+ONLY", user).group(1)
-            tail = (user.split("YOUR EDGES", 1)[1]
-                    if "YOUR EDGES" in user else "")
+            # split on the block HEADER, not the phrase: the YOUR NODE lines
+            # say "see YOUR EDGES" too, and an undercut strict edge listed
+            # after that phrase would otherwise be parsed as a pair
+            header = "YOUR EDGES — write the RELATION"
+            tail = user.split(header, 1)[1] if header in user else ""
             pairs = re.findall(r"edge \S+ \[(\S+) -> (\S+)\]", tail)
             rs = [EdgeReason(source=s2, target=t2,
                              mechanism=_mock_mechanism(elr[(s2, t2)]),
                              exception=_mock_exception(elr[(s2, t2)]))
-                  for s2, t2 in pairs]
+                  for s2, t2 in pairs if elr.get((s2, t2)) is not None]
             if kind == "annotate_edges_uc":
                 keys = re.findall(r'return key "([^"]+)"', user)
                 return NodeAnnotationWithEdgesUC(
