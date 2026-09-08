@@ -555,13 +555,14 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
     ak = ann_kwargs or {}
     owner = {nid: c["id"] for c in chunks for nid in c["own"]}
     narr = chunking.narrators(graph)
+    down = pf_core.effect_side(graph)
     # before[c] = the chunks c must come after: every chunk holding the
-    # other endpoint of an edge c narrates (conjunction links count as
-    # source-narrated), and the chunk narrating an edge one of c's
-    # undercutters attacks
+    # other endpoint of an edge c narrates (a conjunction link is written
+    # at its target on the effect side, its source elsewhere), and the
+    # chunk narrating an edge one of c's undercutters attacks
     before = defaultdict(set)
     for s, t in _seams(graph, owner):
-        n = narr.get((s, t), s)
+        n = narr.get((s, t), t if t in down else s)
         before[owner[n]].add(owner[t if n == s else s])
     for e in graph["edges"]:
         n = narr[(e["source"], e["target"])]

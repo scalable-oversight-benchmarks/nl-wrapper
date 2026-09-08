@@ -387,15 +387,26 @@ def _downstream_closure(start, edges, all_ids, *, stop=None):
     return seen
 
 
-def downstream_ids(nodes, edges, hyp_id=None):
+def downstream_ids(nodes, edges, hyp_id=None, conjunctions=None):
     """The hypothesis's proper descendants — the EFFECT side of the graph.
     Every other node (the hypothesis's ancestors, undercutters and their
-    sub-arguments, the co-causes of effects) is on the cause side."""
+    sub-arguments, the co-causes of effects) is on the cause side. A
+    conjunction link (each source of a noisy-AND group feeds its target)
+    counts as an edge here, so a conjunctive effect is on the effect side
+    like any other."""
     hyp_id = hyp_id or hypothesis_id(nodes)
     if hyp_id is None:                      # no hypothesis: no effect side
         return set()
     all_ids = {n["id"] for n in nodes}
-    return _downstream_closure(hyp_id, edges, all_ids) - {hyp_id}
+    links = list(edges) + [{"source": s, "target": c["target"]}
+                           for c in conjunctions or [] for s in c["sources"]]
+    return _downstream_closure(hyp_id, links, all_ids) - {hyp_id}
+
+
+def effect_side(graph):
+    """`downstream_ids` for a whole legacy graph dict (edges and conjunctions)."""
+    return downstream_ids(graph["nodes"], graph["edges"],
+                          conjunctions=graph.get("conjunctions"))
 
 
 def narrator(edge, down):

@@ -313,3 +313,74 @@ def test_diagnostic_lr_helper():
         raise AssertionError("baseline 1.0 should be rejected")
     except ValueError:
         pass
+
+
+# ── effect-side conjunctions ──────────────────────────────────────────────
+
+def _conj_effect_graph():
+    """H <- C; H -> E1; E2 = E1 AND K (a conjunctive effect); E2 -> E3.
+    Built with probability-flow and ingested natively."""
+    from probability_flow.aspic import Conclusion, Premise
+    h = Conclusion("H", prior=0.4)
+    h.support(Premise("C", prior=0.4), lr=4.0)
+    e1 = Conclusion("E1", prior=0.2)
+    e1.support(h, lr=5.0)
+    e2 = Conclusion("E2", prior=0.2)
+    e2.support_all([e1, Premise("K", prior=0.3)], leak=0.05)
+    e3 = Conclusion("E3", prior=0.2)
+    e3.support(e2, lr=3.0)
+    return pf_core.from_native(h.assemble().to_dict())
+
+
+def test_conjunctive_effect_is_on_the_effect_side_and_written_after_its_members():
+    g = _conj_effect_graph()
+    assert g["conjunctions"] and g["conjunctions"][0]["target"] == "e2"
+    assert pf_core.effect_side(g) == {"e1", "e2", "e3"}
+    # E2 has no real incoming edge, yet it is an effect (over the conjunction link)
+    assert "e2" not in {e["target"] for e in g["edges"]}
+    hyp, chunks = chunking.chunk_graph(g)
+    own = {n: c for c in chunks for n in c["own"]}
+    assert own["e2"] is own["e1"] is own["k"]           # the atomic cluster
+    assert own["e2"]["side"] == "down"
+    order = annotate._own_order_combined(g, own["e2"])
+    pos = {n: i for i, n in enumerate(order)}
+    assert pos["e1"] < pos["e2"] and pos["k"] < pos["e2"]   # members first
+    if "e3" in pos:
+        assert pos["e2"] < pos["e3"]
+
+
+def test_conjunctive_effect_annotation_order_and_prompt():
+    g = _conj_effect_graph()
+    kinds, prompts = [], []
+    pipeline.run(LLMClient(mock=_recording(kinds, prompts, graph=g)), g,
+                 log=lambda *a, **k: None)
+    calls = [re.search(r"proposition for (\S+)\s+ONLY", u).group(1)
+             for k, _, u in prompts
+             if k in ("annotate_edges", "annotate_edges_uc")]
+    pos = {n: i for i, n in enumerate(calls)}
+    assert pos["c"] < pos["e1"] < pos["e2"] < pos["e3"] and pos["k"] < pos["e2"]
+    u2 = next(u for k, _, u in prompts if k == "annotate_edges"
+              and "proposition for e2 ONLY" in u)
+    assert "it is the JOINT effect of e1 (written above), k (written above)" in u2
+    assert "it lies BELOW the hypothesis" in u2
+    assert "YOUR EDGES" not in u2.split("YOUR NODE", 1)[1].replace("see YOUR EDGES", "")
+    u1 = next(u for k, _, u in prompts if k == "annotate_edges"
+              and "proposition for e1 ONLY" in u)
+    assert "it is one of the JOINT causes of the effect e2 (written after this one)" in u1
+    assert "together with k (written later)" in u1
+
+
+def test_cause_side_conjunction_order_is_unchanged():
+    """A conjunction ABOVE the hypothesis keeps the target-first order."""
+    from probability_flow.aspic import Conclusion, Premise
+    h = Conclusion("H", prior=0.4)
+    c = Conclusion("C", prior=0.3)
+    h.support(c, lr=4.0)
+    c.support_all([Premise("A", prior=0.4), Premise("B", prior=0.4)], leak=0.05)
+    g = pf_core.from_native(h.assemble().to_dict())
+    assert pf_core.effect_side(g) == set()
+    _, chunks = chunking.chunk_graph(g)
+    own = {n: ch for ch in chunks for n in ch["own"]}
+    order = annotate._own_order_combined(g, own["c"])
+    pos = {n: i for i, n in enumerate(order)}
+    assert pos["c"] < pos["a"] and pos["c"] < pos["b"]

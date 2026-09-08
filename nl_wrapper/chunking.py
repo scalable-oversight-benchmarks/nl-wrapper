@@ -108,7 +108,7 @@ def narrators(graph):
     endpoint whose annotation call writes the edge's relation (see
     pf_core.narrator): the target for edges into the effect side, the
     source elsewhere."""
-    down = pf_core.downstream_ids(graph["nodes"], graph["edges"])
+    down = pf_core.effect_side(graph)
     return {(e["source"], e["target"]): pf_core.narrator(e, down)
             for e in graph["edges"]}
 
@@ -389,7 +389,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
     # sub-argument is its own component feeding the head. Process in
     # dependency order so the host chunk (and, for nesting, the enclosing
     # sub-argument) already exists.
-    down = pf_core.downstream_ids(nodes, edges, hyp)
+    down = pf_core.downstream_ids(nodes, edges, hyp, conjs)
     todo = [(e["source"], e["target"], e["undercutter_id"]) for e in edges
             if e.get("undercutter_id")]
     progress = True

@@ -593,7 +593,7 @@ def _own_order_combined(graph, chunk, down=None):
     original own-order as tiebreak; falls back to original order on an
     (impossible in a DAG) cycle."""
     if down is None:
-        down = pf_core.downstream_ids(graph["nodes"], graph["edges"])
+        down = pf_core.effect_side(graph)
     own = list(chunk["own"])
     own_set = set(own)
     after = {n: set() for n in own}          # n comes after these
@@ -607,10 +607,17 @@ def _own_order_combined(graph, chunk, down=None):
         for uc in ucs:
             if uc in own_set and narr in own_set:
                 after[uc].add(narr)
+    # conjunction links: on the cause side the target comes first (a member
+    # is written after the conclusion it jointly establishes); on the effect
+    # side the members come first — a conjunctive effect is written after
+    # the causes it is the joint effect of, like any other effect
     for g in chunk.get("conjunctions") or []:
         for m in g["sources"]:
             if m in own_set and g["target"] in own_set:
-                after[m].add(g["target"])
+                if g["target"] in down:
+                    after[g["target"]].add(m)
+                else:
+                    after[m].add(g["target"])
     order, placed, pending = [], set(), list(own)
     while pending:
         ready = [n for n in pending if after[n] <= placed]
@@ -631,7 +638,7 @@ class _Geometry:
 
     def __init__(self, graph):
         self.nmap = {n["id"]: n for n in graph["nodes"]}
-        self.down = pf_core.downstream_ids(graph["nodes"], graph["edges"])
+        self.down = pf_core.effect_side(graph)
         self.inc, self.out, self.narrated = {}, {}, {}
         for e in graph["edges"]:
             self.inc.setdefault(e["target"], []).append(e)
@@ -751,6 +758,22 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                 nb.append(f"    the edge {eid} [{s} -> {nid}] is "
                           f"attacked by undercutter {uc}: a separate "
                           f"claim that voids this link ({status})")
+    # a conjunctive effect: the joint effect of its members, all of which
+    # are written before it; conjunction links carry no relation text
+    if nid in geo.down and nid in geo.conj_sources:
+        members = geo.conj_sources[nid]
+        lab = ", ".join(_fellow_label(m) for m in members)
+        nb.append(f"  - it is the JOINT effect of {lab}: it comes about only "
+                  f"when ALL of them hold together (a conjunction — one "
+                  f"joint inference, no relation text for its links); "
+                  f"write an OUTCOME that requires each of them")
+    for t, members in geo.conj_sources.items():
+        if nid in members and t in geo.down:
+            others = sorted(set(members) - {nid})
+            lab = ", ".join(_fellow_label(m) for m in others) or "nothing else"
+            nb.append(f"  - it is one of the JOINT causes of the effect {t} "
+                      f"(written after this one), together with {lab}: {t} "
+                      f"comes about only when all of them hold")
     if len(as_effect_of) > 1:
         nb.append(f"    it is ONE outcome with "
                   f"{len(as_effect_of)} causes above: each must be able "
