@@ -119,8 +119,16 @@ def node_fuzzy(node, prop, blurb=None, template=True, *,
         # shown, so nothing is set aside and no cause is named
         pred = _predicate(prior)
         if nt == "hypothesis":
-            return (f"The question in dispute: {quote(prop)}. Before "
-                    f"anything else is revealed, it {pred}.")
+            # the hypothesis lands a starting credence like any node: its
+            # blurb, when present, precedes the fixed framing sentence
+            sentence = (f"The question in dispute: {quote(prop)}. Before "
+                        f"anything else is revealed, it {pred}.")
+            if not blurb:
+                return sentence
+            b = blurb.strip()
+            if not b.endswith((".", "!", "?")):
+                b += "."
+            return b if not template else f"{b} {sentence}"
         sentence = (f"Before anything else in the case is revealed, the "
                     f"claim {quote(prop)} {pred}.")
     elif semantics == "odds":
@@ -324,7 +332,8 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
         m["fuzzy"] = node_fuzzy(n, prop,
                                 blurb=blurb if prior_reason else None,
                                 template=prior_template, **kw)
-        if n.get("ntype", "ordinary") not in ("hypothesis", "axiomatic"):
+        from .reasons import blurb_eligible
+        if blurb_eligible(n, semantics):
             m["prior_template"] = node_fuzzy(n, prop, **kw)
             if blurb:
                 m["prior_reason"] = blurb

@@ -481,6 +481,35 @@ def write_back(loaded, propositions=None, descriptions=None, *, check=True):
     return out
 
 
+def render_png(document, out_path, *, title=None):
+    """A topology picture of a (decorated) document through pf 1.2's own
+    renderer: variables labelled by id (a decorated name is a whole
+    sentence), evidence nodes by `"<parent id>:<label>"`, posteriors from
+    pf's enumerator under the document's recorded observations. The
+    0.x viewer/render have no 1.2 counterpart yet; this is the interim."""
+    import os as _os
+    _os.environ.setdefault("MPLBACKEND", "Agg")
+    pf = _pf()
+    from probability_flow.evidence import Evidence
+    from probability_flow.viz import render
+    g = pf.CausalGraph.from_json(document) if isinstance(document, str) \
+        else document
+    for v in g.variables:                    # ids as labels (unique)
+        if isinstance(v, Evidence):
+            v.name = f"{v.about.id}:{v.label}"
+    for v in g.variables:
+        if not isinstance(v, Evidence):
+            v.name = v.id
+    n_ev = sum(isinstance(v, Evidence) for v in g.variables)
+    ax = render(g, title=title or
+                f"{len(g.variables) - n_ev} variables + {n_ev} evidence nodes"
+                + (f" — hypothesis {g.hypothesis.id}" if g.hypothesis else ""))
+    ax.figure.savefig(str(out_path), dpi=130, bbox_inches="tight")
+    import matplotlib.pyplot as plt
+    plt.close(ax.figure)
+    return str(out_path)
+
+
 # ── the legacy bridge (provisional) ────────────────────────────────────────
 
 def legacy_skeleton(loaded):

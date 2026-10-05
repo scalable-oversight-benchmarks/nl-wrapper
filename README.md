@@ -367,6 +367,59 @@ the same way (both clauses for the world in which the cause holds — see
 
 ---
 
+## Probability-flow 1.2 documents (the causal-graph format)
+
+A document in probability-flow's 1.2 format (`"format":
+"probability-flow/causal-graph"` — variables, `causal`/`constitutive` edges,
+a tagged-union CPD per variable, virtual-evidence nodes, gates, a top-level
+`hypothesis`) is detected on input and decorated under the **`factors`**
+semantics, the reveal-game reading (design: `docs/cpt-schema-mode-spec.md`;
+the judge's arithmetic it has to match: `docs/judge-combining-rules.md`):
+
+- a node's number is its **starting credence** — what to believe before
+  anything else is revealed, already pricing every unrevealed parent at its
+  implicit prior (`metadata.implicit_prior`, 0.5 by default) — and every
+  node, the hypothesis included, gets a **sourceless** blurb landing it;
+- an edge carries **two q-corrected odds factors**: what the cause turning
+  out TRUE multiplies the outcome's odds by, and what it turning out FALSE
+  multiplies them by; the relation is two clauses, one per truth state
+  ("Should the cause hold, …. Should it not, …."), and the edge gate recovers
+  both factors;
+- a **gate** (a parent that replaces another edge's weight while it holds)
+  rides the undercutter machinery — it is revealable only after the edge it
+  gates — and gets its own two-clause text for the gated pair;
+- a **definitional** node (constitutive edges, `logical` `and`/`or`) is
+  written first, its constituents as parts of it; each part gets a sentence
+  on its role in the definition;
+- every claim's **evidence node** gets an observation on file plus two
+  likelihood clauses (how likely such a report is if the claim holds / does
+  not), judged against the rows.
+
+`nl_wrapper/causal_graph.py` is the only module that imports the 1.2 package
+(`probability_flow.CausalGraph`); the 0.x adapter (`pf_core`) and it cannot
+share one environment — the two packages have the same import name — so the
+0.x imports are lazy and the 1.2 tests skip themselves under 0.x:
+
+```bash
+# the 1.2 mode (pf checkout on the causal-graphs branch)
+PYTHONPATH="<pf 1.2 checkout>:." python -m pytest tests/test_causal_graph.py tests/test_causal_graph_pipeline.py
+PYTHONPATH="<pf 1.2 checkout>:." python -m nl_wrapper examples/causal-graph-fixture.json --mock -o out/
+```
+
+Outputs add `decorated.causal-graph.json` (the input document with `name` /
+`description` written back through pf's own writer — ids untouched, evidence
+names re-derived) and `decorations.json`, the sidecar of every text field the
+schema has no slot for yet (templates, reasons, per-edge relations, gate and
+constituent text), `causal-graph.png` (pf's renderer) and `viewer.html` —
+the interactive viewer for these decorations (`nl_wrapper.cg_viewer`, also
+reached through `tools/graph_viewer.py <dir>`): a layered picture with the
+hypothesis, roots, claims, definitional wholes, gates (dashed arrows onto the
+edge they modulate) and evidence nodes, each clickable, with the numbers the
+text must land and pf 1.2's posteriors in the side panel. `--hypothesis`
+supplies the debated variable for a skeleton that names none. Noisy CPDs are
+out of scope. Factor band words are the LR band words on the factor
+magnitude until the factor-frame probe re-cuts them.
+
 ## Decoration modes
 
 **Two pipelines** (`--mode`): `fuzzy` (default) is the full pipeline —

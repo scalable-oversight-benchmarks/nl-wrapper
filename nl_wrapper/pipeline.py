@@ -172,7 +172,11 @@ def _pkey(key):
     """Render a ratchet item key ("prop"/"reason"/"blurb", ident) for
     reports."""
     g, i = key
-    return f"{g}:{i[0]}->{i[1]}" if g == "reason" else f"{g}:{i}"
+    if g == "reason":
+        return f"{g}:{i[0]}->{i[1]}"
+    if isinstance(i, tuple):                  # a gate-text key (gate, s, t)
+        return f"{g}:{i[0]}|{i[1]}->{i[2]}"
+    return f"{g}:{i}"
 
 
 def _trunc(s, n=90):
@@ -222,7 +226,12 @@ def _norm(s):
 # and its state is not worth the resume complexity.
 
 def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
-                      lr_reasons, prior_reasons, semantics=None):
+                      lr_reasons, prior_reasons, semantics=None, extras=None):
+    """`extras` (1.2 documents): {"evidence_texts": {nid: {...}},
+    "gate_texts": {(gate, source, target): {...}}, "constituent_texts":
+    {(source, target): text}} — persisted so a resume regenerates only
+    what is missing, like reasons and blurbs."""
+    extras = extras or {}
     data = {"version": 1, "stage": stage,
             "topic": topic.model_dump(),
             "negate_hypothesis": bool(negate_hypothesis),
@@ -233,10 +242,29 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
                             for cid, a in annotations.items()},
             "lr_reasons": {f"{s}->{t}": r
                            for (s, t), r in (lr_reasons or {}).items()},
-            "prior_reasons": dict(prior_reasons or {})}
+            "prior_reasons": dict(prior_reasons or {}),
+            "evidence_texts": dict(extras.get("evidence_texts") or {}),
+            "gate_texts": {f"{g}|{s}->{t}": v for (g, s, t), v in
+                           (extras.get("gate_texts") or {}).items()},
+            "constituent_texts": {f"{s}->{t}": v for (s, t), v in
+                                  (extras.get("constituent_texts") or {}).items()}}
     tmp = f"{path}.tmp"
     Path(tmp).write_text(json.dumps(data))
     os.replace(tmp, str(path))
+
+
+def _checkpoint_extras(ck):
+    """The persisted 1.2 text families of a loaded checkpoint, keys
+    restored (older checkpoints have none)."""
+    gt = {}
+    for k, v in (ck.get("gate_texts") or {}).items():
+        g, rest = k.split("|", 1)
+        s, t = rest.split("->", 1)
+        gt[(g, s, t)] = v
+    return {"evidence_texts": dict(ck.get("evidence_texts") or {}),
+            "gate_texts": gt,
+            "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
+                                  (ck.get("constituent_texts") or {}).items()}}
 
 
 def _load_checkpoint(path, chunks, hyp_id):
@@ -768,6 +796,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     evidence_texts, gate_texts, constituent_texts = {}, {}, {}
     gate_keys = {(g["node"], g["source"], g["target"]): g
                  for g in graph.get("gates") or []}
+
+    def _extras():
+        return {"evidence_texts": evidence_texts, "gate_texts": gate_texts,
+                "constituent_texts": constituent_texts}
     # cluster-gate membership is fixed once annotation is done (strand
     # map + minted undercutter strands); texts change under repair, so
     # membership is computed here over IDS only (dummy texts)
@@ -1295,13 +1327,13 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                      + (f" ({len(unre)} unreasoned after per-edge retry)"
                         if unre else ""))
         internal = reasons.internal_ids(graph)
-        ntype_of = {n["id"]: n.get("ntype") for n in graph["nodes"]}
+        node_of = {n["id"]: n for n in graph["nodes"]}
         # resume: only nodes still missing a blurb are generated — a
         # partially-covered chunk keeps its checkpoint-preserved blurbs
         # (they join the used-source context) instead of being overwritten
         def _bmissing(c):
             return {nid for nid in c["own"]
-                    if ntype_of.get(nid) not in ("hypothesis", "axiomatic")
+                    if reasons.blurb_eligible(node_of[nid], semantics)
                     and nid not in prior_reasons}
         bchunks = [c for c in chunks if _bmissing(c)]
         if getattr(client, "batched", False):
@@ -1333,49 +1365,74 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                         if len(bchunks) < len(chunks) else ""))
         if is_cg:
             # ── 3c. evidence text (serial: observations join the used list),
-            #        gate text, constituent text ──
+            #        gate text, constituent text — a resume preloads the
+            #        checkpointed texts and generates only what is missing ──
             setctx("decorate:3c-evidence")
-            used_obs = list(prior_reasons.values())
+            pl = preload or {}
+            ev_ids = {nid for nid in graph.get("evidence") or {}
+                      if nid in glossary
+                      and graph["evidence"][nid].get("p_if") is not None}
+            evidence_texts.update({k: v for k, v in
+                                   (pl.get("evidence_texts") or {}).items()
+                                   if k in ev_ids})
+            gate_texts.update({k: v for k, v in
+                               (pl.get("gate_texts") or {}).items()
+                               if k in gate_keys})
+            conj_keys = {(s, g["target"])
+                         for g in graph.get("conjunctions") or []
+                         if g.get("operator") for s in g["sources"]}
+            constituent_texts.update({k: v for k, v in
+                                      (pl.get("constituent_texts") or {}).items()
+                                      if k in conj_keys})
+            n_pre = len(evidence_texts) + len(gate_texts) + len(constituent_texts)
+            used_obs = (list(prior_reasons.values())
+                        + [v["observation"] for v in evidence_texts.values()])
             for c in chunks:
+                miss = {nid for nid in c["own"]
+                        if nid in ev_ids and nid not in evidence_texts}
+                if not miss:
+                    continue
                 d = _try(f"evidence text for {c['id']}",
-                         lambda c=c: reasons.evidence_chunk(
+                         lambda c=c, m=miss: reasons.evidence_chunk(
                              client, graph, c, glossary, topic,
-                             used=used_obs), {})
+                             used=used_obs, only=m), {})
                 evidence_texts.update(d)
                 used_obs.extend(v["observation"] for v in d.values())
-            n_ev = sum(1 for nid in graph.get("evidence") or {}
-                       if nid in glossary
-                       and graph["evidence"][nid].get("p_if") is not None)
-            lines.append(f"evidence text: {len(evidence_texts)} of {n_ev} "
-                         f"evidence nodes")
-            if gate_keys:
+            lines.append(f"evidence text: {len(evidence_texts)} of "
+                         f"{len(ev_ids)} evidence nodes"
+                         + (f" ({n_pre} text(s) preloaded)" if n_pre else ""))
+            gmiss = {k for k in gate_keys if k not in gate_texts}
+            if gmiss:
                 res = _parallel({c["id"]: (lambda c=c: _try(
                     f"gate text for {c['id']}",
                     lambda: reasons.gate_texts_chunk(client, graph, c,
-                                                     glossary, topic), {}))
-                    for c in chunks}, workers)
+                                                     glossary, topic,
+                                                     only=gmiss), {}))
+                    for c in chunks if any(k[0] in c["own"] for k in gmiss)},
+                    workers)
                 for d in res.values():
                     gate_texts.update(d)
+            if gate_keys:
                 lines.append(f"gate text: {len(gate_texts)} of "
                              f"{len(gate_keys)} gates")
-            if any(g.get("operator") for g in graph.get("conjunctions") or []):
+            cmiss = {k for k in conj_keys if k not in constituent_texts}
+            if cmiss:
                 res = _parallel({c["id"]: (lambda c=c: _try(
                     f"constituent text for {c['id']}",
                     lambda: reasons.constituent_texts_chunk(
-                        client, graph, c, glossary, topic), {}))
-                    for c in chunks}, workers)
+                        client, graph, c, glossary, topic, only=cmiss), {}))
+                    for c in chunks if any(k[1] in c["own"] for k in cmiss)},
+                    workers)
                 for d in res.values():
                     constituent_texts.update(d)
-                n_parts = sum(len(g["sources"])
-                              for g in graph.get("conjunctions") or []
-                              if g.get("operator"))
+            if conj_keys:
                 lines.append(f"constituent text: {len(constituent_texts)} "
-                             f"of {n_parts} parts")
+                             f"of {len(conj_keys)} parts")
     else:
         lines.append("mode: NON-FUZZY — reasons/blurbs and their gates "
                      "skipped (gold ships template-only fuzzy)")
     if ckpt:
-        ckpt("post-generation", lr_reasons, prior_reasons)
+        ckpt("post-generation", lr_reasons, prior_reasons, extras=_extras())
 
     u_after_reasons = _usage()
 
@@ -1724,7 +1781,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         lines.append(f"gate-text gate: {n} gates, {len(fails)} flagged, "
                      f"{len(advisory)} advisory, {len(rem)} remaining")
     if ckpt:
-        ckpt("post-gates", lr_reasons, prior_reasons)
+        ckpt("post-gates", lr_reasons, prior_reasons, extras=_extras())
 
     # ── 7. verification — measure the final text ──────────────────────────
     # Same-gate re-checks only prove a repair satisfied the gate that
@@ -1776,9 +1833,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                    nid for nid, b in prior_reasons.items()
                    if nid in gl and not reasons.frame_ok(b, gl[nid])),
                "blurb_variety": (
-                   [f for f in qc_checks.blurb_variety(prior_reasons, graph)
+                   [f for f in qc_checks.blurb_variety(_variety_sources(),
+                                                       graph)
                     if f["level"] == "failure"]
-                   if prior_reasons else [])}
+                   if (prior_reasons or evidence_texts) else [])}
         changed = sorted(nid for nid, p in gl.items()
                          if g_seen.get(nid) != p)
         ver["changed_propositions"] = changed
@@ -2182,11 +2240,21 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                     f"- the blurb frame for {nid} quotes outdated claim "
                     f"text; write a fresh blurb for the current claim"))
         for f in ver["blurb_variety"]:
-            # repair the LATER member of the pair; the first keeps its text
-            nid = f["nodes"][1]
-            if nid in owner:
-                flagged.append((("blurb", nid), "variety",
-                    f"- your blurb for {nid} shares the source or wording "
+            # repair the LATER member of the pair; the first keeps its text.
+            # An observation (key "<node>/evidence") routes to the evidence
+            # family; a blurb to the blurb family
+            later = f["nodes"][1]
+            if later.endswith(_EV_SUFFIX):
+                nid = later[:-len(_EV_SUFFIX)]
+                if nid in owner:
+                    flagged.append((("evidence", nid), "variety",
+                        f"- your observation for {nid} shares the "
+                        f"instrument or wording {f['phrase']!r} with "
+                        f"another entry ({f['nodes'][0]}) — use a clearly "
+                        f"DIFFERENT instrument and source"))
+            elif later in owner:
+                flagged.append((("blurb", later), "variety",
+                    f"- your blurb for {later} shares the source or wording "
                     f"{f['phrase']!r} with the blurb for {f['nodes'][0]} — "
                     f"attribute this claim to a clearly DIFFERENT source "
                     f"(different institution, person, and phrasing)"))
@@ -2197,14 +2265,33 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         for f in ver.get("blurb_recheck", {}).get("failures", []):
             if f["node"] in owner:
                 flagged.append((("blurb", f["node"]), "blurb_gate",
-                    f"- {f['node']}: {f['note']}; restate as a background "
-                    f"rate that sets the case's listed causes aside"))
+                    f"- {f['node']}: {f['note']}; "
+                    + ("restate as a plain starting-credence stance that "
+                       "neither cites nor leans on any listed cause"
+                       if semantics == "factors" else
+                       "restate as a background rate that sets the case's "
+                       "listed causes aside")))
+        # 1.2 families: evidence text and gate text residuals
+        for f in ver.get("evidence_recheck", {}).get("failures", []):
+            if f["node"] in owner:
+                flagged.append((("evidence", f["node"]), "evidence_gate",
+                    f"- {f['node']}: {f['note']}"))
+        for f in ver.get("gate_text_recheck", {}).get("failures", []):
+            key = (f["gate"], f["source"], f["target"])
+            if key in gate_keys and f["gate"] in owner:
+                g = gate_keys[key]
+                flagged.append((("gate_text", key), f.get("kind", "gate_text"),
+                    f"- gate {f['gate']} on {f['source']} -> {f['target']}: "
+                    f"{f['note']}; while the gate holds the cause "
+                    f"{C.factor_phrase(g['up'], g['down'], 'the outcome')}"))
 
         # ── ratchet: accumulate feedback per item; revert text when a
         # repair traded one violation kind for a new one
         cur = {"prop": lambda i: glossary.get(i),
                "reason": lambda i: lr_reasons.get(i),
-               "blurb": lambda i: prior_reasons.get(i)}
+               "blurb": lambda i: prior_reasons.get(i),
+               "evidence": lambda i: evidence_texts.get(i),
+               "gate_text": lambda i: gate_texts.get(i)}
         # a parked item whose text changed through some OTHER repair gets a
         # fresh start before this round's bookkeeping
         for key in {k for k, _, _ in flagged}:
@@ -2221,6 +2308,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                     _set_prop(key[1], base)
                 elif key[0] == "reason":
                     lr_reasons[key[1]] = base
+                elif key[0] == "evidence":
+                    evidence_texts[key[1]] = base
+                elif key[0] == "gate_text":
+                    gate_texts[key[1]] = base
                 else:
                     prior_reasons[key[1]] = base
         if any(k[0] == "prop" for k in reverted):
@@ -2235,6 +2326,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         fb, fbn = defaultdict(list), defaultdict(set)
         regen_fb, regen_fb_keys = defaultdict(list), defaultdict(set)
         bfb, bonly = defaultdict(list), defaultdict(set)
+        efb, eonly = defaultdict(list), defaultdict(set)
+        gfb, gonly = defaultdict(list), defaultdict(set)
         parked_now = []
         for key in dict.fromkeys(k for k, _, _ in flagged):
             group, ident = key
@@ -2251,12 +2344,19 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             elif group == "reason":
                 regen_fb[owner[narr[ident]]].extend(fb_lines)
                 regen_fb_keys[owner[narr[ident]]].add(ident)
+            elif group == "evidence":
+                eonly[owner[ident]].add(ident)
+                efb[owner[ident]].extend(fb_lines)
+            elif group == "gate_text":
+                gonly[owner[ident[0]]].add(ident)
+                gfb[owner[ident[0]]].extend(fb_lines)
             else:
                 bonly[owner[ident]].add(ident)
                 bfb[owner[ident]].extend(fb_lines)
         # nothing left to do (every remaining finding parked, no reverts,
         # no missing reasons): stop burning verify rounds on frozen text
-        if not (fb or regen_fb or bfb or reverted) and not _unreasoned():
+        if (not (fb or regen_fb or bfb or efb or gfb or reverted)
+                and not _unreasoned()):
             rounds_run = rnd - 1
             report.setdefault("healing_rounds", []).append({
                 "round": rnd, "halted": "all remaining findings parked",
@@ -2308,6 +2408,24 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         if bfb:
             regen_blurbs({cid: "\n".join(dict.fromkeys(v))
                           for cid, v in bfb.items()}, bonly)
+        # evidence whose own claim was rewritten this round, and gate texts
+        # whose endpoints were, regenerate alongside the routed findings
+        for nid in changed:
+            if nid in owner and nid in evidence_texts:
+                eonly[owner[nid]].add(nid)
+                efb.setdefault(owner[nid], []).append(
+                    f"- the claim for {nid} was rewritten; write a fresh "
+                    f"observation for its current text")
+        for key in list(gate_texts):
+            if any(n in changed for n in key) and key[0] in owner:
+                gonly[owner[key[0]]].add(key)
+                gfb.setdefault(owner[key[0]], [])
+        if efb:
+            regen_evidence({cid: "\n".join(dict.fromkeys(v))
+                            for cid, v in efb.items()}, eonly)
+        if gfb:
+            regen_gate_texts({cid: "\n".join(dict.fromkeys(v)) or None
+                              for cid, v in gfb.items()}, gonly)
         # full before/after diff of everything this round touched — enough
         # to reconstruct exactly what a lower --qc-rounds run would have
         # shipped, and to study whether healing helped
@@ -2317,6 +2435,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             "reason_regen_chunks": sorted(regen_fb),
             "reason_gen_chunks": sorted(gen_missing),
             "blurb_regen_chunks": sorted(bfb),
+            "evidence_regen_chunks": sorted(efb),
+            "gate_text_regen_chunks": sorted(gfb),
             "reverted": sorted(_pkey(k) for k in reverted),
             "parked": sorted(_pkey(k) for k in parked_now),
             "propositions": {nid: {"before": g_seen.get(nid),
@@ -2333,12 +2453,15 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                                       f"verify:{rnd}", prev=ver)
         ver_history.append({"round": rnd, **ver})
         if ckpt:
-            ckpt(f"post-heal-{rnd}", lr_reasons, prior_reasons)
+            ckpt(f"post-heal-{rnd}", lr_reasons, prior_reasons,
+                 extras=_extras())
         d_round = _delta(u_round, _usage())
         report["healing_rounds"][-1]["usage"] = d_round
         lines.append(f"qc round {rnd}: repaired {len(fb)} chunk(s), "
                      f"regenerated reasons in {len(regen_fb)} and blurbs "
                      f"in {len(bfb)}"
+                     + (f", evidence in {len(efb)}, gate text in {len(gfb)}"
+                        if is_cg else "")
                      + (f", reverted {len(reverted)} traded rewrite(s)"
                         if reverted else "")
                      + f" — {_issue_count(ver)} issue(s) remain "
@@ -2389,7 +2512,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         f"total ${d_node['cost'] + d_gen['cost'] + d_gate['cost']:.4f}")
 
     if ckpt:
-        ckpt("decorated", lr_reasons, prior_reasons)
+        ckpt("decorated", lr_reasons, prior_reasons, extras=_extras())
     if extras_out is not None:
         # the 1.2 text families (empty on a 0.x graph), for describe.enrich
         extras_out.update({"evidence_texts": dict(evidence_texts),
@@ -2554,18 +2677,19 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
 
     # persist progress (see --resume): the annotation is now reusable, and
     # _decorate re-saves after every stage that changes generated text
-    def save_ckpt(stage, lr_reasons=None, prior_reasons=None):
+    def save_ckpt(stage, lr_reasons=None, prior_reasons=None, extras=None):
         if checkpoint_path:
             _write_checkpoint(checkpoint_path, stage, topic, negate_hypothesis,
                               annotations, lr_reasons, prior_reasons,
-                              semantics=semantics)
+                              semantics=semantics, extras=extras)
 
     save_ckpt("annotated", lr_reasons=reason_seed or None)
     preload = None
     if ck is not None:
         preload = {"lr_reasons": {tuple(k.split("->", 1)): v
                                   for k, v in ck["lr_reasons"].items()},
-                   "prior_reasons": dict(ck["prior_reasons"])}
+                   "prior_reasons": dict(ck["prior_reasons"]),
+                   **_checkpoint_extras(ck)}
     elif reason_seed:
         preload = {"lr_reasons": dict(reason_seed), "prior_reasons": {},
                    "lr_seed_glossary": seed_gl}
@@ -3310,12 +3434,27 @@ def main():
         (out / "decorated.causal-graph.json").write_text(res["document"])
         (out / "decorations.json").write_text(json.dumps(res["decorations"],
                                                          indent=2))
+        written = ["glossary.json", "gold-graph.json", *written_qc,
+                   "decorated.causal-graph.json", "decorations.json"]
+        try:
+            causal_graph.render_png(res["document"], out / "causal-graph.png",
+                                    title=out.name)
+            written.append("causal-graph.png")
+        except Exception as e:  # noqa: BLE001
+            print(f"(causal-graph.png skipped: {e})", flush=True)
+        try:
+            from . import cg_viewer
+            cg_viewer.write_viewer({"gold": res["gold"],
+                                    "document": res["document"]},
+                                   out / "viewer.html", title=out.name)
+            written.append("viewer.html")
+        except Exception as e:  # noqa: BLE001
+            print(f"viewer.html skipped: {e!r}", flush=True)
         u = res["usage"]
         print(f"\n=== DONE: decorated (causal-graph) | "
               f"{u['calls']} calls, {u['in']:,}+{u['out']:,} tok, "
               f"${u['cost']:.4f} ===", flush=True)
-        print(f"Wrote {out}/: glossary.json, gold-graph.json, "
-              f"{', '.join(written_qc + ['decorated.causal-graph.json', 'decorations.json'])}")
+        print(f"Wrote {out}/: {', '.join(written)}")
         print(f"API log: {log_path}", flush=True)
         return
 

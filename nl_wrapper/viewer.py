@@ -460,7 +460,15 @@ id.</div></aside>
 def write_viewer(source, out, title=None):
     """Render `source` (dict or path: native superset gold, legacy graph,
     or a decorated dir) to a self-contained viewer.html at `out`. Returns
-    the output path."""
+    the output path. A probability-flow 1.2 (causal-graph) decoration is
+    handed to `nl_wrapper.cg_viewer`, which draws its own picture."""
+    from . import cg_viewer
+    try:
+        probe = cg_viewer._load_source(source)[0]
+    except Exception:            # noqa: BLE001 — not a readable gold; fall through
+        probe = None
+    if isinstance(probe, dict) and probe.get("schema") == "causal-graph":
+        return cg_viewer.write_viewer(source, out, title=title)
     if isinstance(source, (str, Path)):
         legacy, ninfo, einfo, stem, hyp_id, semantics = load(source)
     else:

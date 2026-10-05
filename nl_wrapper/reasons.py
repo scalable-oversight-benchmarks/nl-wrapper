@@ -157,6 +157,20 @@ def frame_ok(filled, proposition):
 _is_strict = C.is_strict
 
 
+def blurb_eligible(node, semantics=C.DEFAULT_SEMANTICS):
+    """Does this node get a blurb? Axioms never do. The hypothesis is fixed
+    input under the 0.x readings (its sentence is the template), but under
+    the FACTORS semantics every node lands a starting credence — the
+    hypothesis included (its proposition stays fixed; only the blurb is
+    generated)."""
+    nt = node.get("ntype", "ordinary")
+    if nt == "axiomatic":
+        return False
+    if nt == "hypothesis":
+        return C.check_semantics(semantics) == "factors"
+    return True
+
+
 def internal_ids(graph):
     """Node ids with at least one incoming edge or conjunction feed — the
     OUTCOMES the case gives causes for, whose number is a baseline given
@@ -1064,7 +1078,7 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     for c in graph.get("conjunctions") or []:
         causes.setdefault(c["target"], []).extend(c["sources"])
     eligible = [nid for nid in chunk["own"]
-                if nmap[nid].get("ntype") not in ("hypothesis", "axiomatic")
+                if blurb_eligible(nmap[nid], semantics)
                 and (only is None or nid in only)]
     if not eligible:
         return {}

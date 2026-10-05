@@ -239,18 +239,41 @@ the gaps listed below.
   `examples/causal-graph-fixture.json` (`tools/make_cg_fixture.py`,
   `tests/_cg_fixture.py`); `tests/test_causal_graph_pipeline.py`.
 
-**Gaps left for step 3** (all noted in code):
-- the hypothesis gets the template credence sentence only (no generated
-  blurb — the annotation stages treat it as fixed input);
-- checkpoint/resume does not persist evidence / gate / constituent text
-  (regenerated on resume);
-- healing rounds do not route evidence-gate / gate-text-gate residuals to
-  repairs (they are re-judged and reported; main-pass repair only);
-- factor band words are the LR_BINS words on the factor magnitude until
-  the probe (§6); the gated-edge probe is on hold by ruling;
-- no viewer / render for 1.2 documents (pf 1.2 ships `render`/`to_text`;
-  not wired);
-- README has no section for the mode yet.
+**Step 3 — closing the step-2 gaps** (2026-10-06): done.
+- The hypothesis gets a generated sourceless starting-credence blurb like
+  every node (`reasons.blurb_eligible`; its proposition stays fixed); the
+  blurb precedes the fixed "question in dispute" sentence in `fuzzy` and is
+  judged by the prior and blurb gates.
+- Checkpoints persist evidence / gate / constituent text
+  (`_write_checkpoint(extras=)`, `_checkpoint_extras`); a resume preloads
+  them and generates only what is missing.
+- Healing rounds route evidence-gate and gate-text-gate residuals (and
+  observation collisions from the variety net) to targeted regeneration
+  through the ratchet, with collateral regeneration when a claim or an
+  endpoint is rewritten; the verification sweep's variety net includes the
+  observations.
+- `causal_graph.render_png`: a topology picture through pf 1.2's own
+  renderer (ids as labels, evidence nodes, enumerator posteriors), written
+  as `causal-graph.png` by the CLI. No interactive viewer yet.
+- README section "Probability-flow 1.2 documents (the causal-graph format)".
+- Tests: `tests/test_causal_graph_step3.py` (hypothesis blurb, resume,
+  healing routes via a misreading judge stub, render).
+
+**Interactive viewer for 1.2 documents** (2026-10-06): `nl_wrapper/cg_viewer.py`
+draws its own SVG from a layered layout (causes above effects, barycentre
+ordering; evidence squares beside their claim; gates as dashed arrows onto
+the modulated edge's midpoint; constitutive links dotted green; edge badges)
+and inlines it with a side panel (Numeric / Fuzzy / Parts) for nodes, edges,
+gates, constituent links and evidence nodes, with pf 1.2 enumerator
+posteriors under the recorded observations and with nothing observed.
+`viewer.write_viewer` dispatches to it on a causal-graph gold; the CLI
+writes `viewer.html`; `tests/test_cg_viewer.py`.
+
+**Still open** (not code gaps):
+- factor band words are the LR_BINS words on the factor magnitude until the
+  factor-frame probe (§6); the gated-edge probe is on hold by ruling;
+- the final schema field names / weights field / composite-baseline field
+  and the generator contract (external).
 
 ## 8. Ledger (cumulative)
 
