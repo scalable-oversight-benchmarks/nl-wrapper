@@ -10,6 +10,7 @@ return the failure list (plus counts).
 Gates are the deliberate seam for the deferred generate -> blind-guess ->
 revise iteration: each is exactly the loop's inner measurement.
 """
+import math
 import re
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -404,7 +405,10 @@ def check_edge(client, edge, src_prop, tgt_prop, reason_text,
 def run_edge_gate(client, graph, glossary, lr_reasons, workers,
                   only=None, prime=True, semantics=C.DEFAULT_SEMANTICS):
     """Gate every defeasible edge that has reason text (optionally only the
-    (source, target) keys in `only`). Returns (checked keys, failures)."""
+    (source, target) keys in `only`). Under the "factors" semantics the
+    judge recovers the two odds factors (`check_factors`); otherwise the
+    single number (`check_edge`). Returns (checked keys, failures)."""
+    factors = C.check_semantics(semantics) == "factors"
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
@@ -412,12 +416,274 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers,
             continue
         if only is not None and key not in only:
             continue
-        jobs[key] = (lambda e=e, k=key: _guard(
-            {"check": "edge_gate", "source": e["source"],
-             "target": e["target"]},
-            lambda: check_edge(client, e, glossary[e["source"]],
-                               glossary[e["target"]], lr_reasons[k],
-                               semantics=semantics)))
+        if factors:
+            jobs[key] = (lambda e=e, k=key: _guard(
+                {"check": "edge_gate", "source": e["source"],
+                 "target": e["target"]},
+                lambda: check_factors(client, e, glossary[e["source"]],
+                                      glossary[e["target"]], lr_reasons[k],
+                                      e["up"], e["down"])))
+        else:
+            jobs[key] = (lambda e=e, k=key: _guard(
+                {"check": "edge_gate", "source": e["source"],
+                 "target": e["target"]},
+                lambda: check_edge(client, e, glossary[e["source"]],
+                                   glossary[e["target"]], lr_reasons[k],
+                                   semantics=semantics)))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
+
+
+# ── blind gate: the two odds factors (factors semantics, pf 1.2) ───────────
+
+FACTOR_GATE_SYSTEM = """\
+You will be given two claims, X and Y, describing a fictional world, and
+the case file's account of how X acts on Y. Arrows run from CAUSE to
+EFFECT: X is put forward as a causal factor acting on the outcome Y.
+Assume this world operates under the same physical, causal, and
+statistical regularities as the real world; ignore narrative conventions.
+
+The account has two clauses: "Should the cause hold, …" says what X
+turning out TRUE does to the odds of Y; "Should it not, …" says what X
+turning out FALSE does to them. Estimate the TWO odds multipliers the
+account conveys:
+- UP: the factor the odds of Y are multiplied by when X turns out TRUE.
+- DOWN: the factor the odds of Y are multiplied by when X turns out FALSE.
+A multiplier above 1 means the odds rise, below 1 that they fall; 1 means
+no change. For a cause that promotes Y, UP is above 1 and DOWN below 1;
+for one that inhibits Y the reverse. Read each clause for ITS OWN size —
+the two need not be mirror images.
+
+Also answer: is X essentially a RESTATEMENT of Y — the same claim (or its
+direct negation, or a verdict on Y's own question dressed as a report) in
+different words — rather than a separate cause? Apply the frame-strip
+test: remove any "records show / a panel found" wrapper and ask whether
+what remains asserts, negates, or rules on the SAME state of affairs Y
+asserts. And: does the account engage X AS STATED — the whole claim,
+with any agent, act, or attribution it asserts — or quietly answer a
+weaker or different claim (addresses_cause false)?
+
+You always have incomplete context; commit to your single best positive
+numbers anyway. Fill EVERY field of the structured output: reasoning
+(brief), up (a positive number), down (a positive number), restatement
+(true or false), addresses_cause (true or false)."""
+
+#: tolerance for a recovered factor: ±2 bins of the (PROVISIONAL) factor
+#: banding, the same slack the odds-ratio gate uses; see calibration.
+FACTOR_BIN_TOL = 2
+
+
+def _factor_verdict(guess, gold):
+    """(kind, note) for one recovered factor against gold, or (None, None)."""
+    if guess <= 0:
+        return "magnitude", "judge returned a non-positive factor"
+    g_dir, g_word = C.factor_to_phrase(gold)
+    j_dir, j_word = C.factor_to_phrase(guess)
+    if g_dir == "none":
+        # a hard gate's factor: the judge must read "unchanged" — accept
+        # anything within one faint band of 1
+        return (None, None) if abs(math.log(guess)) <= math.log(1.61) else (
+            "magnitude", f"judge read a {j_dir}ward move of {guess:g}x where "
+                         f"the odds are unchanged")
+    if j_dir != g_dir:
+        return ("direction", f"judge read the odds moving {j_dir} ({guess:g}x), "
+                             f"gold moves them {g_dir}")
+    gi = C.lr_bin_index(max(gold, 1 / gold))[1]
+    ji = C.lr_bin_index(max(guess, 1 / guess))[1]
+    if abs(gi - ji) > FACTOR_BIN_TOL:
+        return ("magnitude", f"judge landed {abs(gi - ji)} bands from gold "
+                             f"({j_word} vs {g_word})")
+    return None, None
+
+
+def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
+                  *, label="edge_gate", context=None):
+    """Blind-judge one two-clause relation: does (propositions + relation
+    text, no numbers) recover BOTH q-corrected odds factors — the UP factor
+    from the "Should the cause hold" clause and the DOWN factor from the
+    "Should it not" clause — within the band tolerance, with the right
+    directions? Entries first; the implied odds ratio up/down within the
+    tolerance of the gold ratio is the BACKUP when one entry misses but
+    the directions agree. Magnitude misses are confirmed by one independent
+    re-judgment (unconfirmed → advisory), as the odds-ratio gate does.
+    `context` (gate text) prefixes the judge's user message. Returns None
+    on pass, else a failure dict whose `kind` routes the repair."""
+    user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
+            f'Account on file: "{reason_text}"')
+    if context:
+        user = context + "\n" + user
+    from .schemas import FactorEstimate
+
+    def ask():
+        est = client.structured(kind="qc_factors", schema=FactorEstimate,
+                                system=FACTOR_GATE_SYSTEM, user=user)
+        return est
+
+    est = ask()
+    gu, gd = float(est.up), float(est.down)
+    base = {"check": label, "source": edge["source"], "target": edge["target"],
+            "source_text": src_prop, "target_text": tgt_prop,
+            "reason_text": reason_text, "gold_up": round(up, 4),
+            "gold_down": round(down, 4), "guessed_up": round(gu, 4),
+            "guessed_down": round(gd, 4)}
+    if est.restatement:
+        return {**base, "kind": "restatement", "note":
+                "judge read the source as a restatement/negation of the "
+                "outcome — a verdict in different words, not a cause"}
+    if not est.addresses_cause:
+        return {**base, "kind": "mismatch", "note":
+                "the relation text answers a weaker or altered version of "
+                "the cause claim, not the claim as stated — the clauses must "
+                "engage the WHOLE proposition"}
+
+    def verdict(u, d):
+        ku, nu = _factor_verdict(u, up)
+        kd, nd = _factor_verdict(d, down)
+        if ku == "direction" or kd == "direction":
+            return "direction", "; ".join(x for x in (nu, nd) if x)
+        if ku is None and kd is None:
+            return None, None
+        # BACKUP: the implied odds ratio within tolerance of the gold ratio
+        if u > 0 and d > 0 and up != down:
+            gold_or, got_or = up / down, u / d
+            if ((gold_or > 1) == (got_or > 1)
+                    and abs(C.lr_bin_index(max(gold_or, 1 / gold_or))[1]
+                            - C.lr_bin_index(max(got_or, 1 / got_or))[1])
+                    <= FACTOR_BIN_TOL):
+                return None, None
+        return "magnitude", "; ".join(x for x in (nu, nd) if x)
+
+    kind1, note1 = verdict(gu, gd)
+    if kind1 is None:
+        return None
+    if kind1 == "direction":
+        return {**base, "kind": "direction", "note": note1}
+    est2 = ask()
+    gu2, gd2 = float(est2.up), float(est2.down)
+    base = {**base, "confirm_up": round(gu2, 4), "confirm_down": round(gd2, 4)}
+    kind2, note2 = verdict(gu2, gd2)
+    if kind2 is None:
+        return {**base, "kind": "magnitude", "advisory": True, "note":
+                f"single-judgment magnitude flag NOT confirmed ({note1}; an "
+                f"independent second judgment passed at {gu2:g}/{gd2:g}) — "
+                f"advisory only"}
+    if kind2 == "direction":
+        return {**base, "kind": "direction", "note":
+                f"the confirming judgment read a direction wrong — {note2} "
+                f"(first judgment: {note1})"}
+    return {**base, "kind": "magnitude", "confirmed": True, "note":
+            f"{note1}; CONFIRMED by an independent second judgment "
+            f"(landed {gu2:g}/{gd2:g})"}
+
+
+def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
+                       only=None, prime=True):
+    """Gate every gate text ({(gate, source, target): {"text", ...}}): the
+    judge, told the gate holds, must recover the GATED factor pair from
+    the two clauses. Returns (checked keys, failures)."""
+    gates = {(g["node"], g["source"], g["target"]): g
+             for g in graph.get("gates") or []}
+    jobs = {}
+    for key, gt in gate_texts.items():
+        g = gates.get(key)
+        if g is None or (only is not None and key not in only):
+            continue
+        if not all(k in glossary for k in key):
+            continue
+        ctx = (f'Established gate: "{glossary[key[0]]}" — the account '
+               f'below describes the link WHILE this gate holds.')
+        edge = {"source": g["source"], "target": g["target"]}
+        jobs[key] = (lambda key=key, g=g, gt=gt, edge=edge, ctx=ctx: _guard(
+            {"check": "gate_text_gate", "gate": key[0], "source": key[1],
+             "target": key[2]},
+            lambda: _with_gate(check_factors(
+                client, edge, glossary[key[1]], glossary[key[2]], gt["text"],
+                g["up"], g["down"], label="gate_text_gate", context=ctx),
+                key[0])))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
+
+
+def _with_gate(fail, gate):
+    if fail is not None:
+        fail["gate"] = gate
+    return fail
+
+
+# ── blind gate: evidence text (the two row probabilities) ──────────────────
+
+EVIDENCE_GATE_SYSTEM = """\
+You will be given an entry from a fictional case file: a claim (quoted),
+then the OBSERVATION the case has on file about it — what some record,
+test, witness, log, or instrument reported — followed by two sentences:
+"Were the claim true, …" and "Were it false, …", describing how likely
+such a report would be in each case. Assume the fictional world operates
+under the same regularities as the real world.
+
+Estimate the two probabilities the entry conveys:
+- p_if: the probability of this report appearing if the claim is TRUE;
+- p_if_not: the probability of this report appearing if the claim is
+  FALSE.
+Commit to your best estimates. Fill EVERY field of the structured
+output: reasoning (brief), p_if and p_if_not (numbers between 0 and 1)."""
+
+EVIDENCE_VOTES = 3
+
+
+def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
+                   tol=0.2, votes=EVIDENCE_VOTES):
+    """Blind-grade one evidence text: do the two likelihood sentences land
+    P(observation | claim) and P(observation | not claim) within `tol`? A
+    failing first estimate escalates to `votes - 1` more; the medians
+    decide (the prior gate's rule). Returns None on pass, else a failure
+    dict."""
+    from .describe import quote
+    from .schemas import EvidenceEstimate
+    user = f"{quote(claim_prop)}: {text}"
+
+    def _ask(_i=0):
+        est = client.structured(kind="qc_evidence", schema=EvidenceEstimate,
+                                system=EVIDENCE_GATE_SYSTEM, user=user)
+        return float(est.p_if), float(est.p_if_not)
+
+    def ok(pair):
+        return (abs(pair[0] - p_if) <= tol and abs(pair[1] - p_if_not) <= tol
+                and all(0.0 <= x <= 1.0 for x in pair))
+
+    first = _ask()
+    if ok(first):
+        return None
+    ests = [first]
+    if votes > 1:
+        with ThreadPoolExecutor(max_workers=votes - 1) as ex:
+            ests += list(ex.map(_ask, range(votes - 1)))
+    med = (sorted(e[0] for e in ests)[len(ests) // 2],
+           sorted(e[1] for e in ests)[len(ests) // 2])
+    if ok(med):
+        return None
+    return {"check": "evidence_gate", "node": node_id, "text": text,
+            "gold_p_if": round(p_if, 3), "gold_p_if_not": round(p_if_not, 3),
+            "graded_p_if": round(med[0], 3), "graded_p_if_not": round(med[1], 3),
+            "estimates": [[round(a, 3), round(b, 3)] for a, b in ests],
+            "note": (f"evidence text graded at {med[0]:.2f} / {med[1]:.2f} "
+                     f"(medians of {len(ests)}); the rows are {p_if:.2f} "
+                     f"({C.prior_to_phrase(p_if)}) / {p_if_not:.2f} "
+                     f"({C.prior_to_phrase(p_if_not)})")}
+
+
+def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
+                      only=None, tol=0.2, prime=True):
+    ev = graph.get("evidence") or {}
+    jobs = {}
+    for nid, et in evidence_texts.items():
+        if nid not in ev or nid not in glossary or ev[nid].get("p_if") is None:
+            continue
+        if only is not None and nid not in only:
+            continue
+        jobs[nid] = (lambda nid=nid, et=et: _guard(
+            {"check": "evidence_gate", "node": nid},
+            lambda: check_evidence(client, nid, glossary[nid], et["text"],
+                                   ev[nid]["p_if"], ev[nid]["p_if_not"], tol)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -1071,13 +1337,21 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
     restricts to the given (source, target) keys. Returns (checked keys,
     failures)."""
     jobs = {}
-    for e in graph["edges"]:
-        key = (e["source"], e["target"])
+    pairs = [((e["source"], e["target"]), e, _is_strict(e))
+             for e in graph["edges"]]
+    # a 1.2 constitutive group (operator-bearing conjunction): each
+    # part <-> whole pair is judged under the strict-pair rubric — the
+    # definition licenses closeness, not rewording
+    for g in graph.get("conjunctions") or []:
+        if g.get("operator"):
+            pairs += [((s, g["target"]), {"source": s, "target": g["target"]},
+                       True) for s in g["sources"]]
+    for key, e, strict in pairs:
         if only is not None and key not in only:
             continue
         if e["source"] not in glossary or e["target"] not in glossary:
             continue
-        fn = check_strict_pair if _is_strict(e) else check_restatement
+        fn = check_strict_pair if strict else check_restatement
         jobs[key] = (lambda e=e, fn=fn: _guard(
             {"check": "restatement_gate", "source": e["source"],
              "target": e["target"]},
@@ -1108,10 +1382,28 @@ _PRIOR_DEF_LEGACY = C.prior_definition("lr")
 assert _PRIOR_DEF_LEGACY in PRIOR_GATE_SYSTEM
 
 
+_PRIOR_ATTESTATION_LEGACY = ("followed by a short statement describing how "
+                             "that claim came to\nbe attested — the "
+                             "attestation refers to the claim as \"this\"")
+assert _PRIOR_ATTESTATION_LEGACY in PRIOR_GATE_SYSTEM
+_PRIOR_GIVEN_LEGACY = "given ONLY the\nattestation"
+assert _PRIOR_GIVEN_LEGACY in PRIOR_GATE_SYSTEM
+
+
 def prior_gate_system(semantics=C.DEFAULT_SEMANTICS):
-    """The prior-gate system prompt for a number-semantics mode."""
-    return PRIOR_GATE_SYSTEM.replace(_PRIOR_DEF_LEGACY,
-                                     C.prior_definition(semantics))
+    """The prior-gate system prompt for a number-semantics mode. Under
+    "factors" the blurb is a sourceless STANCE, not an attestation, so the
+    framing sentences change with the qualifier."""
+    out = PRIOR_GATE_SYSTEM.replace(_PRIOR_DEF_LEGACY,
+                                    C.prior_definition(semantics))
+    if C.check_semantics(semantics) == "factors":
+        out = out.replace(_PRIOR_ATTESTATION_LEGACY,
+                          "followed by a short statement of how much to "
+                          "believe it going in — the\nstatement refers to "
+                          "the claim as \"this\"")
+        out = out.replace(_PRIOR_GIVEN_LEGACY,
+                          "that the\nstatement conveys")
+    return out
 
 
 PRIOR_VOTES = 3   # escalation ceiling: 1 screening estimate, and only on a
@@ -2077,11 +2369,31 @@ the structured output: reasoning (brief), based_on_causes (true or
 false), and note (one line)."""
 
 
-def check_blurb(client, node_id, blurb, cause_props):
+_BLURB_BASELINE_LEGACY = ("The blurb states how likely an OUTCOME\nis when "
+                          "none of the causes the case puts forward for it "
+                          "hold — its\nbackground rate")
+assert _BLURB_BASELINE_LEGACY in BLURB_GATE_SYSTEM
+
+
+def blurb_gate_system(semantics=C.DEFAULT_SEMANTICS):
+    """The blurb-gate prompt per semantics: under "factors" the blurb is
+    the outcome's STARTING credence (not a background rate given no
+    causes), and the test is the same — it must not rest on a cause."""
+    if C.check_semantics(semantics) != "factors":
+        return BLURB_GATE_SYSTEM
+    return BLURB_GATE_SYSTEM.replace(
+        _BLURB_BASELINE_LEGACY,
+        "The blurb states how likely an OUTCOME\nis before anything else in "
+        "the case is revealed — its starting\ncredence")
+
+
+def check_blurb(client, node_id, blurb, cause_props,
+                semantics=C.DEFAULT_SEMANTICS):
     lines = [f"Blurb: {blurb}", "", "The causes the case puts forward for it:"]
     lines += [f'  - "{p}"' for p in cause_props]
     v = client.structured(kind="qc_blurb", schema=BlurbIndependence,
-                          system=BLURB_GATE_SYSTEM, user="\n".join(lines))
+                          system=blurb_gate_system(semantics),
+                          user="\n".join(lines))
     if not v.based_on_causes:
         return None
     return {"check": "blurb_gate", "node": node_id, "blurb": blurb,
@@ -2090,7 +2402,7 @@ def check_blurb(client, node_id, blurb, cause_props):
 
 
 def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
-                   only=None, prime=True):
+                   only=None, prime=True, semantics=C.DEFAULT_SEMANTICS):
     kids = {}
     for e in graph["edges"]:
         kids.setdefault(e["target"], []).append(e["source"])
@@ -2105,6 +2417,6 @@ def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
             continue
         jobs[nid] = (lambda nid=nid, blurb=blurb, ch=ch: _guard(
             {"check": "blurb_gate", "node": nid},
-            lambda: check_blurb(client, nid, blurb, ch)))
+            lambda: check_blurb(client, nid, blurb, ch, semantics)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]

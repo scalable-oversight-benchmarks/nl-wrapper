@@ -24,11 +24,10 @@ from pathlib import Path
 
 os.environ.setdefault("MPLBACKEND", "Agg")   # headless
 
-from probability_flow.aspic.argument import _Claim
-from probability_flow.aspic.compile import _reachable
-from probability_flow.core import LoopySolver
-
 from . import pf_core
+
+# probability-flow 0.x is imported lazily inside render(): the 1.2 package
+# shares the import name and has no aspic layer (see pf_core).
 
 
 def _brief(label, max_words=6, max_chars=44):
@@ -58,6 +57,9 @@ def _briefed(graph):
 
 
 def render(graph, out_path, *, title=None, layout="radial", brief=False):
+    from probability_flow.aspic.argument import _Claim
+    from probability_flow.aspic.compile import _reachable
+    from probability_flow.core import LoopySolver
     conjs = graph.get("conjunctions")
     cyc_edges = list(graph["edges"]) + [
         {"source": s, "target": c["target"]}

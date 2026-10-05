@@ -1,0 +1,575 @@
+"""Adapter over probability-flow 1.2 causal-graph documents.
+
+The ONLY module that touches the 1.2 package (`probability_flow.CausalGraph`,
+format "probability-flow/causal-graph"). Everything else in nl-wrapper sees the
+plain records below. The 0.x adapter (`pf_core`, the aspic layer) and this one
+cannot import in the same environment — the 1.2 package is a rewrite with the
+same import name — so this module imports probability-flow lazily and never
+imports `pf_core`.
+
+What it does (spec: docs/cpt-schema-mode-spec.md §4, numbers:
+docs/judge-combining-rules.md):
+
+- `load(...)` reads a document with pf's own reader (one reader — the format's
+  strict-key rule, the evidence-name convention and the definitional-label
+  cross-check are enforced there, not re-implemented here) and splits it into
+  the SKELETON (every variable that is not an evidence node, with its edges)
+  and ATTACHMENTS (each node's evidence node, the gates on its CPD, the
+  constitutive operator), plus the DERIVED NUMBERS every prompt and gate reads:
+  per edge the q-corrected up/down odds factors, per node the starting
+  credence, per evidence node the positive-report likelihood ratio.
+- `write_back(...)` sets `name` / `description` on the loaded graph, re-derives
+  every evidence node's name from its renamed parent (the reader REQUIRES
+  `"{parent}:{label}"`), and emits the document through pf's canonical writer,
+  reloading it once as a check. Decoration fields beyond name/description have
+  no schema slot yet (unknown keys are rejected) and are returned to the caller
+  as a sidecar (see pipeline, step 2).
+- `legacy_skeleton(...)` renders the skeleton in the shape the chunking /
+  annotation machinery already consumes, so the radial-topology stages can run
+  on a 1.2 document before they are taught the new roles (provisional; the
+  role mapping is step 2 of the build order).
+
+INTERIM NUMBER CONTRACT (the schema is not final): edge weights are read as
+conditional log-odds ratios in BITS — today the document stores
+`likelihood_ratios` (ratios), so `w = log2(ratio)`; the implicit prior `q`, the
+starting credence and the composite baseline are read from each variable's
+`metadata` under the keys below. Every one of these accesses goes through one
+small function so the re-point is a one-line change when pf lands the fields.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+from dataclasses import dataclass, field
+
+SCHEMA_FLOW = "flow"
+SCHEMA_CAUSAL_GRAPH = "causal-graph"
+SCHEMAS = (SCHEMA_FLOW, SCHEMA_CAUSAL_GRAPH)
+
+FORMAT = "probability-flow/causal-graph"
+SERIES = "1.2"              # the document series this adapter is built against
+
+# ── interim contract: where the reveal-game numbers live ───────────────────
+META_IMPLICIT_PRIOR = "implicit_prior"          # per variable; harness convention
+META_STARTING_CREDENCE = "starting_credence"    # per variable; σ(β̃), provided
+META_COMPOSITE_BASELINE = "composite_baseline"  # per variable; β̃ in bits, provided
+Q_DEFAULT = 0.5
+TOPOLOGY_RADIAL = "radial"
+
+
+def detect_schema(doc):
+    """`"causal-graph"` for a probability-flow 1.x document (dict or JSON
+    text), `"flow"` for anything else (the 0.x native payload and nl-wrapper's
+    legacy dict both lack the `format` key)."""
+    if isinstance(doc, str):
+        try:
+            doc = json.loads(doc)
+        except ValueError:
+            return SCHEMA_FLOW
+    if isinstance(doc, dict) and doc.get("format") == FORMAT:
+        return SCHEMA_CAUSAL_GRAPH
+    return SCHEMA_FLOW
+
+
+def _pf():
+    """The 1.2 package, or a clear error naming the series mismatch."""
+    try:
+        import probability_flow as pf
+    except ImportError as exc:                       # pragma: no cover
+        raise ImportError("probability-flow is not importable") from exc
+    version = getattr(pf, "VERSION", None) or getattr(pf, "__version__", "")
+    if not hasattr(pf, "CausalGraph") or not str(version).startswith(SERIES + "."):
+        raise ImportError(
+            f"nl_wrapper.causal_graph needs probability-flow {SERIES}.x "
+            f"(the causal-graph format); found {version or 'an older package'} "
+            f"— the 0.x aspic package is used by nl_wrapper.pf_core instead, and "
+            f"the two cannot share one environment")
+    return pf
+
+
+# ── records ────────────────────────────────────────────────────────────────
+
+def logit2(p):
+    """log2-odds of a probability strictly inside (0, 1)."""
+    if not 0.0 < p < 1.0:
+        raise ValueError(f"probability must be strictly inside (0, 1): {p}")
+    return math.log2(p / (1.0 - p))
+
+
+def sigmoid2(x):
+    """Probability from log2-odds (the small tail computed directly)."""
+    if x >= 0.0:
+        small = 2.0 ** (-x) / (1.0 + 2.0 ** (-x))
+        return 1.0 - small
+    return 2.0 ** x / (1.0 + 2.0 ** x)
+
+
+@dataclass(frozen=True)
+class Factors:
+    """The q-corrected odds factors of one edge A -> X (judge doc §2).
+
+    `weight` is the conditional log-odds ratio in bits; `up` is what A turning
+    out TRUE multiplies X's odds by, `down` what A turning out FALSE multiplies
+    them by. `up / down == odds_ratio`; the split encodes `q`, which is never
+    worded. At q = 0.5 they are reciprocal."""
+    weight: float
+    q: float
+
+    @property
+    def up(self):
+        return 2.0 ** ((1.0 - self.q) * self.weight)
+
+    @property
+    def down(self):
+        return 2.0 ** (-self.q * self.weight)
+
+    @property
+    def odds_ratio(self):
+        return 2.0 ** self.weight
+
+    @property
+    def direction(self):
+        if self.weight > 0:
+            return "promotes"
+        if self.weight < 0:
+            return "inhibits"
+        return "neutral"
+
+
+def factors(weight_bits, q=Q_DEFAULT):
+    if not 0.0 <= q <= 1.0:
+        raise ValueError(f"implicit prior q must be in [0, 1]: {q}")
+    return Factors(float(weight_bits), float(q))
+
+
+@dataclass(frozen=True)
+class GateInfo:
+    """A gate G on the edge `modulates -> child`: while G holds the edge's
+    weight is replaced by `weight_gated` (bits). `factors` are the RAW gated
+    pair (judge doc §4: wording is for raw values), computed with the
+    modulated parent's q."""
+    source: str
+    modulates: str
+    weight_gated: float
+    factors: Factors
+
+    @property
+    def effect(self):
+        """hard / weakened / strengthened / reversed, relative to the ungated
+        weight the caller supplies via `classify`."""
+        return None
+
+    def classify(self, weight_ungated):
+        wg, w = self.weight_gated, weight_ungated
+        if wg == 0.0:
+            return "removed"
+        if (wg > 0) != (w > 0):
+            return "reversed"
+        return "strengthened" if abs(wg) > abs(w) else "weakened"
+
+
+@dataclass(frozen=True)
+class EvidenceInfo:
+    """The virtual-evidence node of one claim. Binary instruments carry
+    `p_if` / `p_if_not` and the positive-report ratio `lr_plus` — the only
+    factor the game uses (evidence is observed positive on its claim's
+    reveal). Categorical instruments carry `rows`: one distribution over
+    `states` per parent state, and `lr_plus` is None."""
+    id: str
+    label: str
+    parent: str
+    states: tuple
+    observed: object
+    rows: tuple                      # rows[parent_state_index] -> distribution
+    p_if: float | None
+    p_if_not: float | None
+    description: str | None = None
+
+    @property
+    def lr_plus(self):
+        if self.p_if is None or self.p_if_not is None:
+            return None
+        if self.p_if_not == 0.0:
+            return math.inf if self.p_if > 0.0 else math.nan
+        return self.p_if / self.p_if_not
+
+
+@dataclass
+class NodeInfo:
+    id: str
+    name: str
+    description: str | None
+    states: tuple
+    kind: str                        # root | additive | definitional | table
+    parents: tuple = ()
+    children: tuple = ()
+    operator: str | None = None      # definitional: and / or / at_least / exactly / at_most
+    k: int | None = None
+    leak: float = 0.0
+    constituents: dict = field(default_factory=dict)   # id -> satisfying states
+    baseline: float | None = None    # additive: P(X | every parent absent)
+    prior: float | None = None       # root: P(X)
+    q: float = Q_DEFAULT             # this node's implicit prior AS A PARENT
+    starting_credence: float | None = None   # σ(β̃)
+    composite_baseline: float | None = None  # β̃ in bits
+    credence_source: str = "none"    # provided | computed | prior | none
+    evidence: EvidenceInfo | None = None
+    gates: tuple = ()                # GateInfo on this node's incoming edges
+    metadata: dict = field(default_factory=dict)
+
+    @property
+    def is_binary(self):
+        return len(self.states) == 2 and self.states[0] is False and self.states[1] is True
+
+
+@dataclass(frozen=True)
+class EdgeInfo:
+    source: str
+    target: str
+    kind: str                        # causal | constitutive
+    factors: Factors | None          # None for constitutive edges and gate-only parents
+    gate: GateInfo | None = None     # the gate modulating THIS edge, if any
+    is_gate_edge: bool = False       # this edge's source gates another edge into target
+
+    @property
+    def key(self):
+        return (self.source, self.target)
+
+
+@dataclass
+class Loaded:
+    graph: object                    # the pf CausalGraph (mutable; write_back uses it)
+    name: str | None
+    hypothesis: str | None
+    nodes: dict                      # id -> NodeInfo, skeleton only, document order
+    edges: list                      # EdgeInfo, skeleton only, document order
+    evidence: dict                   # parent id -> EvidenceInfo
+    topology: str = TOPOLOGY_RADIAL
+    version: str = ""
+
+    def node(self, nid):
+        return self.nodes[nid]
+
+    def edge(self, source, target):
+        for e in self.edges:
+            if e.source == source and e.target == target:
+                return e
+        raise KeyError(f"no skeleton edge {source} -> {target}")
+
+    def parents(self, nid):
+        return self.nodes[nid].parents
+
+    def roots(self):
+        return [n.id for n in self.nodes.values() if n.kind == "root"]
+
+
+# ── reading ────────────────────────────────────────────────────────────────
+
+def _meta_number(variable, key):
+    v = (variable.metadata or {}).get(key)
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise ValueError(f"{variable.id}: metadata[{key!r}] must be a number, got {v!r}")
+    return float(v)
+
+
+def _q_of(variable, q_default):
+    q = _meta_number(variable, META_IMPLICIT_PRIOR)
+    return q_default if q is None else q
+
+
+def _edge_weight_bits(cpd, parent):
+    """The conditional log-odds ratio of `parent`'s edge, in bits. INTERIM:
+    the document stores a ratio; a weights field replaces this one line."""
+    return math.log2(cpd.likelihood_ratio(parent))
+
+
+def _gate_weight_bits(gate):
+    return math.log2(gate.lr_when_gated)
+
+
+def _evidence_info(ev, graph):
+    cpd = graph._cpd(ev)
+    (parent,) = graph._parents(ev)
+    rows = tuple(tuple(cpd.distribution((i,))) for i in range(len(parent.states)))
+    p_if = p_if_not = None
+    if ev.is_binary and parent.is_binary:
+        p_if, p_if_not = ev.p_if, ev.p_if_not
+    return EvidenceInfo(id=ev.id, label=ev.label, parent=parent.id,
+                        states=tuple(ev.states), observed=ev.observed,
+                        rows=rows, p_if=p_if, p_if_not=p_if_not,
+                        description=ev.description)
+
+
+def load(source, *, hypothesis=None, q_default=Q_DEFAULT):
+    """Read a 1.2 document (JSON text, a path, a parsed dict, or a
+    `CausalGraph`) into a `Loaded`.
+
+    `hypothesis` overrides / supplies the document's `hypothesis` (a skeleton
+    awaiting decoration may have none). Noisy CPDs are refused: they are out
+    of scope for this mode."""
+    pf = _pf()
+    from probability_flow.evidence import Evidence
+    from probability_flow.independent import IndependentEvidence
+    from probability_flow.logical import Logical
+    from probability_flow.noisy import _NoisyCPD
+    from probability_flow.variable import Definition
+
+    version = ""
+    if isinstance(source, pf.CausalGraph):
+        graph = source
+    else:
+        if isinstance(source, dict):
+            text = json.dumps(source)
+        elif isinstance(source, str) and os.path.exists(source):
+            with open(source) as fh:
+                text = fh.read()
+        else:
+            text = source
+        doc = json.loads(text)
+        if detect_schema(doc) != SCHEMA_CAUSAL_GRAPH:
+            raise ValueError("not a probability-flow/causal-graph document "
+                             "(use pf_core for the 0.x schema)")
+        version = str(doc.get("version", ""))
+        graph = pf.CausalGraph.from_json(text)
+
+    hyp = graph.hypothesis.id if graph.hypothesis is not None else None
+    if hypothesis is not None:
+        if hypothesis not in graph._by_id:
+            raise ValueError(f"hypothesis {hypothesis!r} is not a variable here")
+        hyp = hypothesis
+
+    nodes, edges, evidence = {}, [], {}
+    for v in graph.variables:
+        if isinstance(v, Evidence):
+            info = _evidence_info(v, graph)
+            if info.parent in evidence:                 # unreachable: pf enforces one
+                raise ValueError(f"{info.parent} carries two evidence nodes")
+            evidence[info.parent] = info
+            continue
+        parents = tuple(p.id for p in graph._parents(v))
+        children = tuple(c.id for c in graph._children(v) if not isinstance(c, Evidence))
+        cpd = graph._cpd(v) if v in graph and id(v) in graph._cpds else None
+        node = NodeInfo(id=v.id, name=v.name, description=v.description,
+                        states=tuple(v.states), kind="table",
+                        parents=parents, children=children,
+                        q=_q_of(v, q_default), metadata=dict(v.metadata or {}))
+        if isinstance(v, Definition):
+            node.kind = "definitional"
+        elif not parents:
+            node.kind = "root"
+        if cpd is not None:
+            if isinstance(cpd, _NoisyCPD):
+                raise ValueError(f"{v.id}: noisy CPDs are out of scope for this mode")
+            if isinstance(cpd, IndependentEvidence):
+                node.kind = "additive"
+                node.baseline = cpd.baseline
+                gates = []
+                for g in cpd.gates:
+                    mod = g.modulates
+                    gates.append(GateInfo(source=g.source.id, modulates=mod.id,
+                                          weight_gated=_gate_weight_bits(g),
+                                          factors=factors(_gate_weight_bits(g),
+                                                          _q_of(mod, q_default))))
+                node.gates = tuple(gates)
+            elif isinstance(cpd, Logical):
+                node.operator = cpd.operator
+                node.k = getattr(cpd, "k", None)
+                node.leak = cpd.leak
+                node.constituents = {p.id: tuple(cpd.satisfying_states(p))
+                                     for p in cpd.parents}
+            elif not parents:                            # zero-parent table: the prior
+                dist = cpd.distribution(())
+                node.prior = dist[1] if v.is_binary else None
+        node.starting_credence = _meta_number(v, META_STARTING_CREDENCE)
+        node.composite_baseline = _meta_number(v, META_COMPOSITE_BASELINE)
+        nodes[v.id] = node
+
+    # edges, with factors from the child's CPD
+    gate_sources = {}                 # (gate source, child) -> GateInfo
+    for n in nodes.values():
+        for g in n.gates:
+            gate_sources[(g.source, n.id)] = g
+    for v in graph.variables:
+        if isinstance(v, Evidence):
+            continue
+        cpd = graph._cpd(v) if id(v) in graph._cpds else None
+        gates_by_mod = {g.modulates: g for g in nodes[v.id].gates}
+        for p in graph._parents(v):
+            kind = graph.edge(p, v).kind
+            fac = None
+            if kind == "causal" and isinstance(cpd, IndependentEvidence):
+                w = _edge_weight_bits(cpd, p)
+                is_gate = (p.id, v.id) in gate_sources
+                if not (is_gate and w == 0.0):           # a pure gate carries no factor
+                    fac = factors(w, nodes[p.id].q)
+            edges.append(EdgeInfo(source=p.id, target=v.id, kind=kind, factors=fac,
+                                  gate=gates_by_mod.get(p.id),
+                                  is_gate_edge=(p.id, v.id) in gate_sources))
+
+    # starting credence: provided wins; else derive where the model allows
+    for n in nodes.values():
+        if n.starting_credence is not None:
+            n.credence_source = "provided"
+            if n.composite_baseline is None:
+                n.composite_baseline = logit2(n.starting_credence)
+            continue
+        if n.composite_baseline is not None:
+            n.starting_credence = sigmoid2(n.composite_baseline)
+            n.credence_source = "provided"
+        elif n.kind == "root" and n.prior is not None:
+            n.starting_credence = n.prior
+            n.credence_source = "prior"
+            if 0.0 < n.prior < 1.0:
+                n.composite_baseline = logit2(n.prior)
+        elif n.kind == "additive":
+            # β̃ = logit2(baseline) + Σ_i q_i w_i over the UNGATED weights
+            # (raw ruling; a gate's weight enters only when the gate holds)
+            b = logit2(n.baseline)
+            for e in edges:
+                if e.target == n.id and e.factors is not None:
+                    b += e.factors.q * e.factors.weight
+            n.composite_baseline = b
+            n.starting_credence = sigmoid2(b)
+            n.credence_source = "computed"
+
+    for n in nodes.values():
+        n.evidence = evidence.get(n.id)
+
+    return Loaded(graph=graph, name=graph.name, hypothesis=hyp, nodes=nodes,
+                  edges=edges, evidence=evidence, version=version)
+
+
+# ── writing back ───────────────────────────────────────────────────────────
+
+def evidence_name(parent_name, label):
+    """The name the reader REQUIRES of an evidence node."""
+    return f"{parent_name}:{label}"
+
+
+def write_back(loaded, propositions=None, descriptions=None, *, check=True):
+    """Set decorated text on the loaded graph and emit the document.
+
+    `propositions`: {skeleton id: proposition} -> `name`; `descriptions`:
+    {any variable id: text} -> `description`. Evidence node names are
+    re-derived from their (possibly renamed) parents — the reader rejects
+    any other name. Returns the JSON text; with `check` the text is reloaded
+    once so a document this writer cannot read never leaves here."""
+    pf = _pf()
+    from probability_flow.evidence import Evidence
+
+    g = loaded.graph
+    for nid, text in (propositions or {}).items():
+        v = g[nid]
+        if isinstance(v, Evidence):
+            raise ValueError(f"{nid} is an evidence node; its name is derived, "
+                             "write the observation into its description")
+        if v.name != text:
+            v.name = text                    # pf keeps names unique; a clash raises
+    for v in g.variables:
+        if isinstance(v, Evidence):
+            want = evidence_name(v.about.name, v.label)
+            if v.name != want:
+                v.name = want
+    for nid, text in (descriptions or {}).items():
+        g[nid].description = text
+    out = g.to_json()
+    if check:
+        pf.CausalGraph.from_json(out)
+    return out
+
+
+# ── the legacy bridge (provisional) ────────────────────────────────────────
+
+def legacy_skeleton(loaded):
+    """The skeleton in the shape the pipeline's radial-topology stages
+    (chunking, topic planning, annotation, the gates) consume, so they run
+    on a 1.2 document unchanged. The mapping keeps the OLD roles where the
+    new model is a generalisation of them:
+
+    - nodes: `ntype` hypothesis / ordinary (root) / axiomatic (root at 1.0)
+      / conclusion (anything with parents); `prior` = the STARTING
+      CREDENCE (what the blurb stage lands under the factors semantics;
+      0.5 with `credence_source: "none"` when the document provides none
+      for a definitional node); `kind`, `operator` carried through.
+    - causal edges: `etype: "defeas"`, `lr` = the odds ratio 2**w — read
+      only for DIRECTION and the ledger's strength word — plus `up` /
+      `down`, the q-corrected factors the text actually carries.
+    - gates: the gate node becomes the modulated edge's `undercutter_id`
+      (an undercutter IS a hard gate, and the reveal rule — a gate only
+      after the edge it gates — is the undercutter rule); a pure gate's
+      own edge is NOT a skeleton edge (its text is generated at the gate
+      node from the graph-level `gates` list); a gate that also carries a
+      factor of its own keeps its edge as well.
+    - constitutive edges become a `conjunctions` group per whole
+      ({target, sources, operator, leak}) with no skeleton edge, so the
+      whole + parts are co-chunked atomically as conjunction members are;
+      the per-part text is generated from the group.
+    - evidence nodes are not skeleton nodes; they ride on `evidence`.
+    `schema`, `topology`, `hypothesis` are stamped for dispatch."""
+    nodes = []
+    for n in loaded.nodes.values():
+        if n.id == loaded.hypothesis:
+            ntype = "hypothesis"
+        elif n.kind == "root":
+            ntype = "axiomatic" if (n.prior or 0.0) >= 0.9999 else "ordinary"
+        else:
+            ntype = "conclusion"
+        nodes.append({"id": n.id, "x": 0, "y": 0, "label": n.name, "ntype": ntype,
+                      "prior": round(n.starting_credence, 4)
+                      if n.starting_credence is not None else 0.5,
+                      "credence_source": n.credence_source,
+                      "desc": n.description or "", "kind": n.kind,
+                      "operator": n.operator})
+    gates = []
+    for n in loaded.nodes.values():
+        for g in n.gates:
+            gates.append({"node": g.source, "source": g.modulates, "target": n.id,
+                          "up": round(g.factors.up, 4),
+                          "down": round(g.factors.down, 4),
+                          "weight_gated": g.weight_gated})
+    edges, i = [], 0
+    conj = {}
+    for e in loaded.edges:
+        if e.kind == "constitutive":
+            tgt = loaded.node(e.target)
+            grp = conj.setdefault(e.target, {
+                "target": e.target, "sources": [], "lr": None,
+                "leak": tgt.leak, "operator": tgt.operator, "k": tgt.k,
+                "when": {}})
+            grp["sources"].append(e.source)
+            grp["when"][e.source] = list(tgt.constituents.get(e.source, (True,)))
+            continue
+        if e.is_gate_edge and e.factors is None:
+            continue                     # a pure gate: an undercutter, not an edge
+        i += 1
+        rec = {"id": f"e{i}", "source": e.source, "target": e.target, "label": "",
+               "etype": "defeas", "lr": round(e.factors.odds_ratio, 4),
+               "up": round(e.factors.up, 4), "down": round(e.factors.down, 4)}
+        if e.gate is not None:
+            rec["undercutter_id"] = e.gate.source
+            rec["gate"] = {"node": e.gate.source,
+                           "up": round(e.gate.factors.up, 4),
+                           "down": round(e.gate.factors.down, 4),
+                           "effect": e.gate.classify(e.factors.weight)}
+        edges.append(rec)
+    for g in gates:
+        g["effect"] = next((e["gate"]["effect"] for e in edges
+                            if e.get("gate") and e["gate"]["node"] == g["node"]
+                            and e["source"] == g["source"]
+                            and e["target"] == g["target"]), None)
+    out = {"schema": SCHEMA_CAUSAL_GRAPH, "topology": loaded.topology,
+           "nodes": nodes, "edges": edges, "gates": gates,
+           "evidence": {pid: {"id": ev.id, "label": ev.label,
+                              "p_if": ev.p_if, "p_if_not": ev.p_if_not,
+                              "lr_plus": ev.lr_plus, "observed": ev.observed,
+                              "states": list(ev.states),
+                              "rows": [list(r) for r in ev.rows]}
+                        for pid, ev in loaded.evidence.items()}}
+    if conj:
+        out["conjunctions"] = list(conj.values())
+    if loaded.hypothesis is not None:
+        out["hypothesis"] = loaded.hypothesis
+    return out

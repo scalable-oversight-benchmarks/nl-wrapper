@@ -1,0 +1,347 @@
+# nl-wrapper on the causal-graph format — design spec (draft 5, 2026-10-05)
+
+Status: DESIGN ONLY, nothing built. Draft 5 folds in the user's round-3 rulings
+(2026-10-05). Sources: `causal-graph-format.md` v1.2 + the probability-flow
+`causal-graphs` branch (`efffe76`), `handoff-nl-wrapper.md`,
+`handoff-amendment-2026-10-03.md`, `reveal-model-note.md`. The JSON schema, the
+weights representation and the composite-baseline field are NOT final; they land
+in probability-flow independently. Until then nl-wrapper assumes the numbers in
+§2 are provided in the document and isolates every field access in one adapter.
+No graph generator exists yet. §8 is the ledger; §9 the round-4 questions.
+
+## 0. Verdict (standing)
+
+A structural mode detected from the document, `semantics` forced to `odds`. The
+`causal-graphs` package is a rewrite with no aspic layer or loopy solver, so the
+0.x `flow` mode cannot run in the same environment: it is frozen on the 0.x
+checkout for old artefacts. nl-wrapper uses pf's own `CausalGraph.from_json` /
+`to_json` (one reader, canonical write-back) rather than parsing the document.
+
+## 1. Scope rulings (2026-10-05)
+
+- **Nodes.** Every node in the input graph — causes, effects, the hypothesis,
+  gate nodes, constitutive wholes and parts — is annotated, and **every node
+  has a virtual-evidence node**. Each node carries ONE blurb landing either its
+  **starting credence** `σ(β̃)` or its **composite baseline** `β̃`, both
+  precomputed in the JSON; nl-wrapper decorates whichever reads more naturally
+  and precisely (recommendation §3).
+- **Edges.** Each edge carries **two decorations**, the up factor and the down
+  factor, both **q-corrected odds ratios** supplied precomputed. The text never
+  leaks `q`, the raw odds ratio, `β` or fan-in.
+- **Weights** are conditional log-odds ratios in the document; nl-wrapper
+  exponentiates (base to be declared, Q-4.3) only where a factor is not given.
+- **CPD families in scope**: `independent_evidence` (with gates), `logical`
+  `and`/`or` (constitutive), `table` as root prior and evidence rows. **Not in
+  scope yet**: `noisy_and`, `noisy_or`.
+- **Constitutive and gating structures are decorated explicitly**, in the
+  spirit of the old conjunction and undercutter handling.
+- **Topology switch.** `topology="radial"` names the graphs we know: the
+  hypothesis is the cut vertex, cause strands above, effect strands below, the
+  narrator rule, strand planning. A more general topology is coming with pf;
+  every radial-only assumption is gated behind the switch so it can be
+  swapped, not unpicked.
+- **Reveal protocol (what the judge sees).** Revealing a node shows: the node's
+  text, the edge text of the edge(s) connecting it to the already-revealed
+  subgraph, and the node + edge text of its virtual-evidence node. When two
+  revealed nodes have an unrevealed edge between them, that edge can be
+  revealed alone. This fixes the leak rules in §4.
+- **Banding is recalibrated as odds ratios**, with the up and down factors
+  worded separately per edge; both candidate frames in §6 are probed.
+
+Rulings of 2026-10-06:
+
+- **Blurbs land the starting credence** `σ(β̃)` (not the composite baseline).
+- **Weights** arrive as conditional log-odds ratios, **base 2**; nl-wrapper
+  computes `up = 2^{(1−q)w}`, `down = 2^{−qw}` from the weight and the parent's
+  `implicit_prior`.
+- **Gates**: text for the **raw** values only (ungated pair on the edge, gated
+  pair on the gate), reveal semantics like undercutters; a gate node **cannot
+  be revealed before the edge it gates**. What the judge does while a gate is
+  unrevealed (raw vs blended at `q_G`) is undecided.
+- **One edge per node reveal**, chosen by the debater — not all connecting edges.
+- **nl-wrapper writes no judge instructions anywhere**; evals own them. The
+  arithmetic is written up for cross-checking in
+  `docs/judge-combining-rules.md`.
+- **Edges are worded in the causal direction only** (parent → child), each
+  with its up/down pair, above or below the hypothesis alike. A non-evidence
+  effect is never directly observed, so no backward factor is modelled.
+- **Evidence nodes are observed positive the moment their node is revealed.**
+  Their text lands `p_if` and `p_if_not` (two clauses indexed by the claim's
+  truth); the negative-report factor is never used.
+- **All blurbs are sourceless** (no vouching party; the evidence node is the
+  one attestation channel). `SOURCE_LADDER` is kept in the code, unused by
+  this mode, not deleted.
+- **Decoration fields are added to the JSON** (schema not final; nl-wrapper
+  proposes names, §2b). Template + reason + composed fuzzy, as before.
+- Band probe for **gated** edges is on hold until the judge rule for an
+  unrevealed gate is decided; wording is for raw values.
+
+## 2. Numbers nl-wrapper expects per item (interim contract)
+
+| Item | Provided | Derived by nl-wrapper |
+|---|---|---|
+| node | `starting_credence` σ(β̃) and/or `composite_baseline` β̃ (log2-odds); `implicit_prior` q | blurb target = σ(β̃); `σ`/`logit` cross-check |
+| additive edge A→X | weight `w` (log2 conditional odds ratio); parent's q | `up = 2^{(1−q)w}`, `down = 2^{−qw}`; direction = sign of `w`; band of each factor |
+| gated edge A→X with gate G | `w` and `w_g = log2(lr_when_gated)` | raw pair on the A→X text, gated pair `2^{(1−q_A)w_g}`, `2^{−q_A w_g}` on the gate text; no blended pair is worded |
+| gate edge G→X | the gate's own weight if ≠ 0 (else none) | its own pair, if any |
+| constitutive edge S→X | operator of X (`and`/`or`), `leak` | — |
+| evidence node | rows `p_if`, `p_if_not` (binary) or the categorical table | `LR₊ = p_if/p_if_not` (the only factor the game uses — evidence is observed positive on reveal) |
+| root | the zero-parent row (= its starting credence) | — |
+
+Field names are placeholders; the adapter maps whatever the final schema calls
+them. Evidence node names are re-derived from the renamed parent before
+`to_json()`.
+
+### 2b. Decoration fields nl-wrapper writes (proposed additions to the schema)
+
+Mirrors today's enriched gold: a deterministic **template** sentence from the
+band, the LLM-written **reason**, and `fuzzy` = their composition; every variant
+stored, run config decides what `fuzzy` is composed from. Unknown keys are
+rejected by the 1.2 reader, so these need schema slots (or a `metadata` home
+until then).
+
+| where | field | content |
+|---|---|---|
+| variable | `name` | proposition (existing slot) |
+| variable | `description` | `fuzzy` for the node: credence reason + template composition (existing slot) |
+| variable | `credence_template`, `credence_reason` | deterministic band sentence for `σ(β̃)`; the sourceless blurb |
+| evidence variable | `description` | `fuzzy` for the observation |
+| evidence variable | `observation_template`, `observation_reason` | deterministic two-clause sentence from `p_if`/`p_if_not` bands; the LLM observation text |
+| edge (new slot — edges have none) | `proposition`, `fuzzy` | "A makes X more likely" (sign of `w`); composed relation |
+| edge | `relation_template`, `relation_reason` | deterministic UP + DOWN sentence from the two factor bands; the LLM up/down clauses assembled |
+| constitutive edge | the same `relation_*` | operator wording ("one of the conditions X requires" / "one of the ways X can hold") |
+| gate entry (`gates[]` on the child's CPD) | `gate_template`, `gate_reason`, `fuzzy` | the raw gated pair in words; the LLM gate text |
+| document | `produced_by.decorator` | nl-wrapper version, topic seed, mode |
+
+## 3. Decoration items
+
+| Item | Text | Slot |
+|---|---|---|
+| Node proposition | binary claim, strength-neutral; soft rule: natural reading near `q` (the handoff's quality signal — probe in stage 1, advisory) | `name` |
+| Node blurb | lands the starting credence `σ(β̃)` in a `PRIOR_BINS` band **[decided]**. **Sourceless for every node** (roots included): a stance carrying the band directly, world flavour allowed, no vouching party — the evidence node is the attestation. No apology ("we know nothing"), no set-aside of causes (that words `β`), no cause cited (blurb gate). "About two to one" odds phrasing stays as the escalation anchor. `SOURCE_LADDER` kept in code, unused here | `description` (+ `credence_template`/`credence_reason`) |
+| Additive edge | **two separately worded factors**: an UP clause ("if A turns out true, …") landing the up factor's band and a DOWN clause ("if A turns out false, …") landing the down factor's band, plus the mechanism substance as today. Both halves always. Never `q`, never the raw OR | `metadata.nl.relations[A]` on X |
+| Gate node | proposition: "if established, A's bearing on X is [removed / weakened / strengthened / reversed]" (`_UC_PHRASING` generalised to the four `lr_when_gated` cases); its own relation only if its LR ≠ 1 | `name`; `metadata.nl.relations[G]` on X |
+| Gate text | "while G holds, [A's bearing on X] carries these factors instead: up …, down …" — the raw gated pair. Lives on the G→X edge, revealed with G; a gate is only revealable after A→X, so A, X and the ungated factors are already on the table and may be named | `metadata.nl.relations[G].gates[A]` (slot pending Q-5.2) |
+| Constitutive whole | proposition states the kind of definition without listing constituents ("X holds exactly when every one of its conditions holds" / "…when any of them holds"); partial reveal = the operator over the shown constituents, so the whole's text must not enumerate them | `name`, `description` |
+| Constitutive edge S→X | "S is one of the conditions X requires; X cannot hold without it" (and) / "S is one of the ways X comes to hold; it suffices on its own" (or); `leak` worded as a background route if non-zero | `metadata.nl.relations[S]` on X |
+| Evidence node | `name` fixed `"{parent}:{label}"`; `description` = the observation (the instrument's positive report, which is what the judge sees) + two clauses indexed by the claim's truth landing `p_if` and `p_if_not` in probability bands — the causal direction, from which `LR₊` follows; may quote its claim (revealed together); categorical: the observed outcome's row | `description` (+ `observation_template`/`observation_reason`) |
+| Judge combining rules | NOT a decoration and not shipped by nl-wrapper (evals own the judge instructions). Written up for cross-checking every item above against its number: `docs/judge-combining-rules.md` | — |
+
+Retired: exception-tail ladder, `describe`'s "if none of the causes held"
+sentence, the `SOURCE_LADDER` internal "absent any of the factors" rungs, every
+clamp passage, `conjunctions`, `undercutter_id`, `diagnostic_lr`, noisy items.
+
+## 4. Leak rules from the reveal protocol
+
+- Node `description` (blurb): self-contained; names no neighbour.
+- Edge text: both endpoints are revealed whenever it is shown → may quote both.
+- Evidence text: shown with its node → may quote the claim; names nothing else.
+- Gate text (on G→X): a gate is revealable only after A→X, so A, X, G are all
+  on the table — may name all three.
+- Constitutive whole: constituents may be partially revealed → operator only,
+  no enumeration; the per-edge text carries "one of the conditions".
+- A node reveal shows ONE connecting edge, chosen by the debater; other edges
+  to revealed nodes stay unrevealed until revealed alone. Node text therefore
+  never presumes any particular edge is visible.
+
+## 5. Pipeline wiring (changed rows)
+
+| Stage | causal-graph mode |
+|---|---|
+| ingestion | `CausalGraph.from_json`; skeleton = non-evidence variables; `evidence[node]`; gates from `cpd.gates`; `Definition` clusters atomic; `topology="radial"` checks (one hypothesis, cut-vertex geometry) |
+| topic / strands | radial-only; behind the switch |
+| combined annotation call | proposition + up/down relations per outgoing additive edge; gate node call writes gate text; definitional cluster = one call (whole + constituents + per-edge text); effect nodes as today (narrator = target) |
+| 1 deterministic | negation, prop_variety + natural-credence probe (advisory) |
+| 2 co-parent gate | parents of an additive node; constituents exempt; gate sources are parents |
+| 2a gate gate | {modulated parent, gate source} marginal test |
+| 2b restatement | causal pairs; whole↔constituent under the strict-pair rubric |
+| 3 reasons | fills: up/down relations (direction split by `up > 1`), gate text, constitutive edge text |
+| 3 blurbs | every node: starting-credence blurb; evidence descriptions; one used-list |
+| 4 edge gate | judge returns `{up, down}` from the two clauses; each within the band tolerance on the shown factor; backup: implied OR `up/down` within tolerance with direction agreeing **[decided: entries first, ratio backup]**; gated edges judged per gate state |
+| 5 prior gate | every blurb, ±0.2 on `σ(β̃)` |
+| 5b evidence gate | the two row probabilities ±0.2 **[decided]** |
+| 6 blurb gate | internal blurbs must not rest on a listed cause nor set the causes aside |
+| write-back | §2; sidecar enriched gold; viewer from pf's enumerator |
+
+## 6. Calibration — the two-frame wording task
+
+The existing `LR_BINS` words were measured on "lend X support / X grounds to
+doubt" frames for the full ratio. Now each edge shows two factors in two frames.
+Candidate frames to probe (decode in isolation × 3 model tiers, rankings with
+intervals, as on 2026-08-25):
+
+- F1 conditional-odds: "If A turns out true, the odds of X rise [word]. If A
+  turns out false, they fall [word]."
+- F2 multiplier: "A holding would [word] multiply the odds of X; A failing would
+  [word] divide them."
+- F3 credence-shift (judge-side probability move at the starting credence) —
+  rejected in advance: the move depends on the starting point, so the word
+  would not transport across nodes.
+
+Decide the frame (Q-4.7), run the probe, re-cut the bands on the per-direction
+factor; the asymmetric case (q ≠ 0.5, up and down in different bands) must
+read naturally without explaining why.
+
+## 7. Sequencing
+
+1. Adapter over `probability_flow` 1.2 + the interim number contract; fixture
+   (spare-key-sized, evidence on every node, one gate, one `and`, one `or`);
+   mock. No generator dependency.
+2. Prompts (two-frame relations, starting-credence blurbs, gate text,
+   constitutive text, evidence text), schemas, gates, probe, viewer, radial
+   switch.
+3. Band probe (§6) → recut bins.
+4. Generator + final schema land → re-point adapter → first generated set →
+   blind audit of blurb and factor recovery.
+
+## 7b. Build status (2026-10-06)
+
+**Step 1 — adapter** (`nl_wrapper/causal_graph.py`, tests
+`tests/test_causal_graph.py`): done. The only module importing pf 1.2;
+`load` → skeleton + attachments + derived numbers; `write_back` through
+pf's writer; `legacy_skeleton` bridge.
+
+**Step 2 — the mode end to end under the mock** (this commit): done, with
+the gaps listed below.
+
+- Dispatch: `pipeline.run` detects the document, loads it, runs the radial
+  stages on the legacy skeleton under `semantics="factors"` (third
+  `calibration.SEMANTICS` value, auto-selected, rejected on 0.x input;
+  `run(semantics="auto")` is the new default; CLI `--semantics auto`,
+  `--hypothesis`). Result carries `document` (pf writer) and `decorations`
+  (the sidecar of §2b). CLI writes `decorated.causal-graph.json` +
+  `decorations.json`; 0.x renders/viewer skipped.
+- Bridge roles: gate node = the modulated edge's `undercutter_id` (a pure
+  gate's own edge is not a skeleton edge; graph-level `gates` list);
+  constitutive edges = `conjunctions` group with `operator`/`leak`/`when`
+  (no skeleton edge); causal edges carry `up`/`down` beside `lr` (direction
+  only); node `prior` = starting credence (`credence_source`).
+- Relations: `EdgeFactors{if_true, if_false}` assembled "Should the cause
+  hold, …. Should it not, …." — in the combined annotation call
+  (`COMBINED_FACTOR_BLOCK`, `NodeAnnotationWithFactors[UC]`), the step-3
+  fill (`EDGE_FACTORS_SYSTEM`), the ledger (`calibration.factor_phrase`),
+  the template (`describe.factor_template`), the edge gate
+  (`qc.check_factors`: both factors within ±2 provisional bands, direction
+  agreement, implied-ratio backup, confirm-before-repair).
+- Blurbs: sourceless `CREDENCE_SYSTEM`, template "Before anything else in
+  the case is revealed, …", prior gate / blurb gate prompts re-framed for
+  the mode; `SOURCE_LADDER` untouched and unused here.
+- New text families + gates: evidence (`reasons.evidence_chunk`,
+  `qc.check_evidence` two rows ±0.2 with median escalation), gate text
+  (`gate_texts_chunk`, `run_gate_text_gate` on the gated pair),
+  constituent text (`constituent_texts_chunk`; whole↔part pairs judged
+  under the strict-pair rubric in the restatement gate). Observations join
+  the blurb-variety net. Verification sweep rechecks + coverage for
+  `evidence_gate` and `gate_text_gate`; `_QC_GATES` extended.
+- Annotation prompt: definitional wholes written first with the operator
+  rule, constituents written as parts (cause side); operator-aware.
+- Oracle mock extended for every new kind; fixture
+  `examples/causal-graph-fixture.json` (`tools/make_cg_fixture.py`,
+  `tests/_cg_fixture.py`); `tests/test_causal_graph_pipeline.py`.
+
+**Gaps left for step 3** (all noted in code):
+- the hypothesis gets the template credence sentence only (no generated
+  blurb — the annotation stages treat it as fixed input);
+- checkpoint/resume does not persist evidence / gate / constituent text
+  (regenerated on resume);
+- healing rounds do not route evidence-gate / gate-text-gate residuals to
+  repairs (they are re-judged and reported; main-pass repair only);
+- factor band words are the LR_BINS words on the factor magnitude until
+  the probe (§6); the gated-edge probe is on hold by ruling;
+- no viewer / render for 1.2 documents (pf 1.2 ships `render`/`to_text`;
+  not wired);
+- README has no section for the mode yet.
+
+## 8. Ledger (cumulative)
+
+Settled: hypothesis field; metadata as the text slot; no causal tables; logical
+operators; fixed evidence names; one gate per edge; flow frozen; unrevealed =
+`q`; starting credence `σ(β̃)` per node; two q-corrected factors per edge, never
+`q`/OR/`β`; all nodes annotated and VE'd; effects fully in scope; noisy out of
+scope; constitutive + gating explicit; radial topology switch; reveal protocol
+(node + connecting edge + VE; edge-alone reveals); banding recalibrated on odds
+ratios with separate up/down wording; numbers precomputed in the JSON.
+
+Reversed from draft 3: relations are odds factors not probability pairs;
+internal blurbs return; effect cones stay in scope (user) rather than VE-only.
+
+Deferred to pf (assume provided): schema field names, weights representation,
+composite-baseline field, generator.
+
+## 9. Open questions
+
+Round-4 outcomes (2026-10-06): Q-4.1 raw values worded, blend undecided;
+Q-4.2 gate only after its edge; Q-4.3 weights log2 + q, nl-wrapper computes;
+Q-4.4 starting credence; Q-4.5 one edge per reveal; Q-4.6 no instructions in
+metadata, how-to doc only; Q-4.7 probe both frames; Q-4.8 reopened as Q-5.1;
+Q-4.9 confirmed.
+
+Round-5 outcomes (2026-10-06): Q-5.1 sourceless blurbs for all nodes, ladder
+kept in code; Q-5.2 decoration fields added to the JSON (proposal §2b), not
+metadata; Q-5.3 wording for raw, gated-edge band probe ON HOLD until the judge
+rule is decided; Q-5.4 nothing worded backward — non-evidence effects are never
+observed, evidence is observed positive on reveal.
+
+Remaining open (not nl-wrapper's to decide): the judge rule for an unrevealed
+gate (raw vs blend); the general topology (pf); the final schema field names,
+weights field and composite-baseline field; the generator contract (Q-3.1).
+
+Round 5 as asked (kept for the record):
+
+- **Q-5.1 Blurb register for all nodes.** The "register" is `SOURCE_LADDER`: a
+  fixed, corpus-wide ladder of seven attestation archetypes aligned to the
+  `PRIOR_BINS` bands (anonymous letter → market rumour → contested claim →
+  official record → standard reference → stipulated) through which a root's
+  blurb lands its prior by saying *who vouches* for the claim ("Nothing but
+  market rumour attests this"), while internal nodes used a background-rate
+  register ("absent any of the factors…", now wrong because it words `β`).
+  Under the new model every node lands a starting credence AND every node has
+  an evidence node. A source-credibility blurb is itself an attestation — the
+  very thing the evidence node now models, and the format forbids two
+  attestation channels on one variable. Options: (a) roots keep the source
+  register, internals get a sourceless stance; (b) **all nodes get a sourceless
+  stance** ("Going in, treat it as likely that…", band word carried directly,
+  world flavour allowed but no vouching party) and the evidence node is the one
+  attestation. [(b); the handoff's own template is sourceless; the prior gate
+  machinery is unchanged, the blurb variety net shrinks to flavour.]
+- **Q-5.2 Metadata for relation text.** "Don't write into metadata" was said
+  of the judge instructions. Does it extend to relation text, i.e. should
+  per-edge text wait for a schema slot (edges have none today) rather than
+  live under variable `metadata.nl`? [metadata until the schema lands.]
+- **Q-5.3 Gate unrevealed.** Raw (undercutter-like) vs blended at `q_G` — the
+  edge-gate target for a gated edge depends on it. [raw; decide before the
+  band probe.]
+- **Q-5.4 Backward propagation from effects.** The forward rule and the
+  evidence factor are worded; the factor an observed effect applies to its
+  cause is context-dependent (`judge-combining-rules.md` §6). Does nl-wrapper
+  word anything for it, or is it entirely the judge's arithmetic? [nothing
+  extra worded.]
+
+Superseded round-4 list kept for the record:
+
+- **Q-4.1 Gated-edge factors.** With G unrevealed the amendment blends the
+  weight at `q_G`. Does the precomputed JSON give the A→X pair blended (for the
+  A→X text), plus the G-true pair (for the gate text), or only the two raw
+  pairs? [blended pair on A→X, G-true pair on the gate text; G-false pair
+  unnecessary since the blend already prices it.]
+- **Q-4.2 Gate text leak.** G can be revealed while A is not. Does the gate
+  text name A anyway (accepting the leak), avoid naming it ("the route to X
+  that G cuts off"), or is the gate text shown only once A→X is revealed?
+  [shown only once A→X is revealed; else unnamed.]
+- **Q-4.3 Exactly what is provided.** Are `up`/`down` given directly as odds
+  ratios on every edge including evidence edges, or does nl-wrapper derive
+  them from log weights (base?) and `implicit_prior`? [given directly; base
+  declared in the document if ever derived.]
+- **Q-4.4 Blurb target.** Confirm decorating the starting credence as a
+  probability (not the composite baseline as log-odds). [yes.]
+- **Q-4.5 Multiple connecting edges** on one reveal: all shown? [all.]
+- **Q-4.6 Judge instruction owner.** nl-wrapper drafts, benchmark owns?
+  [yes.]
+- **Q-4.7 Factor frame.** F1 or F2 for the band probe, or probe both? [both,
+  pick the one with the cleaner monotone ranking.]
+- **Q-4.8 Roots.** Roots now carry evidence too. Keep the source-credibility
+  register for their blurb, or the same plain starting-credence stance as
+  every other node? [keep source register; the evidence node is the second
+  channel.]
+- **Q-4.9 Constitutive whole wording.** Confirm the whole's text may not
+  enumerate its constituents (partial reveal). [confirmed by the protocol.]

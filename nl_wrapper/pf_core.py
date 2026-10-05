@@ -37,11 +37,11 @@ native schema only transiently, to build an `Argument` for inference.
 
 Requires Python >=3.11 (probability-flow's floor).
 """
-from probability_flow.aspic import Argument
-from probability_flow.aspic.argument import _Claim
-from probability_flow.aspic.compile import _reachable
-from probability_flow.aspic.handle import _assign_ids
-from probability_flow.core import LoopySolver
+# probability-flow 0.x (the aspic layer) is imported LAZILY, inside the two
+# functions that need it (`to_argument`, `run_inference`): the 1.2 package
+# (`nl_wrapper.causal_graph`) shares the import name and has no aspic layer,
+# so a module-level import here would make the whole pipeline unimportable
+# in a 1.2 environment. Every other helper in this module is pure.
 
 # legacy <-> native type vocabularies
 # NOTE: probability-flow's native type for the hypothesis node is "root" (its
@@ -258,6 +258,7 @@ def _to_native(nodes, edges, conjunctions=None, *, label_is_id=False):
 
 def to_argument(nodes, edges, conjunctions=None):
     """Build a probability-flow Argument from a legacy graph."""
+    from probability_flow.aspic import Argument
     return Argument.from_dict(_to_native(nodes, edges, conjunctions))
 
 
@@ -274,6 +275,11 @@ def run_inference(nodes, edges, conjunctions=None):
     enumeration is infeasible on the larger loopy graphs this pipeline
     produces.
     """
+    from probability_flow.aspic import Argument
+    from probability_flow.aspic.argument import _Claim
+    from probability_flow.aspic.compile import _reachable
+    from probability_flow.aspic.handle import _assign_ids
+    from probability_flow.core import LoopySolver
     # cycle check over real edges PLUS conjunction links (each source->target
     # of a noisy-AND group is a directed dependency for the BN).
     cyc_edges = list(edges) + [{"source": s, "target": c["target"]}

@@ -36,7 +36,12 @@ def _recording(kinds, prompts, systems):
 
 def test_modes_and_validation():
     assert C.DEFAULT_SEMANTICS == "odds"
-    assert set(C.SEMANTICS) == {"odds", "lr"}
+    # "factors" is the probability-flow 1.2 document reading (see
+    # tests/test_causal_graph_pipeline.py); it is rejected on a 0.x graph
+    assert set(C.SEMANTICS) == {"odds", "lr", "factors"}
+    with pytest.raises(ValueError, match="factors"):
+        pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
+                     semantics="factors", **NOLOG)
     for bad in ("bayes", None, ""):
         with pytest.raises(ValueError):
             C.check_semantics(bad)

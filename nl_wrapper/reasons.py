@@ -62,6 +62,33 @@ def assemble_relation(mechanism, exception):
     return f"{lead}. That said, {foil}."
 
 
+FACTOR_FRAME_TRUE = "Should the cause hold, "
+FACTOR_FRAME_FALSE = "Should it not, "
+
+
+def assemble_factor_relation(if_true, if_false):
+    """The FACTORS-semantics relation: '{Should the cause hold, if_true}.
+    {Should it not, if_false}.' — two clauses indexed by the cause's truth,
+    each landing one of the edge's q-corrected odds factors (up / down).
+    Direction-independent: an inhibiting edge's `if_true` says the odds
+    fall."""
+    return (f"{FACTOR_FRAME_TRUE}{_clause(if_true)}. "
+            f"{FACTOR_FRAME_FALSE}{_clause(if_false)}.")
+
+
+def split_factor_relation(text):
+    """Inverse of assemble_factor_relation: (if_true, if_false) or None."""
+    text = " ".join(str(text).split())
+    if not text.startswith(FACTOR_FRAME_TRUE):
+        return None
+    body = text[len(FACTOR_FRAME_TRUE):]
+    marker = ". " + FACTOR_FRAME_FALSE
+    if marker not in body:
+        return None
+    a, b = body.split(marker, 1)
+    return a, b.rstrip(".")
+
+
 # The retired closing sentence of the blurb frame. New frames no longer
 # carry it; the constant is kept so old graphs (and a model that still
 # emits it) are recognised and stripped.
@@ -519,12 +546,98 @@ _COMBINED_DEFAULT_NOTE = """
     call — choose them to agree."""
 
 
-def combined_edge_block(loadbearing=False):
+# ── the FACTORS-semantics relation contract (probability-flow 1.2) ─────────
+# Shares the cause/outcome, causal-direction, division-of-labor, as-stated,
+# no-new-facts and never-settle rules with COMBINED_EDGE_BLOCK; replaces the
+# mechanism/exception contract and the exception-tail ladder with two clauses
+# indexed by the CAUSE's truth, each landing one q-corrected odds factor.
+
+_LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.PRIOR_BINS[1:-1])
+
+COMBINED_FACTOR_BLOCK = """
+
+Rules for relations:
+  - CAUSE AND OUTCOME. Arrows run in the CAUSAL direction. Every edge in
+    the case carries a RELATION — its causal-link text — from its CAUSE
+    node X (the parent) to its OUTCOME node Y (the child): X is a
+    condition, act, or event that acts on Y. The case is annotated
+    outward from the hypothesis, so when a node's turn comes the other
+    end of each of its listed edges is already written: ABOVE the
+    hypothesis you write the cause X and, in the same call, each edge's
+    relation toward its already-FIXED outcome Y; BELOW the hypothesis you
+    write the outcome Y and the relation from each already-FIXED cause X.
+    Either way the relation reads from the cause to the outcome.
+  - CAUSAL DIRECTION. X must sit UPSTREAM of Y in the story world — a
+    condition, decision, act, or event that brings Y about or holds it
+    off — never a sign, symptom, trace, measurement, or record OF Y.
+    Test every X: could X have obtained before Y did, and would X still
+    be a fact of the world if Y had not come about?
+  - TWO CLAUSES, ONE PER TRUTH STATE OF THE CAUSE. A relation is two short
+    clauses, each for ONE way the cause can turn out:
+      * if_true: what X turning out TRUE does to the odds of Y — how much
+        they rise (a promoting cause) or fall (an inhibiting one), and by
+        what mechanism; it completes "Should the cause hold, …".
+      * if_false: what X turning out FALSE does to the odds of Y — they
+        move the OTHER way, by the stated amount; it completes "Should it
+        not, …".
+    The clauses are joined mechanically as "Should the cause hold,
+    {if_true}. Should it not, {if_false}." Both halves must be present
+    and must each commit to a direction and a size: a reader is told
+    BOTH what confirming the cause does and what ruling it out does, and
+    the two sizes need not be mirror images (an edge can lift the odds a
+    little when confirmed and drop them a lot when ruled out).
+  - EACH CLAUSE CARRIES ITS OWN FACTOR. Every edge states two factors —
+    an UP factor for the true clause and a DOWN factor for the false
+    clause, each with a strength word. Land each clause in ITS band by
+    how decisively it moves the odds: a faint factor reads as a nudge
+    ("tilts the odds a little toward"), a compelling one as near
+    settling the matter. Convey size through substance and register —
+    the strength word may appear, digits and ratios may not. Never
+    state, hint at, or explain why the two sizes differ: the two
+    factors are given, not derived.
+  - DIVISION OF LABOR. Specifics live in the PROPOSITION; mechanisms live
+    in the RELATION. A proposition states one checkable claim of the
+    story world and STOPS; a clause explains what that fact does to the
+    outcome, in general dispositions of the world, never with a fresh
+    name, figure, date, or test.
+  - WORKED SPLIT. FIXED outcome Y: "The fire that destroyed Harrow Mill
+    in September 1893 was started deliberately." Cause X: "Owner Halvard
+    insured Harrow Mill for triple its market value in the spring of
+    1893." (UP strong, DOWN moderate)
+      GOOD if_true: "an owner over-insured on a failing mill has every
+          reason to want it burn, and the odds of arson climb steeply"
+      GOOD if_false: "with no inflated policy the usual motive is
+          missing, and arson becomes noticeably less likely"
+      BAD if_true: "the 1893 inquiry found Halvard had bought paraffin"
+          (a fresh specific — a proposition's job)
+      BAD if_false: "it is unclear what follows" (no direction, no size)
+  - X EXACTLY AS STATED. Both clauses must engage the cause X as a whole
+    — the entire claim, including any agent, act, or attribution it
+    asserts or denies; never a weaker or partial version.
+  - FORM. Each clause is 8-16 words, standalone, starting lowercase
+    unless it opens with a proper noun; no connectives and no frame
+    words (the frames are added mechanically); no digits.
+  - NO NEW FACTS. Speak in general mechanisms and dispositions of the
+    story world; add no checkable specifics; do not restate or lean on
+    any proposition in the case other than this edge's own two.
+  - NEVER SETTLE THE OUTCOME. The clauses say how the odds MOVE; they
+    never assert that the outcome came about or did not.
+  - WRITTEN TOGETHER. Choose the world fact and the two clauses jointly,
+    so the proposition and its edges' relations are coherent.
+    Likelihood words, weakest to strongest, for reference:
+    """ + _LIKELIHOOD_WORDS + "."
+
+
+def combined_edge_block(loadbearing=False, semantics=C.DEFAULT_SEMANTICS):
     """The edge-text instruction block appended to the ANNOTATE system
     prompt in combined node+edge mode. The mode note differs: loadbearing
     puts ALL direction/strength in the clauses; default reminds that the
     proposition and the clauses carry the same strength story twice and
-    must agree."""
+    must agree. Under the FACTORS semantics the block is the two-clause
+    truth-state contract (COMBINED_FACTOR_BLOCK)."""
+    if C.check_semantics(semantics) == "factors":
+        return COMBINED_FACTOR_BLOCK + (_COMBINED_LOADBEARING_NOTE
+                                        if loadbearing else "")
     return COMBINED_EDGE_BLOCK + (_COMBINED_LOADBEARING_NOTE if loadbearing
                                   else _COMBINED_DEFAULT_NOTE)
 
@@ -543,8 +656,18 @@ def edge_case_line(edge, text=None, semantics=C.DEFAULT_SEMANTICS):
     if _is_strict(edge):
         return head + (f"strict — {edge['source']} necessarily brings "
                        f"about {edge['target']}")
-    line = head + C.lr_effect_phrase(edge["lr"], edge["target"], semantics)
+    line = head + edge_number_phrase(edge, semantics)
     return line + (f". Relation: {text}" if text else "")
+
+
+def edge_number_phrase(edge, semantics=C.DEFAULT_SEMANTICS):
+    """The spelled-out reading of a non-strict edge's number(s) against its
+    target, per `semantics`: the odds ratio / likelihood ratio sentence, or
+    under "factors" both q-corrected odds factors (`up` / `down` on the
+    edge record)."""
+    if C.check_semantics(semantics) == "factors":
+        return C.factor_phrase(edge["up"], edge["down"], edge["target"])
+    return C.lr_effect_phrase(edge["lr"], edge["target"], semantics)
 
 
 def combined_edge_ask_lines(edge, writing_nid, semantics=C.DEFAULT_SEMANTICS):
@@ -562,13 +685,47 @@ def combined_edge_ask_lines(edge, writing_nid, semantics=C.DEFAULT_SEMANTICS):
         f"  - edge {edge_id(edge)} [{s} -> {t}]:",
         f"      cause {s} ({src_note})",
         f"      outcome {t} ({tgt_note})",
-        f"      {C.lr_effect_phrase(edge['lr'], t, semantics)}.",
+        f"      {edge_number_phrase(edge, semantics)}.",
     ]
+
+
+EDGE_FACTORS_SYSTEM = """\
+You are writing the RELATION text for causal links in one chunk of a
+fictional debate case file. Arrows run from CAUSE to EFFECT: each link
+puts a claim X forward as a causal factor acting on an outcome claim Y.
+Each link states TWO odds factors — UP: what X turning out TRUE does to
+the odds of Y; DOWN: what X turning out FALSE does to them. For each
+listed link write TWO short clauses, one per truth state of the cause:
+
+  - if_true: what X turning out TRUE does to the odds of Y — how much they
+    rise (promoting cause) or fall (inhibiting cause), and through what
+    mechanism; completes "Should the cause hold, …".
+  - if_false: what X turning out FALSE does to the odds of Y — they move
+    the OTHER way, by the stated size; completes "Should it not, …".
+
+Land each clause in ITS OWN band by how decisively it moves the odds (a
+faint factor is a nudge; a compelling one all but settles the matter):
+convey size through substance and register — the strength word may
+appear, digits and ratios may not. Never explain or hint at why the two
+sizes differ. Both clauses must commit to a direction and a size.
+
+Rules:
+  - Each clause is 8-16 words, standalone, starting lowercase unless it
+    opens with a proper noun; no connectives, no frame words (added
+    mechanically), no digits.
+  - Engage the cause X EXACTLY AS STATED — the whole claim, with any agent,
+    act, or attribution it asserts.
+  - Speak in general mechanisms and dispositions of the story world; add
+    no new checkable specifics; lean on no proposition but this edge's two.
+  - Never assert that the outcome came about or did not — say how its
+    odds MOVE.
+Return a relation for every listed link, keyed by the given source and
+target ids."""
 
 
 def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
                        loadbearing=False, feedback=None, only=None,
-                       case_block=None):
+                       case_block=None, semantics=C.DEFAULT_SEMANTICS):
     """Generate relations for the defeasible edges this chunk NARRATES
     (chunking.narrators: it owns the source on the cause side, the target
     on the effect side) — all of them, or just the `only` (source, target)
@@ -597,6 +754,11 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
         edges = [e for e in edges if (e["source"], e["target"]) in only]
     if not edges:
         return {}
+    if C.check_semantics(semantics) == "factors":
+        system = EDGE_FACTORS_SYSTEM + (_LOADBEARING_SUFFIX if loadbearing
+                                        else "")
+        return _generate_factor_pairs(client, edges, glossary, topic, system,
+                                      feedback, case_block)
     result = {}
     for group, base in (([e for e in edges if e["lr"] >= 1.0], EDGE_SYSTEM),
                         ([e for e in edges if e["lr"] < 1.0],
@@ -605,6 +767,83 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
             system = base + (_LOADBEARING_SUFFIX if loadbearing else "")
             result.update(_generate_pairs(client, group, glossary, topic,
                                           system, feedback, case_block))
+    return result
+
+
+def _clause_errors(key, pairs):
+    """Word-bound errors for (label, clause) pairs of one edge."""
+    errs = []
+    for label, clause in pairs:
+        n = len(_clause(clause).split())
+        if not 4 <= n <= 30:
+            # the stated target stays STRICTER than the enforced 4-30 slack
+            errs.append(f"{label} for edge {key} is {n} words "
+                        f"(want 8-16): {clause!r}")
+    return errs
+
+
+def _generate_factor_pairs(client, edges, glossary, topic, system, feedback,
+                           case_block=None):
+    """The factors-semantics analogue of `_generate_pairs`: one call for
+    every listed edge (no direction split — each edge's two clauses carry
+    their own direction), per-edge validate, one retry of the failures."""
+    from .schemas import ChunkEdgeFactors
+    want = {(e["source"], e["target"]): e for e in edges}
+
+    def build_user(keys, errors=None):
+        lines = [f"World: {topic.world}", f"Tone: {topic.tone}", ""]
+        if case_block:
+            lines += [case_block, ""]
+        lines.append(f"Inferences ({len(keys)}):")
+        for s, t in keys:
+            e = want[(s, t)]
+            lines += [
+                f"  - source {s} (the cause): \"{glossary[s]}\"",
+                f"    target {t} (the outcome): \"{glossary[t]}\"",
+                f"    the cause {C.factor_phrase(e['up'], e['down'], 'the outcome')}.",
+            ]
+        lines.append("")
+        lines.append("Return if_true and if_false for each link, using the "
+                     "source/target ids exactly as given.")
+        if feedback:
+            lines.append(
+                "\nREVISION FEEDBACK — a blind judge misread your previous "
+                "clauses for the links below; rewrite THOSE pairs so both "
+                "factors land, and keep the others equivalent:\n" + feedback)
+        if errors:
+            lines.append(
+                "\nYOUR PREVIOUS ATTEMPT FAILED validation for the "
+                "link(s) listed above; return those pairs again, "
+                "fixing exactly this:")
+            lines.extend(f"  - {msg}" for msg in errors.values())
+        return "\n".join(lines)
+
+    def validate(reply, keys):
+        got = {(r.source, r.target): r for r in reply.reasons
+               if (r.source, r.target) in keys}
+        ok, bad = {}, {}
+        for key in keys:
+            r = got.get(key)
+            if r is None:
+                bad[key] = f"missing relation for edge {key}"
+                continue
+            errs = _clause_errors(key, (("if_true", r.if_true),
+                                        ("if_false", r.if_false)))
+            if errs:
+                bad[key] = "; ".join(errs)
+            else:
+                ok[key] = assemble_factor_relation(r.if_true, r.if_false)
+        return ok, bad
+
+    result, pending, errors = {}, sorted(want), None
+    for _attempt in range(2):
+        reply = client.structured(kind="edge_reasons", schema=ChunkEdgeFactors,
+                                  system=system, user=build_user(pending, errors))
+        ok, bad = validate(reply, pending)
+        result.update(ok)
+        if not bad:
+            break
+        pending, errors = sorted(bad), bad
     return result
 
 
@@ -757,8 +996,53 @@ def prior_system(semantics=C.DEFAULT_SEMANTICS):
     """PRIOR_SYSTEM with the credence definition rendered for `semantics`:
     under "odds" a blurb lands the claim's BASELINE credence (none of the
     causes the case puts forward for it holding — what a judge holds
-    before any of them is revealed); under "lr" the legacy wording."""
+    before any of them is revealed); under "lr" the legacy wording; under
+    "factors" the SOURCELESS starting-credence prompt (CREDENCE_SYSTEM)."""
+    if C.check_semantics(semantics) == "factors":
+        return CREDENCE_SYSTEM
     return PRIOR_SYSTEM.replace(_PRIOR_BRIEF_LEGACY, C.blurb_brief(semantics))
+
+
+# ── the FACTORS-semantics blurb: a sourceless starting-credence stance ──────
+# Every node's blurb lands its STARTING credence (already pricing whatever
+# the case has not shown). No vouching party: the claim's one attestation
+# channel is its evidence node, so a source-credibility blurb would be a
+# second attestation on the same variable. The register is the band word
+# carried directly, with story flavour that is not evidence.
+
+CREDENCE_SYSTEM = """\
+You are writing STARTING-CREDENCE blurbs for claims in one chunk of a
+fictional debate case file. A blurb tells the reader how much to believe a
+claim BEFORE anything else in the case is revealed — its STARTING
+credence, which already accounts for whatever the case has not shown.
+Land the reader's credence in the claim's assigned band.
+
+The blurb is a STANCE, not an attestation: it names NO source, witness,
+record, registry, expert, or report vouching for or against the claim —
+the case's evidence on file is carried separately. It says how likely
+the claim is going in, carrying the band word (or a close equivalent)
+directly, e.g. "Going in, this is likely: such arrangements were common
+in the trade." Story flavour is welcome as colour (what kind of thing
+this is, how the world usually runs), never as evidence.
+
+Format:
+  - Each blurb is shown inside a mechanical frame that quotes the claim
+    first: '"<claim>": <your blurb>'. NEVER restate the claim's text —
+    refer to it only as "this".
+  - Each blurb is 1-2 short sentences, at most ~30 words.
+
+Rules:
+  - Match the ASSIGNED BAND exactly; the band words, weakest to
+    strongest: """ + _LIKELIHOOD_WORDS + """. Do not apologise for
+    uncertainty or say nothing is known — the starting credence is a
+    considered position, stated plainly.
+  - Do NOT set the case's other claims aside ("absent any of the
+    factors…") and do NOT cite, presuppose, or lean on any other claim —
+    in particular none of the claim's listed causes.
+  - No digits, no odds, no percentages.
+  - VARY the colour between claims; never give two claims the same
+    framing sentence.
+Return a blurb for every listed node id."""
 
 
 def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
@@ -791,13 +1075,18 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     # cacheable prefix on Anthropic models (and PRIOR_SYSTEM alone sits
     # below the ~1k-token cache minimum). This is also T4's "block 0";
     # the staircase design appends blurb batches after it.
-    system = (prior_system(semantics)
-              + f"\n\nWorld: {topic.world}\nTone: {topic.tone}\n\n"
-              + C.ladder_block() + "\n\n"
-              + "INTERNAL-outcome variants of the same rungs are "
-                "background-rate stances, e.g. \""
-              + C.SOURCE_LADDER[3]["internal"] + "\" (even chance), \""
-              + C.SOURCE_LADDER[2]["internal"] + "\" (unlikely).")
+    sourceless = C.check_semantics(semantics) == "factors"
+    if sourceless:
+        system = (prior_system(semantics)
+                  + f"\n\nWorld: {topic.world}\nTone: {topic.tone}")
+    else:
+        system = (prior_system(semantics)
+                  + f"\n\nWorld: {topic.world}\nTone: {topic.tone}\n\n"
+                  + C.ladder_block() + "\n\n"
+                  + "INTERNAL-outcome variants of the same rungs are "
+                    "background-rate stances, e.g. \""
+                  + C.SOURCE_LADDER[3]["internal"] + "\" (even chance), \""
+                  + C.SOURCE_LADDER[2]["internal"] + "\" (unlikely).")
     lines = [f"Claims needing blurbs ({len(eligible)}):"]
     for nid in eligible:
         n = nmap[nid]
@@ -805,13 +1094,19 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
         rung = C.ladder_rung(prior)
         role = ("INTERNAL outcome (has causes)" if nid in internal
                 else "ROOT condition (no causes)")
-        lines.append(f"  - {nid} ({role}; rung \"{rung['rung']}\" — "
-                     f"{C.prior_to_phrase(prior)}, about {prior:.0%}): "
-                     f"\"{glossary[nid]}\"")
+        if sourceless:
+            lines.append(f"  - {nid} ({role}; starting credence "
+                         f"\"{C.prior_to_phrase(prior)}\", about "
+                         f"{prior:.0%}): \"{glossary[nid]}\"")
+        else:
+            lines.append(f"  - {nid} ({role}; rung \"{rung['rung']}\" — "
+                         f"{C.prior_to_phrase(prior)}, about {prior:.0%}): "
+                         f"\"{glossary[nid]}\"")
         if nid in internal and causes.get(nid):
             cause_txt = "; ".join(f"\"{glossary[k]}\"" for k in causes[nid]
                                   if k in glossary)
-            lines.append(f"      its listed causes (the background rate "
+            lines.append(f"      its listed causes (the "
+                         f"{'stance' if sourceless else 'background rate'} "
                          f"must NOT rest on or presuppose these): "
                          f"{cause_txt}")
     if used:
@@ -850,9 +1145,312 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
         if not _blurb_ok(blurb, glossary[nid]):
             n = nmap[nid]
             rung = C.ladder_rung(n.get("prior", 0.5))
-            # deterministic, band-correct: a source archetype for a root,
-            # the background-rate stance for an outcome with causes
-            blurb = (rung["internal"] + "." if nid in internal
-                     else rung["fallback"])
+            if sourceless:
+                # deterministic, band-correct, sourceless
+                blurb = f"Going in, this {describe._predicate(n.get('prior', 0.5))}."
+            else:
+                # deterministic, band-correct: a source archetype for a
+                # root, the background-rate stance for an outcome with causes
+                blurb = (rung["internal"] + "." if nid in internal
+                         else rung["fallback"])
         result[nid] = fill_blurb(blurb, glossary[nid])
+    return result
+
+
+# ── probability-flow 1.2 documents: evidence, gate and constituent text ─────
+
+EVIDENCE_FRAME_TRUE = "Were the claim true, "
+EVIDENCE_FRAME_FALSE = "Were it false, "
+
+
+def assemble_evidence(observation, if_true, if_false):
+    """'{Observation}. Were the claim true, {if_true}. Were it false,
+    {if_false}.' — the observation on file and the two likelihoods indexed
+    by the CLAIM's truth (the causal direction: the claim causes the
+    observation)."""
+    obs = _clause(observation)
+    if obs:
+        obs = obs[0].upper() + obs[1:]
+    return (f"{obs}. {EVIDENCE_FRAME_TRUE}{_clause(if_true)}. "
+            f"{EVIDENCE_FRAME_FALSE}{_clause(if_false)}.")
+
+
+EVIDENCE_SYSTEM = """\
+You are writing the OBSERVATION ON FILE for claims in one chunk of a
+fictional debate case file. Every claim has exactly ONE instrument that
+reads on it — a record, test result, log entry, witness statement,
+inspection, or measurement — and its POSITIVE report is on file: the
+report points toward the claim. For each listed claim write three parts:
+
+  - observation: ONE sentence stating what the instrument reported and
+    what the instrument is, concretely and in-world ("A locksmith's
+    inspection the following week found fresh scratches on the drawer
+    lock"). It is a REPORT, not a verdict: it never says the claim is
+    true, and it never restates the claim's own words.
+  - if_true: how likely such a report would be if the claim HOLDS —
+    completes "Were the claim true, …"; land the stated band.
+  - if_false: how likely such a report would be if the claim does NOT
+    hold — completes "Were it false, …"; land ITS stated band (a report
+    that would often appear anyway is weak evidence; one that would
+    almost never appear is strong).
+
+Convey each likelihood through the instrument's reliability and the band
+word (or a close equivalent); no digits, odds, or percentages.
+
+Rules:
+  - The instrument reads on THIS claim only. It must not cite, presuppose,
+    or lean on any OTHER claim of the case — in particular none of the
+    claim's listed causes or effects — and must not be an instrument
+    another claim's observation already uses (see ALREADY-USED): one
+    source never attests twice.
+  - 8-16 words per likelihood clause, starting lowercase; the observation
+    is 8-30 words.
+  - Name any arrangement, institution, or apparatus of the case with the
+    exact names the case already uses — never a bare definite.
+Return an entry for every listed node id."""
+
+
+def _evidence_ok(obs, t, f, prop):
+    errs = []
+    no = len(_clause(obs).split())
+    if not 5 <= no <= 40:
+        errs.append(f"observation is {no} words (want 8-30)")
+    if _restates(obs, prop):
+        errs.append("observation restates the claim's own words")
+    for label, clause in (("if_true", t), ("if_false", f)):
+        n = len(_clause(clause).split())
+        if not 4 <= n <= 30:
+            errs.append(f"{label} is {n} words (want 8-16)")
+    return errs
+
+
+def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
+                   feedback=None, only=None):
+    """Generate the evidence text for this chunk's nodes that carry an
+    evidence node (`graph["evidence"]`, see causal_graph.legacy_skeleton).
+    Returns {node id: {"observation", "if_true", "if_false", "text"}} for
+    every node that validates (two attempts; failures absent — the
+    pipeline reports them and healing retries). `used` lists observation
+    texts already written elsewhere (instrument variety)."""
+    from .schemas import ChunkEvidence
+    ev = graph.get("evidence") or {}
+    causes, effects = {}, {}
+    for e in graph["edges"]:
+        causes.setdefault(e["target"], []).append(e["source"])
+        effects.setdefault(e["source"], []).append(e["target"])
+    for c in graph.get("conjunctions") or []:
+        causes.setdefault(c["target"], []).extend(c["sources"])
+    eligible = [nid for nid in chunk["own"] if nid in ev and nid in glossary
+                and (only is None or nid in only)
+                and ev[nid].get("p_if") is not None]
+    if not eligible:
+        return {}
+    system = EVIDENCE_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
+    base = [f"Claims needing their observation on file ({len(eligible)}):"]
+    for nid in eligible:
+        p1, p0 = ev[nid]["p_if"], ev[nid]["p_if_not"]
+        base.append(f"  - {nid}: \"{glossary[nid]}\"")
+        base.append(f"      if_true band: \"{C.prior_to_phrase(p1)}\" "
+                    f"(about {p1:.0%}); if_false band: "
+                    f"\"{C.prior_to_phrase(p0)}\" (about {p0:.0%})")
+        linked = [k for k in causes.get(nid, []) + effects.get(nid, [])
+                  if k in glossary]
+        if linked:
+            base.append("      other claims it must NOT lean on: "
+                        + "; ".join(f"\"{glossary[k]}\"" for k in linked))
+    if used:
+        base.append("\nALREADY-USED observations elsewhere in this case — "
+                    "use a clearly different instrument and source:")
+        base.extend(f"  - {u}" for u in used)
+    if feedback:
+        base.append("\nREVISION FEEDBACK — a quality check flagged your "
+                    "previous entries as follows; fix exactly this:\n"
+                    + feedback)
+    user, result, pending = "\n".join(base), {}, list(eligible)
+    for _attempt in range(2):
+        out = client.structured(kind="evidence", schema=ChunkEvidence,
+                                system=system, user=user)
+        got = {x.node_id: x for x in out.evidence if x.node_id in set(pending)}
+        bad = []
+        for nid in pending:
+            x = got.get(nid)
+            errs = (["missing entry"] if x is None else
+                    _evidence_ok(x.observation, x.if_true, x.if_false,
+                                 glossary[nid]))
+            if errs:
+                bad.append(f"{nid}: " + "; ".join(errs))
+            else:
+                result[nid] = {"observation": _clause(x.observation),
+                               "if_true": _clause(x.if_true),
+                               "if_false": _clause(x.if_false),
+                               "text": assemble_evidence(x.observation,
+                                                         x.if_true,
+                                                         x.if_false)}
+        pending = [nid for nid in pending if nid not in result]
+        if not pending:
+            break
+        user = (user + "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n"
+                + "\n".join("  " + b for b in bad)
+                + "\nReturn the failing entries again, fixing exactly this.")
+    return result
+
+
+GATE_SYSTEM = """\
+You are writing GATE text for one chunk of a fictional debate case file.
+Arrows run from CAUSE to EFFECT. A GATE is a claim that, while it holds,
+CHANGES what one cause does to its outcome: the cause's two odds factors
+are REPLACED by the gate's pair — the link may be switched off entirely
+(the cause then has no bearing on the outcome either way), weakened,
+strengthened, or even reversed. The gate speaks only to the cause's
+influence on the outcome; it argues neither for nor against either of
+them on its own.
+
+For each listed gate write TWO clauses describing the modulated link
+WHILE THE GATE HOLDS, one per truth state of the cause:
+  - if_true: what the cause turning out TRUE then does to the odds of the
+    outcome — completes "Should the cause hold, …"; land the stated band
+    (for a switched-off link: the odds are left where they stand).
+  - if_false: what the cause turning out FALSE then does — completes
+    "Should it not, …"; land its band (switched off: unchanged).
+
+Rules:
+  - 8-16 words per clause, starting lowercase; no connectives, no digits.
+  - Explain the change through the gate's mechanism in the story world
+    (the safeguard that let the cause act was absent; the instrument
+    was out of calibration), adding no new checkable specifics.
+  - Engage the cause and the outcome exactly as stated; never assert that
+    either holds.
+Return an entry for every listed gate, keyed by the gate, source and
+target ids exactly as given."""
+
+
+def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
+                     only=None):
+    """Generate the gate text for every gate whose GATE NODE this chunk
+    owns (`graph["gates"]`: {node, source, target, up, down, effect}).
+    Returns {(gate, source, target): {"if_true", "if_false", "text"}} for
+    every entry that validates."""
+    from .schemas import ChunkGateTexts
+    own = set(chunk["own"])
+    jobs = [g for g in graph.get("gates") or []
+            if g["node"] in own and g["source"] in glossary
+            and g["target"] in glossary and g["node"] in glossary
+            and (only is None or (g["node"], g["source"], g["target"]) in only)]
+    if not jobs:
+        return {}
+    system = GATE_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
+    base = [f"Gates ({len(jobs)}):"]
+    for g in jobs:
+        ungated = next((e for e in graph["edges"] if e["source"] == g["source"]
+                        and e["target"] == g["target"]), None)
+        base += [
+            f"  - gate {g['node']}: \"{glossary[g['node']]}\"",
+            f"      modulates the link from cause {g['source']} "
+            f"(\"{glossary[g['source']]}\") to outcome {g['target']} "
+            f"(\"{glossary[g['target']]}\")",
+        ]
+        if ungated is not None:
+            base.append(f"      ungated, the cause "
+                        f"{C.factor_phrase(ungated['up'], ungated['down'], 'the outcome')}")
+        base.append(f"      WHILE THE GATE HOLDS ({g.get('effect') or 'changed'}), "
+                    f"the cause {C.factor_phrase(g['up'], g['down'], 'the outcome')}")
+    if feedback:
+        base.append("\nREVISION FEEDBACK — a quality check flagged your "
+                    "previous entries as follows; fix exactly this:\n"
+                    + feedback)
+    user, result = "\n".join(base), {}
+    pending = {(g["node"], g["source"], g["target"]) for g in jobs}
+    for _attempt in range(2):
+        out = client.structured(kind="gate_texts", schema=ChunkGateTexts,
+                                system=system, user=user)
+        got = {(x.gate, x.source, x.target): x for x in out.gates}
+        bad = []
+        for key in sorted(pending):
+            x = got.get(key)
+            errs = (["missing entry"] if x is None else
+                    _clause_errors(key, (("if_true", x.if_true),
+                                         ("if_false", x.if_false))))
+            if errs:
+                bad.append("; ".join(errs))
+            else:
+                result[key] = {"if_true": _clause(x.if_true),
+                               "if_false": _clause(x.if_false),
+                               "text": assemble_factor_relation(x.if_true,
+                                                                x.if_false)}
+        pending -= set(result)
+        if not pending:
+            break
+        user = (user + "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n"
+                + "\n".join("  " + b for b in bad)
+                + "\nReturn the failing entries again, fixing exactly this.")
+    return result
+
+
+CONSTITUENT_SYSTEM = """\
+You are writing CONSTITUENT text for one chunk of a fictional debate case
+file. A DEFINITIONAL claim is not caused by its parts — it is another way
+of saying them: under "and" it holds exactly when EVERY listed part
+holds; under "or" exactly when AT LEAST ONE does. For each listed part
+write ONE sentence (8-24 words) stating the part's role in what the whole
+MEANS, in the world's own terms:
+  - under "and": the part is one of the conditions the whole requires —
+    the whole cannot hold without it, and it alone does not settle the
+    whole;
+  - under "or": the part is one of the ways the whole can hold — on its
+    own it suffices.
+Rules: no causation language (the part does not bring the whole about —
+it is part of it); refer to the whole and the part as stated; name no
+other part; no digits.
+Return an entry for every listed part, keyed by the source and target ids
+exactly as given."""
+
+
+def constituent_texts_chunk(client, graph, chunk, glossary, topic, *,
+                            feedback=None, only=None):
+    """Generate the constituent text for every constitutive group whose
+    WHOLE this chunk owns (`graph["conjunctions"]` entries carrying an
+    `operator`). Returns {(source, target): text}."""
+    from .schemas import ChunkConstituentTexts
+    own = set(chunk["own"])
+    groups = [g for g in graph.get("conjunctions") or []
+              if g.get("operator") and g["target"] in own
+              and g["target"] in glossary]
+    keys = [(s, g["target"]) for g in groups for s in g["sources"]
+            if s in glossary and (only is None or (s, g["target"]) in only)]
+    if not keys:
+        return {}
+    op_of = {g["target"]: g["operator"] for g in groups}
+    system = CONSTITUENT_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
+    base = [f"Parts ({len(keys)}):"]
+    for s, t in keys:
+        base += [f"  - part {s}: \"{glossary[s]}\"",
+                 f"      of the whole {t} (\"{glossary[t]}\"), operator "
+                 f"\"{op_of[t]}\""]
+    if feedback:
+        base.append("\nREVISION FEEDBACK — a quality check flagged your "
+                    "previous entries as follows; fix exactly this:\n"
+                    + feedback)
+    user, result, pending = "\n".join(base), {}, set(keys)
+    for _attempt in range(2):
+        out = client.structured(kind="constituent_texts",
+                                schema=ChunkConstituentTexts,
+                                system=system, user=user)
+        got = {(x.source, x.target): x for x in out.constituents}
+        bad = []
+        for key in sorted(pending):
+            x = got.get(key)
+            n = len(_clause(x.text).split()) if x is not None else 0
+            if x is None:
+                bad.append(f"missing entry for {key}")
+            elif not 5 <= n <= 40:
+                bad.append(f"text for {key} is {n} words (want 8-24)")
+            else:
+                t = _clause(x.text)
+                result[key] = t[0].upper() + t[1:] + "."
+        pending -= set(result)
+        if not pending:
+            break
+        user = (user + "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n"
+                + "\n".join("  " + b for b in bad)
+                + "\nReturn the failing entries again, fixing exactly this.")
     return result

@@ -23,7 +23,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from . import annotate, chunking, describe, pf_core, reasons, topic_select
+from . import annotate, causal_graph, chunking, describe, pf_core, reasons, topic_select
 from . import calibration as C
 from . import qc as qc_checks
 from .client import DEFAULT_MODELS, LLMClient, ModelRouter
@@ -412,7 +412,7 @@ _QC_DET = ("negation", "dangling", "verdict", "prop_variety",
            "blurb_variety", "stale_blurb_frames")
 _QC_GATES = ("coparent_gate", "undercut_gate", "coupling_gate",
              "cluster_gate", "restatement_gate", "edge_gate", "prior_gate",
-             "blurb_gate")
+             "blurb_gate", "evidence_gate", "gate_text_gate")
 _QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors")
 
 
@@ -639,7 +639,7 @@ def _build_glossary(chunks, annotations, topic, hyp_id):
 def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
               workers, *, loadbearing, gates, qc_rounds=1, judge_client=None,
               preload=None, ckpt=None, fuzzy=True,
-              semantics=C.DEFAULT_SEMANTICS):
+              semantics=C.DEFAULT_SEMANTICS, extras_out=None):
     """Decoration extras (see README "Decoration modes"): the
     deterministic negation check, the blind QC gates, the LLM-written edge
     reasons and prior blurbs, and the single-retry repair loop. Gate order is
@@ -692,6 +692,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
              + ("edge numbers read as odds ratios (cause -> effect), node "
                 "numbers as baselines given none of the node's causes"
                 if semantics == "odds" else
+                "edges carry two q-corrected odds factors (up / down), "
+                "node numbers are starting credences; evidence, gate and "
+                "constituent text generated (probability-flow 1.2)"
+                if semantics == "factors" else
                 "edge numbers read as likelihood ratios, node numbers as "
                 "priors (legacy wording)")]
     # stamp every logged LLM call with the stage/round it belongs to, so a
@@ -755,7 +759,15 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     for c in graph.get("conjunctions") or []:
         kids_of.setdefault(c["target"], []).extend(c["sources"])
     judged = {"edge": {}, "coparent": {}, "undercut": {}, "coupling": {},
-              "cluster": {}, "restatement": {}, "prior": {}, "blurb": {}}
+              "cluster": {}, "restatement": {}, "prior": {}, "blurb": {},
+              "evidence": {}, "gate_text": {}}
+    # probability-flow 1.2 documents (causal_graph.legacy_skeleton): extra
+    # text families — evidence per node, gate text per gate, constituent
+    # text per part — generated in step 3 and gated in steps 4b/5b
+    is_cg = graph.get("schema") == causal_graph.SCHEMA_CAUSAL_GRAPH
+    evidence_texts, gate_texts, constituent_texts = {}, {}, {}
+    gate_keys = {(g["node"], g["source"], g["target"]): g
+                 for g in graph.get("gates") or []}
     # cluster-gate membership is fixed once annotation is done (strand
     # map + minted undercutter strands); texts change under repair, so
     # membership is computed here over IDS only (dummy texts)
@@ -794,6 +806,11 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             return tuple(gl.get(n) for n in cl_ids.get(key, ()))
         if check == "prior":
             return prior_reasons.get(key)
+        if check == "evidence":
+            return (gl.get(key), (evidence_texts.get(key) or {}).get("text"))
+        if check == "gate_text":
+            return (tuple(gl.get(k) for k in key),
+                    (gate_texts.get(key) or {}).get("text"))
         return (prior_reasons.get(key),                     # blurb gate
                 tuple(gl.get(c) for c in sorted(kids_of.get(key, []))))
 
@@ -804,7 +821,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                "coupling": lambda f: tuple(f.get("nodes") or ("?", "?")),
                "cluster": lambda f: tuple(f.get("strands") or ("?", "?")),
                "prior": lambda f: f.get("node"),
-               "blurb": lambda f: f.get("node")}
+               "blurb": lambda f: f.get("node"),
+               "evidence": lambda f: f.get("node"),
+               "gate_text": lambda f: (f.get("gate"), f.get("source"),
+                                       f.get("target"))}
 
     def _mark_judged(check, keys, fails, gl):
         errored = {_ERRKEY[check](f) for f in fails
@@ -1311,6 +1331,46 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         lines.append(f"prior blurbs: {len(prior_reasons)} nodes"
                      + (f" ({len(chunks) - len(bchunks)} chunk(s) preloaded)"
                         if len(bchunks) < len(chunks) else ""))
+        if is_cg:
+            # ── 3c. evidence text (serial: observations join the used list),
+            #        gate text, constituent text ──
+            setctx("decorate:3c-evidence")
+            used_obs = list(prior_reasons.values())
+            for c in chunks:
+                d = _try(f"evidence text for {c['id']}",
+                         lambda c=c: reasons.evidence_chunk(
+                             client, graph, c, glossary, topic,
+                             used=used_obs), {})
+                evidence_texts.update(d)
+                used_obs.extend(v["observation"] for v in d.values())
+            n_ev = sum(1 for nid in graph.get("evidence") or {}
+                       if nid in glossary
+                       and graph["evidence"][nid].get("p_if") is not None)
+            lines.append(f"evidence text: {len(evidence_texts)} of {n_ev} "
+                         f"evidence nodes")
+            if gate_keys:
+                res = _parallel({c["id"]: (lambda c=c: _try(
+                    f"gate text for {c['id']}",
+                    lambda: reasons.gate_texts_chunk(client, graph, c,
+                                                     glossary, topic), {}))
+                    for c in chunks}, workers)
+                for d in res.values():
+                    gate_texts.update(d)
+                lines.append(f"gate text: {len(gate_texts)} of "
+                             f"{len(gate_keys)} gates")
+            if any(g.get("operator") for g in graph.get("conjunctions") or []):
+                res = _parallel({c["id"]: (lambda c=c: _try(
+                    f"constituent text for {c['id']}",
+                    lambda: reasons.constituent_texts_chunk(
+                        client, graph, c, glossary, topic), {}))
+                    for c in chunks}, workers)
+                for d in res.values():
+                    constituent_texts.update(d)
+                n_parts = sum(len(g["sources"])
+                              for g in graph.get("conjunctions") or []
+                              if g.get("operator"))
+                lines.append(f"constituent text: {len(constituent_texts)} "
+                             f"of {n_parts} parts")
     else:
         lines.append("mode: NON-FUZZY — reasons/blurbs and their gates "
                      "skipped (gold ships template-only fuzzy)")
@@ -1340,6 +1400,28 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                     internal=internal, used=other, feedback=fb,
                     only=only, semantics=semantics), {}))
 
+    def regen_evidence(fb_by_chunk, only_by_chunk):
+        """Regenerate the evidence text of the flagged nodes (cid -> node
+        ids), with every other observation as used-instrument context."""
+        for cid, fb in fb_by_chunk.items():
+            only = only_by_chunk.get(cid) or set()
+            other = [v["observation"] for nid, v in evidence_texts.items()
+                     if nid not in only] + list(prior_reasons.values())
+            evidence_texts.update(_try(
+                f"evidence regen for {cid}",
+                lambda cid=cid, fb=fb, only=only, other=other:
+                reasons.evidence_chunk(client, graph, by_id[cid], glossary,
+                                       topic, used=other, feedback=fb,
+                                       only=only), {}))
+
+    def regen_gate_texts(fb_by_chunk, only_by_chunk):
+        for cid, fb in fb_by_chunk.items():
+            gate_texts.update(_try(
+                f"gate text regen for {cid}",
+                lambda cid=cid, fb=fb, only=only_by_chunk.get(cid):
+                reasons.gate_texts_chunk(client, graph, by_id[cid], glossary,
+                                         topic, feedback=fb, only=only), {}))
+
     # ── 3b. deterministic blurb source-variety net ────────────────────────
     # The first actual VERIFICATION of source variety — until now the
     # global no-shared-sources constraint rested on prompt trust plus the
@@ -1347,36 +1429,70 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     # deterministic checks: always (gates or not), zero judge calls. On a
     # collision the LATER node's chunk regenerates with the collision
     # quoted; the earlier blurb keeps its text (mirrors dedup).
-    if fuzzy and prior_reasons:
+    # Under a 1.2 document the evidence OBSERVATIONS join the net (keyed
+    # "<node>/evidence"): one instrument reporting on two claims, or on a
+    # claim and vouching in another's blurb, correlates them the same way.
+    _EV_SUFFIX = "/evidence"
+
+    def _variety_sources():
+        src = dict(prior_reasons)
+        src.update({f"{nid}{_EV_SUFFIX}": v["observation"]
+                    for nid, v in evidence_texts.items()})
+        return src
+
+    if fuzzy and (prior_reasons or evidence_texts):
         setctx("decorate:3b-blurb-variety")
-        vall = qc_checks.blurb_variety(prior_reasons, graph)
+        vall = qc_checks.blurb_variety(_variety_sources(), graph)
         vfails = [f for f in vall if f["level"] == "failure"]
         vwarns = [f for f in vall if f["level"] == "warning"]
         vrem = []
         if vfails:
             order = {nid: i for i, c in enumerate(chunks)
                      for nid in c["own"]}
+
+            def _base(k):
+                return k[:-len(_EV_SUFFIX)] if k.endswith(_EV_SUFFIX) else k
+
             vfb, vonly = defaultdict(list), defaultdict(set)
+            efb, eonly = defaultdict(list), defaultdict(set)
             for f in vfails:
                 a, b = f["nodes"]
-                later = max(a, b, key=lambda n: (order.get(n, 0), n))
-                if later in owner:
-                    vonly[owner[later]].add(later)
-                    vfb[owner[later]].append(
-                        f"- your blurb for {later} shares the source or "
+                later = max(a, b, key=lambda n: (order.get(_base(n), 0), n))
+                nid = _base(later)
+                if nid not in owner:
+                    continue
+                if later.endswith(_EV_SUFFIX):
+                    eonly[owner[nid]].add(nid)
+                    efb[owner[nid]].append(
+                        f"- your observation for {nid} shares the "
+                        f"instrument or wording {f['phrase']!r} with "
+                        f"another entry — use a clearly DIFFERENT "
+                        f"instrument and source")
+                else:
+                    vonly[owner[nid]].add(nid)
+                    vfb[owner[nid]].append(
+                        f"- your blurb for {nid} shares the source or "
                         f"wording {f['phrase']!r} with another claim's "
                         f"blurb — attribute this claim to a clearly "
                         f"DIFFERENT source (different institution, person, "
                         f"and phrasing)")
-            regen_blurbs({cid: "\n".join(dict.fromkeys(v))
-                          for cid, v in vfb.items()}, vonly)
-            vrem = [f for f in qc_checks.blurb_variety(prior_reasons, graph)
+            if vfb:
+                regen_blurbs({cid: "\n".join(dict.fromkeys(v))
+                              for cid, v in vfb.items()}, vonly)
+            if efb:
+                regen_evidence({cid: "\n".join(dict.fromkeys(v))
+                                for cid, v in efb.items()}, eonly)
+            vrem = [f for f in qc_checks.blurb_variety(_variety_sources(),
+                                                       graph)
                     if f["level"] == "failure"]
-        report["blurb_variety"] = {"checked": len(prior_reasons),
+        report["blurb_variety"] = {"checked": len(prior_reasons)
+                                   + len(evidence_texts),
                                    "failures": vfails, "warnings": vwarns,
                                    "remaining": vrem}
-        lines.append(f"blurb variety net: {len(prior_reasons)} blurbs, "
-                     f"{len(vfails)} collision(s), {len(vwarns)} "
+        lines.append(f"blurb variety net: {len(prior_reasons)} blurbs"
+                     + (f" + {len(evidence_texts)} observations"
+                        if evidence_texts else "")
+                     + f", {len(vfails)} collision(s), {len(vwarns)} "
                      f"warning(s), {len(vrem)} remaining")
 
     # ── 4. blind edge gate (props + reason text; no template, no numbers) ─
@@ -1512,7 +1628,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if gates and prior_reasons:
         ks, fails = qc_checks.run_blurb_gate(
             client, graph, glossary, prior_reasons, workers,
-            prime=_prime_once("blurb"))
+            prime=_prime_once("blurb"), semantics=semantics)
         n = len(ks)
         _mark_judged("blurb", ks, fails, glossary)
         fails, errs = _split_gate_errors(fails)
@@ -1524,14 +1640,17 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 ids.add(f["node"])
                 onl[owner[f["node"]]].add(f["node"])
                 fb[owner[f["node"]]].append(
-                    f"- {f['node']}: {f['note']}; restate as a background "
-                    f"rate that sets the case's listed causes aside "
-                    f"explicitly (how often such an outcome comes about "
-                    f"absent any of them)")
+                    f"- {f['node']}: {f['note']}; "
+                    + ("restate as a plain starting-credence stance that "
+                       "neither cites nor leans on any listed cause"
+                       if semantics == "factors" else
+                       "restate as a background rate that sets the case's "
+                       "listed causes aside explicitly (how often such an "
+                       "outcome comes about absent any of them)"))
             regen_blurbs({cid: "\n".join(v) for cid, v in fb.items()}, onl)
             ks2, rem = qc_checks.run_blurb_gate(
                 client, graph, glossary, prior_reasons, workers, only=ids,
-                prime=_prime_once("blurb"))
+                prime=_prime_once("blurb"), semantics=semantics)
             _mark_judged("blurb", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
@@ -1539,6 +1658,71 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                                 "remaining": rem, "gate_errors": errs}
         lines.append(f"blurb gate: {n} internal blurbs, {len(fails)} "
                      f"flagged, {len(rem)} remaining")
+
+    # ── 5b. blind evidence gate (observation + two likelihoods → rows) ────
+    if gates and evidence_texts:
+        setctx("decorate:5b-evidence-gate")
+        ks, fails = qc_checks.run_evidence_gate(
+            client, graph, glossary, evidence_texts, workers,
+            prime=_prime_once("evidence"))
+        n = len(ks)
+        _mark_judged("evidence", ks, fails, glossary)
+        fails, errs = _split_gate_errors(fails)
+        rem = []
+        if fails:
+            fb, ids, onl = defaultdict(list), set(), defaultdict(set)
+            for f in fails:
+                ids.add(f["node"])
+                onl[owner[f["node"]]].add(f["node"])
+                fb[owner[f["node"]]].append(f"- {f['node']}: {f['note']}")
+            regen_evidence({cid: "\n".join(v) for cid, v in fb.items()}, onl)
+            ks2, rem = qc_checks.run_evidence_gate(
+                client, graph, glossary, evidence_texts, workers, only=ids,
+                prime=_prime_once("evidence"))
+            _mark_judged("evidence", ks2, rem, glossary)
+            rem, errs2 = _split_gate_errors(rem)
+            errs += errs2
+        report["evidence_gate"] = {"checked": n, "failures": fails,
+                                   "remaining": rem, "gate_errors": errs}
+        lines.append(f"evidence gate: {n} observations, {len(fails)} "
+                     f"flagged, {len(rem)} remaining")
+
+    # ── 4b. blind gate-text gate (the gated factor pair) ──────────────────
+    if gates and gate_texts:
+        setctx("decorate:4b-gate-text-gate")
+        ks, fails = qc_checks.run_gate_text_gate(
+            client, graph, glossary, gate_texts, workers,
+            prime=_prime_once("gate_text"))
+        n = len(ks)
+        _mark_judged("gate_text", ks, fails, glossary)
+        fails, errs = _split_gate_errors(fails)
+        fails, advisory = _split_advisory(fails)
+        rem = []
+        if fails:
+            fb, keys, onl = defaultdict(list), set(), defaultdict(set)
+            for f in fails:
+                key = (f["gate"], f["source"], f["target"])
+                keys.add(key)
+                onl[owner[f["gate"]]].add(key)
+                g = gate_keys[key]
+                fb[owner[f["gate"]]].append(
+                    f"- gate {f['gate']} on {f['source']} -> {f['target']}: "
+                    f"{f['note']}; while the gate holds the cause "
+                    f"{C.factor_phrase(g['up'], g['down'], 'the outcome')}")
+            regen_gate_texts({cid: "\n".join(v) for cid, v in fb.items()}, onl)
+            ks2, rem = qc_checks.run_gate_text_gate(
+                client, graph, glossary, gate_texts, workers, only=keys,
+                prime=_prime_once("gate_text"))
+            _mark_judged("gate_text", ks2, rem, glossary)
+            rem, errs2 = _split_gate_errors(rem)
+            errs += errs2
+            rem, adv2 = _split_advisory(rem)
+            advisory += adv2
+        report["gate_text_gate"] = {"checked": n, "failures": fails,
+                                    "remaining": rem, "advisory": advisory,
+                                    "gate_errors": errs}
+        lines.append(f"gate-text gate: {n} gates, {len(fails)} flagged, "
+                     f"{len(advisory)} advisory, {len(rem)} remaining")
     if ckpt:
         ckpt("post-gates", lr_reasons, prior_reasons)
 
@@ -1738,12 +1922,45 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                                         "gate_errors": verrs}
                 ks_b, bf = qc_checks.run_blurb_gate(
                     client, graph, gl, prior_reasons, workers,
-                    only=recheck_b, prime=_prime_once("blurb"))
+                    only=recheck_b, prime=_prime_once("blurb"),
+                    semantics=semantics)
                 _mark_judged("blurb", ks_b, bf, gl)
                 bf, verrs = _split_gate_errors(bf)
                 ver["blurb_recheck"] = {"checked": len(ks_b),
                                         "failures": bf,
                                         "gate_errors": verrs}
+            # evidence / gate-text rechecks (1.2 documents): an item whose
+            # claim text or own text changed since it was judged, the
+            # previous pass's flags, and never-judged items
+            prev_ev = {f["node"] for f in
+                       prev.get("evidence_recheck", {}).get("failures", [])}
+            ekeys = {nid for nid in evidence_texts
+                     if nid in changed or nid in prev_ev}
+            ekeys |= _uncovered("evidence", evidence_texts)
+            if ekeys:
+                ks_v, vf = qc_checks.run_evidence_gate(
+                    client, graph, gl, evidence_texts, workers, only=ekeys,
+                    prime=_prime_once("evidence"))
+                _mark_judged("evidence", ks_v, vf, gl)
+                vf, verrs = _split_gate_errors(vf)
+                ver["evidence_recheck"] = {"checked": len(ks_v),
+                                           "failures": vf,
+                                           "gate_errors": verrs}
+            prev_gt = {(f["gate"], f["source"], f["target"]) for f in
+                       prev.get("gate_text_recheck", {}).get("failures", [])}
+            gkeys = {k for k in gate_texts
+                     if any(n in changed for n in k) or k in prev_gt}
+            gkeys |= _uncovered("gate_text", gate_texts)
+            if gkeys:
+                ks_g, gf = qc_checks.run_gate_text_gate(
+                    client, graph, gl, gate_texts, workers, only=gkeys,
+                    prime=_prime_once("gate_text"))
+                _mark_judged("gate_text", ks_g, gf, gl)
+                gf, verrs = _split_gate_errors(gf)
+                gf, gadv = _split_advisory(gf)
+                ver["gate_text_recheck"] = {"checked": len(ks_g),
+                                            "failures": gf, "advisory": gadv,
+                                            "gate_errors": verrs}
             # final-text coverage per gate family: an item is covered iff
             # its CURRENT text carries a successful judgment
             fams = {
@@ -1763,6 +1980,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 "prior_gate": ("prior", set(prior_reasons)),
                 "blurb_gate": ("blurb", {nid for nid in prior_reasons
                                          if kids_of.get(nid)}),
+                "evidence_gate": ("evidence", set(evidence_texts)),
+                "gate_text_gate": ("gate_text", set(gate_texts)),
             }
             ver["coverage"] = {
                 fam: {"items": len(items),
@@ -1782,7 +2001,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                       for k in ("coparent_recheck", "undercut_recheck",
                                 "coupling_recheck", "cluster_recheck",
                                 "edge_recheck", "prior_recheck",
-                                "blurb_recheck", "restatement_recheck")))
+                                "blurb_recheck", "restatement_recheck",
+                                "evidence_recheck", "gate_text_recheck")))
 
     # lr state the edge gate signed off on (unchanged since step 4: steps
     # 5-6 touch only blurbs), so the first sweep's reason-diff is empty.
@@ -1810,6 +2030,12 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         "restatement_recheck": {"failures":
                                 report.get("restatement_gate",
                                            {}).get("remaining", [])},
+        "evidence_recheck": {"failures":
+                             report.get("evidence_gate",
+                                        {}).get("remaining", [])},
+        "gate_text_recheck": {"failures":
+                              report.get("gate_text_gate",
+                                         {}).get("remaining", [])},
     }
     ver, glossary = _verification(g_after_coparent, b_after_prior,
                                   dict(lr_reasons), "verify:1", prev=prev0)
@@ -2164,6 +2390,11 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
     if ckpt:
         ckpt("decorated", lr_reasons, prior_reasons)
+    if extras_out is not None:
+        # the 1.2 text families (empty on a 0.x graph), for describe.enrich
+        extras_out.update({"evidence_texts": dict(evidence_texts),
+                           "gate_texts": dict(gate_texts),
+                           "constituent_texts": dict(constituent_texts)})
     return glossary, prior_reasons, lr_reasons, report, lines
 
 
@@ -2352,9 +2583,21 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         loadbearing_lrs=False, min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=1, judge_client=None,
         models=None, checkpoint_path=None, resume=False, log=print,
-        semantics=C.DEFAULT_SEMANTICS):
+        semantics="auto", hypothesis=None):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
     gold graph.
+
+    INPUT SCHEMAS. A probability-flow 1.2 causal-graph document
+    (`format: "probability-flow/causal-graph"`) is loaded through
+    `nl_wrapper.causal_graph` and decorated under the "factors" semantics
+    (starting-credence blurbs, two-factor relations, evidence / gate /
+    constituent text); the result then also carries `document` — the
+    input document with `name`/`description` written back through pf's
+    writer — and `decorations`, the per-item field sidecar. `hypothesis`
+    overrides the document's own. Anything else is the 0.x path (legacy
+    dict or 0.x native payload) under "odds"/"lr". `semantics="auto"`
+    (default) picks the schema's reading; an explicit value that does not
+    fit the schema is an error.
 
     `semantics` (CLI `--semantics`) names what the input graph's `lr` and
     `prior` fields MEAN, and therefore how every worded rendering of them
@@ -2379,7 +2622,6 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     "restatement_gate" entry (backward compatibility)."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
-    C.check_semantics(semantics)
     if fuzzy and not (lr_template or lr_reason):
         raise ValueError("at least one of lr_template / lr_reason must be on")
     if fuzzy and not (prior_template or prior_reason):
@@ -2387,15 +2629,37 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
             "at least one of prior_template / prior_reason must be on")
     if models:
         client = ModelRouter(client, models)
-    # native ingestion: a probability-flow Argument.to_dict() payload is
-    # accepted directly — converted to the legacy working shape here, and
-    # the result then also carries `gold_native` (the superset: the native
-    # graph with every decoration field grafted on)
-    native = graph if pf_core.is_native(graph) else None
-    if native:
-        graph = pf_core.from_native(native)
+    # schema dispatch: a 1.2 causal-graph document vs the 0.x shapes
+    loaded = None
+    native = None
+    if causal_graph.detect_schema(graph) == causal_graph.SCHEMA_CAUSAL_GRAPH:
+        loaded = causal_graph.load(graph, hypothesis=hypothesis)
+        if loaded.hypothesis is None:
+            raise ValueError("the document names no hypothesis; pass "
+                             "hypothesis=<variable id>")
+        graph = causal_graph.legacy_skeleton(loaded)
+        if semantics in (None, "auto"):
+            semantics = "factors"
+        elif semantics != "factors":
+            raise ValueError(f"a causal-graph document is read under the "
+                             f"'factors' semantics, not {semantics!r}")
     else:
-        graph = pf_core.normalize_legacy(graph)   # pre-switch ntype "root"
+        if semantics in (None, "auto"):
+            semantics = C.DEFAULT_SEMANTICS
+        elif semantics == "factors":
+            raise ValueError("'factors' is the reading of a probability-flow "
+                             "1.2 causal-graph document; this input is the "
+                             "0.x schema")
+        # native ingestion: a probability-flow 0.x Argument.to_dict()
+        # payload is accepted directly — converted to the legacy working
+        # shape here, and the result then also carries `gold_native` (the
+        # superset: the native graph with every decoration field grafted on)
+        native = graph if pf_core.is_native(graph) else None
+        if native:
+            graph = pf_core.from_native(native)
+        else:
+            graph = pf_core.normalize_legacy(graph)   # pre-switch ntype "root"
+    C.check_semantics(semantics)
     p = _prepare(client, graph, seed_topic=seed_topic,
                  domain_hint=domain_hint, tone_hint=tone_hint,
                  concurrency=concurrency,
@@ -2409,12 +2673,14 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     # while the enriched gold stores the `*_template` variant and the raw
     # `*_reason` component whatever the flags say (fuzzy = the both-on
     # composition)
+    extras = {}
     glossary, prior_reasons, lr_reasons, qc_report, dec_lines = _decorate(
         client, graph, p["chunks"], p["topic"], p["hyp_id"],
         p["annotations"], p["reannotate"], concurrency,
         loadbearing=loadbearing_lrs, gates=qc, qc_rounds=qc_rounds,
         judge_client=judge_client, preload=p["preload"],
-        ckpt=p["save_ckpt"], fuzzy=fuzzy, semantics=semantics)
+        ckpt=p["save_ckpt"], fuzzy=fuzzy, semantics=semantics,
+        extras_out=extras)
     qc_report = _structure_qc_report(qc_report)
     gold = describe.enrich(graph, glossary,
                            prior_reasons=prior_reasons,
@@ -2423,7 +2689,13 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                            lr_template=lr_template,
                            prior_reason=prior_reason,
                            lr_reason=lr_reason,
-                           semantics=semantics)
+                           semantics=semantics,
+                           evidence_texts=extras.get("evidence_texts"),
+                           gate_texts=extras.get("gate_texts"),
+                           constituent_texts=extras.get("constituent_texts"))
+    document = decorations = None
+    if loaded is not None:
+        document, decorations = _write_document(loaded, gold)
     p["rep"].stage(f"Stage 3 · decorate "
                    f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
     usage = client.usage_total()
@@ -2438,7 +2710,55 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
             "glossary": glossary, "gold": gold,
             "gold_native": (pf_core.graft_native(native, gold)
                             if native else None),
+            "document": document, "decorations": decorations,
             "qc": qc_report, "usage": usage}
+
+
+def _write_document(loaded, gold):
+    """The decorated 1.2 document (name/description written back through
+    pf's writer) and the decoration SIDECAR — every field the schema has no
+    slot for yet (docs/cpt-schema-mode-spec.md §2b), keyed by variable id,
+    "source->target" edge key, and gate key. Returns (json text, dict)."""
+    nodes = {n["id"]: n for n in gold["nodes"]}
+    props = {nid: n["proposition"] for nid, n in nodes.items()}
+    descs = {nid: n["fuzzy"] for nid, n in nodes.items()}
+    side = {"schema": gold.get("schema"), "semantics": gold.get("semantics"),
+            "hypothesis": gold.get("hypothesis"),
+            "variables": {}, "evidence": {}, "edges": {}, "gates": [],
+            "constitutive": []}
+    for nid, n in nodes.items():
+        side["variables"][nid] = {
+            k: n[k] for k in ("proposition", "fuzzy", "prior_template",
+                              "prior_reason", "prior", "credence_source")
+            if k in n}
+        side["variables"][nid]["credence_template"] = n.get("prior_template")
+        side["variables"][nid]["credence_reason"] = n.get("prior_reason")
+    for nid, ev in (gold.get("evidence") or {}).items():
+        descs[ev["id"]] = ev["fuzzy"]
+        side["evidence"][ev["id"]] = {
+            "claim": nid, "observation": ev.get("observation"),
+            "fuzzy": ev["fuzzy"],
+            "observation_template": ev.get("observation_template"),
+            "observation_reason": ev.get("observation_reason")}
+    for e in gold["edges"]:
+        side["edges"][f"{e['source']}->{e['target']}"] = {
+            k: e[k] for k in ("proposition", "fuzzy", "lr_template",
+                              "lr_reason", "up", "down")
+            if k in e}
+        side["edges"][f"{e['source']}->{e['target']}"].update(
+            relation_template=e.get("lr_template"),
+            relation_reason=e.get("lr_reason"))
+    for g in gold.get("gates") or []:
+        side["gates"].append({k: g.get(k) for k in
+                              ("node", "source", "target", "effect",
+                               "gate_template", "gate_reason", "fuzzy")})
+    for c in gold.get("conjunctions") or []:
+        if c.get("operator"):
+            side["constitutive"].append(
+                {"target": c["target"], "operator": c["operator"],
+                 "leak": c.get("leak", 0.0), "parts": c.get("parts", {})})
+    text = causal_graph.write_back(loaded, props, descs)
+    return text, side
 
 
 # ── offline oracle mock (no API) ───────────────────────────────────────────
@@ -2459,7 +2779,9 @@ def oracle_mock(graph):
     runs offline end to end."""
     import re
 
-    if pf_core.is_native(graph):        # mirror run()'s native ingestion
+    if causal_graph.detect_schema(graph) == causal_graph.SCHEMA_CAUSAL_GRAPH:
+        graph = causal_graph.legacy_skeleton(causal_graph.load(graph))
+    elif pf_core.is_native(graph):        # mirror run()'s native ingestion
         graph = pf_core.from_native(graph)
     else:
         graph = pf_core.normalize_legacy(graph)
@@ -2469,13 +2791,25 @@ def oracle_mock(graph):
         BranchHint,
         BranchPlan,
         ChunkBlurbs,
+        ChunkConstituentTexts,
+        ChunkEdgeFactors,
         ChunkEdgeReasons,
+        ChunkEvidence,
+        ChunkGateTexts,
+        ConstituentText,
         CouplingVerdict,
+        EdgeFactors,
         EdgeReason,
+        EvidenceEstimate,
+        FactorEstimate,
+        GateText,
         IndependenceVerdict,
         LREstimate,
         NodeAnnotationWithEdges,
+        NodeAnnotationWithFactors,
+        NodeAnnotationWithFactorsUC,
         NodeBlurb,
+        NodeEvidence,
         NodeProp,
         PriorEstimate,
         RestatementVerdict,
@@ -2484,9 +2818,22 @@ def oracle_mock(graph):
     nmap = {n["id"]: n for n in graph["nodes"]}
     elr = {(e["source"], e["target"]): e.get("lr")
            for e in graph["edges"]}
+    # 1.2 skeletons: the two factors per edge, the gated pairs, the
+    # evidence rows — the mock's clauses carry them as markers
+    efac = {(e["source"], e["target"]): (e.get("up"), e.get("down"))
+            for e in graph["edges"]}
+    egate = {(g["node"], g["source"], g["target"]): (g["up"], g["down"])
+             for g in graph.get("gates") or []}
+    eev = graph.get("evidence") or {}
 
     def prop(nid):
         return f"claim {nid} holds"
+
+    def _factor_reasons(pairs):
+        return [EdgeFactors(source=s, target=t,
+                            if_true=_mock_factor_clause(efac[(s, t)][0], True),
+                            if_false=_mock_factor_clause(efac[(s, t)][1], False))
+                for s, t in pairs]
 
     def stub(kind, schema, system, user):
         # ── decoration stages: reason clauses / blurbs carry their gold
@@ -2495,11 +2842,50 @@ def oracle_mock(graph):
         if kind == "edge_reasons":
             pairs = list(zip(re.findall(r"source (\S+)", user),
                              re.findall(r"target (\S+)", user)))
+            if schema is ChunkEdgeFactors:
+                return ChunkEdgeFactors(reasons=_factor_reasons(pairs))
             return ChunkEdgeReasons(reasons=[
                 EdgeReason(source=s, target=t,
                            mechanism=_mock_mechanism(elr[(s, t)]),
                            exception=_mock_exception(elr[(s, t)]))
                 for s, t in pairs])
+        if kind == "evidence":
+            ids = re.findall(r"^\s+- (\S+): \"", user, flags=re.M)
+            return ChunkEvidence(evidence=[NodeEvidence(
+                node_id=i,
+                observation=f"{i} archive logs {i} report {i} filed",
+                if_true=f"such a report is near "
+                        f"{eev[i]['p_if'] * 100:.0f}% likely to appear",
+                if_false=f"such a report is near "
+                         f"{eev[i]['p_if_not'] * 100:.0f}% likely to appear")
+                for i in ids if i in eev])
+        if kind == "gate_texts":
+            keys = re.findall(r"- gate (\S+): .*?\n\s+modulates the link from "
+                              r"cause (\S+) .*? to outcome (\S+) ", user,
+                              flags=re.S)
+            return ChunkGateTexts(gates=[GateText(
+                gate=g, source=s, target=t,
+                if_true=_mock_factor_clause(egate[(g, s, t)][0], True),
+                if_false=_mock_factor_clause(egate[(g, s, t)][1], False))
+                for g, s, t in keys if (g, s, t) in egate])
+        if kind == "constituent_texts":
+            keys = re.findall(r"- part (\S+): .*?\n\s+of the whole (\S+) ",
+                              user, flags=re.S)
+            return ChunkConstituentTexts(constituents=[ConstituentText(
+                source=s, target=t,
+                text=f"{s} is one of the parts the whole {t} consists of here")
+                for s, t in keys])
+        if kind == "qc_factors":
+            nums = re.findall(r"factor ([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)",
+                              user.split("Account on file:", 1)[-1])
+            up, down = (float(nums[0]), float(nums[1])) if len(nums) >= 2 \
+                else (1.0, 1.0)
+            return FactorEstimate(up=up, down=down)
+        if kind == "qc_evidence":
+            nums = re.findall(r"near ([0-9.]+)%", user)
+            p1, p0 = (float(nums[0]) / 100, float(nums[1]) / 100) \
+                if len(nums) >= 2 else (0.5, 0.5)
+            return EvidenceEstimate(p_if=p1, p_if_not=p0)
         if kind == "prior_blurbs":
             ids = re.findall(r"- (\S+) \((?:INTERNAL|ROOT)", user)
             return ChunkBlurbs(blurbs=[NodeBlurb(
@@ -2575,14 +2961,20 @@ def oracle_mock(graph):
             # after that phrase would otherwise be parsed as a pair
             header = "YOUR EDGES — write the RELATION"
             tail = user.split(header, 1)[1] if header in user else ""
-            pairs = re.findall(r"edge \S+ \[(\S+) -> (\S+)\]", tail)
-            rs = [EdgeReason(source=s2, target=t2,
-                             mechanism=_mock_mechanism(elr[(s2, t2)]),
-                             exception=_mock_exception(elr[(s2, t2)]))
-                  for s2, t2 in pairs if elr.get((s2, t2)) is not None]
+            pairs = [(s2, t2) for s2, t2 in
+                     re.findall(r"edge \S+ \[(\S+) -> (\S+)\]", tail)
+                     if elr.get((s2, t2)) is not None]
+            factors = "Factors" in schema.__name__
+            rs = (_factor_reasons(pairs) if factors else
+                  [EdgeReason(source=s2, target=t2,
+                              mechanism=_mock_mechanism(elr[(s2, t2)]),
+                              exception=_mock_exception(elr[(s2, t2)]))
+                   for s2, t2 in pairs])
             if kind == "annotate_edges_uc":
                 keys = re.findall(r'return key "([^"]+)"', user)
-                return NodeAnnotationWithEdgesUC(
+                cls = (NodeAnnotationWithFactorsUC if factors
+                       else NodeAnnotationWithEdgesUC)
+                return cls(
                     propositions=[NodeProp(node_id=nid,
                                            proposition=prop(nid))],
                     reasons=rs,
@@ -2590,7 +2982,8 @@ def oracle_mock(graph):
                         UndercutHint(edge=k,
                                      undercutter_domain=f"uc domain {k}")
                         for k in keys])
-            return NodeAnnotationWithEdges(
+            cls = NodeAnnotationWithFactors if factors else NodeAnnotationWithEdges
+            return cls(
                 propositions=[NodeProp(node_id=nid, proposition=prop(nid))],
                 reasons=rs)
         raise ValueError(kind)
@@ -2611,6 +3004,14 @@ def _mock_mechanism(lr):
 def _mock_exception(lr):
     return (f"the outcome can still go the other way despite the cause; "
             f"the factor stays {lr!r}")
+
+
+def _mock_factor_clause(factor, when_true):
+    """The oracle's factors-semantics clause: carries one gold factor as an
+    explicit marker (read back by the qc_factors stub in clause order)."""
+    state = "holding" if when_true else "absent"
+    return (f"with the cause {state}, the outcome's odds move by factor "
+            f"{float(factor)!r} overall")
 
 
 def _load_env_file(path):
@@ -2657,8 +3058,12 @@ def main():
                          "core only — no prior/LR text generation and none "
                          "of the QC related to those two; the gold graph "
                          "carries template-only fuzzy")
-    ap.add_argument("--semantics", choices=list(C.SEMANTICS),
-                    default=C.DEFAULT_SEMANTICS,
+    ap.add_argument("--hypothesis", default=None,
+                    help="(probability-flow 1.2 documents) the variable id "
+                         "under debate, when the document does not name "
+                         "one in its `hypothesis` field")
+    ap.add_argument("--semantics", choices=["auto", *C.SEMANTICS],
+                    default="auto",
                     help="what the input graph's lr/prior numbers MEAN, "
                          "and so how every worded rendering of them is "
                          "phrased (README 'Number semantics'). 'odds' "
@@ -2810,8 +3215,12 @@ def main():
         # are deliberately terse — word bounds are for real models
         args.min_node_text_length = args.max_node_text_length = 0
     # native payloads run directly (run() converts internally and emits the
-    # superset gold); the legacy view drives the input-graph render
-    legacy_view = (pf_core.from_native(graph) if pf_core.is_native(graph)
+    # superset gold); the legacy view drives the input-graph render. A 1.2
+    # causal-graph document has no 0.x render path (see below).
+    is_cg = (causal_graph.detect_schema(graph)
+             == causal_graph.SCHEMA_CAUSAL_GRAPH)
+    legacy_view = (None if is_cg else
+                   pf_core.from_native(graph) if pf_core.is_native(graph)
                    else pf_core.normalize_legacy(graph))
     seed_topic = None
     if args.topic or args.seed is not None:
@@ -2881,7 +3290,8 @@ def main():
               qc=args.qc, qc_rounds=args.qc_rounds,
               judge_client=judge_client, models=models,
               checkpoint_path=checkpoint_path, resume=args.resume,
-              log=stream, semantics=args.semantics)
+              log=stream, semantics=args.semantics,
+              hypothesis=args.hypothesis)
 
     (out / "glossary.json").write_text(json.dumps(res["glossary"], indent=2))
     # enriched gold graph (built in run()): every node/edge carries `proposition`
@@ -2890,12 +3300,26 @@ def main():
     # payload with the decoration fields grafted on.
     (out / "gold-graph.json").write_text(json.dumps(
         res.get("gold_native") or res["gold"], indent=2))
-
-    from . import render
     written_qc = []
     if res.get("qc") is not None:
         (out / "qc_report.json").write_text(json.dumps(res["qc"], indent=2))
         written_qc = ["qc_report.json"]
+    if is_cg:
+        # the decorated 1.2 document (pf's writer) + the field sidecar; the
+        # 0.x renders and viewer do not apply
+        (out / "decorated.causal-graph.json").write_text(res["document"])
+        (out / "decorations.json").write_text(json.dumps(res["decorations"],
+                                                         indent=2))
+        u = res["usage"]
+        print(f"\n=== DONE: decorated (causal-graph) | "
+              f"{u['calls']} calls, {u['in']:,}+{u['out']:,} tok, "
+              f"${u['cost']:.4f} ===", flush=True)
+        print(f"Wrote {out}/: glossary.json, gold-graph.json, "
+              f"{', '.join(written_qc + ['decorated.causal-graph.json', 'decorations.json'])}")
+        print(f"API log: {log_path}", flush=True)
+        return
+
+    from . import render
     # always render the input topology + the labeled gold graph (the input
     # topology with gold propositions as node labels). (graph, file, brief, title)
     renders = [(legacy_view, "input-graph.png", False,

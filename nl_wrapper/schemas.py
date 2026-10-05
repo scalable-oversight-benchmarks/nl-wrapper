@@ -124,6 +124,24 @@ class ChunkEdgeReasons(BaseModel):
     reasons: List[EdgeReason]
 
 
+class EdgeFactors(BaseModel):
+    """The RELATION text of one edge X -> Y under the FACTORS semantics
+    (probability-flow 1.2 documents): two clauses indexed by the CAUSE's
+    truth. `if_true` says what X turning out TRUE does to the odds of Y
+    (landing the edge's UP factor), `if_false` what X turning out FALSE
+    does to them (landing the DOWN factor). Assembled as "Should the cause
+    hold, {if_true}. Should it not, {if_false}." Neither clause names the
+    implicit prior or the raw odds ratio."""
+    source: str             # the cause's node id
+    target: str             # the outcome's node id
+    if_true: str            # 8-16 words; completes "Should the cause hold, …"
+    if_false: str           # 8-16 words; completes "Should it not, …"
+
+
+class ChunkEdgeFactors(BaseModel):
+    reasons: List[EdgeFactors]
+
+
 class NodeAnnotationWithEdges(BaseModel):
     """Per-node annotation: the node's
     proposition plus a reason pair for each of its outgoing inferences to
@@ -144,6 +162,17 @@ class NodeAnnotationWithEdgesUC(NodeAnnotationWithEdges):
     undercutter_domains: List[UndercutHint]
 
 
+class NodeAnnotationWithFactors(BaseModel):
+    """`NodeAnnotationWithEdges` under the factors semantics: the relation
+    clauses are indexed by the cause's truth (EdgeFactors)."""
+    propositions: List[NodeProp]     # exactly one entry: the asked node
+    reasons: List[EdgeFactors]       # one per listed inference (may be [])
+
+
+class NodeAnnotationWithFactorsUC(NodeAnnotationWithFactors):
+    undercutter_domains: List[UndercutHint]
+
+
 class NodeBlurb(BaseModel):
     node_id: str
     blurb: str              # baseline blurb (a source archetype for a root,
@@ -154,6 +183,49 @@ class NodeBlurb(BaseModel):
 
 class ChunkBlurbs(BaseModel):
     blurbs: List[NodeBlurb]
+
+
+# ── probability-flow 1.2 documents: evidence, gates, constituents ──────────
+class NodeEvidence(BaseModel):
+    """The virtual-evidence text of one claim: the OBSERVATION the case has
+    on file about it (the instrument's positive report), plus two clauses
+    indexed by the CLAIM's truth landing P(observation | claim) and
+    P(observation | not claim) in probability bands."""
+    node_id: str            # the CLAIM's id (the evidence node is derived)
+    observation: str        # one sentence: what was observed, by what
+    if_true: str            # 8-16 words; completes "Were the claim true, …"
+    if_false: str           # 8-16 words; completes "Were it false, …"
+
+
+class ChunkEvidence(BaseModel):
+    evidence: List[NodeEvidence]
+
+
+class GateText(BaseModel):
+    """What a gate node does to the edge it modulates while it holds: two
+    clauses indexed by the modulated cause's truth, landing the GATED up
+    and down factors."""
+    gate: str               # the gate node's id
+    source: str             # the modulated cause's id
+    target: str             # the outcome's id
+    if_true: str            # 8-16 words
+    if_false: str           # 8-16 words
+
+
+class ChunkGateTexts(BaseModel):
+    gates: List[GateText]
+
+
+class ConstituentText(BaseModel):
+    """One constitutive edge S -> X: the part's role in what the whole
+    means (required under `and`, sufficient under `or`)."""
+    source: str
+    target: str
+    text: str               # one sentence, 8-24 words
+
+
+class ChunkConstituentTexts(BaseModel):
+    constituents: List[ConstituentText]
 
 
 # ── Decoration QC gates (qc.py) — blind graders, numbers hidden ───────────
@@ -178,6 +250,24 @@ class LREstimate(BaseModel):
                                # pushes Y: "promotes" | "inhibits" |
                                # "unclear" ("" = not asked)
     reasoning: str = ""     # scratchpad; kept last (see note above)
+
+
+class FactorEstimate(BaseModel):
+    """The edge gate's answer under the factors semantics: the two odds
+    multipliers the account conveys (answer fields first, see above)."""
+    up: float               # odds multiplier on Y when X turns out TRUE
+    down: float             # odds multiplier on Y when X turns out FALSE
+    restatement: bool = False
+    addresses_cause: bool = True
+    reasoning: str = ""
+
+
+class EvidenceEstimate(BaseModel):
+    """The evidence gate's answer: the two row probabilities the text
+    conveys."""
+    p_if: float             # P(observation | claim true)
+    p_if_not: float         # P(observation | claim false)
+    reasoning: str = ""
 
 
 class PriorEstimate(BaseModel):

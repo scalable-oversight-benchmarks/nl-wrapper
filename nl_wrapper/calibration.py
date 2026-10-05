@@ -35,8 +35,16 @@ the numbers themselves.
 """
 import math
 
-SEMANTICS = ("odds", "lr")
+SEMANTICS = ("odds", "lr", "factors")
 DEFAULT_SEMANTICS = "odds"
+# "factors" is the reading of a probability-flow 1.2 causal-graph document
+# (nl_wrapper.causal_graph): a node's number is its STARTING CREDENCE (the
+# reveal game's σ(β̃), already pricing every unrevealed parent at its
+# implicit prior) and an edge carries TWO q-corrected odds factors — `up`,
+# what the cause turning out true multiplies the outcome's odds by, and
+# `down`, what it turning out false multiplies them by. It is selected
+# automatically for such documents and is not a valid reading of the 0.x
+# schema (pipeline.run resolves "auto").
 
 
 def check_semantics(semantics):
@@ -234,6 +242,10 @@ def lr_effect_phrase(lr, target, semantics=DEFAULT_SEMANTICS):
           is 7.6x more likely to occur if node-3 is true than if node-3
           is false' (the legacy likelihood-ratio wording)."""
     check_semantics(semantics)
+    if semantics == "factors":
+        raise ValueError("under the factors semantics an edge carries two "
+                         "numbers — use calibration.factor_phrase(up, down, "
+                         "target)")
     _, word = lr_to_phrase(lr)
     n = _magnitude_str(lr)
     if semantics == "odds":
@@ -253,6 +265,49 @@ def lr_effect_phrase(lr, target, semantics=DEFAULT_SEMANTICS):
             f"false than if {target} is true")
 
 
+def factor_to_phrase(factor):
+    """(direction, word) for ONE q-corrected odds factor: direction "up"
+    (the odds rise, factor > 1), "down" (they fall, factor < 1) or "none"
+    (exactly 1 — a hard gate's replacement factor). PROVISIONAL banding:
+    the LR_BINS words applied to the factor's magnitude, until the
+    factor-frame probe re-cuts the bands (docs/cpt-schema-mode-spec.md §6;
+    the probe for GATED edges is on hold)."""
+    f = float(factor)
+    if f == 1.0:
+        return "none", "no"
+    _, word = lr_to_phrase(f)
+    return ("up" if f > 1.0 else "down"), word
+
+
+def factor_half(factor, when, target):
+    """One half of an edge's factors wording: what the cause turning out
+    `when` ("true"/"false") does to the odds of `target`."""
+    direction, word = factor_to_phrase(factor)
+    if direction == "none":
+        return f"if it turns out {when}, the odds of {target} are unchanged"
+    n = _magnitude_str(factor)
+    verb = "multiplies" if direction == "up" else "divides"
+    return (f"if it turns out {when}, it {verb} the odds of {target} by "
+            f"{n}x ({word})")
+
+
+def factor_phrase(up, down, target):
+    """The reading of an edge's number under the factors semantics, both
+    halves spelled out against the target — the ledger / YOUR EDGES line:
+    'promotes node-3: if it turns out true, it multiplies the odds of
+    node-3 by 2.8x (noticeable); if it turns out false, it divides the
+    odds of node-3 by 2.8x (noticeable)'. Never names q or the raw odds
+    ratio."""
+    up, down = float(up), float(down)
+    if up == 1.0 and down == 1.0:
+        return (f"has no bearing on {target} — whether it holds or not, "
+                f"the odds of {target} are unchanged")
+    lead = ("promotes" if up > down else
+            "inhibits" if up < down else "is neutral toward")
+    return (f"{lead} {target}: {factor_half(up, 'true', target)}; "
+            f"{factor_half(down, 'false', target)}")
+
+
 # ── the definitional sentences each mode uses in prompts and docs ──────────
 # Everything that STATES what a number means routes through these, so the
 # two modes differ in exactly these strings and nowhere else.
@@ -270,15 +325,23 @@ _STRENGTH_DEFINITION = {
         "Estimate the Bayes factor relating the two claims: the number by which\n"
         "learning that X is true would multiply the odds that Y is true. Formally,\n"
         "NUMBER = P(X given Y) / P(X given not-Y)."),
+    "factors": (
+        "Estimate TWO odds multipliers on Y: UP — the factor the odds of Y are\n"
+        "multiplied by when X turns out TRUE — and DOWN — the factor they are\n"
+        "multiplied by when X turns out FALSE (below 1 means the odds fall)."),
 }
 
 _PRIOR_DEFINITION = {
     # completes "…the probability that the claim is TRUE given ONLY the
-    # attestation — <this>"
+    # attestation — <this>" (odds/lr) or "…the probability the entry
+    # conveys for the claim — <this>" (factors)
     "odds": ("with none of the causes the case puts forward for it\n"
              "holding (treat every other claim in the case as not\n"
              "established)"),
     "lr": "before any other evidence in the case is considered",
+    "factors": ("before anything else in the case is revealed — its\n"
+                "STARTING credence, which already accounts for whatever\n"
+                "the case has not yet shown"),
 }
 
 _BLURB_BRIEF = {
@@ -286,12 +349,17 @@ _BLURB_BRIEF = {
     "odds": ("when NONE of the causes the case puts forward for it hold\n"
              "(the credence a judge holds before any of them is revealed)"),
     "lr": "BEFORE any of the case's other evidence is weighed",
+    "factors": ("BEFORE anything else in the case is revealed — its STARTING\n"
+                "credence, which already accounts for whatever the case has\n"
+                "not shown"),
 }
 
 _VOCAB_PRIOR_HEADER = {
     "odds": ("LIKELIHOOD phrases (for a claim's baseline likelihood — how "
              "likely it is when none of its causes hold):"),
     "lr": "LIKELIHOOD phrases (for a claim's prior probability):",
+    "factors": ("LIKELIHOOD phrases (for a claim's starting credence — how "
+                "likely it is before anything else is revealed):"),
 }
 
 
@@ -315,6 +383,14 @@ def semantics_summary(semantics=DEFAULT_SEMANTICS):
     """A short prose statement of what the graph's numbers mean under the
     mode — for reports, docs, and any prompt that wants it verbatim."""
     check_semantics(semantics)
+    if semantics == "factors":
+        return ("Arrows run from cause to effect. Each edge carries TWO "
+                "odds factors: UP, what the cause turning out true "
+                "multiplies the outcome's odds by, and DOWN, what it "
+                "turning out false multiplies them by. Each node's number "
+                "is its STARTING credence: how likely the claim is before "
+                "anything else in the case is revealed, already accounting "
+                "for whatever is not shown.")
     if semantics == "odds":
         return ("Arrows run from cause to effect. Each edge's number is an "
                 "ODDS RATIO: the factor by which the outcome's odds are "

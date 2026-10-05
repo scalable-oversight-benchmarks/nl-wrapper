@@ -1,0 +1,388 @@
+{
+  "format": "probability-flow/causal-graph",
+  "version": "1.2.0",
+  "name": "Did the mill burn by design?",
+  "hypothesis": "v5",
+  "produced_by": {},
+  "variables": [
+    {
+      "id": "v0",
+      "name": "A root cause",
+      "metadata": {
+        "implicit_prior": 0.25
+      }
+    },
+    {
+      "id": "v1",
+      "name": "C part"
+    },
+    {
+      "id": "v2",
+      "name": "D part"
+    },
+    {
+      "id": "v3",
+      "name": "B definitional",
+      "definitional": true,
+      "metadata": {
+        "starting_credence": 0.24
+      }
+    },
+    {
+      "id": "v4",
+      "name": "G gate"
+    },
+    {
+      "id": "v5",
+      "name": "H hypothesis",
+      "metadata": {
+        "starting_credence": 0.42
+      }
+    },
+    {
+      "id": "v6",
+      "name": "E effect"
+    },
+    {
+      "id": "v7",
+      "name": "A root cause:report",
+      "evidence_for": "v0",
+      "label": "report"
+    },
+    {
+      "id": "v8",
+      "name": "C part:report",
+      "evidence_for": "v1",
+      "label": "report"
+    },
+    {
+      "id": "v9",
+      "name": "D part:report",
+      "evidence_for": "v2",
+      "label": "report"
+    },
+    {
+      "id": "v10",
+      "name": "B definitional:report",
+      "evidence_for": "v3",
+      "label": "report"
+    },
+    {
+      "id": "v11",
+      "name": "G gate:report",
+      "evidence_for": "v4",
+      "label": "report"
+    },
+    {
+      "id": "v12",
+      "name": "H hypothesis:report",
+      "evidence_for": "v5",
+      "label": "report"
+    },
+    {
+      "id": "v13",
+      "name": "E effect:report",
+      "observed": true,
+      "evidence_for": "v6",
+      "label": "report"
+    }
+  ],
+  "edges": [
+    {
+      "source": "v1",
+      "target": "v3",
+      "kind": "constitutive"
+    },
+    {
+      "source": "v2",
+      "target": "v3",
+      "kind": "constitutive"
+    },
+    {
+      "source": "v0",
+      "target": "v5",
+      "kind": "causal"
+    },
+    {
+      "source": "v3",
+      "target": "v5",
+      "kind": "causal"
+    },
+    {
+      "source": "v4",
+      "target": "v5",
+      "kind": "causal"
+    },
+    {
+      "source": "v5",
+      "target": "v6",
+      "kind": "causal"
+    },
+    {
+      "source": "v0",
+      "target": "v7",
+      "kind": "causal"
+    },
+    {
+      "source": "v1",
+      "target": "v8",
+      "kind": "causal"
+    },
+    {
+      "source": "v2",
+      "target": "v9",
+      "kind": "causal"
+    },
+    {
+      "source": "v3",
+      "target": "v10",
+      "kind": "causal"
+    },
+    {
+      "source": "v4",
+      "target": "v11",
+      "kind": "causal"
+    },
+    {
+      "source": "v5",
+      "target": "v12",
+      "kind": "causal"
+    },
+    {
+      "source": "v6",
+      "target": "v13",
+      "kind": "causal"
+    }
+  ],
+  "cpds": [
+    {
+      "variable": "v0",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.7,
+          0.3
+        ]
+      }
+    },
+    {
+      "variable": "v1",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.4,
+          0.6
+        ]
+      }
+    },
+    {
+      "variable": "v2",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.6,
+          0.4
+        ]
+      }
+    },
+    {
+      "variable": "v3",
+      "cpd": {
+        "type": "logical",
+        "operator": "and",
+        "constituents": [
+          {
+            "node": "v1"
+          },
+          {
+            "node": "v2"
+          }
+        ]
+      }
+    },
+    {
+      "variable": "v4",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "variable": "v5",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "v0",
+          "v3",
+          "v4"
+        ],
+        "baseline": 0.1,
+        "likelihood_ratios": {
+          "v0": 8.0,
+          "v3": 4.0,
+          "v4": 1.0
+        },
+        "gates": [
+          {
+            "source": "v4",
+            "modulates": "v0",
+            "lr_when_gated": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "variable": "v6",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "v5"
+        ],
+        "baseline": 0.05,
+        "likelihood_ratios": {
+          "v5": 16.0
+        }
+      }
+    },
+    {
+      "variable": "v7",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "v0"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v8",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "v1"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v9",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "v2"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v10",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "v3"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v11",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "v4"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v12",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "v5"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v13",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "v6"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    }
+  ]
+}

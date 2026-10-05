@@ -65,6 +65,10 @@ def test_clean_run_reports_full_coverage():
     cov = res["qc"]["final"]["coverage"]
     assert set(cov) == {"edge_gate", "restatement_gate", "coparent_gate",
                         "undercut_gate", "coupling_gate", "cluster_gate",
-                        "prior_gate", "blurb_gate"}
+                        "prior_gate", "blurb_gate",
+                        # 1.2-document families: empty on a 0.x graph
+                        "evidence_gate", "gate_text_gate"}
+    assert cov["evidence_gate"]["items"] == 0
+    assert cov["gate_text_gate"]["items"] == 0
     assert all(c["unjudged_final"] == [] for c in cov.values())
     assert cov["prior_gate"]["items"] == 1    # node-1's blurb

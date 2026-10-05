@@ -29,18 +29,9 @@ from pathlib import Path
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 
-from probability_flow.aspic.argument import Premise, _Claim  # noqa: E402
-from probability_flow.aspic.compile import _reachable  # noqa: E402
-from probability_flow.core import LoopySolver  # noqa: E402
-from probability_flow.visualization.image import (  # noqa: E402
-    DPI,
-    R_NODE,
-    _bezier_point,
-    _boundary,
-    _ctrl_for_rad,
-    _route_rad,
-)
-from probability_flow.visualization.layout import radial_positions  # noqa: E402
+# probability-flow 0.x (aspic + visualization) is imported lazily inside
+# render_svg() / write_viewer(): the 1.2 package shares the import name and
+# has neither (see pf_core).
 
 from . import calibration as C  # noqa: E402
 from . import pf_core  # noqa: E402
@@ -127,6 +118,18 @@ def prepare(raw, stem=""):
 
 def render_svg(legacy, einfo, title):
     """The package render as SVG text, with hit-areas and edge badges."""
+    from probability_flow.aspic.argument import Premise, _Claim
+    from probability_flow.aspic.compile import _reachable
+    from probability_flow.core import LoopySolver
+    from probability_flow.visualization.image import (
+        DPI,
+        R_NODE,
+        _bezier_point,
+        _boundary,
+        _ctrl_for_rad,
+        _route_rad,
+    )
+    from probability_flow.visualization.layout import radial_positions
     conjs = legacy.get("conjunctions")
     arg = pf_core.to_argument(legacy["nodes"], legacy["edges"], conjs)
     claims = [c for c in _reachable(arg.target) if isinstance(c, _Claim)]
@@ -465,6 +468,9 @@ def write_viewer(source, out, title=None):
     n_nodes, n_edges = len(legacy["nodes"]), len(legacy["edges"])
     title = title or f"{stem or 'graph'} — decorated graph"
     svg = render_svg(legacy, einfo, title=f"{n_nodes} nodes, {n_edges} edges")
+    from probability_flow.aspic.argument import _Claim
+    from probability_flow.aspic.compile import _reachable
+    from probability_flow.core import LoopySolver
     arg = pf_core.to_argument(legacy["nodes"], legacy["edges"],
                               legacy.get("conjunctions"))
     m = LoopySolver(arg.bn).marginals(None)

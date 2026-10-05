@@ -378,17 +378,19 @@ STRENGTH_LOADBEARING = """\
     this mode exists to withhold."""
 
 
-def combined_system_prompt(loadbearing=False):
+def combined_system_prompt(loadbearing=False, semantics=C.DEFAULT_SEMANTICS):
     """The annotation system prompt: the one-node-per-call intro, the
     shared proposition rules, the strength block, and the rules for
-    relations. Run-stable — one cacheable prefix for every call of the
-    run (the per-run context is appended by `_run_context`)."""
+    relations (the mechanism/exception contract, or under the "factors"
+    semantics the two-truth-state contract). Run-stable — one cacheable
+    prefix for every call of the run (the per-run context is appended by
+    `_run_context`)."""
     from . import reasons as _reasons
     strength = (STRENGTH_LOADBEARING if loadbearing else STRENGTH_DEFAULT)
     rules = SYSTEM_RULES.replace("the chunk instructions",
                                  "the call's instructions")
     return (_SYSTEM_INTRO_COMBINED + rules + strength
-            + _reasons.combined_edge_block(loadbearing))
+            + _reasons.combined_edge_block(loadbearing, semantics))
 
 
 def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
@@ -648,9 +650,20 @@ class _Geometry:
                                      []).append(e)
         self.conj_sources = {g["target"]: list(g["sources"])
                              for g in graph.get("conjunctions") or []}
+        # a 1.2 constitutive group names its operator (and / or); a 0.x
+        # noisy-AND conjunction has none and reads as "and"
+        self.conj_ops = {g["target"]: (g.get("operator") or "and")
+                         for g in graph.get("conjunctions") or []}
 
     def other(self, e, nid):
         return e["target"] if e["source"] == nid else e["source"]
+
+
+def _conj_rule(op):
+    """How a definitional whole follows from its parts, in words."""
+    return ("it holds exactly when ALL of them hold" if op == "and"
+            else "it holds exactly when AT LEAST ONE of them holds"
+            if op == "or" else f"it holds by the rule '{op}' over them")
 
 
 def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
@@ -773,13 +786,37 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                   f"when ALL of them hold together (a conjunction — one "
                   f"joint inference, no relation text for its links); "
                   f"write an OUTCOME that requires each of them")
+    elif nid in geo.conj_sources:
+        # a DEFINITIONAL whole on the cause side: written before its parts
+        # (target first), which are then written AS PARTS OF IT
+        members = geo.conj_sources[nid]
+        rule = _conj_rule(geo.conj_ops.get(nid, "and"))
+        nb.append(f"  - it is DEFINED by its constituents "
+                  f"{', '.join(_fellow_label(m) for m in members)}: {rule} "
+                  f"(a definition, not a causal link — its parts are "
+                  f"written after it, each as a part of what this claim "
+                  f"MEANS). Write it as ONE claim whose truth is settled "
+                  f"by those parts together, without listing them")
     for t, members in geo.conj_sources.items():
-        if nid in members and t in geo.down:
-            others = sorted(set(members) - {nid})
-            lab = ", ".join(_fellow_label(m) for m in others) or "nothing else"
+        if nid not in members:
+            continue
+        others = sorted(set(members) - {nid})
+        lab = ", ".join(_fellow_label(m) for m in others) or "nothing else"
+        rule = _conj_rule(geo.conj_ops.get(t, "and"))
+        if t in geo.down:
             nb.append(f"  - it is one of the JOINT causes of the effect {t} "
                       f"(written after this one), together with {lab}: {t} "
                       f"comes about only when all of them hold")
+        else:
+            op = geo.conj_ops.get(t, "and")
+            part = ("one of the conditions it requires — it cannot hold "
+                    "without this" if op == "and" else
+                    "one of the ways it can hold — this alone suffices")
+            nb.append(f"  - it is a CONSTITUENT of {t} (written above, "
+                      f"FIXED), alongside {lab}: {rule}; this node is "
+                      f"{part}. Write a PART of what {t} means — more "
+                      f"concrete than {t}, never a cause of it and never "
+                      f"a rewording of it")
     if len(as_effect_of) > 1:
         nb.append(f"    it is ONE outcome with "
                   f"{len(as_effect_of)} causes above: each must be able "
@@ -926,12 +963,32 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     (calibration.SEMANTICS) picks how each edge's number is spelled out
     in the ledger and the YOUR EDGES block."""
     from . import reasons as _reasons
-    C.check_semantics(semantics)
-    sysp = combined_system_prompt(loadbearing) + _run_context(
+    from .schemas import NodeAnnotationWithFactors, NodeAnnotationWithFactorsUC
+    factors = C.check_semantics(semantics) == "factors"
+    sysp = combined_system_prompt(loadbearing, semantics) + _run_context(
         topic, hypothesis=hypothesis, min_words=min_words,
         max_words=max_words, strand_map=strand_map)
     geo = _Geometry(graph)
     prefix = [_CASE_HEADER]
+    # the relation contract: (clause labels, assembler, schemas)
+    if factors:
+        labels = ("if_true", "if_false")
+        assemble = _reasons.assemble_factor_relation
+        schema_plain, schema_uc = (NodeAnnotationWithFactors,
+                                   NodeAnnotationWithFactorsUC)
+        ask_clauses = ("if_true: what this cause turning out TRUE does to "
+                       "the odds of its outcome; if_false: what it turning "
+                       "out FALSE does to them — each landing its stated "
+                       "factor")
+    else:
+        labels = ("mechanism", "exception")
+        assemble = _reasons.assemble_relation
+        schema_plain, schema_uc = (NodeAnnotationWithEdges,
+                                   NodeAnnotationWithEdgesUC)
+        ask_clauses = ("mechanism: how this cause brings its outcome about "
+                       "or holds it off; exception: how the outcome can "
+                       "still go the other way despite it — both with the "
+                       "cause holding")
 
     def _ledger(case, case_lr):
         return case_ledger_lines(graph, case, case_lr, semantics)
@@ -962,10 +1019,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             ask = (f"Return the proposition for {nid} ONLY (one entry, "
                    f"keyed to exactly {nid}) and the two clauses for EACH "
                    f"edge under YOUR EDGES, keyed by the exact source "
-                   f"and target ids shown (mechanism: how this cause "
-                   f"brings its outcome about or holds it off; exception: "
-                   f"how the outcome can still go the other way despite "
-                   f"it — both with the cause holding).")
+                   f"and target ids shown ({ask_clauses}).")
         else:
             ask = (f"Return the proposition for {nid} ONLY — one entry, "
                    f"keyed to exactly {nid}.")
@@ -1024,8 +1078,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         for _attempt in range(2):
             ann = client.structured(
                 kind="annotate_edges_uc" if mint else "annotate_edges",
-                schema=(NodeAnnotationWithEdgesUC if mint
-                        else NodeAnnotationWithEdges),
+                schema=schema_uc if mint else schema_plain,
                 system=sysp, user=user)
             errs = []
             for mkey, _ucs in mint:
@@ -1072,9 +1125,9 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                                 f"{_reasons.edge_id(e)} [{pk[0]} -> "
                                 f"{pk[1]}]")
                     continue
+                clauses = tuple(getattr(r, lab) for lab in labels)
                 bad = []
-                for label, clause in (("mechanism", r.mechanism),
-                                      ("exception", r.exception)):
+                for label, clause in zip(labels, clauses):
                     n = len(_reasons._clause(clause).split())
                     if not 4 <= n <= 30:
                         # stated target stays stricter than the enforced
@@ -1084,8 +1137,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                 if bad:
                     errs.append("; ".join(bad))
                 else:
-                    pair_ok[pk] = _reasons.assemble_relation(
-                        r.mechanism, r.exception)
+                    pair_ok[pk] = assemble(*clauses)
             if not errs:
                 break
             user = (user + "\n\nYOUR PREVIOUS ATTEMPT was rejected:\n"
@@ -1130,7 +1182,7 @@ def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
     differ from every proposition in the case. Returns the new
     proposition; raises ValueError when both attempts fail."""
     C.check_semantics(semantics)
-    sysp = combined_system_prompt(loadbearing) + _run_context(
+    sysp = combined_system_prompt(loadbearing, semantics) + _run_context(
         topic, hypothesis=hypothesis, min_words=min_words,
         max_words=max_words, strand_map=strand_map)
     geo = _Geometry(graph)

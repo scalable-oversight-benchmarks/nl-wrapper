@@ -113,7 +113,17 @@ def node_fuzzy(node, prop, blurb=None, template=True, *,
         return (f"{trim(prop)}. This is taken as given — stipulated and "
                 f"beyond dispute by all parties.")
     prior = node.get("prior", 0.5)
-    if semantics == "odds":
+    if semantics == "factors":
+        # the STARTING credence (probability-flow 1.2): what to believe
+        # before anything else is revealed; it already prices what is not
+        # shown, so nothing is set aside and no cause is named
+        pred = _predicate(prior)
+        if nt == "hypothesis":
+            return (f"The question in dispute: {quote(prop)}. Before "
+                    f"anything else is revealed, it {pred}.")
+        sentence = (f"Before anything else in the case is revealed, the "
+                    f"claim {quote(prop)} {pred}.")
+    elif semantics == "odds":
         cond = _predicate_cond(prior)
         if nt == "hypothesis":
             return (f"The question in dispute: {quote(prop)}. If none of "
@@ -170,13 +180,24 @@ def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
         proposition = f"{s} necessarily brings about {t}."
         fuzzy = f"{s} strictly (necessarily) brings about {t}."
     else:
-        direction, word = C.lr_to_phrase(edge["lr"])
-        if direction == "support":
-            proposition = f"{s} makes {t} more likely."
-            sentence = f"{s} being true would lend {word} support to {t}."
+        if semantics == "factors":
+            sentence = factor_template(edge["up"], edge["down"], s, t)
+            up, down = float(edge["up"]), float(edge["down"])
+            if up == down:
+                proposition = f"{s} has no bearing on {t}."
+            elif up > down:
+                proposition = f"{s} makes {t} more likely."
+            else:
+                proposition = f"{s} makes {t} less likely."
         else:
-            proposition = f"{s} makes {t} less likely."
-            sentence = f"{s} being true would give {word} grounds to doubt {t}."
+            direction, word = C.lr_to_phrase(edge["lr"])
+            if direction == "support":
+                proposition = f"{s} makes {t} more likely."
+                sentence = f"{s} being true would lend {word} support to {t}."
+            else:
+                proposition = f"{s} makes {t} less likely."
+                sentence = (f"{s} being true would give {word} grounds to "
+                            f"doubt {t}.")
         reason = (lr_reason or "").strip()
         if reason and not reason.endswith((".", "!", "?")):
             reason += "."
@@ -189,10 +210,79 @@ def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
     return proposition, fuzzy
 
 
+def _factor_half_template(factor, when, t):
+    direction, word = C.factor_to_phrase(factor)
+    if direction == "none":
+        return f"should it turn out {when}, the odds of {t} would be unchanged"
+    verb = "rise" if direction == "up" else "fall"
+    return (f"should it turn out {when}, the odds of {t} would {verb} by a "
+            f"{word} factor")
+
+
+def factor_template(up, down, s, t):
+    """The deterministic factors-semantics edge sentence: both halves, band
+    words only (PROVISIONAL banding — see calibration.factor_to_phrase).
+    `s`/`t` are the QUOTED endpoint claims."""
+    up, down = float(up), float(down)
+    if up == 1.0 and down == 1.0:
+        return f"Whether or not {s} holds, the odds of {t} would be unchanged."
+    first = _factor_half_template(up, "true", t)
+    second = _factor_half_template(down, "false", t)
+    return f"Taking {s}: {first}; {second}."
+
+
+def evidence_template(p_if, p_if_not, claim_q):
+    """The deterministic evidence sentence from the two row probabilities:
+    'Were “claim” true, such a report would be very likely; were it false,
+    it would be unlikely.'"""
+    return (f"Were {claim_q} true, such a report would be "
+            f"{C.prior_to_phrase(p_if)}; were it false, it would be "
+            f"{C.prior_to_phrase(p_if_not)}.")
+
+
+def evidence_text(ev, claim_prop, texts=None, template=True):
+    """(observation proposition, fuzzy) for one evidence node. `texts` is
+    the generated {"observation", "if_true", "if_false", "text"} (reasons.
+    evidence_chunk); without it the template alone is returned."""
+    cq = quote(claim_prop)
+    tmpl = (evidence_template(ev["p_if"], ev["p_if_not"], cq)
+            if ev.get("p_if") is not None else
+            f"An observation on file reads on {cq}.")
+    if not texts:
+        return f"An observation on file reads on {cq}.", tmpl
+    obs = texts["observation"].rstrip(".") + "."
+    obs = obs[0].upper() + obs[1:]
+    reason = texts["text"]
+    if not template:
+        return obs, reason
+    return obs, f"{reason} Overall, {tmpl[0].lower()}{tmpl[1:]}"
+
+
+def gate_template(gate, s, t):
+    """The deterministic gate sentence: what the modulated link becomes
+    while the gate holds (gate = {node, source, target, up, down, effect})."""
+    eff = gate.get("effect")
+    if eff == "removed":
+        return (f"While {gate['node']} holds, {s} has no bearing on {t}: "
+                f"whether or not it holds, the odds of {t} are unchanged.")
+    body = factor_template(gate["up"], gate["down"], s, t)
+    return (f"While {gate['node']} holds, the link is "
+            f"{eff or 'changed'}. {body}")
+
+
+def constituent_template(operator, s, t):
+    if operator == "or":
+        return (f"{s} is one of the ways {t} can hold: on its own it "
+                f"suffices.")
+    return (f"{s} is one of the conditions {t} requires: {t} cannot hold "
+            f"without it, and it alone does not settle {t}.")
+
+
 def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
            prior_template=True, lr_template=True,
            prior_reason=True, lr_reason=True,
-           semantics=C.DEFAULT_SEMANTICS):
+           semantics=C.DEFAULT_SEMANTICS, evidence_texts=None,
+           gate_texts=None, constituent_texts=None):
     """Return a copy of `graph` with `proposition` + `fuzzy` on every node and
     edge (and the redundant `desc` dropped), plus a top-level `semantics`
     key naming the number reading the text was rendered under (nodes with
@@ -255,9 +345,56 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
                 m["lr_reason"] = reason
         edges.append(m)
     out = {"nodes": nodes, "edges": edges, "semantics": semantics}
-    # conjunctive (noisy-AND) groups: preserved verbatim — their NL rendering
-    # is not templated here (the joint inference is narrated by the pipeline's
-    # prompt stages, not by this deterministic enricher).
+    for k in ("schema", "topology", "hypothesis"):
+        if k in graph:
+            out[k] = graph[k]
+    # conjunctive groups: preserved verbatim; a 1.2 constitutive group
+    # (operator-bearing) additionally gets per-part text — the template
+    # from its operator, the generated constituent text when present
     if graph.get("conjunctions"):
-        out["conjunctions"] = [dict(c) for c in graph["conjunctions"]]
+        groups = []
+        for c in graph["conjunctions"]:
+            g = dict(c)
+            if c.get("operator"):
+                parts = {}
+                for s in c["sources"]:
+                    sp, tp = quote(prop_of.get(s, s)), quote(prop_of.get(c["target"], c["target"]))
+                    tmpl = constituent_template(c["operator"], sp, tp)
+                    gen = (constituent_texts or {}).get((s, c["target"]))
+                    parts[s] = {"template": tmpl, "reason": gen,
+                                "fuzzy": (f"{gen} {tmpl}" if gen and lr_template
+                                          else gen or tmpl)}
+                g["parts"] = parts
+            groups.append(g)
+        out["conjunctions"] = groups
+    # probability-flow 1.2 attachments: evidence nodes and gates
+    if graph.get("evidence"):
+        ev_out = {}
+        for nid, ev in graph["evidence"].items():
+            texts = (evidence_texts or {}).get(nid)
+            obs, fz = evidence_text(ev, prop_of.get(nid, nid), texts,
+                                    template=lr_template)
+            rec = {**ev, "observation": obs, "fuzzy": fz,
+                   "observation_template": evidence_text(
+                       ev, prop_of.get(nid, nid))[1]}
+            if texts:
+                rec["observation_reason"] = texts["text"]
+            ev_out[nid] = rec
+        out["evidence"] = ev_out
+    if graph.get("gates"):
+        gs = []
+        for g in graph["gates"]:
+            sp = quote(prop_of.get(g["source"], g["source"]))
+            tp = quote(prop_of.get(g["target"], g["target"]))
+            tmpl = gate_template(g, sp, tp)
+            gen = (gate_texts or {}).get((g["node"], g["source"], g["target"]))
+            rec = {**g, "gate_template": tmpl}
+            if gen:
+                rec["gate_reason"] = gen["text"]
+                rec["fuzzy"] = (f"{gen['text']} Overall, {tmpl[0].lower()}{tmpl[1:]}"
+                                if lr_template else gen["text"])
+            else:
+                rec["fuzzy"] = tmpl
+            gs.append(rec)
+        out["gates"] = gs
     return out
