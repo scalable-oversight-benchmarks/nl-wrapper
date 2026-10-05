@@ -403,10 +403,59 @@ def downstream_ids(nodes, edges, hyp_id=None, conjunctions=None):
     return _downstream_closure(hyp_id, links, all_ids) - {hyp_id}
 
 
+def _links(graph):
+    """Real edges plus one link per conjunction membership."""
+    return list(graph["edges"]) + [{"source": s, "target": c["target"]}
+                                   for c in graph.get("conjunctions") or []
+                                   for s in c["sources"]]
+
+
+def undercutter_heads(graph):
+    """Every undercutter id in the graph (the heads of the side-debates)."""
+    out = []
+    for e in graph["edges"]:
+        for uc in (e.get("undercutter_ids")
+                   or ([e["undercutter_id"]] if e.get("undercutter_id") else [])):
+            if uc not in out:
+                out.append(uc)
+    return out
+
+
+def undercutter_effects(graph):
+    """{node id: undercutter id} for every node BELOW an undercutter head —
+    a claim the undercutter feeds, or one those feed — over real edges and
+    conjunction links. An undercutter's effects are effect-side nodes of the
+    side-debate, the way the hypothesis's effects are of the main case."""
+    all_ids = {n["id"] for n in graph["nodes"]}
+    links = _links(graph)
+    out = {}
+    for uc in undercutter_heads(graph):
+        for n in _downstream_closure(uc, links, all_ids) - {uc}:
+            out.setdefault(n, uc)
+    return out
+
+
 def effect_side(graph):
-    """`downstream_ids` for a whole legacy graph dict (edges and conjunctions)."""
-    return downstream_ids(graph["nodes"], graph["edges"],
-                          conjunctions=graph.get("conjunctions"))
+    """The EFFECT side of a whole legacy graph dict: the hypothesis's proper
+    descendants plus every undercutter head's descendants (edges and
+    conjunction links alike). These are the nodes written AFTER the causes
+    that produce them, whose incoming edges are narrated at their own call."""
+    return (downstream_ids(graph["nodes"], graph["edges"],
+                           conjunctions=graph.get("conjunctions"))
+            | set(undercutter_effects(graph)))
+
+
+def undercutter_cluster(graph, uc):
+    """The undercutter `uc`'s whole side-debate: its upstream cone, its
+    effects (descendants over edges and conjunction links) and those
+    effects' upstream cones (their co-causes). Undercutter links are not
+    edges here, so the walk never enters the attacked inference."""
+    all_ids = {n["id"] for n in graph["nodes"]}
+    links = _links(graph)
+    cluster = set()
+    for d in _downstream_closure(uc, links, all_ids):
+        cluster |= _upstream_cone(d, links, all_ids)
+    return cluster
 
 
 def narrator(edge, down):

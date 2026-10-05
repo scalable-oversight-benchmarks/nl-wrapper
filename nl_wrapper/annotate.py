@@ -639,6 +639,7 @@ class _Geometry:
     def __init__(self, graph):
         self.nmap = {n["id"]: n for n in graph["nodes"]}
         self.down = pf_core.effect_side(graph)
+        self.uc_effects = pf_core.undercutter_effects(graph)   # node -> its undercutter
         self.inc, self.out, self.narrated = {}, {}, {}
         for e in graph["edges"]:
             self.inc.setdefault(e["target"], []).append(e)
@@ -683,7 +684,12 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
 
     role = chunking._ROLE.get(geo.nmap[nid].get("ntype"), "claim")
     nb = [f"YOUR NODE — {nid} [{role}]:"]
-    if nid in geo.down:
+    if nid in geo.uc_effects:
+        nb.append(f"  - it lies BELOW the undercutter {geo.uc_effects[nid]}, "
+                  f"on the EFFECT side of that side-debate: an outcome the "
+                  f"undercutter's claim produces (see the EFFECT NODES rule); "
+                  f"it is not an effect of the main case's hypothesis")
+    elif nid in geo.down:
         nb.append("  - it lies BELOW the hypothesis, on the EFFECT side of "
                   "the case: an outcome its causes produce (see the "
                   "EFFECT NODES rule)")
@@ -840,7 +846,7 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
                    or ([e["undercutter_id"]]
                        if e.get("undercutter_id") else []))
             if any(nid == uc or nid in
-                   chunking.evidence_cone(graph, uc) for uc in ucs):
+                   chunking.undercutter_cluster(graph, uc) for uc in ucs):
                 ns = {"label": f"{mkey}/undercutter",
                       "domain": reg[mkey],
                       "avoid": [s["label"] for s in strand_map]}

@@ -161,8 +161,12 @@ def render_svg(legacy, einfo, title):
     def _curve(u, v, attacks=None):
         cu = pos[u]
         if attacks:
+            # the undercut arrow lands on the midpoint of the attacked edge's
+            # drawn ARC (a bowed edge's curve, not its chord), as the renderer
+            # draws it
             a, b = attacks
-            end = ((pos[a][0] + pos[b][0]) / 2, (pos[a][1] + pos[b][1]) / 2)
+            _pts, s0, c0, e0 = _curve(a, b)
+            end = _bezier_point(s0, c0, e0, 0.5)
             start = _boundary(cu, end, marker_of(u))
             rad = 0.0
         else:

@@ -384,3 +384,82 @@ def test_cause_side_conjunction_order_is_unchanged():
     order = annotate._own_order_combined(g, own["c"])
     pos = {n: i for i, n in enumerate(order)}
     assert pos["c"] < pos["a"] and pos["c"] < pos["b"]
+
+
+# ── undercutter subgraphs with descendants ────────────────────────────────
+
+def _uc_effect_graph():
+    """H <- A, with A -> H undercut by U; U -> V <- K (an effect of the
+    undercutter with a co-cause), V -> W. Built with probability-flow."""
+    from probability_flow.aspic import Conclusion, Premise
+    h = Conclusion("H", prior=0.4)
+    a = h.support(Premise("A", prior=0.4), lr=4.0)
+    u = Conclusion("U", prior=0.3)
+    u.support(Premise("Pu", prior=0.4), lr=2.0)
+    h.undercut(a, by=u)
+    v = Conclusion("V", prior=0.2)
+    v.support(u, lr=4.0)
+    v.support(Premise("K", prior=0.3), lr=2.0)
+    w = Conclusion("W", prior=0.2)
+    w.support(v, lr=3.0)
+    return pf_core.from_native(h.assemble().to_dict())
+
+
+def test_undercutter_effects_are_effect_side_nodes_of_their_side_debate():
+    g = _uc_effect_graph()
+    assert pf_core.undercutter_heads(g) == ["u"]
+    assert pf_core.undercutter_effects(g) == {"v": "u", "w": "u"}
+    assert pf_core.effect_side(g) == {"v", "w"}          # not descendants of H
+    assert pf_core.undercutter_cluster(g, "u") == {"u", "pu", "v", "k", "w"}
+    narr = chunking.narrators(g)
+    assert narr[("u", "v")] == "v" and narr[("k", "v")] == "v" and narr[("v", "w")] == "w"
+    assert narr[("a", "h")] == "a"
+    hyp, chunks = chunking.chunk_graph(g)
+    own = {n: c for c in chunks for n in c["own"]}
+    assert set(own) == {n["id"] for n in g["nodes"]}         # every node owned
+    assert own["u"] is own["a"]                                # head with the narrator
+    assert own["v"]["comp"] == "u" and own["w"]["comp"] == "u" and own["k"]["comp"] == "u"
+    assert own["v"]["kind"] == "undercut" and own["v"]["targets"] == ["u"]
+    assert own["pu"] is own["u"]          # a bare sub-argument folds into its host chunk
+    assert "v" in own["u"]["inputs"]      # the effect is written elsewhere, after U
+
+
+def test_undercutter_effects_are_written_after_the_undercutter():
+    g = _uc_effect_graph()
+    kinds, prompts = [], []
+    pipeline.run(LLMClient(mock=_recording(kinds, prompts, graph=g)), g,
+                 log=lambda *a, **k: None)
+    calls = [re.search(r"proposition for (\S+)\s+ONLY", u).group(1)
+             for k, _, u in prompts
+             if k in ("annotate_edges", "annotate_edges_uc")]
+    pos = {n: i for i, n in enumerate(calls)}
+    assert pos["a"] < pos["u"] < pos["v"] < pos["w"] and pos["k"] < pos["v"]
+    uv = next(u for k, _, u in prompts if k == "annotate_edges"
+              and "proposition for v ONLY" in u)
+    assert "it lies BELOW the undercutter u, on the EFFECT side of that side-debate" in uv
+    assert "it is an EFFECT of u (edge" in uv
+    assert "[u -> v]" in uv.split("YOUR EDGES — write", 1)[1]
+    assert "SIDE-DEBATE" in uv                            # still the undercut chunk's framing
+    # step-3 ownership: the chunk owning V and W narrates their edges
+    _, chunks = chunking.chunk_graph(g)
+    own = {n: c for c in chunks for n in c["own"]}
+    glossary = {n["id"]: f"claim {n['id']} holds" for n in g["nodes"]}
+    seen = []
+
+    def stub(kind, schema, system, user):
+        seen.append(user)
+        return pipeline.oracle_mock(g)(kind=kind, schema=schema, system=system, user=user)
+    out = reasons.edge_reasons_chunk(LLMClient(mock=stub), g, own["v"], glossary,
+                                     SimpleNamespace(world="w", tone="t"))
+    assert {("u", "v"), ("k", "v"), ("v", "w")} <= set(out)
+
+
+def test_undercutter_strand_covers_its_effects():
+    g = _uc_effect_graph()
+    kinds = []
+    res = pipeline.run(LLMClient(mock=_recording(kinds, graph=g)), g,
+                       log=lambda *a, **k: None)
+    from nl_wrapper.pipeline import _strand_map
+    strands, n2s = _strand_map(g, res["topic"])
+    assert n2s["v"] == n2s["w"] == n2s["k"] == n2s["u"] == "a->h/undercutter"
+    assert res["qc"]["final"]["unreasoned_edges"] == []

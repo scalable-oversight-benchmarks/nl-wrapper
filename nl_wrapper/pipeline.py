@@ -85,7 +85,7 @@ def _strand_map(graph, topic):
         for uc in (e.get("undercutter_ids")
                    or ([e["undercutter_id"]]
                        if e.get("undercutter_id") else [])):
-            for nid in chunking.evidence_cone(graph, uc):
+            for nid in chunking.undercutter_cluster(graph, uc):
                 node2strand[nid] = f"{u.edge}/undercutter"
     return strands, node2strand
 
@@ -109,7 +109,7 @@ def _undercut_domain_maps(graph, topic):
         if h is None:
             continue
         for uc in ucs:
-            for nid in chunking.evidence_cone(graph, uc):
+            for nid in chunking.undercutter_cluster(graph, uc):
                 overrides[nid] = h.undercutter_domain
     return overrides
 

@@ -70,6 +70,13 @@ def evidence_cone(graph, head):
     return pf_core.collect_branch_nids(head, edges, all_ids)
 
 
+def undercutter_cluster(graph, uc):
+    """The whole side-debate headed by undercutter `uc`: its evidence cone
+    plus its effects and their co-causes (see pf_core.undercutter_cluster).
+    This is the node set an undercutter strand covers."""
+    return pf_core.undercutter_cluster(graph, uc)
+
+
 def top_level_branches(graph):
     """The hypothesis's d-separated strands (one per group), each as
     {branch_id (representative head), heads, cone (node ids), depth, side}.
@@ -389,7 +396,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
     # sub-argument is its own component feeding the head. Process in
     # dependency order so the host chunk (and, for nesting, the enclosing
     # sub-argument) already exists.
-    down = pf_core.downstream_ids(nodes, edges, hyp, conjs)
+    down = pf_core.effect_side(graph)     # the hypothesis's AND undercutters' effects
     todo = [(e["source"], e["target"], e["undercutter_id"]) for e in edges
             if e.get("undercutter_id")]
     progress = True
@@ -408,10 +415,21 @@ def chunk_graph(graph, max_size=5, min_size=3):
             host["own"].update(added)
             claimed.update(added)
             for x in added:
-                x_cone = pf_core._upstream_cone(x, tedges, all_ids)
+                # the side-debate on both sides of its head: the
+                # sub-argument feeding x (grown upward, as any branch) and
+                # x's own effects with their co-causes (grown away from x,
+                # like an effect cone off the hypothesis)
+                x_cone = pf_core.undercutter_cluster(graph, x)
                 for p in parents[x]:                  # sub-argument feeds x
                     if p in x_cone and p not in claimed:
                         chunk_around(p, x_cone, comp=u)
+                below = x_cone - pf_core._upstream_cone(x, tedges, all_ids)
+                if below:
+                    nxt_d, dist = _downstream_growth(below, x, parents, children)
+                    for ch in sorted(children[x], key=_nat):
+                        if ch in below and ch not in claimed:
+                            chunk_around(ch, below, comp=u, nxt=nxt_d,
+                                         lvl=lambda n, d=dist: d.get(n, 0))
             progress = True
         todo = deferred
     for s, t, u in todo:                              # cyclic fallback
