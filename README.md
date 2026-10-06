@@ -412,10 +412,21 @@ names re-derived) and `decorations.json`, the sidecar of every text field the
 schema has no slot for yet (templates, reasons, per-edge relations, gate and
 constituent text), `causal-graph.png` (pf's renderer) and `viewer.html` —
 the interactive viewer for these decorations (`nl_wrapper.cg_viewer`, also
-reached through `tools/graph_viewer.py <dir>`): a layered picture with the
-hypothesis, roots, claims, definitional wholes, gates (dashed arrows onto the
-edge they modulate) and evidence nodes, each clickable, with the numbers the
-text must land and pf 1.2's posteriors in the side panel. `--hypothesis`
+reached through `tools/graph_viewer.py <dir-or-document> [--layout
+radial|layered]`): by default the 0.x argument renderer's own picture, ported
+into `nl_wrapper.cg_radial` — its radial layout (the hypothesis at the
+centre, each d-separated strand in its own sector with the depth rings
+growing outward, the effect side in an arc at the bottom, edges bowed clear
+of nodes) and its matplotlib drawing (serif labels fitted into premise boxes
+and conclusion circles, edges on the graded promote/inhibit colour scale with
+the colourbar, `or=` edge labels, the legend), with gates in the undercutter's
+role (dotted purple arrows onto the midpoint of the arc they modulate; the
+gate node rings with the source it modulates), constitutive links in the
+conjunction's (amber `&` / `∨`), and evidence nodes as small boxes beside
+their claim — each item clickable, with the numbers the text must land and
+pf 1.2's posteriors in the side panel. Without matplotlib a plain-SVG version
+of the same layout is drawn. It renders an undecorated document too
+(placeholder names, template text). `--hypothesis`
 supplies the debated variable for a skeleton that names none. Noisy CPDs are
 out of scope. Factor band words are the LR band words on the factor
 magnitude until the factor-frame probe re-cuts them.
@@ -455,8 +466,8 @@ never does.)
   `calibration.py`; outcomes with causes: a background rate stated with
   the case's causes set aside; hypothesis/axioms keep their fixed
   framing). Both on → "{blurb} Overall, {template}".
-- **`--loadbearing-lrs`** — node propositions stay strength-neutral; the
-  edge text carries direction and strength.
+- **`--loadbearing-relations`** — node propositions stay strength-neutral;
+  the edge relations carry direction and strength.
 - **`--min-node-text-length N` / `--max-node-text-length N`** — proposition
   word bounds, enforced with one retry.
 
@@ -600,9 +611,9 @@ python -m nl_wrapper <graph.json> [options]
   --lr-reason / --no-lr-reason          edge relation, mechanism + exception (default on)
   --prior-template / --no-prior-template  baseline template sentence (default on)
   --prior-reason / --no-prior-reason    baseline blurb (default on)
-  --loadbearing-lrs / --no-loadbearing-lrs
-                        strength-neutral node text; edge text carries the
-                        direction and strength (default ON — the
+  --loadbearing-relations / --no-loadbearing-relations
+                        strength-neutral node text; the edge relations carry
+                        the direction and strength (default ON — the
                         benchmark-build mode)
   --min-node-text-length N / --max-node-text-length N
                         proposition word bounds as stated to the model

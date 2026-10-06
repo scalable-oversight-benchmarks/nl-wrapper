@@ -16,6 +16,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from . import calibration as C
+from . import gating
 from .schemas import (
     BlurbIndependence,
     CouplingVerdict,
@@ -1818,29 +1819,74 @@ offending (a list of ids, empty when independent), and note (one line
 naming the carrier)."""
 
 
+def undercut_gate_system(effects=None):
+    """The undercut-gate prompt for a family. With no recorded effect (a
+    0.x undercutter) it is UNDERCUT_GATE_SYSTEM verbatim; for 1.2 gates
+    (`effects` = {gate id: effect}) the hard-gate description ("voids the
+    link … does not act this time") is widened to what a gate does — the
+    independence test itself is unchanged, since it leaves the target
+    unsettled: the gate and the source interact only in the target's CPT
+    and are marginally independent by design."""
+    if not effects or not any(effects.values()):
+        return UNDERCUT_GATE_SYSTEM
+    s = UNDERCUT_GATE_SYSTEM
+    s = s.replace(
+        "undercutter argues neither for nor against either endpoint: it "
+        "voids the\nlink itself, describing a condition under which the "
+        "cause, even if it\nholds, does not act on the outcome this time.",
+        "undercutter (a GATE) argues neither for nor against either "
+        "endpoint: it\nCHANGES the link itself, describing a condition "
+        "under which the cause's\ninfluence on the outcome is switched "
+        "off, weakened, strengthened or\nreversed while the gate holds — "
+        "each claim below says which.")
+    s = s.replace(
+        "SANCTIONED OVERLAP — never report it: an undercutter voids ONE "
+        "specific\nlink",
+        "SANCTIONED OVERLAP — never report it: a gate acts on ONE "
+        "specific\nlink")
+    s = s.replace(
+        "Also check: in the absence of the source claim, the undercutter "
+        "ALONE\nmust not make the cause itself more or less likely to "
+        "hold. Voiding the\nlink leaves the cause exactly as likely as "
+        "before; an undercutter that by\nitself makes the cause more (or "
+        "less) expected is dependent.",
+        "Also check: in the absence of the source claim, the gate ALONE\n"
+        "must not make the cause itself more or less likely to hold. "
+        "Changing the\nlink leaves the cause exactly as likely as before; "
+        "a gate that by\nitself makes the cause more (or less) expected "
+        "is dependent. (The\nexample pair below is a switch-off gate; the "
+        "same test applies to a\ngate that weakens, strengthens or "
+        "reverses the link.)")
+    assert s != UNDERCUT_GATE_SYSTEM
+    return s
+
+
 def check_undercut_family(client, edge, src_prop, tgt_prop, sources,
-                          votes=COPARENT_VOTES):
+                          votes=COPARENT_VOTES, effects=None):
     """One undercut family — the attacked edge's source plus its
     undercutter(s) — judged by BEST-OF-`votes` majority (the same voting
     machinery and rationale as `check_coparents`). `edge` is the (source,
     target) key; `sources` is {node_id: proposition} for the source and
-    every undercutter. Returns None on pass, else a failure dict. A
-    dependent vote that cannot name >= 2 listed ids is a misapplication
-    and counts as an independent vote."""
+    every undercutter; `effects` {gate id: effect} labels 1.2 gates by
+    what they do (undercut_gate_system). Returns None on pass, else a
+    failure dict. A dependent vote that cannot name >= 2 listed ids is a
+    misapplication and counts as an independent vote."""
     s_id = edge[0]
+    effects = effects or {}
     user = "\n".join(
         [f'The causal link under attack: the claim {src_prop!r} is put '
          f'forward as a cause acting on {tgt_prop!r}.', "",
          "Claims to judge:"]
         + [f'  - {nid}: "{p}"'
            + ("   (the link's source claim — the cause)" if nid == s_id
-              else "   (undercutter)")
+              else gating.judge_role(effects.get(nid)))
            for nid, p in sources.items()])
+    system = undercut_gate_system(effects)
 
     def _vote(_i):
         v = client.structured(kind="qc_undercut",
                               schema=IndependenceVerdict,
-                              system=UNDERCUT_GATE_SYSTEM, user=user)
+                              system=system, user=user)
         off = [i for i in v.offending if i in sources]
         if v.independent or len(off) < 2:
             return None
@@ -1883,11 +1929,12 @@ def run_undercut_gate(client, graph, glossary, workers, only=None,
         members = [s, *ucs]
         if t not in glossary or any(m not in glossary for m in members):
             continue
-        jobs[key] = (lambda key=key, members=members: _guard(
+        effects = {uc: gating.effect_of(graph, uc, s, t) for uc in ucs}
+        jobs[key] = (lambda key=key, members=members, effects=effects: _guard(
             {"check": "undercut_gate", "edge": list(key), "offending": []},
             lambda: check_undercut_family(
                 client, key, glossary[key[0]], glossary[key[1]],
-                {m: glossary[m] for m in members})))
+                {m: glossary[m] for m in members}, effects=effects)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 

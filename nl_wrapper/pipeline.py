@@ -23,7 +23,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from . import annotate, causal_graph, chunking, describe, pf_core, reasons, topic_select
+from . import annotate, causal_graph, chunking, describe, gating, pf_core, reasons, topic_select
 from . import calibration as C
 from . import qc as qc_checks
 from .client import DEFAULT_MODELS, LLMClient, ModelRouter
@@ -1087,15 +1087,9 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 for nid in off:
                     if nid in owner:
                         fbn[owner[nid]].add(nid)
-                        fb[owner[nid]].append(
-                            f"- {nid} undercuts the {s} -> {t} inference "
-                            f"but reads as correlated with another claim in "
-                            f"that inference's family beyond the shared "
-                            f"machinery ({f['note']}); rewrite it so its "
-                            f"truth would not rise or fall with that "
-                            f"claim's — void the inference through a "
-                            f"different condition, record, or "
-                            f"actor.{_terr(nid)}")
+                        fb[owner[nid]].append(gating.repair_line(
+                            nid, s, t, f["note"],
+                            gating.effect_of(graph, nid, s, t)) + _terr(nid))
             if fb:
                 repair_chunks({cid: "\n".join(v) for cid, v in fb.items()},
                               dict(fbn))
@@ -1497,19 +1491,26 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                     for nid, v in evidence_texts.items()})
         return src
 
+    def _vbase(k):
+        return k[:-len(_EV_SUFFIX)] if k.endswith(_EV_SUFFIX) else k
+
+    def _variety_all():
+        """The variety net over blurbs + observations, minus pairs that are
+        one claim's own two texts (its blurb and its observation share the
+        claim's subject by construction — no cross-claim correlation)."""
+        return [f for f in qc_checks.blurb_variety(_variety_sources(), graph)
+                if _vbase(f["nodes"][0]) != _vbase(f["nodes"][1])]
+
     if fuzzy and (prior_reasons or evidence_texts):
         setctx("decorate:3b-blurb-variety")
-        vall = qc_checks.blurb_variety(_variety_sources(), graph)
+        vall = _variety_all()
         vfails = [f for f in vall if f["level"] == "failure"]
         vwarns = [f for f in vall if f["level"] == "warning"]
         vrem = []
         if vfails:
             order = {nid: i for i, c in enumerate(chunks)
                      for nid in c["own"]}
-
-            def _base(k):
-                return k[:-len(_EV_SUFFIX)] if k.endswith(_EV_SUFFIX) else k
-
+            _base = _vbase
             vfb, vonly = defaultdict(list), defaultdict(set)
             efb, eonly = defaultdict(list), defaultdict(set)
             for f in vfails:
@@ -1539,9 +1540,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             if efb:
                 regen_evidence({cid: "\n".join(dict.fromkeys(v))
                                 for cid, v in efb.items()}, eonly)
-            vrem = [f for f in qc_checks.blurb_variety(_variety_sources(),
-                                                       graph)
-                    if f["level"] == "failure"]
+            vrem = [f for f in _variety_all() if f["level"] == "failure"]
         report["blurb_variety"] = {"checked": len(prior_reasons)
                                    + len(evidence_texts),
                                    "failures": vfails, "warnings": vwarns,
@@ -1833,9 +1832,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                    nid for nid, b in prior_reasons.items()
                    if nid in gl and not reasons.frame_ok(b, gl[nid])),
                "blurb_variety": (
-                   [f for f in qc_checks.blurb_variety(_variety_sources(),
-                                                       graph)
-                    if f["level"] == "failure"]
+                   [f for f in _variety_all() if f["level"] == "failure"]
                    if (prior_reasons or evidence_texts) else [])}
         changed = sorted(nid for nid, p in gl.items()
                          if g_seen.get(nid) != p)
@@ -2174,12 +2171,9 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             for nid in off:
                 if nid in owner:
                     flagged.append((("prop", nid), "undercut",
-                        f"- {nid} undercuts the {s} -> {t} inference but "
-                        f"reads as correlated with another claim in that "
-                        f"inference's family beyond the shared machinery "
-                        f"({f['note']}); void the inference through a "
-                        f"different condition, record, or "
-                        f"actor.{_terr(nid)}"))
+                        gating.repair_line(
+                            nid, s, t, f["note"],
+                            gating.effect_of(graph, nid, s, t)) + _terr(nid)))
         for f in ver.get("coupling_recheck", {}).get("failures", []):
             nid = _pv_later(f["nodes"])
             other = next(x for x in f["nodes"] if x != nid)
@@ -2523,7 +2517,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
 def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
              tone_hint=None, concurrency=8,
-             loadbearing_lrs=False, min_node_words=None, max_node_words=None,
+             loadbearing_relations=False, min_node_words=None,
+             max_node_words=None,
              negate_hypothesis=None, checkpoint_path=None, resume=False,
              log=print, semantics=C.DEFAULT_SEMANTICS):
     """The front half of the pipeline: chunk the graph, pick (or resume)
@@ -2533,7 +2528,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     out in the ledger) and is recorded in the checkpoint."""
     from .schemas import ChunkAnnotation, NodeProp
     C.check_semantics(semantics)
-    ann_kwargs = {"loadbearing": loadbearing_lrs,
+    ann_kwargs = {"loadbearing": loadbearing_relations,
                   "min_words": min_node_words, "max_words": max_node_words}
     reason_seed = {}            # relations written by the annotation calls
     hyp_id, chunks = chunking.chunk_graph(graph)
@@ -2704,7 +2699,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         concurrency=8, fuzzy=True,
         lr_template=True, lr_reason=True,
         prior_template=True, prior_reason=True,
-        loadbearing_lrs=False, min_node_words=None, max_node_words=None,
+        loadbearing_relations=False, min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=1, judge_client=None,
         models=None, checkpoint_path=None, resume=False, log=print,
         semantics="auto", hypothesis=None):
@@ -2743,7 +2738,11 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     task names (`client.TASK_KINDS` keys, plus "default") to an LLMClient
     instance or a "provider/model" spec string — see `client.ModelRouter`.
     `judge_client`, when given, takes precedence over a `models`
-    "restatement_gate" entry (backward compatibility)."""
+    "restatement_gate" entry (backward compatibility).
+
+    `loadbearing_relations` (CLI `--loadbearing-relations`): node
+    propositions stay strength-neutral and the edge RELATIONS carry the
+    direction and strength."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
     if fuzzy and not (lr_template or lr_reason):
@@ -2787,7 +2786,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     p = _prepare(client, graph, seed_topic=seed_topic,
                  domain_hint=domain_hint, tone_hint=tone_hint,
                  concurrency=concurrency,
-                 loadbearing_lrs=loadbearing_lrs,
+                 loadbearing_relations=loadbearing_relations,
                  min_node_words=min_node_words,
                  max_node_words=max_node_words, negate_hypothesis=negate_hypothesis,
                  checkpoint_path=checkpoint_path, resume=resume, log=log,
@@ -2801,7 +2800,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     glossary, prior_reasons, lr_reasons, qc_report, dec_lines = _decorate(
         client, graph, p["chunks"], p["topic"], p["hyp_id"],
         p["annotations"], p["reannotate"], concurrency,
-        loadbearing=loadbearing_lrs, gates=qc, qc_rounds=qc_rounds,
+        loadbearing=loadbearing_relations, gates=qc, qc_rounds=qc_rounds,
         judge_client=judge_client, preload=p["preload"],
         ckpt=p["save_ckpt"], fuzzy=fuzzy, semantics=semantics,
         extras_out=extras)
@@ -3233,10 +3232,10 @@ def main():
                          "(deterministic under --seed). Bank topics use "
                          "their hand-written hypothesis_neg; invented "
                          "topics get the negation framing prompt")
-    ap.add_argument("--loadbearing-lrs",
+    ap.add_argument("--loadbearing-relations",
                     action=argparse.BooleanOptionalAction, default=True,
                     help="node propositions stay strength-neutral; the edge "
-                         "text carries direction and strength (ON by "
+                         "relations carry direction and strength (ON by "
                          "default — the benchmark-build mode)")
     ap.add_argument("--min-node-text-length", type=int, default=8,
                     metavar="N", help="minimum proposition length in words, "
@@ -3407,7 +3406,7 @@ def main():
               lr_template=args.lr_template, lr_reason=args.lr_reason,
               prior_template=args.prior_template,
               prior_reason=args.prior_reason,
-              loadbearing_lrs=args.loadbearing_lrs,
+              loadbearing_relations=args.loadbearing_relations,
               min_node_words=args.min_node_text_length or None,
               max_node_words=args.max_node_text_length or None,
               negate_hypothesis=args.negate_hypothesis,

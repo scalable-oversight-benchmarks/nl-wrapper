@@ -427,15 +427,38 @@ def undercutter_heads(graph):
     return out
 
 
+def _attacked_targets(graph, uc):
+    """Targets of the edges `uc` undercuts."""
+    return {e["target"] for e in graph["edges"]
+            if uc in (e.get("undercutter_ids")
+                      or ([e["undercutter_id"]] if e.get("undercutter_id")
+                          else []))}
+
+
+def _links_below(graph, uc):
+    """The links an undercutter's side-debate grows DOWN along: every real
+    edge and conjunction link EXCEPT an edge from `uc` itself into the
+    target of an edge it undercuts. A probability-flow 1.2 gate that also
+    carries a weight of its own is such a node — an ordinary parent of the
+    outcome AND the modulator of a sibling edge (causal_graph.legacy_skeleton
+    keeps both roles) — and its evidential edge into the outcome must not
+    make the outcome, and with it the whole cause side, the gate's
+    "effects"."""
+    skip = _attacked_targets(graph, uc)
+    return [ln for ln in _links(graph)
+            if not (ln["source"] == uc and ln["target"] in skip)]
+
+
 def undercutter_effects(graph):
     """{node id: undercutter id} for every node BELOW an undercutter head —
     a claim the undercutter feeds, or one those feed — over real edges and
-    conjunction links. An undercutter's effects are effect-side nodes of the
-    side-debate, the way the hypothesis's effects are of the main case."""
+    conjunction links (`_links_below`). An undercutter's effects are
+    effect-side nodes of the side-debate, the way the hypothesis's effects
+    are of the main case."""
     all_ids = {n["id"] for n in graph["nodes"]}
-    links = _links(graph)
     out = {}
     for uc in undercutter_heads(graph):
+        links = _links_below(graph, uc)
         for n in _downstream_closure(uc, links, all_ids) - {uc}:
             out.setdefault(n, uc)
     return out
@@ -455,9 +478,10 @@ def undercutter_cluster(graph, uc):
     """The undercutter `uc`'s whole side-debate: its upstream cone, its
     effects (descendants over edges and conjunction links) and those
     effects' upstream cones (their co-causes). Undercutter links are not
-    edges here, so the walk never enters the attacked inference."""
+    edges here, so the walk never enters the attacked inference; nor does
+    the head's own edge into an attacked target (`_links_below`)."""
     all_ids = {n["id"] for n in graph["nodes"]}
-    links = _links(graph)
+    links = _links_below(graph, uc)
     cluster = set()
     for d in _downstream_closure(uc, links, all_ids):
         cluster |= _upstream_cone(d, links, all_ids)

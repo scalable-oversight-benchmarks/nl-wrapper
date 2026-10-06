@@ -4,6 +4,7 @@ hand-made gold below needs no pf at all (beliefs are a convenience that
 degrade to nothing), so this file runs under either package generation;
 the last test builds a real decoration and needs pf 1.2."""
 import json
+import math
 
 import pytest
 
@@ -85,6 +86,48 @@ def test_hit_areas_for_every_item(tmp_path):
     assert data["beliefs"] == {}                  # no document: no beliefs, no crash
 
 
+def test_radial_layout_rings_and_sectors():
+    """The ported 0.x radial layout: hypothesis at the origin, causes ringed
+    by longest path into it, effects in the bottom arc, a gate node on its
+    modulated source's ring, evidence just outside its claim."""
+    from nl_wrapper import cg_radial
+    pos, meta = cg_radial.radial_positions(GOLD)
+    assert pos["h"] == (0.0, 0.0) and meta["target"] == "h"
+    r = {n: math.hypot(*pos[n]) for n in pos}
+    assert r["a"] == pytest.approx(2.9, abs=1e-6)            # ring 1
+    assert r["b"] == pytest.approx(2.9, abs=1e-6)
+    assert r["c"] == pytest.approx(5.8, abs=1e-6)            # a part: ring 2
+    assert r["g"] == pytest.approx(r["a"], abs=1e-6)          # the gate rings with its source
+    assert "e" in meta["effect"] and pos["e"][1] < 0          # effects hang below
+    assert r["e"] == pytest.approx(2.9, abs=1e-6)
+    assert r["a:report"] > r["a"] and r["e:report"] > r["e"]  # evidence outside its claim
+    # gate's layout link exists only for a gate without an edge of its own
+    assert any(ln.get("gate_only") for ln in meta["links"])
+    # the gate joins its source's group
+    assert any({"a", "g"} <= set(g) for g in meta["groups"])
+
+
+def test_radial_svg_hit_areas_and_gate_lands_on_arc(tmp_path):
+    out = cg_viewer.write_viewer(GOLD, tmp_path / "r.html", title="t")   # radial default
+    page = out.read_text()
+    assert page.count('id="hit:node:') == len(GOLD["nodes"])
+    assert page.count('id="hit:edge:') == len(GOLD["edges"])
+    assert page.count('id="badge:hit:edge:') == len(GOLD["edges"])
+    assert page.count('id="hit:gate:') == 1 and page.count('id="hit:conj:') == 2
+    assert page.count('id="hit:ev:') == 2
+    assert 'class="wrap mpl"' in page                         # the ported matplotlib picture
+    assert "or=8" in page and "&amp;" in page                 # edge labels, constitutive "&"
+    # the plain-SVG fallback (no matplotlib) draws the same hit areas with bowed paths
+    from nl_wrapper import cg_radial
+    pos, meta = cg_radial.radial_positions(GOLD)
+    svg, _ = cg_radial.render_svg(GOLD, cg_viewer.prepare(GOLD), pos, meta)
+    assert svg.count('id="hit:node:') == len(GOLD["nodes"]) and " Q" in svg
+    layered = cg_viewer.write_viewer(GOLD, tmp_path / "l.html", layout_name="layered")
+    assert layered.read_text().count('id="hit:node:') == len(GOLD["nodes"])
+    with pytest.raises(ValueError, match="layout"):
+        cg_viewer.write_viewer(GOLD, tmp_path / "x.html", layout_name="spiral")
+
+
 def test_layout_is_layered_causes_above_effects():
     pos, w, h = cg_viewer.layout(GOLD)
     y = {n: pos[n][1] for n in ("a", "b", "h", "e", "c")}
@@ -99,6 +142,23 @@ def test_viewer_dispatches_on_schema(tmp_path):
     assert 'id="hit:gate:' in out.read_text()
     with pytest.raises(ValueError, match="causal-graph"):
         cg_viewer.write_viewer({"nodes": [], "edges": []}, tmp_path / "x.html")
+
+
+def test_undecorated_document_renders_as_skeleton(tmp_path):
+    pf = pytest.importorskip("probability_flow")
+    if not hasattr(pf, "CausalGraph"):
+        pytest.skip("needs probability-flow 1.2")
+    from pathlib import Path
+    doc = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.causal-graph.json"
+    out = viewer.write_viewer(str(doc), tmp_path / "s.html")      # dispatches by `format`
+    page = out.read_text()
+    assert "SKELETON" in page and page.count('id="hit:node:') == 20
+    assert page.count('id="hit:ev:') == 20 and page.count('id="hit:gate:') == 3
+    assert page.count('id="hit:conj:') == 4
+    data = json.loads(page.split("const DATA = ", 1)[1].split(";</script>", 1)[0])
+    assert data["nodes"]["H"]["proposition"].startswith("H —")        # placeholder name
+    assert "Taking" in data["edges"]["e1"]["template"]                # numbers → template
+    assert 0 < data["beliefs_none"]["H"] < 1                            # pf posteriors
 
 
 def test_real_decoration_viewer_has_beliefs(tmp_path):

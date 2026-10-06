@@ -29,7 +29,9 @@ class UndercutHint(BaseModel):
     sub-topic pool, so every branch and the undercutter strand are steered
     out of each other (an edge with several undercutters shares one)."""
     edge: str               # "source->target" exactly as given in the prompt
-    undercutter_domain: str  # the voiding condition's separate channel
+    undercutter_domain: str  # the gating condition's separate channel (a 0.x
+                             # undercutter voids the link; a 1.2 gate may
+                             # also weaken, strengthen or reverse it)
 
 
 class TopicCore(BaseModel):

@@ -183,6 +183,41 @@ def test_legacy_skeleton_bridge():
     assert all(":" not in n["label"] for n in leg["nodes"])     # no evidence in skeleton
 
 
+SHOWCASE = os.path.join(os.path.dirname(__file__), "..", "examples",
+                        "showcase-20.causal-graph.json")
+
+
+def test_showcase_skeleton_structures():
+    """The 20-claim showcase (tools/make_showcase_graph.py): every structure
+    the mode decorates, read back through the adapter and the bridge."""
+    from nl_wrapper import chunking, pf_core
+    L = cg.load(SHOWCASE)
+    assert L.hypothesis == "H" and len(L.nodes) == 20 and len(L.evidence) == 20
+    kinds = {n.kind for n in L.nodes.values()}
+    assert kinds == {"root", "additive", "definitional"}
+    assert L.node("B").operator == "and" and L.node("D").operator == "or"
+    gates = {(g.source, g.modulates): g for n in L.nodes.values() for g in n.gates}
+    assert set(gates) == {("G1", "A2"), ("G2", "C2"), ("G3", "H")}
+    assert gates[("G1", "A2")].classify(L.edge("A2", "H").factors.weight) == "removed"
+    assert gates[("G2", "C2")].classify(L.edge("C2", "H").factors.weight) == "strengthened"
+    assert gates[("G3", "H")].classify(L.edge("H", "E2").factors.weight) == "reversed"
+    # a gate with a weight of its own keeps its edge; a pure gate's edge carries none
+    assert L.edge("G2", "H").factors is not None and L.edge("G1", "H").factors is None
+    # the reveal numbers ride in metadata and are read as provided
+    assert all(n.credence_source == "provided" for n in L.nodes.values())
+    c1 = L.edge("C1", "C2").factors
+    assert L.node("C1").q == 0.35 and c1.up != pytest.approx(1 / c1.down)
+    # the bridge: G2 is both an undercutter of C2 -> H and a parent of H; its
+    # side-debate must not swallow H (regression: the hypothesis chunk was
+    # no longer solo and chunking crashed)
+    leg = cg.legacy_skeleton(L)
+    assert pf_core.undercutter_cluster(leg, "G2") == {"G2"}
+    assert pf_core.undercutter_cluster(leg, "G1") == {"G1"}
+    assert "H" not in pf_core.effect_side(leg) and "E1" in pf_core.effect_side(leg)
+    hyp, chunks = chunking.chunk_graph(leg)
+    assert hyp == "H" and any(set(c["own"]) == {"H"} for c in chunks)
+
+
 @pytest.mark.skipif(not os.path.isdir(PF_EXAMPLES), reason="pf examples not alongside the package")
 def test_shipped_examples_load():
     L = cg.load(os.path.join(PF_EXAMPLES, "spare-key-example.json"))

@@ -267,13 +267,135 @@ and inlines it with a side panel (Numeric / Fuzzy / Parts) for nodes, edges,
 gates, constituent links and evidence nodes, with pf 1.2 enumerator
 posteriors under the recorded observations and with nothing observed.
 `viewer.write_viewer` dispatches to it on a causal-graph gold; the CLI
-writes `viewer.html`; `tests/test_cg_viewer.py`.
+writes `viewer.html`; `tests/test_cg_viewer.py`. **Radial layout** (same
+day): the 0.x argument renderer's layout and edge routing
+(`probability_flow.visualization.layout/image` on `feat/effect-cones`) are
+ported into `nl_wrapper/cg_radial.py` over the gold dict — depth rings
+around the hypothesis (`_depths` mirror rule for the effect side),
+d-separated strands in angular sectors with the effect arc at the bottom,
+force relaxation pinned to the rings, ring separation, loop uncrossing,
+edges bowed clear of nodes — with gates in the undercutter's role (a
+layout-only gate→target link for a pure gate, the gate merged into its
+source's group, its dashed arrow landing on the modulated edge's drawn arc)
+and constitutive links in the conjunction's. The DRAWING is ported too
+(`draw_layered`, `_arrow`, `_fit_label`, the coolwarm_r LR colour map,
+colourbar and legend, `render_argument`'s edge styles): a matplotlib figure
+with gid-tagged hit areas inlined as SVG, exactly as the 0.x viewer did, so
+the picture matches the old renders (serif, premise boxes / conclusion
+circles, graded edge colours, `or=` labels, dotted purple gates, amber `&`).
+A plain-SVG fallback draws the same layout without matplotlib. Radial is the
+default layout; `layered` kept as an option. An undecorated document
+renders through `gold_from_document` (placeholder names, template text).
+
+**Showcase skeleton** (2026-10-06): `tools/make_showcase_graph.py` →
+`examples/showcase-20.causal-graph.json`, 20 claims + 20 evidence nodes
+exercising every structure (depth-3 chain with a hard gate, definitional AND
+whose part is also a cause elsewhere, a three-parent additive claim with an
+inhibiting co-parent and a strengthening gate that carries its own weight, a
+definitional OR inhibiting the hypothesis, an effect collider, an effect
+chain with a reversing gate, one implicit prior ≠ 0.5). Reveal numbers in
+per-variable `metadata` (interim contract). It surfaced one bridge bug, now
+fixed: a gate with a weight of its own is a parent of the outcome AND its
+undercutter, and the undercutter side-debate walk followed its evidential
+edge into the outcome and swallowed the whole cause side
+(`pf_core._links_below` excludes an undercutter's own edge into an attacked
+target). The variety net now also exempts a claim's own blurb/observation
+pair. Mock decoration: 173 calls, 0 final issues.
 
 **Still open** (not code gaps):
 - factor band words are the LR_BINS words on the factor magnitude until the
   factor-frame probe (§6); the gated-edge probe is on hold by ruling;
 - the final schema field names / weights field / composite-baseline field
   and the generator contract (external).
+
+## 7c. Pre-flight for the first real decoration (2026-10-06)
+
+Target: `examples/showcase-20.causal-graph.json`. Compiled blockers and
+questions, in the order they bite.
+
+**Rulings received while closing the code gaps (2026-10-06)**
+- A gate node has an implicit prior of 0.5. The "gate unrevealed: raw vs
+  blended at `q_G`" question (Q-4.1 / Q-5.3) is therefore moot: raw pairs
+  are worded, nothing is blended.
+- A gate's sub-graph is DISJOINT from the main graph: it influences the
+  main case only through the gated edge's target CPT, exactly as a 0.x
+  undercutter side-debate did. The undercutter-cluster chunking, strand
+  minting and the "disjoint grounding" demands carry over unchanged.
+- The gate is NOT independent of the gated edge's source GIVEN THE TARGET —
+  the two interact in the target's CPT (a collider). Marginally, with the
+  target left unsettled, they are independent by design; that is what the
+  undercut gate already tests (its operative test leaves "whether the link
+  carries" unsettled), so the gate's rubric keeps the marginal test.
+
+**Code gaps found while compiling — CLOSED 2026-10-06 (`nl_wrapper/gating.py`)**
+- G1 (done) The gate-node phrasing was the 0.x undercutter's (`_UC_PHRASING`
+  "makes THAT edge's causal link INOPERATIVE — it voids the edge", the
+  "it UNDERCUTS edge …" line, the gate notices at both endpoints, the
+  SIDE-DEBATE chunk line, the strand-minting ask "argue that the cause does
+  not act on the outcome this time", the undercut-gate repair feedback and
+  the undercut-gate judge prompt), all assuming a HARD gate. Every one of
+  those sites now goes through `gating.py`, keyed by
+  `edge["gate"]["effect"]`: removed → "SWITCHES the link OFF", weakened →
+  "DAMPS", strengthened → "AMPLIFIES", reversed → "REVERSES … the other way
+  round", each with its own mechanism hints and the shared test (the gate
+  alone bears on neither endpoint; it speaks only to HOW the influence
+  carries; disjoint grounding). A 0.x graph (no `gate` record) gets the
+  legacy strings verbatim, so 0.x prompts are unchanged. The undercut-gate
+  judge prompt's hard-gate description is widened for 1.2 families
+  (`qc.undercut_gate_system(effects)`), its independence test untouched.
+- G2 (done) Stage 1 names "gating side-debates (each a side-condition that
+  switches off, weakens, strengthens or reverses one causal link)" and the
+  system prompt's structure sentence says "GATED by side-conditions …" when
+  the skeleton carries gate records (`topic_select.topic_system`).
+
+**Run-path decisions (yours)**
+- R1 Which client: the API CLI (`python -m nl_wrapper … --provider anthropic
+  --env-file /Users/chatrik/misc/.env`, Opus 5 by default for generation and
+  the restatement judge) or the claude-code-harness driver on the Max
+  subscription. The harness driver is broken for the current API
+  (`negate_root=` / `root_claim`, no `semantics` / `hypothesis`, 0.x ingestion)
+  and would need updating first. Recommendation: API CLI for the first run.
+- R2 Topic: a bank topic (`--seed N` or `--topic <id>`, sanitised for safety
+  refusals, reproducible) or model-invented (`--world`/`--tone`).
+  Recommendation: `--seed`.
+- R3 Hypothesis framing: `--negate-hypothesis true|false` (default: coin
+  flip).
+- R4 `--loadbearing-relations` (renamed from `--loadbearing-lrs` 2026-10-06;
+  the old name is gone): on (propositions strength-neutral, the two clauses
+  carry everything — your main stream) or off. Recommendation: on.
+- R5 `--qc-rounds` (default 3). Spend: the mock needed 173 calls at two
+  rounds with nothing to repair; a real run with repairs is 200–300 Opus
+  calls, by the 27-Aug runs roughly $6–15. Confirm the budget.
+- R6 Gate-text gate under provisional banding: the factor bands are the
+  LR words on the factor magnitude and the gated-edge probe is on hold, so
+  the gate-text gate (and the edge gate on gated edges) may misfire. Run it
+  as advisory for the first run, or let it repair?
+
+**Numbers to confirm (the text will be made to land these)**
+- N1 `implicit_prior` 0.5 everywhere except C1 (0.35); the starting
+  credences in `metadata` were computed by `tools/make_showcase_graph.py`
+  with the judge-doc formula over UNGATED weights (H 0.467, C2 0.306,
+  E1 0.378, E2 0.318, E3 0.359, A1 0.366, A2 0.380); definitional nodes at
+  the operator over their parts' priors (B 0.27, D 0.44). The blurbs land
+  these; the prior gate holds them to ±0.2.
+- N2 Every node, the hypothesis included, carries an evidence node whose
+  text lands `p_if` / `p_if_not` (H: certificate 0.70 / 0.30).
+- N3 Weights are read from `likelihood_ratios` as ratios (log2 taken); if pf
+  renames the field before the run, one accessor moves.
+
+**Known limits the run will show (not blockers)**
+- L1 Relation, gate and constituent text exist only in `decorations.json`
+  and `gold-graph.json`; the written document carries `name` /
+  `description` only until the schema has edge slots.
+- L2 A gate with its own weight (G2) is both a stage-1 branch and a minted
+  undercutter strand; expect its strand to be planned twice (branch
+  domain + minted domain) — the minted one wins for its node.
+- L3 Band recovery on edges is measured against the provisional factor
+  bands; treat the edge-gate flag rate as data for the probe, not as a
+  verdict on the text.
+- L4 Stage-1 topic prompts know nothing about definitional nodes (they plan
+  by d-separated parent strands; B's parts fall in B's strand) — fine, but
+  the OR definition D gets no special planning.
 
 ## 8. Ledger (cumulative)
 
@@ -292,6 +414,13 @@ Deferred to pf (assume provided): schema field names, weights representation,
 composite-baseline field, generator.
 
 ## 9. Open questions
+
+Round-5 outcomes (2026-10-06, see §7c rulings): gate nodes have implicit
+prior 0.5, so Q-4.1 / Q-5.3 (raw vs blended with the gate unrevealed) are
+CLOSED — raw pairs only; gate sub-graphs disjoint from the main graph
+(undercutter-cluster model confirmed); gate ⟂ source only marginally (they
+interact in the target CPT) — the undercut gate's marginal test stands.
+Effect-aware gate phrasing shipped (`nl_wrapper/gating.py`).
 
 Round-4 outcomes (2026-10-06): Q-4.1 raw values worded, blend undecided;
 Q-4.2 gate only after its edge; Q-4.3 weights log2 + q, nl-wrapper computes;

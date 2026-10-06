@@ -457,18 +457,21 @@ id.</div></aside>
 </body></html>"""
 
 
-def write_viewer(source, out, title=None):
+def write_viewer(source, out, title=None, layout_name="radial"):
     """Render `source` (dict or path: native superset gold, legacy graph,
     or a decorated dir) to a self-contained viewer.html at `out`. Returns
-    the output path. A probability-flow 1.2 (causal-graph) decoration is
-    handed to `nl_wrapper.cg_viewer`, which draws its own picture."""
+    the output path. A probability-flow 1.2 (causal-graph) decoration or
+    document is handed to `nl_wrapper.cg_viewer`, which draws its own
+    picture (`layout_name`: radial | layered; 0.x graphs are always
+    radial)."""
     from . import cg_viewer
     try:
         probe = cg_viewer._load_source(source)[0]
     except Exception:            # noqa: BLE001 — not a readable gold; fall through
         probe = None
     if isinstance(probe, dict) and probe.get("schema") == "causal-graph":
-        return cg_viewer.write_viewer(source, out, title=title)
+        return cg_viewer.write_viewer(source, out, title=title,
+                                      layout_name=layout_name)
     if isinstance(source, (str, Path)):
         legacy, ninfo, einfo, stem, hyp_id, semantics = load(source)
     else:
@@ -504,11 +507,14 @@ def main(argv=None):
                     help="output html (default: <dir>/viewer.html or "
                          "<graph>.viewer.html)")
     ap.add_argument("--title", default=None)
+    ap.add_argument("--layout", default="radial", choices=["radial", "layered"],
+                    help="(1.2 documents) radial — the ported argument "
+                         "renderer, default — or layered")
     args = ap.parse_args(argv)
     p = Path(args.graph)
     out = Path(args.out) if args.out else (
         p / "viewer.html" if p.is_dir() else p.with_suffix(".viewer.html"))
-    write_viewer(args.graph, out, title=args.title)
+    write_viewer(args.graph, out, title=args.title, layout_name=args.layout)
     print(f"Wrote {out}  ({out.stat().st_size // 1024} KB)")
 
 

@@ -381,6 +381,17 @@ main{display:flex;height:calc(100vh - 45px)}
 [id^="hit:edge:"].sel path:last-child,[id^="hit:gate:"].sel path:nth-child(2),[id^="hit:conj:"].sel path:last-child
   {stroke:var(--sel) !important}
 [id^="badge:"]{cursor:pointer}
+/* the matplotlib picture (wrap.mpl): hit areas are alpha-0 artists; make them
+   catch the pointer and light up on hover / selection (0.x viewer rules) */
+.mpl [id^="hit:node:"] path,.mpl [id^="hit:ev:"] path{pointer-events:all;fill:transparent;transition:fill .08s}
+.mpl [id^="hit:node:"]:hover path,.mpl [id^="hit:ev:"]:hover path{fill:var(--hover)}
+.mpl [id^="hit:node:"].sel path,.mpl [id^="hit:ev:"].sel path{fill:var(--sel)}
+.mpl [id^="hit:edge:"] path,.mpl [id^="hit:gate:"] path,.mpl [id^="hit:conj:"] path
+  {pointer-events:stroke;stroke:transparent !important;stroke-opacity:1 !important}
+.mpl [id^="hit:edge:"]:hover path,.mpl [id^="hit:gate:"]:hover path,.mpl [id^="hit:conj:"]:hover path
+  {stroke:var(--hover) !important}
+.mpl [id^="hit:edge:"].sel path,.mpl [id^="hit:gate:"].sel path,.mpl [id^="hit:conj:"].sel path
+  {stroke:var(--sel) !important}
 """
 
 JS = r"""
@@ -548,7 +559,7 @@ sel.onchange=()=>{if(sel.value) select(sel.value);};
 """
 
 
-def build_html(svg, data, title, subtitle):
+def build_html(svg, data, title, subtitle, wrap_class=""):
     data_js = json.dumps(data).replace("</", "<\\/")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -564,7 +575,7 @@ def build_html(svg, data, title, subtitle):
 <span class="ev">evidence node (✓ observed)</span><span class="gate">gate → modulated edge</span>
 <span>blue edge promotes · red inhibits · green dotted = constitutive</span></div>
 <main>
-<div id="graph"><div class="wrap">{svg}</div></div>
+<div id="graph"><div class="wrap {wrap_class}">{svg}</div></div>
 <aside id="panel"><div class="hint">Click a node, an edge (its line or its <b>eNN</b> badge),
 a gate arrow, a green constitutive link, or an evidence square to read its text here.
 <b>Numeric (judge)</b> shows the proposition with the numbers the text must land —
@@ -580,38 +591,84 @@ lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>, top
 </body></html>"""
 
 
+def gold_from_document(text, hypothesis=None):
+    """An UNDECORATED 1.2 document rendered as a gold-shaped dict: the
+    document's placeholder names stand in for propositions, every text
+    field is the deterministic template from the numbers (describe.enrich
+    under the factors semantics), so a skeleton can be inspected in the same
+    viewer before any decoration runs."""
+    from . import causal_graph, describe
+    L = causal_graph.load(text, hypothesis=hypothesis)
+    skel = causal_graph.legacy_skeleton(L)
+    glossary = {n.id: n.name for n in L.nodes.values()}
+    gold = describe.enrich(skel, glossary, semantics="factors")
+    gold["skeleton_only"] = True
+    return gold
+
+
 def _load_source(source):
     """(gold dict, document text or None, stem) from a dict, a gold path, a
-    decorated directory, or {"gold", "document"}."""
+    decorated directory, {"gold", "document"}, or an undecorated 1.2
+    document (dict or path — rendered through `gold_from_document`)."""
+    from .causal_graph import FORMAT
     if isinstance(source, dict) and "gold" in source:
         return source["gold"], source.get("document"), ""
     if isinstance(source, dict):
+        if source.get("format") == FORMAT:
+            text = json.dumps(source)
+            return gold_from_document(text), text, source.get("name") or ""
         return source, None, ""
     p = Path(source)
     if p.is_dir():
         gold = json.loads((p / "gold-graph.json").read_text())
         doc_p = p / "decorated.causal-graph.json"
         return gold, (doc_p.read_text() if doc_p.exists() else None), p.name
-    gold = json.loads(p.read_text())
+    text = p.read_text()
+    raw = json.loads(text)
+    if raw.get("format") == FORMAT:
+        return gold_from_document(text), text, p.stem
     doc_p = p.parent / "decorated.causal-graph.json"
-    return gold, (doc_p.read_text() if doc_p.exists() else None), p.stem
+    return raw, (doc_p.read_text() if doc_p.exists() else None), p.stem
 
 
-def write_viewer(source, out, title=None):
+def write_viewer(source, out, title=None, layout_name="radial"):
     """Render a causal-graph decoration to a self-contained viewer.html at
-    `out`. Returns the output path."""
+    `out`. `layout_name` is "radial" (default — the 0.x argument renderer's
+    picture, ported in `cg_radial`: hypothesis at the centre, d-separated
+    strands in sectors, effects in a bottom arc, gates onto the modulated
+    arc) or "layered" (causes above effects). Returns the output path."""
     gold, document, stem = _load_source(source)
     if gold.get("schema") != "causal-graph":
         raise ValueError("cg_viewer renders causal-graph (probability-flow 1.2) "
                          "decorations; use nl_wrapper.viewer for 0.x graphs")
     data = prepare(gold, document)
-    pos, width, height = layout(gold)
-    svg = render_svg(gold, data, pos, width, height)
+    wrap_class = ""
+    if layout_name == "radial":
+        from . import cg_radial
+        pos, meta = cg_radial.radial_positions(gold)
+        try:
+            # the 0.x renderer's own picture (matplotlib, serif, LR colour
+            # scale, legend, colourbar) with gid-tagged hit areas
+            svg = cg_radial.render_matplotlib_svg(
+                gold, data, pos, meta,
+                title=f"{len(gold['nodes'])} nodes, {len(gold['edges'])} edges")
+            wrap_class = "mpl"
+        except ImportError:                    # no matplotlib: the plain SVG
+            svg, _ = cg_radial.render_svg(gold, data, pos, meta)
+    elif layout_name == "layered":
+        pos, width, height = layout(gold)
+        svg = render_svg(gold, data, pos, width, height)
+    else:
+        raise ValueError(f"unknown layout {layout_name!r} (radial | layered)")
     n_ev = len(gold.get("evidence") or {})
     subtitle = (f"{len(gold['nodes'])} nodes · {len(gold['edges'])} edges · "
                 f"{len(gold.get('gates') or [])} gate(s) · {n_ev} evidence node(s)"
-                + (f" · hypothesis {gold['hypothesis']}" if gold.get("hypothesis") else ""))
-    title = title or f"{stem or 'graph'} — decorated causal graph"
+                + (f" · hypothesis {gold['hypothesis']}" if gold.get("hypothesis") else "")
+                + (" · SKELETON (undecorated: placeholder names, template text)"
+                   if gold.get("skeleton_only") else ""))
+    title = title or (f"{stem or 'graph'} — "
+                      + ("causal-graph skeleton" if gold.get("skeleton_only")
+                         else "decorated causal graph"))
     out = Path(out)
-    out.write_text(build_html(svg, data, title, subtitle))
+    out.write_text(build_html(svg, data, title, subtitle, wrap_class=wrap_class))
     return out

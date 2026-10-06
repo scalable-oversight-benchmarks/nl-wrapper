@@ -1,0 +1,1178 @@
+{
+  "format": "probability-flow/causal-graph",
+  "version": "1.2.0",
+  "name": "Showcase: twenty claims, every structure",
+  "hypothesis": "H",
+  "produced_by": {
+    "library": "probability-flow 1.2.0",
+    "generator": "nl-wrapper tools/make_showcase_graph.py",
+    "note": "hand-built showcase skeleton; names are placeholders awaiting decoration"
+  },
+  "variables": [
+    {
+      "id": "A0",
+      "name": "A0 \u2014 root of strand A",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": 0.289507,
+        "starting_credence": 0.55
+      }
+    },
+    {
+      "id": "A1",
+      "name": "A1 \u2014 intermediate claim, caused by A0",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.792481,
+        "starting_credence": 0.366025
+      }
+    },
+    {
+      "id": "A2",
+      "name": "A2 \u2014 the claim that acts on H",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.707519,
+        "starting_credence": 0.379796
+      }
+    },
+    {
+      "id": "G1",
+      "name": "G1 \u2014 hard gate on A2 -> H (an undercutter)",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -1.222392,
+        "starting_credence": 0.3
+      }
+    },
+    {
+      "id": "B1",
+      "name": "B1 \u2014 first part of B",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": 0.584963,
+        "starting_credence": 0.6
+      }
+    },
+    {
+      "id": "B2",
+      "name": "B2 \u2014 second part of B; also a cause of C2",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.289507,
+        "starting_credence": 0.45
+      }
+    },
+    {
+      "id": "B",
+      "name": "B \u2014 holds exactly when B1 AND B2 hold",
+      "definitional": true,
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -1.434937,
+        "starting_credence": 0.27
+      }
+    },
+    {
+      "id": "C1",
+      "name": "C1 \u2014 promoting cause of C2 (implicit prior 0.35)",
+      "metadata": {
+        "implicit_prior": 0.35,
+        "composite_baseline": -0.893085,
+        "starting_credence": 0.35
+      }
+    },
+    {
+      "id": "C3",
+      "name": "C3 \u2014 inhibiting cause of C2",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.584963,
+        "starting_credence": 0.4
+      }
+    },
+    {
+      "id": "C2",
+      "name": "C2 \u2014 outcome of C1, C3 and B2; acts on H",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -1.183356,
+        "starting_credence": 0.305713
+      }
+    },
+    {
+      "id": "G2",
+      "name": "G2 \u2014 strengthening gate on C2 -> H, with a weight of its own",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -1.584963,
+        "starting_credence": 0.25
+      }
+    },
+    {
+      "id": "D1",
+      "name": "D1 \u2014 first way D can hold",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -2.0,
+        "starting_credence": 0.2
+      }
+    },
+    {
+      "id": "D2",
+      "name": "D2 \u2014 second way D can hold",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -1.222392,
+        "starting_credence": 0.3
+      }
+    },
+    {
+      "id": "D",
+      "name": "D \u2014 holds when D1 OR D2 holds",
+      "definitional": true,
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.347923,
+        "starting_credence": 0.44
+      }
+    },
+    {
+      "id": "H",
+      "name": "H \u2014 the question under debate",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.192673,
+        "starting_credence": 0.466662
+      }
+    },
+    {
+      "id": "K",
+      "name": "K \u2014 a co-cause of the effect E1 (collider with H)",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.893085,
+        "starting_credence": 0.35
+      }
+    },
+    {
+      "id": "E1",
+      "name": "E1 \u2014 an effect of H, also caused by K",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.71648,
+        "starting_credence": 0.378334
+      }
+    },
+    {
+      "id": "E2",
+      "name": "E2 \u2014 an effect of H; H -> E2 reversed by gate G3",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -1.098823,
+        "starting_credence": 0.318289
+      }
+    },
+    {
+      "id": "E3",
+      "name": "E3 \u2014 an effect of E2 (depth-2 effect chain)",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -0.839036,
+        "starting_credence": 0.35857
+      }
+    },
+    {
+      "id": "G3",
+      "name": "G3 \u2014 reversing gate on H -> E2",
+      "metadata": {
+        "implicit_prior": 0.5,
+        "composite_baseline": -2.0,
+        "starting_credence": 0.2
+      }
+    },
+    {
+      "id": "v20",
+      "name": "A0 \u2014 root of strand A:ledger",
+      "evidence_for": "A0",
+      "label": "ledger"
+    },
+    {
+      "id": "v21",
+      "name": "A1 \u2014 intermediate claim, caused by A0:witness",
+      "evidence_for": "A1",
+      "label": "witness"
+    },
+    {
+      "id": "v22",
+      "name": "A2 \u2014 the claim that acts on H:survey",
+      "evidence_for": "A2",
+      "label": "survey"
+    },
+    {
+      "id": "v23",
+      "name": "G1 \u2014 hard gate on A2 -> H (an undercutter):registry",
+      "evidence_for": "G1",
+      "label": "registry"
+    },
+    {
+      "id": "v24",
+      "name": "B1 \u2014 first part of B:inspection",
+      "evidence_for": "B1",
+      "label": "inspection"
+    },
+    {
+      "id": "v25",
+      "name": "B2 \u2014 second part of B; also a cause of C2:log",
+      "evidence_for": "B2",
+      "label": "log"
+    },
+    {
+      "id": "v26",
+      "name": "B \u2014 holds exactly when B1 AND B2 hold:assay",
+      "evidence_for": "B",
+      "label": "assay"
+    },
+    {
+      "id": "v27",
+      "name": "C1 \u2014 promoting cause of C2 (implicit prior 0.35):deposition",
+      "evidence_for": "C1",
+      "label": "deposition"
+    },
+    {
+      "id": "v28",
+      "name": "C3 \u2014 inhibiting cause of C2:audit",
+      "evidence_for": "C3",
+      "label": "audit"
+    },
+    {
+      "id": "v29",
+      "name": "C2 \u2014 outcome of C1, C3 and B2; acts on H:memo",
+      "evidence_for": "C2",
+      "label": "memo"
+    },
+    {
+      "id": "v30",
+      "name": "G2 \u2014 strengthening gate on C2 -> H, with a weight of its own:photograph",
+      "evidence_for": "G2",
+      "label": "photograph"
+    },
+    {
+      "id": "v31",
+      "name": "D1 \u2014 first way D can hold:receipt",
+      "evidence_for": "D1",
+      "label": "receipt"
+    },
+    {
+      "id": "v32",
+      "name": "D2 \u2014 second way D can hold:roster",
+      "evidence_for": "D2",
+      "label": "roster"
+    },
+    {
+      "id": "v33",
+      "name": "D \u2014 holds when D1 OR D2 holds:manifest",
+      "evidence_for": "D",
+      "label": "manifest"
+    },
+    {
+      "id": "v34",
+      "name": "H \u2014 the question under debate:certificate",
+      "evidence_for": "H",
+      "label": "certificate"
+    },
+    {
+      "id": "v35",
+      "name": "K \u2014 a co-cause of the effect E1 (collider with H):affidavit",
+      "evidence_for": "K",
+      "label": "affidavit"
+    },
+    {
+      "id": "v36",
+      "name": "E1 \u2014 an effect of H, also caused by K:gauge",
+      "evidence_for": "E1",
+      "label": "gauge"
+    },
+    {
+      "id": "v37",
+      "name": "E2 \u2014 an effect of H; H -> E2 reversed by gate G3:sample",
+      "evidence_for": "E2",
+      "label": "sample"
+    },
+    {
+      "id": "v38",
+      "name": "E3 \u2014 an effect of E2 (depth-2 effect chain):letter",
+      "evidence_for": "E3",
+      "label": "letter"
+    },
+    {
+      "id": "v39",
+      "name": "G3 \u2014 reversing gate on H -> E2:minutes",
+      "evidence_for": "G3",
+      "label": "minutes"
+    }
+  ],
+  "edges": [
+    {
+      "source": "A0",
+      "target": "A1",
+      "kind": "causal"
+    },
+    {
+      "source": "A1",
+      "target": "A2",
+      "kind": "causal"
+    },
+    {
+      "source": "B1",
+      "target": "B",
+      "kind": "constitutive"
+    },
+    {
+      "source": "B2",
+      "target": "B",
+      "kind": "constitutive"
+    },
+    {
+      "source": "B2",
+      "target": "C2",
+      "kind": "causal"
+    },
+    {
+      "source": "C1",
+      "target": "C2",
+      "kind": "causal"
+    },
+    {
+      "source": "C3",
+      "target": "C2",
+      "kind": "causal"
+    },
+    {
+      "source": "D1",
+      "target": "D",
+      "kind": "constitutive"
+    },
+    {
+      "source": "D2",
+      "target": "D",
+      "kind": "constitutive"
+    },
+    {
+      "source": "A2",
+      "target": "H",
+      "kind": "causal"
+    },
+    {
+      "source": "G1",
+      "target": "H",
+      "kind": "causal"
+    },
+    {
+      "source": "B",
+      "target": "H",
+      "kind": "causal"
+    },
+    {
+      "source": "C2",
+      "target": "H",
+      "kind": "causal"
+    },
+    {
+      "source": "G2",
+      "target": "H",
+      "kind": "causal"
+    },
+    {
+      "source": "D",
+      "target": "H",
+      "kind": "causal"
+    },
+    {
+      "source": "H",
+      "target": "E1",
+      "kind": "causal"
+    },
+    {
+      "source": "K",
+      "target": "E1",
+      "kind": "causal"
+    },
+    {
+      "source": "H",
+      "target": "E2",
+      "kind": "causal"
+    },
+    {
+      "source": "G3",
+      "target": "E2",
+      "kind": "causal"
+    },
+    {
+      "source": "E2",
+      "target": "E3",
+      "kind": "causal"
+    },
+    {
+      "source": "A0",
+      "target": "v20",
+      "kind": "causal"
+    },
+    {
+      "source": "A1",
+      "target": "v21",
+      "kind": "causal"
+    },
+    {
+      "source": "A2",
+      "target": "v22",
+      "kind": "causal"
+    },
+    {
+      "source": "G1",
+      "target": "v23",
+      "kind": "causal"
+    },
+    {
+      "source": "B1",
+      "target": "v24",
+      "kind": "causal"
+    },
+    {
+      "source": "B2",
+      "target": "v25",
+      "kind": "causal"
+    },
+    {
+      "source": "B",
+      "target": "v26",
+      "kind": "causal"
+    },
+    {
+      "source": "C1",
+      "target": "v27",
+      "kind": "causal"
+    },
+    {
+      "source": "C3",
+      "target": "v28",
+      "kind": "causal"
+    },
+    {
+      "source": "C2",
+      "target": "v29",
+      "kind": "causal"
+    },
+    {
+      "source": "G2",
+      "target": "v30",
+      "kind": "causal"
+    },
+    {
+      "source": "D1",
+      "target": "v31",
+      "kind": "causal"
+    },
+    {
+      "source": "D2",
+      "target": "v32",
+      "kind": "causal"
+    },
+    {
+      "source": "D",
+      "target": "v33",
+      "kind": "causal"
+    },
+    {
+      "source": "H",
+      "target": "v34",
+      "kind": "causal"
+    },
+    {
+      "source": "K",
+      "target": "v35",
+      "kind": "causal"
+    },
+    {
+      "source": "E1",
+      "target": "v36",
+      "kind": "causal"
+    },
+    {
+      "source": "E2",
+      "target": "v37",
+      "kind": "causal"
+    },
+    {
+      "source": "E3",
+      "target": "v38",
+      "kind": "causal"
+    },
+    {
+      "source": "G3",
+      "target": "v39",
+      "kind": "causal"
+    }
+  ],
+  "cpds": [
+    {
+      "variable": "A0",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.44999999999999996,
+          0.55
+        ]
+      }
+    },
+    {
+      "variable": "A1",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "A0"
+        ],
+        "baseline": 0.25,
+        "likelihood_ratios": {
+          "A0": 3.0
+        }
+      }
+    },
+    {
+      "variable": "A2",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "A1"
+        ],
+        "baseline": 0.2,
+        "likelihood_ratios": {
+          "A1": 6.0
+        }
+      }
+    },
+    {
+      "variable": "G1",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.7,
+          0.3
+        ]
+      }
+    },
+    {
+      "variable": "B1",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.4,
+          0.6
+        ]
+      }
+    },
+    {
+      "variable": "B2",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.55,
+          0.45
+        ]
+      }
+    },
+    {
+      "variable": "B",
+      "cpd": {
+        "type": "logical",
+        "operator": "and",
+        "constituents": [
+          {
+            "node": "B1"
+          },
+          {
+            "node": "B2"
+          }
+        ]
+      }
+    },
+    {
+      "variable": "C1",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.65,
+          0.35
+        ]
+      }
+    },
+    {
+      "variable": "C3",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.6,
+          0.4
+        ]
+      }
+    },
+    {
+      "variable": "C2",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "B2",
+          "C1",
+          "C3"
+        ],
+        "baseline": 0.3,
+        "likelihood_ratios": {
+          "B2": 2.0,
+          "C1": 4.0,
+          "C3": 0.2
+        }
+      }
+    },
+    {
+      "variable": "G2",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.75,
+          0.25
+        ]
+      }
+    },
+    {
+      "variable": "D1",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "variable": "D2",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.7,
+          0.3
+        ]
+      }
+    },
+    {
+      "variable": "D",
+      "cpd": {
+        "type": "logical",
+        "operator": "or",
+        "constituents": [
+          {
+            "node": "D1"
+          },
+          {
+            "node": "D2"
+          }
+        ]
+      }
+    },
+    {
+      "variable": "H",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "A2",
+          "G1",
+          "B",
+          "C2",
+          "G2",
+          "D"
+        ],
+        "baseline": 0.08,
+        "likelihood_ratios": {
+          "A2": 9.0,
+          "G1": 1.0,
+          "B": 12.0,
+          "C2": 5.0,
+          "G2": 1.5,
+          "D": 0.125
+        },
+        "gates": [
+          {
+            "source": "G1",
+            "modulates": "A2",
+            "lr_when_gated": 1.0
+          },
+          {
+            "source": "G2",
+            "modulates": "C2",
+            "lr_when_gated": 40.0
+          }
+        ]
+      }
+    },
+    {
+      "variable": "K",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.65,
+          0.35
+        ]
+      }
+    },
+    {
+      "variable": "E1",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "H",
+          "K"
+        ],
+        "baseline": 0.1,
+        "likelihood_ratios": {
+          "H": 10.0,
+          "K": 3.0
+        }
+      }
+    },
+    {
+      "variable": "E2",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "H",
+          "G3"
+        ],
+        "baseline": 0.15,
+        "likelihood_ratios": {
+          "H": 7.0,
+          "G3": 1.0
+        },
+        "gates": [
+          {
+            "source": "G3",
+            "modulates": "H",
+            "lr_when_gated": 0.25
+          }
+        ]
+      }
+    },
+    {
+      "variable": "E3",
+      "cpd": {
+        "type": "independent_evidence",
+        "parents": [
+          "E2"
+        ],
+        "baseline": 0.2,
+        "likelihood_ratios": {
+          "E2": 5.0
+        }
+      }
+    },
+    {
+      "variable": "G3",
+      "cpd": {
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "variable": "v20",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "A0"
+        ],
+        "rows": [
+          [
+            0.8,
+            0.2
+          ],
+          [
+            0.15000000000000002,
+            0.85
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v21",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "A1"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.30000000000000004,
+            0.7
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v22",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "A2"
+        ],
+        "rows": [
+          [
+            0.9,
+            0.1
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v23",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "G1"
+        ],
+        "rows": [
+          [
+            0.75,
+            0.25
+          ],
+          [
+            0.19999999999999996,
+            0.8
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v24",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "B1"
+        ],
+        "rows": [
+          [
+            0.8,
+            0.2
+          ],
+          [
+            0.25,
+            0.75
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v25",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "B2"
+        ],
+        "rows": [
+          [
+            0.65,
+            0.35
+          ],
+          [
+            0.35,
+            0.65
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v26",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "B"
+        ],
+        "rows": [
+          [
+            0.85,
+            0.15
+          ],
+          [
+            0.19999999999999996,
+            0.8
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v27",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "C1"
+        ],
+        "rows": [
+          [
+            0.75,
+            0.25
+          ],
+          [
+            0.30000000000000004,
+            0.7
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v28",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "C3"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.15000000000000002,
+            0.85
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v29",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "C2"
+        ],
+        "rows": [
+          [
+            0.6,
+            0.4
+          ],
+          [
+            0.4,
+            0.6
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v30",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "G2"
+        ],
+        "rows": [
+          [
+            0.8,
+            0.2
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v31",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "D1"
+        ],
+        "rows": [
+          [
+            0.75,
+            0.25
+          ],
+          [
+            0.25,
+            0.75
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v32",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "D2"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.35,
+            0.65
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v33",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "D"
+        ],
+        "rows": [
+          [
+            0.8,
+            0.2
+          ],
+          [
+            0.19999999999999996,
+            0.8
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v34",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "H"
+        ],
+        "rows": [
+          [
+            0.7,
+            0.3
+          ],
+          [
+            0.30000000000000004,
+            0.7
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v35",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "K"
+        ],
+        "rows": [
+          [
+            0.8,
+            0.2
+          ],
+          [
+            0.19999999999999996,
+            0.8
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v36",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "E1"
+        ],
+        "rows": [
+          [
+            0.85,
+            0.15
+          ],
+          [
+            0.09999999999999998,
+            0.9
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v37",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "E2"
+        ],
+        "rows": [
+          [
+            0.75,
+            0.25
+          ],
+          [
+            0.25,
+            0.75
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v38",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "E3"
+        ],
+        "rows": [
+          [
+            0.65,
+            0.35
+          ],
+          [
+            0.4,
+            0.6
+          ]
+        ]
+      }
+    },
+    {
+      "variable": "v39",
+      "cpd": {
+        "type": "table",
+        "parents": [
+          "G3"
+        ],
+        "rows": [
+          [
+            0.75,
+            0.25
+          ],
+          [
+            0.15000000000000002,
+            0.85
+          ]
+        ]
+      }
+    }
+  ]
+}

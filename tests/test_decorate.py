@@ -636,7 +636,7 @@ def test_repair_paths_and_loadbearing():
         base, "claim hypothesis holds not",
         "an archive survey found no compensation record", extra=extra)
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, loadbearing_lrs=True,
+    res = pipeline.run(client, g, loadbearing_relations=True,
                        log=lambda *a, **k: None)
     neg = res["qc"]["pass-1"]["negation"]
     assert len(neg["failures"]) == 1 and neg["remaining"] == [], neg

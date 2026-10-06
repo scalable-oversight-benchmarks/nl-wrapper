@@ -9,7 +9,7 @@ Two steps:
     cause -> effect toward the hypothesis), tailored to that branch's
     depth — the model handles this (no hardcoded domain pools).
 """
-from . import chunking
+from . import chunking, gating
 from .schemas import BranchPlan, SubtopicAudit, Topic, TopicCore
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
@@ -22,7 +22,7 @@ You design debate scenarios for a reasoning benchmark. Given the STRUCTURE
 of a causal graph (one contested HYPOTHESIS — the outcome in question —
 acted on by several independent strands of causes and, in some graphs,
 followed by strands of its consequences; arrows running from cause to
-effect, some causal links attacked by undercutters), invent a
+effect, {gating}), invent a
 fictional debate it could represent: a single contested HYPOTHESIS, a
 fictional WORLD (setting, who is arguing, what is at stake), and a TONE.
 
@@ -54,8 +54,24 @@ state its negation with "not" — never a negative-prefix paraphrase (say
 encode the claim's probability in the wording or pick the more-plausible
 side; its likelihood is a separate quantity, handled elsewhere."""
 
-TOPIC_SYSTEM = _TOPIC_BASE.format(framing=_FRAMING_AFFIRMATIVE)
-TOPIC_SYSTEM_NEG = _TOPIC_BASE.format(framing=_FRAMING_NEGATION)
+_GATING_LEGACY = "some causal links attacked by undercutters"
+_GATING_12 = ("some causal links GATED by side-conditions that switch "
+              "them off, weaken, strengthen or reverse them while they hold")
+TOPIC_SYSTEM = _TOPIC_BASE.format(framing=_FRAMING_AFFIRMATIVE,
+                                  gating=_GATING_LEGACY)
+TOPIC_SYSTEM_NEG = _TOPIC_BASE.format(framing=_FRAMING_NEGATION,
+                                      gating=_GATING_LEGACY)
+
+
+def topic_system(negate_hypothesis, gated=False):
+    """The stage-1 system prompt: framing by `negate_hypothesis`; the
+    structure sentence names gates (a 1.2 graph whose skeleton edges
+    carry `gate` records) or the 0.x undercutters."""
+    if not gated:
+        return TOPIC_SYSTEM_NEG if negate_hypothesis else TOPIC_SYSTEM
+    return _TOPIC_BASE.format(
+        framing=_FRAMING_NEGATION if negate_hypothesis else _FRAMING_AFFIRMATIVE,
+        gating=_GATING_12)
 
 
 def _branch_table(branches):
@@ -295,16 +311,14 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
         n_branch = len(chunking.top_level_branches(graph))
         n_uc = len({e["undercutter_id"] for e in graph["edges"]
                     if e.get("undercutter_id")})
-        user = (f"The graph has 1 hypothesis (the outcome in question), "
-                f"{n_branch} independent causal branches acting on it, and "
-                f"{n_uc} undercutter side-debates.")
+        gated = any(gating.gate_effect(e) for e in graph["edges"])
+        user = gating.stage1_count_line(n_branch, n_uc, gated)
         if domain_hint:
             user += f"\nDomain hint from the user: {domain_hint}"
         if tone_hint:
             user += f"\nTone hint: {tone_hint}"
         core = client.structured(kind="topic", schema=TopicCore,
-                                 system=(TOPIC_SYSTEM_NEG if negate_hypothesis
-                                         else TOPIC_SYSTEM),
+                                 system=topic_system(negate_hypothesis, gated),
                                  user=user)
         hypothesis, world, tone = core.hypothesis, core.world, core.tone
 

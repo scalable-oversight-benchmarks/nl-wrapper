@@ -20,7 +20,7 @@ the same ledger and neighbourhood, with the finding quoted.
 import re
 
 from . import calibration as C
-from . import chunking, pf_core
+from . import chunking, gating, pf_core
 from .schemas import (
     ChunkAnnotation,
     NodeAnnotationWithEdges,
@@ -563,21 +563,10 @@ def render_case_block(graph, case_props, case_reasons=None,
                                          semantics))
 
 
-_UC_PHRASING = ("phrase this node as a conclusion that, if established, "
-                "makes THAT edge's causal link INOPERATIVE — it voids the "
-                "edge (think 'the safeguard that normally lets the cause "
-                "act was absent', 'the mechanism was blocked that once', "
-                "'the arrangement was never in force'); it argues neither "
-                "for nor against either of the edge's propositions. The "
-                "test: in the absence of the cause claim, your claim "
-                "ALONE must not make the outcome more or less likely — "
-                "and it must not by itself make the cause more or less "
-                "likely to hold either; it speaks only to whether the "
-                "cause's influence on the outcome carries. Name any of "
-                "the main case's arrangements, institutions, or "
-                "apparatus you touch with the exact names the case "
-                "already uses — never a bare definite whose referent "
-                "lives in another claim")
+# The node-writing instruction for an undercutter head (the 0.x hard gate).
+# A 1.2 gate node gets the effect-keyed variant from `gating.phrasing`;
+# every site below that names what a gate does goes through that module.
+_UC_PHRASING = gating.LEGACY_PHRASING
 
 
 def _own_order_combined(graph, chunk, down=None):
@@ -707,16 +696,10 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                   "the case: an outcome its causes produce (see the "
                   "EFFECT NODES rule)")
     if chunk["kind"] == "undercut":
-        nb.append("  - it belongs to a SIDE-DEBATE: a self-contained "
-                  "sub-argument, distinct in grounding from the main "
-                  "case, whose conclusion voids a causal link "
-                  "elsewhere (the cause does not act on its outcome "
-                  "when it holds). When your claim touches the "
-                  "main case's arrangements, institutions, or apparatus, "
-                  "NAME them with the exact names the case has "
-                  "already used — never a bare definite ('the "
-                  "network's digitisers', 'the certified recording "
-                  "chain') whose referent lives in another claim")
+        own = set(chunk["own"])
+        nb.append(gating.side_debate_line(
+            [gating.gate_effect(e) for e in graph["edges"]
+             if set(_ucs(e)) & own]))
     # ── the edges this node's call writes ──
     as_effect_of = []
     for e in geo.narrated.get(nid, ()):
@@ -744,9 +727,8 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
             for uc in _ucs(e):
                 status = ("written above" if uc in case
                           else "written at its own turn")
-                nb.append(f"    the edge {eid} [{nid} -> {t}] is "
-                          f"attacked by undercutter {uc}: a separate "
-                          f"claim that voids this link ({status})")
+                nb.append(gating.notice(eid, nid, t, uc, status,
+                                        gating.gate_effect(e)))
         else:                                       # effect role
             s = e["source"]
             if _reasons._is_strict(e):
@@ -774,9 +756,8 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
             for uc in _ucs(e):
                 status = ("written above" if uc in case
                           else "written at its own turn")
-                nb.append(f"    the edge {eid} [{s} -> {nid}] is "
-                          f"attacked by undercutter {uc}: a separate "
-                          f"claim that voids this link ({status})")
+                nb.append(gating.notice(eid, s, nid, uc, status,
+                                        gating.gate_effect(e)))
     # a conjunctive effect: the joint effect of its members, all of which
     # are written before it; conjunction links carry no relation text
     if nid in geo.down and nid in geo.conj_sources:
@@ -827,10 +808,8 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         if nid in _ucs(e):
             # ordering guarantees the attacked edge and both its
             # endpoints are already in the case ledger
-            nb.append(f"  - it UNDERCUTS edge {_reasons.edge_id(e)} "
-                      f"[{e['source']} -> {e['target']}] — that "
-                      f"causal link and its relation text appear in "
-                      f"the case above: {_UC_PHRASING}")
+            nb.append(gating.head_line(e, _reasons.edge_id(e),
+                                       gating.gate_effect(e)))
     # ── the edges written at other nodes' calls ──
     narrated_here = {id(e) for e in geo.narrated.get(nid, ())}
     feeders = [e for e in geo.inc.get(nid, ()) if id(e) not in narrated_here]
@@ -1037,35 +1016,12 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                    or ([e["undercutter_id"]]
                        if e.get("undercutter_id") else []))
             if ucs and geo.other(e, nid) in case and mkey not in minted_keys:
-                mint.append((mkey, ucs))
+                mint.append((mkey, ucs, gating.gate_effect(e)))
         if mint:
             tail.append("")
-            tail.append("NAME THE UNDERCUTTER STRAND(S) — the causal "
-                        "link(s) you just wrote are each attacked by an "
-                        "UNDERCUTTER: a separate side-debate, written "
-                        "after this call, whose claims argue that the "
-                        "cause does not act on the outcome this time "
-                        "(arguing neither for nor against either "
-                        "endpoint). For each, return one "
-                        "`undercutter_domains` entry — a short "
-                        "noun-phrase label plus a one-line description of "
-                        "the territory that side-debate's claims will "
-                        "draw on. It must be about that link's "
-                        "operation, yet draw through a channel "
-                        "DISJOINT from every strand in the STRAND MAP — "
-                        "their domains AND their planned materials — and "
-                        "from this claim's own grounding: different "
-                        "records, different instruments, different "
-                        "people. It must NOT be another discretionary "
-                        "action by an actor or institution whose conduct "
-                        "any strand reads (one actor's decisions all flow"
-                        " from one underlying assessment and would rise "
-                        "and fall together); prefer definitional, "
-                        "procedural, technical, or third-party "
-                        "conditions.")
-            for mkey, ucs in mint:
-                tail.append(f"  - the {mkey} link, undercut by "
-                            f"{', '.join(ucs)} (return key \"{mkey}\")")
+            tail.append(gating.mint_header([eff for _, _, eff in mint]))
+            for mkey, ucs, eff in mint:
+                tail.append(gating.mint_item(mkey, ucs, eff))
             ask += (" Also return one undercutter_domains entry per "
                     "link listed above, keyed by the exact edge "
                     "key shown.")
@@ -1081,7 +1037,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                 schema=schema_uc if mint else schema_plain,
                 system=sysp, user=user)
             errs = []
-            for mkey, _ucs in mint:
+            for mkey, _ucs, _eff in mint:
                 if mkey in mint_ok:
                     continue
                 got_d = next((d.undercutter_domain for d in
