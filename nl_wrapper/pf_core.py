@@ -466,12 +466,79 @@ def undercutter_effects(graph):
 
 def effect_side(graph):
     """The EFFECT side of a whole legacy graph dict: the hypothesis's proper
-    descendants plus every undercutter head's descendants (edges and
-    conjunction links alike). These are the nodes written AFTER the causes
-    that produce them, whose incoming edges are narrated at their own call."""
+    descendants, every undercutter head's descendants, and the SIDE
+    EFFECTS — outcomes hanging off cause-side claims (`side_effects`) —
+    over edges and conjunction links alike. These are the nodes written
+    AFTER the causes that produce them, whose incoming edges are narrated
+    at their own call."""
     return (downstream_ids(graph["nodes"], graph["edges"],
                            conjunctions=graph.get("conjunctions"))
-            | set(undercutter_effects(graph)))
+            | set(undercutter_effects(graph)) | side_effects(graph))
+
+
+def cause_core(graph):
+    """Every node with a directed path INTO the hypothesis or into an
+    undercutter head — their upstream cones over real edges and
+    conjunction links — the hypothesis and the heads included."""
+    all_ids = {n["id"] for n in graph["nodes"]}
+    links = _links(graph)
+    hyp = hypothesis_id(graph["nodes"])
+    core = set()
+    if hyp is not None:
+        core |= _upstream_cone(hyp, links, all_ids)
+    for uc in undercutter_heads(graph):
+        core |= _upstream_cone(uc, links, all_ids)
+    return core
+
+
+def side_effects(graph):
+    """The effect-side nodes that are effects of neither the hypothesis
+    nor an undercutter head: a CAUSED node with no path into the
+    hypothesis or any undercutter head — an outcome hanging off a
+    cause-side claim (a second effect of one of the hypothesis's causes;
+    probability-flow's generator grows such nodes freely). It is written
+    after its causes and its incoming edges are narrated at its own call,
+    like any effect. A ROOT outside the cause core is not a side effect:
+    it is a co-cause of some effect and travels in that effect's cone."""
+    all_ids = {n["id"] for n in graph["nodes"]}
+    links = _links(graph)
+    hyp = hypothesis_id(graph["nodes"])
+    core = cause_core(graph)
+    below_h = downstream_ids(graph["nodes"], graph["edges"],
+                             conjunctions=graph.get("conjunctions"))
+    uce = set(undercutter_effects(graph))
+    caused = {ln["target"] for ln in links if ln["source"] in all_ids}
+    return {n for n in all_ids
+            if n in caused and n != hyp and n not in core
+            and n not in below_h and n not in uce}
+
+
+def side_effect_cones(graph):
+    """[(anchor, cone)] — one effect cone per side-effect HEAD (a side
+    effect none of whose parents is a side effect), grown exactly like an
+    effect cone off the hypothesis: the head's descendants plus their
+    co-causes outside the cause core. `anchor` is the head's cause-side
+    parent — the claim it hangs off and the cone's growth origin."""
+    all_ids = {n["id"] for n in graph["nodes"]}
+    links = _links(graph)
+    side = side_effects(graph)
+    core = cause_core(graph)
+    allowed = all_ids - core
+    parents = {}
+    for ln in links:
+        parents.setdefault(ln["target"], []).append(ln["source"])
+    out = []
+    for head in sorted(side):
+        ps = parents.get(head, [])
+        if any(p in side for p in ps):
+            continue
+        anchor = next((p for p in ps if p in core), ps[0] if ps else None)
+        desc = _downstream_closure(head, links, allowed)
+        cone = set(desc)
+        for x in desc:
+            cone |= _upstream_cone(x, links, allowed)
+        out.append((anchor, cone))
+    return out
 
 
 def undercutter_cluster(graph, uc):

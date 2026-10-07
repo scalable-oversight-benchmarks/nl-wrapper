@@ -40,7 +40,10 @@ def test_hypothesis_gets_a_generated_starting_credence_blurb():
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=True,
                        **NOLOG)
     hyp = next(n for n in res["gold"]["nodes"] if n["ntype"] == "hypothesis")
-    assert hyp["prior_reason"] and "near 42%" in hyp["prior_reason"]
+    # the blurb lands pf reveal's starting credence for H (the oracle quotes it)
+    from probability_flow import reveal
+    near = f"near {round(100 * reveal.starting_credence(g[i['H']]))}%"
+    assert hyp["prior_reason"] and near in hyp["prior_reason"]
     assert hyp["fuzzy"].startswith("“") and "The question in dispute" in hyp["fuzzy"]
     assert hyp["prior_template"].startswith("The question in dispute")
     # judged like any blurb, and gated against its causes
@@ -49,7 +52,7 @@ def test_hypothesis_gets_a_generated_starting_credence_blurb():
     assert cov["blurb_gate"]["items"] >= 1 and res["qc"]["final"]["issues"] == 0
     # the written document carries it as the hypothesis's description
     g2 = pf.CausalGraph.from_json(res["document"])
-    assert "near 42%" in g2[i["H"]].description
+    assert near in g2[i["H"]].description
 
 
 def test_checkpoint_resume_preserves_the_new_text_families(tmp_path):

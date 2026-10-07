@@ -170,7 +170,13 @@ def prepare(gold, document=None):
                 nodes[s]["parts_of"].append(g["target"])
             if g["target"] in nodes:
                 nodes[g["target"]]["constituents"].append(s)
-    beliefs, beliefs_none = _beliefs(document)
+    beliefs, beliefs_none, observed = _beliefs(document)
+    # the skeleton carries no observations (they are drawn from the sampled
+    # world and must never reach a prompt); the viewer reads them from the
+    # document itself
+    for eid, state in observed.items():
+        if eid in evidence and evidence[eid].get("observed") is None:
+            evidence[eid]["observed"] = state
     return {"nodes": nodes, "edges": edges, "gates": gates, "evidence": evidence,
             "conj": conj, "beliefs": beliefs, "beliefs_none": beliefs_none,
             "hypothesis": gold.get("hypothesis"), "semantics": semantics,
@@ -179,13 +185,14 @@ def prepare(gold, document=None):
 
 def _beliefs(document):
     """(marginals under the document's recorded observations, marginals with
-    nothing observed) by variable id, or ({}, {}) without a document or the
-    1.2 package."""
+    nothing observed, {evidence id: observed state}) by variable id, or
+    ({}, {}, {}) without a document or the 1.x package."""
     if not document:
-        return {}, {}
+        return {}, {}, {}
     try:
         from .causal_graph import _pf
         pf = _pf()
+        from probability_flow.evidence import Evidence
         g = pf.CausalGraph.from_json(document) if isinstance(document, str) \
             else document
         rec = {v: float(d.probabilities[1]) if v.is_binary else None
@@ -193,10 +200,12 @@ def _beliefs(document):
         none = {v: float(d.probabilities[1]) if v.is_binary else None
                 for v, d in g.marginals(
                     {v: None for v in g.variables if v.is_observed}).items()}
+        obs = {v.id: v.observed for v in g.variables
+               if isinstance(v, Evidence) and v.is_observed}
         return ({v.id: p for v, p in rec.items() if p is not None},
-                {v.id: p for v, p in none.items() if p is not None})
+                {v.id: p for v, p in none.items() if p is not None}, obs)
     except Exception:            # noqa: BLE001 — beliefs are a convenience
-        return {}, {}
+        return {}, {}, {}
 
 
 # ── svg ────────────────────────────────────────────────────────────────────
@@ -539,7 +548,9 @@ document.querySelectorAll('[id^="badge:"]').forEach(el=>el.addEventListener('cli
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){document.querySelectorAll('.sel').forEach(el=>el.classList.remove('sel'));current=null;panel.innerHTML=HINT;}});
 let zoom=1; const wrap=document.querySelector('#graph .wrap');
 const svgEl=document.getElementById('graph-svg');
-const natW=svgEl.viewBox.baseVal.width||900;
+// 100% = the figure's natural size: a matplotlib SVG's viewBox is in points
+// (72/in) and CSS px are 96/in, as in the 0.x viewer; the plain SVG is in px
+const natW=(svgEl.viewBox.baseVal.width||900)*(wrap.classList.contains('mpl')?96/72:1);
 function setZoom(z){zoom=Math.max(.3,Math.min(5,z));wrap.style.width=Math.round(natW*zoom)+'px';
   document.getElementById('zl').textContent=Math.round(zoom*100)+'%';}
 document.getElementById('zin').onclick=()=>setZoom(zoom*1.25);
@@ -572,7 +583,7 @@ def build_html(svg, data, title, subtitle, wrap_class=""):
 <button id="zreset">100%</button><button id="zfit">fit</button></span></header>
 <div class="legend"><span class="hyp">hypothesis</span><span class="root">root (prior)</span>
 <span class="claim">claim (starting credence)</span><span class="def">definitional (AND / OR)</span>
-<span class="ev">evidence node (✓ observed)</span><span class="gate">gate → modulated edge</span>
+<span class="ev">evidence chip: ○ idle, ▲/▼ bits once fired</span><span class="gate">gate → modulated edge</span>
 <span>blue edge promotes · red inhibits · green dotted = constitutive</span></div>
 <main>
 <div id="graph"><div class="wrap {wrap_class}">{svg}</div></div>
@@ -662,7 +673,7 @@ def write_viewer(source, out, title=None, layout_name="radial"):
         raise ValueError(f"unknown layout {layout_name!r} (radial | layered)")
     n_ev = len(gold.get("evidence") or {})
     subtitle = (f"{len(gold['nodes'])} nodes · {len(gold['edges'])} edges · "
-                f"{len(gold.get('gates') or [])} gate(s) · {n_ev} evidence node(s)"
+                f"{len(gold.get('gates') or [])} gate(s) · {n_ev} evidence chip(s)"
                 + (f" · hypothesis {gold['hypothesis']}" if gold.get("hypothesis") else "")
                 + (" · SKELETON (undecorated: placeholder names, template text)"
                    if gold.get("skeleton_only") else ""))

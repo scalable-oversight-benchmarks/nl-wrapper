@@ -225,14 +225,54 @@ def _norm(s):
 # verification re-run on resume — judging is cheap relative to generation
 # and its state is not worth the resume complexity.
 
+def _tuples_to_lists(x):
+    if isinstance(x, tuple):
+        return {"__t__": [_tuples_to_lists(v) for v in x]}
+    if isinstance(x, list):
+        return [_tuples_to_lists(v) for v in x]
+    if isinstance(x, dict):
+        return {k: _tuples_to_lists(v) for k, v in x.items()}
+    return x
+
+
+def _lists_to_tuples(x):
+    if isinstance(x, dict) and set(x) == {"__t__"}:
+        return tuple(_lists_to_tuples(v) for v in x["__t__"])
+    if isinstance(x, list):
+        return [_lists_to_tuples(v) for v in x]
+    if isinstance(x, dict):
+        return {k: _lists_to_tuples(v) for k, v in x.items()}
+    return x
+
+
+def _judged_dump(judged):
+    """The per-gate judged-text fingerprints as JSON: {check: [[key, fp]]}
+    with tuples tagged so they round-trip (keys and fingerprints are
+    tuples of text)."""
+    return {check: [[_tuples_to_lists(k), _tuples_to_lists(v)]
+                    for k, v in items.items()]
+            for check, items in (judged or {}).items()}
+
+
+def _judged_load(data):
+    return {check: {_lists_to_tuples(k): _lists_to_tuples(v) for k, v in items}
+            for check, items in (data or {}).items()}
+
+
 def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
                       lr_reasons, prior_reasons, semantics=None, extras=None):
-    """`extras` (1.2 documents): {"evidence_texts": {nid: {...}},
+    """`extras`: the 1.2 text families — {"evidence_texts": {nid: {...}},
     "gate_texts": {(gate, source, target): {...}}, "constituent_texts":
     {(source, target): text}} — persisted so a resume regenerates only
-    what is missing, like reasons and blurbs."""
+    what is missing, like reasons and blurbs; plus `judged` (per gate, the
+    fingerprint of the text each item was LAST judged against) and the
+    QC `report` so far, persisted after every gate so a resume re-judges
+    only what is not yet signed off against its current text — a crash
+    mid-stage-3 never costs the gates that already ran."""
     extras = extras or {}
     data = {"version": 1, "stage": stage,
+            "judged": _judged_dump(extras.get("judged")),
+            "report": _tuples_to_lists(extras.get("report") or {}),
             "topic": topic.model_dump(),
             "negate_hypothesis": bool(negate_hypothesis),
             "semantics": semantics,
@@ -264,7 +304,10 @@ def _checkpoint_extras(ck):
     return {"evidence_texts": dict(ck.get("evidence_texts") or {}),
             "gate_texts": gt,
             "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
-                                  (ck.get("constituent_texts") or {}).items()}}
+                                  (ck.get("constituent_texts") or {}).items()},
+            "judged": _judged_load(ck.get("judged")),
+            "report": _lists_to_tuples(ck.get("report") or {}),
+            "stage": ck.get("stage")}
 
 
 def _load_checkpoint(path, chunks, hyp_id):
@@ -441,7 +484,8 @@ _QC_DET = ("negation", "dangling", "verdict", "prop_variety",
 _QC_GATES = ("coparent_gate", "undercut_gate", "coupling_gate",
              "cluster_gate", "restatement_gate", "edge_gate", "prior_gate",
              "blurb_gate", "evidence_gate", "gate_text_gate")
-_QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors")
+_QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
+            "resumed")
 
 
 def _structure_qc_report(report):
@@ -706,12 +750,22 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     # endpoint: the source on the cause side, the target on the effect
     # side (pf_core.narrator); the hypothesis is never a narrator
     narr = chunking.narrators(graph)
+    # (part, whole) keys of the constitutive / conjunction links — judged
+    # by the restatement gate like edges, but repaired with definition
+    # wording (a part is told about the whole it defines, never about an
+    # "outcome it acts on")
+    conj_pairs = {(s, g["target"]) for g in graph.get("conjunctions") or []
+                  for s in g["sources"]}
 
     def _nrole(s, t):
-        """(narrator, other, phrase for the other) of the (s, t) edge, for
+        """(narrator, other, phrase for the other) of the (s, t) link, for
         repair feedback: a cause is told about "the outcome it acts on",
-        an effect about "the cause it is an effect of"."""
+        an effect about "the cause it is an effect of", a constituent
+        about "the whole it is a part of"."""
         n = narr[(s, t)]
+        if (s, t) in conj_pairs:
+            return ((s, t, "the whole it is a part of") if n == s
+                    else (t, s, "the part that helps define it"))
         return ((s, t, "the outcome it acts on") if n == s
                 else (t, s, "the cause it is an effect of"))
     report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
@@ -789,6 +843,17 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     judged = {"edge": {}, "coparent": {}, "undercut": {}, "coupling": {},
               "cluster": {}, "restatement": {}, "prior": {}, "blurb": {},
               "evidence": {}, "gate_text": {}}
+    # a resume restores what every gate already signed off on (per item,
+    # the fingerprint of the text it was judged against); each main-pass
+    # gate then runs only on items whose current text is not yet judged
+    for check, items in ((preload or {}).get("judged") or {}).items():
+        if check in judged:
+            judged[check].update(items)
+    resumed_judged = sum(len(v) for v in judged.values())
+    if resumed_judged:
+        report["resumed"] = {"stage": (preload or {}).get("stage"),
+                             "judged_items": resumed_judged,
+                             "previous_report": (preload or {}).get("report") or {}}
     # probability-flow 1.2 documents (causal_graph.legacy_skeleton): extra
     # text families — evidence per node, gate text per gate, constituent
     # text per part — generated in step 3 and gated in steps 4b/5b
@@ -799,7 +864,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
     def _extras():
         return {"evidence_texts": evidence_texts, "gate_texts": gate_texts,
-                "constituent_texts": constituent_texts}
+                "constituent_texts": constituent_texts,
+                "judged": judged, "report": report}
     # cluster-gate membership is fixed once annotation is done (strand
     # map + minted undercutter strands); texts change under repair, so
     # membership is computed here over IDS only (dummy texts)
@@ -858,12 +924,32 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                "gate_text": lambda f: (f.get("gate"), f.get("source"),
                                        f.get("target"))}
 
-    def _mark_judged(check, keys, fails, gl):
+    def _mark_judged(check, keys, fails, gl, passed_only=False):
+        """Record the text each judged item was judged against. A gate
+        error marks nothing. `passed_only` (a main pass's FIRST judgment)
+        leaves failed items unmarked, so a crash between a failure and its
+        repair cannot resume past it; the recheck after the repair marks
+        them. Every call persists the checkpoint: a resume then re-judges
+        only what is not signed off against its current text."""
         errored = {_ERRKEY[check](f) for f in fails
                    if f.get("kind") == "gate_error"}
+        # an advisory flag is reported, never repaired: it counts as judged
+        skip = errored | ({_ERRKEY[check](f) for f in fails
+                           if not f.get("advisory")}
+                          if passed_only else set())
         for k in keys:
-            if k not in errored:
+            if k not in skip:
                 judged[check][k] = _fp(check, k, gl)
+        if ckpt:
+            ckpt(f"judged:{check}", lr_reasons, prior_reasons, extras=_extras())
+
+    def _resume_only(check, keys):
+        """The `only=` set for a main-pass gate: None on a fresh run (the
+        gate decides its own universe); on a resume, the items of `keys`
+        not yet judged against their current text."""
+        if not judged[check]:
+            return None
+        return {k for k in keys if judged[check].get(k) != _fp(check, k, glossary)}
 
     lr_reasons, prior_reasons = {}, {}   # filled in step 3; the repair
     # closures below reference them from step 1 on (empty until then)
@@ -1021,9 +1107,12 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if gates:
         ks, fails = qc_checks.run_coparent_gate(
             client, graph, glossary, workers,
+            only=_resume_only("coparent",
+                              [t for t, ss in mpt.items() if t in glossary
+                               and all(s in glossary for s in ss)]),
             prime=_prime_once("coparent"))
         n = len(ks)
-        _mark_judged("coparent", ks, fails, glossary)
+        _mark_judged("coparent", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1068,9 +1157,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if gates and ufam:
         ks, fails = qc_checks.run_undercut_gate(
             client, graph, glossary, workers,
+            only=_resume_only("undercut", list(ufam)),
             prime=_prime_once("undercut"))
         n = len(ks)
-        _mark_judged("undercut", ks, fails, glossary)
+        _mark_judged("undercut", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1114,9 +1204,13 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if gates:
         ks, fails = qc_checks.run_coupling_gate(
             client, graph, glossary, workers, hyp_id=hyp_id,
-            exempt_texts=_pv_exempt, prime=_prime_once("coupling"))
+            exempt_texts=_pv_exempt,
+            only=_resume_only("coupling", [
+                (c["a"], c["b"]) for c in qc_checks.coupling_candidates(
+                    glossary, graph, hyp_id, exempt_texts=_pv_exempt)]),
+            prime=_prime_once("coupling"))
         n = len(ks)
-        _mark_judged("coupling", ks, fails, glossary)
+        _mark_judged("coupling", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1161,9 +1255,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if gates and cl_ids:
         ks, fails = qc_checks.run_cluster_gate(
             client, _cluster_pairs(graph, topic, glossary, hyp_id),
-            glossary, workers, prime=_prime_once("cluster"))
+            glossary, workers, only=_resume_only("cluster", list(cl_ids)),
+            prime=_prime_once("cluster"))
         n = len(ks)
-        _mark_judged("cluster", ks, fails, glossary)
+        _mark_judged("cluster", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1208,9 +1303,12 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             "decorate:2b-restatement-gate")
         ks, fails = qc_checks.run_restatement_gate(
             jc, graph, glossary, workers,
+            only=_resume_only("restatement",
+                              [(e["source"], e["target"]) for e in graph["edges"]]
+                              + sorted(conj_pairs)),
             prime=_prime_once("restatement"))
         n = len(ks)
-        _mark_judged("restatement", ks, fails, glossary)
+        _mark_judged("restatement", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1219,7 +1317,17 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 retried.add((f["source"], f["target"]))
                 nn, o, rel = _nrole(f["source"], f["target"])
                 fbn[owner[nn]].add(nn)
-                if f.get("kind") == "strict_paraphrase":
+                if (f["source"], f["target"]) in conj_pairs:
+                    fb[owner[nn]].append(
+                        f"- your proposition for {nn} merely REWORDS {rel} "
+                        f"({glossary[o]!r}) — {f['note']}; "
+                        + ("write a PART of what that whole MEANS: one "
+                           "concrete condition or way, more specific than "
+                           "the whole and never a rewording of it"
+                           if nn == f["source"] else
+                           "write the whole as ONE claim settled by its "
+                           "parts together, without restating any part"))
+                elif f.get("kind") == "strict_paraphrase":
                     fb[owner[nn]].append(
                         f"- your proposition for {nn} merely REWORDS the "
                         f"claim it is strictly joined to "
@@ -1563,9 +1671,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if gates and lr_reasons:
         ks, fails = qc_checks.run_edge_gate(
             client, graph, glossary, lr_reasons, workers,
+            only=_resume_only("edge", list(lr_reasons)),
             prime=_prime_once("edge"), semantics=semantics)
         n = len(ks)
-        _mark_judged("edge", ks, fails, glossary)
+        _mark_judged("edge", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         fails, advisory = _split_advisory(fails)
         rem = []
@@ -1652,9 +1761,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if gates and prior_reasons:
         ks, fails = qc_checks.run_prior_gate(
             client, graph, prior_reasons, workers,
+            only=_resume_only("prior", list(prior_reasons)),
             prime=_prime_once("prior"), semantics=semantics)
         n = len(ks)
-        _mark_judged("prior", ks, fails, glossary)
+        _mark_judged("prior", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1684,9 +1794,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     if gates and prior_reasons:
         ks, fails = qc_checks.run_blurb_gate(
             client, graph, glossary, prior_reasons, workers,
+            only=_resume_only("blurb", list(prior_reasons)),
             prime=_prime_once("blurb"), semantics=semantics)
         n = len(ks)
-        _mark_judged("blurb", ks, fails, glossary)
+        _mark_judged("blurb", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1720,9 +1831,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         setctx("decorate:5b-evidence-gate")
         ks, fails = qc_checks.run_evidence_gate(
             client, graph, glossary, evidence_texts, workers,
+            only=_resume_only("evidence", list(evidence_texts)),
             prime=_prime_once("evidence"))
         n = len(ks)
-        _mark_judged("evidence", ks, fails, glossary)
+        _mark_judged("evidence", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1748,9 +1860,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         setctx("decorate:4b-gate-text-gate")
         ks, fails = qc_checks.run_gate_text_gate(
             client, graph, glossary, gate_texts, workers,
+            only=_resume_only("gate_text", list(gate_texts)),
             prime=_prime_once("gate_text"))
         n = len(ks)
-        _mark_judged("gate_text", ks, fails, glossary)
+        _mark_judged("gate_text", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         fails, advisory = _split_advisory(fails)
         rem = []
@@ -2214,7 +2327,17 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         for f in ver.get("restatement_recheck", {}).get("failures", []):
             if f["source"] not in owner:
                 continue
-            if f.get("kind") == "strict_paraphrase":
+            if (f["source"], f["target"]) in conj_pairs:
+                nn, o, rel = _nrole(f["source"], f["target"])
+                flagged.append((("prop", nn), "restatement",
+                    f"- your proposition for {nn} merely REWORDS {rel} "
+                    f"({f.get('note', '')}) — "
+                    + ("write a PART of what that whole MEANS: one concrete "
+                       "condition or way, more specific than the whole and "
+                       "never a rewording of it" if nn == f["source"] else
+                       "write the whole as ONE claim settled by its parts "
+                       "together, without restating any part")))
+            elif f.get("kind") == "strict_paraphrase":
                 flagged.append((("prop", f["source"]), "restatement",
                     f"- your proposition for {f['source']} merely REWORDS "
                     f"the outcome it strictly brings about "
@@ -3277,8 +3400,8 @@ def main():
                          "'{\"coparent_gate\": \"anthropic/claude-sonnet-5\"}'"
                          ". Unlisted tasks use the main client. Ignored "
                          "under --mock and --batch.")
-    ap.add_argument("--qc-rounds", type=int, default=3, metavar="N",
-                    help="verify -> heal -> re-verify rounds (default 3; "
+    ap.add_argument("--qc-rounds", type=int, default=1, metavar="N",
+                    help="verify -> heal -> re-verify rounds (default 1; "
                          "1 = single repair pass with log-only "
                          "verification; N>1 feeds verification findings "
                          "back into targeted repairs until clean, all "

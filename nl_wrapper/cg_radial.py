@@ -465,16 +465,9 @@ def radial_positions(gold, *, ring=2.9, relax=True, iters=500, gap_frac=0.22,
     out = {n: (float(pos[idx[n], 0]), float(pos[idx[n], 1])) for n in nodes}
     if uncross:
         out = _uncross_loops(nodes, links, out)
-    # evidence nodes: just outside their claim on the hub ray (the hypothesis's
-    # evidence sits below it)
-    for nid, ev in (gold.get("evidence") or {}).items():
-        if nid not in out:
-            continue
-        x, y = out[nid]
-        r = math.hypot(x, y)
-        ux, uy = (x / r, y / r) if r > 1e-9 else (0.0, -1.0)
-        d = R_NODE + EV_HALF + 0.55
-        out[ev["id"]] = (x + ux * d, y + uy * d)
+    # virtual evidence is not laid out as a node: it is drawn as a CHIP on
+    # its claim (pf's own renderer's convention), so the picture is the
+    # skeleton alone
     meta = {"depth": {n: ring_of.get(n) for n in nodes}, "effect": effect,
             "target": target, "links": links,
             "groups": [sorted(g["nodes"]) for g in groups]}
@@ -625,6 +618,32 @@ _CONCLUSION = "#ffffff"
 _DEFINITIONAL = "#f6dcdc"      # the old noisy-AND tint
 _HYPOTHESIS = "#fff3c4"
 _EVIDENCE_FILL = "#f1f1ee"
+_CHIP_IDLE = "#8a8f98"          # an instrument that has not fired (pf: GHOST ring)
+_CHIP_TRUE = "#2b5fb3"          # fired, raising its claim
+_CHIP_FALSE = "#b3302b"         # fired, lowering its claim
+
+
+def evidence_chip(ev, observed):
+    """(text, colour) of a claim's evidence chip — pf's renderer's
+    convention: an idle instrument is a ring "○"; one that has fired shows
+    which way it moved the claim and by how many bits ("▲ 1.6 b" /
+    "▼ 0.8 b"), from the SIGN of the observed outcome's weight, never the
+    outcome's name. `observed` is the recorded state (None = unobserved)."""
+    if observed is None:
+        return "○", _CHIP_IDLE
+    p1, p0 = ev.get("p_if"), ev.get("p_if_not")
+    if p1 is None or p0 is None:
+        return ("▲" if observed else "▼"), (_CHIP_TRUE if observed else _CHIP_FALSE)
+    positive = observed not in (False, 0)
+    num, den = (p1, p0) if positive else (1.0 - p1, 1.0 - p0)
+    if num <= 0 or den <= 0:
+        bits = float("inf") if num > den else float("-inf")
+    else:
+        bits = math.log2(num / den)
+    up = bits > 0
+    glyph, colour = ("▲", _CHIP_TRUE) if up else ("▼", _CHIP_FALSE)
+    mag = abs(bits)
+    return (f"{glyph} {mag:.1f} b" if math.isfinite(mag) else f"{glyph} ∞"), colour
 _GATE = {"color": "#7d3c98", "style": ":", "width": 1.6}
 _CONSTITUTIVE = "#9c6a00"
 _CONFIRMING = "#3b4cc0"
@@ -792,7 +811,7 @@ def _legend_rows(gold):
     if "definitional" in kinds:
         node_row.append(("definitional", {"marker": "o", "fill": _DEFINITIONAL}))
     if gold.get("evidence"):
-        node_row.append(("evidence node", {"marker": "s", "fill": _EVIDENCE_FILL}))
+        node_row.append(("evidence chip ○ / ▲▼ bits", {"marker": "s", "fill": "#ffffff"}))
     edge_row = []
     ups = [(e.get("up"), e.get("down")) for e in gold["edges"]]
     if any(u is not None and d is not None and u > d for u, d in ups):
@@ -864,13 +883,6 @@ def render_figure(gold, data, pos, meta, *, title=None, legend=True, colorbar=Tr
         ax.axis("off")
         fig.canvas.draw()
 
-        # evidence stubs first (under everything)
-        for nid, ev in ev_by_claim.items():
-            if nid in pos and ev["id"] in pos:
-                a = _boundary(pos[nid], pos[ev["id"]], marker_of(nid))
-                b = _boundary(pos[ev["id"]], pos[nid], "s", r=EV_HALF)
-                ax.plot([a[0], b[0]], [a[1], b[1]], color="#b5b5b0", lw=0.9, zorder=0)
-
         for e, start, end, rad in geoms:
             _arrow(ax, start, end, color=e.get("color", _NEUTRAL_EDGE),
                    linestyle=e.get("style", "-"), lw=e.get("width", 1.7), rad=rad)
@@ -906,24 +918,25 @@ def render_figure(gold, data, pos, meta, *, title=None, legend=True, colorbar=Tr
                 ax.add_patch(Circle((x, y), r, fc="none", ec="none", zorder=9,
                                     gid=f"hit:node:{n}"))
 
+        # virtual evidence as a CHIP on the claim's upper-right shoulder (pf's
+        # renderer's convention): a ring while the instrument is idle, the
+        # direction and bits once it has fired; the chip is the click target
+        ev_data = (data or {}).get("evidence") or {}
         for nid, ev in ev_by_claim.items():
-            if ev["id"] not in pos:
+            if nid not in pos:
                 continue
-            x, y = pos[ev["id"]]
-            observed = ev.get("observed") not in (None, False)
-            ax.add_patch(FancyBboxPatch(
-                (x - EV_HALF, y - EV_HALF), 2 * EV_HALF, 2 * EV_HALF,
-                boxstyle="round,pad=0,rounding_size=0.08",
-                fc="#ffe9b3" if observed else _EVIDENCE_FILL,
-                ec="#c77d00" if observed else "#777777", lw=1.4 if observed else 0.8,
-                linestyle="-" if observed else (0, (1.5, 1.2)), zorder=2))
-            lab = (ev.get("label") or "evidence") + (" [obs]" if observed else "")
-            txt, fsz = _fit_label(ax, fig, x, y, lab, True, r=EV_HALF, font=font - 1.5)
-            ax.text(x, y, txt, fontsize=fsz, ha="center", va="center", zorder=4,
-                    color="#333333")
-            r = EV_HALF * 1.25
-            ax.add_patch(Rectangle((x - r, y - r), 2 * r, 2 * r, fc="none", ec="none",
-                                   zorder=9, gid=f"hit:ev:{ev['id']}"))
+            x, y = pos[nid]
+            observed = (ev_data.get(ev["id"]) or {}).get("observed", ev.get("observed"))
+            text, colour = evidence_chip(ev, observed)
+            cx, cy = x + R_NODE * 0.70, y + R_NODE * 0.80
+            ax.text(cx, cy, text, fontsize=font - 2.2, ha="center", va="center",
+                    color=colour, zorder=6,
+                    bbox=dict(boxstyle="round,pad=0.28", fc="white", ec=colour,
+                              lw=1.0, alpha=1.0))
+            hw = 0.075 * max(1, len(text)) + 0.16
+            hh = 0.26
+            ax.add_patch(Rectangle((cx - hw, cy - hh), 2 * hw, 2 * hh, fc="none",
+                                   ec="none", zorder=9, gid=f"hit:ev:{ev['id']}"))
 
         # edge hit curves + badges
         def _hit(gid, start, end, rad, badge=None, badge_at=0.72):
@@ -1080,27 +1093,23 @@ def render_svg(gold, data, pos, meta):
                        f'fill="none" marker-end="url(#arr)"/>'
                        f'<path d="{d}" stroke="transparent" stroke-width="14" fill="none"/>'
                        f'<circle cx="{ex:.1f}" cy="{ey:.1f}" r="4.5" fill="#8a3ab9"/></g>')
-    # evidence squares + their stub
+    # virtual evidence as a chip on the claim's upper-right shoulder (drawn
+    # after the nodes below so it sits on top)
+    chips = []
+    ev_data = (data or {}).get("evidence") or {}
     for nid, ev in (gold.get("evidence") or {}).items():
-        if nid not in pos or ev["id"] not in pos:
+        if nid not in pos:
             continue
-        a = P(_boundary(pos[nid], pos[ev["id"]], marker_of(nid)))
-        bq = P(_boundary(pos[ev["id"]], pos[nid], "s", r=EV_HALF))
-        out.append(f'<path d="M{a[0]:.1f},{a[1]:.1f} L{bq[0]:.1f},{bq[1]:.1f}" '
-                   f'stroke="#aaa" stroke-width="1" fill="none"/>')
-        ex, ey = P(pos[ev["id"]])
-        h = EV_HALF * PX_PER_UNIT
-        observed = ev.get("observed")
-        fill = "#ffe9b3" if observed not in (None, False) else "#f4f4f2"
-        label = (ev.get("label") or "ev")
-        label = label if len(label) <= 9 else label[:8] + "…"
-        out.append(f'<g id="hit:ev:{_esc(ev["id"])}">'
-                   f'<rect x="{ex - h * 1.6:.1f}" y="{ey - h:.1f}" width="{h * 3.2:.1f}" '
-                   f'height="{h * 2:.1f}" rx="3" fill="{fill}" stroke="#888" stroke-width="1" '
-                   f'stroke-dasharray="2 2"/>'
-                   f'<text x="{ex:.1f}" y="{ey + 3.5:.1f}" font-size="9" text-anchor="middle" '
-                   f'fill="#444" font-family="sans-serif">{_esc(label)}'
-                   f'{" ✓" if observed not in (None, False) else "?"}</text></g>')
+        observed = (ev_data.get(ev["id"]) or {}).get("observed", ev.get("observed"))
+        text, colour = evidence_chip(ev, observed)
+        nx, ny = P(pos[nid])
+        cx, cy = nx + r_px * 0.70, ny - r_px * 0.80
+        w = 7.0 * max(1, len(text)) + 10
+        chips.append(f'<g id="hit:ev:{_esc(ev["id"])}">'
+                     f'<rect x="{cx - w / 2:.1f}" y="{cy - 8.5:.1f}" width="{w:.1f}" '
+                     f'height="17" rx="8" fill="#fff" stroke="{colour}" stroke-width="1"/>'
+                     f'<text x="{cx:.1f}" y="{cy + 3.8:.1f}" font-size="10" text-anchor="middle" '
+                     f'fill="{colour}" font-family="sans-serif">{_esc(text)}</text></g>')
     # nodes
     beliefs = data.get("beliefs") or {}
     for n in gold["nodes"]:
@@ -1133,5 +1142,6 @@ def render_svg(gold, data, pos, meta):
                    f'{_esc(nid)}</text>'
                    f'<text x="{x:.1f}" y="{y + 11:.1f}" font-size="8.5" text-anchor="middle" '
                    f'fill="#666" font-family="sans-serif">{_esc(" · ".join(sub))}</text></g>')
+    out.extend(chips)
     out.append("</svg>")
     return "\n".join(out), ev_ids

@@ -372,14 +372,19 @@ questions, in the order they bite.
   as advisory for the first run, or let it repair?
 
 **Numbers to confirm (the text will be made to land these)**
-- N1 `implicit_prior` 0.5 everywhere except C1 (0.35); the starting
-  credences in `metadata` were computed by `tools/make_showcase_graph.py`
-  with the judge-doc formula over UNGATED weights (H 0.467, C2 0.306,
-  E1 0.378, E2 0.318, E3 0.359, A1 0.366, A2 0.380); definitional nodes at
-  the operator over their parts' priors (B 0.27, D 0.44). The blurbs land
-  these; the prior gate holds them to ±0.2.
-- N2 Every node, the hypothesis included, carries an evidence node whose
-  text lands `p_if` / `p_if_not` (H: certificate 0.70 / 0.30).
+- N1 (settled 2026-10-06) `implicit_prior` 0.5 for every claim; the three
+  GATE nodes get 1e-10 (an unrevealed gate is as good as absent: its own
+  edge's up factor is the whole odds ratio, its down factor 1). Starting
+  credences in `metadata` from `tools/make_showcase_graph.py` with the
+  judge-doc formula over UNGATED weights (C2 0.352, E1 0.378, E2 0.318,
+  E3 0.359, A1 0.366, A2 0.380); definitional nodes at the operator over
+  their parts' priors (B 0.27, D 0.44). The hypothesis's baseline is TUNED
+  (0.261) so pf's own marginal of H is exactly 0.5, which is its starting
+  credence. The blurbs land these; the prior gate holds them to ±0.2.
+- N2 (settled) Every node carries an evidence node whose text lands `p_if` /
+  `p_if_not`. The hypothesis's certificate has EQUAL rows (0.50 / 0.50), so
+  observing it moves nothing: H's marginal with only that evidence observed
+  is 0.5 (checked through pf).
 - N3 Weights are read from `likelihood_ratios` as ratios (log2 taken); if pf
   renames the field before the run, one accessor moves.
 
@@ -396,6 +401,95 @@ questions, in the order they bite.
 - L4 Stage-1 topic prompts know nothing about definitional nodes (they plan
   by d-separated parent strands; B's parts fall in B's strand) — fine, but
   the OR definition D gets no special planning.
+
+## 7d. pf 1.3 landed — what was wired in (2026-10-07)
+
+Alex's drop (causal-graphs branch, package 1.3.0): `likelihood_ratios` →
+`weights` in BITS (breaking); `instrument` swept out for "virtual evidence";
+`probability_flow.generate` (seeded generator with cause/effect cones, loopy
+structures, gates, virtual evidence, explicit implicit priors, a sampled
+ground-truth world, `check_reveal_legal`, `leaks_ground_truth`);
+`probability_flow.reveal` (`implicit_prior`, `composite_baseline`,
+`starting_credence`, `project`, `sigmoid2` — all in bits); gate sources carry
+implicit prior 0 (the one exception to the uniform 0.5); inference engines
+pick themselves; the renderer landed.
+
+Wired (all tests green: 41 in the 1.x files, 228 in the 0.x suite):
+
+- **Adapter** (`causal_graph.py`): SERIES 1.3; weights read as bits
+  (`cpd.weight`, `Gate.weight_when_gated`); `q` via pf's
+  `reveal.implicit_prior` (gate source → 0, also for its OWN edge's factors:
+  up = the whole odds ratio, down = 1); starting credence =
+  `reveal.starting_credence` (true marginal under the q's, every node kind;
+  AND of two parts at 0.5 = 0.25), composite baseline = `reveal.composite_baseline`
+  for additive nodes; `credence_source` is now always "reveal". The interim
+  metadata keys `starting_credence` / `composite_baseline` are no longer read.
+  Closes N3 and the "starting credence from metadata" interim.
+- **Hypothesis carries no virtual evidence** (Alex's ruling, enforced by
+  `check_reveal_legal`): the fixture and the showcase drop H's evidence node;
+  the pipeline already tolerated it. Supersedes the "H gets a VE with LR 1"
+  ruling and the equal-rows workaround of 2026-10-06.
+- **Ground truth never reaches a prompt**: `load` strips
+  `metadata.ground_truth`; `legacy_skeleton` carries no `observed`; the
+  viewers read observations from the document; the written document keeps
+  both (pf's `leaks_ground_truth` is the test). test_generate_cg scans the
+  mock call log.
+- **Generator tool** `tools/generate_cg.py` (presets small / medium / large,
+  `--seed` / `--seeds 1-20`, `--spec` JSON knobs, `--viewer`). The
+  generator's conjunction / disjunction families are NOISY And / Or, which
+  this mode refuses, so presets keep them at 0; `logical` definitions are
+  not something the generator emits (the showcase covers them).
+- **Side effects** (new structure the generator produces): a caused node
+  with no path into the hypothesis or any gate — an outcome hanging off a
+  cause-side claim. The first generated graph crashed chunking with an
+  unowned node. Now `pf_core.side_effects` / `side_effect_cones` /
+  `cause_core`; `effect_side` includes them (so they are narrated at their
+  own call and written after their causes); `chunk_graph` grows one cone
+  per side-effect head away from the cause it hangs off; `top_level_branches`
+  folds the cone into that cause's strand; the YOUR NODE line says it is
+  NOT an effect of the hypothesis. tests/test_side_effects.py.
+- **Showcase** rebuilt on 1.3: weights in bits, gates by
+  `weight_when_gated`, no H evidence, implicit priors 0.5 / 0 (gates), H's
+  baseline tuned so `reveal.starting_credence(H)` = 0.5 (D = or(D1, D2) now
+  reads 0.75 under the q's, B 0.25).
+
+- **Gate topology ruling (2026-10-07, user)**: a gate source carries NO
+  direct evidential edge into the gated edge's target, and each gate's
+  sub-graph is DISJOINT from the rest of the graph (the 0.x undercutter
+  shape). pf's generator violates both, and pf requires the gate source to
+  stay a parent of the target ("joins at weight 0"), so "no direct edge"
+  is realised as weight 0 = a pure gate. Workaround until the generator is
+  fixed: `tools/generate_cg.py --disjoint-gates` (`disjoint_gates(doc)`):
+  own weight → 0, the source's other children dropped, a parent kept only
+  if its upstream cone touches neither the main graph nor another gate's
+  cone, a parentless source becomes a root at its original starting
+  credence, unreachable nodes dropped with their evidence; refused when
+  the hypothesis itself is a gate source. Applied to gen-11 →
+  `examples/generated/gen-11-disjoint.*`, reveal-legal, fresh pf numbers.
+
+- **Stage-3 resume (2026-10-07)** — the 2026-10-06 run lost every gate twice
+  (a crash, then a session restart). The checkpoint now persists, after
+  EVERY gate, the per-item fingerprint of the text each gate judged it
+  against (`judged`) plus the raw QC report; on resume each main-pass gate
+  runs with `only=` the items not yet signed off against their current
+  text, the verification sweep's existing `_uncovered` logic covers the
+  rest, and coverage still proves nothing ships unjudged. A main pass's
+  first judgment marks passing items only (advisory flags count as
+  passing), so a crash between a failure and its repair cannot resume past
+  it. The QC report records `resumed` (stage, items carried, the previous
+  report). tests/test_resume_judged.py: a resume after a complete run makes
+  zero judge calls; stripping one family's signatures re-judges exactly
+  that family.
+- **Wall time (harness)**: `CALL_TIMEOUT_S` (env `CLAUDE_CODE_CALL_TIMEOUT`,
+  default 420 s) bounds every Claude Code turn — a hung subprocess becomes
+  a retried transient instead of parking a barrier; `--detach` on the
+  driver re-launches the run in its own session with the log in
+  `<out>/driver.log`, so a terminal or Claude Code session going away no
+  longer kills it.
+
+Still open: noisy CPDs (deferred by ruling); factor-band probe; schema slots
+for decoration text (sidecar stays); the coupling gate's volume (247 of 531
+calls on the showcase) is the remaining wall-time lever.
 
 ## 8. Ledger (cumulative)
 

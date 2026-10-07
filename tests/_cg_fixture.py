@@ -1,8 +1,10 @@
-"""A probability-flow 1.2 fixture document, built through pf's own API:
+"""A probability-flow 1.3 fixture document, built through pf's own API:
 hypothesis H with a root cause A (gated by G), a definitional cause
-B = and(C, D), one effect E, evidence on every node, metadata on some.
-Shared by the causal-graph tests (import `build`); `tools/make_cg_fixture.py`
-writes it to examples/."""
+B = and(C, D), one effect E, virtual evidence on every node EXCEPT the
+hypothesis (the generator's rule: H is what we infer), explicit implicit
+priors (0.5 everywhere, 0 on the gate source, one root at 0.25 to exercise
+asymmetric factors). Weights are in BITS. Shared by the causal-graph tests
+(import `build`); `tools/make_cg_fixture.py` writes it to examples/."""
 import probability_flow as pf
 from probability_flow import Gate, IndependentEvidence, logical
 
@@ -25,18 +27,18 @@ def build():
     a.causes(h)
     b.causes(h)
     gate.causes(h)
-    h.set_cpd(IndependentEvidence(baseline=0.1, likelihood_ratios={a: 8.0, b: 4.0},
-                                  gates=[Gate(gate, modulates=a, lr_when_gated=1.0)]))
+    h.set_cpd(IndependentEvidence(baseline=0.1, weights={a: 3.0, b: 2.0},   # bits
+                                  gates=[Gate(gate, modulates=a, weight_when_gated=0.0)]))
     e = g.add_variable("E effect")
     h.causes(e)
-    e.set_cpd(IndependentEvidence(baseline=0.05, likelihood_ratios={h: 16.0}))
-    for v in (a, c, d, b, gate, h, e):
+    e.set_cpd(IndependentEvidence(baseline=0.05, weights={h: 4.0}))
+    for v in (a, c, d, b, gate, e):          # not H: it is what we infer
         v.add_evidence("report", p_if=0.9, p_if_not=0.3)
     e.evidence.observe(True)
     g.hypothesis = h
-    a.metadata = {"implicit_prior": 0.25}
-    h.metadata = {"starting_credence": 0.42}
-    b.metadata = {"starting_credence": 0.24}       # definitional: must be provided
+    for v in (a, c, d, b, gate, h, e):
+        v.metadata["implicit_prior"] = 0.0 if v is gate else 0.5
+    a.metadata["implicit_prior"] = 0.25
     return g
 
 

@@ -53,8 +53,8 @@ def test_mock_run_end_to_end():
             assert "Before anything else is revealed" in n["fuzzy"]
             continue
         assert n["prior_reason"] and "Before anything else in the case" in n["prior_template"]
-    # evidence text on every node with evidence
-    assert set(gold["evidence"]) == set(i.values())
+    # evidence text on every node with evidence (every node but H)
+    assert set(gold["evidence"]) == set(i.values()) - {i["H"]}
     for ev in gold["evidence"].values():
         assert ev["observation_reason"].startswith(ev["observation"][:-1])
         assert "Were the claim true" in ev["fuzzy"] and "such a report would be" in ev["fuzzy"]
@@ -65,7 +65,8 @@ def test_mock_run_end_to_end():
                       "blurb_gate", "restatement_gate"):
         assert final[gate_name]["remaining"] == [], gate_name
     cov = final["coverage"]
-    assert cov["evidence_gate"]["items"] == len(i) and cov["evidence_gate"]["unjudged_final"] == []
+    assert cov["evidence_gate"]["items"] == len(i) - 1          # H carries none
+    assert cov["evidence_gate"]["unjudged_final"] == []
     assert cov["gate_text_gate"]["items"] == 1 and cov["gate_text_gate"]["unjudged_final"] == []
     # the new call kinds were exercised
     kinds = {row for row in client._kinds_seen} if hasattr(client, "_kinds_seen") else None
@@ -90,7 +91,7 @@ def test_document_write_back_and_sidecar():
     assert all(v["relation_reason"] for v in side["edges"].values())
     assert side["gates"][0]["node"] == i["G"] and side["gates"][0]["gate_reason"]
     assert side["constitutive"][0]["operator"] == "and"
-    assert set(side["evidence"]) == {ev.id for ev in [g[k].evidence for k in i.values()]}
+    assert set(side["evidence"]) == {g[k].evidence.id for k in i.values() if k != i["H"]}
     # numbers untouched by the write-back
     for v in g.variables:
         if v.is_binary:

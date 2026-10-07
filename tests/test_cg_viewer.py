@@ -100,7 +100,14 @@ def test_radial_layout_rings_and_sectors():
     assert r["g"] == pytest.approx(r["a"], abs=1e-6)          # the gate rings with its source
     assert "e" in meta["effect"] and pos["e"][1] < 0          # effects hang below
     assert r["e"] == pytest.approx(2.9, abs=1e-6)
-    assert r["a:report"] > r["a"] and r["e:report"] > r["e"]  # evidence outside its claim
+    # evidence is a chip on its claim, not a laid-out node
+    assert "a:report" not in pos and "e:report" not in pos
+    from nl_wrapper import cg_radial as _r
+    assert _r.evidence_chip(GOLD["evidence"]["a"], None) == ("○", _r._CHIP_IDLE)
+    txt, col = _r.evidence_chip(GOLD["evidence"]["e"], True)     # LR+ 3 → +1.6 bits
+    assert txt == "▲ 1.6 b" and col == _r._CHIP_TRUE
+    txt, col = _r.evidence_chip(GOLD["evidence"]["e"], False)    # (0.1/0.7) → down
+    assert txt.startswith("▼") and col == _r._CHIP_FALSE
     # gate's layout link exists only for a gate without an edge of its own
     assert any(ln.get("gate_only") for ln in meta["links"])
     # the gate joins its source's group
@@ -153,7 +160,7 @@ def test_undecorated_document_renders_as_skeleton(tmp_path):
     out = viewer.write_viewer(str(doc), tmp_path / "s.html")      # dispatches by `format`
     page = out.read_text()
     assert "SKELETON" in page and page.count('id="hit:node:') == 20
-    assert page.count('id="hit:ev:') == 20 and page.count('id="hit:gate:') == 3
+    assert page.count('id="hit:ev:') == 19 and page.count('id="hit:gate:') == 3   # H: none
     assert page.count('id="hit:conj:') == 4
     data = json.loads(page.split("const DATA = ", 1)[1].split(";</script>", 1)[0])
     assert data["nodes"]["H"]["proposition"].startswith("H —")        # placeholder name
@@ -179,4 +186,7 @@ def test_real_decoration_viewer_has_beliefs(tmp_path):
     assert 0 < data["beliefs"][hyp] < 1 and 0 < data["beliefs_none"][hyp] < 1
     # the fixture observes one evidence node positive: the two belief sets differ
     assert data["beliefs"] != data["beliefs_none"]
-    assert len(data["evidence"]) == len(res["gold"]["nodes"])
+    assert len(data["evidence"]) == len(res["gold"]["nodes"]) - 1      # H carries none
+    # the observation is read from the DOCUMENT (the prompt-facing gold has none)
+    assert all("observed" not in ev for ev in res["gold"]["evidence"].values())
+    assert [ev["observed"] for ev in data["evidence"].values()].count(True) == 1

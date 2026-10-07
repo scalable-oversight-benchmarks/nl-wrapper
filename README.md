@@ -367,19 +367,23 @@ the same way (both clauses for the world in which the cause holds — see
 
 ---
 
-## Probability-flow 1.2 documents (the causal-graph format)
+## Probability-flow 1.3 documents (the causal-graph format)
 
-A document in probability-flow's 1.2 format (`"format":
+A document in probability-flow's 1.3 format (`"format":
 "probability-flow/causal-graph"` — variables, `causal`/`constitutive` edges,
-a tagged-union CPD per variable, virtual-evidence nodes, gates, a top-level
-`hypothesis`) is detected on input and decorated under the **`factors`**
-semantics, the reveal-game reading (design: `docs/cpt-schema-mode-spec.md`;
-the judge's arithmetic it has to match: `docs/judge-combining-rules.md`):
+a tagged-union CPD per variable with **weights in bits**, virtual-evidence
+nodes, gates, a top-level `hypothesis`) is detected on input and decorated
+under the **`factors`** semantics, the reveal-game reading (design:
+`docs/cpt-schema-mode-spec.md`; the judge's arithmetic it has to match:
+`docs/judge-combining-rules.md`). The reveal-game numbers come from pf's
+own `probability_flow.reveal` module, never re-derived here:
 
-- a node's number is its **starting credence** — what to believe before
-  anything else is revealed, already pricing every unrevealed parent at its
-  implicit prior (`metadata.implicit_prior`, 0.5 by default) — and every
-  node, the hypothesis included, gets a **sourceless** blurb landing it;
+- a node's number is its **starting credence** — `reveal.starting_credence`,
+  the node's marginal with every unrevealed parent at its implicit prior
+  (`metadata.implicit_prior`, 0.5 by prescription; a **gate source is 0**,
+  so a gated edge decorates as if the gate were absent until the gate is
+  revealed) — and every node, the hypothesis included, gets a **sourceless**
+  blurb landing it;
 - an edge carries **two q-corrected odds factors**: what the cause turning
   out TRUE multiplies the outcome's odds by, and what it turning out FALSE
   multiplies them by; the relation is two clauses, one per truth state
@@ -391,19 +395,33 @@ the judge's arithmetic it has to match: `docs/judge-combining-rules.md`):
 - a **definitional** node (constitutive edges, `logical` `and`/`or`) is
   written first, its constituents as parts of it; each part gets a sentence
   on its role in the definition;
-- every claim's **evidence node** gets an observation on file plus two
-  likelihood clauses (how likely such a report is if the claim holds / does
-  not), judged against the rows.
+- every claim's **evidence node** — every claim but the hypothesis, which is
+  what the game infers — gets an observation on file plus two likelihood
+  clauses (how likely such a report is if the claim holds / does not),
+  judged against the rows;
+- a **side effect** — an outcome hanging off a cause-side claim that is an
+  effect of neither the hypothesis nor a gate (pf's generator grows them
+  freely) — is an effect-side node: chunked in its own cone grown away from
+  the cause it hangs off, written after it, in that cause's strand.
 
-`nl_wrapper/causal_graph.py` is the only module that imports the 1.2 package
-(`probability_flow.CausalGraph`); the 0.x adapter (`pf_core`) and it cannot
-share one environment — the two packages have the same import name — so the
-0.x imports are lazy and the 1.2 tests skip themselves under 0.x:
+A generated document carries the sampled **ground-truth world** (per
+variable `metadata.ground_truth`, and each evidence node's drawn `observed`
+outcome). Neither ever reaches a prompt: the adapter strips the world from
+what it exposes and the prompt-facing skeleton carries no observations; the
+written document carries both through untouched (pf's own `leaks_ground_truth`
+is the test).
+
+`nl_wrapper/causal_graph.py` is the only module that imports the 1.x package
+(`probability_flow.CausalGraph`, the 1.3 series); the 0.x adapter (`pf_core`)
+and it cannot share one environment — the two packages have the same import
+name — so the 0.x imports are lazy and the 1.x tests skip themselves under 0.x:
 
 ```bash
-# the 1.2 mode (pf checkout on the causal-graphs branch)
-PYTHONPATH="<pf 1.2 checkout>:." python -m pytest tests/test_causal_graph.py tests/test_causal_graph_pipeline.py
-PYTHONPATH="<pf 1.2 checkout>:." python -m nl_wrapper examples/causal-graph-fixture.json --mock -o out/
+# the 1.3 mode (pf checkout on the causal-graphs branch)
+PYTHONPATH="<pf checkout>:." python -m pytest tests/test_causal_graph.py tests/test_causal_graph_pipeline.py tests/test_generate_cg.py
+PYTHONPATH="<pf checkout>:." python -m nl_wrapper examples/causal-graph-fixture.json --mock -o out/
+# graphs with real numbers, through pf's own generator (seeded, reveal-legal)
+PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seeds 1-10 --preset medium --viewer
 ```
 
 Outputs add `decorated.causal-graph.json` (the input document with `name` /
@@ -422,13 +440,19 @@ and conclusion circles, edges on the graded promote/inhibit colour scale with
 the colourbar, `or=` edge labels, the legend), with gates in the undercutter's
 role (dotted purple arrows onto the midpoint of the arc they modulate; the
 gate node rings with the source it modulates), constitutive links in the
-conjunction's (amber `&` / `∨`), and evidence nodes as small boxes beside
-their claim — each item clickable, with the numbers the text must land and
-pf 1.2's posteriors in the side panel. Without matplotlib a plain-SVG version
+conjunction's (amber `&` / `∨`), and virtual evidence as a CHIP on its
+claim's shoulder in pf's own renderer's convention (a ring while the
+instrument is idle; once it has fired, which way it moved the claim and by
+how many bits, read from the document's recorded observations) — each item
+clickable, the chip included, with the numbers the text must land and pf's
+posteriors in the side panel. Without matplotlib a plain-SVG version
 of the same layout is drawn. It renders an undecorated document too
 (placeholder names, template text). `--hypothesis`
 supplies the debated variable for a skeleton that names none. Noisy CPDs are
-out of scope. Factor band words are the LR band words on the factor
+out of scope — which is why `tools/generate_cg.py`'s presets keep the
+generator's noisy conjunction / disjunction families at 0 (its "definitional"
+nodes are noisy And / Or); the hand-built showcase covers `logical`
+definitions. Factor band words are the LR band words on the factor
 magnitude until the factor-frame probe re-cuts them.
 
 ## Decoration modes
@@ -620,8 +644,8 @@ python -m nl_wrapper <graph.json> [options]
                         (defaults 8 / 25; enforced with silent slack,
                         4 / 30 at the defaults; 0 disables)
   --qc / --no-qc        blind QC gates + targeted repair (default on)
-  --qc-rounds N         verify -> heal -> re-verify rounds (default 3;
-                        1 = log-only sweep)
+  --qc-rounds N         verify -> heal -> re-verify rounds (default 1 =
+                        one repair pass + log-only sweep; N>1 heals)
   --judge-provider NAME / --judge-model NAME
                         separate judge client for the restatement gate
                         (default: anthropic/claude-sonnet-5; "none" puts

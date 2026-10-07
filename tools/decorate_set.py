@@ -128,7 +128,7 @@ def main():
                          "`python -m nl_wrapper --help`")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True)
-    ap.add_argument("--qc-rounds", type=int, default=3)
+    ap.add_argument("--qc-rounds", type=int, default=1)
     ap.add_argument("--loadbearing-relations",
                     action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--min-node-text-length", type=int, default=8)

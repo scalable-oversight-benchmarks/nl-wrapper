@@ -3,20 +3,16 @@ causal-graph mode decorates, written to examples/showcase-20.causal-graph.json.
 
     PYTHONPATH="<pf 1.2 checkout>:." python tools/make_showcase_graph.py
 
-Built through pf's own API (so it is a valid 1.2.0 document), then the
-reveal-game numbers the schema does not carry yet are added where the format
-allows them today — each variable's `metadata`:
-  implicit_prior      q, the parent's assumed value while unrevealed (0.5 by
-                      prescription; one node at 0.35 to exercise asymmetric
-                      up/down factors)
-  composite_baseline  β̃ in bits = logit2(baseline) + Σ_i q_i·w_i over the
-                      UNGATED weights (a root: logit2(prior); a definitional
-                      node: logit2 of the operator over its parts at their
-                      priors)
-  starting_credence   σ(β̃)
-and the weights stay in the branch's current field (`likelihood_ratios`, as
-ratios; the adapter takes log2). When pf lands the real fields, only
-nl_wrapper.causal_graph's accessors move.
+Built through pf's own API (a valid 1.3 document: weights in BITS, gates by
+`weight_when_gated`), and reveal-legal by pf's own `check_reveal_legal`:
+every claim carries virtual evidence EXCEPT the hypothesis (it is what we
+infer), and every claim writes its implicit prior explicitly — 0.5 by
+prescription, 0 on a GATE node (an unrevealed gate is as good as absent: the
+edge it gates decorates at its own weight until the gate is revealed). The
+reveal-game numbers (starting credence, composite baseline) are NOT written
+anywhere: pf's `probability_flow.reveal` computes them from the document.
+The hypothesis's baseline is tuned so its starting credence — the number told
+to the judge before any reveal, `reveal.starting_credence(H)` — is 0.5.
 
 Topology (radial: everything meets at the hypothesis H):
   strand A  A0 -> A1 -> A2 -> H            depth-3 chain; A2 -> H HARD-gated by G1
@@ -41,17 +37,40 @@ import probability_flow as pf  # noqa: E402
 from probability_flow import Gate, IndependentEvidence, logical  # noqa: E402
 
 Q_DEFAULT = 0.5
+Q_GATE = 0.0            # pf reveal's rule for a gate source
+GATES = ("G1", "G2", "G3")
+H_TARGET = 0.5          # the hypothesis's starting credence (what the judge
+                        # is told before any reveal)
 
 
-def logit2(p):
-    return math.log2(p / (1 - p))
+def bits(ratio):
+    """A weight in bits from the odds ratio the showcase was designed in."""
+    return math.log2(ratio)
 
 
-def sigmoid2(x):
-    return 1 / (1 + 2 ** (-x))
+def h_starting_credence(g):
+    """`reveal.starting_credence(H)`: H's marginal with every parent at q."""
+    from probability_flow import reveal
+    return float(reveal.starting_credence(g["H"]))
 
 
-def build():
+def tune_h_baseline(target=H_TARGET, iters=60):
+    """The H baseline that puts H's starting credence at `target`
+    (bisection; it is monotone in the baseline)."""
+    lo, hi = 1e-6, 1 - 1e-6
+    for _ in range(iters):
+        mid = (lo + hi) / 2
+        if h_starting_credence(build(h_baseline=mid)) < target:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def build(h_baseline=None):
+    """The skeleton; `h_baseline=None` tunes H's baseline for H_TARGET."""
+    if h_baseline is None:
+        h_baseline = tune_h_baseline()
     g = pf.CausalGraph("Showcase: twenty claims, every structure")
 
     def var(vid, name):
@@ -71,7 +90,7 @@ def build():
     b = definition("B", "B — holds exactly when B1 AND B2 hold")
     # ── strand C: three co-parents, one inhibiting; a strengthening gate with
     #    its own weight ──
-    c1 = var("C1", "C1 — promoting cause of C2 (implicit prior 0.35)")
+    c1 = var("C1", "C1 — promoting cause of C2")
     c3 = var("C3", "C3 — inhibiting cause of C2")
     c2 = var("C2", "C2 — outcome of C1, C3 and B2; acts on H")
     g2 = var("G2", "G2 — strengthening gate on C2 -> H, with a weight of its own")
@@ -101,14 +120,14 @@ def build():
     d.set_cpd(logical.Or(over=[d1, d2]))
     # additive claims
     a0.causes(a1)
-    a1.set_cpd(IndependentEvidence(baseline=.25, likelihood_ratios={a0: 3.0}))
+    a1.set_cpd(IndependentEvidence(baseline=.25, weights={a0: bits(3.0)}))
     a1.causes(a2)
-    a2.set_cpd(IndependentEvidence(baseline=.20, likelihood_ratios={a1: 6.0}))
+    a2.set_cpd(IndependentEvidence(baseline=.20, weights={a1: bits(6.0)}))
     c1.causes(c2)
     c3.causes(c2)
     b2.causes(c2)
     c2.set_cpd(IndependentEvidence(baseline=.30,
-                                   likelihood_ratios={c1: 4.0, c3: 0.2, b2: 2.0}))
+                                   weights={c1: bits(4.0), c3: bits(0.2), b2: bits(2.0)}))
     a2.causes(h)
     g1.causes(h)
     b.causes(h)
@@ -116,19 +135,21 @@ def build():
     g2.causes(h)
     d.causes(h)
     h.set_cpd(IndependentEvidence(
-        baseline=.08,
-        likelihood_ratios={a2: 9.0, b: 12.0, c2: 5.0, d: 0.125, g2: 1.5},
-        gates=[Gate(g1, modulates=a2, lr_when_gated=1.0),     # removed
-               Gate(g2, modulates=c2, lr_when_gated=40.0)]))  # strengthened
+        baseline=h_baseline,
+        weights={a2: bits(9.0), b: bits(12.0), c2: bits(5.0), d: bits(0.125),
+                 g2: bits(1.5)},
+        gates=[Gate(g1, modulates=a2, weight_when_gated=0.0),          # removed
+               Gate(g2, modulates=c2, weight_when_gated=bits(40.0))]))  # strengthened
     h.causes(e1)
     k.causes(e1)
-    e1.set_cpd(IndependentEvidence(baseline=.10, likelihood_ratios={h: 10.0, k: 3.0}))
+    e1.set_cpd(IndependentEvidence(baseline=.10, weights={h: bits(10.0), k: bits(3.0)}))
     h.causes(e2)
     g3.causes(e2)
-    e2.set_cpd(IndependentEvidence(baseline=.15, likelihood_ratios={h: 7.0},
-                                   gates=[Gate(g3, modulates=h, lr_when_gated=0.25)]))  # reversed
+    e2.set_cpd(IndependentEvidence(baseline=.15, weights={h: bits(7.0)},
+                                   gates=[Gate(g3, modulates=h,
+                                               weight_when_gated=bits(0.25))]))  # reversed
     e2.causes(e3)
-    e3.set_cpd(IndependentEvidence(baseline=.20, likelihood_ratios={e2: 5.0}))
+    e3.set_cpd(IndependentEvidence(baseline=.20, weights={e2: bits(5.0)}))
 
     # one binary evidence node per claim, each with its own instrument
     evidence = {
@@ -139,7 +160,7 @@ def build():
         "C3": ("audit", .85, .30), "C2": ("memo", .60, .40),
         "G2": ("photograph", .90, .20), "D1": ("receipt", .75, .25),
         "D2": ("roster", .65, .30), "D": ("manifest", .80, .20),
-        "H": ("certificate", .70, .30), "K": ("affidavit", .80, .20),
+        "K": ("affidavit", .80, .20),                 # H: none — it is what we infer
         "E1": ("gauge", .90, .15), "E2": ("sample", .75, .25),
         "E3": ("letter", .60, .35), "G3": ("minutes", .85, .25),
     }
@@ -152,39 +173,21 @@ def build():
                      "note": "hand-built showcase skeleton; names are placeholders "
                              "awaiting decoration"}
 
-    # ── the reveal-game numbers, in metadata (interim contract) ──
-    q = {v.id: Q_DEFAULT for v in g.variables}
-    q["C1"] = 0.35
+    # ── implicit priors, written explicitly (reveal-legality rule 9) ──
     from probability_flow.evidence import Evidence
-    from probability_flow.variable import Definition
     for v in g.variables:
         if isinstance(v, Evidence):
             continue
-        cpd = g._cpd(v)
-        if isinstance(cpd, IndependentEvidence):
-            bt = logit2(cpd.baseline) + sum(
-                q[p.id] * math.log2(cpd.likelihood_ratio(p)) for p in cpd.parents
-                if not any(gt.source is p and cpd.likelihood_ratio(p) == 1.0
-                           for gt in cpd.gates))
-        elif isinstance(v, Definition):
-            parts = [g[pid] for pid in [p.id for p in g._parents(v)]]
-            pr = [g._cpd(p).distribution(())[1] for p in parts]
-            if cpd.operator == "and":
-                prob = math.prod(pr)
-            else:
-                prob = 1 - math.prod(1 - x for x in pr)
-            bt = logit2(prob)
-        else:                                   # a root: its prior
-            bt = logit2(cpd.distribution(())[1])
-        v.metadata = {"implicit_prior": q[v.id],
-                      "composite_baseline": round(bt, 6),
-                      "starting_credence": round(sigmoid2(bt), 6)}
+        v.metadata = {"implicit_prior": Q_GATE if v.id in GATES else Q_DEFAULT}
     return g
 
 
 if __name__ == "__main__":
+    from probability_flow import reveal
+    from probability_flow.generate import check_reveal_legal
     graph = build()
     graph.check()
+    check_reveal_legal(graph)                  # pf's own legality checklist
     out = ROOT / "examples" / "showcase-20.causal-graph.json"
     out.write_text(graph.to_json())
     doc = json.loads(out.read_text())
@@ -193,3 +196,7 @@ if __name__ == "__main__":
           f"nodes, {len(doc['edges'])} edges, "
           f"{sum(len(c['cpd'].get('gates', [])) for c in doc['cpds'])} gates, "
           f"hypothesis {doc['hypothesis']}")
+    print("starting credences (reveal):",
+          {v.id: round(reveal.starting_credence(v), 3) for v in graph.variables
+           if "evidence_for" not in {x["id"]: x for x in doc["variables"]}[v.id]
+           and v.parents})

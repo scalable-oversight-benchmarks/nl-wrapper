@@ -99,6 +99,15 @@ def top_level_branches(graph):
         up.append({"branch_id": min(g, key=_nat),
                    "heads": sorted(g, key=_nat),
                    "cone": cone, "depth": len(cone), "side": "up"})
+    # a side effect (an outcome hanging off a cause-side claim, no path into
+    # the hypothesis) belongs to the strand of the claim it hangs off, with
+    # its own effect cone (co-causes included)
+    for anchor, cone in pf_core.side_effect_cones(graph):
+        for b in up:
+            if anchor in b["cone"]:
+                b["cone"] |= cone
+                b["depth"] = len(b["cone"])
+                break
     for g in pf_core.d_separated_child_groups(nodes, edges, hyp):
         cone = set()
         for h in g:
@@ -116,8 +125,19 @@ def narrators(graph):
     pf_core.narrator): the target for edges into the effect side, the
     source elsewhere."""
     down = pf_core.effect_side(graph)
-    return {(e["source"], e["target"]): pf_core.narrator(e, down)
+    narr = {(e["source"], e["target"]): pf_core.narrator(e, down)
             for e in graph["edges"]}
+    # conjunction / constitutive links are judged as (part, whole) pairs
+    # too (the restatement gate's strict-pair rubric); their narrator is
+    # the later-written member — on the cause side the PART (parts are
+    # written after the whole they define), on the effect side the WHOLE
+    # (a joint effect is written after its causes), see
+    # annotate._own_order_combined
+    for g in graph.get("conjunctions") or []:
+        for s in g["sources"]:
+            narr.setdefault((s, g["target"]),
+                            g["target"] if g["target"] in down else s)
+    return narr
 
 
 # ---------------------------------------------------------------------------
@@ -381,6 +401,18 @@ def chunk_graph(graph, max_size=5, min_size=3):
             cone |= pf_core.downstream_cone(h, tedges, all_ids, hyp)
         nxt_d, dist = _downstream_growth(cone, hyp, parents, children)
         for h in sorted(g, key=_nat):
+            if h not in claimed:
+                chunk_around(h, cone, comp="down", nxt=nxt_d,
+                             lvl=lambda n, d=dist: d.get(n, 0))
+
+    # Side effects: outcomes hanging off cause-side claims that are effects
+    # of neither the hypothesis nor an undercutter (pf's generator grows
+    # them freely). Each heads an effect cone of its own, grown away from
+    # the cause it hangs off exactly like an effect cone off the hypothesis.
+    for anchor, cone in pf_core.side_effect_cones(graph):
+        nxt_d, dist = _downstream_growth(cone, anchor, parents, children)
+        heads = [h for h in sorted(cone, key=_nat) if anchor in parents[h]]
+        for h in heads + sorted(cone, key=_nat):
             if h not in claimed:
                 chunk_around(h, cone, comp="down", nxt=nxt_d,
                              lvl=lambda n, d=dist: d.get(n, 0))

@@ -34,9 +34,10 @@ def test_load_splits_skeleton_from_evidence():
     L = cg.load(g.to_json())
     i = ids(g)
     assert set(L.nodes) == set(i.values())
-    assert set(L.evidence) == set(i.values())          # every node has evidence
+    assert set(L.evidence) == set(i.values()) - {i["H"]}   # every node but H
+    assert L.node(i["H"]).evidence is None
     assert L.hypothesis == i["H"]
-    assert L.version.startswith("1.2")
+    assert L.version.startswith("1.3")
     h = L.node(i["H"])
     assert h.kind == "additive" and set(h.parents) == {i["A"], i["B"], i["G"]}
     assert h.children == (i["E"],)                      # evidence children excluded
@@ -82,24 +83,36 @@ def test_gate_on_the_modulated_edge():
     assert L.node(i["H"]).gates[0].modulates == i["A"]
 
 
-def test_starting_credence_sources():
+def test_starting_credence_from_pf_reveal():
+    """The reveal-game numbers come from pf's own reveal module, never
+    re-derived here: the starting credence is the node's marginal with every
+    parent at its q (defined for every kind), the composite baseline β̃ in
+    bits for additive nodes."""
+    from probability_flow import reveal
     g = build()
     L = cg.load(g.to_json())
     i = ids(g)
-    h, a, e, b = (L.node(i[k]) for k in "HAEB")
-    assert (h.starting_credence, h.credence_source) == (0.42, "provided")
-    assert h.composite_baseline == pytest.approx(cg.logit2(0.42))
-    assert (a.starting_credence, a.credence_source) == (0.3, "prior")
-    # E: β̃ = logit2(0.05) + q·w with w = log2(16) = 4, q = .5 → +2 bits
-    assert e.credence_source == "computed"
+    h, a, e, b, gate = (L.node(i[k]) for k in "HAEBG")
+    assert all(n.credence_source == "reveal" for n in L.nodes.values())
+    assert h.starting_credence == pytest.approx(reveal.starting_credence(g[i["H"]]))
+    assert h.composite_baseline == pytest.approx(reveal.composite_baseline(g[i["H"]]))
+    # a root: its prior
+    assert a.starting_credence == pytest.approx(0.3)
+    assert a.composite_baseline == pytest.approx(cg.logit2(0.3))
+    # E: β̃ = logit2(0.05) + q·w with w = 4 bits, q = .5 → +2 bits; its
+    # starting credence is the TRUE marginal, not σ(β̃) (sigmoid of an
+    # expectation vs expectation of a sigmoid)
     assert e.composite_baseline == pytest.approx(cg.logit2(0.05) + 2.0)
-    assert e.starting_credence == pytest.approx(cg.sigmoid2(cg.logit2(0.05) + 2.0))
-    # consistency: β̃ − Σ q_i w_i == logit2(baseline)
-    back = e.composite_baseline - sum(f.factors.q * f.factors.weight
-                                      for f in L.edges if f.target == e.id and f.factors)
-    assert back == pytest.approx(cg.logit2(e.baseline))
-    # definitional: no derivation; the fixture provides it in metadata
-    assert (b.starting_credence, b.credence_source) == (0.24, "provided")
+    assert e.starting_credence == pytest.approx(
+        0.5 * 0.05 + 0.5 * cg.sigmoid2(cg.logit2(0.05) + 4.0))
+    assert e.starting_credence != pytest.approx(cg.sigmoid2(e.composite_baseline))
+    # definitional AND over two parts at q = 0.5: 0.25 (Alex's ruling), no β̃
+    assert b.starting_credence == pytest.approx(0.25) and b.composite_baseline is None
+    # H's composite baseline folds the gate source at q = 0 and A at its 0.25
+    assert h.composite_baseline == pytest.approx(cg.logit2(0.1) + 0.25 * 3.0 + 0.5 * 2.0 + 0.0)
+    assert gate.q == 0.0 and L.node(i["A"]).q == 0.25
+    # pf's sigmoid2 and ours agree (bits, not nats)
+    assert cg.sigmoid2(1.5) == pytest.approx(reveal.sigmoid2(1.5))
 
 
 def test_hypothesis_override_and_validation():
@@ -138,9 +151,12 @@ def test_write_back_renames_and_round_trips():
     assert {v.id for v in g2.variables} == {v.id for v in g.variables}     # ids stable
     assert g2[i["H"]].name == f"Proposition for {i['H']}"
     assert g2[i["H"]].description == f"Blurb for {i['H']}"
-    ev = g2[i["H"]].evidence
-    assert ev.name == f"Proposition for {i['H']}:report"                    # re-derived
-    assert ev.description == f"Observation for {i['H']}"
+    ev = g2[i["E"]].evidence
+    assert ev.name == f"Proposition for {i['E']}:report"                    # re-derived
+    assert ev.description == f"Observation for {i['E']}"
+    # the sampled world and the drawn observations ride through untouched
+    assert g2[i["E"]].evidence.observed is True
+    assert g2[i["A"]].metadata["implicit_prior"] == 0.25
     assert g2.hypothesis.id == i["H"]
     after = {v.id: float(v.posterior()) for v in g2.variables if v.is_binary}
     for k, p in before.items():
@@ -165,7 +181,11 @@ def test_legacy_skeleton_bridge():
     assert nt[i["H"]] == "hypothesis" and nt[i["A"]] == "ordinary"
     assert nt[i["B"]] == "conclusion" and nt[i["E"]] == "conclusion"
     pri = {n["id"]: n["prior"] for n in leg["nodes"]}
-    assert pri[i["H"]] == 0.42 and pri[i["A"]] == 0.3                       # starting credences
+    assert pri[i["H"]] == round(L.node(i["H"]).starting_credence, 4)        # starting credences
+    assert pri[i["A"]] == 0.3 and pri[i["B"]] == 0.25
+    # no observation and no ground truth ever reaches the prompt-facing shape
+    assert all("observed" not in ev for ev in leg["evidence"].values())
+    assert all("ground_truth" not in n.metadata for n in L.nodes.values())
     et = {(e["source"], e["target"]): e for e in leg["edges"]}
     assert et[(i["A"], i["H"])]["etype"] == "defeas"
     assert et[(i["A"], i["H"])]["lr"] == pytest.approx(8.0, abs=1e-3)
@@ -192,7 +212,8 @@ def test_showcase_skeleton_structures():
     the mode decorates, read back through the adapter and the bridge."""
     from nl_wrapper import chunking, pf_core
     L = cg.load(SHOWCASE)
-    assert L.hypothesis == "H" and len(L.nodes) == 20 and len(L.evidence) == 20
+    assert L.hypothesis == "H" and len(L.nodes) == 20 and len(L.evidence) == 19
+    assert L.node("H").evidence is None                 # H is what we infer
     kinds = {n.kind for n in L.nodes.values()}
     assert kinds == {"root", "additive", "definitional"}
     assert L.node("B").operator == "and" and L.node("D").operator == "or"
@@ -203,10 +224,20 @@ def test_showcase_skeleton_structures():
     assert gates[("G3", "H")].classify(L.edge("H", "E2").factors.weight) == "reversed"
     # a gate with a weight of its own keeps its edge; a pure gate's edge carries none
     assert L.edge("G2", "H").factors is not None and L.edge("G1", "H").factors is None
-    # the reveal numbers ride in metadata and are read as provided
-    assert all(n.credence_source == "provided" for n in L.nodes.values())
+    # the reveal numbers come from pf's reveal module
+    assert all(n.credence_source == "reveal" for n in L.nodes.values())
+    # every claim's q is 0.5 (symmetric factors); a gate's q is 0, so its
+    # own edge's up factor is the whole odds ratio and its down factor is 1
     c1 = L.edge("C1", "C2").factors
-    assert L.node("C1").q == 0.35 and c1.up != pytest.approx(1 / c1.down)
+    assert L.node("C1").q == 0.5 and c1.up == pytest.approx(1 / c1.down)
+    assert all(L.node(g).q == 0.0 for g in ("G1", "G2", "G3"))
+    g2 = L.edge("G2", "H").factors
+    assert g2.up == pytest.approx(1.5, rel=1e-6) and g2.down == pytest.approx(1.0)
+    # the hypothesis starts even: its baseline is tuned so pf's
+    # reveal.starting_credence(H) is 0.5
+    assert L.node("H").starting_credence == pytest.approx(0.5, abs=1e-6)
+    # weights are in bits: A2 -> H was designed as an odds ratio of 9
+    assert L.edge("A2", "H").factors.weight == pytest.approx(math.log2(9.0))
     # the bridge: G2 is both an undercutter of C2 -> H and a parent of H; its
     # side-debate must not swallow H (regression: the hypothesis chunk was
     # no longer solo and chunking crashed)
@@ -239,5 +270,4 @@ def test_shipped_examples_load():
     v4 = S.node("v4")                                   # the hypothesis is definitional here
     assert (v4.kind, v4.operator, set(v4.constituents)) == ("definitional", "and", {"v1", "v2"})
     for n in S.nodes.values():
-        if n.kind == "additive":
-            assert n.credence_source == "computed" and 0 < n.starting_credence < 1
+        assert n.credence_source == "reveal" and 0 < n.starting_credence < 1

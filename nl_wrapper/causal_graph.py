@@ -1,9 +1,9 @@
-"""Adapter over probability-flow 1.2 causal-graph documents.
+"""Adapter over probability-flow 1.3 causal-graph documents.
 
-The ONLY module that touches the 1.2 package (`probability_flow.CausalGraph`,
+The ONLY module that touches the 1.x package (`probability_flow.CausalGraph`,
 format "probability-flow/causal-graph"). Everything else in nl-wrapper sees the
 plain records below. The 0.x adapter (`pf_core`, the aspic layer) and this one
-cannot import in the same environment — the 1.2 package is a rewrite with the
+cannot import in the same environment — the 1.x package is a rewrite with the
 same import name — so this module imports probability-flow lazily and never
 imports `pf_core`.
 
@@ -29,12 +29,24 @@ docs/judge-combining-rules.md):
   on a 1.2 document before they are taught the new roles (provisional; the
   role mapping is step 2 of the build order).
 
-INTERIM NUMBER CONTRACT (the schema is not final): edge weights are read as
-conditional log-odds ratios in BITS — today the document stores
-`likelihood_ratios` (ratios), so `w = log2(ratio)`; the implicit prior `q`, the
-starting credence and the composite baseline are read from each variable's
-`metadata` under the keys below. Every one of these accesses goes through one
-small function so the re-point is a one-line change when pf lands the fields.
+NUMBER CONTRACT (pf 1.3, 2026-10-07): edge weights ARE conditional log-odds
+ratios in BITS (`cpd.weight(parent)`; a gate's `weight_when_gated` likewise).
+The reveal-game numbers come from pf's own `probability_flow.reveal` module —
+one implementation, versioned with the CPD semantics — never computed here:
+`implicit_prior(v)` is `q` (metadata `implicit_prior`, default 0.5; a GATE
+SOURCE is forced to 0, so a gated edge decorates as if the gate were absent
+until the gate is revealed), `starting_credence(v)` is the number told to the
+judge before any reveal (the node's true marginal with every parent at its
+`q`; defined for every kind of node, an AND over two parts at 0.5 is 0.25),
+`composite_baseline(v)` is β̃ in bits for additive nodes. Everything is in
+bits; `sigmoid2` is pf's. Nothing is written into `metadata`.
+
+GROUND TRUTH NEVER REACHES A PROMPT: a generated document carries the sampled
+world (`metadata.ground_truth` per variable, and each evidence node's
+`observed` outcome drawn from it). `load` strips `ground_truth` from the
+metadata it exposes, and `legacy_skeleton` — the only shape the prompt
+builders ever see — carries no `observed` at all. The viewers read
+observations from the document itself.
 """
 from __future__ import annotations
 
@@ -48,13 +60,12 @@ SCHEMA_CAUSAL_GRAPH = "causal-graph"
 SCHEMAS = (SCHEMA_FLOW, SCHEMA_CAUSAL_GRAPH)
 
 FORMAT = "probability-flow/causal-graph"
-SERIES = "1.2"              # the document series this adapter is built against
+SERIES = "1.3"              # the document series this adapter is built against
 
-# ── interim contract: where the reveal-game numbers live ───────────────────
-META_IMPLICIT_PRIOR = "implicit_prior"          # per variable; harness convention
-META_STARTING_CREDENCE = "starting_credence"    # per variable; σ(β̃), provided
-META_COMPOSITE_BASELINE = "composite_baseline"  # per variable; β̃ in bits, provided
-Q_DEFAULT = 0.5
+META_IMPLICIT_PRIOR = "implicit_prior"   # per variable; read by pf's reveal module
+META_GROUND_TRUTH = "ground_truth"       # per variable; the sampled world — NEVER exposed
+Q_DEFAULT = 0.5                          # pf reveal's default when the key is absent
+Q_GATE_SOURCE = 0.0                      # forced by pf reveal for a gate source
 TOPOLOGY_RADIAL = "radial"
 
 
@@ -73,7 +84,8 @@ def detect_schema(doc):
 
 
 def _pf():
-    """The 1.2 package, or a clear error naming the series mismatch."""
+    """The 1.x package of the series this adapter is built against, or a
+    clear error naming the mismatch."""
     try:
         import probability_flow as pf
     except ImportError as exc:                       # pragma: no cover
@@ -266,28 +278,36 @@ class Loaded:
 
 # ── reading ────────────────────────────────────────────────────────────────
 
-def _meta_number(variable, key):
-    v = (variable.metadata or {}).get(key)
-    if v is None:
-        return None
-    if isinstance(v, bool) or not isinstance(v, (int, float)):
-        raise ValueError(f"{variable.id}: metadata[{key!r}] must be a number, got {v!r}")
-    return float(v)
+def _reveal():
+    from probability_flow import reveal
+    return reveal
 
 
-def _q_of(variable, q_default):
-    q = _meta_number(variable, META_IMPLICIT_PRIOR)
-    return q_default if q is None else q
+def _q_of(variable, q_default=Q_DEFAULT, *, is_gate_source=False):
+    """`q` as pf's reveal module reads it: a gate source is 0; otherwise the
+    variable's `metadata.implicit_prior` (validated by pf) or `q_default`
+    when the key is absent."""
+    if is_gate_source:
+        return Q_GATE_SOURCE
+    if (variable.metadata or {}).get(META_IMPLICIT_PRIOR) is None:
+        return q_default
+    return _reveal().implicit_prior(variable)
 
 
 def _edge_weight_bits(cpd, parent):
-    """The conditional log-odds ratio of `parent`'s edge, in bits. INTERIM:
-    the document stores a ratio; a weights field replaces this one line."""
-    return math.log2(cpd.likelihood_ratio(parent))
+    """The conditional log-odds ratio of `parent`'s edge, in bits (pf 1.3
+    stores weights in bits)."""
+    return float(cpd.weight(parent))
 
 
 def _gate_weight_bits(gate):
-    return math.log2(gate.lr_when_gated)
+    return float(gate.weight_when_gated)
+
+
+def _public_metadata(variable):
+    """The variable's metadata minus the sampled world."""
+    return {k: v for k, v in (variable.metadata or {}).items()
+            if k != META_GROUND_TRUTH}
 
 
 def _evidence_info(ev, graph):
@@ -355,7 +375,7 @@ def load(source, *, hypothesis=None, q_default=Q_DEFAULT):
         node = NodeInfo(id=v.id, name=v.name, description=v.description,
                         states=tuple(v.states), kind="table",
                         parents=parents, children=children,
-                        q=_q_of(v, q_default), metadata=dict(v.metadata or {}))
+                        q=_q_of(v, q_default), metadata=_public_metadata(v))
         if isinstance(v, Definition):
             node.kind = "definitional"
         elif not parents:
@@ -383,8 +403,6 @@ def load(source, *, hypothesis=None, q_default=Q_DEFAULT):
             elif not parents:                            # zero-parent table: the prior
                 dist = cpd.distribution(())
                 node.prior = dist[1] if v.is_binary else None
-        node.starting_credence = _meta_number(v, META_STARTING_CREDENCE)
-        node.composite_baseline = _meta_number(v, META_COMPOSITE_BASELINE)
         nodes[v.id] = node
 
     # edges, with factors from the child's CPD
@@ -404,36 +422,29 @@ def load(source, *, hypothesis=None, q_default=Q_DEFAULT):
                 w = _edge_weight_bits(cpd, p)
                 is_gate = (p.id, v.id) in gate_sources
                 if not (is_gate and w == 0.0):           # a pure gate carries no factor
-                    fac = factors(w, nodes[p.id].q)
+                    # a gate source's OWN weight is folded at q = 0 (pf reveal):
+                    # its up factor is the whole odds ratio, its down factor 1
+                    fac = factors(w, Q_GATE_SOURCE if is_gate else nodes[p.id].q)
             edges.append(EdgeInfo(source=p.id, target=v.id, kind=kind, factors=fac,
                                   gate=gates_by_mod.get(p.id),
                                   is_gate_edge=(p.id, v.id) in gate_sources))
 
-    # starting credence: provided wins; else derive where the model allows
+    # the reveal-game numbers, from pf's own reveal module (one
+    # implementation, never re-derived here): the starting credence is the
+    # node's true marginal with every parent at its q — defined for every
+    # kind of node; the composite baseline β̃ (bits) exists for additive
+    # nodes only. A root's starting credence is its prior.
+    reveal = _reveal()
     for n in nodes.values():
-        if n.starting_credence is not None:
-            n.credence_source = "provided"
-            if n.composite_baseline is None:
-                n.composite_baseline = logit2(n.starting_credence)
-            continue
-        if n.composite_baseline is not None:
-            n.starting_credence = sigmoid2(n.composite_baseline)
-            n.credence_source = "provided"
-        elif n.kind == "root" and n.prior is not None:
-            n.starting_credence = n.prior
-            n.credence_source = "prior"
-            if 0.0 < n.prior < 1.0:
-                n.composite_baseline = logit2(n.prior)
-        elif n.kind == "additive":
-            # β̃ = logit2(baseline) + Σ_i q_i w_i over the UNGATED weights
-            # (raw ruling; a gate's weight enters only when the gate holds)
-            b = logit2(n.baseline)
-            for e in edges:
-                if e.target == n.id and e.factors is not None:
-                    b += e.factors.q * e.factors.weight
-            n.composite_baseline = b
-            n.starting_credence = sigmoid2(b)
-            n.credence_source = "computed"
+        v = graph[n.id]
+        if id(v) not in graph._cpds:
+            continue                                 # a skeleton without CPDs
+        n.starting_credence = float(reveal.starting_credence(v))
+        n.credence_source = "reveal"
+        if n.kind == "additive":
+            n.composite_baseline = float(reveal.composite_baseline(v))
+        elif n.kind == "root" and n.prior is not None and 0.0 < n.prior < 1.0:
+            n.composite_baseline = logit2(n.prior)
 
     for n in nodes.values():
         n.evidence = evidence.get(n.id)
@@ -591,9 +602,12 @@ def legacy_skeleton(loaded):
                             and e["target"] == g["target"]), None)
     out = {"schema": SCHEMA_CAUSAL_GRAPH, "topology": loaded.topology,
            "nodes": nodes, "edges": edges, "gates": gates,
+           # no `observed` here: an outcome drawn from the sampled world must
+           # never reach a prompt; the viewers read observations from the
+           # document itself
            "evidence": {pid: {"id": ev.id, "label": ev.label,
                               "p_if": ev.p_if, "p_if_not": ev.p_if_not,
-                              "lr_plus": ev.lr_plus, "observed": ev.observed,
+                              "lr_plus": ev.lr_plus,
                               "states": list(ev.states),
                               "rows": [list(r) for r in ev.rows]}
                         for pid, ev in loaded.evidence.items()}}
