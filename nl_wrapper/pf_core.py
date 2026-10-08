@@ -32,7 +32,7 @@ What comes from the package vs. what is plain graph code
     at the argument level.
 
 The pipeline's on-disk graph stays the legacy dict format
-(ntype/etype/lr/undercutter_id); this module converts to the package's
+(ntype/etype/lr/gate_id); this module converts to the package's
 native schema only transiently, to build an `Argument` for inference.
 
 Requires Python >=3.11 (probability-flow's floor).
@@ -53,12 +53,27 @@ _ET_L2N = {"defeas": "support/defeas", "rebut": "rebut",
 _NT_N2L = {v: k for k, v in _NT_L2N.items()}
 _ET_N2L = {v: k for k, v in _ET_L2N.items()}
 
+# nl-wrapper's own edge vocabulary (probability-flow 1.x documents, see
+# causal_graph.legacy_skeleton): CAUSAL edges carry a relation,
+# CONSTITUTIVE links define their target, and a GATE rides on the edge it
+# modulates as `gate_id`. The 0.x values above are pf 0.x's schema and keep
+# loading; `is_legacy_strict` / `edge_gates` read both spellings.
+from .calibration import is_legacy_strict  # noqa: E402
+
+
+def edge_gates(edge):
+    """The ids of the nodes gating this skeleton edge (either spelling:
+    `gate_ids` / `gate_id`, or the 0.x `undercutter_ids` / `undercutter_id`)."""
+    many = edge.get("gate_ids") or edge.get("undercutter_ids")
+    if many:
+        return list(many)
+    one = edge.get("gate_id") or edge.get("undercutter_id")
+    return [one] if one else []
+
 
 # ── Type assignment (package conventions) ────────────────────────────────
 
-def _is_strict(e):
-    # both schemas: legacy (etype: "strict") and native (type: "strict")
-    return e.get("etype") == "strict" or e.get("type") == "strict"
+_is_strict = is_legacy_strict       # 0.x typing below reads pf 0.x's vocabulary
 
 
 def assign_types(nodes, edges, conjunctions=None):
@@ -193,7 +208,7 @@ def from_native(native):
                 "etype": _ET_N2L[e["type"]], "lr": lr, "label": ""}
         ucs = e.get("undercutter_ids") or []
         if ucs:
-            edge["undercutter_id"] = ucs[0]
+            edge["gate_id"] = ucs[0]
         edges.append(edge)
     # conjunctive (noisy-AND) support groups: NOT pairwise edges — carried as
     # their own top-level array, mirroring the native schema.
@@ -222,10 +237,12 @@ def _to_native(nodes, edges, conjunctions=None, *, label_is_id=False):
     elist = []
     for e in edges:
         et = e["etype"]
-        if et == "strict":
-            lr = None
+        if is_legacy_strict(e):
+            et, lr = "strict", None
         else:
             lr = float(e["lr"])
+            if et == "causal":           # nl-wrapper's own kind: sign decides
+                et = "defeas" if lr >= 1.0 else "rebut"
             # from_dict enforces support lr>1 and rebut/undermine 0<lr<1;
             # nudge the rare exact-boundary value so it never rejects.
             if et == "defeas" and lr <= 1.0:
@@ -235,8 +252,7 @@ def _to_native(nodes, edges, conjunctions=None, *, label_is_id=False):
         elist.append({"id": f'{e["source"]}->{e["target"]}',
                       "type": _ET_L2N[et], "label": None,
                       "source": e["source"], "target": e["target"],
-                      "undercutter_ids": ([e["undercutter_id"]]
-                                          if e.get("undercutter_id") else []),
+                      "undercutter_ids": edge_gates(e),
                       "lr": lr})
     clist = []
     for c in conjunctions or []:
@@ -311,7 +327,7 @@ def _incoming_map(edges):
 
 def _upstream_cone(start, edges, all_ids, *, stop=None):
     """Nodes reachable upstream from `start` along source->target edges
-    (any edge type; undercutter_id links are NOT followed — undercutters
+    (any edge type; gate_id links are NOT followed — gates
     are separate sub-arguments).  Includes `start`; never crosses `stop`."""
     inc = _incoming_map(edges)
     seen, stack = set(), [start]
@@ -420,19 +436,15 @@ def undercutter_heads(graph):
     """Every undercutter id in the graph (the heads of the side-debates)."""
     out = []
     for e in graph["edges"]:
-        for uc in (e.get("undercutter_ids")
-                   or ([e["undercutter_id"]] if e.get("undercutter_id") else [])):
+        for uc in edge_gates(e):
             if uc not in out:
                 out.append(uc)
     return out
 
 
 def _attacked_targets(graph, uc):
-    """Targets of the edges `uc` undercuts."""
-    return {e["target"] for e in graph["edges"]
-            if uc in (e.get("undercutter_ids")
-                      or ([e["undercutter_id"]] if e.get("undercutter_id")
-                          else []))}
+    """Targets of the edges `uc` gates."""
+    return {e["target"] for e in graph["edges"] if uc in edge_gates(e)}
 
 
 def _links_below(graph, uc):
@@ -613,7 +625,7 @@ def find_cycle(nodes, edges):
     Used to reject a reconstructed graph BEFORE inference: a directed cycle
     is an invalid Bayesian network, and handing it to belief propagation
     wastes time/space (it can't converge) — better to fail fast.
-    undercutter_id references are not directed edges and are ignored.
+    gate_id references are not directed edges and are ignored.
     """
     ids = {n["id"] for n in nodes}
     adj = {nid: [] for nid in ids}

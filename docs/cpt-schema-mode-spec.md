@@ -487,9 +487,127 @@ Wired (all tests green: 41 in the 1.x files, 228 in the 0.x suite):
   `<out>/driver.log`, so a terminal or Claude Code session going away no
   longer kills it.
 
-Still open: noisy CPDs (deferred by ruling); factor-band probe; schema slots
-for decoration text (sidecar stays); the coupling gate's volume (247 of 531
-calls on the showcase) is the remaining wall-time lever.
+## 7e. pf update of 2026-10-08 (still 1.3.0) — what changed and what was wired
+
+pf's drop: gates are now their OWN closed components inside a structure
+(`gate_size_range`, cluster tags `"<cluster>.<i>"`, nesting allowed, the gate
+source never carries a weight — the 2026-10-07 ruling is the generator's rule,
+so `tools/generate_cg.py --disjoint-gates` is GONE); DEFINITIONAL nodes with
+constitutive edges and `logical` and / or / at_least k / exactly k / at_most k
+plus a small leak (`definitional_prob`, `definitional_leak_range`,
+`definitional_operators`; H never definitional, ≥ 2 constituents, never
+gated); every variable and evidence node carries `metadata.cluster`;
+`reveal.credence(variable, revealed)` is the general number, and an ADDITIVE
+node's starting credence is now σ(β̃) (log-odds interpolation) while every
+other family marginalises; `project` is exact under gating; D6
+decomposition is engine-side only (no document change).
+
+Wired: adapter unchanged except the starting-credence expectation; chunking
+handles a definitional whole whose parts straddle the hypothesis (its
+effect-side members' effects were orphaned) and a definitional whole with
+the HYPOTHESIS as a part (the hypothesis is never a cluster member);
+constituent wording for the three count operators and the leak (annotate
+`_conj_rule` / `_part_role`, `describe.constituent_template`,
+`reasons.CONSTITUENT_SYSTEM` + per-part rule line, the viewer's rule text);
+the showcase is now pure-gate (G2 lost its own weight) and carries cluster
+tags; presets turn definitions and gate components on
+(`definitional_prob` 0.4, `gate_size_range` 1–3) — the noisy families stay
+at 0 (ordinary-node noisy And/Or remain refused). examples/generated now
+gen-1 and gen-20 (both gates and definitions). The generator still draws
+`observed` from its world; the showcase observes every evidence node True.
+
+## 7f. Virtual-evidence text redesign (2026-10-08, user ruling)
+
+A claim's virtual evidence is always observed TRUE on its reveal, so its
+text is now (a) the OBSERVATION as a fact that is true in the case — what
+the instrument is and what it reported, never a verdict on the claim — and
+(b) ONE clause, "Given this, …", saying what that fact being true does to
+the claim's odds, landing LR₊ = p_if / p_if_not in the factor bands (the
+same reading as a causal edge's up factor). The deterministic template reads
+"Given the report on file, the odds of “claim” rise by about 3x
+(noticeable)." The evidence gate recovers that one factor (`EvidenceFactor
+Estimate`, ±2 bands, direction, escalation to 3 votes) like the edge gate.
+
+The code stays general: the skeleton's `observed` / `factor` follow a
+POLICY (`run(evidence_observed=...)`, CLI `--evidence-observed`): "true"
+(default, the rule above), "document" (the recorded outcome — LR- for a
+negative report, `EvidenceInfo.factor(False)`), "none" (outcome unknown: a
+second clause "Had it not been so, …" is generated and the gate recovers
+the two row probabilities as before). The document's drawn outcome is never
+read by default (ground-truth hygiene).
+
+Measured motivation (run 2, 2026-10-07): under the old two-likelihood text
+the judge read p_if +0.21 high and p_if_not −0.12 low, i.e. LR₊ 2.2× (1.1
+bits) stronger than gold; "weak" edge factors read +0.85 bits high and
+"unlikely" starting credences −0.16 low. Bands left as they are until the
+next run re-measures under the new text.
+
+Still open: noisy CPDs on ordinary nodes (deferred by ruling); factor-band
+probe and the band re-cut question above; schema slots for decoration text
+(sidecar stays); the coupling gate's volume is the remaining wall-time lever.
+
+## 7g. Edge vocabulary and repair targeting (2026-10-08, user rulings)
+
+- **No ASPIC edge vocabulary in the 1.x path.** A skeleton edge is CAUSAL
+  (`etype: "causal"`, `lr` + `up`/`down`); a gate rides on the edge it
+  modulates as `gate_id` (read everywhere through `pf_core.edge_gates`,
+  which also accepts the 0.x `undercutter_id(s)` spelling); constitutive
+  relations are conjunction groups, not edges. There are no strict edges:
+  `calibration.is_legacy_strict` exists only for pf 0.x files and is never
+  true on a 1.x document, so every "causal edges" loop is every edge. The
+  restatement gate's second rubric is the CONSTITUTIVE-pair rubric (part vs
+  the whole it helps define; failure kind "rewording"). Chunk fields:
+  `kind: "gate"`, `gated_edge`, `gatings`. The 0.x mode keeps pf 0.x's own
+  etype values internally until it is removed (user: "we'll remove 0.x
+  mode later"). Still carrying the old node-role names: `undercutter_*`,
+  `undercut_gate`, `undercut_hints`/`UndercutHint`, `undercutter_domain`,
+  the judged-checkpoint key "undercut" — a separate rename once the gate
+  QC redesign settles.
+- **Repair target = least-bound member.** On any pair/set failure the node
+  rewritten is the one whose current text the fewest OTHER nodes are bound
+  to (`pipeline._repair_cost`: nodes of chunks that saw it as a boundary
+  input/target, the other endpoint of every relation on its edges, the
+  members of gate and constituent texts naming it); ties go to the later
+  member in chunk order; for a set the most-bound member keeps its text;
+  the hypothesis is never rewritten. Replaces the chunk-order
+  ("later member") rule, the "first offending keeps" rule and the
+  narrator rule for negation/restatement pairs.
+- **Verdict net kept**, direction-neutral: a node that rules on a causal
+  question settles an edge's question in its own text, on either side of
+  the hypothesis.
+- **Gate inventory** against non-radial graphs: `docs/qc-gate-inventory.md`
+  (the H cut-vertex rule in `qc._evidence_geometry` was the one geometric
+  choice behind the co-parent, coupling and cluster gates' exposure).
+
+**Gate geometry decisions (2026-10-08, user, four questions):**
+- **Full DAG everywhere.** `qc._evidence_geometry` keeps the hypothesis's
+  outgoing edges and walks the hypothesis itself: a cause of H reaches
+  every effect of H, two effects of H share H as an ancestor, so both
+  kinds of pair are licensed co-parents, never coupling candidates, and
+  exempt from the prop-variety net. `qc.PairGeometry` (`exempt`, `meet`,
+  `side`) is the one shared rule set for the judged cross-strand gates.
+- **Strands = pf cluster tags.** `legacy_skeleton` copies
+  `metadata.cluster` onto skeleton nodes; `chunking.cluster_strands`
+  builds one strand per integer tag (gate sub-clusters "c.i" stay minted
+  strands); `top_level_branches` falls back to the d-separation strands
+  for untagged documents. A cluster may hold causes AND effects of H
+  (`side: "mixed"`; stage 1 is told). The prop-variety net's cross-strand
+  criterion is the strand map (`strand_of=`), components only as fallback.
+- **Side-aware framings.** A judged pair is framed by its own meet: the
+  nearest node both reach ("shared outcome", the old text) or none
+  (`coupling_system("unrelated")`). The strand screen tags every claim
+  UPSTREAM / DOWNSTREAM / ASIDE and names the designed connections it must
+  not flag; its confirmer drops geometry-exempt pairs (the old bypass) and
+  frames each confirmation by the pair's own meet.
+- **Blurb gates retire under "factors"; observation gate added.** The
+  prior gate and blurb gate run only for 0.x semantics. `qc.
+  run_observation_gate` (kind `qc_observation`, schema
+  `ObservationIndependence`) judges every claim's fact on file against its
+  linked claims (`qc.linked_claims`: edge partners, constitutive fellows,
+  gates on its edges): the instrument must read on its own claim only.
+  Wired as step 5c with recheck, coverage ("observation_gate"), resume
+  fingerprints ("observation") and final-pass routing to the evidence
+  family.
 
 ## 8. Ledger (cumulative)
 

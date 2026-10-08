@@ -82,9 +82,7 @@ def _strand_map(graph, topic):
             continue
         strands.append({"label": f"{u.edge}/undercutter",
                         "domain": u.undercutter_domain, "rungs": []})
-        for uc in (e.get("undercutter_ids")
-                   or ([e["undercutter_id"]]
-                       if e.get("undercutter_id") else [])):
+        for uc in pf_core.edge_gates(e):
             for nid in chunking.undercutter_cluster(graph, uc):
                 node2strand[nid] = f"{u.edge}/undercutter"
     return strands, node2strand
@@ -103,8 +101,7 @@ def _undercut_domain_maps(graph, topic):
         return {}
     overrides = {}
     for e in graph["edges"]:
-        ucs = (e.get("undercutter_ids")
-               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+        ucs = pf_core.edge_gates(e)
         h = hints.get(f"{e['source']}->{e['target']}") if ucs else None
         if h is None:
             continue
@@ -130,11 +127,12 @@ def _cluster_pairs(graph, topic, glossary, hyp_id):
     for nid, lab in n2s.items():
         if nid in glossary:
             members.setdefault(lab, {})[nid] = glossary[nid]
+    geo = qc_checks.pair_geometry(glossary, graph, hyp_id)
+    sides = {nid: geo.side(nid) for nid in n2s}
     host, attacked_tgt = {}, {}
     narr = chunking.narrators(graph)
     for e in graph["edges"]:
-        ucs = (e.get("undercutter_ids")
-               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+        ucs = pf_core.edge_gates(e)
         if ucs:
             lab = f"{e['source']}->{e['target']}/undercutter"
             hb = n2s.get(narr[(e["source"], e["target"])])
@@ -164,7 +162,9 @@ def _cluster_pairs(graph, topic, glossary, hyp_id):
                         "clusters' own facts)")
                 hint = f"{hint}; {note}" if hint else note
             out.append({"key": (la, lb), "a": members[la],
-                        "b": members[lb], "meet": meet, "hint": hint})
+                        "b": members[lb], "meet": meet, "hint": hint,
+                        "sides": {n: sides[n] for n in (*members[la],
+                                                        *members[lb])}})
     return out
 
 
@@ -483,7 +483,8 @@ _QC_DET = ("negation", "dangling", "verdict", "prop_variety",
            "blurb_variety", "stale_blurb_frames")
 _QC_GATES = ("coparent_gate", "undercut_gate", "coupling_gate",
              "cluster_gate", "restatement_gate", "edge_gate", "prior_gate",
-             "blurb_gate", "evidence_gate", "gate_text_gate")
+             "blurb_gate", "evidence_gate", "observation_gate",
+             "gate_text_gate")
 _QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
             "resumed")
 
@@ -638,9 +639,7 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
         before[owner[n]].add(owner[t if n == s else s])
     for e in graph["edges"]:
         n = narr[(e["source"], e["target"])]
-        for uc in (e.get("undercutter_ids")
-                   or ([e["undercutter_id"]]
-                       if e.get("undercutter_id") else [])):
+        for uc in pf_core.edge_gates(e):
             if uc in owner and owner[uc] != owner[n]:
                 before[owner[uc]].add(owner[n])
     level = _chunk_levels(chunks, before)
@@ -758,11 +757,13 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                   for s in g["sources"]}
 
     def _nrole(s, t):
-        """(narrator, other, phrase for the other) of the (s, t) link, for
-        repair feedback: a cause is told about "the outcome it acts on",
-        an effect about "the cause it is an effect of", a constituent
-        about "the whole it is a part of"."""
-        n = narr[(s, t)]
+        """(rewritten node, other, phrase for the other) of the (s, t)
+        link, for repair feedback: the member to rewrite is the one bound
+        to the least already-written decoration (`_repair_pick`); a cause
+        is told about "the outcome it acts on", an effect about "the cause
+        it is an effect of", a constituent about "the whole it is a part
+        of"."""
+        n = _repair_pick([s, t])
         if (s, t) in conj_pairs:
             return ((s, t, "the whole it is a part of") if n == s
                     else (t, s, "the part that helps define it"))
@@ -842,7 +843,11 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         kids_of.setdefault(c["target"], []).extend(c["sources"])
     judged = {"edge": {}, "coparent": {}, "undercut": {}, "coupling": {},
               "cluster": {}, "restatement": {}, "prior": {}, "blurb": {},
-              "evidence": {}, "gate_text": {}}
+              "evidence": {}, "observation": {}, "gate_text": {}}
+    # the observation gate's universe: every claim's linked claims (edges,
+    # constitutive groups, gates); the blurb gates retire under "factors"
+    linked_of = qc_checks.linked_claims(graph)
+    blurb_gates_on = semantics != "factors"
     # a resume restores what every gate already signed off on (per item,
     # the fingerprint of the text it was judged against); each main-pass
     # gate then runs only on items whose current text is not yet judged
@@ -906,6 +911,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             return prior_reasons.get(key)
         if check == "evidence":
             return (gl.get(key), (evidence_texts.get(key) or {}).get("text"))
+        if check == "observation":
+            return (gl.get(key),
+                    (evidence_texts.get(key) or {}).get("observation"),
+                    tuple(gl.get(k) for k in linked_of.get(key, [])))
         if check == "gate_text":
             return (tuple(gl.get(k) for k in key),
                     (gate_texts.get(key) or {}).get("text"))
@@ -921,6 +930,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                "prior": lambda f: f.get("node"),
                "blurb": lambda f: f.get("node"),
                "evidence": lambda f: f.get("node"),
+               "observation": lambda f: f.get("node"),
                "gate_text": lambda f: (f.get("gate"), f.get("source"),
                                        f.get("target"))}
 
@@ -991,33 +1001,82 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
     glossary = glossary_now()
 
-    # ── 1. deterministic: negation/restatement across defeasible edges +
+    # ── 1. deterministic: negation/restatement across causal edges +
     #      dangling references (claims must stand alone) + verdict-shaped
     #      causal denials (the hypothesis is fixed input, exempt from both)
     setctx("decorate:1-deterministic")
     n_def = sum(1 for e in graph["edges"]
-                if not qc_checks._is_strict(e))
+                if not qc_checks._is_legacy_strict(e))
 
     # prop-variety helpers: the topic's shared furniture is exempt, and a
     # collision pair repairs its LATER member (in chunk order — the same
     # first-wins convention as dedup), keeping the earlier text stable
     _pv_exempt = (topic.hypothesis, topic.world)
 
+    # strand map: repair-feedback territory, and the cross-strand criterion
+    # of the prop-variety net (pf's cluster tags when the document has them)
+    _sm_strands, _sm_n2s = _strand_map(graph, topic)
+    _sm_dom = {s["label"]: s["domain"] for s in _sm_strands}
+
     def _pv_check(gl):
         return qc_checks.prop_variety(gl, graph, hyp_id,
-                                      exempt_texts=_pv_exempt)
+                                      exempt_texts=_pv_exempt,
+                                      strand_of=_sm_n2s)
 
     cidx = {c["id"]: i for i, c in enumerate(chunks)}
 
-    def _pv_later(pair):
-        return max(pair, key=lambda n: cidx.get(owner.get(n), -1))
+    # ── which member of a flagged pair / set gets rewritten ──────────────
+    # The one whose rewrite disturbs the LEAST already-written decoration:
+    # the member with the fewest OTHER nodes bound to its current text.
+    # A proposition rewrite invalidates every text that quoted or was
+    # written against it — the propositions of chunks that saw it as a
+    # boundary input or target, the relation on each of its edges, the
+    # gate texts and constituent texts that name it — and those are what
+    # the cascade below regenerates. Ties go to the LATER member in chunk
+    # order (the earlier text keeps its wording, the old convention). The
+    # hypothesis is fixed input and never a candidate.
+    def _repair_cost(nid):
+        if nid == hyp_id or nid not in owner:
+            return float("inf")
+        dep = set()
+        for c in chunks:
+            if nid in c["inputs"] or nid in c["targets"]:
+                dep.update(c["own"])
+        for s, t in lr_reasons:
+            if nid == s:
+                dep.add(t)
+            elif nid == t:
+                dep.add(s)
+        for key in gate_texts:
+            if nid in key:
+                dep.update(key)
+        for key in constituent_texts:
+            if nid in key:
+                dep.update(key)
+        dep.discard(nid)
+        return len(dep)
+
+    def _repair_pick(nodes):
+        """The member of a flagged pair/set to rewrite (see above)."""
+        return min(nodes, key=lambda n: (_repair_cost(n),
+                                         -cidx.get(owner.get(n), -1), n))
+
+    def _repair_rest(nodes):
+        """For a flagged SET: every rewritable member except the one most
+        bound into the case (it keeps its text); the hypothesis is never
+        rewritten."""
+        nodes = list(dict.fromkeys(nodes))
+        if not nodes:
+            return []
+        keep = max(nodes, key=lambda n: (_repair_cost(n),
+                                         cidx.get(owner.get(n), -1), n))
+        return [n for n in nodes if n != keep and n in owner]
+
+    _pv_later = _repair_pick            # pair sites below
 
     # repair-feedback anchor: a flagged node's rewrite is steered back
     # inside its PLANNED strand territory instead of re-inventing at
     # random — appended to every "write different evidence" feedback line
-    _sm_strands, _sm_n2s = _strand_map(graph, topic)
-    _sm_dom = {s["label"]: s["domain"] for s in _sm_strands}
-
     def _terr(nid):
         d = _sm_dom.get(_sm_n2s.get(nid))
         return (f" Stay inside this node's own strand territory: {d!r}."
@@ -1119,13 +1178,9 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             fb, fbn, retried = defaultdict(list), defaultdict(set), set()
             for f in fails:
                 retried.add(f["target"])
-                # keep the first offending channel, replace the rest; the
-                # hypothesis (a co-cause of its effects) is never rewritten
-                # — when it is named, every other named cause is
-                off = [i for i in f["offending"] if i != hyp_id]
-                if hyp_id not in f["offending"]:
-                    off = off[1:]
-                for nid in off:
+                # the most-bound offending channel keeps its text, the rest
+                # are replaced; the hypothesis is never rewritten
+                for nid in _repair_rest(f["offending"]):
                     if nid in owner:
                         fbn[owner[nid]].add(nid)
                         fb[owner[nid]].append(
@@ -1168,13 +1223,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             for f in fails:
                 s, t = f["edge"]
                 retried.add(tuple(f["edge"]))
-                # repair the UNDERCUTTER(S): the source belongs to the main
-                # chain (other gates own its wording). With no source in
-                # the offending list, the first undercutter keeps its text.
-                off = [i for i in f["offending"] if i != s]
-                if s not in f["offending"]:
-                    off = off[1:]
-                for nid in off:
+                # the most-bound member of the family keeps its text (in
+                # practice the source, which the main chain is written
+                # against); the others are rewritten
+                for nid in _repair_rest(f["offending"]):
                     if nid in owner:
                         fbn[owner[nid]].add(nid)
                         fb[owner[nid]].append(gating.repair_line(
@@ -1256,7 +1308,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         ks, fails = qc_checks.run_cluster_gate(
             client, _cluster_pairs(graph, topic, glossary, hyp_id),
             glossary, workers, only=_resume_only("cluster", list(cl_ids)),
-            prime=_prime_once("cluster"))
+            prime=_prime_once("cluster"),
+            geometry=qc_checks.pair_geometry(glossary, graph, hyp_id))
         n = len(ks)
         _mark_judged("cluster", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
@@ -1284,7 +1337,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             ks2, rem = qc_checks.run_cluster_gate(
                 client, _cluster_pairs(graph, topic, glossary, hyp_id),
                 glossary, workers, only=retried,
-                prime=_prime_once("cluster"))
+                prime=_prime_once("cluster"),
+                geometry=qc_checks.pair_geometry(glossary, graph, hyp_id))
             _mark_judged("cluster", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
@@ -1327,7 +1381,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                            if nn == f["source"] else
                            "write the whole as ONE claim settled by its "
                            "parts together, without restating any part"))
-                elif f.get("kind") == "strict_paraphrase":
+                elif f.get("kind") == "rewording":
                     fb[owner[nn]].append(
                         f"- your proposition for {nn} merely REWORDS the "
                         f"claim it is strictly joined to "
@@ -1369,16 +1423,16 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
     # ── 3. generate reasons + blurbs (FUZZY mode only) ────────────────────
     setctx("decorate:3-reasons")
-    defeas_keys = [k for k, e in emap.items() if not qc_checks._is_strict(e)]
+    causal_keys = [k for k, e in emap.items() if not qc_checks._is_legacy_strict(e)]
 
     def _unreasoned():
-        """Defeasible edges with no reason text at all — generation failed
+        """Causal edges with no reason text at all — generation failed
         per-edge (or a whole chunk's call errored). These skip the edge gate,
         get template-only fuzzy, and are retried by healing rounds. In the
         NON-FUZZY mode nothing generates reasons, so nothing counts."""
         if not fuzzy:
             return []
-        return sorted(k for k in defeas_keys if k not in lr_reasons)
+        return sorted(k for k in causal_keys if k not in lr_reasons)
 
     if fuzzy:
         # A resumed run preloads checkpointed reasons/blurbs and generates
@@ -1409,7 +1463,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             cown = set(c["own"])
             missing = {(e["source"], e["target"]) for e in graph["edges"]
                        if narr[(e["source"], e["target"])] in cown
-                       and not qc_checks._is_strict(e)} - set(lr_reasons)
+                       and not qc_checks._is_legacy_strict(e)} - set(lr_reasons)
             if missing:
                 todo[c["id"]] = missing
         todo = _reason_prime_order(todo, emap)
@@ -1425,7 +1479,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             lr_reasons.update(d)
         unre = _unreasoned()
         report["unreasoned_edges"] = [f"{s}->{t}" for s, t in unre]
-        lines.append(f"edge reasons: {len(lr_reasons)} defeasible edges"
+        lines.append(f"edge reasons: {len(lr_reasons)} causal edges"
                      + (f" ({len(unre)} unreasoned after per-edge retry)"
                         if unre else ""))
         internal = reasons.internal_ids(graph)
@@ -1623,7 +1677,9 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             efb, eonly = defaultdict(list), defaultdict(set)
             for f in vfails:
                 a, b = f["nodes"]
-                later = max(a, b, key=lambda n: (order.get(_base(n), 0), n))
+                # rewrite the entry whose claim is the less bound of the two
+                later = min(a, b, key=lambda n: (_repair_cost(_base(n)),
+                                                 -order.get(_base(n), 0), n))
                 nid = _base(later)
                 if nid not in owner:
                     continue
@@ -1746,9 +1802,9 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         report["edge_gate"] = {
             "checked": n, "failures": fails, "remaining": rem,
             "advisory": advisory, "gate_errors": errs,
-            "attack_edges_checked": sum(
+            "inhibiting_edges_checked": sum(
                 1 for k in lr_reasons if k in emap
-                and C.lr_bin_index(emap[k]["lr"])[0] == "attack")}
+                and (emap[k].get("lr") or 1.0) < 1.0)}
         lines.append(f"edge gate: {n} edges, {len(fails)} flagged "
                      f"({len([f for f in fails if f.get('kind') == 'restatement'])} "
                      f"restatements, "
@@ -1757,8 +1813,11 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                      f"{len(rem)} remaining")
 
     # ── 5. blind prior gate (blurb alone → probability band) ──────────────
+    # Under the factors semantics the blurb is a sourceless band stance, so
+    # steps 5 and 6 retire (ruling 2026-10-08); the observation gate (5c)
+    # takes the blurb gate's place on the virtual evidence.
     setctx("decorate:5-prior-gate")
-    if gates and prior_reasons:
+    if gates and prior_reasons and blurb_gates_on:
         ks, fails = qc_checks.run_prior_gate(
             client, graph, prior_reasons, workers,
             only=_resume_only("prior", list(prior_reasons)),
@@ -1791,7 +1850,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
     # ── 6. blind internal-blurb gate (stance vs the node's children) ──────
     setctx("decorate:6-blurb-gate")
-    if gates and prior_reasons:
+    if gates and prior_reasons and blurb_gates_on:
         ks, fails = qc_checks.run_blurb_gate(
             client, graph, glossary, prior_reasons, workers,
             only=_resume_only("blurb", list(prior_reasons)),
@@ -1853,6 +1912,41 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         report["evidence_gate"] = {"checked": n, "failures": fails,
                                    "remaining": rem, "gate_errors": errs}
         lines.append(f"evidence gate: {n} observations, {len(fails)} "
+                     f"flagged, {len(rem)} remaining")
+
+    # ── 5c. blind observation gate (the fact on file vs the claim's linked
+    #      claims — the instrument must read on its own claim only) ───────
+    if gates and evidence_texts:
+        setctx("decorate:5c-observation-gate")
+        ks, fails = qc_checks.run_observation_gate(
+            client, graph, glossary, evidence_texts, workers,
+            only=_resume_only("observation", list(evidence_texts)),
+            prime=_prime_once("observation"))
+        n = len(ks)
+        _mark_judged("observation", ks, fails, glossary, passed_only=True)
+        fails, errs = _split_gate_errors(fails)
+        rem = []
+        if fails:
+            fb, ids, onl = defaultdict(list), set(), defaultdict(set)
+            for f in fails:
+                ids.add(f["node"])
+                onl[owner[f["node"]]].add(f["node"])
+                fb[owner[f["node"]]].append(
+                    f"- your observation for {f['node']} rests on a LINKED "
+                    f"claim ({f['note']}); the instrument must read on this "
+                    f"claim's own condition through its own record — cite, "
+                    f"presuppose or report nothing of its causes, effects, "
+                    f"fellow parts or gates")
+            regen_evidence({cid: "\n".join(v) for cid, v in fb.items()}, onl)
+            ks2, rem = qc_checks.run_observation_gate(
+                client, graph, glossary, evidence_texts, workers, only=ids,
+                prime=_prime_once("observation"))
+            _mark_judged("observation", ks2, rem, glossary)
+            rem, errs2 = _split_gate_errors(rem)
+            errs += errs2
+        report["observation_gate"] = {"checked": n, "failures": fails,
+                                      "remaining": rem, "gate_errors": errs}
+        lines.append(f"observation gate: {n} observations, {len(fails)} "
                      f"flagged, {len(rem)} remaining")
 
     # ── 4b. blind gate-text gate (the gated factor pair) ──────────────────
@@ -2029,7 +2123,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 ks_cl, clf = qc_checks.run_cluster_gate(
                     client, _cluster_pairs(graph, topic, gl, hyp_id),
                     gl, workers, only=clkeys,
-                    prime=_prime_once("cluster"))
+                    prime=_prime_once("cluster"),
+                    geometry=qc_checks.pair_geometry(gl, graph, hyp_id))
                 _mark_judged("cluster", ks_cl, clf, gl)
                 clf, verrs = _split_gate_errors(clf)
                 ver["cluster_recheck"] = {"checked": len(ks_cl),
@@ -2054,7 +2149,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 ver["edge_recheck"] = {"checked": len(ks_e),
                                        "failures": ef, "advisory": vadv,
                                        "gate_errors": verrs}
-            # restatement recheck (judge client): defeasible edges whose
+            # restatement recheck (judge client): causal edges whose
             # endpoint propositions changed, plus the previous pass's flags
             # and never-successfully-judged pairs
             rkeys = {(e["source"], e["target"]) for e in graph["edges"]
@@ -2079,7 +2174,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             recheck_b |= _uncovered("blurb",
                                     (nid for nid in prior_reasons
                                      if kids_of.get(nid)))
-            if recheck_b:
+            if recheck_b and blurb_gates_on:
                 ks_p, pf = qc_checks.run_prior_gate(
                     client, graph, prior_reasons, workers, only=recheck_b,
                     prime=_prime_once("prior"), semantics=semantics)
@@ -2114,6 +2209,24 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 ver["evidence_recheck"] = {"checked": len(ks_v),
                                            "failures": vf,
                                            "gate_errors": verrs}
+            # observation recheck: a claim whose own text, observation, or
+            # any linked claim's text changed since it was judged, the
+            # previous pass's flags, and never-judged observations
+            prev_ob = {f["node"] for f in
+                       prev.get("observation_recheck", {}).get("failures", [])}
+            okeys = {nid for nid in evidence_texts
+                     if nid in changed or nid in prev_ob
+                     or any(k in changed for k in linked_of.get(nid, []))}
+            okeys |= _uncovered("observation", evidence_texts)
+            if okeys:
+                ks_o, of = qc_checks.run_observation_gate(
+                    client, graph, gl, evidence_texts, workers, only=okeys,
+                    prime=_prime_once("observation"))
+                _mark_judged("observation", ks_o, of, gl)
+                of, verrs = _split_gate_errors(of)
+                ver["observation_recheck"] = {"checked": len(ks_o),
+                                              "failures": of,
+                                              "gate_errors": verrs}
             prev_gt = {(f["gate"], f["source"], f["target"]) for f in
                        prev.get("gate_text_recheck", {}).get("failures", [])}
             gkeys = {k for k in gate_texts
@@ -2145,10 +2258,15 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 "cluster_gate": ("cluster",
                                  {k for k, ids in cl_ids.items()
                                   if all(n in gl for n in ids)}),
-                "prior_gate": ("prior", set(prior_reasons)),
+                "prior_gate": ("prior", set(prior_reasons)
+                               if blurb_gates_on else set()),
                 "blurb_gate": ("blurb", {nid for nid in prior_reasons
-                                         if kids_of.get(nid)}),
+                                         if kids_of.get(nid)}
+                               if blurb_gates_on else set()),
                 "evidence_gate": ("evidence", set(evidence_texts)),
+                "observation_gate": ("observation",
+                                     {nid for nid in evidence_texts
+                                      if linked_of.get(nid)}),
                 "gate_text_gate": ("gate_text", set(gate_texts)),
             }
             ver["coverage"] = {
@@ -2170,7 +2288,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                                 "coupling_recheck", "cluster_recheck",
                                 "edge_recheck", "prior_recheck",
                                 "blurb_recheck", "restatement_recheck",
-                                "evidence_recheck", "gate_text_recheck")))
+                                "evidence_recheck", "observation_recheck",
+                                "gate_text_recheck")))
 
     # lr state the edge gate signed off on (unchanged since step 4: steps
     # 5-6 touch only blurbs), so the first sweep's reason-diff is empty.
@@ -2201,6 +2320,9 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         "evidence_recheck": {"failures":
                              report.get("evidence_gate",
                                         {}).get("remaining", [])},
+        "observation_recheck": {"failures":
+                                report.get("observation_gate",
+                                           {}).get("remaining", [])},
         "gate_text_recheck": {"failures":
                               report.get("gate_text_gate",
                                          {}).get("remaining", [])},
@@ -2235,11 +2357,13 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         # ── collect this round's findings as (item key, kind, crafted line)
         flagged = []
         for f in ver["negation"]:
-            flagged.append((("prop", f["source"]), "negation",
-                f"- your proposition for {f['source']} is a near-{f['kind']} "
-                f"of the outcome it acts on ({glossary[f['target']]!r}) — "
-                f"write a genuinely different "
-                f"cause.{_terr(f['source'])}"))
+            nn, o, rel = _nrole(f["source"], f["target"])
+            if nn not in owner:
+                continue
+            flagged.append((("prop", nn), "negation",
+                f"- your proposition for {nn} is a near-{f['kind']} "
+                f"of {rel} ({glossary[o]!r}) — write a genuinely different "
+                f"{'cause' if nn == f['source'] else 'effect'}.{_terr(nn)}"))
         for f in ver["dangling"]:
             if f["node"] in owner:
                 flagged.append((("prop", f["node"]), "dangling",
@@ -2265,10 +2389,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                     f"different facts (a different entity, event, and "
                     f"wording).{_terr(nid)}"))
         for f in ver.get("coparent_recheck", {}).get("failures", []):
-            off = [i for i in f["offending"] if i != hyp_id]
-            if hyp_id not in f["offending"]:
-                off = off[1:]
-            for nid in off:
+            for nid in _repair_rest(f["offending"]):
                 if nid in owner:
                     flagged.append((("prop", nid), "coparent",
                         f"- {nid} is correlated with a co-parent cause "
@@ -2277,11 +2398,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                         f"path.{_terr(nid)}"))
         for f in ver.get("undercut_recheck", {}).get("failures", []):
             s, t = f["edge"]
-            # repair undercutters only — the source stays (main-pass rule)
-            off = [i for i in f["offending"] if i != s]
-            if s not in f["offending"]:
-                off = off[1:]
-            for nid in off:
+            # the most-bound family member keeps its text (main-pass rule)
+            for nid in _repair_rest(f["offending"]):
                 if nid in owner:
                     flagged.append((("prop", nid), "undercut",
                         gating.repair_line(
@@ -2311,10 +2429,13 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                     f"two.{_terr(nid)}"))
         for f in ver.get("edge_recheck", {}).get("failures", []):
             if f.get("kind") == "restatement":
-                flagged.append((("prop", f["source"]), "restatement",
-                    f"- your proposition for {f['source']} is essentially a "
-                    f"restatement of the outcome it acts on — write a "
-                    f"genuinely different cause"))
+                nn, o, rel = _nrole(f["source"], f["target"])
+                if nn not in owner:
+                    continue
+                flagged.append((("prop", nn), "restatement",
+                    f"- your proposition for {nn} is essentially a "
+                    f"restatement of {rel} — write a genuinely different "
+                    f"{'cause' if nn == f['source'] else 'effect'}"))
             else:
                 e = emap[(f["source"], f["target"])]
                 _, word = C.lr_to_phrase(e["lr"])
@@ -2325,10 +2446,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                      f"the pair must read as {word} — if established, it "
                      f"{C.odds_phrase(e['lr'])}"))
         for f in ver.get("restatement_recheck", {}).get("failures", []):
-            if f["source"] not in owner:
+            nn, o, rel = _nrole(f["source"], f["target"])
+            if nn not in owner:
                 continue
             if (f["source"], f["target"]) in conj_pairs:
-                nn, o, rel = _nrole(f["source"], f["target"])
                 flagged.append((("prop", nn), "restatement",
                     f"- your proposition for {nn} merely REWORDS {rel} "
                     f"({f.get('note', '')}) — "
@@ -2337,42 +2458,46 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                        "never a rewording of it" if nn == f["source"] else
                        "write the whole as ONE claim settled by its parts "
                        "together, without restating any part")))
-            elif f.get("kind") == "strict_paraphrase":
-                flagged.append((("prop", f["source"]), "restatement",
-                    f"- your proposition for {f['source']} merely REWORDS "
-                    f"the outcome it strictly brings about "
+            elif f.get("kind") == "rewording":
+                flagged.append((("prop", nn), "restatement",
+                    f"- your proposition for {nn} merely REWORDS {rel} "
                     f"({f.get('note', '')}) — restate it one level MORE "
                     f"CONCRETE: the specific document, decision, "
-                    f"arrangement, or dated act from which that outcome "
-                    f"follows"))
+                    f"arrangement, or dated act "
+                    + ("from which that claim follows" if nn == f["source"]
+                       else "that follows from that claim")))
             else:
-                flagged.append((("prop", f["source"]), "restatement",
-                    f"- your proposition for {f['source']} is essentially a "
-                    f"restatement, negation, or verdict on the outcome it "
-                    f"acts on ({f.get('note', '')}) — write a genuinely "
-                    f"different cause"))
+                flagged.append((("prop", nn), "restatement",
+                    f"- your proposition for {nn} is essentially a "
+                    f"restatement, negation, or verdict on {rel} "
+                    f"({f.get('note', '')}) — write a genuinely different "
+                    f"{'cause' if nn == f['source'] else 'effect'}"))
         for nid in ver["stale_blurb_frames"]:
             if nid in owner:
                 flagged.append((("blurb", nid), "stale_frame",
                     f"- the blurb frame for {nid} quotes outdated claim "
                     f"text; write a fresh blurb for the current claim"))
         for f in ver["blurb_variety"]:
-            # repair the LATER member of the pair; the first keeps its text.
-            # An observation (key "<node>/evidence") routes to the evidence
-            # family; a blurb to the blurb family
-            later = f["nodes"][1]
+            # repair the member whose claim is the less bound of the two
+            # (the other keeps its text). An observation (key
+            # "<node>/evidence") routes to the evidence family; a blurb to
+            # the blurb family
+            later = min(f["nodes"], key=lambda n: (
+                _repair_cost(_vbase(n)),
+                -cidx.get(owner.get(_vbase(n)), -1), n))
+            other = next(x for x in f["nodes"] if x != later)
             if later.endswith(_EV_SUFFIX):
                 nid = later[:-len(_EV_SUFFIX)]
                 if nid in owner:
                     flagged.append((("evidence", nid), "variety",
                         f"- your observation for {nid} shares the "
                         f"instrument or wording {f['phrase']!r} with "
-                        f"another entry ({f['nodes'][0]}) — use a clearly "
+                        f"another entry ({other}) — use a clearly "
                         f"DIFFERENT instrument and source"))
             elif later in owner:
                 flagged.append((("blurb", later), "variety",
                     f"- your blurb for {later} shares the source or wording "
-                    f"{f['phrase']!r} with the blurb for {f['nodes'][0]} — "
+                    f"{f['phrase']!r} with the blurb for {other} — "
                     f"attribute this claim to a clearly DIFFERENT source "
                     f"(different institution, person, and phrasing)"))
         for f in ver.get("prior_recheck", {}).get("failures", []):
@@ -2393,6 +2518,12 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             if f["node"] in owner:
                 flagged.append((("evidence", f["node"]), "evidence_gate",
                     f"- {f['node']}: {f['note']}"))
+        for f in ver.get("observation_recheck", {}).get("failures", []):
+            if f["node"] in owner:
+                flagged.append((("evidence", f["node"]), "observation_gate",
+                    f"- your observation for {f['node']} rests on a linked "
+                    f"claim ({f['note']}); the instrument must read on this "
+                    f"claim's own condition only"))
         for f in ver.get("gate_text_recheck", {}).get("failures", []):
             key = (f["gate"], f["source"], f["target"])
             if key in gate_keys and f["gate"] in owner:
@@ -2671,7 +2802,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     _setctx = getattr(client, "set_context", lambda *_: None)
     _setctx("topic")
     n_main = sum(c["kind"] == "main" for c in chunks)
-    n_undercut = sum(c["kind"] == "undercut" for c in chunks)
+    n_undercut = sum(c["kind"] == "gate" for c in chunks)
 
     # ── Stage 1: topic + branch subtopics ────────────────────────────────
     if ck is not None:
@@ -2825,7 +2956,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         loadbearing_relations=False, min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=1, judge_client=None,
         models=None, checkpoint_path=None, resume=False, log=print,
-        semantics="auto", hypothesis=None):
+        semantics="auto", hypothesis=None, evidence_observed="true"):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
     gold graph.
 
@@ -2865,7 +2996,13 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
 
     `loadbearing_relations` (CLI `--loadbearing-relations`): node
     propositions stay strength-neutral and the edge RELATIONS carry the
-    direction and strength."""
+    direction and strength.
+
+    `evidence_observed` (1.x documents; CLI `--evidence-observed`): which
+    outcome each virtual-evidence node's text is written for — "true" (the
+    game's rule: a claim's report is on file and observed positive on its
+    reveal; the default), "document" (the outcome the document records),
+    or "none" (unknown: the text covers both outcomes)."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
     if fuzzy and not (lr_template or lr_reason):
@@ -2883,7 +3020,8 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         if loaded.hypothesis is None:
             raise ValueError("the document names no hypothesis; pass "
                              "hypothesis=<variable id>")
-        graph = causal_graph.legacy_skeleton(loaded)
+        graph = causal_graph.legacy_skeleton(loaded,
+                                             evidence_observed=evidence_observed)
         if semantics in (None, "auto"):
             semantics = "factors"
         elif semantics != "factors":
@@ -3047,6 +3185,7 @@ def oracle_mock(graph):
         EdgeFactors,
         EdgeReason,
         EvidenceEstimate,
+        EvidenceFactorEstimate,
         FactorEstimate,
         GateText,
         IndependenceVerdict,
@@ -3097,14 +3236,23 @@ def oracle_mock(graph):
                 for s, t in pairs])
         if kind == "evidence":
             ids = re.findall(r"^\s+- (\S+): \"", user, flags=re.M)
-            return ChunkEvidence(evidence=[NodeEvidence(
-                node_id=i,
-                observation=f"{i} archive logs {i} report {i} filed",
-                if_true=f"such a report is near "
-                        f"{eev[i]['p_if'] * 100:.0f}% likely to appear",
-                if_false=f"such a report is near "
-                         f"{eev[i]['p_if_not'] * 100:.0f}% likely to appear")
-                for i in ids if i in eev])
+            def _ev(i):
+                e = eev[i]
+                if e.get("factor") is not None:
+                    return NodeEvidence(
+                        node_id=i,
+                        observation=f"{i} archive logs {i} report {i} filed",
+                        effect=f"the odds of the claim move by a factor "
+                               f"{e['factor']:.3f} given this report")
+                return NodeEvidence(
+                    node_id=i,
+                    observation=f"{i} archive logs {i} report {i} filed",
+                    effect=f"such a report is near {e['p_if'] * 100:.0f}% "
+                           f"likely to appear if the claim holds",
+                    effect_if_absent=f"such a report is near "
+                                     f"{e['p_if_not'] * 100:.0f}% likely to appear "
+                                     f"if it does not")
+            return ChunkEvidence(evidence=[_ev(i) for i in ids if i in eev])
         if kind == "gate_texts":
             keys = re.findall(r"- gate (\S+): .*?\n\s+modulates the link from "
                               r"cause (\S+) .*? to outcome (\S+) ", user,
@@ -3128,6 +3276,9 @@ def oracle_mock(graph):
                 else (1.0, 1.0)
             return FactorEstimate(up=up, down=down)
         if kind == "qc_evidence":
+            fac = re.search(r"factor ([0-9.]+) given", user)
+            if fac:
+                return EvidenceFactorEstimate(factor=float(fac.group(1)))
             nums = re.findall(r"near ([0-9.]+)%", user)
             p1, p0 = (float(nums[0]) / 100, float(nums[1]) / 100) \
                 if len(nums) >= 2 else (0.5, 0.5)
@@ -3168,6 +3319,9 @@ def oracle_mock(graph):
             return StrandScreen(reasoning="", coupled=[])
         if kind == "qc_blurb":
             return BlurbIndependence(based_on_causes=False)
+        if kind == "qc_observation":
+            from .schemas import ObservationIndependence
+            return ObservationIndependence(leans_on_linked=False)
         if kind == "topic":
             # hypothesis follows the mock's "claim <id> holds" pattern like
             # every other node's proposition
@@ -3308,6 +3462,13 @@ def main():
                     help="(probability-flow 1.2 documents) the variable id "
                          "under debate, when the document does not name "
                          "one in its `hypothesis` field")
+    ap.add_argument("--evidence-observed", choices=("true", "document", "none"),
+                    default="true",
+                    help="(1.x documents) which outcome each virtual-evidence "
+                         "text is written for: true = the report is on file "
+                         "and observed positive (the game's rule; default); "
+                         "document = the recorded outcome; none = unknown, "
+                         "both outcomes worded")
     ap.add_argument("--semantics", choices=["auto", *C.SEMANTICS],
                     default="auto",
                     help="what the input graph's lr/prior numbers MEAN, "
@@ -3333,7 +3494,7 @@ def main():
                          "edge fuzzy text (default on); with --lr-template "
                          "the fuzzy is '{reasons} Overall, {template}'. The "
                          "pair is generated, gated, and stored on every "
-                         "defeasible edge (lr_template / lr_reason) "
+                         "causal edge (lr_template / lr_reason) "
                          "whichever flags are set")
     ap.add_argument("--prior-template", action=argparse.BooleanOptionalAction,
                     default=True,
@@ -3537,7 +3698,8 @@ def main():
               judge_client=judge_client, models=models,
               checkpoint_path=checkpoint_path, resume=args.resume,
               log=stream, semantics=args.semantics,
-              hypothesis=args.hypothesis)
+              hypothesis=args.hypothesis,
+              evidence_observed=args.evidence_observed)
 
     (out / "glossary.json").write_text(json.dumps(res["glossary"], indent=2))
     # enriched gold graph (built in run()): every node/edge carries `proposition`

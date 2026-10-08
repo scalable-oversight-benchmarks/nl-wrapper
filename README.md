@@ -396,13 +396,32 @@ own `probability_flow.reveal` module, never re-derived here:
   written first, its constituents as parts of it; each part gets a sentence
   on its role in the definition;
 - every claim's **evidence node** — every claim but the hypothesis, which is
-  what the game infers — gets an observation on file plus two likelihood
-  clauses (how likely such a report is if the claim holds / does not),
-  judged against the rows;
+  what the game infers — gets its observation written as a FACT on file
+  (the game's rule: a claim's virtual evidence is observed positive on its
+  reveal) plus one clause saying what that fact being true does to the
+  claim's odds, landing LR₊ in the factor bands and judged as one factor
+  (`--evidence-observed true`, the default; `document` writes for the
+  recorded outcome, `none` words both outcomes — kept for a future game);
 - a **side effect** — an outcome hanging off a cause-side claim that is an
   effect of neither the hypothesis nor a gate (pf's generator grows them
   freely) — is an effect-side node: chunked in its own cone grown away from
   the cause it hangs off, written after it, in that cause's strand.
+
+Edges of a 1.x skeleton are **causal** only (`etype: "causal"`); a gate rides
+on the edge it modulates as `gate_id`, constitutive relations are conjunction
+groups. Strands are pf's **cluster tags** (`metadata.cluster`, copied onto
+skeleton nodes; one strand per integer tag, a strand may hold causes and
+effects of the hypothesis alike), falling back to the d-separation grouping
+for untagged documents. The QC geometry is the **full DAG**: dependence
+through the hypothesis is modelled like any other, so a cause and an effect
+of the hypothesis (or two of its effects) are never judged for coupling;
+judged pairs are framed by the nearest claim both reach, or as unrelated.
+Under the factors semantics the prior and blurb gates do not run (a
+starting-credence blurb is a sourceless band stance); the **observation
+gate** judges every claim's fact on file against its linked claims instead
+(the instrument must read on its own claim only). On any pair or set
+failure the node rewritten is the one bound to the fewest other nodes'
+existing decorations.
 
 A generated document carries the sampled **ground-truth world** (per
 variable `metadata.ground_truth`, and each evidence node's drawn `observed`

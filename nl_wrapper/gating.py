@@ -104,10 +104,9 @@ def gate_effect(edge):
 
 
 def undercutters(edge):
-    """The gate / undercutter ids attached to a skeleton edge."""
-    return (edge.get("undercutter_ids")
-            or ([edge["undercutter_id"]] if edge.get("undercutter_id")
-                else []))
+    """The gate ids attached to a skeleton edge (see pf_core.edge_gates)."""
+    from .pf_core import edge_gates
+    return edge_gates(edge)
 
 
 def effects_by_edge(graph):

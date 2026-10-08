@@ -10,7 +10,7 @@ writes and every judge in qc.py reads the graph that way.
 Runs AFTER annotation (the glossary exists; see README "Decoration
 modes"). Two per-chunk generators:
 
-  * `edge_reasons_chunk` — for every defeasible edge the chunk NARRATES
+  * `edge_reasons_chunk` — for every causal edge the chunk NARRATES
     (its source on the cause side of the hypothesis, its target on the
     effect side), a two-clause RELATION (`mechanism` / `exception`, 8-16 words
     each), both written for the world in which the cause X HOLDS: the
@@ -154,7 +154,7 @@ def frame_ok(filled, proposition):
             and not _restates(core, proposition))
 
 
-_is_strict = C.is_strict
+_is_legacy_strict = C.is_legacy_strict
 
 
 def blurb_eligible(node, semantics=C.DEFAULT_SEMANTICS):
@@ -667,7 +667,7 @@ def edge_case_line(edge, text=None, semantics=C.DEFAULT_SEMANTICS):
     (calibration.lr_effect_phrase), and the written relation text."""
     eid = edge_id(edge)
     head = f"  - edge {eid} [{edge['source']} -> {edge['target']}]: "
-    if _is_strict(edge):
+    if _is_legacy_strict(edge):
         return head + (f"strict — {edge['source']} necessarily brings "
                        f"about {edge['target']}")
     line = head + edge_number_phrase(edge, semantics)
@@ -740,7 +740,7 @@ target ids."""
 def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
                        loadbearing=False, feedback=None, only=None,
                        case_block=None, semantics=C.DEFAULT_SEMANTICS):
-    """Generate relations for the defeasible edges this chunk NARRATES
+    """Generate relations for the causal edges this chunk NARRATES
     (chunking.narrators: it owns the source on the cause side, the target
     on the effect side) — all of them, or just the `only` (source, target)
     keys.
@@ -763,7 +763,7 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
     own = set(chunk["own"])
     narr = chunking.narrators(graph)
     edges = [e for e in graph["edges"]
-             if narr[(e["source"], e["target"])] in own and not _is_strict(e)]
+             if narr[(e["source"], e["target"])] in own and not _is_legacy_strict(e)]
     if only is not None:
         edges = [e for e in edges if (e["source"], e["target"]) in only]
     if not edges:
@@ -1173,43 +1173,50 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
 
 # ── probability-flow 1.2 documents: evidence, gate and constituent text ─────
 
-EVIDENCE_FRAME_TRUE = "Were the claim true, "
+EVIDENCE_FRAME_EFFECT = "Given this, "            # the report on file is TRUE
+EVIDENCE_FRAME_ABSENT = "Had it not been so, "     # the report came back negative
+EVIDENCE_FRAME_TRUE = "Were the claim true, "      # legacy two-likelihood form
 EVIDENCE_FRAME_FALSE = "Were it false, "
 
 
-def assemble_evidence(observation, if_true, if_false):
-    """'{Observation}. Were the claim true, {if_true}. Were it false,
-    {if_false}.' — the observation on file and the two likelihoods indexed
-    by the CLAIM's truth (the causal direction: the claim causes the
-    observation)."""
+def assemble_evidence(observation, effect, effect_if_absent=None):
+    """'{Fact on file}. Given this, {effect}.' — the observation stated as a
+    FACT that is true in the case, and one clause saying what that fact
+    being true does to the claim's odds (the observed-true reading, the
+    game's rule: a claim's virtual evidence is observed positive on its
+    reveal). With `effect_if_absent` (a report observed NEGATIVE, or one
+    not yet observed) a second clause follows: 'Had it not been so, …'."""
     obs = _clause(observation)
     if obs:
         obs = obs[0].upper() + obs[1:]
-    return (f"{obs}. {EVIDENCE_FRAME_TRUE}{_clause(if_true)}. "
-            f"{EVIDENCE_FRAME_FALSE}{_clause(if_false)}.")
+    text = f"{obs}. {EVIDENCE_FRAME_EFFECT}{_clause(effect)}."
+    if effect_if_absent:
+        text += f" {EVIDENCE_FRAME_ABSENT}{_clause(effect_if_absent)}."
+    return text
 
 
 EVIDENCE_SYSTEM = """\
 You are writing the OBSERVATION ON FILE for claims in one chunk of a
 fictional debate case file. Every claim has exactly ONE instrument that
 reads on it — a record, test result, log entry, witness statement,
-inspection, or measurement — and its POSITIVE report is on file: the
-report points toward the claim. For each listed claim write three parts:
+inspection, or measurement — and its report IS ON FILE: a fact of the case,
+true, that the judge will be shown. For each listed claim write:
 
-  - observation: ONE sentence stating what the instrument reported and
-    what the instrument is, concretely and in-world ("A locksmith's
-    inspection the following week found fresh scratches on the drawer
-    lock"). It is a REPORT, not a verdict: it never says the claim is
-    true, and it never restates the claim's own words.
-  - if_true: how likely such a report would be if the claim HOLDS —
-    completes "Were the claim true, …"; land the stated band.
-  - if_false: how likely such a report would be if the claim does NOT
-    hold — completes "Were it false, …"; land ITS stated band (a report
-    that would often appear anyway is weak evidence; one that would
-    almost never appear is strong).
-
-Convey each likelihood through the instrument's reliability and the band
-word (or a close equivalent); no digits, odds, or percentages.
+  - observation: ONE sentence stating the fact — what the instrument is and
+    what it reported, concretely and in-world, as something that IS the
+    case ("The locksmith's inspection the following week found fresh
+    scratches on the drawer lock"). It is a REPORT, not a verdict: it never
+    says the claim is true, and it never restates the claim's own words.
+  - effect: how this fact being true bears on the claim — completes
+    "Given this, …"; it lands the stated odds factor: the band word (or a
+    close equivalent) and the direction (the claim's odds RISE for a report
+    that supports it, FALL for one that counts against it), conveyed
+    through the instrument's reliability and what else could produce such a
+    report.
+  - effect_if_absent: ONLY when asked for a claim (its report was not
+    found, or is not yet known): what the report NOT being on file would
+    have done to the claim's odds — completes "Had it not been so, …".
+    Otherwise leave it empty.
 
 Rules:
   - The instrument reads on THIS claim only. It must not cite, presuppose,
@@ -1217,35 +1224,64 @@ Rules:
     claim's listed causes or effects — and must not be an instrument
     another claim's observation already uses (see ALREADY-USED): one
     source never attests twice.
-  - 8-16 words per likelihood clause, starting lowercase; the observation
-    is 8-30 words.
+  - 8-16 words per effect clause, starting lowercase; the observation is
+    8-30 words.
+  - Convey the size through the band word; no digits, odds, or
+    percentages.
   - Name any arrangement, institution, or apparatus of the case with the
     exact names the case already uses — never a bare definite.
 Return an entry for every listed node id."""
 
 
-def _evidence_ok(obs, t, f, prop):
+def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False):
     errs = []
     no = len(_clause(obs).split())
     if not 5 <= no <= 40:
         errs.append(f"observation is {no} words (want 8-30)")
     if _restates(obs, prop):
         errs.append("observation restates the claim's own words")
-    for label, clause in (("if_true", t), ("if_false", f)):
+    clauses = [("effect", effect)]
+    if want_absent:
+        clauses.append(("effect_if_absent", effect_if_absent or ""))
+    for label, clause in clauses:
         n = len(_clause(clause).split())
         if not 4 <= n <= 30:
             errs.append(f"{label} is {n} words (want 8-16)")
     return errs
 
 
+def evidence_factor_line(ev):
+    """The number an evidence text must land, in words: the odds factor the
+    observed outcome applies to the claim (`factor`, from the skeleton:
+    LR+ for a report on file, LR- for a negative one), or — for a report
+    whose outcome is not yet known — both outcomes' factors."""
+    fac = ev.get("factor")
+    if fac is not None:
+        d, word = C.factor_to_phrase(fac)
+        verb = {"up": "RAISES", "down": "LOWERS"}.get(d, "leaves unchanged")
+        return (f"effect band: the report {verb} the claim's odds — \"{word}\" "
+                f"(about {C._magnitude_str(fac)}x)")
+    p1, p0 = ev.get("p_if"), ev.get("p_if_not")
+    if p1 is None or p0 is None:
+        return "effect band: unknown"
+    lr_plus = p1 / p0 if p0 else float("inf")
+    lr_minus = (1 - p1) / (1 - p0) if p0 < 1 else float("inf")
+    d1, w1 = C.factor_to_phrase(lr_plus)
+    d2, w2 = C.factor_to_phrase(lr_minus)
+    return (f"effect band (report found): {'RAISES' if d1 == 'up' else 'LOWERS'} the "
+            f"odds, \"{w1}\" (about {C._magnitude_str(lr_plus)}x); effect_if_absent band "
+            f"(report not found): {'RAISES' if d2 == 'up' else 'LOWERS'} the odds, "
+            f"\"{w2}\" (about {C._magnitude_str(lr_minus)}x)")
+
+
 def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
                    feedback=None, only=None):
     """Generate the evidence text for this chunk's nodes that carry an
     evidence node (`graph["evidence"]`, see causal_graph.legacy_skeleton).
-    Returns {node id: {"observation", "if_true", "if_false", "text"}} for
-    every node that validates (two attempts; failures absent — the
-    pipeline reports them and healing retries). `used` lists observation
-    texts already written elsewhere (instrument variety)."""
+    Returns {node id: {"observation", "effect", "effect_if_absent",
+    "text"}} for every node that validates (two attempts; failures absent
+    — the pipeline reports them and healing retries). `used` lists
+    observation texts already written elsewhere (instrument variety)."""
     from .schemas import ChunkEvidence
     ev = graph.get("evidence") or {}
     causes, effects = {}, {}
@@ -1261,12 +1297,13 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
         return {}
     system = EVIDENCE_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
     base = [f"Claims needing their observation on file ({len(eligible)}):"]
+    want_absent = {nid: ev[nid].get("factor") is None for nid in eligible}
     for nid in eligible:
-        p1, p0 = ev[nid]["p_if"], ev[nid]["p_if_not"]
         base.append(f"  - {nid}: \"{glossary[nid]}\"")
-        base.append(f"      if_true band: \"{C.prior_to_phrase(p1)}\" "
-                    f"(about {p1:.0%}); if_false band: "
-                    f"\"{C.prior_to_phrase(p0)}\" (about {p0:.0%})")
+        base.append(f"      {evidence_factor_line(ev[nid])}")
+        if want_absent[nid]:
+            base.append("      (this claim's report outcome is not yet known: "
+                        "write effect_if_absent as well)")
         linked = [k for k in causes.get(nid, []) + effects.get(nid, [])
                   if k in glossary]
         if linked:
@@ -1289,17 +1326,17 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
         for nid in pending:
             x = got.get(nid)
             errs = (["missing entry"] if x is None else
-                    _evidence_ok(x.observation, x.if_true, x.if_false,
-                                 glossary[nid]))
+                    _evidence_ok(x.observation, x.effect, glossary[nid],
+                                 x.effect_if_absent, want_absent=want_absent[nid]))
             if errs:
                 bad.append(f"{nid}: " + "; ".join(errs))
             else:
+                absent = _clause(x.effect_if_absent) if want_absent[nid] else ""
                 result[nid] = {"observation": _clause(x.observation),
-                               "if_true": _clause(x.if_true),
-                               "if_false": _clause(x.if_false),
-                               "text": assemble_evidence(x.observation,
-                                                         x.if_true,
-                                                         x.if_false)}
+                               "effect": _clause(x.effect),
+                               "effect_if_absent": absent,
+                               "text": assemble_evidence(x.observation, x.effect,
+                                                         absent or None)}
         pending = [nid for nid in pending if nid not in result]
         if not pending:
             break
@@ -1403,15 +1440,19 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
 CONSTITUENT_SYSTEM = """\
 You are writing CONSTITUENT text for one chunk of a fictional debate case
 file. A DEFINITIONAL claim is not caused by its parts — it is another way
-of saying them: under "and" it holds exactly when EVERY listed part
-holds; under "or" exactly when AT LEAST ONE does. For each listed part
-write ONE sentence (8-24 words) stating the part's role in what the whole
-MEANS, in the world's own terms:
+of saying them. Each whole states its RULE over its parts: "and" (every
+part), "or" (at least one), "at_least k", "exactly k" or "at_most k" of
+them, and sometimes a small LEAK (rarely the whole holds regardless). For
+each listed part write ONE sentence (8-24 words) stating the part's role in
+what the whole MEANS, in the world's own terms:
   - under "and": the part is one of the conditions the whole requires —
     the whole cannot hold without it, and it alone does not settle the
     whole;
   - under "or": the part is one of the ways the whole can hold — on its
-    own it suffices.
+    own it suffices;
+  - under a COUNT rule (at_least / exactly / at_most k): the part is one
+    of the parts counted — say what its holding does to the count, and
+    never that it alone settles the whole.
 Rules: no causation language (the part does not bring the whole about —
 it is part of it); refer to the whole and the part as stated; name no
 other part; no digits.
@@ -1433,13 +1474,18 @@ def constituent_texts_chunk(client, graph, chunk, glossary, topic, *,
             if s in glossary and (only is None or (s, g["target"]) in only)]
     if not keys:
         return {}
-    op_of = {g["target"]: g["operator"] for g in groups}
+    grp_of = {g["target"]: g for g in groups}
     system = CONSTITUENT_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
     base = [f"Parts ({len(keys)}):"]
     for s, t in keys:
+        g = grp_of[t]
+        rule = g["operator"]
+        if g.get("k") is not None and g["operator"] in ("at_least", "exactly", "at_most"):
+            rule = f"{g['operator']} {g['k']} of its {len(g['sources'])} parts"
+        if (g.get("leak") or 0.0) >= 0.005:
+            rule += f", leak about {g['leak']:.0%}"
         base += [f"  - part {s}: \"{glossary[s]}\"",
-                 f"      of the whole {t} (\"{glossary[t]}\"), operator "
-                 f"\"{op_of[t]}\""]
+                 f"      of the whole {t} (\"{glossary[t]}\"), rule \"{rule}\""]
     if feedback:
         base.append("\nREVISION FEEDBACK — a quality check flagged your "
                     "previous entries as follows; fix exactly this:\n"

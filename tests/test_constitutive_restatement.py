@@ -53,7 +53,7 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
                        log=lambda *a, **k: None)
     rg = res["qc"]["pass-1"]["restatement_gate"]
     assert [(f["source"], f["target"]) for f in rg["failures"]] == [(part, whole)]
-    assert rg["failures"][0]["kind"] == "strict_paraphrase"
+    assert rg["failures"][0]["kind"] == "rewording"
     assert rg["remaining"] == []
     # the PART was re-annotated with definition wording, not edge wording
     assert len(repair_fb) == 1

@@ -548,7 +548,7 @@ TASK_KINDS = {
     "prior_gate": ("qc_prior", "qc_evidence"),
     "coparent_gate": ("qc_coparents",),
     "coupling_gate": ("qc_coupling", "qc_dated", "qc_cluster"),
-    "blurb_gate": ("qc_blurb",),
+    "blurb_gate": ("qc_blurb", "qc_observation"),
     "restatement_gate": ("qc_restatement",),
 }
 

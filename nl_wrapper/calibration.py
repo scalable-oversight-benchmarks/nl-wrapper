@@ -55,11 +55,18 @@ def check_semantics(semantics):
     return semantics
 
 
-def is_strict(edge):
-    """True for a strict (infinite-LR) edge, in EITHER graph schema: legacy
-    (`etype: "strict"`) or the probability-flow native payload
-    (`type: "strict"`). Strict edges follow the native convention
-    throughout: they carry `lr: None` — there is no numeric sentinel."""
+#: the one edge kind of a probability-flow 1.x skeleton: every edge is
+#: CAUSAL and carries a relation (two odds factors). Constitutive relations
+#: are conjunction groups, gates ride on the edge they modulate (`gate_id`);
+#: neither is an edge of its own.
+EDGE_CAUSAL = "causal"
+
+
+def is_legacy_strict(edge):
+    """True only for a probability-flow 0.x STRICT edge (`etype`/`type`
+    "strict", pf 0.x's own vocabulary), which carries no relation and
+    `lr: None`. Never true for a 1.x skeleton edge — those are all causal —
+    so on a 1.x document every "causal edges" loop is every edge."""
     return edge.get("etype") == "strict" or edge.get("type") == "strict"
 
 # (lo, hi, canonical phrase, [accepted variants], representative value)

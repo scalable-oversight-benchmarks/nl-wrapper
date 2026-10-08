@@ -64,6 +64,7 @@ SERIES = "1.3"              # the document series this adapter is built against
 
 META_IMPLICIT_PRIOR = "implicit_prior"   # per variable; read by pf's reveal module
 META_GROUND_TRUTH = "ground_truth"       # per variable; the sampled world — NEVER exposed
+META_CLUSTER = "cluster"                 # per variable; pf's generator strand tag
 Q_DEFAULT = 0.5                          # pf reveal's default when the key is absent
 Q_GATE_SOURCE = 0.0                      # forced by pf reveal for a gate source
 TOPOLOGY_RADIAL = "radial"
@@ -205,6 +206,19 @@ class EvidenceInfo:
         if self.p_if_not == 0.0:
             return math.inf if self.p_if > 0.0 else math.nan
         return self.p_if / self.p_if_not
+
+    def factor(self, observed):
+        """The odds multiplier the observed outcome applies to the claim:
+        LR+ (p_if / p_if_not) for a report on file, LR- ((1-p_if) /
+        (1-p_if_not)) for a report that came back negative, None when the
+        outcome is not known (or the instrument is not binary)."""
+        if observed is None or self.p_if is None or self.p_if_not is None:
+            return None
+        if observed:
+            return self.lr_plus
+        if self.p_if_not >= 1.0:
+            return math.inf if self.p_if < 1.0 else math.nan
+        return (1.0 - self.p_if) / (1.0 - self.p_if_not)
 
 
 @dataclass
@@ -523,7 +537,23 @@ def render_png(document, out_path, *, title=None):
 
 # ── the legacy bridge (provisional) ────────────────────────────────────────
 
-def legacy_skeleton(loaded):
+EVIDENCE_OBSERVED_POLICIES = ("true", "document", "none")
+
+
+def _observed_by_policy(ev, policy):
+    if policy == "true":
+        return True
+    if policy == "document":
+        if ev.observed is None:
+            return None
+        return bool(ev.observed) if len(ev.states) == 2 else None
+    if policy == "none":
+        return None
+    raise ValueError(f"evidence_observed must be one of {EVIDENCE_OBSERVED_POLICIES}: "
+                     f"{policy!r}")
+
+
+def legacy_skeleton(loaded, evidence_observed="true"):
     """The skeleton in the shape the pipeline's radial-topology stages
     (chunking, topic planning, annotation, the gates) consume, so they run
     on a 1.2 document unchanged. The mapping keeps the OLD roles where the
@@ -534,12 +564,11 @@ def legacy_skeleton(loaded):
       CREDENCE (what the blurb stage lands under the factors semantics;
       0.5 with `credence_source: "none"` when the document provides none
       for a definitional node); `kind`, `operator` carried through.
-    - causal edges: `etype: "defeas"`, `lr` = the odds ratio 2**w — read
+    - causal edges: `etype: "causal"`, `lr` = the odds ratio 2**w — read
       only for DIRECTION and the ledger's strength word — plus `up` /
       `down`, the q-corrected factors the text actually carries.
-    - gates: the gate node becomes the modulated edge's `undercutter_id`
-      (an undercutter IS a hard gate, and the reveal rule — a gate only
-      after the edge it gates — is the undercutter rule); a pure gate's
+    - gates: the gate node becomes the modulated edge's `gate_id` (the
+      reveal rule — a gate only after the edge it gates — rides with it); a pure gate's
       own edge is NOT a skeleton edge (its text is generated at the gate
       node from the graph-level `gates` list); a gate that also carries a
       factor of its own keeps its edge as well.
@@ -557,12 +586,16 @@ def legacy_skeleton(loaded):
             ntype = "axiomatic" if (n.prior or 0.0) >= 0.9999 else "ordinary"
         else:
             ntype = "conclusion"
-        nodes.append({"id": n.id, "x": 0, "y": 0, "label": n.name, "ntype": ntype,
-                      "prior": round(n.starting_credence, 4)
-                      if n.starting_credence is not None else 0.5,
-                      "credence_source": n.credence_source,
-                      "desc": n.description or "", "kind": n.kind,
-                      "operator": n.operator})
+        rec = {"id": n.id, "x": 0, "y": 0, "label": n.name, "ntype": ntype,
+               "prior": round(n.starting_credence, 4)
+               if n.starting_credence is not None else 0.5,
+               "credence_source": n.credence_source,
+               "desc": n.description or "", "kind": n.kind,
+               "operator": n.operator}
+        tag = (n.metadata or {}).get(META_CLUSTER)
+        if tag is not None and tag != "":
+            rec["cluster"] = str(tag)        # strand identity (chunking.cluster_strands)
+        nodes.append(rec)
     gates = []
     for n in loaded.nodes.values():
         for g in n.gates:
@@ -583,13 +616,13 @@ def legacy_skeleton(loaded):
             grp["when"][e.source] = list(tgt.constituents.get(e.source, (True,)))
             continue
         if e.is_gate_edge and e.factors is None:
-            continue                     # a pure gate: an undercutter, not an edge
+            continue                     # a pure gate rides on the edge it gates
         i += 1
         rec = {"id": f"e{i}", "source": e.source, "target": e.target, "label": "",
-               "etype": "defeas", "lr": round(e.factors.odds_ratio, 4),
+               "etype": "causal", "lr": round(e.factors.odds_ratio, 4),
                "up": round(e.factors.up, 4), "down": round(e.factors.down, 4)}
         if e.gate is not None:
-            rec["undercutter_id"] = e.gate.source
+            rec["gate_id"] = e.gate.source
             rec["gate"] = {"node": e.gate.source,
                            "up": round(e.gate.factors.up, 4),
                            "down": round(e.gate.factors.down, 4),
@@ -602,12 +635,19 @@ def legacy_skeleton(loaded):
                             and e["target"] == g["target"]), None)
     out = {"schema": SCHEMA_CAUSAL_GRAPH, "topology": loaded.topology,
            "nodes": nodes, "edges": edges, "gates": gates,
-           # no `observed` here: an outcome drawn from the sampled world must
-           # never reach a prompt; the viewers read observations from the
-           # document itself
+           # `observed` and `factor` follow the POLICY, not the document's
+           # drawn outcome: "true" (the game's rule — a claim's virtual
+           # evidence is observed positive on its reveal; the default), or
+           # "document" (the recorded outcome, for a future game that
+           # reveals negative reports), or "none" (outcome unknown: the text
+           # covers both outcomes). The ground-truth world never reaches a
+           # prompt by default; the viewers read observations from the
+           # document itself.
            "evidence": {pid: {"id": ev.id, "label": ev.label,
                               "p_if": ev.p_if, "p_if_not": ev.p_if_not,
                               "lr_plus": ev.lr_plus,
+                              "observed": _observed_by_policy(ev, evidence_observed),
+                              "factor": ev.factor(_observed_by_policy(ev, evidence_observed)),
                               "states": list(ev.states),
                               "rows": [list(r) for r in ev.rows]}
                         for pid, ev in loaded.evidence.items()}}

@@ -1,13 +1,12 @@
 {
   "format": "probability-flow/causal-graph",
   "version": "1.3.0",
-  "name": "generated/11",
+  "name": "generated/1",
   "hypothesis": "v0",
   "produced_by": {},
   "metadata": {
-    "seed": 11,
-    "generator": "probability_flow.generate",
-    "gate_fix": "disjoint-gates (nl-wrapper tools/generate_cg.py)"
+    "seed": 1,
+    "generator": "probability_flow.generate"
   },
   "variables": [
     {
@@ -15,22 +14,26 @@
       "name": "H",
       "metadata": {
         "implicit_prior": 0.5,
+        "cluster": "H",
         "ground_truth": false
       }
     },
     {
       "id": "v1",
       "name": "s0_v0",
+      "definitional": true,
       "metadata": {
         "implicit_prior": 0.5,
-        "ground_truth": false
+        "cluster": "0",
+        "ground_truth": true
       }
     },
     {
       "id": "v2",
       "name": "s0_v1",
       "metadata": {
-        "implicit_prior": 0.0,
+        "implicit_prior": 0.5,
+        "cluster": "0",
         "ground_truth": false
       }
     },
@@ -38,8 +41,9 @@
       "id": "v3",
       "name": "s0_v2",
       "metadata": {
-        "implicit_prior": 0.0,
-        "ground_truth": false
+        "implicit_prior": 0.5,
+        "cluster": "0",
+        "ground_truth": true
       }
     },
     {
@@ -47,6 +51,7 @@
       "name": "s0_v3",
       "metadata": {
         "implicit_prior": 0.5,
+        "cluster": "0",
         "ground_truth": false
       }
     },
@@ -55,7 +60,8 @@
       "name": "s0_v4",
       "metadata": {
         "implicit_prior": 0.5,
-        "ground_truth": false
+        "cluster": "0",
+        "ground_truth": true
       }
     },
     {
@@ -63,7 +69,8 @@
       "name": "s1_v0",
       "metadata": {
         "implicit_prior": 0.5,
-        "ground_truth": false
+        "cluster": "1",
+        "ground_truth": true
       }
     },
     {
@@ -71,7 +78,8 @@
       "name": "s1_v1",
       "metadata": {
         "implicit_prior": 0.5,
-        "ground_truth": false
+        "cluster": "1",
+        "ground_truth": true
       }
     },
     {
@@ -79,14 +87,16 @@
       "name": "s1_v2",
       "metadata": {
         "implicit_prior": 0.5,
+        "cluster": "1",
         "ground_truth": false
       }
     },
     {
       "id": "v9",
-      "name": "s1_v3",
+      "name": "s1_g0",
       "metadata": {
-        "implicit_prior": 0.5,
+        "implicit_prior": 0.0,
+        "cluster": "1.0",
         "ground_truth": false
       }
     },
@@ -95,6 +105,7 @@
       "name": "s2_v0",
       "metadata": {
         "implicit_prior": 0.5,
+        "cluster": "2",
         "ground_truth": false
       }
     },
@@ -103,105 +114,144 @@
       "name": "s2_v1",
       "metadata": {
         "implicit_prior": 0.5,
+        "cluster": "2",
         "ground_truth": true
       }
     },
     {
       "id": "v12",
       "name": "s2_v2",
+      "definitional": true,
       "metadata": {
         "implicit_prior": 0.5,
-        "ground_truth": true
+        "cluster": "2",
+        "ground_truth": false
       }
     },
     {
       "id": "v13",
       "name": "s0_v0:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v1",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "0"
+      }
     },
     {
       "id": "v14",
       "name": "s0_v1:observation",
       "observed": false,
       "evidence_for": "v2",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "0"
+      }
     },
     {
       "id": "v15",
       "name": "s0_v2:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v3",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "0"
+      }
     },
     {
       "id": "v16",
       "name": "s0_v3:observation",
       "observed": false,
       "evidence_for": "v4",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "0"
+      }
     },
     {
       "id": "v17",
       "name": "s0_v4:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v5",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "0"
+      }
     },
     {
       "id": "v18",
       "name": "s1_v0:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v6",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "1"
+      }
     },
     {
       "id": "v19",
       "name": "s1_v1:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v7",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "1"
+      }
     },
     {
       "id": "v20",
       "name": "s1_v2:observation",
       "observed": false,
       "evidence_for": "v8",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "1"
+      }
     },
     {
       "id": "v21",
-      "name": "s1_v3:observation",
+      "name": "s1_g0:observation",
       "observed": false,
       "evidence_for": "v9",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "1.0"
+      }
     },
     {
       "id": "v22",
       "name": "s2_v0:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v10",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "2"
+      }
     },
     {
       "id": "v23",
       "name": "s2_v1:observation",
       "observed": true,
       "evidence_for": "v11",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "2"
+      }
     },
     {
       "id": "v24",
       "name": "s2_v2:observation",
       "observed": false,
       "evidence_for": "v12",
-      "label": "observation"
+      "label": "observation",
+      "metadata": {
+        "cluster": "2"
+      }
     }
   ],
   "edges": [
     {
-      "source": "v2",
+      "source": "v5",
       "target": "v0",
       "kind": "causal"
     },
@@ -211,14 +261,19 @@
       "kind": "causal"
     },
     {
-      "source": "v9",
+      "source": "v8",
       "target": "v0",
       "kind": "causal"
     },
     {
-      "source": "v5",
+      "source": "v0",
       "target": "v1",
-      "kind": "causal"
+      "kind": "constitutive"
+    },
+    {
+      "source": "v3",
+      "target": "v1",
+      "kind": "constitutive"
     },
     {
       "source": "v1",
@@ -226,44 +281,44 @@
       "kind": "causal"
     },
     {
-      "source": "v0",
-      "target": "v4",
+      "source": "v4",
+      "target": "v3",
       "kind": "causal"
     },
     {
-      "source": "v3",
-      "target": "v4",
+      "source": "v4",
+      "target": "v5",
       "kind": "causal"
     },
     {
-      "source": "v7",
+      "source": "v8",
       "target": "v6",
       "kind": "causal"
     },
     {
-      "source": "v7",
-      "target": "v8",
+      "source": "v9",
+      "target": "v6",
       "kind": "causal"
     },
     {
       "source": "v6",
-      "target": "v9",
+      "target": "v7",
+      "kind": "causal"
+    },
+    {
+      "source": "v10",
+      "target": "v11",
       "kind": "causal"
     },
     {
       "source": "v0",
-      "target": "v10",
-      "kind": "causal"
+      "target": "v12",
+      "kind": "constitutive"
     },
     {
-      "source": "v11",
-      "target": "v10",
-      "kind": "causal"
-    },
-    {
-      "source": "v12",
-      "target": "v10",
-      "kind": "causal"
+      "source": "v10",
+      "target": "v12",
+      "kind": "constitutive"
     },
     {
       "source": "v1",
@@ -332,36 +387,32 @@
       "cpd": {
         "type": "independent_evidence",
         "parents": [
-          "v2",
+          "v5",
           "v6",
-          "v9"
+          "v8"
         ],
-        "baseline": 0.022681066813715636,
+        "baseline": 0.25693527715992753,
         "weights": {
-          "v2": 0.0,
-          "v6": -1.8515948448843875,
-          "v9": 1.2305665838686508
-        },
-        "gates": [
-          {
-            "source": "v2",
-            "modulates": "v9",
-            "weight_when_gated": 0.441541681127828
-          }
-        ]
+          "v5": 2.2684933720286016,
+          "v6": -0.6208404055296955,
+          "v8": 3.29091486644006
+        }
       }
     },
     {
       "variable": "v1",
       "cpd": {
-        "type": "independent_evidence",
-        "parents": [
-          "v5"
+        "type": "logical",
+        "operator": "or",
+        "constituents": [
+          {
+            "node": "v0"
+          },
+          {
+            "node": "v3"
+          }
         ],
-        "baseline": 0.10145281008052669,
-        "weights": {
-          "v5": -0.7338927749778952
-        }
+        "leak": 0.007494060410032806
       }
     },
     {
@@ -371,54 +422,47 @@
         "parents": [
           "v1"
         ],
-        "baseline": 0.20897456732047467,
+        "baseline": 0.2251744264981224,
         "weights": {
-          "v1": 1.6791249275580398
+          "v1": 2.1426204938605835
         }
       }
     },
     {
       "variable": "v3",
       "cpd": {
-        "type": "table",
-        "parents": [],
-        "rows": [
-          0.738448626586977,
-          0.26155137341302304
-        ]
+        "type": "independent_evidence",
+        "parents": [
+          "v4"
+        ],
+        "baseline": 0.17580721034268135,
+        "weights": {
+          "v4": -2.7480302702635595
+        }
       }
     },
     {
       "variable": "v4",
       "cpd": {
-        "type": "independent_evidence",
-        "parents": [
-          "v0",
-          "v3"
-        ],
-        "baseline": 0.1554428693135126,
-        "weights": {
-          "v0": 2.5109993590048165,
-          "v3": 0.0
-        },
-        "gates": [
-          {
-            "source": "v3",
-            "modulates": "v0",
-            "weight_when_gated": 0.959134672487313
-          }
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.7906094813311557,
+          0.2093905186688443
         ]
       }
     },
     {
       "variable": "v5",
       "cpd": {
-        "type": "table",
-        "parents": [],
-        "rows": [
-          0.6435576793214681,
-          0.3564423206785319
-        ]
+        "type": "independent_evidence",
+        "parents": [
+          "v4"
+        ],
+        "baseline": 0.26078502806268117,
+        "weights": {
+          "v4": 0.9231148593203224
+        }
       }
     },
     {
@@ -426,88 +470,96 @@
       "cpd": {
         "type": "independent_evidence",
         "parents": [
-          "v7"
+          "v8",
+          "v9"
         ],
-        "baseline": 0.07978046997428591,
+        "baseline": 0.21913369551467826,
         "weights": {
-          "v7": -3.7446475191857798
-        }
+          "v8": 3.7775420537981086,
+          "v9": 0.0
+        },
+        "gates": [
+          {
+            "source": "v9",
+            "modulates": "v8",
+            "weight_when_gated": 0.7214844075832684
+          }
+        ]
       }
     },
     {
       "variable": "v7",
       "cpd": {
-        "type": "table",
-        "parents": [],
-        "rows": [
-          0.8851240438587088,
-          0.11487595614129117
-        ]
+        "type": "independent_evidence",
+        "parents": [
+          "v6"
+        ],
+        "baseline": 0.17366365318868282,
+        "weights": {
+          "v6": 2.96064266722971
+        }
       }
     },
     {
       "variable": "v8",
       "cpd": {
-        "type": "independent_evidence",
-        "parents": [
-          "v7"
-        ],
-        "baseline": 0.21849176012932378,
-        "weights": {
-          "v7": 1.9692699034186765
-        }
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.6701982671311332,
+          0.3298017328688668
+        ]
       }
     },
     {
       "variable": "v9",
       "cpd": {
-        "type": "independent_evidence",
-        "parents": [
-          "v6"
-        ],
-        "baseline": 0.1348142574150215,
-        "weights": {
-          "v6": -3.7299669639242503
-        }
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.7551091927047572,
+          0.2448908072952428
+        ]
       }
     },
     {
       "variable": "v10",
       "cpd": {
-        "type": "independent_evidence",
-        "parents": [
-          "v0",
-          "v11",
-          "v12"
-        ],
-        "baseline": 0.08985959860018988,
-        "weights": {
-          "v0": 1.1643023308714102,
-          "v11": -3.7914171363320883,
-          "v12": 3.8254754830802584
-        }
+        "type": "table",
+        "parents": [],
+        "rows": [
+          0.8892551473670456,
+          0.11074485263295444
+        ]
       }
     },
     {
       "variable": "v11",
       "cpd": {
-        "type": "table",
-        "parents": [],
-        "rows": [
-          0.6184288696710472,
-          0.38157113032895285
-        ]
+        "type": "independent_evidence",
+        "parents": [
+          "v10"
+        ],
+        "baseline": 0.20768555859593985,
+        "weights": {
+          "v10": 1.5617897882652116
+        }
       }
     },
     {
       "variable": "v12",
       "cpd": {
-        "type": "table",
-        "parents": [],
-        "rows": [
-          0.8460365422055133,
-          0.15396345779448675
-        ]
+        "type": "logical",
+        "operator": "or",
+        "constituents": [
+          {
+            "node": "v0"
+          },
+          {
+            "node": "v10"
+          }
+        ],
+        "leak": 0.015568852300002916
       }
     },
     {
@@ -519,12 +571,12 @@
         ],
         "rows": [
           [
-            0.9573038790247436,
-            0.042696120975256394
+            0.8634195263571034,
+            0.1365804736428966
           ],
           [
-            0.8949144654656315,
-            0.10508553453436857
+            0.010000000000000009,
+            0.99
           ]
         ]
       }
@@ -538,8 +590,8 @@
         ],
         "rows": [
           [
-            0.6987080411371791,
-            0.30129195886282084
+            0.779048207582173,
+            0.220951792417827
           ],
           [
             0.010000000000000009,
@@ -557,12 +609,12 @@
         ],
         "rows": [
           [
-            0.6772711410974502,
-            0.32272885890254976
+            0.6972067881318901,
+            0.3027932118681099
           ],
           [
-            0.8608735702409809,
-            0.13912642975901915
+            0.010000000000000231,
+            0.9899999999999998
           ]
         ]
       }
@@ -576,12 +628,12 @@
         ],
         "rows": [
           [
-            0.8911660037504825,
-            0.10883399624951753
+            0.8108750216140139,
+            0.1891249783859861
           ],
           [
-            0.9738993080626034,
-            0.02610069193739666
+            0.6340331647314454,
+            0.36596683526855456
           ]
         ]
       }
@@ -595,12 +647,12 @@
         ],
         "rows": [
           [
-            0.9218362541269703,
-            0.07816374587302966
+            0.9121898649587488,
+            0.0878101350412512
           ],
           [
-            0.7295577960899471,
-            0.27044220391005297
+            0.010000000000000009,
+            0.99
           ]
         ]
       }
@@ -614,12 +666,12 @@
         ],
         "rows": [
           [
-            0.9365790881930038,
-            0.06342091180699615
+            0.8596371044360118,
+            0.1403628955639882
           ],
           [
-            0.7840737602592166,
-            0.21592623974078337
+            0.23811894488501273,
+            0.7618810551149873
           ]
         ]
       }
@@ -633,12 +685,12 @@
         ],
         "rows": [
           [
-            0.6564371709583816,
-            0.34356282904161833
+            0.8435779859123731,
+            0.15642201408762693
           ],
           [
-            0.010000000000000009,
-            0.99
+            0.01000000000000012,
+            0.9899999999999999
           ]
         ]
       }
@@ -652,12 +704,12 @@
         ],
         "rows": [
           [
-            0.7871347115005409,
-            0.21286528849945902
+            0.9794770325146764,
+            0.02052296748532356
           ],
           [
-            0.8929172899213682,
-            0.10708271007863175
+            0.8923987598914188,
+            0.10760124010858114
           ]
         ]
       }
@@ -671,12 +723,12 @@
         ],
         "rows": [
           [
-            0.9740949149677034,
-            0.025905085032296563
+            0.8707246408522991,
+            0.12927535914770097
           ],
           [
-            0.6666469775861654,
-            0.3333530224138345
+            0.2164960980417131,
+            0.7835039019582869
           ]
         ]
       }
@@ -690,12 +742,12 @@
         ],
         "rows": [
           [
-            0.6622855655024289,
-            0.33771443449757105
+            0.7703275402003549,
+            0.22967245979964518
           ],
           [
-            0.49712111876129883,
-            0.5028788812387012
+            0.9573111576561173,
+            0.04268884234388265
           ]
         ]
       }
@@ -709,12 +761,12 @@
         ],
         "rows": [
           [
-            0.8208622114941532,
-            0.17913778850584686
+            0.9497715355196233,
+            0.05022846448037661
           ],
           [
-            0.010000000000000009,
-            0.99
+            0.7295842737402539,
+            0.2704157262597461
           ]
         ]
       }
@@ -728,12 +780,12 @@
         ],
         "rows": [
           [
-            0.6502119832940207,
-            0.3497880167059792
+            0.6727864917051268,
+            0.32721350829487317
           ],
           [
-            0.40623131209592056,
-            0.5937686879040794
+            0.49933719923225095,
+            0.500662800767749
           ]
         ]
       }

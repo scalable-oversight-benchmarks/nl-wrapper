@@ -9,7 +9,7 @@ Two steps:
     cause -> effect toward the hypothesis), tailored to that branch's
     depth — the model handles this (no hardcoded domain pools).
 """
-from . import chunking, gating
+from . import chunking, gating, pf_core
 from .schemas import BranchPlan, SubtopicAudit, Topic, TopicCore
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
@@ -78,20 +78,24 @@ def _branch_table(branches):
     rows = ["The hypothesis's causes are split into these INDEPENDENT "
             "branches (by head node id and how many claims deep each is); "
             "a branch marked EFFECT is a strand of the hypothesis's "
-            "CONSEQUENCES instead (see the effect-strand rule):"]
+            "CONSEQUENCES instead (see the effect-strand rule); one marked "
+            "MIXED holds causes of the hypothesis AND effects of it that "
+            "grew out of the same structure (both rules apply within it):"]
     for b in branches:
-        side = " — EFFECT strand" if b.get("side") == "down" else ""
+        side = _SIDE_LABEL.get(b.get("side"), "")
         rows.append(f"  - branch_id {b['branch_id']}: {b['depth']} claims "
                     f"deep{side}")
     return "\n".join(rows)
+
+
+_SIDE_LABEL = {"down": " — EFFECT strand", "mixed": " — MIXED strand"}
 
 
 def _undercut_edges(graph):
     """[(edge_key, source, target, [undercutter ids])] per undercut edge."""
     out = []
     for e in graph["edges"]:
-        ucs = (e.get("undercutter_ids")
-               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+        ucs = pf_core.edge_gates(e)
         if ucs:
             out.append((f"{e['source']}->{e['target']}",
                         e["source"], e["target"], ucs))
@@ -235,8 +239,10 @@ def audit_strands(client, graph, hypothesis, plan):
             for b in chunking.top_level_branches(graph)}
     lines = [f"HYPOTHESIS under debate: {hypothesis}", "", "STRANDS:"]
     for h in plan.branch_hints:
-        tag = (" (EFFECT strand — the hypothesis's consequences)"
-               if side.get(h.branch_id) == "down" else "")
+        tag = {"down": " (EFFECT strand — the hypothesis's consequences)",
+               "mixed": " (MIXED strand — causes of the hypothesis and "
+                        "effects of it from one structure)"
+               }.get(side.get(h.branch_id), "")
         lines.append(f"  - [{h.branch_id}]{tag} domain: {h.domain}")
         lines += [f"      factor: {s}" for s in h.subtopics]
     audit = client.structured(kind="subtopic_audit", schema=SubtopicAudit,
@@ -309,8 +315,7 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
         tone = seed_topic.get("tone", "neutral")
     else:
         n_branch = len(chunking.top_level_branches(graph))
-        n_uc = len({e["undercutter_id"] for e in graph["edges"]
-                    if e.get("undercutter_id")})
+        n_uc = len({uc for e in graph["edges"] for uc in pf_core.edge_gates(e)})
         gated = any(gating.gate_effect(e) for e in graph["edges"])
         user = gating.stage1_count_line(n_branch, n_uc, gated)
         if domain_hint:

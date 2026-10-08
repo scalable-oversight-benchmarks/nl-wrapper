@@ -48,9 +48,14 @@ def _conj_clusters(conjunctions, hyp_id=None):
         return x
 
     for c in conjunctions or []:
-        nodes = list(c["sources"])
+        # the hypothesis is never a cluster member — not as the whole, and
+        # not as a PART either (pf's generator can make it a constituent of
+        # a definitional effect); its proposition is fixed and its chunk solo
+        nodes = [s for s in c["sources"] if s != hyp_id]
         if c["target"] != hyp_id:
             nodes.append(c["target"])
+        if len(nodes) < 2:
+            continue
         for s in nodes[1:]:
             a, b = find(nodes[0]), find(s)
             if a != b:
@@ -77,15 +82,65 @@ def undercutter_cluster(graph, uc):
     return pf_core.undercutter_cluster(graph, uc)
 
 
+_SIDE_ORDER = {"up": 0, "mixed": 1, "down": 2}
+
+
+def cluster_strands(graph):
+    """Strands from pf's `metadata.cluster` tags (ruling 2026-10-08): the
+    generator grows each structure attached to the hypothesis as one
+    closed cluster and tags every node with it — an integer tag for a
+    main cluster (its causes of the hypothesis, their upstream cones, side
+    outcomes, and any effects of the hypothesis grown in the same
+    structure), "<cluster>.<i>" for a gate's closed sub-graph inside it.
+    One strand per integer tag; gate sub-clusters are left out (they are
+    minted as their own strands at annotation, as before). Returns None
+    when any non-hypothesis node lacks a tag (fall back to the
+    d-separation strands). Each strand: {branch_id (the first head by
+    id), heads (the cluster's parents and children of the hypothesis),
+    cone, depth, side ("up" | "down" | "mixed"), cluster}."""
+    nodes = graph["nodes"]
+    hyp = pf_core.hypothesis_id(nodes)
+    if hyp is None:
+        return None
+    tags = {n["id"]: n.get("cluster") for n in nodes if n["id"] != hyp}
+    if not tags or any(t in (None, "") for t in tags.values()):
+        return None
+    edges = _traversal_edges(graph)
+    parents_h = {e["source"] for e in edges if e["target"] == hyp}
+    children_h = {e["target"] for e in edges if e["source"] == hyp}
+    main = {}
+    for nid, tag in tags.items():
+        tag = str(tag)
+        if "." in tag:
+            continue                        # a gate's sub-cluster
+        main.setdefault(tag, set()).add(nid)
+    out = []
+    for tag, cone in main.items():
+        heads = sorted((cone & parents_h) | (cone & children_h), key=_nat)
+        if not heads:
+            heads = sorted(cone, key=_nat)
+        up, down = bool(cone & parents_h), bool(cone & children_h)
+        side = "up" if up and not down else "down" if down and not up else "mixed"
+        out.append({"branch_id": min(heads, key=_nat), "heads": heads,
+                    "cone": set(cone), "depth": len(cone), "side": side,
+                    "cluster": tag})
+    return sorted(out, key=lambda b: (_SIDE_ORDER[b["side"]], _nat(b["branch_id"])))
+
+
 def top_level_branches(graph):
-    """The hypothesis's d-separated strands (one per group), each as
-    {branch_id (representative head), heads, cone (node ids), depth, side}.
-    `side` is "up" for a CAUSE strand (a d-separated group of the
-    hypothesis's parents with their upstream cones) and "down" for an
-    EFFECT strand (a group of its children, d-separated given the
-    hypothesis, with their effect cones — descendants plus the co-causes of
-    those descendants). Cause strands come first. Used to assign each
-    strand a sub-topic; finer chunk_graph may split a strand."""
+    """The hypothesis's strands, each as {branch_id (representative head),
+    heads, cone (node ids), depth, side}. A document carrying pf's cluster
+    tags defines them directly (`cluster_strands`); otherwise they are the
+    d-separated groups: `side` is "up" for a CAUSE strand (a d-separated
+    group of the hypothesis's parents with their upstream cones) and
+    "down" for an EFFECT strand (a group of its children, d-separated
+    given the hypothesis, with their effect cones — descendants plus the
+    co-causes of those descendants). Cause strands come first. Used to
+    assign each strand a sub-topic; finer chunk_graph may split a
+    strand."""
+    tagged = cluster_strands(graph)
+    if tagged is not None:
+        return tagged
     nodes = graph["nodes"]
     edges = _traversal_edges(graph)     # conjunction links count as feeds
     all_ids = {n["id"] for n in nodes}
@@ -159,7 +214,7 @@ def narrators(graph):
 #
 # Chunk fields:
 #   id          "c1", "c2", ...
-#   kind        "main" | "undercut"
+#   kind        "main" | "gate" (a gate node's side-debate)
 #   side        "up" (cause side: the hypothesis's ancestors and every
 #               undercutter sub-argument) | "down" (effect side)
 #   own         node ids owned here (sorted)      — prop + prior live here
@@ -173,8 +228,8 @@ def narrators(graph):
 #               of for an effect chunk; `target` is the first of them, None
 #               for the hypothesis chunk and a bare undercutter chunk
 #   head        the own node(s) narrating an edge to a `targets` node
-#   undercut_of (source, target) edge this chunk's head undercuts, or None
-#   undercuts   [(source, target, undercutter_id)] undercuts narrated here
+#   gated_edge  (source, target) edge this chunk's head gates, or None
+#   gatings     [(source, target, gate_id)] gate links narrated here
 #
 # The relations a chunk narrates are the edges whose NARRATOR is in `own`
 # (pf_core.narrator: the target for an edge into the effect side, the
@@ -301,7 +356,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
             if x in seen or x not in allowed or x in claimed:
                 continue
             seen.add(x)
-            for p in nxt[x]:
+            for p in nxt.get(x, ()):
                 if p in allowed and p not in claimed:
                     stack.append(p)
         return seen
@@ -311,7 +366,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
         d-separated branches by unowned-cone overlap. Cones are expanded with
         conjunction-cluster co-parents (an atomic source set travels together),
         which also unions branches that share a cluster."""
-        fr = sorted({p for nd in own for p in nxt[nd]
+        fr = sorted({p for nd in own for p in nxt.get(nd, ())
                      if p in allowed and p not in claimed}, key=_nat)
 
         def expanded_cone(p):
@@ -382,7 +437,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
                 break     # no member (nor its atomic cluster) fits the room
         # spin remaining unclaimed growth nodes (each heads its own chunk)
         for nd in list(own):
-            for p in nxt[nd]:
+            for p in nxt.get(nd, ()):
                 if p in allowed and p not in own and p not in claimed:
                     chunk_around(p, allowed, comp=comp, nxt=nxt, lvl=lvl)
         raw.append({"own": set(own), "comp": comp})
@@ -400,7 +455,12 @@ def chunk_graph(graph, max_size=5, min_size=3):
         for h in g:
             cone |= pf_core.downstream_cone(h, tedges, all_ids, hyp)
         nxt_d, dist = _downstream_growth(cone, hyp, parents, children)
-        for h in sorted(g, key=_nat):
+        # heads first, then anything in the cone still unowned: a definitional
+        # whole whose constituents straddle the hypothesis (one a cause, one an
+        # effect) is claimed ATOMICALLY by the cause side, which took its
+        # effect-side members with it and left THEIR effects orphaned (pf's
+        # generator builds such wholes freely)
+        for h in sorted(g, key=_nat) + sorted(cone, key=_nat):
             if h not in claimed:
                 chunk_around(h, cone, comp="down", nxt=nxt_d,
                              lvl=lambda n, d=dist: d.get(n, 0))
@@ -429,8 +489,8 @@ def chunk_graph(graph, max_size=5, min_size=3):
     # dependency order so the host chunk (and, for nesting, the enclosing
     # sub-argument) already exists.
     down = pf_core.effect_side(graph)     # the hypothesis's AND undercutters' effects
-    todo = [(e["source"], e["target"], e["undercutter_id"]) for e in edges
-            if e.get("undercutter_id")]
+    todo = [(e["source"], e["target"], uc) for e in edges
+            for uc in pf_core.edge_gates(e)]
     progress = True
     while todo and progress:
         progress, deferred = False, []
@@ -543,7 +603,7 @@ def _merge_small(raw, hyp_id, parents, children, min_size):
 
 def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None,
                      down=None):
-    """Recompute every chunk's metadata (inputs / head / targets / undercuts /
+    """Recompute every chunk's metadata (inputs / head / targets / gatings /
     conjunctions) from the final `own` partition and assign stable ids
     (hypothesis first, then cause-side main chunks, then effect-side chunks,
     then undercutter sub-arguments). A chunk's kind comes from its
@@ -585,26 +645,26 @@ def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None,
                     targets.add(t)
             if t in own:
                 inputs.update(s for s in srcs if s not in own)
-        undercuts, undercut_of = [], []
+        gatings, gated_edges = [], []
         for e in edges:
-            uc = e.get("undercutter_id")
-            if uc and uc in own:               # head co-located here
-                undercuts.append((e["source"], e["target"], uc))
-                undercut_of.append((e["source"], e["target"]))
-                for x in (e["source"], e["target"]):
-                    if x not in own:
-                        inputs.add(x)
+            for uc in pf_core.edge_gates(e):
+                if uc in own:                  # gate node co-located here
+                    gatings.append((e["source"], e["target"], uc))
+                    gated_edges.append((e["source"], e["target"]))
+                    for x in (e["source"], e["target"]):
+                        if x not in own:
+                            inputs.add(x)
         targets = sorted(targets, key=_nat)
         out.append({"id": f"c{idx}", "comp": u["comp"],
                     "kind": ("main" if u["comp"] in ("main", "down")
-                             else "undercut"),
+                             else "gate"),
                     "side": "down" if u["comp"] == "down" else "up",
                     "own": sorted(own, key=_nat),
                     "inputs": sorted(inputs, key=_nat),
                     "head": sorted(heads, key=_nat),
                     "targets": targets,
                     "target": targets[0] if targets else None,
-                    "undercut_of": undercut_of[0] if undercut_of else None,
-                    "undercuts": undercuts,
+                    "gated_edge": gated_edges[0] if gated_edges else None,
+                    "gatings": gatings,
                     "conjunctions": conj_here})
     return out

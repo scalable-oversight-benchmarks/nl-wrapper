@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import calibration as C
 from . import gating
+from .pf_core import edge_gates as _edge_gates
 from .schemas import (
     BlurbIndependence,
     CouplingVerdict,
@@ -29,7 +30,7 @@ from .schemas import (
 )
 from .util import pmap as _pmap
 
-_is_strict = C.is_strict
+_is_legacy_strict = C.is_legacy_strict
 
 
 def _guard(base, fn):
@@ -56,7 +57,7 @@ def _content_tokens(text):
 
 
 def negation_pairs(graph, glossary, threshold=0.85):
-    """Defeasible edges whose endpoint propositions are near-identical modulo
+    """Causal edges whose endpoint propositions are near-identical modulo
     negation — the "X is liable" vs "X is not liable" failure, caught with
     zero API calls. Token-set Jaccard on content words (negators stripped)
     >= `threshold` flags the pair: whether it is a bare negation (negator
@@ -64,7 +65,7 @@ def negation_pairs(graph, glossary, threshold=0.85):
     never sit that close to its outcome's. Returns a list of failure dicts."""
     fails = []
     for e in graph["edges"]:
-        if _is_strict(e):
+        if _is_legacy_strict(e):
             continue
         s, t = e["source"], e["target"]
         if s not in glossary or t not in glossary:
@@ -121,7 +122,14 @@ def verdict_shaped(glossary, skip=()):
     """Propositions built on a causal-denial construction — a ruling on an
     outcome's question rather than a statement of a condition, act, or
     event of the world. Zero API calls. Returns failure dicts; `skip` lists
-    exempt node ids (the hypothesis is fixed input)."""
+    exempt node ids (the hypothesis is fixed input).
+
+    Direction-neutral: in a causal graph every node is a condition, act, or
+    event, whether it sits upstream of the hypothesis (a cause) or
+    downstream (an effect); what one node does to another is the EDGE's
+    relation. A node that rules on a causal question ("the collapse was
+    not caused by scouring") settles an edge's question in its own text,
+    so it is rejected on either side of the hypothesis."""
     fails = []
     for nid, prop in glossary.items():
         if nid in skip:
@@ -134,9 +142,10 @@ def verdict_shaped(glossary, skip=()):
                 "check": "verdict", "node": nid, "text": text,
                 "phrase": phrase,
                 "note": f"proposition rules on a causal question "
-                        f"({phrase!r}) — a verdict, not a cause; state the "
-                        f"condition, act, or event itself and leave what it "
-                        f"does to the outcome to the edge's relation"})
+                        f"({phrase!r}) — a verdict, not a condition, act, "
+                        f"or event; state the thing itself and leave what "
+                        f"it does to (or follows from) the linked claims to "
+                        f"the edges' relations"})
     return fails
 
 
@@ -405,7 +414,7 @@ def check_edge(client, edge, src_prop, tgt_prop, reason_text,
 
 def run_edge_gate(client, graph, glossary, lr_reasons, workers,
                   only=None, prime=True, semantics=C.DEFAULT_SEMANTICS):
-    """Gate every defeasible edge that has reason text (optionally only the
+    """Gate every causal edge that has reason text (optionally only the
     (source, target) keys in `only`). Under the "factors" semantics the
     judge recovers the two odds factors (`check_factors`); otherwise the
     single number (`check_edge`). Returns (checked keys, failures)."""
@@ -413,7 +422,7 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers,
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
-        if _is_strict(e) or key not in lr_reasons:
+        if _is_legacy_strict(e) or key not in lr_reasons:
             continue
         if only is not None and key not in only:
             continue
@@ -630,37 +639,85 @@ output: reasoning (brief), p_if and p_if_not (numbers between 0 and 1)."""
 
 EVIDENCE_VOTES = 3
 
+EVIDENCE_FACTOR_GATE_SYSTEM = """\
+You will be given an entry from a fictional case file: a claim (quoted),
+then a FACT on file about it — what some record, test, witness, log, or
+instrument reported; this report is true — followed by a sentence,
+"Given this, …", saying what that fact bears on the claim. Assume the
+fictional world operates under the same regularities as the real world.
+
+Estimate the ONE odds multiplier the entry conveys: the factor the claim's
+odds are multiplied by given this report. Above 1 means the report raises
+the claim's odds, below 1 that it lowers them, 1 means it bears not at all.
+Weigh the instrument's reliability and what else could produce such a
+report. Commit to your best estimate. Fill EVERY field of the structured
+output: reasoning (brief), factor (a positive number)."""
+
 
 def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
-                   tol=0.2, votes=EVIDENCE_VOTES):
-    """Blind-grade one evidence text: do the two likelihood sentences land
-    P(observation | claim) and P(observation | not claim) within `tol`? A
-    failing first estimate escalates to `votes - 1` more; the medians
-    decide (the prior gate's rule). Returns None on pass, else a failure
-    dict."""
+                   tol=0.2, votes=EVIDENCE_VOTES, observed=True, factor=None):
+    """Blind-grade one evidence text. For a report ON FILE (`observed` not
+    None — the game's rule is True) the judge recovers the ONE odds factor
+    the text conveys (`factor`: LR+ for a positive report, LR- for a
+    negative one) and it must land within the factor bands' tolerance in
+    the right direction, as the edge gate's factors must. For a report
+    whose outcome is not known the two row probabilities are recovered
+    instead, within `tol`. A failing first judgment escalates to `votes - 1`
+    more; the medians decide. Returns None on pass, else a failure dict."""
     from .describe import quote
-    from .schemas import EvidenceEstimate
+    from .schemas import EvidenceEstimate, EvidenceFactorEstimate
     user = f"{quote(claim_prop)}: {text}"
 
-    def _ask(_i=0):
+    if observed is not None and factor is not None:
+        def _ask(_i=0):
+            est = client.structured(kind="qc_evidence", schema=EvidenceFactorEstimate,
+                                    system=EVIDENCE_FACTOR_GATE_SYSTEM, user=user)
+            return float(est.factor)
+
+        def ok(f):
+            return f > 0 and _factor_verdict(f, factor) == (None, None)
+
+        first = _ask()
+        if ok(first):
+            return None
+        ests = [first]
+        if votes > 1:
+            with ThreadPoolExecutor(max_workers=votes - 1) as ex:
+                ests += list(ex.map(_ask, range(votes - 1)))
+        positive = sorted(e for e in ests if e > 0) or [first]
+        med = positive[len(positive) // 2]
+        if ok(med):
+            return None
+        kind, note = _factor_verdict(med, factor)
+        g_dir, g_word = C.factor_to_phrase(factor)
+        return {"check": "evidence_gate", "node": node_id, "text": text,
+                "kind": kind or "magnitude", "observed": observed,
+                "gold_factor": round(factor, 4), "graded_factor": round(med, 4),
+                "estimates": [round(e, 4) for e in ests],
+                "note": (f"evidence text graded at {med:g}x (median of {len(ests)}); "
+                         f"the report {'raises' if g_dir == 'up' else 'lowers'} the "
+                         f"odds by {C._magnitude_str(factor)}x ({g_word})"
+                         + (f" — {note}" if note else ""))}
+
+    def _ask_rows(_i=0):
         est = client.structured(kind="qc_evidence", schema=EvidenceEstimate,
                                 system=EVIDENCE_GATE_SYSTEM, user=user)
         return float(est.p_if), float(est.p_if_not)
 
-    def ok(pair):
+    def ok_rows(pair):
         return (abs(pair[0] - p_if) <= tol and abs(pair[1] - p_if_not) <= tol
                 and all(0.0 <= x <= 1.0 for x in pair))
 
-    first = _ask()
-    if ok(first):
+    first = _ask_rows()
+    if ok_rows(first):
         return None
     ests = [first]
     if votes > 1:
         with ThreadPoolExecutor(max_workers=votes - 1) as ex:
-            ests += list(ex.map(_ask, range(votes - 1)))
+            ests += list(ex.map(_ask_rows, range(votes - 1)))
     med = (sorted(e[0] for e in ests)[len(ests) // 2],
            sorted(e[1] for e in ests)[len(ests) // 2])
-    if ok(med):
+    if ok_rows(med):
         return None
     return {"check": "evidence_gate", "node": node_id, "text": text,
             "gold_p_if": round(p_if, 3), "gold_p_if_not": round(p_if_not, 3),
@@ -684,7 +741,9 @@ def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
         jobs[nid] = (lambda nid=nid, et=et: _guard(
             {"check": "evidence_gate", "node": nid},
             lambda: check_evidence(client, nid, glossary[nid], et["text"],
-                                   ev[nid]["p_if"], ev[nid]["p_if_not"], tol)))
+                                   ev[nid]["p_if"], ev[nid]["p_if_not"], tol,
+                                   observed=ev[nid].get("observed"),
+                                   factor=ev[nid].get("factor"))))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -895,43 +954,41 @@ _DATED_RE = re.compile(
 
 
 def _edge_undercutters(e):
-    """The undercutter ids attached to one edge (either schema field)."""
-    return (e.get("undercutter_ids")
-            or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+    """The gate ids attached to one edge (either schema spelling)."""
+    return _edge_gates(e)
+
+
+def _hypothesis_of(graph):
+    return next((n["id"] for n in graph.get("nodes") or []
+                 if n.get("ntype") == "hypothesis"), None)
 
 
 def _evidence_geometry(props, graph):
     """The directed link structure the pair-exemption rules run on: `links`
-    (evidence -> conclusion edges, conjunction links, undercutter links),
-    `reach` (nodes downstream of each proposition), `anc` (each
-    proposition's upstream evidence subtree — anc[x] is every proposition
-    with a directed path INTO x), and `conj_pairs` (members of one
-    conjunction). A pair with a common ancestor is treated like a chain:
-    shared upstream evidence licenses shared anchors — in A -> B -> C the
-    pair (A, B) is exempt as a chain, while a collider A -> C <- B stays
-    checked unless some D feeds both.
+    (every causal edge, conjunction links, gate links), `reach` (nodes
+    downstream of each proposition), `anc` (each proposition's upstream
+    subtree — anc[x] is every node with a directed path INTO x), and
+    `conj_pairs` (members of one conjunction). A pair with a common
+    ancestor is treated like a chain: shared upstream evidence licenses
+    shared anchors — in A -> B -> C the pair (A, B) is exempt as a chain,
+    while a collider A -> C <- B stays checked unless some D feeds both.
 
-    An undercutter on the S -> T edge compiles to a latent splice node
-    (X = S AND NOT U, with X -> T replacing S's direct input — see
-    probability-flow's aspic lowering), so U is a directed ancestor of T
-    ONLY: the link recorded here is (U, T). U and S are CO-PARENTS of the
-    collider X — marginally independent in the BN, exactly like co-parent
-    parents of one target — so no (U, S) link exists and nothing above U
-    reaches S. Their sanctioned surface overlap (the head must engage the
-    attacked inference's machinery) is carried by `undercut_head_pairs`,
-    and their independence is judged by the undercut gate.
+    A gate on the S -> T edge is a co-parent of T with S (it sits in T's
+    CPD), so the link recorded is (G, T): G and S are marginally
+    independent co-parents, nothing above G reaches S. Their sanctioned
+    surface overlap (the gate must engage the gated inference's machinery)
+    is carried by `undercut_head_pairs`, and their independence is judged
+    by the undercut gate.
 
-    THE HYPOTHESIS IS A CUT VERTEX. Its outgoing edges (to its effects)
-    are left out of `links`: an effect's ancestry never runs up through
-    the hypothesis into the cause side, and two effects of the
-    hypothesis share no ancestor through it. Effects of one cause are
-    independent only GIVEN that cause, and the case's own inference
-    channel — the hypothesis — is exactly what may not license a shared
-    anchor between them or between an effect and a cause."""
-    hyp = next((n["id"] for n in graph.get("nodes") or []
-                if n.get("ntype") == "hypothesis"), None)
-    links = [(e["source"], e["target"]) for e in graph["edges"]
-             if e["source"] != hyp]
+    The geometry is the FULL DAG (ruling 2026-10-08): the hypothesis is an
+    ordinary node of it, so a cause of the hypothesis reaches every effect
+    of the hypothesis, two effects of the hypothesis share it as an
+    ancestor, and both kinds of pair are licensed — dependence through the
+    hypothesis is modelled, like dependence through any other node. The
+    hypothesis itself is never one of `props`, but it takes part in the
+    reach and ancestry computation."""
+    hyp = _hypothesis_of(graph)
+    links = [(e["source"], e["target"]) for e in graph["edges"]]
     for c in graph.get("conjunctions") or []:
         links += [(s, c["target"]) for s in c["sources"]]
     for e in graph["edges"]:
@@ -953,13 +1010,68 @@ def _evidence_geometry(props, graph):
                     stack.append(y)
         return out
 
-    reach = {nid: _reach(nid) for nid in props}
+    walk = set(props) | ({hyp} if hyp is not None else set())
+    reach = {nid: _reach(nid) for nid in walk}
     anc = {nid: set() for nid in props}
-    for m in props:
+    for m in walk:
         for x in reach[m]:
             if x in anc:
                 anc[x].add(m)
     return links, reach, anc, conj_pairs
+
+
+class PairGeometry:
+    """The pair rules the judged cross-strand gates share, over the full
+    DAG: `exempt(a, b)` — the pair's dependence is already modelled (a
+    directed path, a shared ancestor, one conjunction, co-parents of one
+    target, a gate family); `meet(a, b)` — the nearest node both reach
+    (the shared outcome their strands act on), or None when nothing joins
+    them; `side(n)` — the node's place relative to the hypothesis:
+    "cause" (upstream), "effect" (downstream) or "aside" (neither: a
+    co-cause of an effect, a side-outcome chain)."""
+
+    def __init__(self, props, graph, hyp_id):
+        self.hyp = hyp_id
+        _l, self.reach, self.anc, self.conj = _evidence_geometry(props, graph)
+        self.uc = undercut_head_pairs(graph)
+        self.sib = set()
+        tgt_sources = {}
+        for e in graph["edges"]:
+            tgt_sources.setdefault(e["target"], set()).add(e["source"])
+        for c in graph.get("conjunctions") or []:
+            tgt_sources.setdefault(c["target"], set()).update(c["sources"])
+        for ss in tgt_sources.values():
+            ss = sorted(ss)
+            for i, x in enumerate(ss):
+                for y in ss[i + 1:]:
+                    self.sib.add(frozenset((x, y)))
+
+    def exempt(self, a, b):
+        p = frozenset((a, b))
+        return (b in self.reach.get(a, ()) or a in self.reach.get(b, ())
+                or p in self.conj or p in self.sib or p in self.uc
+                or bool(self.anc.get(a, set()) & self.anc.get(b, set())))
+
+    def meet(self, a, b):
+        common = self.reach.get(a, set()) & self.reach.get(b, set())
+        for m in common:
+            if common - {m} <= self.reach.get(m, set()):
+                return m
+        return None
+
+    def side(self, nid):
+        if self.hyp is None or nid == self.hyp:
+            return "aside"
+        if self.hyp in self.reach.get(nid, ()):
+            return "cause"
+        if nid in self.reach.get(self.hyp, ()):
+            return "effect"
+        return "aside"
+
+
+def pair_geometry(glossary, graph, hyp_id):
+    props = {nid: "" for nid in glossary if nid != hyp_id}
+    return PairGeometry(props, graph, hyp_id)
 
 
 def undercut_families(graph):
@@ -993,7 +1105,7 @@ def undercut_head_pairs(graph):
 
 
 def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
-                 topical_at=4):
+                 topical_at=4, strand_of=None):
     """Deterministic cross-proposition variety net over the GLOSSARY — the
     annotation-level counterpart of `blurb_variety`. Chunked annotation can
     only STEER strands apart (avoid-lists, boundary quotes); this net
@@ -1034,9 +1146,11 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
         verbatim in `exempt_texts`.
 
     Severity — calibrated on the pilot's 50 real glossaries: a failure
-    needs BOTH a cross-branch pair (no undirected link path avoiding the
-    hypothesis connects them: BN-independent strands no annotation prompt ever
-    showed side by side, and no other check covers) AND a STRONG signal —
+    needs BOTH a cross-branch pair (different strands under `strand_of`,
+    the pipeline's node -> strand-label map — pf's cluster tags when the
+    document carries them; without a map, no undirected link path avoiding
+    the hypothesis connects them: BN-independent strands no annotation
+    prompt ever showed side by side) AND a STRONG signal —
     a shared entity, two or more shared windows (a >= 5-token run or two
     separate loci), or a numeral-bearing window. A single plain shared
     window is register/idiom often enough ("at the time of", "by a wide
@@ -1047,8 +1161,10 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
     links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
     uc_pairs = undercut_head_pairs(graph)
 
-    # strand components: undirected connectivity over the same links with
-    # the hypothesis removed — the separate channels the hypothesis's evidence arrives by
+    # strand components (the fallback when no strand map is given):
+    # undirected connectivity over the same links with the hypothesis
+    # removed — the separate channels the hypothesis's evidence arrives by
+    strand_of = strand_of or {}
     parent = {nid: nid for nid in props}
 
     def _find(x):
@@ -1116,7 +1232,9 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
             shared_w = (win[a] & win[b]) - furniture
             if not (shared_e or shared_w):
                 continue
-            cross = _find(a) != _find(b)
+            cross = (strand_of[a] != strand_of[b]
+                     if a in strand_of and b in strand_of
+                     else _find(a) != _find(b))
             strong = (bool(shared_e) or len(shared_w) >= 2
                       or any(any(ch.isdigit() for ch in t)
                              for w in shared_w for t in w))
@@ -1144,7 +1262,7 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
 # cheap judge NEVER fires this sub-check inside the edge gate (0 of 37, vs
 # 5 real cases), and rubric tightening alone recovered only 1 of 5. The
 # check needs only the two propositions — no reason text — so a stronger
-# judge costs ~300 tokens per defeasible edge. It also covers edges the
+# judge costs ~300 tokens per causal edge. It also covers edges the
 # edge gate cannot see (unreasoned ones).
 
 RESTATEMENT_SYSTEM = """\
@@ -1269,30 +1387,31 @@ Fill EVERY field of the structured output: reasoning (brief), restatement
 true; empty otherwise)."""
 
 
-STRICT_PAIR_SYSTEM = """\
-You will be given two claims from a fictional case joined by a STRICT
-causal link: X necessarily brings about Y — if X holds, Y follows with
-certainty (arrows run from cause to effect). That certainty licenses
-closeness: X may share Y's actors, place, and event, and may even make Y
-obvious. You are checking ONE narrower defect: X being Y REWORDED — the
-same fact at the same level of description, dressed in synonyms (a
-"standing waiver suspending the coverage floor" caused by a "suspension
-letter releasing from the coverage test").
+CONSTITUTIVE_PAIR_SYSTEM = """\
+You will be given two claims from a fictional case joined by a
+CONSTITUTIVE link: X is one of the parts that together DEFINE Y — Y holds
+by a fixed rule over its parts (all of them, any of them, at least k of
+them), so X settles part of Y by definition rather than by causing it.
+That licenses closeness: X may share Y's actors, place, and event, and may
+even make Y obvious. You are checking ONE narrower defect: X being Y
+REWORDED — the same fact at the same level of description, dressed in
+synonyms (a "standing waiver suspending the coverage floor" as a part of
+a "suspension letter releasing from the coverage test").
 
-The test: name what X asserts that Y does not. A sound strict cause is a
-STEP DOWN in concreteness — a specific instrument, document, arrangement,
-decision, or dated act FROM WHICH Y follows (the executed letter's
-notarised signature page; the order that closed the gate; a register
-entry in a named hand). If the only difference between X and Y is
-wording — every substantive element of X is an element of Y under a
-synonym — answer restatement = true.
+The test: name what X asserts that Y does not. A sound part is a STEP
+DOWN in concreteness — one specific condition, instrument, document,
+arrangement, decision, or dated act that is ONE of the things Y's
+definition turns on (the executed letter's notarised signature page; the
+order that closed the gate; a register entry in a named hand). If the
+only difference between X and Y is wording — every substantive element of
+X is an element of Y under a synonym — answer restatement = true.
 
 Answer restatement = false whenever X names a concrete carrier that Y
 does not (a document, decision, arrangement, or dated act), even though Y
-follows from it with certainty: the entailment should read as a step, and
-a step is not a paraphrase. Fill EVERY field of the structured
-output: reasoning (brief), restatement (true or false), and note (one
-line naming the shared same-level fact when true; empty otherwise)."""
+is settled in part by it: a part should read as a step, and a step is not
+a paraphrase. Fill EVERY field of the structured output: reasoning
+(brief), restatement (true or false), and note (one line naming the
+shared same-level fact when true; empty otherwise)."""
 
 
 def check_restatement(client, edge, src_prop, tgt_prop):
@@ -1311,17 +1430,17 @@ def check_restatement(client, edge, src_prop, tgt_prop):
                               "verdict) in different words"}
 
 
-def check_strict_pair(client, edge, src_prop, tgt_prop):
-    """Blind-judge one STRICT edge's endpoint pair for same-level
-    paraphrase (entailment licenses closeness, not rewording). Returns
-    None on pass, else a failure dict with kind="strict_paraphrase" (same
-    routing as restatement: the SOURCE proposition is the problem)."""
+def check_constitutive_pair(client, edge, src_prop, tgt_prop):
+    """Blind-judge one (part, whole) pair of a constitutive group — or a
+    0.x strict edge's endpoints — for same-level paraphrase (the definition
+    licenses closeness, not rewording). Returns None on pass, else a
+    failure dict with kind="rewording" (same routing as restatement)."""
     user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
     v = client.structured(kind="qc_restatement", schema=RestatementVerdict,
-                          system=STRICT_PAIR_SYSTEM, user=user)
+                          system=CONSTITUTIVE_PAIR_SYSTEM, user=user)
     if not v.restatement:
         return None
-    return {"check": "restatement_gate", "kind": "strict_paraphrase",
+    return {"check": "restatement_gate", "kind": "rewording",
             "source": edge["source"], "target": edge["target"],
             "source_text": src_prop, "target_text": tgt_prop,
             "note": v.note or "strict premise rewords its conclusion at "
@@ -1333,12 +1452,12 @@ def check_strict_pair(client, edge, src_prop, tgt_prop):
 def run_restatement_gate(client, graph, glossary, workers, only=None,
                          prime=True):
     """Judge every edge's proposition pair (reason text not needed, so
-    unreasoned edges are covered too): defeasible edges for restatement,
-    STRICT edges for same-level paraphrase (`check_strict_pair`). `only`
-    restricts to the given (source, target) keys. Returns (checked keys,
-    failures)."""
+    unreasoned edges are covered too): causal edges for restatement,
+    CONSTITUTIVE edges for same-level paraphrase (`check_constitutive_pair`).
+    `only` restricts to the given (source, target) keys. Returns (checked
+    keys, failures)."""
     jobs = {}
-    pairs = [((e["source"], e["target"]), e, _is_strict(e))
+    pairs = [((e["source"], e["target"]), e, _is_legacy_strict(e))
              for e in graph["edges"]]
     # a 1.2 constitutive group (operator-bearing conjunction): each
     # part <-> whole pair is judged under the strict-pair rubric — the
@@ -1352,7 +1471,7 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
             continue
         if e["source"] not in glossary or e["target"] not in glossary:
             continue
-        fn = check_strict_pair if strict else check_restatement
+        fn = check_constitutive_pair if strict else check_restatement
         jobs[key] = (lambda e=e, fn=fn: _guard(
             {"check": "restatement_gate", "source": e["source"],
              "target": e["target"]},
@@ -1658,11 +1777,11 @@ def check_coparents(client, target_id, target_prop, sources,
 
 
 def multi_parent_targets(graph):
-    """{target_id: [source ids]} for every node fed by >= 2 defeasible edges
+    """{target_id: [source ids]} for every node fed by >= 2 causal edges
     and/or conjunction members."""
     parents = {}
     for e in graph["edges"]:
-        if not _is_strict(e):
+        if not _is_legacy_strict(e):
             parents.setdefault(e["target"], []).append(e["source"])
     for c in graph.get("conjunctions") or []:
         parents.setdefault(c["target"], []).extend(c["sources"])
@@ -2000,6 +2119,51 @@ if you cannot name it, answer coupled = false. Fill EVERY field of the
 structured output: reasoning (brief), coupled (true or false), carrier
 (the named shared thing, empty when not coupled), and note (one line)."""
 
+# The two framings of a judged pair (ruling 2026-10-08, side-aware
+# framings). Over the full DAG a cause of the hypothesis and an effect of
+# it, or two of its effects, are never judged (their dependence through
+# the hypothesis is modelled), so a candidate pair either shares an
+# outcome both strands act on — the default text above — or nothing joins
+# them at all: two claims the case treats as UNRELATED.
+_COUPLING_MEET_LEGACY = (
+    "plus the single claim where those strands meet — the outcome both strands\n"
+    "eventually act on, their only intended connection. The case treats the\n"
+    "two claims as mutually uninformative except through that meeting claim:\n"
+    "revealed on its own, each claim should tell a reader nothing about whether\n"
+    "the other holds.")
+assert _COUPLING_MEET_LEGACY in COUPLING_GATE_SYSTEM
+_COUPLING_TEST_LEGACY = (
+    "The operative test — run it with the meeting claim left UNSETTLED (the\n"
+    "case never conditions on its truth or falsity): would learning that claim\n"
+    "A holds, on its own, shift your expectation that claim B does through\n"
+    "anything BESIDES the case's own causal channel (A acting on the meeting\n"
+    "claim, which B also acts on)? If yes, the pair is coupled by something\n"
+    "other than the meeting claim. NAME that carrier concretely.")
+assert _COUPLING_TEST_LEGACY in COUPLING_GATE_SYSTEM
+_COUPLING_MEET_UNRELATED = (
+    "with NO claim joining them: no causal path runs between the two, they\n"
+    "share no cause, and neither acts on an outcome the other acts on — the\n"
+    "case treats them as UNRELATED. Revealed on its own, each claim should\n"
+    "tell a reader nothing about whether the other holds.")
+_COUPLING_TEST_UNRELATED = (
+    "The operative test: would learning that claim A holds, on its own, shift\n"
+    "your expectation that claim B does — through anything at all beyond the\n"
+    "case's central question? If yes, the pair is coupled. NAME that carrier\n"
+    "concretely.")
+
+
+def coupling_system(relation="shared_outcome"):
+    """The coupling-gate prompt for a pair's relation: "shared_outcome"
+    (the strands meet at a claim both act on) or "unrelated" (nothing
+    joins them)."""
+    if relation == "shared_outcome":
+        return COUPLING_GATE_SYSTEM
+    if relation != "unrelated":
+        raise ValueError(f"unknown pair relation {relation!r}")
+    return (COUPLING_GATE_SYSTEM
+            .replace(_COUPLING_MEET_LEGACY, _COUPLING_MEET_UNRELATED)
+            .replace(_COUPLING_TEST_LEGACY, _COUPLING_TEST_UNRELATED))
+
 
 def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
                         min_ngram=4, topical_at=4, token_overlap_at=3):
@@ -2020,22 +2184,13 @@ def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
          through temporal precedence with no shared anchor, so every
          geometry-eligible both-dated pair is judged.
     Returns [{"a", "b", "meet", "signal"}] with a < b; `meet` is the claim
-    where the two strands first join (the hypothesis when nothing nearer)."""
+    where the two strands first join — the nearest node both reach — or
+    None when nothing joins them (the case treats them as unrelated; the
+    judge is then framed accordingly, see `coupling_system`). Over the
+    full DAG a cause of the hypothesis reaches its effects and two effects
+    share it as an ancestor, so neither kind of pair is a candidate."""
     props = {nid: str(p) for nid, p in glossary.items() if nid != hyp_id}
-    _links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
-    uc_pairs = undercut_head_pairs(graph)
-
-    sib_pairs = set()
-    tgt_sources = {}
-    for e in graph["edges"]:
-        tgt_sources.setdefault(e["target"], set()).add(e["source"])
-    for c in graph.get("conjunctions") or []:
-        tgt_sources.setdefault(c["target"], set()).update(c["sources"])
-    for ss in tgt_sources.values():
-        ss = sorted(ss)
-        for i, x in enumerate(ss):
-            for y in ss[i + 1:]:
-                sib_pairs.add(frozenset((x, y)))
+    geo = PairGeometry(props, graph, hyp_id)
 
     ex_phrases, ex_tokens = set(), set()
     for t in exempt_texts:
@@ -2092,21 +2247,10 @@ def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
     date_tok = {nid: (m.group(0) if (m := _DATED_RE.search(p)) else None)
                 for nid, p in props.items()}
 
-    def _meet(a, b):
-        common = reach[a] & reach[b]
-        for m in common:
-            if common - {m} <= reach.get(m, set()):
-                return m
-        return hyp_id
-
     out, nids = [], sorted(props)
     for i, a in enumerate(nids):
         for b in nids[i + 1:]:
-            if (b in reach[a] or a in reach[b]
-                    or frozenset((a, b)) in conj_pairs
-                    or frozenset((a, b)) in sib_pairs
-                    or frozenset((a, b)) in uc_pairs
-                    or (anc[a] & anc[b])):
+            if geo.exempt(a, b):
                 continue
             shared_e = (ents[a] & ents[b]) - topical
             shared_w = win[a] & win[b]
@@ -2123,7 +2267,7 @@ def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
                           f"{date_tok[b]!r})")
             else:
                 continue
-            out.append({"a": a, "b": b, "meet": _meet(a, b),
+            out.append({"a": a, "b": b, "meet": geo.meet(a, b),
                         "signal": signal})
     return out
 
@@ -2131,18 +2275,23 @@ def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
 def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
                    votes=COUPLING_VOTES):
     """One candidate pair, judged by BEST-OF-`votes` majority (the same
-    machinery and rationale as `check_coparents`). Returns None on pass,
-    else a failure dict. A coupled vote that cannot name a carrier is a
-    misapplication and counts as an uncoupled vote."""
-    user = "\n".join([
-        f'Claim A: "{a_prop}"',
-        f'Claim B: "{b_prop}"',
-        "",
-        f'The claim where their strands meet: "{meet_prop}"'])
+    machinery and rationale as `check_coparents`). `meet_prop` is the claim
+    both strands act on, or None when nothing joins the pair (the
+    "unrelated" framing). Returns None on pass, else a failure dict. A
+    coupled vote that cannot name a carrier is a misapplication and counts
+    as an uncoupled vote."""
+    lines = [f'Claim A: "{a_prop}"', f'Claim B: "{b_prop}"', ""]
+    if meet_prop:
+        lines.append(f'The claim where their strands meet: "{meet_prop}"')
+        system = coupling_system("shared_outcome")
+    else:
+        lines.append("No claim of the case joins these two.")
+        system = coupling_system("unrelated")
+    user = "\n".join(lines)
 
     def _vote(_i):
         v = client.structured(kind="qc_coupling", schema=CouplingVerdict,
-                              system=COUPLING_GATE_SYSTEM, user=user)
+                              system=system, user=user)
         if not v.coupled or not (v.carrier or "").strip():
             return None
         return (v.carrier.strip(), v.note)
@@ -2222,7 +2371,7 @@ def run_coupling_gate(client, graph, glossary, workers, hyp_id="hypothesis",
         if c["signal"].startswith("dated events"):
             dated.append(c)
             continue
-        meet_prop = glossary.get(c["meet"], glossary.get(hyp_id, ""))
+        meet_prop = glossary.get(c["meet"]) if c["meet"] else None
         jobs[key] = (lambda c=c, mp=meet_prop: _guard(
             {"check": "coupling_gate", "nodes": [c["a"], c["b"]]},
             lambda: check_coupling(client, c["a"], glossary[c["a"]],
@@ -2253,8 +2402,8 @@ def run_coupling_gate(client, graph, glossary, workers, hyp_id="hypothesis",
             if ((a in ok and b in (sres.get(a) or []))
                     or (b in ok and a in (sres.get(b) or []))):
                 flagged[(a, b)] = c
-        cjobs = {key: (lambda c=c, mp=glossary.get(c["meet"],
-                                                   glossary.get(hyp_id, "")):
+        cjobs = {key: (lambda c=c, mp=(glossary.get(c["meet"])
+                                       if c["meet"] else None):
                        _guard({"check": "coupling_gate",
                                "nodes": [c["a"], c["b"]]},
                               lambda: check_coupling(
@@ -2305,25 +2454,49 @@ pair you genuinely suspect (each flagged pair gets an independent
 confirming judgment afterwards), but a pair whose only connection runs
 through the meeting claim itself must not be flagged.
 
+Each claim is tagged with its place relative to the meeting claim:
+UPSTREAM (a cause acting on it), DOWNSTREAM (an effect it produces) or
+ASIDE (a co-cause of one of its effects, or a side-outcome of one of its
+causes — no path through it). Some connections are the case's own
+design and must never be flagged: an UPSTREAM claim and a DOWNSTREAM
+claim are joined THROUGH the meeting claim (the cause acts on it, it
+produces the effect); two DOWNSTREAM claims share it as a common cause;
+two UPSTREAM claims connect only by acting on it. Flag only a carrier
+BEYOND those designed connections — a shared warrant, one actor's
+discretion, a causal or arithmetic chain between the claims' own facts, a
+shared latent state the case never asserts.
+
 Return `coupled`: one entry per suspected pair — `a` (a claim id from
 the FIRST cluster), `b` (a claim id from the SECOND cluster), and the
 `carrier` named in one line. Empty list when the clusters are clean.
 Brief reasoning first."""
 
 
-def check_strand_pair(client, key, a_props, b_props, meet_prop, hint=None):
+_SIDE_TAG = {"cause": "UPSTREAM", "effect": "DOWNSTREAM", "aside": "ASIDE"}
+
+
+def check_strand_pair(client, key, a_props, b_props, meet_prop, hint=None,
+                      sides=None):
     """One strand-pair SCREEN (single recall-oriented call — flagged
     pairs are confirmed separately). `key` = (label_a, label_b);
-    `a_props`/`b_props` are {node_id: proposition}. Returns the flagged
-    (a, b, carrier) triples, filtered to valid cross-cluster ids."""
+    `a_props`/`b_props` are {node_id: proposition}; `sides` maps node id
+    -> "cause" | "effect" | "aside" relative to the meeting claim (see
+    `PairGeometry.side`), shown as a tag on each claim. Returns the
+    flagged (a, b, carrier) triples, filtered to valid cross-cluster ids."""
+    sides = sides or {}
+
+    def _row(nid, p):
+        tag = _SIDE_TAG.get(sides.get(nid))
+        return f'  - {nid}{f" [{tag}]" if tag else ""}: "{p}"'
+
     lines = []
     if hint:
         lines += [f"The case's own planner suspected these strands "
                   f"overlap: {hint}", ""]
     lines += [f"FIRST cluster [{key[0]}]:"]
-    lines += [f'  - {nid}: "{p}"' for nid, p in sorted(a_props.items())]
+    lines += [_row(nid, p) for nid, p in sorted(a_props.items())]
     lines += ["", f"SECOND cluster [{key[1]}]:"]
-    lines += [f'  - {nid}: "{p}"' for nid, p in sorted(b_props.items())]
+    lines += [_row(nid, p) for nid, p in sorted(b_props.items())]
     lines += ["", f'The claim where the strands meet: "{meet_prop}"']
     v = client.structured(kind="qc_cluster", schema=StrandScreen,
                           system=STRAND_SCREEN_SYSTEM,
@@ -2333,15 +2506,20 @@ def check_strand_pair(client, key, a_props, b_props, meet_prop, hint=None):
 
 
 def run_cluster_gate(client, pairs, glossary, workers, only=None,
-                     prime=True):
+                     prime=True, geometry=None):
     """The judged pass over prepared strand pairs. `pairs` is a list of
     {"key": (label_a, label_b), "a": {nid: prop}, "b": {nid: prop},
-    "meet": prop, "hint": str|None} (built by the pipeline from the
-    strand map; the (undercutter strand, host branch) pair is excluded
-    there — that is the undercut gate's jurisdiction). Screens run one
-    call per strand pair; screen-flagged node pairs are then confirmed
-    by the best-of-N `check_coupling`. Returns (list of strand-pair keys
-    checked, coupling-style failures carrying a `strands` field)."""
+    "meet": prop, "hint": str|None, "sides": {nid: side}} (built by the
+    pipeline from the strand map). Screens run one call per strand pair;
+    screen-flagged node pairs are then confirmed by the best-of-N
+    `check_coupling` — unless `geometry` (a `PairGeometry`) says the
+    pair's dependence is already modelled (a cross-strand edge, a shared
+    ancestor such as the hypothesis, co-parents of one target), in which
+    case the flag is dropped: the screen saw a designed connection. The
+    confirmation is framed by the pair's own meet (the nearest node both
+    reach, else "unrelated"), not the strands' meet. Returns (list of
+    strand-pair keys checked, coupling-style failures carrying a `strands`
+    field)."""
     jobs = {}
     by_key = {}
     for sp in pairs:
@@ -2352,7 +2530,8 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
         jobs[key] = (lambda sp=sp, key=key: _guard(
             {"check": "cluster_gate", "strands": list(key), "nodes": []},
             lambda: check_strand_pair(client, key, sp["a"], sp["b"],
-                                      sp["meet"], hint=sp.get("hint"))))
+                                      sp["meet"], hint=sp.get("hint"),
+                                      sides=sp.get("sides"))))
     res = _pmap(jobs, workers, prime=prime)
     failures, checked = [], []
     flagged = {}
@@ -2362,15 +2541,21 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
             continue
         checked.append(key)
         for a, b, carrier in (r or []):
+            if geometry is not None and geometry.exempt(a, b):
+                continue                  # a designed connection, not a leak
             flagged.setdefault((a, b), (key, carrier))
     cjobs = {}
     for (a, b), (key, carrier) in flagged.items():
         sp = by_key[key]
-        cjobs[(a, b)] = (lambda a=a, b=b, key=key, sp=sp: _guard(
+        meet = sp["meet"]
+        if geometry is not None:
+            m = geometry.meet(a, b)
+            meet = glossary.get(m) if m else None
+        cjobs[(a, b)] = (lambda a=a, b=b, key=key, meet=meet: _guard(
             {"check": "cluster_gate", "strands": list(key),
              "nodes": [a, b]},
             lambda: check_coupling(client, a, glossary[a], b, glossary[b],
-                                   sp["meet"])))
+                                   meet)))
     cres = _pmap(cjobs, workers, prime=False)
     for (a, b), f in cres.items():
         if f:
@@ -2379,6 +2564,102 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
             f.setdefault("screen_carrier", flagged[(a, b)][1])
             failures.append(f)
     return checked, failures
+
+
+# ── blind gate: a claim's observation on file vs its linked claims ─────────
+# The virtual-evidence counterpart of the blurb gate (ruling 2026-10-08:
+# under the factors semantics the blurb gates retire — a starting-credence
+# blurb is a sourceless band stance — and this gate takes their place).
+# The instrument reads on ITS claim only: an observation that cites,
+# presupposes or is produced by a LINKED claim (a cause, an effect, a
+# fellow part or the whole, a gate on one of its edges) re-correlates
+# channels the graph treats as separate, and a reveal of the observation
+# leaks the linked claim.
+
+OBSERVATION_GATE_SYSTEM = """\
+You are checking one OBSERVATION ON FILE from a fictional case file: the
+report of the single instrument — record, test, log, witness, inspection,
+measurement — that reads on one claim (quoted at the start of the entry).
+Arrows in the case run from cause to effect. You are also given the
+claims LINKED to that claim in the case: its causes, its effects, the
+parts or whole of any definition it takes part in, and any side-condition
+gating one of its links.
+
+Answer one question: does the observation REST ON any of those linked
+claims — does its wording cite, paraphrase, presuppose, or report the
+specific content of a linked claim (the act, condition, arrangement, or
+event that claim asserts), or is the instrument itself the kind of record
+that linked claim would produce? Decide on content: merely sharing the
+case's setting, actors, or subject matter with the linked claims does NOT
+count — every report about a claim shares its subject. A report that
+reads on the claim's own condition through its own instrument, saying
+nothing a reader could take as a verdict on a linked claim, passes.
+
+Fill EVERY field of the structured output: reasoning (brief),
+leans_on_linked (true or false), linked (the linked claim it rests on,
+quoted or named, empty when false), and note (one line)."""
+
+
+def linked_claims(graph):
+    """{node id: sorted ids of the claims linked to it} — the other end of
+    every causal edge, the fellow members and target of every conjunction
+    group, and for every gated edge the gate with both endpoints."""
+    out = {}
+
+    def _link(a, b):
+        if a != b:
+            out.setdefault(a, set()).add(b)
+            out.setdefault(b, set()).add(a)
+
+    for e in graph["edges"]:
+        _link(e["source"], e["target"])
+        for g in _edge_undercutters(e):
+            _link(g, e["source"])
+            _link(g, e["target"])
+    for c in graph.get("conjunctions") or []:
+        members = [*c["sources"], c["target"]]
+        for i, a in enumerate(members):
+            for b in members[i + 1:]:
+                _link(a, b)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def check_observation(client, node_id, claim_prop, observation, linked):
+    """Blind-judge one observation against its claim's linked claims
+    (`linked` = {id: proposition}). Returns None on pass, else a failure."""
+    from .describe import quote
+    from .schemas import ObservationIndependence
+    lines = [f"{quote(claim_prop)}: {observation}", "",
+             "The claims linked to it in the case:"]
+    lines += [f'  - {nid}: "{p}"' for nid, p in linked.items()]
+    v = client.structured(kind="qc_observation", schema=ObservationIndependence,
+                          system=OBSERVATION_GATE_SYSTEM, user="\n".join(lines))
+    if not v.leans_on_linked:
+        return None
+    return {"check": "observation_gate", "node": node_id,
+            "observation": observation, "linked": v.linked,
+            "note": v.note or "the observation rests on a linked claim "
+                              "(the instrument reads past its own claim)"}
+
+
+def run_observation_gate(client, graph, glossary, evidence_texts, workers,
+                         only=None, prime=True):
+    """Gate every observation on file against its claim's linked claims.
+    Returns (checked node ids, failures)."""
+    linked = linked_claims(graph)
+    jobs = {}
+    for nid, et in evidence_texts.items():
+        if nid not in glossary or only is not None and nid not in only:
+            continue
+        lk = {k: glossary[k] for k in linked.get(nid, []) if k in glossary}
+        if not lk:
+            continue
+        jobs[nid] = (lambda nid=nid, et=et, lk=lk: _guard(
+            {"check": "observation_gate", "node": nid},
+            lambda: check_observation(client, nid, glossary[nid],
+                                      et["observation"], lk)))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
 
 
 # ── blind gate: an outcome's baseline blurb vs its listed causes ───────────

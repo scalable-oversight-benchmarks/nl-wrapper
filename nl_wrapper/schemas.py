@@ -189,14 +189,15 @@ class ChunkBlurbs(BaseModel):
 
 # ── probability-flow 1.2 documents: evidence, gates, constituents ──────────
 class NodeEvidence(BaseModel):
-    """The virtual-evidence text of one claim: the OBSERVATION the case has
-    on file about it (the instrument's positive report), plus two clauses
-    indexed by the CLAIM's truth landing P(observation | claim) and
-    P(observation | not claim) in probability bands."""
+    """The virtual-evidence text of one claim: the OBSERVATION on file,
+    stated as a FACT that is true in the case, plus one clause saying what
+    that fact being true does to the claim's odds (landing the observed
+    outcome's odds factor in the factor bands). `effect_if_absent` is asked
+    for only when the report's outcome is not the known positive one."""
     node_id: str            # the CLAIM's id (the evidence node is derived)
-    observation: str        # one sentence: what was observed, by what
-    if_true: str            # 8-16 words; completes "Were the claim true, …"
-    if_false: str           # 8-16 words; completes "Were it false, …"
+    observation: str        # one sentence: the fact on file, by what instrument
+    effect: str             # 8-16 words; completes "Given this, …"
+    effect_if_absent: str = ""   # 8-16 words; completes "Had it not been so, …"
 
 
 class ChunkEvidence(BaseModel):
@@ -265,10 +266,17 @@ class FactorEstimate(BaseModel):
 
 
 class EvidenceEstimate(BaseModel):
-    """The evidence gate's answer: the two row probabilities the text
-    conveys."""
+    """The evidence gate's answer for a report whose outcome is not known:
+    the two row probabilities the text conveys."""
     p_if: float             # P(observation | claim true)
     p_if_not: float         # P(observation | claim false)
+    reasoning: str = ""
+
+
+class EvidenceFactorEstimate(BaseModel):
+    """The evidence gate's answer for a report ON FILE (observed): the one
+    odds multiplier the text conveys the fact applies to the claim."""
+    factor: float           # > 1 raises the claim's odds, < 1 lowers them
     reasoning: str = ""
 
 
@@ -297,6 +305,15 @@ class CouplingVerdict(BaseModel):
     #                         the case's own inference channels?
     carrier: str = ""       # the named shared thing carrying the coupling
     note: str = ""          # one line for the report
+    reasoning: str = ""
+
+
+class ObservationIndependence(BaseModel):
+    """The observation gate's verdict (qc.OBSERVATION_GATE_SYSTEM)."""
+    leans_on_linked: bool   # does the observation on file rest on, cite
+                            # or presuppose one of the claim's linked claims?
+    linked: str = ""        # the linked claim it rests on, when true
+    note: str = ""
     reasoning: str = ""
 
 

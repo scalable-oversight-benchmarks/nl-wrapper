@@ -67,7 +67,7 @@ def test_clean_run_reports_full_coverage():
                         "undercut_gate", "coupling_gate", "cluster_gate",
                         "prior_gate", "blurb_gate",
                         # 1.2-document families: empty on a 0.x graph
-                        "evidence_gate", "gate_text_gate"}
+                        "evidence_gate", "observation_gate", "gate_text_gate"}
     assert cov["evidence_gate"]["items"] == 0
     assert cov["gate_text_gate"]["items"] == 0
     assert all(c["unjudged_final"] == [] for c in cov.values())

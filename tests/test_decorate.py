@@ -78,7 +78,7 @@ def test_edge_text_composition():
 def test_enrich_raw_fields_and_flags():
     glossary = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}
     e0 = next(e for e in GRAPH["edges"]
-              if not C.is_strict(e))
+              if not C.is_legacy_strict(e))
     key = (e0["source"], e0["target"])
     nid = e0["source"]
     kw = dict(prior_reasons={nid: "A rumor says **claim**"},
@@ -134,7 +134,7 @@ def test_enrich_raw_fields_and_flags():
         GRAPH, glossary, prior_reasons=None, lr_reasons=None)
     plain = describe.enrich(GRAPH, glossary)
     for e in plain["edges"]:
-        if not C.is_strict(e):
+        if not C.is_legacy_strict(e):
             assert e["lr_template"] == e["fuzzy"]
             assert "lr_reason" not in e and "lr_reason_and_template" not in e
 
@@ -154,7 +154,7 @@ def test_edge_reason_per_edge_salvage_and_direction_split():
                    {"id": "e2", "source": "b", "target": "t",
                     "etype": "defeas", "lr": 0.3, "label": ""}]}
     chunk = {"id": "c1", "own": ["a", "b", "t"], "kind": "main",
-             "undercuts": [], "targets": []}
+             "gatings": [], "targets": []}
     glossary = {x: f"claim {x} holds" for x in ("a", "b", "t")}
     topic = SimpleNamespace(world="w", tone="neutral")
     calls = []
@@ -471,18 +471,18 @@ def test_ladder_and_odds():
     assert "rumor" in block and "beyond dispute" not in block
 
 
-def test_is_strict_both_schemas():
+def test_is_legacy_strict_both_schemas():
     # legacy schema: etype is the marker; strict edges carry lr None
-    assert C.is_strict({"etype": "strict", "lr": None})
-    assert C.is_strict({"etype": "strict", "lr": 9999})  # old files: etype decides
-    assert not C.is_strict({"etype": "defeas", "lr": 3.0})
-    assert not C.is_strict({"etype": "defeas", "lr": 9999})  # retired sentinel
+    assert C.is_legacy_strict({"etype": "strict", "lr": None})
+    assert C.is_legacy_strict({"etype": "strict", "lr": 9999})  # old files: etype decides
+    assert not C.is_legacy_strict({"etype": "defeas", "lr": 3.0})
+    assert not C.is_legacy_strict({"etype": "defeas", "lr": 9999})  # retired sentinel
     # native (probability-flow to_dict) edges: type "strict", lr None
-    assert C.is_strict({"type": "strict", "lr": None})
-    assert not C.is_strict({"type": "support/defeas", "lr": 1.85})
-    assert not C.is_strict({"type": "rebut", "lr": 0.3})
+    assert C.is_legacy_strict({"type": "strict", "lr": None})
+    assert not C.is_legacy_strict({"type": "support/defeas", "lr": 1.85})
+    assert not C.is_legacy_strict({"type": "rebut", "lr": 0.3})
     # a bare structural pseudo-edge (no type/lr keys) is not strict
-    assert not C.is_strict({"source": "a", "target": "b"})
+    assert not C.is_legacy_strict({"source": "a", "target": "b"})
 
 
 # ── annotate prompt modes ──────────────────────────────────────────────────
@@ -532,7 +532,7 @@ def test_mock_pipeline_defaults():
     res = _run()
     gold, qc_rep = res["gold"], res["qc"]
     n_def = sum(1 for e in GRAPH["edges"]
-                if not C.is_strict(e))
+                if not C.is_legacy_strict(e))
     assert sum("lr_reason" in e for e in gold["edges"]) == n_def
     n_eligible = sum(1 for n in GRAPH["nodes"]
                      if n["ntype"] not in ("hypothesis", "axiomatic"))
@@ -1090,14 +1090,14 @@ def test_gate_and_generation_failures_are_not_fatal():
     assert not any("lr_reason_and_template" in e
                    for e in res["gold"]["edges"])
     e = next(e for e in res["gold"]["edges"]
-             if not C.is_strict(e))
+             if not C.is_legacy_strict(e))
     assert "would lend" in e["fuzzy"] or "grounds to doubt" in e["fuzzy"]
     assert e["lr_template"] == e["fuzzy"]
     assert "edge_gate" not in qc_rep["pass-1"]
     assert len(qc_rep["generation_errors"]) > 0
     # every defeasible edge is reported as unreasoned — visible in the
     # report, not just derivable from generation_errors
-    n_def = sum(1 for e in GRAPH["edges"] if not C.is_strict(e))
+    n_def = sum(1 for e in GRAPH["edges"] if not C.is_legacy_strict(e))
     assert len(qc_rep["final"]["unreasoned_edges"]) == n_def > 0
     # blurbs still generated and gated normally
     assert any("prior_reason" in n for n in res["gold"]["nodes"])
@@ -1130,7 +1130,7 @@ def test_unreasoned_edges_healed_in_round_two():
     assert qc_rep["final"]["unreasoned_edges"] == []
     hr = qc_rep["pass-2"]["healing"]
     assert hr["reason_gen_chunks"]                # generation was retried
-    n_def = sum(1 for e in GRAPH["edges"] if not C.is_strict(e))
+    n_def = sum(1 for e in GRAPH["edges"] if not C.is_legacy_strict(e))
     assert sum("lr_reason" in e for e in res["gold"]["edges"]) == n_def
 
 

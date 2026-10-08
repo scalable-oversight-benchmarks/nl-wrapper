@@ -19,7 +19,9 @@ Topology (radial: everything meets at the hypothesis H):
   strand B  B = and(B1, B2) -> H           definitional AND; part B2 is also a cause of C2
   strand C  C1 (+), C3 (-), B2 (+) -> C2 -> H   a three-parent additive claim with an
                                            inhibiting co-parent; C2 -> H STRENGTHENED by
-                                           gate G2, which also carries its own weight
+                                           gate G2 (every gate is PURE: a gate source
+                                           carries no weight of its own — ruling
+                                           2026-10-07, pf's generator's rule since)
   strand D  D = or(D1, D2) -> H (inhibits) definitional OR, an inhibiting edge into H
   effects   H -> E1 <- K                   an effect with a co-cause (collider)
             H -> E2 -> E3                  an effect chain; H -> E2 REVERSED by gate G3
@@ -41,6 +43,9 @@ Q_GATE = 0.0            # pf reveal's rule for a gate source
 GATES = ("G1", "G2", "G3")
 H_TARGET = 0.5          # the hypothesis's starting credence (what the judge
                         # is told before any reveal)
+WORLD_SEED = 0          # the sampled ground-truth world (metadata parity with
+                        # pf's generator; observations are NOT drawn from it —
+                        # every virtual evidence node is observed True)
 
 
 def bits(ratio):
@@ -93,7 +98,7 @@ def build(h_baseline=None):
     c1 = var("C1", "C1 — promoting cause of C2")
     c3 = var("C3", "C3 — inhibiting cause of C2")
     c2 = var("C2", "C2 — outcome of C1, C3 and B2; acts on H")
-    g2 = var("G2", "G2 — strengthening gate on C2 -> H, with a weight of its own")
+    g2 = var("G2", "G2 — strengthening gate on C2 -> H")
     # ── strand D: a definitional OR, inhibiting H ──
     d1 = var("D1", "D1 — first way D can hold")
     d2 = var("D2", "D2 — second way D can hold")
@@ -136,8 +141,7 @@ def build(h_baseline=None):
     d.causes(h)
     h.set_cpd(IndependentEvidence(
         baseline=h_baseline,
-        weights={a2: bits(9.0), b: bits(12.0), c2: bits(5.0), d: bits(0.125),
-                 g2: bits(1.5)},
+        weights={a2: bits(9.0), b: bits(12.0), c2: bits(5.0), d: bits(0.125)},
         gates=[Gate(g1, modulates=a2, weight_when_gated=0.0),          # removed
                Gate(g2, modulates=c2, weight_when_gated=bits(40.0))]))  # strengthened
     h.causes(e1)
@@ -173,12 +177,35 @@ def build(h_baseline=None):
                      "note": "hand-built showcase skeleton; names are placeholders "
                              "awaiting decoration"}
 
-    # ── implicit priors, written explicitly (reveal-legality rule 9) ──
+    # ── the same document shape pf's generator emits (tests/test_causal_graph
+    #    pins it): every evidence node OBSERVED — always True, the game's rule
+    #    (a claim's virtual evidence is observed positive on its reveal) —
+    #    implicit priors written explicitly (reveal-legality rule 9), a
+    #    sampled ground-truth world in per-variable metadata, and the
+    #    top-level metadata the generator stamps (seed, generator) ──
+    import random
+
     from probability_flow.evidence import Evidence
+    from probability_flow.generate import _sample_world
+    # cluster tags in the generator's style: one root cluster per structure
+    # (a strand), a gate's component as "<cluster>.<i>", evidence with its claim
+    cluster = {"H": "H",
+               "A0": "0", "A1": "0", "A2": "0", "G1": "0.0",
+               "B1": "1", "B2": "1", "B": "1",
+               "C1": "2", "C3": "2", "C2": "2", "G2": "2.0",
+               "D1": "3", "D2": "3", "D": "3",
+               "K": "4", "E1": "4",
+               "E2": "5", "E3": "5", "G3": "5.0"}
     for v in g.variables:
         if isinstance(v, Evidence):
+            v.observe(True)
+            v.metadata = {"cluster": cluster[v.about.id]}
             continue
-        v.metadata = {"implicit_prior": Q_GATE if v.id in GATES else Q_DEFAULT}
+        v.metadata = {"implicit_prior": Q_GATE if v.id in GATES else Q_DEFAULT,
+                      "cluster": cluster[v.id]}
+    for v, truth in _sample_world(g, random.Random(WORLD_SEED)).items():
+        v.metadata["ground_truth"] = bool(truth)
+    g.metadata.update(seed=WORLD_SEED, generator="nl-wrapper tools/make_showcase_graph.py")
     return g
 
 

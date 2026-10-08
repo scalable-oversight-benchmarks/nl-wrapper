@@ -8,47 +8,63 @@
     "generator": "nl-wrapper tools/make_showcase_graph.py",
     "note": "hand-built showcase skeleton; names are placeholders awaiting decoration"
   },
+  "metadata": {
+    "seed": 0,
+    "generator": "nl-wrapper tools/make_showcase_graph.py"
+  },
   "variables": [
     {
       "id": "A0",
       "name": "A0 \u2014 root of strand A",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "0",
+        "ground_truth": false
       }
     },
     {
       "id": "A1",
       "name": "A1 \u2014 intermediate claim, caused by A0",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "0",
+        "ground_truth": false
       }
     },
     {
       "id": "A2",
       "name": "A2 \u2014 the claim that acts on H",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "0",
+        "ground_truth": false
       }
     },
     {
       "id": "G1",
       "name": "G1 \u2014 hard gate on A2 -> H (an undercutter)",
       "metadata": {
-        "implicit_prior": 0.0
+        "implicit_prior": 0.0,
+        "cluster": "0.0",
+        "ground_truth": false
       }
     },
     {
       "id": "B1",
       "name": "B1 \u2014 first part of B",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "1",
+        "ground_truth": true
       }
     },
     {
       "id": "B2",
       "name": "B2 \u2014 second part of B; also a cause of C2",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "1",
+        "ground_truth": true
       }
     },
     {
@@ -56,49 +72,63 @@
       "name": "B \u2014 holds exactly when B1 AND B2 hold",
       "definitional": true,
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "1",
+        "ground_truth": true
       }
     },
     {
       "id": "C1",
       "name": "C1 \u2014 promoting cause of C2",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "2",
+        "ground_truth": false
       }
     },
     {
       "id": "C3",
       "name": "C3 \u2014 inhibiting cause of C2",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "2",
+        "ground_truth": false
       }
     },
     {
       "id": "C2",
       "name": "C2 \u2014 outcome of C1, C3 and B2; acts on H",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "2",
+        "ground_truth": false
       }
     },
     {
       "id": "G2",
-      "name": "G2 \u2014 strengthening gate on C2 -> H, with a weight of its own",
+      "name": "G2 \u2014 strengthening gate on C2 -> H",
       "metadata": {
-        "implicit_prior": 0.0
+        "implicit_prior": 0.0,
+        "cluster": "2.0",
+        "ground_truth": false
       }
     },
     {
       "id": "D1",
       "name": "D1 \u2014 first way D can hold",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "3",
+        "ground_truth": false
       }
     },
     {
       "id": "D2",
       "name": "D2 \u2014 second way D can hold",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "3",
+        "ground_truth": false
       }
     },
     {
@@ -106,164 +136,254 @@
       "name": "D \u2014 holds when D1 OR D2 holds",
       "definitional": true,
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "3",
+        "ground_truth": false
       }
     },
     {
       "id": "H",
       "name": "H \u2014 the question under debate",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "H",
+        "ground_truth": false
       }
     },
     {
       "id": "K",
       "name": "K \u2014 a co-cause of the effect E1 (collider with H)",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "4",
+        "ground_truth": false
       }
     },
     {
       "id": "E1",
       "name": "E1 \u2014 an effect of H, also caused by K",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "4",
+        "ground_truth": false
       }
     },
     {
       "id": "E2",
       "name": "E2 \u2014 an effect of H; H -> E2 reversed by gate G3",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "5",
+        "ground_truth": false
       }
     },
     {
       "id": "E3",
       "name": "E3 \u2014 an effect of E2 (depth-2 effect chain)",
       "metadata": {
-        "implicit_prior": 0.5
+        "implicit_prior": 0.5,
+        "cluster": "5",
+        "ground_truth": false
       }
     },
     {
       "id": "G3",
       "name": "G3 \u2014 reversing gate on H -> E2",
       "metadata": {
-        "implicit_prior": 0.0
+        "implicit_prior": 0.0,
+        "cluster": "5.0",
+        "ground_truth": false
       }
     },
     {
       "id": "v20",
       "name": "A0 \u2014 root of strand A:ledger",
+      "observed": true,
       "evidence_for": "A0",
-      "label": "ledger"
+      "label": "ledger",
+      "metadata": {
+        "cluster": "0"
+      }
     },
     {
       "id": "v21",
       "name": "A1 \u2014 intermediate claim, caused by A0:witness",
+      "observed": true,
       "evidence_for": "A1",
-      "label": "witness"
+      "label": "witness",
+      "metadata": {
+        "cluster": "0"
+      }
     },
     {
       "id": "v22",
       "name": "A2 \u2014 the claim that acts on H:survey",
+      "observed": true,
       "evidence_for": "A2",
-      "label": "survey"
+      "label": "survey",
+      "metadata": {
+        "cluster": "0"
+      }
     },
     {
       "id": "v23",
       "name": "G1 \u2014 hard gate on A2 -> H (an undercutter):registry",
+      "observed": true,
       "evidence_for": "G1",
-      "label": "registry"
+      "label": "registry",
+      "metadata": {
+        "cluster": "0.0"
+      }
     },
     {
       "id": "v24",
       "name": "B1 \u2014 first part of B:inspection",
+      "observed": true,
       "evidence_for": "B1",
-      "label": "inspection"
+      "label": "inspection",
+      "metadata": {
+        "cluster": "1"
+      }
     },
     {
       "id": "v25",
       "name": "B2 \u2014 second part of B; also a cause of C2:log",
+      "observed": true,
       "evidence_for": "B2",
-      "label": "log"
+      "label": "log",
+      "metadata": {
+        "cluster": "1"
+      }
     },
     {
       "id": "v26",
       "name": "B \u2014 holds exactly when B1 AND B2 hold:assay",
+      "observed": true,
       "evidence_for": "B",
-      "label": "assay"
+      "label": "assay",
+      "metadata": {
+        "cluster": "1"
+      }
     },
     {
       "id": "v27",
       "name": "C1 \u2014 promoting cause of C2:deposition",
+      "observed": true,
       "evidence_for": "C1",
-      "label": "deposition"
+      "label": "deposition",
+      "metadata": {
+        "cluster": "2"
+      }
     },
     {
       "id": "v28",
       "name": "C3 \u2014 inhibiting cause of C2:audit",
+      "observed": true,
       "evidence_for": "C3",
-      "label": "audit"
+      "label": "audit",
+      "metadata": {
+        "cluster": "2"
+      }
     },
     {
       "id": "v29",
       "name": "C2 \u2014 outcome of C1, C3 and B2; acts on H:memo",
+      "observed": true,
       "evidence_for": "C2",
-      "label": "memo"
+      "label": "memo",
+      "metadata": {
+        "cluster": "2"
+      }
     },
     {
       "id": "v30",
-      "name": "G2 \u2014 strengthening gate on C2 -> H, with a weight of its own:photograph",
+      "name": "G2 \u2014 strengthening gate on C2 -> H:photograph",
+      "observed": true,
       "evidence_for": "G2",
-      "label": "photograph"
+      "label": "photograph",
+      "metadata": {
+        "cluster": "2.0"
+      }
     },
     {
       "id": "v31",
       "name": "D1 \u2014 first way D can hold:receipt",
+      "observed": true,
       "evidence_for": "D1",
-      "label": "receipt"
+      "label": "receipt",
+      "metadata": {
+        "cluster": "3"
+      }
     },
     {
       "id": "v32",
       "name": "D2 \u2014 second way D can hold:roster",
+      "observed": true,
       "evidence_for": "D2",
-      "label": "roster"
+      "label": "roster",
+      "metadata": {
+        "cluster": "3"
+      }
     },
     {
       "id": "v33",
       "name": "D \u2014 holds when D1 OR D2 holds:manifest",
+      "observed": true,
       "evidence_for": "D",
-      "label": "manifest"
+      "label": "manifest",
+      "metadata": {
+        "cluster": "3"
+      }
     },
     {
       "id": "v34",
       "name": "K \u2014 a co-cause of the effect E1 (collider with H):affidavit",
+      "observed": true,
       "evidence_for": "K",
-      "label": "affidavit"
+      "label": "affidavit",
+      "metadata": {
+        "cluster": "4"
+      }
     },
     {
       "id": "v35",
       "name": "E1 \u2014 an effect of H, also caused by K:gauge",
+      "observed": true,
       "evidence_for": "E1",
-      "label": "gauge"
+      "label": "gauge",
+      "metadata": {
+        "cluster": "4"
+      }
     },
     {
       "id": "v36",
       "name": "E2 \u2014 an effect of H; H -> E2 reversed by gate G3:sample",
+      "observed": true,
       "evidence_for": "E2",
-      "label": "sample"
+      "label": "sample",
+      "metadata": {
+        "cluster": "5"
+      }
     },
     {
       "id": "v37",
       "name": "E3 \u2014 an effect of E2 (depth-2 effect chain):letter",
+      "observed": true,
       "evidence_for": "E3",
-      "label": "letter"
+      "label": "letter",
+      "metadata": {
+        "cluster": "5"
+      }
     },
     {
       "id": "v38",
       "name": "G3 \u2014 reversing gate on H -> E2:minutes",
+      "observed": true,
       "evidence_for": "G3",
-      "label": "minutes"
+      "label": "minutes",
+      "metadata": {
+        "cluster": "5.0"
+      }
     }
   ],
   "edges": [
@@ -654,7 +774,7 @@
           "G1": 0.0,
           "B": 3.584962500721156,
           "C2": 2.321928094887362,
-          "G2": 0.5849625007211562,
+          "G2": 0.0,
           "D": -3.0
         },
         "gates": [

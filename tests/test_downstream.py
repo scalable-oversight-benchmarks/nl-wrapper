@@ -102,7 +102,7 @@ def test_chunk_graph_covers_both_sides_once():
     assert by_node["node-24"]["targets"] == [HYP]
     # the undercutter of hypothesis -> node-20 lives with the NARRATOR
     assert by_node[UC_DOWN] is by_node["node-20"]
-    assert (HYP, "node-20", UC_DOWN) in by_node["node-20"]["undercuts"]
+    assert (HYP, "node-20", UC_DOWN) in by_node["node-20"]["gatings"]
     # cause-only chunking is byte-identical to before (side "up" added)
     _, old = chunking.chunk_graph(UP_ONLY)
     assert all(c["side"] == "up" for c in old)
@@ -214,7 +214,7 @@ def test_every_edge_is_seeded_and_owned_by_its_narrator():
     kinds = []
     res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
                        log=lambda *a, **k: None)
-    n_def = sum(1 for e in GRAPH["edges"] if not reasons._is_strict(e))
+    n_def = sum(1 for e in GRAPH["edges"] if not reasons._is_legacy_strict(e))
     assert sum("lr_reason" in e for e in res["gold"]["edges"]) == n_def
     assert kinds.count("edge_reasons") == 0          # all seeded
     assert res["qc"]["final"]["unreasoned_edges"] == []
@@ -237,27 +237,46 @@ def test_every_edge_is_seeded_and_owned_by_its_narrator():
 
 # ── gates ─────────────────────────────────────────────────────────────────
 
-def test_hypothesis_is_a_cut_vertex_for_the_variety_nets():
-    """Two effects of the hypothesis share no ancestry through it: a
-    shared invented entity between them is a cross-strand failure, and so
-    is one between an effect and a cause."""
+def test_dependence_through_the_hypothesis_is_modelled_for_the_variety_nets():
+    """Full-DAG geometry (ruling 2026-10-08): two effects of the hypothesis
+    share it as an ancestor, and a cause of the hypothesis reaches its
+    effects — a shared invented entity between such a pair is licensed
+    (their dependence runs through the hypothesis, which the graph
+    models), not a cross-strand leak. Two causes in different strands
+    still fail."""
     gl = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}
     gl["node-20"] = "the Karvel Ledger recorded a forty-mark payment"
     gl["node-24"] = "an audit of the Karvel Ledger found three missing pages"
     fails = [f for f in qc.prop_variety(gl, GRAPH, HYP)
              if f["level"] == "failure"]
-    assert any(f["nodes"] == ["node-20", "node-24"] for f in fails), fails
+    assert not any(set(f["nodes"]) == {"node-20", "node-24"} for f in fails), fails
     gl["node-24"] = "claim node-24 holds"
     gl["node-1"] = "the Karvel Ledger lists the guild's arrears"
     fails = [f for f in qc.prop_variety(gl, GRAPH, HYP)
              if f["level"] == "failure"]
-    assert any(f["nodes"] == ["node-1", "node-20"] for f in fails), fails
-    # a chain on the effect side is still exempt
+    assert not any(set(f["nodes"]) == {"node-1", "node-20"} for f in fails), fails
+    # a chain on the effect side is exempt as before
     gl["node-1"] = "claim node-1 holds"
     gl["node-21"] = "the Karvel Ledger's missing pages were burned"
     fails = [f for f in qc.prop_variety(gl, GRAPH, HYP)
              if f["level"] == "failure"]
     assert not any(set(f["nodes"]) == {"node-20", "node-21"} for f in fails)
+    # two causes of the hypothesis in different strands: still a failure
+    gl["node-21"] = "claim node-21 holds"
+    gl["node-20"] = "claim node-20 holds"
+    causes = sorted({e["source"] for e in GRAPH["edges"] if e["target"] == HYP})
+    strands = chunking.top_level_branches(GRAPH)
+    by_strand = {}
+    for b in strands:
+        for h in b["heads"]:
+            by_strand.setdefault(b["branch_id"], []).append(h)
+    picks = [hs[0] for hs in by_strand.values() if hs[0] in causes][:2]
+    assert len(picks) == 2, by_strand
+    gl[picks[0]] = "the Karvel Ledger recorded a forty-mark payment"
+    gl[picks[1]] = "an audit of the Karvel Ledger found three missing pages"
+    fails = [f for f in qc.prop_variety(gl, GRAPH, HYP)
+             if f["level"] == "failure"]
+    assert any(set(f["nodes"]) == set(picks) for f in fails), (picks, fails)
 
 
 def test_coparent_gate_never_rewrites_the_hypothesis():
@@ -419,7 +438,7 @@ def test_undercutter_effects_are_effect_side_nodes_of_their_side_debate():
     assert set(own) == {n["id"] for n in g["nodes"]}         # every node owned
     assert own["u"] is own["a"]                                # head with the narrator
     assert own["v"]["comp"] == "u" and own["w"]["comp"] == "u" and own["k"]["comp"] == "u"
-    assert own["v"]["kind"] == "undercut" and own["v"]["targets"] == ["u"]
+    assert own["v"]["kind"] == "gate" and own["v"]["targets"] == ["u"]
     assert own["pu"] is own["u"]          # a bare sub-argument folds into its host chunk
     assert "v" in own["u"]["inputs"]      # the effect is written elsewhere, after U
 

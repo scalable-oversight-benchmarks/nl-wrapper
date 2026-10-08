@@ -154,6 +154,7 @@ def prepare(gold, document=None):
             "template": ev.get("observation_template"),
             "p_if": ev.get("p_if"), "p_if_not": ev.get("p_if_not"),
             "lr_plus": ev.get("lr_plus"), "observed": ev.get("observed"),
+            "factor": ev.get("factor"),
             "states": ev.get("states"), "rows": ev.get("rows")}
         if nid in nodes:
             nodes[nid]["evidence"] = ev["id"]
@@ -164,7 +165,7 @@ def prepare(gold, document=None):
             p = parts.get(s) or {}
             conj[f"{s}->{g['target']}"] = {
                 "source": s, "target": g["target"], "operator": g.get("operator"),
-                "leak": g.get("leak", 0.0), "fuzzy": p.get("fuzzy"),
+                "leak": g.get("leak", 0.0), "k": g.get("k"), "fuzzy": p.get("fuzzy"),
                 "reason": p.get("reason"), "template": p.get("template")}
             if s in nodes:
                 nodes[s]["parts_of"].append(g["target"])
@@ -503,7 +504,7 @@ function showGate(key){
 function showEvidence(evid){
   const v=D.evidence[evid]; if(!v) return;
   let rows='';
-  if(v.p_if!=null) rows=`P(report | claim) = <b>${f3(v.p_if)}</b> · P(report | not claim) = <b>${f3(v.p_if_not)}</b> · LR₊ = <b>${f3(v.lr_plus)}</b> — observed positive when the claim is revealed`;
+  if(v.p_if!=null) rows=`P(report | claim) = <b>${f3(v.p_if)}</b> · P(report | not claim) = <b>${f3(v.p_if_not)}</b> · LR₊ = <b>${f3(v.lr_plus)}</b>`+(v.factor!=null?` — the report is on file: it multiplies the claim's odds by <b>${f3(v.factor)}</b> (the number the text lands)`:` — outcome not yet known: the text covers both`);
   else if(v.rows) rows=`categorical instrument with outcomes ${esc(JSON.stringify(v.states))}; rows per claim state: ${esc(JSON.stringify(v.rows))}`;
   const views={
     numeric: sec('Reads on the claim', `<div>${ref('node:'+v.claim,v.claim)}</div><div class="prop">${propOf(v.claim)}</div>`)
@@ -522,7 +523,7 @@ function showConj(key){
   const views={
     numeric: sec('Part', `<div>${ref('node:'+c.source,c.source)}</div><div class="prop">${propOf(c.source)}</div>`)
       + sec('Whole (definitional)', `<div>${ref('node:'+c.target,c.target)}</div><div class="prop">${propOf(c.target)}</div>`)
-      + sec('Rule', num(`<b>${esc(op.toUpperCase())}</b>: ${op==='or'?'the whole holds when at least one constituent holds — this part suffices on its own':'the whole holds exactly when every constituent holds — this part is required'}${c.leak?` · leak ${Number(c.leak).toFixed(3)}`:''}; a partially revealed definition is the operator over the constituents shown`)),
+      + sec('Rule', num(`<b>${esc(op.toUpperCase())}${c.k!=null?' '+c.k:''}</b>: ${op==='or'?'the whole holds when at least one constituent holds — this part suffices on its own':op==='at_least'?`the whole holds when at least ${c.k} constituents hold — this part counts toward that`:op==='exactly'?`the whole holds when exactly ${c.k} constituents hold — this part counts, too many breaks it`:op==='at_most'?`the whole holds when at most ${c.k} constituents hold — this part uses part of the allowance`:'the whole holds exactly when every constituent holds — this part is required'}${c.leak?` · leak ${Number(c.leak).toFixed(3)}`:''}; a partially revealed definition is the operator over the constituents shown`)),
     fuzzy: c.fuzzy?sec('Fuzzy', `<div class="text">${esc(c.fuzzy)}</div>`):'<div class="empty">(no constituent text)</div>',
     parts: (c.reason?sec('Constituent text (raw)', `<div class="text">${esc(c.reason)}</div>`):'<div class="empty">(none)</div>')
       + (c.template?sec('Template', `<div class="text">${esc(c.template)}</div>`):'')};

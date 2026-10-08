@@ -13,7 +13,7 @@ from _cg_fixture import build, ids  # noqa: E402
 
 from nl_wrapper import causal_graph, pipeline  # noqa: E402
 from nl_wrapper.client import LLMClient  # noqa: E402
-from nl_wrapper.schemas import EvidenceEstimate, FactorEstimate  # noqa: E402
+from nl_wrapper.schemas import EvidenceFactorEstimate, FactorEstimate  # noqa: E402
 
 NOLOG = {"log": lambda *_: None}
 
@@ -46,10 +46,12 @@ def test_hypothesis_gets_a_generated_starting_credence_blurb():
     assert hyp["prior_reason"] and near in hyp["prior_reason"]
     assert hyp["fuzzy"].startswith("“") and "The question in dispute" in hyp["fuzzy"]
     assert hyp["prior_template"].startswith("The question in dispute")
-    # judged like any blurb, and gated against its causes
+    # under the factors semantics the blurb gates retire (a sourceless band
+    # stance); the observation gate covers every claim's fact on file
     cov = res["qc"]["final"]["coverage"]
-    assert cov["prior_gate"]["items"] == len(i)          # every skeleton node
-    assert cov["blurb_gate"]["items"] >= 1 and res["qc"]["final"]["issues"] == 0
+    assert cov["prior_gate"]["items"] == 0 and cov["blurb_gate"]["items"] == 0
+    assert cov["observation_gate"]["items"] == len(i) - 1   # H has no evidence
+    assert res["qc"]["final"]["issues"] == 0
     # the written document carries it as the hypothesis's description
     g2 = pf.CausalGraph.from_json(res["document"])
     assert near in g2[i["H"]].description
@@ -90,7 +92,7 @@ def test_healing_routes_evidence_and_gate_text_residuals():
         if kind == "qc_evidence" and f"{i['A']} report" in user:
             bad_ev["n"] += 1
             if bad_ev["n"] <= 9:
-                return EvidenceEstimate(p_if=0.1, p_if_not=0.9)
+                return EvidenceFactorEstimate(factor=0.1)   # reads the report backwards
         # the gate-text judge misreads the hard gate's pair (a magnitude
         # miss against "unchanged": one judgment + one confirmation each)
         # for the main gate, its recheck and verify:1 — six calls — then

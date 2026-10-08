@@ -27,12 +27,12 @@ def test_run_restatement_gate_enumeration_and_only():
     ks, fails = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH,
                                         glossary, workers=4)
     n_all = len(GRAPH["edges"])
-    n_strict = sum(1 for e in GRAPH["edges"] if qc._is_strict(e))
+    n_strict = sum(1 for e in GRAPH["edges"] if qc._is_legacy_strict(e))
     assert len(ks) == n_all == len(seen) and fails == []
-    # strict edges get the strict-pair rubric; the rest the restatement one
-    n_strict_sys = sum(1 for s, _ in seen if "joined by a STRICT" in s)
+    # 0.x strict edges get the constitutive-pair rubric; the rest the restatement one
+    n_strict_sys = sum(1 for s, _ in seen if "CONSTITUTIVE link" in s)
     assert n_strict_sys == n_strict > 0
-    e0 = next(e for e in GRAPH["edges"] if not qc._is_strict(e))
+    e0 = next(e for e in GRAPH["edges"] if not qc._is_legacy_strict(e))
     key = (e0["source"], e0["target"])
     seen.clear()
     ks, _ = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH, glossary,
@@ -45,7 +45,7 @@ def test_pipeline_routes_restatement_to_separate_judge_and_repairs():
     (never the main client); a flagged edge re-annotates the source chunk
     before reasons are generated, and the report records the gate."""
     base = pipeline.oracle_mock(GRAPH)
-    e0 = next(e for e in GRAPH["edges"] if not qc._is_strict(e))
+    e0 = next(e for e in GRAPH["edges"] if not qc._is_legacy_strict(e))
     bad_src = f"claim {e0['source']} holds"
     main_kinds, judge_calls = [], []
 
@@ -95,15 +95,15 @@ def test_no_judge_client_falls_back_to_main():
 
 def test_strict_pair_paraphrase_flagged_and_repaired():
     """A strict premise that rewords its conclusion is flagged with
-    kind="strict_paraphrase", the source chunk is re-annotated with the
+    kind="rewording", the source chunk is re-annotated with the
     step-not-paraphrase feedback, and the recheck covers the retried key."""
     base = pipeline.oracle_mock(GRAPH)
-    es = next(e for e in GRAPH["edges"] if qc._is_strict(e))
+    es = next(e for e in GRAPH["edges"] if qc._is_legacy_strict(e))
     bad_src = f"claim {es['source']} holds"
     flagged_once, repair_fb = [], []
 
     def stub(kind, schema, system, user):
-        if kind == "qc_restatement" and "joined by a STRICT" in system:
+        if kind == "qc_restatement" and "CONSTITUTIVE link" in system:
             first = (f'X: "{bad_src}"' in user and not flagged_once)
             if first:
                 flagged_once.append(user)
@@ -119,7 +119,7 @@ def test_strict_pair_paraphrase_flagged_and_repaired():
     res = pipeline.run(LLMClient(mock=stub), GRAPH,
                        log=lambda *a, **k: None)
     rg = res["qc"]["pass-1"]["restatement_gate"]
-    assert [f["kind"] for f in rg["failures"]] == ["strict_paraphrase"]
+    assert [f["kind"] for f in rg["failures"]] == ["rewording"]
     assert rg["failures"][0]["source"] == es["source"]
     assert rg["remaining"] == []
     assert len(repair_fb) == 1 and "REWORDS" in repair_fb[0]

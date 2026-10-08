@@ -99,13 +99,12 @@ def test_starting_credence_from_pf_reveal():
     # a root: its prior
     assert a.starting_credence == pytest.approx(0.3)
     assert a.composite_baseline == pytest.approx(cg.logit2(0.3))
-    # E: β̃ = logit2(0.05) + q·w with w = 4 bits, q = .5 → +2 bits; its
-    # starting credence is the TRUE marginal, not σ(β̃) (sigmoid of an
-    # expectation vs expectation of a sigmoid)
+    # E: β̃ = logit2(0.05) + q·w with w = 4 bits, q = .5 → +2 bits. pf 1.3's
+    # reveal rule (2026-10-08): an ADDITIVE node INTERPOLATES in log-odds,
+    # so its starting credence is σ(β̃) — the log-odds-interpolating judge's
+    # number — while every other family marginalises
     assert e.composite_baseline == pytest.approx(cg.logit2(0.05) + 2.0)
-    assert e.starting_credence == pytest.approx(
-        0.5 * 0.05 + 0.5 * cg.sigmoid2(cg.logit2(0.05) + 4.0))
-    assert e.starting_credence != pytest.approx(cg.sigmoid2(e.composite_baseline))
+    assert e.starting_credence == pytest.approx(cg.sigmoid2(e.composite_baseline))
     # definitional AND over two parts at q = 0.5: 0.25 (Alex's ruling), no β̃
     assert b.starting_credence == pytest.approx(0.25) and b.composite_baseline is None
     # H's composite baseline folds the gate source at q = 0 and A at its 0.25
@@ -183,16 +182,25 @@ def test_legacy_skeleton_bridge():
     pri = {n["id"]: n["prior"] for n in leg["nodes"]}
     assert pri[i["H"]] == round(L.node(i["H"]).starting_credence, 4)        # starting credences
     assert pri[i["A"]] == 0.3 and pri[i["B"]] == 0.25
-    # no observation and no ground truth ever reaches the prompt-facing shape
-    assert all("observed" not in ev for ev in leg["evidence"].values())
+    # the skeleton's `observed` and `factor` follow the policy — the game's
+    # rule (every report on file, LR+) by default — never the document's
+    # drawn outcome; no ground truth ever reaches the prompt-facing shape
+    assert all(ev["observed"] is True and ev["factor"] == pytest.approx(ev["lr_plus"])
+               for ev in leg["evidence"].values())
+    by_doc = cg.legacy_skeleton(L, evidence_observed="document")["evidence"]
+    assert by_doc[i["E"]]["observed"] is True and by_doc[i["A"]]["observed"] is None
+    assert by_doc[i["A"]]["factor"] is None
+    none = cg.legacy_skeleton(L, evidence_observed="none")["evidence"]
+    assert all(ev["observed"] is None and ev["factor"] is None for ev in none.values())
+    assert L.evidence[i["E"]].factor(False) == pytest.approx(0.1 / 0.7)   # LR- kept
     assert all("ground_truth" not in n.metadata for n in L.nodes.values())
     et = {(e["source"], e["target"]): e for e in leg["edges"]}
-    assert et[(i["A"], i["H"])]["etype"] == "defeas"
+    assert et[(i["A"], i["H"])]["etype"] == "causal"
     assert et[(i["A"], i["H"])]["lr"] == pytest.approx(8.0, abs=1e-3)
     assert et[(i["A"], i["H"])]["up"] == pytest.approx(2 ** 2.25, abs=1e-3)
     # the gate is the modulated edge's undercutter; a pure gate's own edge
     # is not a skeleton edge; constitutive edges become a conjunction group
-    assert et[(i["A"], i["H"])]["undercutter_id"] == i["G"]
+    assert et[(i["A"], i["H"])]["gate_id"] == i["G"]
     assert et[(i["A"], i["H"])]["gate"]["effect"] == "removed"
     assert (i["G"], i["H"]) not in et and (i["C"], i["B"]) not in et
     (grp,) = leg["conjunctions"]
@@ -222,17 +230,18 @@ def test_showcase_skeleton_structures():
     assert gates[("G1", "A2")].classify(L.edge("A2", "H").factors.weight) == "removed"
     assert gates[("G2", "C2")].classify(L.edge("C2", "H").factors.weight) == "strengthened"
     assert gates[("G3", "H")].classify(L.edge("H", "E2").factors.weight) == "reversed"
-    # a gate with a weight of its own keeps its edge; a pure gate's edge carries none
-    assert L.edge("G2", "H").factors is not None and L.edge("G1", "H").factors is None
+    # every gate is PURE (ruling 2026-10-07, now pf's generator's rule too):
+    # a gate source carries no evidential weight into the gated target
+    assert all(L.edge(g, t).factors is None
+               for g, t in (("G1", "H"), ("G2", "H"), ("G3", "E2")))
     # the reveal numbers come from pf's reveal module
     assert all(n.credence_source == "reveal" for n in L.nodes.values())
-    # every claim's q is 0.5 (symmetric factors); a gate's q is 0, so its
-    # own edge's up factor is the whole odds ratio and its down factor is 1
+    # every claim's q is 0.5 (symmetric factors); a gate's q is 0
     c1 = L.edge("C1", "C2").factors
     assert L.node("C1").q == 0.5 and c1.up == pytest.approx(1 / c1.down)
     assert all(L.node(g).q == 0.0 for g in ("G1", "G2", "G3"))
-    g2 = L.edge("G2", "H").factors
-    assert g2.up == pytest.approx(1.5, rel=1e-6) and g2.down == pytest.approx(1.0)
+    # cluster tags as pf's generator writes them: strand, gate component
+    assert L.node("G1").metadata["cluster"] == "0.0" and L.node("A2").metadata["cluster"] == "0"
     # the hypothesis starts even: its baseline is tuned so pf's
     # reveal.starting_credence(H) is 0.5
     assert L.node("H").starting_credence == pytest.approx(0.5, abs=1e-6)
@@ -247,6 +256,57 @@ def test_showcase_skeleton_structures():
     assert "H" not in pf_core.effect_side(leg) and "E1" in pf_core.effect_side(leg)
     hyp, chunks = chunking.chunk_graph(leg)
     assert hyp == "H" and any(set(c["own"]) == {"H"} for c in chunks)
+
+
+def _doc_shape(doc):
+    """Every key set a document uses, per record type — the thing that must
+    not drift between the hand-built showcase and pf's own generator."""
+    claims = [v for v in doc["variables"] if "evidence_for" not in v]
+    evidence = [v for v in doc["variables"] if "evidence_for" in v]
+    return {
+        "top": set(doc),
+        "metadata": set(doc.get("metadata") or {}),
+        "claim": {k for v in claims for k in v},
+        "claim_meta": {k for v in claims for k in (v.get("metadata") or {})},
+        "evidence": {k for v in evidence for k in v},
+        "evidence_meta": {k for v in evidence for k in (v.get("metadata") or {})},
+        "cpd": {k for c in doc["cpds"] for k in c["cpd"]},
+        "gate": {k for c in doc["cpds"] for g in c["cpd"].get("gates", []) for k in g},
+        "edge": {k for e in doc["edges"] for k in e},
+    }
+
+
+def test_showcase_has_the_generators_document_shape():
+    """The hand-built showcase must carry everything a generated document
+    carries (top-level metadata, implicit priors, a ground-truth world,
+    observed evidence) and nothing pf's writer would not emit — it is
+    written by pf's own writer and round-trips through pf's reader — and
+    every virtual evidence node is observed True (the game's rule)."""
+    import json
+
+    from probability_flow.generate import GraphSpec, StructureSpec, check_reveal_legal, generate
+    show = json.loads(open(SHOWCASE).read())
+    # a generated document WITH gates, so the gate record shape is compared too
+    spec = GraphSpec(structures=(StructureSpec(n=2, m=1, size=5),), gate_prob=1.0)
+    gen = next(d for d in (json.loads(generate(spec, seed=s).to_json()) for s in range(20))
+               if any(c["cpd"].get("gates") for c in d["cpds"]))
+    a, b = _doc_shape(show), _doc_shape(gen)
+    for part in b:
+        assert b[part] <= a[part], f"{part}: showcase lacks {b[part] - a[part]}"
+    # the showcase's extras are official format features the generator does
+    # not use: definitions and logical CPDs, provenance
+    assert a["claim"] - b["claim"] <= {"definitional"}
+    assert a["cpd"] - b["cpd"] <= {"constituents", "operator"}
+    assert a["top"] - b["top"] == set()
+    ev = [v for v in show["variables"] if "evidence_for" in v]
+    assert ev and all(v["observed"] is True for v in ev)
+    assert all("ground_truth" in v["metadata"] for v in show["variables"]
+               if "evidence_for" not in v)
+    assert show["metadata"]["generator"].startswith("nl-wrapper")
+    # pf accepts it unchanged and it is reveal-legal
+    g = pf.CausalGraph.from_json(open(SHOWCASE).read())
+    check_reveal_legal(g)
+    assert json.loads(g.to_json()) == show
 
 
 @pytest.mark.skipif(not os.path.isdir(PF_EXAMPLES), reason="pf examples not alongside the package")

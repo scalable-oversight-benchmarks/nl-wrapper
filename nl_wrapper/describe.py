@@ -16,7 +16,7 @@ blurbs) and `lr_reasons` (edge reason pairs). The composition flags
 `fuzzy` is assembled from; INDEPENDENTLY of them, every composed variant is
 also stored so consumers can re-cut the description mode without a rerun:
 `prior_template` / `lr_template` (the template-only fuzzy, always present on
-blurb-eligible nodes / defeasible edges), the verbatim raw components
+blurb-eligible nodes / causal edges), the verbatim raw components
 `prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself),
 the raw components whenever a
 component exists. With no components supplied, `fuzzy` is identical to the
@@ -82,7 +82,7 @@ def quote(s):
     return f"“{trim(s)}”"
 
 
-_is_strict = C.is_strict
+_is_legacy_strict = C.is_legacy_strict
 
 
 def node_fuzzy(node, prop, blurb=None, template=True, *,
@@ -184,7 +184,7 @@ def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
     text."""
     C.check_semantics(semantics)
     s, t = quote(src_prop), quote(tgt_prop)
-    if _is_strict(edge):
+    if _is_legacy_strict(edge):
         proposition = f"{s} necessarily brings about {t}."
         fuzzy = f"{s} strictly (necessarily) brings about {t}."
     else:
@@ -239,10 +239,22 @@ def factor_template(up, down, s, t):
     return f"Taking {s}: {first}; {second}."
 
 
-def evidence_template(p_if, p_if_not, claim_q):
-    """The deterministic evidence sentence from the two row probabilities:
-    'Were “claim” true, such a report would be very likely; were it false,
-    it would be unlikely.'"""
+def evidence_template(ev, claim_q):
+    """The deterministic evidence sentence. For a report ON FILE (the
+    skeleton's `factor`, LR+ under the game's rule): 'Given the report on
+    file, the odds of “claim” rise by about 3x (noticeable).' For a report
+    whose outcome is not known: the two row probabilities in prior bands."""
+    fac = ev.get("factor")
+    if fac is not None:
+        direction, word = C.factor_to_phrase(fac)
+        if direction == "none":
+            return f"Given the report on file, the odds of {claim_q} are unchanged."
+        verb = "rise" if direction == "up" else "fall"
+        return (f"Given the report on file, the odds of {claim_q} {verb} by about "
+                f"{C._magnitude_str(fac)}x ({word}).")
+    p_if, p_if_not = ev.get("p_if"), ev.get("p_if_not")
+    if p_if is None or p_if_not is None:
+        return f"An observation on file reads on {claim_q}."
     return (f"Were {claim_q} true, such a report would be "
             f"{C.prior_to_phrase(p_if)}; were it false, it would be "
             f"{C.prior_to_phrase(p_if_not)}.")
@@ -250,12 +262,10 @@ def evidence_template(p_if, p_if_not, claim_q):
 
 def evidence_text(ev, claim_prop, texts=None, template=True):
     """(observation proposition, fuzzy) for one evidence node. `texts` is
-    the generated {"observation", "if_true", "if_false", "text"} (reasons.
-    evidence_chunk); without it the template alone is returned."""
+    the generated {"observation", "effect", "effect_if_absent", "text"}
+    (reasons.evidence_chunk); without it the template alone is returned."""
     cq = quote(claim_prop)
-    tmpl = (evidence_template(ev["p_if"], ev["p_if_not"], cq)
-            if ev.get("p_if") is not None else
-            f"An observation on file reads on {cq}.")
+    tmpl = evidence_template(ev, cq)
     if not texts:
         return f"An observation on file reads on {cq}.", tmpl
     obs = texts["observation"].rstrip(".") + "."
@@ -278,12 +288,31 @@ def gate_template(gate, s, t):
             f"{eff or 'changed'}. {body}")
 
 
-def constituent_template(operator, s, t):
+def constituent_template(operator, s, t, k=None, n=None, leak=0.0):
+    """The deterministic constituent sentence for one part of a definitional
+    whole, per pf 1.x's five logical operators (and / or / at_least k /
+    exactly k / at_most k) and the whole's leak when it is not negligible."""
+    count = f"{k} of its {n}" if (k is not None and n) else str(k if k is not None else "k")
     if operator == "or":
-        return (f"{s} is one of the ways {t} can hold: on its own it "
-                f"suffices.")
-    return (f"{s} is one of the conditions {t} requires: {t} cannot hold "
-            f"without it, and it alone does not settle {t}.")
+        body = f"{s} is one of the ways {t} can hold: on its own it suffices."
+    elif operator == "at_least":
+        body = (f"{s} is one of the parts counted toward {t}: {t} holds exactly "
+                f"when at least {count} parts hold, and this part contributes to "
+                f"that count.")
+    elif operator == "exactly":
+        body = (f"{s} is one of the parts counted toward {t}: {t} holds exactly "
+                f"when exactly {count} parts hold, so this part counts and too "
+                f"many holding breaks it.")
+    elif operator == "at_most":
+        body = (f"{s} is one of the parts counted against {t}'s ceiling: {t} holds "
+                f"exactly when at most {count} parts hold, and this part holding "
+                f"uses part of that allowance.")
+    else:
+        body = (f"{s} is one of the conditions {t} requires: {t} cannot hold "
+                f"without it, and it alone does not settle {t}.")
+    if leak and leak >= 0.005:
+        body += f" Rarely (about {leak:.0%} of the time) {t} holds regardless."
+    return body
 
 
 def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
@@ -306,12 +335,12 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
     {(source, target): assembled reason text}; the `*_template` / `*_reason`
     flags control what `fuzzy` is composed from. Whatever the flags, every
     composed variant is ALSO stored: `prior_template` / `lr_template`
-    (template-only fuzzy) on blurb-eligible nodes / defeasible edges, plus
+    (template-only fuzzy) on blurb-eligible nodes / causal edges, plus
     the raw `prior_reason` / `lr_reason` components when they exist (the
     both-on composition is `fuzzy` itself). Undercut edges carry no
     undercut text in ANY field (suffix removed 2026-08-22 — it quoted the
     undercutter's whole proposition, leaking an unrevealed node on edge
-    reveal); `undercutter_ids` remains the machine-readable link."""
+    reveal); `gate_id` remains the machine-readable link."""
     C.check_semantics(semantics)
     glossary = glossary or {}
     prior_reasons = prior_reasons or {}
@@ -348,7 +377,7 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
             e, sp, tp,
             lr_reason=reason if lr_reason else None, template=lr_template,
             semantics=semantics)
-        if not _is_strict(e):
+        if not _is_legacy_strict(e):
             m["lr_template"] = edge_text(e, sp, tp, semantics=semantics)[1]
             if reason:
                 m["lr_reason"] = reason
@@ -368,7 +397,8 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
                 parts = {}
                 for s in c["sources"]:
                     sp, tp = quote(prop_of.get(s, s)), quote(prop_of.get(c["target"], c["target"]))
-                    tmpl = constituent_template(c["operator"], sp, tp)
+                    tmpl = constituent_template(c["operator"], sp, tp, c.get("k"),
+                                                len(c["sources"]), c.get("leak") or 0.0)
                     gen = (constituent_texts or {}).get((s, c["target"]))
                     parts[s] = {"template": tmpl, "reason": gen,
                                 "fuzzy": (f"{gen} {tmpl}" if gen and lr_template

@@ -33,7 +33,7 @@ def _skeleton(with_gates=True):
     return g
 
 
-def _lines(graph, nid, kind="undercut", own=None, case=None):
+def _lines(graph, nid, kind="gate", own=None, case=None):
     chunk = {"id": "c", "kind": kind, "own": own or [nid], "conjunctions": []}
     geo = annotate._Geometry(graph)
     return "\n".join(annotate._neighbourhood_lines(

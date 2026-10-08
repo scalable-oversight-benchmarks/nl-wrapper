@@ -88,9 +88,8 @@ def prepare(raw, stem=""):
     for e in legacy["edges"]:
         src = nat_edges.get((e["source"], e["target"]), {})
         lr = e.get("lr")
-        strict = e.get("etype") == "strict" or src.get("type") == "strict"
-        ucs = (src.get("undercutter_ids")
-               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+        strict = C.is_legacy_strict(e) or C.is_legacy_strict(src)
+        ucs = src.get("undercutter_ids") or pf_core.edge_gates(e)
         einfo[e["id"]] = {
             "id": e["id"], "source": e["source"], "target": e["target"],
             "type": src.get("type") or e.get("etype") or "",

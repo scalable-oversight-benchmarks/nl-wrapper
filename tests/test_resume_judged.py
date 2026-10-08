@@ -19,7 +19,7 @@ from nl_wrapper.client import LLMClient  # noqa: E402
 
 QC_KINDS = {"qc_coparents", "qc_undercut", "qc_coupling", "qc_cluster", "qc_dated",
             "qc_restatement", "qc_lr", "qc_factors", "qc_prior", "qc_blurb",
-            "qc_evidence"}
+            "qc_evidence", "qc_observation"}
 
 
 def _counting(doc):
@@ -46,7 +46,7 @@ def test_checkpoint_carries_judged_fingerprints_and_the_report(tmp_path):
     data = json.loads(ck.read_text())
     assert data["stage"] == "decorated"
     judged = pipeline._judged_load(data["judged"])
-    assert judged["edge"] and judged["prior"] and judged["evidence"]
+    assert judged["edge"] and judged["observation"] and judged["evidence"]
     assert all(isinstance(k, tuple) for k in judged["edge"])          # keys round-trip
     # the raw decoration report rides along (restructured into pass-1 /
     # final only when the run returns)
@@ -69,20 +69,20 @@ def test_resume_after_a_complete_run_rejudges_nothing(tmp_path):
 
 
 def test_resume_rejudges_only_what_is_not_signed_off(tmp_path):
-    """Simulate a crash before the prior gate: strip its signatures (and the
-    blurb gate's, which depends on the same text) from the checkpoint. The
-    resume re-judges exactly those families and nothing else."""
+    """Simulate a crash before the evidence gate: strip its signatures (and
+    the observation gate's, which judges the same text) from the checkpoint.
+    The resume re-judges exactly those families and nothing else."""
     doc = build().to_json()
     ck = tmp_path / "decoration_checkpoint.json"
     _run(doc, ck, resume=False)
     data = json.loads(ck.read_text())
-    data["judged"]["prior"] = []
-    data["judged"]["blurb"] = []
+    data["judged"]["evidence"] = []
+    data["judged"]["observation"] = []
     data["stage"] = "judged:restatement"
     ck.write_text(json.dumps(data))
     res, seen = _run(doc, ck, resume=True)
-    assert seen["qc_prior"] > 0 and seen["qc_blurb"] > 0
-    assert all(seen[k] == 0 for k in QC_KINDS - {"qc_prior", "qc_blurb"}), dict(seen)
+    assert seen["qc_evidence"] > 0 and seen["qc_observation"] > 0
+    assert all(seen[k] == 0 for k in QC_KINDS - {"qc_evidence", "qc_observation"}), dict(seen)
     assert res["qc"]["final"]["issues"] == 0
     assert res["qc"]["resumed"]["stage"] == "judged:restatement"
 

@@ -199,7 +199,7 @@ def test_prompt_definitions_swap_and_nothing_else():
 
 
 def test_ledger_lines_follow_the_mode():
-    e = next(e for e in GRAPH["edges"] if not C.is_strict(e))
+    e = next(e for e in GRAPH["edges"] if not C.is_legacy_strict(e))
     assert "the odds that" in reasons.edge_case_line(e, "text")
     assert "more likely to occur" in reasons.edge_case_line(e, "text", "lr")
     ask = "\n".join(reasons.combined_edge_ask_lines(e, e["source"]))
@@ -207,7 +207,7 @@ def test_ledger_lines_follow_the_mode():
     ask_lr = "\n".join(reasons.combined_edge_ask_lines(e, e["source"], "lr"))
     assert "more likely to occur" in ask_lr
     # strict edges have no number to spell out in either mode
-    s = next(e for e in GRAPH["edges"] if C.is_strict(e))
+    s = next(e for e in GRAPH["edges"] if C.is_legacy_strict(e))
     assert reasons.edge_case_line(s) == reasons.edge_case_line(s, None, "lr")
 
 

@@ -33,13 +33,13 @@ def test_mock_run_end_to_end():
     assert set(res["glossary"]) == set(i.values())
     # every edge carries the two-factor relation, assembled in the frames
     for e in gold["edges"]:
-        assert e["etype"] == "defeas" and "up" in e and "down" in e
+        assert e["etype"] == "causal" and "up" in e and "down" in e
         assert reasons.split_factor_relation(e["lr_reason"]) is not None
         assert e["lr_template"].startswith("Taking ")
     # the gate rides on the modulated edge as its undercutter, the gate
     # node's own edge is not a skeleton edge, the gate has text
     a_h = next(e for e in gold["edges"] if e["source"] == i["A"])
-    assert a_h["undercutter_id"] == i["G"]
+    assert a_h["gate_id"] == i["G"]
     assert not any(e["source"] == i["G"] for e in gold["edges"])
     (gate,) = gold["gates"]
     assert gate["effect"] == "removed" and gate["gate_reason"]
@@ -57,7 +57,9 @@ def test_mock_run_end_to_end():
     assert set(gold["evidence"]) == set(i.values()) - {i["H"]}
     for ev in gold["evidence"].values():
         assert ev["observation_reason"].startswith(ev["observation"][:-1])
-        assert "Were the claim true" in ev["fuzzy"] and "such a report would be" in ev["fuzzy"]
+        # the fact on file + one effect clause, then the factor template
+        assert "Given this," in ev["fuzzy"] and "given the report on file" in ev["fuzzy"].lower()
+        assert ev["observed"] is True and ev["factor"] == pytest.approx(ev["lr_plus"])
     # gates all green under the oracle
     final = res["qc"]["final"]
     assert final["issues"] == 0, final
@@ -84,7 +86,7 @@ def test_document_write_back_and_sidecar():
     assert g2[i["A"]].description.startswith(res["gold"]["nodes"][0]["fuzzy"][:10]) or True
     ev = g2[i["A"]].evidence
     assert ev.name == f"{g2[i['A']].name}:report"
-    assert "Were the claim true" in ev.description
+    assert "Given this," in ev.description
     side = res["decorations"]
     assert side["semantics"] == "factors"
     assert set(side["edges"]) == {f"{e['source']}->{e['target']}" for e in res["gold"]["edges"]}

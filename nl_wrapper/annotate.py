@@ -528,7 +528,7 @@ def case_ledger_lines(graph, case_props, case_reasons=None,
                       semantics=C.DEFAULT_SEMANTICS):
     """The append-only case ledger: claims in the order written, each
     edge attached at its later-written endpoint (strict edges once both
-    ends exist; defeasible edges once their link text exists). Shared by
+    ends exist; causal edges once their link text exists). Shared by
     the combined annotation calls and the repair-time case block. Edge
     lines spell out the number's effect per `semantics`."""
     from . import reasons as _reasons
@@ -545,7 +545,7 @@ def case_ledger_lines(graph, case_props, case_reasons=None,
             other = e["target"] if e["source"] == k else e["source"]
             if other in seen:
                 key = (e["source"], e["target"])
-                if _reasons._is_strict(e) or key in case_reasons:
+                if C.is_legacy_strict(e) or key in case_reasons:
                     lines.append(_reasons.edge_case_line(
                         e, case_reasons.get(key), semantics))
     return lines
@@ -593,9 +593,7 @@ def _own_order_combined(graph, chunk, down=None):
         other = e["target"] if narr == e["source"] else e["source"]
         if narr in own_set and other in own_set:
             after[narr].add(other)
-        ucs = (e.get("undercutter_ids")
-               or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
-        for uc in ucs:
+        for uc in pf_core.edge_gates(e):
             if uc in own_set and narr in own_set:
                 after[uc].add(narr)
     # conjunction links: on the cause side the target comes first (a member
@@ -640,20 +638,51 @@ class _Geometry:
                                      []).append(e)
         self.conj_sources = {g["target"]: list(g["sources"])
                              for g in graph.get("conjunctions") or []}
-        # a 1.2 constitutive group names its operator (and / or); a 0.x
-        # noisy-AND conjunction has none and reads as "and"
+        # a 1.x constitutive group names its operator (and / or / at_least /
+        # exactly / at_most, with k and a leak); a 0.x noisy-AND conjunction
+        # has none and reads as "and"
         self.conj_ops = {g["target"]: (g.get("operator") or "and")
                          for g in graph.get("conjunctions") or []}
+        self.conj_meta = {g["target"]: g for g in graph.get("conjunctions") or []}
 
     def other(self, e, nid):
         return e["target"] if e["source"] == nid else e["source"]
 
 
-def _conj_rule(op):
-    """How a definitional whole follows from its parts, in words."""
-    return ("it holds exactly when ALL of them hold" if op == "and"
-            else "it holds exactly when AT LEAST ONE of them holds"
-            if op == "or" else f"it holds by the rule '{op}' over them")
+def _conj_rule(op, k=None, n=None, leak=0.0):
+    """How a definitional whole follows from its parts, in words: the five
+    logical operators pf 1.x writes (and / or / at_least k / exactly k /
+    at_most k), plus the leak when it is not negligible."""
+    count = f"{k} of its {n}" if (k is not None and n) else f"{k}" if k is not None else "k"
+    rule = {
+        "and": "it holds exactly when ALL of them hold",
+        "or": "it holds exactly when AT LEAST ONE of them holds",
+        "at_least": f"it holds exactly when AT LEAST {count} parts hold",
+        "exactly": f"it holds exactly when EXACTLY {count} parts hold, no more and no fewer",
+        "at_most": f"it holds exactly when AT MOST {count} parts hold (none holding counts)",
+    }.get(op, f"it holds by the rule '{op}' over them")
+    if leak and leak >= 0.005:
+        rule += (f" — with a small leak: rarely (about {leak:.0%} of the time) it "
+                 f"holds even when the rule is not met")
+    return rule
+
+
+def _part_role(op, k=None, n=None):
+    """What ONE part does for the whole, per operator."""
+    if op == "and":
+        return "one of the conditions it requires — it cannot hold without this"
+    if op == "or":
+        return "one of the ways it can hold — this alone suffices"
+    if op == "at_least":
+        return (f"one of the parts counted toward the {k or 'k'} it needs — this "
+                "contributes to the count, and alone settles nothing")
+    if op == "exactly":
+        return (f"one of the parts counted toward the exact {k or 'k'} — this "
+                "contributes to the count, and too many parts holding breaks it")
+    if op == "at_most":
+        return (f"one of the parts counted against the ceiling of {k or 'k'} — "
+                "this holding uses up part of the allowance")
+    return f"one of its parts under the rule '{op}'"
 
 
 def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
@@ -676,14 +705,12 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
 
     def _feed(e):
         direction, word = C.lr_to_phrase(e["lr"]) \
-            if not _reasons._is_strict(e) else ("strict", "strict")
+            if not C.is_legacy_strict(e) else ("strict", "strict")
         lab = ("strict" if direction == "strict"
                else f"{word} {'promoter' if direction == 'support' else 'inhibitor'}")
         return f"{geo.other(e, nid)} (edge {_reasons.edge_id(e)}, {lab})"
 
-    def _ucs(e):
-        return (e.get("undercutter_ids")
-                or ([e["undercutter_id"]] if e.get("undercutter_id") else []))
+    _ucs = pf_core.edge_gates
 
     role = chunking._ROLE.get(geo.nmap[nid].get("ntype"), "claim")
     nb = [f"YOUR NODE — {nid} [{role}]:"]
@@ -703,7 +730,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         nb.append("  - it lies BELOW the hypothesis, on the EFFECT side of "
                   "the case: an outcome its causes produce (see the "
                   "EFFECT NODES rule)")
-    if chunk["kind"] == "undercut":
+    if chunk["kind"] == "gate":
         own = set(chunk["own"])
         nb.append(gating.side_debate_line(
             [gating.gate_effect(e) for e in graph["edges"]
@@ -714,7 +741,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         eid = _reasons.edge_id(e)
         if e["source"] == nid:                      # cause role
             t = e["target"]
-            if _reasons._is_strict(e):
+            if C.is_legacy_strict(e):
                 nb.append(f"  - it STRICTLY brings about {t} (edge {eid}; "
                           f"strict edges carry no relation)")
             elif repair:
@@ -739,7 +766,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                                         gating.gate_effect(e)))
         else:                                       # effect role
             s = e["source"]
-            if _reasons._is_strict(e):
+            if C.is_legacy_strict(e):
                 nb.append(f"  - it is STRICTLY brought about by {s} "
                           f"(edge {eid}; {s} is written above and "
                           f"FIXED; strict edges carry no relation)")
@@ -779,7 +806,9 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         # a DEFINITIONAL whole on the cause side: written before its parts
         # (target first), which are then written AS PARTS OF IT
         members = geo.conj_sources[nid]
-        rule = _conj_rule(geo.conj_ops.get(nid, "and"))
+        meta = geo.conj_meta.get(nid, {})
+        rule = _conj_rule(geo.conj_ops.get(nid, "and"), meta.get("k"),
+                          len(members), meta.get("leak") or 0.0)
         nb.append(f"  - it is DEFINED by its constituents "
                   f"{', '.join(_fellow_label(m) for m in members)}: {rule} "
                   f"(a definition, not a causal link — its parts are "
@@ -791,21 +820,24 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
             continue
         others = sorted(set(members) - {nid})
         lab = ", ".join(_fellow_label(m) for m in others) or "nothing else"
-        rule = _conj_rule(geo.conj_ops.get(t, "and"))
-        if t in geo.down:
+        meta = geo.conj_meta.get(t, {})
+        rule = _conj_rule(geo.conj_ops.get(t, "and"), meta.get("k"), len(members),
+                          meta.get("leak") or 0.0)
+        if t in geo.down and not meta.get("operator"):
+            # a 0.x noisy-AND conjunctive effect; a 1.x definitional whole on
+            # the effect side is still a DEFINITION (its parts may straddle
+            # the hypothesis) and takes the constituent wording below
             nb.append(f"  - it is one of the JOINT causes of the effect {t} "
                       f"(written after this one), together with {lab}: {t} "
                       f"comes about only when all of them hold")
         else:
             op = geo.conj_ops.get(t, "and")
-            part = ("one of the conditions it requires — it cannot hold "
-                    "without this" if op == "and" else
-                    "one of the ways it can hold — this alone suffices")
-            nb.append(f"  - it is a CONSTITUENT of {t} (written above, "
-                      f"FIXED), alongside {lab}: {rule}; this node is "
-                      f"{part}. Write a PART of what {t} means — more "
-                      f"concrete than {t}, never a cause of it and never "
-                      f"a rewording of it")
+            part = _part_role(op, meta.get("k"), len(members))
+            nb.append(f"  - it is a CONSTITUENT of {t} ({_fellow_label(t)}"
+                      f"{', FIXED' if t in case else ''}), alongside {lab}: "
+                      f"{rule}; this node is {part}. Write a PART of what {t} "
+                      f"means — more concrete than {t}, never a cause of it "
+                      f"and never a rewording of it")
     if len(as_effect_of) > 1:
         nb.append(f"    it is ONE outcome with "
                   f"{len(as_effect_of)} causes above: each must be able "
@@ -866,9 +898,7 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
             mkey = f"{e['source']}->{e['target']}"
             if mkey not in reg:
                 continue
-            ucs = (e.get("undercutter_ids")
-                   or ([e["undercutter_id"]]
-                       if e.get("undercutter_id") else []))
+            ucs = pf_core.edge_gates(e)
             if any(nid == uc or nid in
                    chunking.undercutter_cluster(graph, uc) for uc in ucs):
                 ns = {"label": f"{mkey}/undercutter",
@@ -988,9 +1018,9 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                   for p in case.values()}
     for nid in order:
         # the edges this call writes: ALL of the node's narrated
-        # defeasible edges — the other endpoint is already annotated
+        # causal edges — the other endpoint is already annotated
         pairs = [e for e in geo.narrated.get(nid, ())
-                 if not _reasons._is_strict(e) and geo.other(e, nid) in case]
+                 if not C.is_legacy_strict(e) and geo.other(e, nid) in case]
 
         # ── YOUR NODE + YOUR STRAND / DOMAINS TO AVOID + YOUR EDGES ──
         tail = ([""] + _neighbourhood_lines(graph, chunk, nid, case, geo)
@@ -1020,9 +1050,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         mint = []
         for e in geo.narrated.get(nid, ()):
             mkey = f"{e['source']}->{e['target']}"
-            ucs = (e.get("undercutter_ids")
-                   or ([e["undercutter_id"]]
-                       if e.get("undercutter_id") else []))
+            ucs = pf_core.edge_gates(e)
             if ucs and geo.other(e, nid) in case and mkey not in minted_keys:
                 mint.append((mkey, ucs, gating.gate_effect(e)))
         if mint:

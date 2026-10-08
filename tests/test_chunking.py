@@ -73,11 +73,11 @@ def check(graph, chunks, hyp, *, min_size=3, label=""):
 
 def show(chunks):
     for c in chunks:
-        uo = f" undercut_of={c['undercut_of']}" if c["undercut_of"] else ""
+        uo = f" gated_edge={c['gated_edge']}" if c["gated_edge"] else ""
         print(f"  {c['id']:4} {c['kind']:8} own={c['own']} "
               f"inputs={c['inputs']} head={c['head']} "
               f"targets={c['targets']}{uo}")
-        for s, t, u in c["undercuts"]:
+        for s, t, u in c["gatings"]:
             print(f"        undercut: {u} voids {s}->{t}")
 
 
@@ -122,7 +122,7 @@ def test_example():
         # the chunk owning the attacked edge's SOURCE
         host = owner[e["source"]]
         assert u in host["own"], (u, host["id"], host["own"])
-        assert (e["source"], e["target"], u) in host["undercuts"]
+        assert (e["source"], e["target"], u) in host["gatings"]
     print("[example] OK — undercutter heads OWNED by the attacked-edge chunk")
 
 

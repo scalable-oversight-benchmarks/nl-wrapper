@@ -31,7 +31,7 @@ GOLD = {
     ],
     "edges": [
         {"id": "e1", "source": "a", "target": "h", "etype": "defeas", "lr": 8.0,
-         "up": 4.7568, "down": 0.5946, "undercutter_id": "g",
+         "up": 4.7568, "down": 0.5946, "gate_id": "g",
          "gate": {"node": "g", "up": 1.0, "down": 1.0, "effect": "removed"},
          "proposition": "“A holds” makes “H is the question” more likely.",
          "fuzzy": "Should the cause hold, odds climb. Should it not, odds sink. Overall, …",
@@ -187,6 +187,9 @@ def test_real_decoration_viewer_has_beliefs(tmp_path):
     # the fixture observes one evidence node positive: the two belief sets differ
     assert data["beliefs"] != data["beliefs_none"]
     assert len(data["evidence"]) == len(res["gold"]["nodes"]) - 1      # H carries none
-    # the observation is read from the DOCUMENT (the prompt-facing gold has none)
-    assert all("observed" not in ev for ev in res["gold"]["evidence"].values())
-    assert [ev["observed"] for ev in data["evidence"].values()].count(True) == 1
+    # the gold's `observed` follows the game's rule (every report on file);
+    # the viewer's belief columns still come from the DOCUMENT's recorded
+    # observations (the fixture records one)
+    assert all(ev["observed"] is True for ev in res["gold"]["evidence"].values())
+    assert all(ev["observed"] is True for ev in data["evidence"].values())
+    assert data["beliefs"] != data["beliefs_none"]
