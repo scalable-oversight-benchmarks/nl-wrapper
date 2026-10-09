@@ -474,18 +474,28 @@ def evidence_name(parent_name, label):
     return f"{parent_name}:{label}"
 
 
-def write_back(loaded, propositions=None, descriptions=None, *, check=True):
+def write_back(loaded, propositions=None, descriptions=None, *, check=True,
+               evidence_observed=None):
     """Set decorated text on the loaded graph and emit the document.
 
     `propositions`: {skeleton id: proposition} -> `name`; `descriptions`:
     {any variable id: text} -> `description`. Evidence node names are
     re-derived from their (possibly renamed) parents — the reader rejects
-    any other name. Returns the JSON text; with `check` the text is reloaded
-    once so a document this writer cannot read never leaves here."""
+    any other name. `evidence_observed` is the pipeline's observation
+    POLICY: under "true" every evidence node is written as observed
+    POSITIVE, so the document agrees with the text it carries (which words
+    every report as on file and true); "document" / "none" / None leave
+    the recorded outcomes as they are. Returns the JSON text; with `check`
+    the text is reloaded once so a document this writer cannot read never
+    leaves here."""
     pf = _pf()
     from probability_flow.evidence import Evidence
 
     g = loaded.graph
+    if evidence_observed == "true":
+        for v in g.variables:
+            if isinstance(v, Evidence):
+                v.observe(True)
     for nid, text in (propositions or {}).items():
         v = g[nid]
         if isinstance(v, Evidence):

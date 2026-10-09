@@ -424,8 +424,12 @@ failure the node rewritten is the one bound to the fewest other nodes'
 existing decorations.
 
 A generated document carries the sampled **ground-truth world** (per
-variable `metadata.ground_truth`, and each evidence node's drawn `observed`
-outcome). Neither ever reaches a prompt: the adapter strips the world from
+variable `metadata.ground_truth`). pf draws each evidence node's `observed`
+outcome from that world too (no generator knob), but the reveal game has
+every report on file and positive, so `tools/generate_cg.py` pins every
+report `observed: true` (`--observations drawn` keeps pf's outcomes) and the
+write-back does the same under `--evidence-observed true`, so the decorated
+document agrees with its text. Neither ever reaches a prompt: the adapter strips the world from
 what it exposes and the prompt-facing skeleton carries no observations; the
 written document carries both through untouched (pf's own `leaks_ground_truth`
 is the test).
@@ -450,23 +454,22 @@ schema has no slot for yet (templates, reasons, per-edge relations, gate and
 constituent text), `causal-graph.png` (pf's renderer) and `viewer.html` —
 the interactive viewer for these decorations (`nl_wrapper.cg_viewer`, also
 reached through `tools/graph_viewer.py <dir-or-document> [--layout
-radial|layered]`): by default the 0.x argument renderer's own picture, ported
-into `nl_wrapper.cg_radial` — its radial layout (the hypothesis at the
-centre, each d-separated strand in its own sector with the depth rings
-growing outward, the effect side in an arc at the bottom, edges bowed clear
-of nodes) and its matplotlib drawing (serif labels fitted into premise boxes
-and conclusion circles, edges on the graded promote/inhibit colour scale with
-the colourbar, `or=` edge labels, the legend), with gates in the undercutter's
-role (dotted purple arrows onto the midpoint of the arc they modulate; the
-gate node rings with the source it modulates), constitutive links in the
-conjunction's (amber `&` / `∨`), and virtual evidence as a CHIP on its
-claim's shoulder in pf's own renderer's convention (a ring while the
-instrument is idle; once it has fired, which way it moved the claim and by
-how many bits, read from the document's recorded observations) — each item
-clickable, the chip included, with the numbers the text must land and pf's
-posteriors in the side panel. Without matplotlib a plain-SVG version
-of the same layout is drawn. It renders an undecorated document too
-(placeholder names, template text). `--hypothesis`
+tree|layered]`): by default pf's own tree picture (`probability_flow.viz.
+render`, wired in `nl_wrapper.cg_tree`) — causes above effects in ranks,
+routed edges, a blue arrow for a constitutive link, a pole-and-throws switch
+for a gate with both weights labelled, a chip on a claim for virtual
+evidence (a ring while the instrument is idle; once it has fired, which way
+it moved the claim and by how many bits, read from the document's recorded
+observations), a thick border on the hypothesis and the engine's probability
+bars — with invisible hit areas laid over every node box, chip, edge,
+constitutive link and gate link, so each item is clickable and opens the
+text and the numbers it must land, plus pf's posteriors, in the side panel.
+Boxes show variable ids; the propositions live in the panel. Without
+matplotlib (or without the document) a plain layered SVG is drawn instead.
+The radial argument picture is the 0.x viewer's (`nl_wrapper.viewer`,
+pf 0.x's own renderer); it no longer draws 1.x documents. The viewer
+renders an undecorated document too (placeholder names, template text).
+`--hypothesis`
 supplies the debated variable for a skeleton that names none. Noisy CPDs are
 out of scope — which is why `tools/generate_cg.py`'s presets keep the
 generator's noisy conjunction / disjunction families at 0 (its "definitional"

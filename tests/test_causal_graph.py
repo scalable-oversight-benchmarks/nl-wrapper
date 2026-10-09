@@ -331,3 +331,21 @@ def test_shipped_examples_load():
     assert (v4.kind, v4.operator, set(v4.constituents)) == ("definitional", "and", {"v1", "v2"})
     for n in S.nodes.values():
         assert n.credence_source == "reveal" and 0 < n.starting_credence < 1
+
+
+def test_write_back_pins_every_report_positive_under_the_true_policy():
+    """The decorated document must agree with its text: under the "true"
+    policy every evidence node is written as observed positive; other
+    policies leave the recorded outcomes alone."""
+    from probability_flow.evidence import Evidence
+    g = build()
+    ev = [v for v in g.variables if isinstance(v, Evidence)]
+    ev[0].observe(False)
+    ev[1].observe(None)
+    loaded = cg.load(g.to_json())
+    kept = pf.CausalGraph.from_json(cg.write_back(loaded, evidence_observed="document"))
+    states = {v.id: v.observed for v in kept.variables if isinstance(v, Evidence)}
+    assert states[ev[0].id] is False and states[ev[1].id] is None
+    loaded = cg.load(g.to_json())
+    forced = pf.CausalGraph.from_json(cg.write_back(loaded, evidence_observed="true"))
+    assert all(v.observed is True for v in forced.variables if isinstance(v, Evidence))

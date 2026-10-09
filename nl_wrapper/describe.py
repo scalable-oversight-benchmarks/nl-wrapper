@@ -240,18 +240,21 @@ def factor_template(up, down, s, t):
 
 
 def evidence_template(ev, claim_q):
-    """The deterministic evidence sentence. For a report ON FILE (the
+    """The deterministic evidence sentence, BAND WORDS ONLY — the fuzzy
+    field is what the game reveals, and a number in it would hand the
+    reader the gold (ruling 2026-10-09). For a report ON FILE (the
     skeleton's `factor`, LR+ under the game's rule): 'Given the report on
-    file, the odds of “claim” rise by about 3x (noticeable).' For a report
-    whose outcome is not known: the two row probabilities in prior bands."""
+    file, the odds of “claim” rise by a noticeable factor.' — the same
+    wording as the edge template. For a report whose outcome is not known:
+    the two row probabilities in prior bands."""
     fac = ev.get("factor")
     if fac is not None:
         direction, word = C.factor_to_phrase(fac)
         if direction == "none":
             return f"Given the report on file, the odds of {claim_q} are unchanged."
         verb = "rise" if direction == "up" else "fall"
-        return (f"Given the report on file, the odds of {claim_q} {verb} by about "
-                f"{C._magnitude_str(fac)}x ({word}).")
+        return (f"Given the report on file, the odds of {claim_q} {verb} by a "
+                f"{word} factor.")
     p_if, p_if_not = ev.get("p_if"), ev.get("p_if_not")
     if p_if is None or p_if_not is None:
         return f"An observation on file reads on {claim_q}."
@@ -311,7 +314,8 @@ def constituent_template(operator, s, t, k=None, n=None, leak=0.0):
         body = (f"{s} is one of the conditions {t} requires: {t} cannot hold "
                 f"without it, and it alone does not settle {t}.")
     if leak and leak >= 0.005:
-        body += f" Rarely (about {leak:.0%} of the time) {t} holds regardless."
+        # band word only: the fuzzy field is revealed, the leak is gold
+        body += f" Rarely, {t} holds regardless."
     return body
 
 

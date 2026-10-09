@@ -524,8 +524,10 @@ the instrument is and what it reported, never a verdict on the claim — and
 (b) ONE clause, "Given this, …", saying what that fact being true does to
 the claim's odds, landing LR₊ = p_if / p_if_not in the factor bands (the
 same reading as a causal edge's up factor). The deterministic template reads
-"Given the report on file, the odds of “claim” rise by about 3x
-(noticeable)." The evidence gate recovers that one factor (`EvidenceFactor
+"Given the report on file, the odds of “claim” rise by a noticeable
+factor." (band word only, like the edge template — the 2026-10-09 ruling
+removed the "about 3x" the first cut carried, since the fuzzy field is what
+the game reveals). The evidence gate recovers that one factor (`EvidenceFactor
 Estimate`, ±2 bands, direction, escalation to 3 votes) like the edge gate.
 
 The code stays general: the skeleton's `observed` / `factor` follow a
@@ -539,8 +541,10 @@ read by default (ground-truth hygiene).
 Measured motivation (run 2, 2026-10-07): under the old two-likelihood text
 the judge read p_if +0.21 high and p_if_not −0.12 low, i.e. LR₊ 2.2× (1.1
 bits) stronger than gold; "weak" edge factors read +0.85 bits high and
-"unlikely" starting credences −0.16 low. Bands left as they are until the
-next run re-measures under the new text.
+"unlikely" starting credences −0.16 low. Re-measured on run 3 (2026-10-08,
+gen20b-s17 × kic9-dimming, `tools/measure_calibration.py`): evidence LR₊
+median +0.06 bits (23 judgments, none in the wrong direction, one beyond two
+bands), edge UP +0.14 bits, DOWN −0.06 bits. The bands stay.
 
 Still open: noisy CPDs on ordinary nodes (deferred by ruling); factor-band
 probe and the band re-cut question above; schema slots for decoration text
@@ -599,6 +603,24 @@ probe and the band re-cut question above; schema slots for decoration text
   UPSTREAM / DOWNSTREAM / ASIDE and names the designed connections it must
   not flag; its confirmer drops geometry-exempt pairs (the old bypass) and
   frames each confirmation by the pair's own meet.
+- **Every report on file and positive (2026-10-09, user).** pf's generator
+  draws each evidence outcome from the sampled world (`_observe_evidence`;
+  no `GraphSpec` knob — about three in four come back negative) and the
+  decoration words every report as on file and true, so a generated
+  document and its text disagreed. Closed on nl-wrapper's side:
+  `tools/generate_cg.py` pins every report positive (`--observations
+  all-true`, default; `drawn` keeps pf's outcomes), and `causal_graph.
+  write_back(evidence_observed="true")` does the same on the decorated
+  document, so the viewer's "recorded" column matches the text. Example
+  documents and run 3's document rewritten accordingly.
+- **Viewer picture = pf's tree (2026-10-09, user).** `nl_wrapper/cg_tree.py`
+  draws the document with `probability_flow.viz.render` (ids as box labels,
+  evidence chips renamed with their claims) and overlays hit areas from
+  `viz.layout` (node boxes, edge bends, gate poles) and from the chip text
+  artists; `cg_viewer.write_viewer(layout_name="tree")` is the default,
+  "layered" the no-matplotlib / no-document fallback. `cg_radial.py` (the
+  0.x radial port over the gold dict) is deleted: the radial picture is the
+  0.x viewer's only.
 - **Blurb gates retire under "factors"; observation gate added.** The
   prior gate and blurb gate run only for 0.x semantics. `qc.
   run_observation_gate` (kind `qc_observation`, schema

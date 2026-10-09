@@ -696,7 +696,7 @@ def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
                 "estimates": [round(e, 4) for e in ests],
                 "note": (f"evidence text graded at {med:g}x (median of {len(ests)}); "
                          f"the report {'raises' if g_dir == 'up' else 'lowers'} the "
-                         f"odds by {C._magnitude_str(factor)}x ({g_word})"
+                         f"odds by a {g_word} factor"
                          + (f" — {note}" if note else ""))}
 
     def _ask_rows(_i=0):
@@ -878,13 +878,29 @@ def _norm_token(t):
     return t[:-1] if len(t) > 3 and t.endswith("s") else t
 
 
-def blurb_variety(prior_reasons, graph=None, min_ngram=4):
+def blurb_variety(prior_reasons, graph=None, min_ngram=4, exempt_texts=()):
     """Deterministic source-variety check over FILLED blurbs. Returns
     collision dicts (`nodes` lists the pair, first-seen first) with
     level="failure" or level="warning". Pass `graph` so co-parent pairs
     (sources of a common target) can be held to the strict standard;
-    without it every shared_phrase is a warning."""
+    without it every shared_phrase is a warning. `exempt_texts` (the
+    topic's hypothesis and world blurb) name the case's shared furniture:
+    a proper-noun phrase found there — or sharing a content token with
+    one found there ("KIC-9" when the hypothesis names star KIC-9) — is
+    the subject every entry naturally mentions, not a source vouching
+    twice, so it never counts as a named_source collision (the same rule
+    `prop_variety` applies)."""
     cores = {nid: blurb_core(b) for nid, b in prior_reasons.items()}
+    ex_phrases, ex_tokens = set(), set()
+    for t in exempt_texts:
+        for ph in _pn_phrases(str(t)):
+            ex_phrases.add(ph)
+            ex_tokens.update(_norm_token(w) for w in ph.split()
+                             if w not in _VARIETY_STOP)
+
+    def _furniture(ph):
+        return (ph in ex_phrases
+                or any(_norm_token(w) in ex_tokens for w in ph.split()))
     ladder_seqs, vocab = [], set()
     for r in C.SOURCE_LADDER:
         for k in ("root", "internal", "fallback", "register"):
@@ -907,6 +923,8 @@ def blurb_variety(prior_reasons, graph=None, min_ngram=4):
     out, seen_pn = [], {}
     for nid in sorted(cores):
         for ph in sorted(_pn_phrases(cores[nid])):
+            if _furniture(ph):
+                continue
             first = seen_pn.setdefault(ph, nid)
             if first != nid:
                 out.append({

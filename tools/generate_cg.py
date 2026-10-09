@@ -44,6 +44,8 @@ PRESETS = {
                        {"n": 0, "m": 1, "size": 3}],
         "share_prob": 0.25, "gate_prob": 0.4, "gate_size_range": [1, 3],
         "definitional_prob": 0.4,
+        # no noisy CPD families (the mode refuses them); uniform anchoring
+        "conjunction_prob": 0.0, "disjunction_prob": 0.0, "anchor_rule": "uniform",
     },
     "large": {
         "structures": [{"n": 1, "m": 1, "size": 6},
@@ -53,6 +55,7 @@ PRESETS = {
                        {"n": 0, "m": 2, "size": 4}],
         "share_prob": 0.3, "gate_prob": 0.4, "gate_size_range": [1, 3],
         "definitional_prob": 0.4,
+        "conjunction_prob": 0.0, "disjunction_prob": 0.0, "anchor_rule": "uniform",
     },
 }
 
@@ -87,10 +90,31 @@ def parse_seeds(text):
     return out
 
 
-def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print):
+OBSERVATIONS = ("all-true", "drawn")
+
+
+def observe_all_true(graph):
+    """Pin every evidence node to a POSITIVE report (the reveal game's rule:
+    a claim's virtual evidence is on file and true at its reveal). pf's
+    generator draws each report from the sampled world instead — about
+    three in four come back negative — and offers no knob for it, so the
+    document is corrected here before it is written. Returns the graph."""
+    from probability_flow.evidence import Evidence
+    for v in graph.variables:
+        if isinstance(v, Evidence):
+            v.observe(True)
+    return graph
+
+
+def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print,
+                       observations="all-true"):
     """Generate one document per seed into `out_dir`; returns the paths
-    written. A seed the generator cannot satisfy is reported and skipped."""
+    written. A seed the generator cannot satisfy is reported and skipped.
+    `observations`: "all-true" (default; see `observe_all_true`) or
+    "drawn" (pf's world-sampled outcomes, kept as generated)."""
     from probability_flow.generate import GenerationError, check_reveal_legal, generate
+    if observations not in OBSERVATIONS:
+        raise ValueError(f"observations must be one of {OBSERVATIONS}")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
@@ -100,6 +124,8 @@ def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print):
         except (GenerationError, ValueError) as e:
             log(f"seed {seed}: skipped ({type(e).__name__}: {e})")
             continue
+        if observations == "all-true":
+            observe_all_true(g)
         check_reveal_legal(g)
         path = out_dir / f"gen-{seed}.causal-graph.json"
         path.write_text(g.to_json())
@@ -133,10 +159,14 @@ def main(argv=None):
                          "probability_flow.generate.GraphSpec)")
     ap.add_argument("--viewer", action="store_true",
                     help="also write a skeleton viewer.html per document")
+    ap.add_argument("--observations", choices=OBSERVATIONS, default="all-true",
+                    help="every report on file and positive (the game's rule, "
+                         "default) or pf's world-drawn outcomes")
     args = ap.parse_args(argv)
     seeds = parse_seeds(args.seeds) if args.seeds else [args.seed if args.seed is not None else 0]
     spec = make_spec(args.preset, json.loads(args.spec) if args.spec else None)
-    paths = generate_documents(seeds, spec, args.out, viewer=args.viewer)
+    paths = generate_documents(seeds, spec, args.out, viewer=args.viewer,
+                               observations=args.observations)
     print(f"{len(paths)} document(s) in {args.out}")
 
 

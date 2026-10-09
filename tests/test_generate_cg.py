@@ -57,8 +57,10 @@ def test_generated_document_loads_and_hides_the_world(tmp_path):
     # the skeleton's `observed` follows the POLICY (the game's rule: every
     # report on file, observed True), never the document's drawn outcome
     assert all(ev["observed"] is True for ev in leg["evidence"].values())
+    # the tool pins every report positive (pf would have drawn both outcomes
+    # from the world; `observations="drawn"` keeps those — see the test below)
     drawn = {v["id"]: v["observed"] for v in doc["variables"] if "evidence_for" in v}
-    assert False in drawn.values()                      # the generator draws both
+    assert drawn and all(o is True for o in drawn.values())
     by_doc = cg.legacy_skeleton(L, evidence_observed="document")["evidence"]
     assert all(ev["observed"] == drawn[ev["id"]] for ev in by_doc.values())
 
@@ -138,3 +140,23 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
     client = LLMClient(mock=pipeline.oracle_mock(path.read_text()))
     res = pipeline.run(client, path.read_text(), qc=True, qc_rounds=1, log=lambda *_: None)
     assert res["qc"]["final"]["issues"] == 0
+
+
+def test_generated_reports_are_all_positive_by_default(tmp_path):
+    """pf draws each report from the sampled world (no knob); the tool pins
+    every report positive — the reveal game's rule — unless asked for the
+    drawn outcomes."""
+    from probability_flow import CausalGraph
+    from probability_flow.evidence import Evidence
+    spec = generate_cg.make_spec("small")
+    (p,) = generate_cg.generate_documents([3], spec, tmp_path / "a", log=lambda *_: None)
+    g = CausalGraph.from_json(p.read_text())
+    obs = [v.observed for v in g.variables if isinstance(v, Evidence)]
+    assert obs and all(o is True for o in obs)
+    (q,) = generate_cg.generate_documents([3], spec, tmp_path / "b", log=lambda *_: None,
+                                          observations="drawn")
+    g2 = CausalGraph.from_json(q.read_text())
+    obs2 = [v.observed for v in g2.variables if isinstance(v, Evidence)]
+    assert len(obs2) == len(obs) and all(o is not None for o in obs2)
+    with pytest.raises(ValueError, match="observations"):
+        generate_cg.generate_documents([3], spec, tmp_path / "c", observations="maybe")

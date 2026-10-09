@@ -380,6 +380,8 @@ main{display:flex;height:calc(100vh - 45px)}
 .legend .def::before{background:#e8f5e9;border:1px dashed #2e7d32}
 .legend .ev::before{background:#f2f2f2;border:1px dashed #888}
 .legend .gate::before{background:#8a3ab9;border-radius:50%}
+.legend .tree-hyp::before{background:#fff;border:2px solid #1b1f24}
+.legend .tree-def::before{background:#f4f7fb;border:1px solid #9aa5b1}
 [id^="hit:"]{cursor:pointer}
 [id^="hit:node:"] rect,[id^="hit:ev:"] rect{transition:fill .08s}
 [id^="hit:node:"]:hover rect,[id^="hit:ev:"]:hover rect{fill:var(--hover)}
@@ -571,8 +573,32 @@ sel.onchange=()=>{if(sel.value) select(sel.value);};
 """
 
 
+_LEGEND_TREE = """\
+<div class="legend"><span class="tree-hyp">hypothesis (thick border)</span>
+<span class="tree-def">definitional (tinted box; blue arrows from its parts)</span>
+<span>grey arrow = causal link</span>
+<span>pole + two throws = gate: base weight / weight while the gate holds, blade at the gate's credence</span>
+<span>chip: ○ idle, ▲/▼ bits once the instrument fired</span>
+<span>bars = pf's posteriors under the document's recorded observations</span></div>"""
+
+_LEGEND_LAYERED = """\
+<div class="legend"><span class="hyp">hypothesis</span><span class="root">root (prior)</span>
+<span class="claim">claim (starting credence)</span><span class="def">definitional (AND / OR)</span>
+<span class="ev">evidence chip: ○ idle, ▲/▼ bits once fired</span><span class="gate">gate → modulated edge</span>
+<span>blue edge promotes · red inhibits · green dotted = constitutive</span></div>"""
+
+_HINT_TREE = ("Click a node box, an arrow, a gate's dashed link, a blue constitutive "
+              "arrow, or an evidence chip to read its text here.")
+_HINT_LAYERED = ("Click a node, an edge (its line or its <b>eNN</b> badge), a gate "
+                 "arrow, a green constitutive link, or an evidence square to read "
+                 "its text here.")
+
+
 def build_html(svg, data, title, subtitle, wrap_class=""):
     data_js = json.dumps(data).replace("</", "<\\/")
+    tree = wrap_class == "mpl"
+    legend = _LEGEND_TREE if tree else _LEGEND_LAYERED
+    hint = _HINT_TREE if tree else _HINT_LAYERED
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>{html.escape(title)}</title>
@@ -582,21 +608,16 @@ def build_html(svg, data, title, subtitle, wrap_class=""):
 <span class="zoom"><select id="picker"><option value="">jump to…</option></select>
 <button id="zout">−</button><span id="zl">100%</span><button id="zin">+</button>
 <button id="zreset">100%</button><button id="zfit">fit</button></span></header>
-<div class="legend"><span class="hyp">hypothesis</span><span class="root">root (prior)</span>
-<span class="claim">claim (starting credence)</span><span class="def">definitional (AND / OR)</span>
-<span class="ev">evidence chip: ○ idle, ▲/▼ bits once fired</span><span class="gate">gate → modulated edge</span>
-<span>blue edge promotes · red inhibits · green dotted = constitutive</span></div>
+{legend}
 <main>
 <div id="graph"><div class="wrap {wrap_class}">{svg}</div></div>
-<aside id="panel"><div class="hint">Click a node, an edge (its line or its <b>eNN</b> badge),
-a gate arrow, a green constitutive link, or an evidence square to read its text here.
+<aside id="panel"><div class="hint">{hint}
 <b>Numeric (judge)</b> shows the proposition with the numbers the text must land —
 starting credence, the two odds factors, the gated pair, the two observation
 likelihoods — and pf 1.2's enumerator posteriors when the decorated document is
 available; <b>Fuzzy</b> shows the composed fuzzy field; <b>Parts</b> the raw blurb /
 clauses + template. Links jump to neighbours; Esc clears; ±/100%/fit zoom; the picker
-lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>, topology
-<b>{html.escape(str(data.get("topology")))}</b>.</div></aside>
+lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>.</div></aside>
 </main>
 <script>const DATA = {data_js};</script>
 <script>{JS}</script>
@@ -643,35 +664,43 @@ def _load_source(source):
     return raw, (doc_p.read_text() if doc_p.exists() else None), p.stem
 
 
-def write_viewer(source, out, title=None, layout_name="radial"):
+def write_viewer(source, out, title=None, layout_name="tree"):
     """Render a causal-graph decoration to a self-contained viewer.html at
-    `out`. `layout_name` is "radial" (default — the 0.x argument renderer's
-    picture, ported in `cg_radial`: hypothesis at the centre, d-separated
-    strands in sectors, effects in a bottom arc, gates onto the modulated
-    arc) or "layered" (causes above effects). Returns the output path."""
+    `out`. `layout_name` is "tree" (default — probability-flow's own
+    picture, `viz.render`: causes above effects, switches for gates, chips
+    for evidence, engine probabilities; needs the document and matplotlib,
+    and falls back to "layered" without them) or "layered" (nl-wrapper's
+    plain SVG, causes above effects, no numbers). The radial argument
+    picture is the 0.x viewer's (`nl_wrapper.viewer`). Returns the output
+    path."""
     gold, document, stem = _load_source(source)
     if gold.get("schema") != "causal-graph":
         raise ValueError("cg_viewer renders causal-graph (probability-flow 1.2) "
                          "decorations; use nl_wrapper.viewer for 0.x graphs")
     data = prepare(gold, document)
     wrap_class = ""
-    if layout_name == "radial":
-        from . import cg_radial
-        pos, meta = cg_radial.radial_positions(gold)
-        try:
-            # the 0.x renderer's own picture (matplotlib, serif, LR colour
-            # scale, legend, colourbar) with gid-tagged hit areas
-            svg = cg_radial.render_matplotlib_svg(
-                gold, data, pos, meta,
-                title=f"{len(gold['nodes'])} nodes, {len(gold['edges'])} edges")
-            wrap_class = "mpl"
-        except ImportError:                    # no matplotlib: the plain SVG
-            svg, _ = cg_radial.render_svg(gold, data, pos, meta)
-    elif layout_name == "layered":
+    svg = None
+    if layout_name == "tree":
+        if document is not None:
+            try:
+                from . import cg_tree
+                svg = cg_tree.render_svg(
+                    gold, document,
+                    title=f"{len(gold['nodes'])} nodes, {len(gold['edges'])} edges")
+                wrap_class = "mpl"
+            except ImportError:            # no matplotlib / no pf 1.x
+                svg = None
+        if svg is None:
+            layout_name = "layered"
+    if layout_name == "layered":
         pos, width, height = layout(gold)
         svg = render_svg(gold, data, pos, width, height)
-    else:
-        raise ValueError(f"unknown layout {layout_name!r} (radial | layered)")
+    elif layout_name == "radial":
+        raise ValueError("the radial picture is the 0.x viewer's "
+                         "(nl_wrapper.viewer); causal-graph documents render "
+                         "as a tree (or layered)")
+    elif svg is None:
+        raise ValueError(f"unknown layout {layout_name!r} (tree | layered)")
     n_ev = len(gold.get("evidence") or {})
     subtitle = (f"{len(gold['nodes'])} nodes · {len(gold['edges'])} edges · "
                 f"{len(gold.get('gates') or [])} gate(s) · {n_ev} evidence chip(s)"

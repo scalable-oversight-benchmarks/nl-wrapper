@@ -236,3 +236,16 @@ def test_healing_round_repairs_surviving_collision():
     # the healing feedback names the colliding pair and demands a new source
     assert "with the blurb for node-1" in fb_calls[1]
     assert "DIFFERENT source" in fb_calls[1]
+
+
+def test_topic_furniture_is_not_a_named_source():
+    """The case's own subject (the star the hypothesis names) appears in
+    every entry about it; it is furniture, not a source vouching twice —
+    exempt via `exempt_texts`, the same rule prop_variety applies."""
+    pr = {"a": "“claim a”: The Dunmore catalogue's parallax for KIC-9 places it nearby.",
+          "b": "“claim b”: The Lanmere image of KIC-9 resolves a thick disk."}
+    assert any(f["kind"] == "named_source" and f["phrase"].lower().startswith("kic")
+               for f in qc.blurb_variety(pr))
+    hyp = "The anomalous dimming of star KIC-9 is caused by an orbiting dust cloud"
+    assert [f for f in qc.blurb_variety(pr, exempt_texts=(hyp,))
+            if f["kind"] == "named_source"] == []

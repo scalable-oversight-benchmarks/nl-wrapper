@@ -1110,11 +1110,11 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
                 else "ROOT condition (no causes)")
         if sourceless:
             lines.append(f"  - {nid} ({role}; starting credence "
-                         f"\"{C.prior_to_phrase(prior)}\", about "
-                         f"{prior:.0%}): \"{glossary[nid]}\"")
+                         f"\"{C.prior_to_phrase(prior)}\"): "
+                         f"\"{glossary[nid]}\"")
         else:
             lines.append(f"  - {nid} ({role}; rung \"{rung['rung']}\" — "
-                         f"{C.prior_to_phrase(prior)}, about {prior:.0%}): "
+                         f"{C.prior_to_phrase(prior)}): "
                          f"\"{glossary[nid]}\"")
         if nid in internal and causes.get(nid):
             cause_txt = "; ".join(f"\"{glossary[k]}\"" for k in causes[nid]
@@ -1259,8 +1259,7 @@ def evidence_factor_line(ev):
     if fac is not None:
         d, word = C.factor_to_phrase(fac)
         verb = {"up": "RAISES", "down": "LOWERS"}.get(d, "leaves unchanged")
-        return (f"effect band: the report {verb} the claim's odds — \"{word}\" "
-                f"(about {C._magnitude_str(fac)}x)")
+        return f"effect band: the report {verb} the claim's odds — \"{word}\""
     p1, p0 = ev.get("p_if"), ev.get("p_if_not")
     if p1 is None or p0 is None:
         return "effect band: unknown"
@@ -1269,9 +1268,8 @@ def evidence_factor_line(ev):
     d1, w1 = C.factor_to_phrase(lr_plus)
     d2, w2 = C.factor_to_phrase(lr_minus)
     return (f"effect band (report found): {'RAISES' if d1 == 'up' else 'LOWERS'} the "
-            f"odds, \"{w1}\" (about {C._magnitude_str(lr_plus)}x); effect_if_absent band "
-            f"(report not found): {'RAISES' if d2 == 'up' else 'LOWERS'} the odds, "
-            f"\"{w2}\" (about {C._magnitude_str(lr_minus)}x)")
+            f"odds, \"{w1}\"; effect_if_absent band (report not found): "
+            f"{'RAISES' if d2 == 'up' else 'LOWERS'} the odds, \"{w2}\"")
 
 
 def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
@@ -1483,7 +1481,7 @@ def constituent_texts_chunk(client, graph, chunk, glossary, topic, *,
         if g.get("k") is not None and g["operator"] in ("at_least", "exactly", "at_most"):
             rule = f"{g['operator']} {g['k']} of its {len(g['sources'])} parts"
         if (g.get("leak") or 0.0) >= 0.005:
-            rule += f", leak about {g['leak']:.0%}"
+            rule += ", with a small leak"
         base += [f"  - part {s}: \"{glossary[s]}\"",
                  f"      of the whole {t} (\"{glossary[t]}\"), rule \"{rule}\""]
     if feedback:

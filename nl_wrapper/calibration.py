@@ -292,19 +292,19 @@ def factor_half(factor, when, target):
     direction, word = factor_to_phrase(factor)
     if direction == "none":
         return f"if it turns out {when}, the odds of {target} are unchanged"
-    n = _magnitude_str(factor)
     verb = "multiplies" if direction == "up" else "divides"
-    return (f"if it turns out {when}, it {verb} the odds of {target} by "
-            f"{n}x ({word})")
+    return (f"if it turns out {when}, it {verb} the odds of {target} by a "
+            f"{word} factor")
 
 
 def factor_phrase(up, down, target):
     """The reading of an edge's number under the factors semantics, both
     halves spelled out against the target — the ledger / YOUR EDGES line:
     'promotes node-3: if it turns out true, it multiplies the odds of
-    node-3 by 2.8x (noticeable); if it turns out false, it divides the
-    odds of node-3 by 2.8x (noticeable)'. Never names q or the raw odds
-    ratio."""
+    node-3 by a noticeable factor; if it turns out false, it divides the
+    odds of node-3 by a noticeable factor'. BAND WORDS ONLY (ruling
+    2026-10-09: no writer prompt names a magnitude). Never names q or the
+    raw odds ratio."""
     up, down = float(up), float(down)
     if up == 1.0 and down == 1.0:
         return (f"has no bearing on {target} — whether it holds or not, "

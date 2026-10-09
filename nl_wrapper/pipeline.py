@@ -756,6 +756,18 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     conj_pairs = {(s, g["target"]) for g in graph.get("conjunctions") or []
                   for s in g["sources"]}
 
+    def _must_read(e):
+        """The strength an edge's relation must land, in BAND WORDS only
+        (ruling 2026-10-09: no writer-facing text names a magnitude): under
+        the factors semantics both halves of the factor phrase, otherwise
+        the 0.x odds-ratio word and phrase."""
+        if semantics == "factors" and e.get("up") is not None:
+            return ("the pair must read so that the cause "
+                    + C.factor_phrase(e["up"], e["down"], "the outcome"))
+        _, word = C.lr_to_phrase(e["lr"])
+        return (f"the pair must read as {word} — if established, it "
+                f"{C.odds_phrase(e['lr'])}")
+
     def _nrole(s, t):
         """(rewritten node, other, phrase for the other) of the (s, t)
         link, for repair feedback: the member to rewrite is the one bound
@@ -1660,7 +1672,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         """The variety net over blurbs + observations, minus pairs that are
         one claim's own two texts (its blurb and its observation share the
         claim's subject by construction — no cross-claim correlation)."""
-        return [f for f in qc_checks.blurb_variety(_variety_sources(), graph)
+        return [f for f in qc_checks.blurb_variety(_variety_sources(), graph,
+                                                   exempt_texts=_pv_exempt)
                 if _vbase(f["nodes"][0]) != _vbase(f["nodes"][1])]
 
     if fuzzy and (prior_reasons or evidence_texts):
@@ -1769,13 +1782,10 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
             # the same chunk are never rewritten
             regen, regen_keys = defaultdict(list), defaultdict(set)
             for f in mags:
-                e = emap[(f["source"], f["target"])]
-                _, word = C.lr_to_phrase(e["lr"])
                 nc = owner[narr[(f["source"], f["target"])]]
                 regen[nc].append(
                     f"- edge {f['source']} -> {f['target']}: {f['note']}; "
-                    f"the pair must read as {word} — if established, it "
-                    f"{C.odds_phrase(e['lr'])}")
+                    f"{_must_read(emap[(f['source'], f['target'])])}")
                 regen_keys[nc].add((f["source"], f["target"]))
             for s, t in list(lr_reasons):
                 if s in changed or t in changed:
@@ -2437,14 +2447,11 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                     f"restatement of {rel} — write a genuinely different "
                     f"{'cause' if nn == f['source'] else 'effect'}"))
             else:
-                e = emap[(f["source"], f["target"])]
-                _, word = C.lr_to_phrase(e["lr"])
                 flagged.append(
                     (("reason", (f["source"], f["target"])),
                      f.get("kind", "edge"),
                      f"- edge {f['source']} -> {f['target']}: {f['note']}; "
-                     f"the pair must read as {word} — if established, it "
-                     f"{C.odds_phrase(e['lr'])}"))
+                     f"{_must_read(emap[(f['source'], f['target'])])}"))
         for f in ver.get("restatement_recheck", {}).get("failures", []):
             nn, o, rel = _nrole(f["source"], f["target"])
             if nn not in owner:
@@ -3079,7 +3086,8 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                            constituent_texts=extras.get("constituent_texts"))
     document = decorations = None
     if loaded is not None:
-        document, decorations = _write_document(loaded, gold)
+        document, decorations = _write_document(loaded, gold,
+                                                evidence_observed=evidence_observed)
     p["rep"].stage(f"Stage 3 · decorate "
                    f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
     usage = client.usage_total()
@@ -3098,7 +3106,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
             "qc": qc_report, "usage": usage}
 
 
-def _write_document(loaded, gold):
+def _write_document(loaded, gold, evidence_observed=None):
     """The decorated 1.2 document (name/description written back through
     pf's writer) and the decoration SIDECAR — every field the schema has no
     slot for yet (docs/cpt-schema-mode-spec.md §2b), keyed by variable id,
@@ -3141,7 +3149,8 @@ def _write_document(loaded, gold):
             side["constitutive"].append(
                 {"target": c["target"], "operator": c["operator"],
                  "leak": c.get("leak", 0.0), "parts": c.get("parts", {})})
-    text = causal_graph.write_back(loaded, props, descs)
+    text = causal_graph.write_back(loaded, props, descs,
+                                   evidence_observed=evidence_observed)
     return text, side
 
 

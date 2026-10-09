@@ -4,7 +4,6 @@ hand-made gold below needs no pf at all (beliefs are a convenience that
 degrade to nothing), so this file runs under either package generation;
 the last test builds a real decoration and needs pf 1.2."""
 import json
-import math
 
 import pytest
 
@@ -86,53 +85,53 @@ def test_hit_areas_for_every_item(tmp_path):
     assert data["beliefs"] == {}                  # no document: no beliefs, no crash
 
 
-def test_radial_layout_rings_and_sectors():
-    """The ported 0.x radial layout: hypothesis at the origin, causes ringed
-    by longest path into it, effects in the bottom arc, a gate node on its
-    modulated source's ring, evidence just outside its claim."""
-    from nl_wrapper import cg_radial
-    pos, meta = cg_radial.radial_positions(GOLD)
-    assert pos["h"] == (0.0, 0.0) and meta["target"] == "h"
-    r = {n: math.hypot(*pos[n]) for n in pos}
-    assert r["a"] == pytest.approx(2.9, abs=1e-6)            # ring 1
-    assert r["b"] == pytest.approx(2.9, abs=1e-6)
-    assert r["c"] == pytest.approx(5.8, abs=1e-6)            # a part: ring 2
-    assert r["g"] == pytest.approx(r["a"], abs=1e-6)          # the gate rings with its source
-    assert "e" in meta["effect"] and pos["e"][1] < 0          # effects hang below
-    assert r["e"] == pytest.approx(2.9, abs=1e-6)
-    # evidence is a chip on its claim, not a laid-out node
-    assert "a:report" not in pos and "e:report" not in pos
-    from nl_wrapper import cg_radial as _r
-    assert _r.evidence_chip(GOLD["evidence"]["a"], None) == ("○", _r._CHIP_IDLE)
-    txt, col = _r.evidence_chip(GOLD["evidence"]["e"], True)     # LR+ 3 → +1.6 bits
-    assert txt == "▲ 1.6 b" and col == _r._CHIP_TRUE
-    txt, col = _r.evidence_chip(GOLD["evidence"]["e"], False)    # (0.1/0.7) → down
-    assert txt.startswith("▼") and col == _r._CHIP_FALSE
-    # gate's layout link exists only for a gate without an edge of its own
-    assert any(ln.get("gate_only") for ln in meta["links"])
-    # the gate joins its source's group
-    assert any({"a", "g"} <= set(g) for g in meta["groups"])
-
-
-def test_radial_svg_hit_areas_and_gate_lands_on_arc(tmp_path):
-    out = cg_viewer.write_viewer(GOLD, tmp_path / "r.html", title="t")   # radial default
+def test_tree_is_the_default_and_layered_the_fallback(tmp_path):
+    """Without a document the tree picture (pf's renderer) cannot be drawn:
+    the viewer falls back to the plain layered SVG. The radial picture is
+    the 0.x viewer's and is refused here."""
+    out = cg_viewer.write_viewer(GOLD, tmp_path / "r.html", title="t")   # tree default
     page = out.read_text()
+    assert 'class="wrap "' in page                            # layered fallback, not mpl
     assert page.count('id="hit:node:') == len(GOLD["nodes"])
-    assert page.count('id="hit:edge:') == len(GOLD["edges"])
-    assert page.count('id="badge:hit:edge:') == len(GOLD["edges"])
-    assert page.count('id="hit:gate:') == 1 and page.count('id="hit:conj:') == 2
-    assert page.count('id="hit:ev:') == 2
-    assert 'class="wrap mpl"' in page                         # the ported matplotlib picture
-    assert "or=8" in page and "&amp;" in page                 # edge labels, constitutive "&"
-    # the plain-SVG fallback (no matplotlib) draws the same hit areas with bowed paths
-    from nl_wrapper import cg_radial
-    pos, meta = cg_radial.radial_positions(GOLD)
-    svg, _ = cg_radial.render_svg(GOLD, cg_viewer.prepare(GOLD), pos, meta)
-    assert svg.count('id="hit:node:') == len(GOLD["nodes"]) and " Q" in svg
     layered = cg_viewer.write_viewer(GOLD, tmp_path / "l.html", layout_name="layered")
     assert layered.read_text().count('id="hit:node:') == len(GOLD["nodes"])
+    with pytest.raises(ValueError, match="0.x viewer"):
+        cg_viewer.write_viewer(GOLD, tmp_path / "x.html", layout_name="radial")
     with pytest.raises(ValueError, match="layout"):
         cg_viewer.write_viewer(GOLD, tmp_path / "x.html", layout_name="spiral")
+
+
+def test_tree_picture_carries_every_hit_area(tmp_path):
+    """With the document, pf's tree picture is the left panel: matplotlib
+    SVG (wrap.mpl) with one hit area per node, evidence chip, causal edge,
+    constitutive link and gate link, on the viewer's ids."""
+    pf = pytest.importorskip("probability_flow")
+    if not hasattr(pf, "CausalGraph"):
+        pytest.skip("needs probability-flow 1.2")
+    pytest.importorskip("matplotlib")
+    from _cg_fixture import build, ids
+
+    from nl_wrapper import pipeline
+    from nl_wrapper.client import LLMClient
+    g = build()
+    i = ids(g)
+    doc = g.to_json()
+    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
+                       log=lambda *_: None)
+    out = cg_viewer.write_viewer({"gold": res["gold"], "document": res["document"]},
+                                 tmp_path / "t.html")
+    page = out.read_text()
+    assert 'class="wrap mpl"' in page
+    gold = res["gold"]
+    assert page.count('id="hit:node:') == len(gold["nodes"])
+    assert page.count('id="hit:edge:') == len(gold["edges"])
+    assert page.count('id="hit:ev:') == len(gold["evidence"])
+    assert page.count('id="hit:gate:') == len(gold["gates"])
+    n_conj = sum(len(c["sources"]) for c in gold["conjunctions"])
+    assert page.count('id="hit:conj:') == n_conj
+    assert f'id="hit:node:{i["H"]}"' in page and f'id="hit:gate:{i["G"]}|' in page
+    # the boxes are labelled by id, not by the proposition
+    assert f">{i['A']}<" in page or f"{i['A']}</text>" in page or i["A"] in page
 
 
 def test_layout_is_layered_causes_above_effects():

@@ -94,7 +94,14 @@ def test_document_write_back_and_sidecar():
     assert side["gates"][0]["node"] == i["G"] and side["gates"][0]["gate_reason"]
     assert side["constitutive"][0]["operator"] == "and"
     assert set(side["evidence"]) == {g[k].evidence.id for k in i.values() if k != i["H"]}
-    # numbers untouched by the write-back
+    # numbers untouched by the write-back — modulo the observation policy:
+    # under "true" (the default) every report is written as observed
+    # positive, the state the text describes, so compare against the input
+    # graph with its reports pinned the same way
+    from probability_flow.evidence import Evidence
+    for v in g.variables:
+        if isinstance(v, Evidence):
+            v.observe(True)
     for v in g.variables:
         if v.is_binary:
             assert float(g2[v.id].posterior()) == pytest.approx(float(v.posterior()), abs=1e-12)

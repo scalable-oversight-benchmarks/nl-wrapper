@@ -141,7 +141,7 @@
     {
       "id": "v14",
       "name": "s0_v1:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v2",
       "label": "observation",
       "metadata": {
@@ -161,7 +161,7 @@
     {
       "id": "v16",
       "name": "s0_v3:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v4",
       "label": "observation",
       "metadata": {
@@ -201,7 +201,7 @@
     {
       "id": "v20",
       "name": "s1_v2:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v8",
       "label": "observation",
       "metadata": {
@@ -211,7 +211,7 @@
     {
       "id": "v21",
       "name": "s1_g0:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v9",
       "label": "observation",
       "metadata": {
@@ -241,7 +241,7 @@
     {
       "id": "v24",
       "name": "s2_v2:observation",
-      "observed": false,
+      "observed": true,
       "evidence_for": "v12",
       "label": "observation",
       "metadata": {

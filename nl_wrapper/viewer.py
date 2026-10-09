@@ -460,17 +460,19 @@ def write_viewer(source, out, title=None, layout_name="radial"):
     """Render `source` (dict or path: native superset gold, legacy graph,
     or a decorated dir) to a self-contained viewer.html at `out`. Returns
     the output path. A probability-flow 1.2 (causal-graph) decoration or
-    document is handed to `nl_wrapper.cg_viewer`, which draws its own
-    picture (`layout_name`: radial | layered; 0.x graphs are always
-    radial)."""
+    document is handed to `nl_wrapper.cg_viewer`, which draws pf's own
+    tree picture (its `layout_name`: tree | layered). The radial argument
+    picture is this 0.x viewer's: 0.x graphs are always radial, and the
+    default `layout_name` here maps to the tree for 1.x documents."""
     from . import cg_viewer
     try:
         probe = cg_viewer._load_source(source)[0]
     except Exception:            # noqa: BLE001 — not a readable gold; fall through
         probe = None
     if isinstance(probe, dict) and probe.get("schema") == "causal-graph":
-        return cg_viewer.write_viewer(source, out, title=title,
-                                      layout_name=layout_name)
+        return cg_viewer.write_viewer(
+            source, out, title=title,
+            layout_name="tree" if layout_name == "radial" else layout_name)
     if isinstance(source, (str, Path)):
         legacy, ninfo, einfo, stem, hyp_id, semantics = load(source)
     else:
@@ -506,9 +508,11 @@ def main(argv=None):
                     help="output html (default: <dir>/viewer.html or "
                          "<graph>.viewer.html)")
     ap.add_argument("--title", default=None)
-    ap.add_argument("--layout", default="radial", choices=["radial", "layered"],
-                    help="(1.2 documents) radial — the ported argument "
-                         "renderer, default — or layered")
+    ap.add_argument("--layout", default="radial",
+                    choices=["radial", "tree", "layered"],
+                    help="1.x documents: tree — pf's own picture, the default "
+                         "(the 0.x default name 'radial' maps to it) — or "
+                         "layered (plain SVG); 0.x graphs are always radial")
     args = ap.parse_args(argv)
     p = Path(args.graph)
     out = Path(args.out) if args.out else (

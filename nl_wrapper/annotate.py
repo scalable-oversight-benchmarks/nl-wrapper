@@ -662,8 +662,8 @@ def _conj_rule(op, k=None, n=None, leak=0.0):
         "at_most": f"it holds exactly when AT MOST {count} parts hold (none holding counts)",
     }.get(op, f"it holds by the rule '{op}' over them")
     if leak and leak >= 0.005:
-        rule += (f" — with a small leak: rarely (about {leak:.0%} of the time) it "
-                 f"holds even when the rule is not met")
+        rule += (" — with a small leak: rarely it holds even when the rule is "
+                 "not met")
     return rule
 
 
