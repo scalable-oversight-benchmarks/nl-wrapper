@@ -34,7 +34,7 @@ def test_cluster_pairs_enumeration():
     pairs = pipeline._cluster_pairs(G, TOPIC, GL, "hypothesis")
     keys = {tuple(p["key"]) for p in pairs}
     # branch x branch, uc x other branch, AND uc x its host branch (the
-    # Ardmore class — undercut gate only judges the head family)
+    # Ardmore class — gate-family gate only judges the head family)
     assert ("a1", "b1") in keys
     assert ("a1", "b1->hypothesis/gate") in keys
     assert ("b1", "b1->hypothesis/gate") in keys

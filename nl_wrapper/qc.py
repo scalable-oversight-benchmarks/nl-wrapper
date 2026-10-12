@@ -19,18 +19,13 @@ from . import calibration as C
 from . import gating
 from .pf_core import edge_gates as _edge_gates
 from .schemas import (
-    BlurbIndependence,
     CouplingVerdict,
     IndependenceVerdict,
-    LREstimate,
-    PriorEstimate,
     RestatementVerdict,
     StrandScreen,
     TemporalScreen,
 )
 from .util import pmap as _pmap
-
-_is_legacy_strict = C.is_legacy_strict
 
 
 def _guard(base, fn):
@@ -65,8 +60,6 @@ def negation_pairs(graph, glossary, threshold=0.85):
     never sit that close to its outcome's. Returns a list of failure dicts."""
     fails = []
     for e in graph["edges"]:
-        if _is_legacy_strict(e):
-            continue
         s, t = e["source"], e["target"]
         if s not in glossary or t not in glossary:
             continue
@@ -225,225 +218,6 @@ def dangling_refs(glossary, skip=()):
     return fails
 
 
-# ── blind gate: edge strength (the lr-explorer question, in-pipeline) ──────
-
-LR_GATE_SYSTEM = """\
-You will be given two claims, X and Y, describing a fictional world, and
-the case file's account of how X acts on Y. In this case file arrows run
-from CAUSE to EFFECT: X is put forward as a causal factor acting on the
-outcome Y — a condition, act, or event that promotes Y (raises its odds)
-or inhibits it (lowers them). Assume this world operates under the same
-physical, causal, and statistical regularities as the real world: treat
-the claims as describing a realistic but incompletely known situation, and
-ignore narrative conventions such as foreshadowing or dramatic necessity.
-
-Estimate the Bayes factor relating the two claims: the number by which
-learning that X is true would multiply the odds that Y is true. Formally,
-NUMBER = P(X given Y) / P(X given not-Y).
-
-- NUMBER greater than 1: X promotes Y — with X holding, Y is more likely.
-- NUMBER less than 1: X inhibits Y — with X holding, Y is less likely.
-
-Also answer one further question: is X essentially a RESTATEMENT of Y — the
-same claim (or its direct negation) in different words — rather than a
-separate cause acting on it? Set restatement to true for a genuine
-paraphrase or negation, and also for a VERDICT on Y's own question in
-disguise:
-  - an ATTRIBUTED verdict — "the data/report/inquiry show or prove that
-    <essentially Y, or its negation>": wrapping the verdict in a report
-    frame does not make it a cause;
-  - a PARTIAL verdict — X rules on the cause Y asserts for some outcome
-    ("<the outcome> was not the result of <the cause Y alleges>"): ruling
-    on part of Y's question still settles rather than shifts it;
-  - an explicit PROBABILITY RULING on Y's question ("<finding> reduced the
-    likelihood that <Y's cause> was responsible") — weighing Y is the
-    reader's job; a claim that performs the weighing is a verdict.
-Apply the FRAME-STRIP TEST before answering: delete X's reporting frame —
-the "records show / logs indicate / a panel found / sensors measured"
-wrapper and any instrument or source attribution — and look at the claim
-that remains. If the residual asserts, negates, or rules on the SAME state
-of affairs Y asserts (the same event, the same cause, the same quantity Y
-turns on), with nothing left a reader could learn beyond Y's truth value,
-set restatement to true: the frame never rescues it. "Sensors recorded
-<the very event Y asserts>" and "logs indicate <the negation of what Y
-asserts>" are verdicts wearing instrument costumes.
-A genuine cause states its own condition and leaves Y open. The boundary
-test: X states a genuinely DIFFERENT fact when its frame-stripped content
-would still be informative to someone who already knew whether Y is true
-("the sluice was left in the wreck-owner's hands that month" tells you
-something about the world either way). Such a claim is NOT a restatement,
-and a cause that merely acts strongly on Y is NOT a restatement.
-
-And one more: does the account engage with claim X AS STATED — the whole
-claim, including any agent, act, or attribution X asserts or denies? Set
-addresses_cause to false when the account quietly answers a WEAKER or
-different claim instead. Two common forms: X asserts that a specific actor
-did a specific thing, but the account only discusses generic ways the
-outcome could arise (that is about the outcome, not about X's act); or X
-states a specific rule or arrangement, but the account routes around some
-vaguer circumstance instead of that rule. When the account's reasoning
-fits X's actual content, set addresses_cause to true; judge only the fit,
-not the account's quality.
-
-Finally: the account is two clauses joined by "That said,". Which way does
-the FIRST clause (the mechanism, before "That said,") push Y — does it
-describe X PROMOTING Y (bringing it about, making it more likely) or
-INHIBITING Y (holding it off, making it less likely)? Answer
-lead_direction = "promotes" or "inhibits"; use "unclear" only if the first
-clause genuinely does not commit to a direction.
-
-You always have incomplete context; commit to your single best positive
-number anyway, rather than hedging or giving a range. Fill EVERY field of
-the structured output: reasoning (brief), lr (a positive number),
-restatement (true or false), addresses_cause (true or false), and
-lead_direction ("promotes", "inhibits", or "unclear")."""
-
-# The paragraph of LR_GATE_SYSTEM that DEFINES the number the judge
-# estimates. The constant above carries the legacy ("lr") definition —
-# the Bayes factor P(X|Y)/P(X|not-Y) — verbatim; lr_gate_system() swaps
-# in the odds-ratio definition under "odds" semantics (the engine's
-# actual number: odds(Y|X)/odds(Y|not-X)). Same schema, same field name
-# `lr`, same bins either way.
-_STRENGTH_DEF_LEGACY = C.strength_definition("lr")
-assert _STRENGTH_DEF_LEGACY in LR_GATE_SYSTEM
-
-
-def lr_gate_system(semantics=C.DEFAULT_SEMANTICS):
-    """The edge-gate system prompt for a number-semantics mode."""
-    return LR_GATE_SYSTEM.replace(_STRENGTH_DEF_LEGACY,
-                                  C.strength_definition(semantics))
-
-
-def _numeric_verdict(guess, gold_dir, gold_bin):
-    """(kind, note) for one strength estimate against gold — kind is
-    "direction", "magnitude", or None on pass."""
-    if guess <= 0:
-        return "magnitude", "judge returned a non-positive number"
-    g_dir, g_bin = C.lr_bin_index(guess)
-    if g_dir != gold_dir:
-        return ("direction",
-                f"judge read the DIRECTION as {g_dir}, gold is {gold_dir}")
-    # tolerance: +-2 bins of the 7-band empirical scale (~x2.5-4 in
-    # magnitude) — the closest match to the validated +-1-Jeffreys-band
-    # criterion the 4-band scale used; +-1 fine bins (~x1.6) would double
-    # gate strictness overnight and churn repairs on reason text that was
-    # calibrated-fine under the old standard
-    if abs(g_bin - gold_bin) > 2:
-        return ("magnitude",
-                f"judge landed {abs(g_bin - gold_bin)} strength bins from "
-                f"gold ({C.LR_BINS[g_bin][2]} vs {C.LR_BINS[gold_bin][2]})")
-    return None, None
-
-
-def check_edge(client, edge, src_prop, tgt_prop, reason_text,
-               semantics=C.DEFAULT_SEMANTICS):
-    """Blind-judge one edge: does (propositions + relation text, no
-    template, no numbers) recover the causal direction and land within the
-    strength tolerance — and is the source a genuine cause rather than a
-    semantic restatement/negation of the outcome (the case the lexical
-    negation check cannot catch) — and does the relation text answer the
-    cause AS STATED rather than a weakened version of it — and does its
-    mechanism clause push the outcome the stated way? The number the judge
-    is asked for is defined per `semantics` (lr_gate_system). Returns None
-    on pass, else a failure dict whose `kind` routes the repair:
-    "restatement" re-annotates the source chunk; "direction"/"magnitude"/
-    "mismatch"/"lead_direction" regenerate the relation."""
-    system = lr_gate_system(semantics)
-    user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
-            f'Account on file: "{reason_text}"')
-    est = client.structured(kind="qc_lr", schema=LREstimate,
-                            system=system, user=user)
-    gold = edge["lr"]
-    gold_dir, gold_bin = C.lr_bin_index(gold)
-    guess = float(est.lr)
-    base = {"check": "edge_gate", "source": edge["source"],
-            "target": edge["target"], "source_text": src_prop,
-            "target_text": tgt_prop, "reason_text": reason_text,
-            "gold_lr": round(gold, 4),
-            "guessed_lr": round(guess, 4) if guess > 0 else guess,
-            "gold_direction": gold_dir}
-    if est.restatement:
-        return {**base, "kind": "restatement", "note":
-                "judge read the source as a restatement/negation of the "
-                "outcome — a verdict in different words, not a cause"}
-    if not est.addresses_cause:
-        return {**base, "kind": "mismatch", "note":
-                "the relation text answers a weaker or altered version of "
-                "the cause claim, not the claim as stated — the clauses must "
-                "engage the WHOLE proposition, including any act, agent, or "
-                "arrangement it asserts"}
-    lead = (est.lead_direction or "").strip().lower()
-    expected_lead = "promotes" if gold >= 1.0 else "inhibits"
-    if lead in ("promotes", "inhibits") and lead != expected_lead:
-        return {**base, "kind": "lead_direction", "note":
-                f"the mechanism clause reads as the cause {lead.upper()} "
-                f"the outcome, but this edge {expected_lead.upper()} it — "
-                f"write the mechanism for the stated direction (how the "
-                f"cause {'brings the outcome about' if gold >= 1.0 else 'holds the outcome off'}), "
-                f"and the exception as the way the outcome can still go "
-                f"the other way despite it"}
-    kind1, note1 = _numeric_verdict(guess, gold_dir, gold_bin)
-    if kind1 is None:
-        return None
-    if kind1 == "direction":
-        return {**base, "kind": "direction", "note": note1}
-    # magnitude: the one numeric dimension every audited judge is noisy on
-    # (repeat judgments of identical input flipped bins; all judges compress
-    # strong LRs), so a single-sample flag must not trigger a repair —
-    # CONFIRM with one independent re-judgment. Unconfirmed flags ship as
-    # advisory=True: reported, never repaired, never issue-counted.
-    est2 = client.structured(kind="qc_lr", schema=LREstimate,
-                             system=system, user=user)
-    guess2 = float(est2.lr)
-    base = {**base,
-            "confirm_lr": round(guess2, 4) if guess2 > 0 else guess2}
-    kind2, note2 = _numeric_verdict(guess2, gold_dir, gold_bin)
-    if kind2 is None:
-        return {**base, "kind": "magnitude", "advisory": True, "note":
-                f"single-judgment magnitude flag NOT confirmed ({note1}; "
-                f"an independent second judgment passed at {guess2:g}) — "
-                f"advisory only"}
-    if kind2 == "direction":
-        return {**base, "kind": "direction", "note":
-                f"the confirming judgment read the direction wrong — "
-                f"{note2} (first judgment: {note1})"}
-    return {**base, "kind": "magnitude", "confirmed": True, "note":
-            f"{note1}; CONFIRMED by an independent second judgment "
-            f"(landed {guess2:g})"}
-
-
-def run_edge_gate(client, graph, glossary, lr_reasons, workers,
-                  only=None, prime=True, semantics=C.DEFAULT_SEMANTICS):
-    """Gate every causal edge that has reason text (optionally only the
-    (source, target) keys in `only`). Under the "factors" semantics the
-    judge recovers the two odds factors (`check_factors`); otherwise the
-    single number (`check_edge`). Returns (checked keys, failures)."""
-    factors = C.check_semantics(semantics) == "factors"
-    jobs = {}
-    for e in graph["edges"]:
-        key = (e["source"], e["target"])
-        if _is_legacy_strict(e) or key not in lr_reasons:
-            continue
-        if only is not None and key not in only:
-            continue
-        if factors:
-            jobs[key] = (lambda e=e, k=key: _guard(
-                {"check": "edge_gate", "source": e["source"],
-                 "target": e["target"]},
-                lambda: check_factors(client, e, glossary[e["source"]],
-                                      glossary[e["target"]], lr_reasons[k],
-                                      e["up"], e["down"])))
-        else:
-            jobs[key] = (lambda e=e, k=key: _guard(
-                {"check": "edge_gate", "source": e["source"],
-                 "target": e["target"]},
-                lambda: check_edge(client, e, glossary[e["source"]],
-                                   glossary[e["target"]], lr_reasons[k],
-                                   semantics=semantics)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
-
-
 # ── blind gate: the two odds factors (factors semantics, pf 1.2) ───────────
 
 FACTOR_GATE_SYSTEM = """\
@@ -584,6 +358,29 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     return {**base, "kind": "magnitude", "confirmed": True, "note":
             f"{note1}; CONFIRMED by an independent second judgment "
             f"(landed {gu2:g}/{gd2:g})"}
+
+
+def run_edge_gate(client, graph, glossary, lr_reasons, workers,
+                  only=None, prime=True, semantics=C.DEFAULT_SEMANTICS):
+    """Gate every causal edge that has reason text (optionally only the
+    (source, target) keys in `only`): the judge recovers the two odds
+    factors (`check_factors`). Returns (checked keys, failures)."""
+    C.check_semantics(semantics)
+    jobs = {}
+    for e in graph["edges"]:
+        key = (e["source"], e["target"])
+        if key not in lr_reasons:
+            continue
+        if only is not None and key not in only:
+            continue
+        jobs[key] = (lambda e=e, k=key: _guard(
+            {"check": "edge_gate", "source": e["source"],
+             "target": e["target"]},
+            lambda: check_factors(client, e, glossary[e["source"]],
+                                  glossary[e["target"]], lr_reasons[k],
+                                  e["up"], e["down"])))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
 
 
 def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
@@ -902,14 +699,8 @@ def blurb_variety(prior_reasons, graph=None, min_ngram=4, exempt_texts=()):
         return (ph in ex_phrases
                 or any(_norm_token(w) in ex_tokens for w in ph.split()))
     ladder_seqs, vocab = [], set()
-    for r in C.SOURCE_LADDER:
-        for k in ("root", "internal", "fallback", "register"):
-            toks = _tokens(r.get(k, ""))
-            ladder_seqs.append(toks)
-            vocab.update(_norm_token(t) for t in toks)
     from .reasons import FRAME_SUFFIX
     vocab.update(_norm_token(t) for t in _tokens(FRAME_SUFFIX))
-    ladder_seqs.sort(key=len, reverse=True)
 
     def prescribed(window):
         return all(t in _VARIETY_STOP or _norm_token(t) in vocab
@@ -991,7 +782,7 @@ def _evidence_geometry(props, graph):
     independent co-parents, nothing above G reaches S. Their sanctioned
     surface overlap (the gate must engage the gated inference's machinery)
     is carried by `gate_head_pairs`, and their independence is judged
-    by the undercut gate.
+    by the gate-family gate.
 
     The geometry is the FULL DAG (ruling 2026-10-08): the hypothesis is an
     ordinary node of it, so a cause of the hypothesis reaches every effect
@@ -1088,10 +879,10 @@ def pair_geometry(glossary, graph, hyp_id):
 
 
 def gate_families(graph):
-    """{(source, target): [undercutter ids]} for every undercut edge. In
-    the BN lowering the source and the edge's undercutters are co-parents
+    """{(source, target): [gate node ids]} for every gated edge. In
+    the BN lowering the source and the edge's gate nodes are co-parents
     of the latent splice node (X = source AND NOT U), so the family
-    {source} + undercutters must be MARGINALLY independent — the collider
+    {source} + gate nodes must be MARGINALLY independent — the collider
     only opens once downstream claims are conditioned on, and that
     dependence is the modelled explaining-away."""
     return {(e["source"], e["target"]): sorted(ucs, key=str)
@@ -1100,11 +891,11 @@ def gate_families(graph):
 
 
 def gate_head_pairs(graph):
-    """Pairs within one undercut family — frozensets of (source,
-    undercutter) and (undercutter, undercutter) for each undercut edge.
-    These pairs must be marginally independent (the undercut gate judges
+    """Pairs within one gate family — frozensets of (source,
+    gate node) and (gate node, gate node) for each gated edge.
+    These pairs must be marginally independent (the gate-family gate judges
     that), but their TEXTS legitimately share surface anchors: an
-    undercutter voids one specific inference and cannot do so without
+    gate node voids one specific inference and cannot do so without
     naming that inference's instrument, session, or procedure. The anchor
     nets (`prop_variety`, `coupling_candidates`) therefore skip them —
     string overlap there is sanctioned engagement, not a leak."""
@@ -1131,15 +922,15 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
     Exempt — each is a legitimate sharing channel:
       - the hypothesis proposition (fixed input) and every pair involving it;
       - pairs linked by a DIRECTED PATH (edges, conjunction links, an
-        undercutter and the TARGET of the edge it attacks — the splice
+        gate node and the TARGET of the edge it attacks — the splice
         makes it that target's ancestor): an evidence chain legitimately
         stays on one subject, and its degenerate cases are the negation
         net's and the restatement gate's job;
-      - undercut-family head pairs (an undercutter with the attacked
-        edge's SOURCE, or two undercutters of one edge): marginally
+      - gate-family head pairs (an gate node with the attacked
+        edge's SOURCE, or two gate nodes of one edge): marginally
         independent co-parents of the latent splice, but the head must
-        engage the attacked inference's machinery, so surface overlap is
-        sanctioned — the judged undercut gate owns their independence
+        engage the gated inference's machinery, so surface overlap is
+        sanctioned — the judged gate-family gate owns their independence
         (see `gate_head_pairs`);
       - pairs with SHARED UPSTREAM EVIDENCE (a common ancestor in the
         directed evidence graph): both descend from one source, which
@@ -1470,8 +1261,7 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
     `only` restricts to the given (source, target) keys. Returns (checked
     keys, failures)."""
     jobs = {}
-    pairs = [((e["source"], e["target"]), e, _is_legacy_strict(e))
-             for e in graph["edges"]]
+    pairs = [((e["source"], e["target"]), e, False) for e in graph["edges"]]
     # a 1.2 constitutive group (operator-bearing conjunction): each
     # part <-> whole pair is judged under the strict-pair rubric — the
     # definition licenses closeness, not rewording
@@ -1490,109 +1280,6 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
              "target": e["target"]},
             lambda: fn(client, e, glossary[e["source"]],
                        glossary[e["target"]])))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
-
-
-# ── blind gate: prior blurb ────────────────────────────────────────────────
-
-PRIOR_GATE_SYSTEM = """\
-You will be given an entry from a fictional case file: a claim (quoted, at
-the start), followed by a short statement describing how that claim came to
-be attested — the attestation refers to the claim as "this". Assume the
-fictional world operates under the same regularities as the real world.
-
-Estimate the probability that the quoted claim is TRUE given ONLY the
-attestation — before any other evidence in the case is considered. Commit
-to your best estimate. Fill EVERY field of the structured output: reasoning
-(brief) and probability (a number between 0 and 1)."""
-
-# The qualifier of PRIOR_GATE_SYSTEM that says WHICH probability the judge
-# estimates: the constant carries the legacy ("lr") qualifier verbatim;
-# prior_gate_system() swaps in the baseline-given-no-evidence qualifier
-# under "odds" semantics (the engine's node number).
-_PRIOR_DEF_LEGACY = C.prior_definition("lr")
-assert _PRIOR_DEF_LEGACY in PRIOR_GATE_SYSTEM
-
-
-_PRIOR_ATTESTATION_LEGACY = ("followed by a short statement describing how "
-                             "that claim came to\nbe attested — the "
-                             "attestation refers to the claim as \"this\"")
-assert _PRIOR_ATTESTATION_LEGACY in PRIOR_GATE_SYSTEM
-_PRIOR_GIVEN_LEGACY = "given ONLY the\nattestation"
-assert _PRIOR_GIVEN_LEGACY in PRIOR_GATE_SYSTEM
-
-
-def prior_gate_system(semantics=C.DEFAULT_SEMANTICS):
-    """The prior-gate system prompt for a number-semantics mode. Under
-    "factors" the blurb is a sourceless STANCE, not an attestation, so the
-    framing sentences change with the qualifier."""
-    out = PRIOR_GATE_SYSTEM.replace(_PRIOR_DEF_LEGACY,
-                                    C.prior_definition(semantics))
-    if C.check_semantics(semantics) == "factors":
-        out = out.replace(_PRIOR_ATTESTATION_LEGACY,
-                          "followed by a short statement of how much to "
-                          "believe it going in — the\nstatement refers to "
-                          "the claim as \"this\"")
-        out = out.replace(_PRIOR_GIVEN_LEGACY,
-                          "that the\nstatement conveys")
-    return out
-
-
-PRIOR_VOTES = 3   # escalation ceiling: 1 screening estimate, and only on a
-#                   failure 2 more — the MEDIAN then decides. Single-sample
-#                   grading is noisy near the tolerance edge (22-aug set:
-#                   all 8 residuals re-graded in-band by an independent
-#                   judge; both were lone samples straddling ±0.2), so a
-#                   lone out-of-band estimate must not trigger repair or
-#                   count as an issue on its own. Passing blurbs still cost
-#                   one call.
-
-
-def check_prior(client, node, blurb, tol=0.2, votes=PRIOR_VOTES,
-                semantics=C.DEFAULT_SEMANTICS):
-    """Blind-grade one blurb: does it land the judge's credence within `tol`
-    of the node's number (the baseline given none of its causes under "odds"
-    semantics, the prior under "lr" — prior_gate_system)? A failing FIRST
-    estimate escalates to `votes - 1` further independent estimates taken
-    concurrently; the median of all estimates decides. Returns None on
-    pass, else a failure dict carrying every estimate."""
-    system = prior_gate_system(semantics)
-
-    def _ask(_i=0):
-        est = client.structured(kind="qc_prior", schema=PriorEstimate,
-                                system=system, user=blurb)
-        return float(est.probability)
-
-    gold = float(node.get("prior", 0.5))
-    p = _ask()
-    if 0.0 <= p <= 1.0 and abs(p - gold) <= tol:
-        return None
-    ps = [p]
-    if votes > 1:
-        with ThreadPoolExecutor(max_workers=votes - 1) as ex:
-            ps += list(ex.map(_ask, range(votes - 1)))
-    valid = sorted(q for q in ps if 0.0 <= q <= 1.0) or sorted(ps)
-    med = valid[len(valid) // 2]
-    if 0.0 <= med <= 1.0 and abs(med - gold) <= tol:
-        return None
-    return {"check": "prior_gate", "node": node["id"], "blurb": blurb,
-            "gold_prior": round(gold, 3), "graded": round(med, 3),
-            "estimates": [round(q, 3) for q in ps],
-            "note": f"blurb graded at {med:.2f} (median of {len(ps)} "
-                    f"estimates); the prior is {gold:.2f} "
-                    f"({C.prior_to_phrase(gold)})"}
-
-
-def run_prior_gate(client, graph, prior_reasons, workers, only=None,
-                   tol=0.2, prime=True, semantics=C.DEFAULT_SEMANTICS):
-    nmap = {n["id"]: n for n in graph["nodes"]}
-    jobs = {nid: (lambda nid=nid: _guard(
-        {"check": "prior_gate", "node": nid},
-        lambda: check_prior(client, nmap[nid], prior_reasons[nid], tol,
-                            semantics=semantics)))
-            for nid in prior_reasons
-            if nid in nmap and (only is None or nid in only)}
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -1794,8 +1481,7 @@ def multi_parent_targets(graph):
     and/or conjunction members."""
     parents = {}
     for e in graph["edges"]:
-        if not _is_legacy_strict(e):
-            parents.setdefault(e["target"], []).append(e["source"])
+        parents.setdefault(e["target"], []).append(e["source"])
     for c in graph.get("conjunctions") or []:
         parents.setdefault(c["target"], []).extend(c["sources"])
     return {t: ss for t, ss in parents.items() if len(ss) >= 2}
@@ -1880,65 +1566,65 @@ def run_coparent_gate(client, graph, glossary, workers, only=None,
     return list(jobs), [f for f in res.values() if f]
 
 
-# ── blind gate: undercut families (source x undercutters at the splice) ────
-# In the BN an undercutter on the S -> T edge is a co-parent, with S, of
-# the latent splice node (X = S AND NOT U; X -> T) — the exact collider
-# geometry of co-parent parents, so the family {S} + undercutters must be
-# MARGINALLY independent. The co-parent gate never sees the family (an
-# undercutter is not a parent of T), and the anchor nets deliberately
-# exempt its pairs (`gate_head_pairs`: the head must engage the
-# attacked inference's machinery, so surface overlap is sanctioned).
-# This gate is the judged check those exemptions defer to.
+# ── blind gate: gate families (source x gates at the gated edge) ──────────
+# In the target's CPT a gate on the S -> T edge is a co-parent of T with
+# S: the family {S} + gates must be MARGINALLY independent (they interact
+# only once T is conditioned on). The co-parent gate never sees the family
+# as such, and the anchor nets deliberately exempt its pairs
+# (`gate_head_pairs`: the gate must engage the gated inference's
+# machinery, so surface overlap is sanctioned). This gate is the judged
+# check those exemptions defer to.
 
 GATE_FAMILY_SYSTEM = """\
 You will be given one causal link from a fictional case — a claim (the
 SOURCE, a cause) put forward as acting on an outcome (the TARGET); arrows
-run from cause to effect — plus one or more UNDERCUTTER claims. An
-undercutter argues neither for nor against either endpoint: it voids the
-link itself, describing a condition under which the cause, even if it
-holds, does not act on the outcome this time.
+run from cause to effect — plus one or more GATE claims. A gate argues
+neither for nor against either endpoint: it CHANGES the link itself,
+describing a condition under which the cause's influence on the outcome
+is switched off, weakened, strengthened or reversed while the gate holds
+— each claim below says which.
 
-The case treats the source claim and each undercutter claim as
-INDEPENDENT: learning that one of them holds should not, on its own,
-change your expectation that another does. Their only intended
-connection is the link — each bears on whether the cause's influence on
-the outcome actually carries.
+The case treats the source claim and each gate claim as INDEPENDENT:
+learning that one of them holds should not, on its own, change your
+expectation that another does. Their only intended connection is the
+link — each bears on how the cause's influence on the outcome carries.
 
-SANCTIONED OVERLAP — never report it: an undercutter voids ONE specific
-link and cannot do so without naming that link's own machinery. Sharing
-the link's setting, occasion, arrangement, procedure, or session with the
+SANCTIONED OVERLAP — never report it: a gate acts on ONE specific link
+and cannot do so without naming that link's own machinery. Sharing the
+link's setting, occasion, arrangement, procedure, or session with the
 source claim is the intended design, not a dependence.
 
-The operative test — run it for every pair (the source with each
-undercutter, and undercutters with each other), with it left UNSETTLED
-whether the link actually carries (the case never conditions on that):
-would learning that one claim holds, on its own, sharply shift your
-expectation that the other holds, through anything BESIDES its bearing on
-whether the link carries? If yes, NAME the carrier concretely. The shapes
-this takes:
+The operative test — run it for every pair (the source with each gate,
+and gates with each other), with it left UNSETTLED how the link carries
+(the case never conditions on that): would learning that one claim
+holds, on its own, sharply shift your expectation that the other holds,
+through anything BESIDES its bearing on how the link carries? If yes,
+NAME the carrier concretely. The shapes this takes:
   - one claim asserts, entails, presupposes, or contradicts the OTHER
-    CLAIM'S OWN ASSERTED FACT (not merely its setting): if the
-    undercutter can only be true when the source claim is true (or only
-    when it is false), the two rise and fall together;
+    CLAIM'S OWN ASSERTED FACT (not merely its setting): if the gate can
+    only be true when the source claim is true (or only when it is
+    false), the two rise and fall together;
   - a shared epistemic WARRANT: the same named record, witness, expert,
     or institution's paperwork vouching for both claims' truth;
   - one causal chain or occurrence in the world that makes both claims
     true (or false) together — one claim describes the other's cause,
     mechanism, component, or consequence.
 
-Also check: in the absence of the source claim, the undercutter ALONE
-must not make the cause itself more or less likely to hold. Voiding the
-link leaves the cause exactly as likely as before; an undercutter that by
-itself makes the cause more (or less) expected is dependent.
+Also check: in the absence of the source claim, the gate ALONE must not
+make the cause itself more or less likely to hold. Changing the link
+leaves the cause exactly as likely as before; a gate that by itself makes
+the cause more (or less) expected is dependent. (The example pair below
+is a switch-off gate; the same test applies to a gate that weakens,
+strengthens or reverses the link.)
   BAD:  source "the mill's night watch was stood down for the fever
-        season" (a cause acting on "the strongroom was entered"); an
-        undercutter "the mill had already been shuttered and emptied
-        that summer." An emptied mill needs no watch — the undercutter
-        alone already makes the stand-down expected. Dependent.
-  GOOD: undercutter "the strongroom's iron door was fitted with a
-        time-lock that season, barring entry whether watched or not."
-        Voids the pathway from a missing watch to an entry, bears not at
-        all on whether the watch was stood down. Independent.
+        season" (a cause acting on "the strongroom was entered"); a gate
+        "the mill had already been shuttered and emptied that summer."
+        An emptied mill needs no watch — the gate alone already makes the
+        stand-down expected. Dependent.
+  GOOD: gate "the strongroom's iron door was fitted with a time-lock
+        that season, barring entry whether watched or not." Switches off
+        the pathway from a missing watch to an entry, bears not at all on
+        whether the watch was stood down. Independent.
 
 A vague "they concern the same event" does not count — the link's own
 event IS the shared subject by design. If you cannot name a carrier
@@ -1952,54 +1638,19 @@ naming the carrier)."""
 
 
 def gate_family_system(effects=None):
-    """The undercut-gate prompt for a family. With no recorded effect (a
-    0.x undercutter) it is GATE_FAMILY_SYSTEM verbatim; for 1.2 gates
-    (`effects` = {gate id: effect}) the hard-gate description ("voids the
-    link … does not act this time") is widened to what a gate does — the
-    independence test itself is unchanged, since it leaves the target
-    unsettled: the gate and the source interact only in the target's CPT
-    and are marginally independent by design."""
-    if not effects or not any(effects.values()):
-        return GATE_FAMILY_SYSTEM
-    s = GATE_FAMILY_SYSTEM
-    s = s.replace(
-        "undercutter argues neither for nor against either endpoint: it "
-        "voids the\nlink itself, describing a condition under which the "
-        "cause, even if it\nholds, does not act on the outcome this time.",
-        "undercutter (a GATE) argues neither for nor against either "
-        "endpoint: it\nCHANGES the link itself, describing a condition "
-        "under which the cause's\ninfluence on the outcome is switched "
-        "off, weakened, strengthened or\nreversed while the gate holds — "
-        "each claim below says which.")
-    s = s.replace(
-        "SANCTIONED OVERLAP — never report it: an undercutter voids ONE "
-        "specific\nlink",
-        "SANCTIONED OVERLAP — never report it: a gate acts on ONE "
-        "specific\nlink")
-    s = s.replace(
-        "Also check: in the absence of the source claim, the undercutter "
-        "ALONE\nmust not make the cause itself more or less likely to "
-        "hold. Voiding the\nlink leaves the cause exactly as likely as "
-        "before; an undercutter that by\nitself makes the cause more (or "
-        "less) expected is dependent.",
-        "Also check: in the absence of the source claim, the gate ALONE\n"
-        "must not make the cause itself more or less likely to hold. "
-        "Changing the\nlink leaves the cause exactly as likely as before; "
-        "a gate that by\nitself makes the cause more (or less) expected "
-        "is dependent. (The\nexample pair below is a switch-off gate; the "
-        "same test applies to a\ngate that weakens, strengthens or "
-        "reverses the link.)")
-    assert s != GATE_FAMILY_SYSTEM
-    return s
+    """The gate-family prompt; `effects` ({gate id: effect}) is accepted
+    for the caller's convenience — the prompt covers every effect, and the
+    user message names each gate's."""
+    return GATE_FAMILY_SYSTEM
 
 
 def check_gate_family(client, edge, src_prop, tgt_prop, sources,
                           votes=COPARENT_VOTES, effects=None):
-    """One undercut family — the attacked edge's source plus its
-    undercutter(s) — judged by BEST-OF-`votes` majority (the same voting
+    """One gate family — the gated edge's source plus its
+    gate node(s) — judged by BEST-OF-`votes` majority (the same voting
     machinery and rationale as `check_coparents`). `edge` is the (source,
     target) key; `sources` is {node_id: proposition} for the source and
-    every undercutter; `effects` {gate id: effect} labels 1.2 gates by
+    every gate node; `effects` {gate id: effect} labels 1.2 gates by
     what they do (gate_family_system). Returns None on pass, else a
     failure dict. A dependent vote that cannot name >= 2 listed ids is a
     misapplication and counts as an independent vote."""
@@ -2044,8 +1695,8 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
             "offending": offending,
             "offending_texts": {i: sources[i] for i in offending},
             "votes": {"dependent": len(dep), "independent": ind},
-            "note": dep[0][1] or "judge found the undercutter correlated "
-                                 "with the attacked edge's source"}
+            "note": dep[0][1] or "judge found the gate node correlated "
+                                 "with the gated edge's source"}
 
 
 def run_gate_family_gate(client, graph, glossary, workers, only=None,
@@ -2185,8 +1836,8 @@ def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
       1. geometry — a and b are not connected upstream: no directed path
          between them, no shared upstream evidence (common ancestor), not
          members of one conjunction, not direct co-parents of one target
-         (the co-parent gate's jurisdiction), and not an undercut-family
-         head pair (the undercut gate's jurisdiction — see
+         (the co-parent gate's jurisdiction), and not an gate-family
+         head pair (the gate-family gate's jurisdiction — see
          `gate_head_pairs`);
       2. signal — they share a non-topical invented entity, a >=
          `min_ngram`-token content window, or >= `token_overlap_at`
@@ -2671,93 +2322,5 @@ def run_observation_gate(client, graph, glossary, evidence_texts, workers,
             {"check": "observation_gate", "node": nid},
             lambda: check_observation(client, nid, glossary[nid],
                                       et["observation"], lk)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
-
-
-# ── blind gate: an outcome's baseline blurb vs its listed causes ───────────
-
-BLURB_GATE_SYSTEM = """\
-You are checking one baseline blurb from a fictional case file. Arrows in
-the case run from cause to effect. The blurb states how likely an OUTCOME
-is when none of the causes the case puts forward for it hold — its
-background rate (the outcome is quoted at the start of the entry). You
-are also given those causes.
-
-Answer one question: does the blurb's stance REST ON, presuppose, or cite
-any of those causes — i.e., is the stated baseline really a judgment made
-with one of the listed causes in view? Decide in this order — content,
-then framing, then availability:
-1. CONTENT first: if the blurb's own wording cites or paraphrases the
-   specific content of a listed cause — the act, condition, arrangement,
-   or event that claim asserts — it rests on the causes: answer true.
-   Merely concerning the same topic, actors, or setting as the causes
-   does NOT count; every stance about the outcome naturally shares its
-   subject matter.
-2. FRAMING is otherwise decisive, judged from the blurb AS WRITTEN: a
-   stance that explicitly sets the case's factors aside ("absent any of
-   the factors put forward…", "on its own such an outcome…") or states a
-   general background rate for outcomes of this kind could NOT rest on
-   the listed causes — answer false. Do not substitute a hypothetical
-   better-informed judge: that the causes would have been AVAILABLE to
-   someone is not the question; availability is not use. Reference-class
-   base rates and general theoretical plausibility are likewise
-   could-not-have-rested.
-3. Only an undated, contemporary VERDICT on the outcome ("officials have
-   concluded…", "experts now believe…") naturally rests on whatever the
-   case contains, and counts as based on the causes. Fill EVERY field of
-the structured output: reasoning (brief), based_on_causes (true or
-false), and note (one line)."""
-
-
-_BLURB_BASELINE_LEGACY = ("The blurb states how likely an OUTCOME\nis when "
-                          "none of the causes the case puts forward for it "
-                          "hold — its\nbackground rate")
-assert _BLURB_BASELINE_LEGACY in BLURB_GATE_SYSTEM
-
-
-def blurb_gate_system(semantics=C.DEFAULT_SEMANTICS):
-    """The blurb-gate prompt per semantics: under "factors" the blurb is
-    the outcome's STARTING credence (not a background rate given no
-    causes), and the test is the same — it must not rest on a cause."""
-    if C.check_semantics(semantics) != "factors":
-        return BLURB_GATE_SYSTEM
-    return BLURB_GATE_SYSTEM.replace(
-        _BLURB_BASELINE_LEGACY,
-        "The blurb states how likely an OUTCOME\nis before anything else in "
-        "the case is revealed — its starting\ncredence")
-
-
-def check_blurb(client, node_id, blurb, cause_props,
-                semantics=C.DEFAULT_SEMANTICS):
-    lines = [f"Blurb: {blurb}", "", "The causes the case puts forward for it:"]
-    lines += [f'  - "{p}"' for p in cause_props]
-    v = client.structured(kind="qc_blurb", schema=BlurbIndependence,
-                          system=blurb_gate_system(semantics),
-                          user="\n".join(lines))
-    if not v.based_on_causes:
-        return None
-    return {"check": "blurb_gate", "node": node_id, "blurb": blurb,
-            "note": v.note or "blurb's baseline rests on the outcome's own "
-                              "listed causes (double-counting)"}
-
-
-def run_blurb_gate(client, graph, glossary, prior_reasons, workers,
-                   only=None, prime=True, semantics=C.DEFAULT_SEMANTICS):
-    kids = {}
-    for e in graph["edges"]:
-        kids.setdefault(e["target"], []).append(e["source"])
-    for c in graph.get("conjunctions") or []:
-        kids.setdefault(c["target"], []).extend(c["sources"])
-    jobs = {}
-    for nid, blurb in prior_reasons.items():
-        ch = [glossary[k] for k in kids.get(nid, []) if k in glossary]
-        if not ch:
-            continue                      # roots (no parents): nothing to rest on
-        if only is not None and nid not in only:
-            continue
-        jobs[nid] = (lambda nid=nid, blurb=blurb, ch=ch: _guard(
-            {"check": "blurb_gate", "node": nid},
-            lambda: check_blurb(client, nid, blurb, ch, semantics)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]

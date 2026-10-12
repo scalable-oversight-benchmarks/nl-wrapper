@@ -24,8 +24,7 @@ from . import chunking, gating, pf_core
 from .schemas import (
     ChunkAnnotation,
     GateHint,
-    NodeAnnotationWithEdges,
-    NodeAnnotationWithEdgesUC,
+    NodeAnnotationWithFactors,
 )
 
 # One node per call, hypothesis-outward: on the cause side a node comes
@@ -67,7 +66,7 @@ Rules for propositions:
   - A single, self-contained CLAIM per node — something that can be true or
     false. Keep it to one sentence; the words may be anything natural.
   - Phrase each as a claim, NOT as a relationship between two claims: write
-    what the claim asserts, not "X causes Y" (the promote/inhibit/undercut
+    what the claim asserts, not "X causes Y" (the promote, inhibit or gate
     links are recorded separately).
   - Consistent with the node's ROLE: a premise (a root — nothing acts on
     it) reads as a CONDITION of the world: a standing arrangement, a
@@ -397,7 +396,7 @@ def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
                  strand_map=None):
     """The run-stable context appended to the system prompt: world, tone,
     the hypothesis, the length bound, and the stage-1 STRAND MAP. It must be
-    byte-identical for every call of a run, so minted undercutter strands
+    byte-identical for every call of a run, so minted gate node strands
     never enter it (they ride in the per-call tails).
 
     Measured on the Claude Code harness path (2026-08-26): the CLI's
@@ -545,7 +544,7 @@ def case_ledger_lines(graph, case_props, case_reasons=None,
             other = e["target"] if e["source"] == k else e["source"]
             if other in seen:
                 key = (e["source"], e["target"])
-                if C.is_legacy_strict(e) or key in case_reasons:
+                if key in case_reasons:
                     lines.append(_reasons.edge_case_line(
                         e, case_reasons.get(key), semantics))
     return lines
@@ -563,12 +562,6 @@ def render_case_block(graph, case_props, case_reasons=None,
                                          semantics))
 
 
-# The node-writing instruction for an undercutter head (the 0.x hard gate).
-# A 1.2 gate node gets the effect-keyed variant from `gating.phrasing`;
-# every site below that names what a gate does goes through that module.
-_UC_PHRASING = gating.LEGACY_PHRASING
-
-
 def _own_order_combined(graph, chunk, down=None):
     """Hypothesis-outward within-chunk order: every edge's NARRATOR (the
     endpoint whose call writes the relation — the source on the cause
@@ -576,8 +569,8 @@ def _own_order_combined(graph, chunk, down=None):
     AFTER the edge's other endpoint, so each node's call can write ALL of
     its edges against fixed neighbours: on the cause side every target is
     annotated before its sources, on the effect side every cause before
-    its effects. An undercutter head additionally comes AFTER the
-    narrator of the edge it attacks: by its turn the attacked edge and
+    its effects. An gate node head additionally comes AFTER the
+    narrator of the edge it attacks: by its turn the gated edge and
     both its endpoints are all written. (Conjunction links are ordered
     like plain feed links; the conjunctive-conclusion embedding needs its
     own combined-mode handling — a known TODO.) Topological with the
@@ -628,7 +621,7 @@ class _Geometry:
     def __init__(self, graph):
         self.nmap = {n["id"]: n for n in graph["nodes"]}
         self.down = pf_core.effect_side(graph)
-        self.uc_effects = pf_core.gate_effects(graph)   # node -> its undercutter
+        self.uc_effects = pf_core.gate_effects(graph)   # node -> its gate node
         self.side = pf_core.side_effects(graph)       # effects of cause-side claims
         self.inc, self.out, self.narrated = {}, {}, {}
         for e in graph["edges"]:
@@ -691,7 +684,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
     it acts on, with its fellow causes and the independence demand on
     them; on the effect side the causes it is an effect of, with its
     fellow effects and the given-the-cause independence demand), the
-    undercutters attacking those links, the link it undercuts, and the
+    gate nodes attacking those links, the link it gates, and the
     edges written at other nodes' calls (its causes, written after it on
     the cause side; its effects, written after it on the effect side).
     `case` is the id-keyed ledger of what is already written, used to
@@ -704,10 +697,9 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         return f"{f} (written above)" if f in case else f"{f} (written later)"
 
     def _feed(e):
-        direction, word = C.lr_to_phrase(e["lr"]) \
-            if not C.is_legacy_strict(e) else ("strict", "strict")
-        lab = ("strict" if direction == "strict"
-               else f"{word} {'promoter' if direction == 'support' else 'inhibitor'}")
+        direction, word = C.factor_to_phrase(e["up"])
+        lab = (f"{word} {'promoter' if direction == 'up' else 'inhibitor'}"
+               if direction != "none" else "inert")
         return f"{geo.other(e, nid)} (edge {_reasons.edge_id(e)}, {lab})"
 
     _ucs = pf_core.edge_gates
@@ -715,9 +707,9 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
     role = chunking._ROLE.get(geo.nmap[nid].get("ntype"), "claim")
     nb = [f"YOUR NODE — {nid} [{role}]:"]
     if nid in geo.uc_effects:
-        nb.append(f"  - it lies BELOW the undercutter {geo.uc_effects[nid]}, "
+        nb.append(f"  - it lies BELOW the gate node {geo.uc_effects[nid]}, "
                   f"on the EFFECT side of that side-debate: an outcome the "
-                  f"undercutter's claim produces (see the EFFECT NODES rule); "
+                  f"gate node's claim produces (see the EFFECT NODES rule); "
                   f"it is not an effect of the main case's hypothesis")
     elif nid in geo.side:
         nb.append("  - it lies on the EFFECT side of the case as an outcome "
@@ -741,10 +733,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         eid = _reasons.edge_id(e)
         if e["source"] == nid:                      # cause role
             t = e["target"]
-            if C.is_legacy_strict(e):
-                nb.append(f"  - it STRICTLY brings about {t} (edge {eid}; "
-                          f"strict edges carry no relation)")
-            elif repair:
+            if repair:
                 nb.append(f"  - it is a CAUSE of {t} (edge {eid} — its "
                           f"relation is regenerated after this repair)")
             else:
@@ -766,11 +755,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                                         gating.gate_effect(e)))
         else:                                       # effect role
             s = e["source"]
-            if C.is_legacy_strict(e):
-                nb.append(f"  - it is STRICTLY brought about by {s} "
-                          f"(edge {eid}; {s} is written above and "
-                          f"FIXED; strict edges carry no relation)")
-            elif repair:
+            if repair:
                 nb.append(f"  - it is an EFFECT of {s} (edge {eid}; {s} "
                           f"is written above and FIXED — the relation "
                           f"is regenerated after this repair)")
@@ -846,7 +831,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                   f"different mechanisms")
     for e in graph["edges"]:
         if nid in _ucs(e):
-            # ordering guarantees the attacked edge and both its
+            # ordering guarantees the gated edge and both its
             # endpoints are already in the case ledger
             nb.append(gating.head_line(e, _reasons.edge_id(e),
                                        gating.gate_effect(e)))
@@ -884,9 +869,9 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
 def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
                   other_domains=None):
     """The YOUR STRAND block (the node's own strand label + domain, the
-    branch strands to stay out of, and the undercutter strands minted so
+    branch strands to stay out of, and the gate node strands minted so
     far), or the DOMAINS TO AVOID fallback fed by `other_domains`. A
-    minted undercutter strand is resolved here at node time, because a
+    minted gate node strand is resolved here at node time, because a
     mint can land mid-chunk, after the pipeline's per-chunk strand
     snapshot."""
     tail = []
@@ -919,7 +904,7 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
                       or []]
         am = [(lb, d) for lb, d in minted_now if lb != ns["label"]]
         if am:
-            tail.append("Also avoid the undercutter strand(s) named "
+            tail.append("Also avoid the gate node strand(s) named "
                         "during annotation:")
             tail += [f"  - [{lb}] {d}" for lb, d in am]
     else:
@@ -947,9 +932,9 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     outgoing edges (every node it feeds into is annotated before it, so
     each target is fixed by its source's turn), on the effect side its
     incoming edges (every cause of an effect is annotated before it). An
-    undercutter head is ordered after the narrator of the edge it
-    attacks, so the attacked inference and both its endpoints are all
-    written by the undercutter's turn. Conjunctive conclusions need their own
+    gate node head is ordered after the narrator of the edge it
+    attacks, so the gated inference and both its endpoints are all
+    written by the gate node's turn. Conjunctive conclusions need their own
     combined-mode handling (their proposition embeds member propositions
     that do not exist yet under this order) — a known TODO; conjunction
     links are ordered like plain feed links for now.
@@ -965,7 +950,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     (id-keyed) and every written inference (edge id, LR effect, link
     text) in the order written — and the per-call tail: YOUR NODE (role,
     neighbourhood: what it acts on, fellow causes and the independence
-    demand, undercut relations, what will later feed it), YOUR STRAND
+    demand, gating relations, what will later feed it), YOUR STRAND
     (`node_strands`: the node's own strand label + domain and the labels
     of the strands to stay out of; falls back to the DOMAINS TO AVOID
     note fed by `other_domains` — a plain list applied to every node, or
@@ -981,31 +966,21 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     in the ledger and the YOUR EDGES block."""
     from . import reasons as _reasons
     from .schemas import NodeAnnotationWithFactors, NodeAnnotationWithFactorsUC
-    factors = C.check_semantics(semantics) == "factors"
+    C.check_semantics(semantics)
     sysp = combined_system_prompt(loadbearing, semantics) + _run_context(
         topic, hypothesis=hypothesis, min_words=min_words,
         max_words=max_words, strand_map=strand_map)
     geo = _Geometry(graph)
     prefix = [_CASE_HEADER]
     # the relation contract: (clause labels, assembler, schemas)
-    if factors:
-        labels = ("if_true", "if_false")
-        assemble = _reasons.assemble_factor_relation
-        schema_plain, schema_uc = (NodeAnnotationWithFactors,
-                                   NodeAnnotationWithFactorsUC)
-        ask_clauses = ("if_true: what this cause turning out TRUE does to "
-                       "the odds of its outcome; if_false: what it turning "
-                       "out FALSE does to them — each landing its stated "
-                       "factor")
-    else:
-        labels = ("mechanism", "exception")
-        assemble = _reasons.assemble_relation
-        schema_plain, schema_uc = (NodeAnnotationWithEdges,
-                                   NodeAnnotationWithEdgesUC)
-        ask_clauses = ("mechanism: how this cause brings its outcome about "
-                       "or holds it off; exception: how the outcome can "
-                       "still go the other way despite it — both with the "
-                       "cause holding")
+    labels = ("if_true", "if_false")
+    assemble = _reasons.assemble_factor_relation
+    schema_plain, schema_uc = (NodeAnnotationWithFactors,
+                               NodeAnnotationWithFactorsUC)
+    ask_clauses = ("if_true: what this cause turning out TRUE does to "
+                   "the odds of its outcome; if_false: what it turning "
+                   "out FALSE does to them — each landing its stated "
+                   "factor")
 
     def _ledger(case, case_lr):
         return case_ledger_lines(graph, case, case_lr, semantics)
@@ -1020,7 +995,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         # the edges this call writes: ALL of the node's narrated
         # causal edges — the other endpoint is already annotated
         pairs = [e for e in geo.narrated.get(nid, ())
-                 if not C.is_legacy_strict(e) and geo.other(e, nid) in case]
+                 if geo.other(e, nid) in case]
 
         # ── YOUR NODE + YOUR STRAND / DOMAINS TO AVOID + YOUR EDGES ──
         tail = ([""] + _neighbourhood_lines(graph, chunk, nid, case, geo)
@@ -1041,8 +1016,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             ask = (f"Return the proposition for {nid} ONLY — one entry, "
                    f"keyed to exactly {nid}.")
 
-        # ── mint the undercutter strand's domain at the narrator's turn ──
-        # (only now does the attacked inference's actual text exist, so
+        # ── mint the gate node strand's domain at the narrator's turn ──
+        # (only now does the gated inference's actual text exist, so
         # the domain can fit what really landed there; the call runs at
         # high effort — see client.KIND_EFFORT["annotate_edges_uc"])
         minted_keys = {h.edge for h in
@@ -1142,15 +1117,15 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         case[nid] = kept[nid].proposition
         lr_texts.update(pair_ok)             # failed pairs stay absent
         case_lr.update(pair_ok)
-        # commit minted undercutter domains to the topic's registry (the
-        # undercutter chunk is ordered after this call, so its strand
+        # commit minted gate node domains to the topic's registry (the
+        # gate node chunk is ordered after this call, so its strand
         # exists by its turn); a persistently missing mint degrades soft:
-        # the undercutter cluster simply stays strand-less
+        # the gate node cluster simply stays strand-less
         for mkey, dom in mint_ok.items():
             topic.gate_hints.append(
                 GateHint(edge=mkey, gate_domain=dom))
     # theme "" by design: nothing downstream consumes the chunk theme, so
-    # the combined call does not ask for one (see NodeAnnotationWithEdges)
+    # the combined call does not ask for one (see NodeAnnotationWithFactors)
     return (ChunkAnnotation(theme="",
                             propositions=[kept[n] for n in chunk["own"]]),
             lr_texts)
@@ -1205,7 +1180,7 @@ def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
     err = "no attempt"
     for _attempt in range(2):
         ann = client.structured(kind="annotate_repair",
-                                schema=NodeAnnotationWithEdges,
+                                schema=NodeAnnotationWithFactors,
                                 system=sysp, user=user)
         p = next((q for q in ann.propositions if q.node_id == nid), None)
         if p is None:

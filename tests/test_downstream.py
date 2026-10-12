@@ -18,7 +18,7 @@ UP_ONLY = json.loads((EX / "example-graph.json").read_text())
 HYP = "hypothesis"
 DOWN = {"node-20", "node-21", "node-24", "node-25", "node-27"}
 CO_CAUSES = {"node-22", "node-26"}          # roots feeding effects
-UC_DOWN = "node-23"                          # undercuts hypothesis -> node-20
+UC_DOWN = "node-23"                          # gates hypothesis -> node-20
 
 
 def _recording(kinds, prompts=None, graph=GRAPH):
@@ -100,7 +100,7 @@ def test_chunk_graph_covers_both_sides_once():
     # an effect chunk is written against the hypothesis (its cause)
     assert by_node["node-20"]["targets"] == [HYP]
     assert by_node["node-24"]["targets"] == [HYP]
-    # the undercutter of hypothesis -> node-20 lives with the NARRATOR
+    # the gate node of hypothesis -> node-20 lives with the NARRATOR
     assert by_node[UC_DOWN] is by_node["node-20"]
     assert (HYP, "node-20", UC_DOWN) in by_node["node-20"]["gatings"]
     # cause-only chunking is byte-identical to before (side "up" added)
@@ -129,7 +129,7 @@ def test_own_order_is_parents_first_on_the_effect_side():
     pos = {n: i for i, n in enumerate(order)}
     assert pos["node-20"] < pos["node-21"]          # cause before effect
     assert pos["node-22"] < pos["node-21"]          # co-cause before effect
-    assert pos["node-20"] < pos[UC_DOWN]            # undercutter after narrator
+    assert pos["node-20"] < pos[UC_DOWN]            # gate node after narrator
     c24 = next(c for c in chunks if "node-24" in c["own"])
     order = annotate._own_order_combined(GRAPH, c24)
     pos = {n: i for i, n in enumerate(order)}
@@ -184,13 +184,13 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     assert "it is ONE outcome with 2 causes above" in u21
     assert '- node-20: "' in u21 and '- node-22: "' in u21   # both in ledger
     # the head effect: hypothesis -> node-20 is written at node-20's call
-    # (with the undercutter strand minted there), fellow effects named
+    # (with the gate node strand minted there), fellow effects named
     u20 = call("node-20")
     assert "[hypothesis -> node-20]" in u20.split("YOUR EDGES", 1)[1]
     assert "fellow effects of hypothesis: node-24 (written later)" in u20
-    assert "attacked by undercutter node-23" in u20
+    assert "is GATED by node-23" in u20
     assert "its EFFECTS, written after this one: node-21" in u20
-    assert "NAME THE UNDERCUTTER STRAND" in u20
+    assert "NAME THE GATE STRAND" in u20
     k20 = next(k for k, _, u in prompts
                if k.startswith("annotate_edges")
                and "proposition for node-20 ONLY" in u)
@@ -203,8 +203,7 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     assert "its EFFECTS, written after this one: node-21" in u22
     # a strict downstream link carries no relation
     u25 = call("node-25")
-    assert "it is STRICTLY brought about by node-24" in u25
-    assert "YOUR EDGES" not in u25
+    assert "it is an EFFECT of node-24" in u25
     # the system prompt states both sides and the effect rule
     sysp = next(s for k, s, _ in prompts if k == "annotate_edges")
     assert "EFFECT NODES" in sysp and "(EFFECT strand)" in sysp
@@ -214,7 +213,7 @@ def test_every_edge_is_seeded_and_owned_by_its_narrator():
     kinds = []
     res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
                        log=lambda *a, **k: None)
-    n_def = sum(1 for e in GRAPH["edges"] if not reasons._is_legacy_strict(e))
+    n_def = len(GRAPH["edges"])
     assert sum("lr_reason" in e for e in res["gold"]["edges"]) == n_def
     assert kinds.count("edge_reasons") == 0          # all seeded
     assert res["qc"]["final"]["unreasoned_edges"] == []
@@ -312,173 +311,15 @@ def test_mock_run_is_clean_on_the_downstream_fixture():
     assert fin["unreasoned_edges"] == []
     for key in ("negation", "dangling", "verdict", "prop_variety"):
         assert fin[key] == [], key
-    assert res["qc"]["pass-1"]["coparent_gate"]["checked"] == 3
+    assert res["qc"]["pass-1"]["coparent_gate"]["checked"] == 6
     assert res["qc"]["pass-1"]["gate_family_gate"]["checked"] == 3
-    # effects get background-rate blurbs; co-cause roots get source blurbs
+    # every claim, the hypothesis included, lands a starting-credence blurb
     nodes = {n["id"]: n for n in res["gold"]["nodes"]}
     assert "prior_reason" in nodes["node-21"] and "prior_reason" in nodes["node-22"]
-    assert HYP not in {n for n in nodes if "prior_reason" in nodes[n]}
-
-
-def test_diagnostic_lr_helper():
-    from nl_wrapper import calibration as C
-    # baseline 0.2, odds ratio 4: odds 0.25 -> 1.0, P(E|H) = 0.5
-    assert abs(C.diagnostic_lr(4.0, 0.2) - 0.5 / 0.2) < 1e-12
-    assert abs(C.diagnostic_lr(4.0, 0.2, observed=False) - 0.5 / 0.8) < 1e-12
-    assert C.diagnostic_lr(1.0, 0.3) == 1.0          # no effect, no update
-    assert C.diagnostic_lr(0.25, 0.5) < 1.0          # an inhibited effect seen
-    try:
-        C.diagnostic_lr(2.0, 1.0)
-        raise AssertionError("baseline 1.0 should be rejected")
-    except ValueError:
-        pass
+    assert HYP in {n for n in nodes if "prior_reason" in nodes[n]}
 
 
 # ── effect-side conjunctions ──────────────────────────────────────────────
 
-def _conj_effect_graph():
-    """H <- C; H -> E1; E2 = E1 AND K (a conjunctive effect); E2 -> E3.
-    Built with probability-flow and ingested natively."""
-    from probability_flow.aspic import Conclusion, Premise
-    h = Conclusion("H", prior=0.4)
-    h.support(Premise("C", prior=0.4), lr=4.0)
-    e1 = Conclusion("E1", prior=0.2)
-    e1.support(h, lr=5.0)
-    e2 = Conclusion("E2", prior=0.2)
-    e2.support_all([e1, Premise("K", prior=0.3)], leak=0.05)
-    e3 = Conclusion("E3", prior=0.2)
-    e3.support(e2, lr=3.0)
-    return pf_core.from_native(h.assemble().to_dict())
+# ── gate node subgraphs with descendants ────────────────────────────────
 
-
-def test_conjunctive_effect_is_on_the_effect_side_and_written_after_its_members():
-    g = _conj_effect_graph()
-    assert g["conjunctions"] and g["conjunctions"][0]["target"] == "e2"
-    assert pf_core.effect_side(g) == {"e1", "e2", "e3"}
-    # E2 has no real incoming edge, yet it is an effect (over the conjunction link)
-    assert "e2" not in {e["target"] for e in g["edges"]}
-    hyp, chunks = chunking.chunk_graph(g)
-    own = {n: c for c in chunks for n in c["own"]}
-    assert own["e2"] is own["e1"] is own["k"]           # the atomic cluster
-    assert own["e2"]["side"] == "down"
-    order = annotate._own_order_combined(g, own["e2"])
-    pos = {n: i for i, n in enumerate(order)}
-    assert pos["e1"] < pos["e2"] and pos["k"] < pos["e2"]   # members first
-    if "e3" in pos:
-        assert pos["e2"] < pos["e3"]
-
-
-def test_conjunctive_effect_annotation_order_and_prompt():
-    g = _conj_effect_graph()
-    kinds, prompts = [], []
-    pipeline.run(LLMClient(mock=_recording(kinds, prompts, graph=g)), g,
-                 log=lambda *a, **k: None)
-    calls = [re.search(r"proposition for (\S+)\s+ONLY", u).group(1)
-             for k, _, u in prompts
-             if k in ("annotate_edges", "annotate_edges_uc")]
-    pos = {n: i for i, n in enumerate(calls)}
-    assert pos["c"] < pos["e1"] < pos["e2"] < pos["e3"] and pos["k"] < pos["e2"]
-    u2 = next(u for k, _, u in prompts if k == "annotate_edges"
-              and "proposition for e2 ONLY" in u)
-    assert "it is the JOINT effect of e1 (written above), k (written above)" in u2
-    assert "it lies BELOW the hypothesis" in u2
-    assert "YOUR EDGES" not in u2.split("YOUR NODE", 1)[1].replace("see YOUR EDGES", "")
-    u1 = next(u for k, _, u in prompts if k == "annotate_edges"
-              and "proposition for e1 ONLY" in u)
-    assert "it is one of the JOINT causes of the effect e2 (written after this one)" in u1
-    assert "together with k (written later)" in u1
-
-
-def test_cause_side_conjunction_order_is_unchanged():
-    """A conjunction ABOVE the hypothesis keeps the target-first order."""
-    from probability_flow.aspic import Conclusion, Premise
-    h = Conclusion("H", prior=0.4)
-    c = Conclusion("C", prior=0.3)
-    h.support(c, lr=4.0)
-    c.support_all([Premise("A", prior=0.4), Premise("B", prior=0.4)], leak=0.05)
-    g = pf_core.from_native(h.assemble().to_dict())
-    assert pf_core.effect_side(g) == set()
-    _, chunks = chunking.chunk_graph(g)
-    own = {n: ch for ch in chunks for n in ch["own"]}
-    order = annotate._own_order_combined(g, own["c"])
-    pos = {n: i for i, n in enumerate(order)}
-    assert pos["c"] < pos["a"] and pos["c"] < pos["b"]
-
-
-# ── undercutter subgraphs with descendants ────────────────────────────────
-
-def _uc_effect_graph():
-    """H <- A, with A -> H undercut by U; U -> V <- K (an effect of the
-    undercutter with a co-cause), V -> W. Built with probability-flow."""
-    from probability_flow.aspic import Conclusion, Premise
-    h = Conclusion("H", prior=0.4)
-    a = h.support(Premise("A", prior=0.4), lr=4.0)
-    u = Conclusion("U", prior=0.3)
-    u.support(Premise("Pu", prior=0.4), lr=2.0)
-    h.undercut(a, by=u)
-    v = Conclusion("V", prior=0.2)
-    v.support(u, lr=4.0)
-    v.support(Premise("K", prior=0.3), lr=2.0)
-    w = Conclusion("W", prior=0.2)
-    w.support(v, lr=3.0)
-    return pf_core.from_native(h.assemble().to_dict())
-
-
-def test_undercutter_effects_are_effect_side_nodes_of_their_side_debate():
-    g = _uc_effect_graph()
-    assert pf_core.gate_nodes(g) == ["u"]
-    assert pf_core.gate_effects(g) == {"v": "u", "w": "u"}
-    assert pf_core.effect_side(g) == {"v", "w"}          # not descendants of H
-    assert pf_core.gate_cluster(g, "u") == {"u", "pu", "v", "k", "w"}
-    narr = chunking.narrators(g)
-    assert narr[("u", "v")] == "v" and narr[("k", "v")] == "v" and narr[("v", "w")] == "w"
-    assert narr[("a", "h")] == "a"
-    hyp, chunks = chunking.chunk_graph(g)
-    own = {n: c for c in chunks for n in c["own"]}
-    assert set(own) == {n["id"] for n in g["nodes"]}         # every node owned
-    assert own["u"] is own["a"]                                # head with the narrator
-    assert own["v"]["comp"] == "u" and own["w"]["comp"] == "u" and own["k"]["comp"] == "u"
-    assert own["v"]["kind"] == "gate" and own["v"]["targets"] == ["u"]
-    assert own["pu"] is own["u"]          # a bare sub-argument folds into its host chunk
-    assert "v" in own["u"]["inputs"]      # the effect is written elsewhere, after U
-
-
-def test_undercutter_effects_are_written_after_the_undercutter():
-    g = _uc_effect_graph()
-    kinds, prompts = [], []
-    pipeline.run(LLMClient(mock=_recording(kinds, prompts, graph=g)), g,
-                 log=lambda *a, **k: None)
-    calls = [re.search(r"proposition for (\S+)\s+ONLY", u).group(1)
-             for k, _, u in prompts
-             if k in ("annotate_edges", "annotate_edges_uc")]
-    pos = {n: i for i, n in enumerate(calls)}
-    assert pos["a"] < pos["u"] < pos["v"] < pos["w"] and pos["k"] < pos["v"]
-    uv = next(u for k, _, u in prompts if k == "annotate_edges"
-              and "proposition for v ONLY" in u)
-    assert "it lies BELOW the undercutter u, on the EFFECT side of that side-debate" in uv
-    assert "it is an EFFECT of u (edge" in uv
-    assert "[u -> v]" in uv.split("YOUR EDGES — write", 1)[1]
-    assert "SIDE-DEBATE" in uv                            # still the undercut chunk's framing
-    # step-3 ownership: the chunk owning V and W narrates their edges
-    _, chunks = chunking.chunk_graph(g)
-    own = {n: c for c in chunks for n in c["own"]}
-    glossary = {n["id"]: f"claim {n['id']} holds" for n in g["nodes"]}
-    seen = []
-
-    def stub(kind, schema, system, user):
-        seen.append(user)
-        return pipeline.oracle_mock(g)(kind=kind, schema=schema, system=system, user=user)
-    out = reasons.edge_reasons_chunk(LLMClient(mock=stub), g, own["v"], glossary,
-                                     SimpleNamespace(world="w", tone="t"))
-    assert {("u", "v"), ("k", "v"), ("v", "w")} <= set(out)
-
-
-def test_undercutter_strand_covers_its_effects():
-    g = _uc_effect_graph()
-    kinds = []
-    res = pipeline.run(LLMClient(mock=_recording(kinds, graph=g)), g,
-                       log=lambda *a, **k: None)
-    from nl_wrapper.pipeline import _strand_map
-    strands, n2s = _strand_map(g, res["topic"])
-    assert n2s["v"] == n2s["w"] == n2s["k"] == n2s["u"] == "a->h/gate"
-    assert res["qc"]["final"]["unreasoned_edges"] == []

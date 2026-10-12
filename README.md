@@ -1,19 +1,24 @@
 # nl-wrapper
 
-Dress a **Bayesian-network argument graph** in **natural language**: a
-one-line proposition for every claim, plus worded, blind-QC-gated
-descriptions of every prior (source-credibility blurbs) and every
-causal link (two-clause relations: mechanism + exception) — the decorated **gold graph**
-that debate benchmarks consume.
+Dress a **probability-flow causal graph** in **natural language**: a
+one-line proposition for every claim, plus worded, blind-QC-gated text for
+every starting credence, every causal link (two clauses, one per truth
+state of the cause), every gate, every constitutive part and every
+virtual-evidence report — the decorated **gold graph** that the reveal
+game consumes.
 
 ```
-   graph.json ──▶  gold-graph.json  (+ glossary.json, qc_report.json)
-   (gold BN)       (every node/edge: proposition + worded `fuzzy`)
+   document.causal-graph.json ──▶  decorated.causal-graph.json + decorations.json
+   (pf 1.x, numbers)                (every claim/edge/gate/report: proposition + worded text)
+                                    + gold-graph.json, glossary.json, qc_report.json, viewer.html
 ```
 
-The pipeline reads a formatted graph JSON in and writes out the glossary,
-the enriched gold graph, a per-gate QC report, PNG visualizations, and a
-full API call log.
+The pipeline reads a probability-flow 1.x causal-graph document in and
+writes out the decorated document, the field sidecar, the glossary, the
+enriched gold graph, a per-gate QC report, pf's picture, the interactive
+viewer, and a full API call log. (nl-wrapper's 0.x mode — the
+probability-flow 0.x argument graphs with their odds-ratio / likelihood-
+ratio readings — was removed on 2026-10-12; `git log` has it.)
 
 ---
 
@@ -24,28 +29,26 @@ full API call log.
 | 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, the hypothesis always alone in a chunk, undercutter heads co-located with the chunk that narrates the edge they attack; effect cones below the hypothesis chunked after the cause side). |
 | 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's hypothesis, world, tone, and per-branch sub-topics. |
 | 2 | Annotate | `annotate` | Write a one-line **proposition** for every node → the glossary. By default one node per call, serially from the hypothesis outward, each call also writing the relations of the node's outgoing edges against the case ledger so far (see [Annotation](#annotation)); per-node salvage: one bad proposition costs only its own node's retry. |
-| 3 | Decorate | `reasons`, `qc` | LLM-written edge relations (mechanism + exception) + baseline blurbs, deterministic validators, blind QC gates with targeted repair, then verification / healing rounds (see [QC](#qc-gates-verification-healing)). |
+| 3 | Decorate | `reasons`, `qc` | LLM-written edge relations (two clauses, one per truth state of the cause), starting-credence blurbs, evidence / gate / constituent text, deterministic validators, blind QC gates with targeted repair, then verification / healing rounds (see [QC](#qc-gates-verification-healing)). |
 
 Supporting modules the stages call — not steps in the sequence:
 
 | Module | Role |
 |--------|------|
 | `describe` | Add `proposition` + `fuzzy` (numbers → words) to every node/edge, composing the fuzzy from the reason/blurb components per the mode flags. |
-| `reasons` | Per-edge two-clause relations (a *mechanism* — how the cause brings its outcome about or holds it off — and an *exception* — how the outcome can still go the other way; promoting and inhibiting edges get separate dedicated prompts) and per-node baseline blurbs registered to the calibration `SOURCE_LADDER` (a source archetype for a root, a background rate for an outcome with causes). |
-| `qc` | Decoration QC: deterministic validators (negation/restatement, dangling references, verdict-shaped claims, blurb source-variety) + blind judge gates (edge-strength recovery / restatement / cause-as-stated / mechanism direction, baseline band, co-parent independence, baseline-vs-causes independence). |
-| `pf_core` | Adapter over the `probability-flow` engine (typing, inference, d-separation, cycles). |
-| `calibration` | Map node / edge numbers ↔ calibrated phrases ("unlikely", "weak support", …), the source-credibility ladder, and the **number semantics** (what `lr` and `prior` mean — see [Number semantics](#number-semantics)). |
+| `reasons` | Per-edge two-clause relations ("Should the cause hold, …" / "Should it not, …", each landing one odds factor), sourceless starting-credence blurbs, and the evidence, gate and constituent texts. |
+| `qc` | Decoration QC: deterministic validators (negation/restatement, dangling references, verdict-shaped claims, proposition and blurb/observation variety) + blind judge gates (the two factors of every relation and gate text, the evidence factor, restatement, co-parent / gate-family / cross-strand independence, observation independence). |
+| `causal_graph` | The adapter over probability-flow 1.x: load a document, reduce it to the skeleton the stages consume, write the decoration back. |
+| `pf_core` | Graph-structure helpers over the skeleton (cones, d-separation groups, effect sides, gate clusters). |
+| `calibration` | Map node / edge numbers ↔ calibrated band words ("unlikely", "noticeable", …) — see [Number semantics](#number-semantics). |
 | `schemas` | The Pydantic types exchanged with the model. |
 | `client` | The single LLM client (`LLMClient`), built on native **orchestral**. One class, two providers (`--provider anthropic\|groq`); structured output, provider-native reasoning, prompt caching, retries with backoff, running usage/cost, CSV logging, and an offline mock. See [Providers](#providers). |
 | `batch_client` | The same `structured()`/`text()` surface over the providers' batch APIs at 50% token price (`--batch`). |
-| `render` | Graph → PNG. Runs in the CLI (`main()`), **not** `run()`. |
-| `pipeline` | The orchestrator. `run()` does all computation and returns data; the CLI `main()` is the only part that touches the filesystem (writes JSON, calls `render`). |
+| `cg_tree`, `cg_viewer` | pf's tree picture with clickable hit areas, and the interactive viewer page around it. |
+| `pipeline` | The orchestrator. `run()` does all computation and returns data; the CLI `main()` is the only part that touches the filesystem. |
 
-Benchmark building (generate graphs → pin hypothesis priors → tune LRs →
-decorate → package with an HTML explorer) lives in the **benchmarks repo**
-(`tools/make_benchmark.py` there); this repo is the decoration engine it
-calls, and it accepts the generator's native graphs directly (see
-[Input format](#input-format)).
+Graphs come from probability-flow's generator (`tools/generate_cg.py`
+wraps it with presets); this repo is the decoration engine.
 
 **Decorating a SET of graphs** (50–100): use `tools/decorate_set.py` —
 one process, every graph in a thread, all sharing ONE API budget
@@ -137,28 +140,30 @@ as `usage.by_model`. An explicit `judge_client` wins over a
 
 ## Quick start
 
-The repo bundles a sample input graph at `examples/example-graph.json` (a
-19-node / 18-edge debate graph with strict edges, undercutters, and axioms).
+The repo bundles sample documents: `examples/showcase-20.causal-graph.json`
+(hand-built: 20 claims, gates, definitions, evidence everywhere) and the
+generated ones under `examples/generated/`. The pipeline needs the
+probability-flow checkout (branch `causal-graphs`) on the path.
 
 **Offline** — exercise the whole pipeline with no API key (a built-in oracle
 mock stands in for the model):
 
 ```bash
-python -m nl_wrapper examples/example-graph.json --mock -o out/
+PYTHONPATH=~/Claude/probability-flow:. python -m nl_wrapper examples/showcase-20.causal-graph.json --mock -o out/
 ```
 
 **Real run** — needs `ANTHROPIC_API_KEY`. Either export it, or point at a
 `KEY=VALUE` file with `--env-file` (the file is read for credentials only):
 
 ```bash
-python -m nl_wrapper examples/example-graph.json -o out/ \
+PYTHONPATH=~/Claude/probability-flow:. python -m nl_wrapper examples/showcase-20.causal-graph.json -o out/ \
     --env-file /path/to/.env --world "a courtroom drama"
 ```
 
 **Reproducible debate** — pin the hypothesis/world/tone from the bundled topic bank:
 
 ```bash
-python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ...
+PYTHONPATH=~/Claude/probability-flow:. python -m nl_wrapper examples/showcase-20.causal-graph.json -o out/ --seed 42 --env-file ...
 ```
 
 > The seed pins only the *debate* (hypothesis, world, tone). Model outputs
@@ -172,61 +177,30 @@ python -m nl_wrapper examples/example-graph.json -o out/ --seed 42 --env-file ..
 | File | Contents |
 |------|----------|
 | `glossary.json` | `node_id → one-line proposition`. |
-| `gold-graph.json` | Input graph + this run's propositions + the gold numbers, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `prior_template` / `lr_template` and the raw `prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself). A top-level `semantics` key records the number reading the text was rendered under (see [Number semantics](#number-semantics)). |
+| `decorated.causal-graph.json` | The input document with every claim's `name` set to its proposition and every `description` to its revealed text (pf's own writer; every report pinned observed positive). |
+| `decorations.json` | The sidecar: every text field, including the ones the document has no slot for (per-edge relations, gate and constituent text, templates and model-written parts separately). |
+| `gold-graph.json` | The skeleton + this run's propositions + the gold numbers, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `prior_template` / `lr_template` and the raw `prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself). |
 | `qc_report.json` | Per-gate QC results: what was checked, flagged, repaired, and left unresolved; the verification sweep(s); healing-round before/after diffs; and the spend breakdown. |
-| `decoration_checkpoint.json` | Atomic progress checkpoint (topic, annotations, reasons, blurbs) — see `--resume`. |
-| `input-graph.png` | The input graph (generic node labels). |
-| `gold-graph.png` | The input topology with the gold propositions as node labels. |
+| `decoration_checkpoint.json` | Atomic progress checkpoint (topic, annotations, reasons, blurbs, judged fingerprints) — see `--resume`. |
+| `causal-graph.png`, `viewer.html` | pf's picture and the interactive viewer (see the 1.3 section). |
 | `api_log_<ts>.csv` | One row per model call: full inputs, outputs, thinking, tokens (incl. cache reads/writes), cost, timing, and a stage/round `context` stamp. |
 
 ---
 
 ## Input format
 
-The pipeline accepts **either schema** and detects which it was given:
-
-- **native** — a probability-flow `Argument.to_dict()` payload (nodes carry
-  `type`: root/premise/conclusion — `root` being probability-flow's own
-  name for the hypothesis node; edges `support/defeas`/`rebut`/
-  `undermine`/`strict`), exactly as the generator writes it. It is
-  converted internally (`pf_core.from_native`), and `gold-graph.json` is
-  then the **superset**: the native payload with every decoration field
-  grafted onto its nodes and edges (`desc` dropped — `proposition` is the
-  canonical claim field).
-- **legacy** — the pipeline's working shape, below; `gold-graph.json` is
-  then the enriched legacy graph.
-
-A legacy graph is `{"nodes": [...], "edges": [...]}` in this shape:
-
-```jsonc
-{
-  "nodes": [
-    {"id": "hypothesis", "label": "Hypothesis", "ntype": "hypothesis",      "prior": 0.39, "desc": "", "x": 0, "y": 0},
-    {"id": "node-1", "label": "...", "ntype": "ordinary",  "prior": 0.55, "desc": "", "x": 0, "y": 0},
-    {"id": "node-7", "label": "...", "ntype": "axiomatic",  "prior": 1.0,  "desc": "", "x": 0, "y": 0}
-  ],
-  "edges": [
-    {"id": "e1", "source": "node-1", "target": "hypothesis",
-     "etype": "defeas", "lr": 4.82, "label": "", "undercutter_id": "node-5"}
-  ]
-}
-```
-
-- **Node `ntype`**: `hypothesis` (the contested question — files written
-  before the terminology switch say `root` here and still load), `ordinary` / `conclusion`
-  (defeasible claims carrying a `prior` number), or `axiomatic` (taken as
-  given).
-- **Edge `etype`**: `defeas` (a defeasible causal link, direction encoded by
-  the `lr` number — `>1` the cause promotes the outcome, `<1` it inhibits
-  it) or `strict` (the cause necessarily brings the outcome about,
-  `lr: null`). `undercutter_id` (optional) names a node that, if true,
-  *voids the link* (the cause does not act on the outcome that time)
-  rather than acting on the outcome itself.
-- **What the numbers mean** is governed by the number semantics below; the
-  field names are historical.
-
-`x`/`y` are layout hints (unused by the pipeline). To generate your own test
-graphs, see `tools/` (`make_example_graph.py`, `generate_graph.py`).
+The pipeline takes a **probability-flow 1.x causal-graph document** —
+`{"format": "probability-flow/causal-graph", ...}` with its `variables`,
+`edges` (`kind`: causal | constitutive) and `cpds` (additive weights in bits,
+gates, logical definitions, virtual evidence) — exactly as pf's generator or
+`CausalGraph.to_json()` writes it. `nl_wrapper.causal_graph` loads it and
+reduces it to the **skeleton** the stages work on: claims with their
+starting credence, causal edges with the two q-corrected odds factors
+(`up` / `down`), gates riding on the edge they modulate (`gate_id`, plus a
+top-level `gates` list with each gate's effect), constitutive relations as
+`conjunctions` groups (operator, k, leak), and the virtual evidence per
+claim. Hand-built skeleton dicts (tests, tooling) are accepted too, through
+`causal_graph.coerce_skeleton`.
 
 ---
 
@@ -325,45 +299,17 @@ a strict effect link).
 
 ## Number semantics
 
-The `lr` and `prior` fields are *named* after likelihood ratios and prior
-probabilities, but that is not what the engine does with them. A node's
-conditional distribution in probability-flow is
-
-```
-logit P(node | inputs) = logit(prior) + Σ over TRUE inputs of log(lr)
-```
-
-so an edge's `lr` is an **odds ratio** — the factor the outcome's odds are
-multiplied by when the cause holds, relative to when it does not, all
-else fixed — and a node's `prior` is its **baseline probability**: how
-likely the claim is when *none* of its causes hold (for a root — a node
-with no parents — simply its probability). Every worded rendering of
-a number in nl-wrapper — the deterministic template sentences, the ledger
-lines in the combined annotation calls, the blurb brief, the definitional
-paragraph of each blind judge gate, the viewer's Numeric tab — states the
-number's meaning per the **`--semantics`** mode (`run(semantics=...)`):
-
-| Mode | Edge `lr` reads as | Node `prior` reads as |
-|------|--------------------|-----------------------|
-| **`odds`** (default) | an odds ratio: "promotes *Y* (moderate) — if it holds, it multiplies the odds that *Y* is true by *N*x, relative to it not holding" ("inhibits … divides …" below 1) | the baseline given none of the node's causes: "If none of the causes the case puts forward for it held, the claim … would be likely to be true" (roots — no parents: "Taken on its own, the claim … is likely to be true") |
-| `lr` (legacy) | a likelihood ratio: "this evidence is *N*x more likely to occur if *Y* is true than if *Y* is false" | a marginal prior: "Before the other evidence in the case is weighed, the claim … is likely to be true" |
-
-`odds` is the reading that matches the engine and is the default. `lr` is
-kept so artefacts decorated before the switch reproduce byte-for-byte, and
-as the slot for a future input schema that carries genuine likelihood
-ratios and marginal priors (which would need converting before inference —
-nothing converts today; the mode changes *wording only*). The calibrated
-band words and bins are shared by both modes. The enriched gold graph
-(`semantics`), the QC report (`semantics`), the checkpoint (a resume under
-a different mode logs a warning) and the viewer all record the mode; a
-graph without the key is shown under the engine's (`odds`) reading.
-
-In the debate game an unrevealed claim is treated as *not holding*, so the
-odds reading is also the operational one: a judge starts each outcome at
-its baseline and multiplies its odds by the edge's factor when a cause is
-revealed — exactly the engine's computation. The relation text is written
-the same way (both clauses for the world in which the cause holds — see
-[The causal convention](#the-causal-convention)).
+One reading, "factors". A claim's number is its **starting credence**: the
+reveal game's σ(β̃), what to believe before anything else in the case is
+revealed, already pricing every unrevealed parent at its implicit prior. An
+edge carries **two odds factors**: `up`, what the cause turning out true
+multiplies the outcome's odds by, and `down`, what it turning out false
+multiplies them by (both q-corrected, from pf's weight in bits). A gate's
+text lands the same pair for the link while the gate holds; an
+observation's text lands the factor the report applies to its claim (LR₊,
+every report being on file and positive). Every worded rendering uses
+band words only — the numbers never appear in revealed text or in a writer
+prompt — and every blind judge recovers the number from the words.
 
 ---
 
@@ -647,16 +593,13 @@ python -m nl_wrapper <graph.json> [options]
                         choice is reported as `hypothesis_negated` in the result
   --mode fuzzy|nonfuzzy full decoration (default) vs the proposition core
                         only (no blurbs/reasons or their gates)
-  --semantics odds|lr   what the graph's lr/prior numbers MEAN and how every
-                        worded rendering of them is phrased: odds (default)
-                        = odds ratios + baselines given none of a node's
-                        causes, the engine's reading; lr = the legacy
-                        likelihood-ratio / prior wording (see Number
-                        semantics)
   --lr-template / --no-lr-template      edge template sentence (default on)
-  --lr-reason / --no-lr-reason          edge relation, mechanism + exception (default on)
-  --prior-template / --no-prior-template  baseline template sentence (default on)
-  --prior-reason / --no-prior-reason    baseline blurb (default on)
+  --lr-reason / --no-lr-reason          edge relation, the two clauses (default on)
+  --prior-template / --no-prior-template  starting-credence template sentence (default on)
+  --prior-reason / --no-prior-reason    starting-credence blurb (default on)
+  --evidence-observed true|document|none
+                        which outcome each report's text is written for
+                        (default true: every report on file and positive)
   --loadbearing-relations / --no-loadbearing-relations
                         strength-neutral node text; the edge relations carry
                         the direction and strength (default ON — the
@@ -690,13 +633,14 @@ python -m nl_wrapper <graph.json> [options]
 ## Tests
 
 ```bash
-python -m pytest tests/ -q
+PYTHONPATH=~/Claude/probability-flow:. python -m pytest tests/ -q
 ```
 
-189 offline tests (no API key needed): chunking, the unified client and
-batch client, fuzzy composition and reason assembly, the deterministic
-validators and QC repair paths, the blurb source-variety net, decoration
-modes, prompt-cache plumbing, annotation salvage, checkpoint/resume and
-retry behavior — all against the mock pipeline. The client tests' live
+Offline tests (no API key needed; the probability-flow checkout on
+`PYTHONPATH`): the adapter and generator tool, chunking and strands, the
+unified client and batch client, the deterministic validators and every QC
+gate's repair path, the variety nets, decoration modes, prompt-cache
+plumbing, annotation salvage, checkpoint/resume and retry behaviour, the
+viewer — all against the mock pipeline. The client tests' live
 structured+text round trips run only when `ANTHROPIC_API_KEY` /
 `GROQ_API_KEY` are set (skipped otherwise).

@@ -1,5 +1,5 @@
 """Side effects: outcomes hanging off cause-side claims that are effects of
-neither the hypothesis nor an undercutter (pf 1.3's generator grows them
+neither the hypothesis nor an gate node (pf 1.3's generator grows them
 freely — the first generated graph crashed chunking with an unowned node).
 They are effect-side nodes: chunked in their own cone grown away from the
 cause they hang off, narrated at their own call, in the strand of that

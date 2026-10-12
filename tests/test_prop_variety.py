@@ -1,7 +1,7 @@
 """The deterministic proposition-variety net (qc.prop_variety): unlinked
 propositions must not share an invented entity or a content n-gram, with
 cross-branch pairs a failure and same-strand pairs a warning. Unit checks
-on the exemption geometry (chains, conjunction members, undercutters,
+on the exemption geometry (chains, conjunction members, gate nodes,
 topic furniture, topical entities) plus the step-1 detect → repair →
 recheck routing. Offline, no API."""
 from nl_wrapper import pipeline, qc
@@ -135,11 +135,11 @@ def test_conjunction_members_exempt():
     assert qc.prop_variety(gl, g, "hypothesis") == []
 
 
-def test_undercutter_linked_to_attacked_edge_exempt():
+def test_gate_node_linked_to_attacked_edge_exempt():
     g = {"nodes": [], "edges":
          [dict(EDGES[3], gate_id="c1")] + [e for e in EDGES
                                                   if e["source"] != "b1"]}
-    # c1 undercuts the b1 -> hypothesis edge: c1 may share b1's subject matter
+    # c1 gates the b1 -> hypothesis edge: c1 may share b1's subject matter
     gl = _gl(b1="the Ostrel Assay reported tin in the north seam",
              c1="the Ostrel Assay was run on a contaminated sample")
     assert qc.prop_variety(gl, g, "hypothesis") == []

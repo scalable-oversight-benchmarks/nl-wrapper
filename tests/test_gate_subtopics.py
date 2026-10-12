@@ -1,8 +1,8 @@
 """Undercutter strands (generation-side segregation): stage 1 mints one
-specialized sub-topic per undercut edge for its UNDERCUTTER cluster — the
+specialized sub-topic per gated edge for its GATE NODE cluster — the
 side-debate arguing the source -> target inference does not carry — and it
 joins the sub-topic pool, so every branch (the host included) is steered
-out of it and vice versa. The attacked edge's own evidence stays a normal
+out of it and vice versa. The gated edge's own evidence stays a normal
 part of its host branch, arguing for/against its target. Offline."""
 import json
 import threading
@@ -54,7 +54,7 @@ def test_branch_call_is_branches_only_and_audited():
     assert overlaps == []
     assert "`subtopics` ladder" in seen["user"]
     assert "THE OPERATIVE TEST" in seen["system"]
-    # undercutter strands are NOT planned at stage 1 (minted during
+    # gate node strands are NOT planned at stage 1 (minted during
     # annotation instead), so nothing about them reaches the call or
     # the audit
     assert "gate_family" not in seen["user"].lower()
@@ -111,9 +111,9 @@ def _topic():
                                   "gate_domain": "dU"}])
 
 
-def test_undercut_domain_maps():
+def test_gate_domain_maps():
     overrides = pipeline._gate_domain_maps(G, _topic())
-    # ONLY the undercutter cluster is re-mapped: the attacked edge's own
+    # ONLY the gate node cluster is re-mapped: the gated edge's own
     # evidence (b1, b2) stays a normal part of its host branch
     assert overrides == {"u1": "dU", "u2": "dU"}
     # no hints -> no-op
@@ -142,15 +142,15 @@ def test_pipeline_per_node_avoid_lists():
     def tail(u):
         return u.split("YOUR STRAND", 1)[1]
 
-    # node-1's call (source of the undercut node-1 -> hypothesis edge) MINTS
-    # the undercutter strand's domain, at the high-effort kind
+    # node-1's call (source of the gate node-1 -> hypothesis edge) MINTS
+    # the gate node strand's domain, at the high-effort kind
     k1, s1, p1 = prompts["node-1"]
     assert k1 == "annotate_edges_uc"
-    assert "NAME THE UNDERCUTTER STRAND" in p1
+    assert "NAME THE GATE STRAND" in p1
     assert 'return key "node-1->hypothesis"' in p1
     assert "discretionary" in p1           # the seed130 lesson rides along
     # the cached SYSTEM map holds BRANCHES only (rungs included) — minted
-    # undercutter strands must never enter it (cache stability), and the
+    # gate node strands must never enter it (cache stability), and the
     # user message carries no static map at all
     assert "STRAND MAP — the plan behind the case" in s1
     assert "* sub node-1 0" in s1
@@ -164,7 +164,7 @@ def test_pipeline_per_node_avoid_lists():
     assert "named during annotation" in p2
     assert "[node-1->hypothesis/gate] uc domain node-1->hypothesis" in p2
     assert "/gate" not in s2
-    # node-5 (the undercutter, annotated after the mint) anchors to the
+    # node-5 (the gate node, annotated after the mint) anchors to the
     # minted strand and is steered out of every branch, the host included
     _, _, u5 = prompts["node-5"]
     p5 = tail(u5)

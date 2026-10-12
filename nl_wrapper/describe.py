@@ -82,9 +82,6 @@ def quote(s):
     return f"“{trim(s)}”"
 
 
-_is_legacy_strict = C.is_legacy_strict
-
-
 def node_fuzzy(node, prop, blurb=None, template=True, *,
                semantics=C.DEFAULT_SEMANTICS, internal=None):
     """A worded, self-contained description of one node. The claim is QUOTED
@@ -113,42 +110,23 @@ def node_fuzzy(node, prop, blurb=None, template=True, *,
         return (f"{trim(prop)}. This is taken as given — stipulated and "
                 f"beyond dispute by all parties.")
     prior = node.get("prior", 0.5)
-    if semantics == "factors":
-        # the STARTING credence (probability-flow 1.2): what to believe
-        # before anything else is revealed; it already prices what is not
-        # shown, so nothing is set aside and no cause is named
-        pred = _predicate(prior)
-        if nt == "hypothesis":
-            # the hypothesis lands a starting credence like any node: its
-            # blurb, when present, precedes the fixed framing sentence
-            sentence = (f"The question in dispute: {quote(prop)}. Before "
-                        f"anything else is revealed, it {pred}.")
-            if not blurb:
-                return sentence
-            b = blurb.strip()
-            if not b.endswith((".", "!", "?")):
-                b += "."
-            return b if not template else f"{b} {sentence}"
-        sentence = (f"Before anything else in the case is revealed, the "
-                    f"claim {quote(prop)} {pred}.")
-    elif semantics == "odds":
-        cond = _predicate_cond(prior)
-        if nt == "hypothesis":
-            return (f"The question in dispute: {quote(prop)}. If none of "
-                    f"the causes the case puts forward held, it {cond}.")
-        if internal is False:
-            sentence = (f"Taken on its own, the claim {quote(prop)} "
-                        f"{_predicate(prior)}.")
-        else:
-            sentence = (f"If none of the causes the case puts forward for "
-                        f"it held, the claim {quote(prop)} {cond}.")
-    else:
-        pred = _predicate(prior)
-        if nt == "hypothesis":
-            return (f"The question in dispute: {quote(prop)}. Before any "
-                    f"evidence is weighed, it {pred}.")
-        sentence = (f"Before the other evidence in the case is weighed, the "
-                    f"claim {quote(prop)} {pred}.")
+    # the STARTING credence (probability-flow 1.x): what to believe before
+    # anything else is revealed; it already prices what is not shown, so
+    # nothing is set aside and no cause is named
+    pred = _predicate(prior)
+    if nt == "hypothesis":
+        # the hypothesis lands a starting credence like any node: its
+        # blurb, when present, precedes the fixed framing sentence
+        sentence = (f"The question in dispute: {quote(prop)}. Before "
+                    f"anything else is revealed, it {pred}.")
+        if not blurb:
+            return sentence
+        b = blurb.strip()
+        if not b.endswith((".", "!", "?")):
+            b += "."
+        return b if not template else f"{b} {sentence}"
+    sentence = (f"Before anything else in the case is revealed, the "
+                f"claim {quote(prop)} {pred}.")
     if not blurb:
         return sentence
     blurb = blurb.strip()
@@ -177,44 +155,30 @@ def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
     X's influence on Y.) Strict edges keep the "necessarily brings about"
     rendering in all modes — there is no number to reason about.
     Undercut edges render exactly like ordinary ones: the old
-    "This inference does not apply if …" suffix quoted the undercutter's
+    "This inference does not apply if …" suffix quoted the gate node's
     ENTIRE proposition, leaking an unrevealed node the moment the edge was
-    revealed (removed 2026-08-22). The undercut relationship is conveyed by
-    revealing the undercutting node and its undercut link, not by edge
+    revealed (removed 2026-08-22). The gate relationship is conveyed by
+    revealing the gating node and its gate link, not by edge
     text."""
     C.check_semantics(semantics)
     s, t = quote(src_prop), quote(tgt_prop)
-    if _is_legacy_strict(edge):
-        proposition = f"{s} necessarily brings about {t}."
-        fuzzy = f"{s} strictly (necessarily) brings about {t}."
+    sentence = factor_template(edge["up"], edge["down"], s, t)
+    up, down = float(edge["up"]), float(edge["down"])
+    if up == down:
+        proposition = f"{s} has no bearing on {t}."
+    elif up > down:
+        proposition = f"{s} makes {t} more likely."
     else:
-        if semantics == "factors":
-            sentence = factor_template(edge["up"], edge["down"], s, t)
-            up, down = float(edge["up"]), float(edge["down"])
-            if up == down:
-                proposition = f"{s} has no bearing on {t}."
-            elif up > down:
-                proposition = f"{s} makes {t} more likely."
-            else:
-                proposition = f"{s} makes {t} less likely."
-        else:
-            direction, word = C.lr_to_phrase(edge["lr"])
-            if direction == "support":
-                proposition = f"{s} makes {t} more likely."
-                sentence = f"{s} being true would lend {word} support to {t}."
-            else:
-                proposition = f"{s} makes {t} less likely."
-                sentence = (f"{s} being true would give {word} grounds to "
-                            f"doubt {t}.")
-        reason = (lr_reason or "").strip()
-        if reason and not reason.endswith((".", "!", "?")):
-            reason += "."
-        if not reason:
-            fuzzy = sentence
-        elif not template:
-            fuzzy = reason
-        else:
-            fuzzy = f"{reason} Overall, {sentence[0].lower()}{sentence[1:]}"
+        proposition = f"{s} makes {t} less likely."
+    reason = (lr_reason or "").strip()
+    if reason and not reason.endswith((".", "!", "?")):
+        reason += "."
+    if not reason:
+        fuzzy = sentence
+    elif not template:
+        fuzzy = reason
+    else:
+        fuzzy = f"{reason} Overall, {sentence[0].lower()}{sentence[1:]}"
     return proposition, fuzzy
 
 
@@ -342,8 +306,8 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
     (template-only fuzzy) on blurb-eligible nodes / causal edges, plus
     the raw `prior_reason` / `lr_reason` components when they exist (the
     both-on composition is `fuzzy` itself). Undercut edges carry no
-    undercut text in ANY field (suffix removed 2026-08-22 — it quoted the
-    undercutter's whole proposition, leaking an unrevealed node on edge
+    gate text in ANY field (suffix removed 2026-08-22 — it quoted the
+    gate node's whole proposition, leaking an unrevealed node on edge
     reveal); `gate_id` remains the machine-readable link."""
     C.check_semantics(semantics)
     glossary = glossary or {}
@@ -381,10 +345,9 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
             e, sp, tp,
             lr_reason=reason if lr_reason else None, template=lr_template,
             semantics=semantics)
-        if not _is_legacy_strict(e):
-            m["lr_template"] = edge_text(e, sp, tp, semantics=semantics)[1]
-            if reason:
-                m["lr_reason"] = reason
+        m["lr_template"] = edge_text(e, sp, tp, semantics=semantics)[1]
+        if reason:
+            m["lr_reason"] = reason
         edges.append(m)
     out = {"nodes": nodes, "edges": edges, "semantics": semantics}
     for k in ("schema", "hypothesis"):

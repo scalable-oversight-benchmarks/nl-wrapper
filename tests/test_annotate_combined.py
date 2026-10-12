@@ -1,7 +1,7 @@
 """Combined node+edge annotation (--annotate-edges), v6 contract:
 TOP-DOWN one node per call — every node a node feeds into is annotated
 before it — each call writing the node's proposition plus ALL its
-outgoing edge text; undercutters ordered after the attacked edge is
+outgoing edge text; gate nodes ordered after the gated edge is
 fully written; cache-shaped user message (run-stable prefix + append-only
 case ledger + per-call tail); seeded reasons flow into step 3 via preload
 and are invalidated by proposition repairs. Offline."""
@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 from nl_wrapper import annotate, chunking, pipeline
 from nl_wrapper.client import LLMClient
-from nl_wrapper.schemas import EdgeReason, NodeAnnotationWithEdges, NodeProp
+from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp
 
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
@@ -62,7 +62,7 @@ def test_prompt_layout_and_context_blocks():
     # old batch-mode context blocks are gone from this mode
     for gone in ("Propositions already written for this chunk",
                  "ALREADY USED", "Chunk skeleton", "theme",
-                 "These claims are UNDERCUTTERS", "branch domain"):
+                 "These claims are GATE NODES", "branch domain"):
         assert gone not in joined, gone
     # every call: immutability header + case ledger + YOUR NODE
     assert all("IMMUTABLE" in u for u in users)
@@ -77,7 +77,7 @@ def test_prompt_layout_and_context_blocks():
     assert '- node-1: "claim node-1 holds"' in last
     assert "- edge e" in last and "Relation:" in last
     # the edge number is spelled out under the default "odds" semantics
-    assert "multiplies the odds that" in last or "divides the odds that" in last
+    assert "multiplies the odds of" in last or "divides the odds of" in last
     assert "more likely to occur if" not in last
     # the plan rides as a STRAND MAP in the SYSTEM prompt (the harness
     # path caches system, never the user message), with the quarry
@@ -125,8 +125,8 @@ def test_prefix_is_stable_and_ledger_append_only():
 
 def test_topdown_order_and_edges_per_call():
     """Within a chunk: targets before sources; each call's YOUR EDGES
-    covers exactly the node's outgoing defeasible edges; the undercutter
-    comes after the attacked edge's source."""
+    covers exactly the node's outgoing defeasible edges; the gate node
+    comes after the gated edge's source."""
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
                  
@@ -137,7 +137,7 @@ def test_topdown_order_and_edges_per_call():
     for e in GRAPH["edges"]:
         if e["source"] in pos and e["target"] in pos:
             assert pos[e["target"]] < pos[e["source"]], e["id"]
-        # undercutter after the attacked edge's source
+        # gate node after the gated edge's source
         uc = e.get("gate_id")
         if uc and uc in pos and e["source"] in pos:
             assert pos[e["source"]] < pos[uc], (e["id"], uc)
@@ -152,7 +152,7 @@ def test_topdown_order_and_edges_per_call():
     assert "[node-6 -> hypothesis]" in tail6
 
 
-def test_undercutter_sees_attacked_link_text():
+def test_gate_node_sees_attacked_link_text():
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
                  
@@ -160,11 +160,11 @@ def test_undercutter_sees_attacked_link_text():
     users = [u for k, u in prompts if k == "annotate_edges"]
     uc_edges = {e["gate_id"]: e for e in GRAPH["edges"]
                 if e.get("gate_id")}
-    assert uc_edges, "example graph should carry an undercutter"
+    assert uc_edges, "example graph should carry an gate node"
     for uc, e in uc_edges.items():
         u = next(x for x in users if f"YOUR NODE — {uc} " in x)
-        assert "it UNDERCUTS edge" in u
-        # the attacked inference's written link text is in the ledger
+        assert "it GATES edge" in u
+        # the gated inference's written link text is in the ledger
         eid = e["id"]
         assert f"- edge {eid} [" in u and "Relation:" in u
 
@@ -187,7 +187,7 @@ def test_repair_invalidates_seed_and_step3_regenerates():
         if (kind == "annotate_edges" and not state["injected"]
                 and "proposition for node-2 ONLY" in user):
             state["injected"] = True
-            out = NodeAnnotationWithEdges(
+            out = NodeAnnotationWithFactors(
                 propositions=[NodeProp(
                     node_id="node-2",
                     proposition="those same records also list the tally "
@@ -243,7 +243,7 @@ def test_targeted_repair_rewrites_only_the_flagged_node():
         if (kind == "annotate_edges" and not state["injected"]
                 and "proposition for node-2 ONLY" in user):
             state["injected"] = True
-            out = NodeAnnotationWithEdges(
+            out = NodeAnnotationWithFactors(
                 propositions=[NodeProp(
                     node_id="node-2",
                     proposition="those same records also list the tally "
@@ -277,11 +277,11 @@ def test_failed_pair_tolerated_prop_kept():
     def stub(kind, schema, system, user):
         out = base(kind=kind, schema=schema, system=system, user=user)
         if kind == "annotate_edges":
-            out = NodeAnnotationWithEdges(
+            out = NodeAnnotationWithFactors(
                 propositions=out.propositions,
-                reasons=[EdgeReason(source=r.source, target=r.target,
-                                    mechanism="too short",
-                                    exception=r.exception)
+                reasons=[EdgeFactors(source=r.source, target=r.target,
+                                     if_true="too short",
+                                     if_false=r.if_false)
                          if (r.source, r.target) == bad_edge else r
                          for r in out.reasons])
         return out
@@ -299,7 +299,7 @@ def test_failed_pair_tolerated_prop_kept():
 
 def test_one_call_per_node_props_and_edges_together():
     """run() annotates every non-hypothesis node in exactly one call
-    (`annotate_edges`, or `annotate_edges_uc` for an undercut edge's
+    (`annotate_edges`, or `annotate_edges_uc` for an gated edge's
     source), writing its proposition and outgoing relations together."""
     kinds = []
     pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,

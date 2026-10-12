@@ -1,6 +1,6 @@
 """
 Chunk a BN into the units the annotation stage walks: a chunk is either a
-d-separated *branch* into the hypothesis, or an *aside* (an undercutter's
+d-separated *branch* into the hypothesis, or an *aside* (an gate node's
 own sub-argument). Chunks order the annotation calls (hypothesis outward)
 and scope QC repairs; the per-node prompts themselves are built from the
 graph and the case ledger in `annotate`, not from a chunk skeleton.
@@ -68,17 +68,17 @@ def _conj_clusters(conjunctions, hyp_id=None):
 
 def evidence_cone(graph, head):
     """`head` plus every node with a directed path INTO it over feed edges
-    (conjunction links included, undercutter links excluded — an inner
-    undercutter's cluster is not part of the cone it attacks)."""
+    (conjunction links included, gate node links excluded — an inner
+    gate node's cluster is not part of the cone it attacks)."""
     edges = _traversal_edges(graph)
     all_ids = {n["id"] for n in graph["nodes"]}
     return pf_core.collect_branch_nids(head, edges, all_ids)
 
 
 def gate_cluster(graph, uc):
-    """The whole side-debate headed by undercutter `uc`: its evidence cone
+    """The whole side-debate headed by gate node `uc`: its evidence cone
     plus its effects and their co-causes (see pf_core.gate_cluster).
-    This is the node set an undercutter strand covers."""
+    This is the node set an gate node strand covers."""
     return pf_core.gate_cluster(graph, uc)
 
 
@@ -196,7 +196,7 @@ def narrators(graph):
 
 
 # ---------------------------------------------------------------------------
-# Chunk chunking — size-capped, d-separation-aware, undercutter-aware
+# Chunk chunking — size-capped, d-separation-aware, gate node-aware
 # ---------------------------------------------------------------------------
 #
 # A *chunk* is a self-contained generation/extraction chunk built so that:
@@ -204,8 +204,8 @@ def narrators(graph):
 #   - a node's incoming d-separated branches that don't fit are SPLIT off at
 #     the d-separation boundary into their own chunks, recursively (a large
 #     branch becomes several ~max_size chunks feeding one another);
-#   - an undercutter's HEAD claim is co-located as a boundary input in the
-#     chunk that owns the edge it attacks, while the undercutter's OWN
+#   - an gate node's HEAD claim is co-located as a boundary input in the
+#     chunk that owns the edge it attacks, while the gate node's OWN
 #     sub-argument is a separate chunk (recursively chunked) — so deep nesting
 #     yields more small chunks rather than one oversized chunk;
 #   - the EFFECT side (the hypothesis's descendants and the co-causes of
@@ -216,17 +216,17 @@ def narrators(graph):
 #   id          "c1", "c2", ...
 #   kind        "main" | "gate" (a gate node's side-debate)
 #   side        "up" (cause side: the hypothesis's ancestors and every
-#               undercutter sub-argument) | "down" (effect side)
+#               gate node sub-argument) | "down" (effect side)
 #   own         node ids owned here (sorted)      — prop + prior live here
 #   inputs      boundary node ids owned elsewhere that this chunk's nodes
 #               are linked to by edges NARRATED elsewhere (written after
 #               this chunk): spun-off branch heads above a cause chunk, the
-#               effects below an effect chunk, undercutter heads
+#               effects below an effect chunk, gate node heads
 #   targets     boundary node ids that this chunk's own edges are written
 #               AGAINST (owned by an earlier chunk): the node(s) the head
 #               feeds for a cause chunk, the cause(s) the head is an effect
 #               of for an effect chunk; `target` is the first of them, None
-#               for the hypothesis chunk and a bare undercutter chunk
+#               for the hypothesis chunk and a bare gate node chunk
 #   head        the own node(s) narrating an edge to a `targets` node
 #   gated_edge  (source, target) edge this chunk's head gates, or None
 #   gatings     [(source, target, gate_id)] gate links narrated here
@@ -234,8 +234,8 @@ def narrators(graph):
 # The relations a chunk narrates are the edges whose NARRATOR is in `own`
 # (pf_core.narrator: the target for an edge into the effect side, the
 # source elsewhere — each node's call writes the edges that join it to
-# already-written nodes); the undercuts listed here are narrated by the
-# chunk owning the attacked edge's narrator.
+# already-written nodes); the gates listed here are narrated by the
+# chunk owning the gated edge's narrator.
 
 
 def _dsep_partition(heads, edges, allowed, stop=None):
@@ -291,21 +291,21 @@ def chunk_graph(graph, max_size=5, min_size=3):
     Two passes:
       1. chunk at `max_size` (4-5 intended) — branches over the cap are split
          at d-separation boundaries, recursively; over-large single branches
-         are size-split; undercutter sub-arguments become their own chunks;
+         are size-split; gate node sub-arguments become their own chunks;
          effect cones (below the hypothesis) are chunked after the cause
          side, growing away from the hypothesis.
          HYPOTHESIS is always placed in a chunk by itself.
       2. merge any chunk smaller than `min_size` into a real-edge-adjacent
          neighbour (smallest first, never into the hypothesis), so the floor is
          `min_size`; this can push a merged chunk ABOVE `max_size`. The hypothesis
-         chunk and a truly bare undercutter (single node, no sub-argument and
+         chunk and a truly bare gate node (single node, no sub-argument and
          no real-edge neighbour) are the only sub-`min_size` chunks that can
          remain.
     """
     nodes, edges = graph["nodes"], graph["edges"]
     conjs = graph.get("conjunctions") or []
     # structural traversal sees conjunction links as feeds; `edges` (real,
-    # narratable) is kept for undercut placement and finalize metadata.
+    # narratable) is kept for gate placement and finalize metadata.
     tedges = _traversal_edges(graph)
     all_ids = {n["id"] for n in nodes}
     hyp = next(n for n in nodes if n["ntype"] == "hypothesis")["id"]
@@ -402,8 +402,8 @@ def chunk_graph(graph, max_size=5, min_size=3):
         size-split (nibble its nearest nodes into this chunk, spin the rest);
         a branch that fits the cap but not the room is spun off WHOLE and
         recursively chunked. `solo` keeps `head` alone (used for the hypothesis). `comp`
-        tags the chunk's component ("main", "down", or an undercutter id) so
-        the merge pass never folds one undercutter's evidence into another
+        tags the chunk's component ("main", "down", or an gate node id) so
+        the merge pass never folds one gate node's evidence into another
         chunk. A conjunction cluster is claimed atomically: starting or
         nibbling at any conjunct head claims the whole source set. `nxt` /
         `lvl` are the growth adjacency and nibble order (cause-side defaults:
@@ -443,7 +443,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
         raw.append({"own": set(own), "comp": comp})
 
     # main component (hypothesis forced solo) + its ancestors (incl. conjunction
-    # feeds); undercutter cones are disconnected and handled separately below
+    # feeds); gate node cones are disconnected and handled separately below
     main_cone = pf_core._upstream_cone(hyp, tedges, all_ids)
     chunk_around(hyp, main_cone, comp="main", solo=True)
 
@@ -466,7 +466,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
                              lvl=lambda n, d=dist: d.get(n, 0))
 
     # Side effects: outcomes hanging off cause-side claims that are effects
-    # of neither the hypothesis nor an undercutter (pf's generator grows
+    # of neither the hypothesis nor an gate node (pf's generator grows
     # them freely). Each heads an effect cone of its own, grown away from
     # the cause it hangs off exactly like an effect cone off the hypothesis.
     for anchor, cone in pf_core.side_effect_cones(graph):
@@ -484,11 +484,11 @@ def chunk_graph(graph, max_size=5, min_size=3):
     # edge — its NARRATOR's chunk (the source for a cause-side edge, the
     # target for an edge into the effect side). The hypothesis is never a
     # narrator, so it stays alone with no special case, and each attacked
-    # edge and its undercut land in one chunk. The undercutter's
+    # edge and its gate land in one chunk. The gate node's
     # sub-argument is its own component feeding the head. Process in
     # dependency order so the host chunk (and, for nesting, the enclosing
     # sub-argument) already exists.
-    down = pf_core.effect_side(graph)     # the hypothesis's AND undercutters' effects
+    down = pf_core.effect_side(graph)     # the hypothesis's AND gate nodes' effects
     todo = [(e["source"], e["target"], uc) for e in edges
             for uc in pf_core.edge_gates(e)]
     progress = True
@@ -587,7 +587,7 @@ def _merge_small(raw, hyp_id, parents, children, min_size):
                 j = min(nb, key=lambda k: len(chunks[k]["own"]))
             else:
                 # isolated tiny sub-argument: fold into the chunk owning its
-                # head (comp == undercutter id); main chunks have no fallback
+                # head (comp == gate node id); main chunks have no fallback
                 comp = chunks[i]["comp"]
                 j = om.get(comp) if comp not in ("main", "down") else None
                 if j is None or j == i or j == hyp_idx:
@@ -606,9 +606,9 @@ def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None,
     """Recompute every chunk's metadata (inputs / head / targets / gatings /
     conjunctions) from the final `own` partition and assign stable ids
     (hypothesis first, then cause-side main chunks, then effect-side chunks,
-    then undercutter sub-arguments). A chunk's kind comes from its
-    component; an undercut is narrated by the chunk that OWNS the
-    undercutter head (where the attacked edge now lives); a conjunction is
+    then gate node sub-arguments). A chunk's kind comes from its
+    component; an gate is narrated by the chunk that OWNS the
+    gate node head (where the gated edge now lives); a conjunction is
     narrated by the chunk that owns its (atomically co-owned) source set.
     `down` (the effect-side node ids) decides each edge's narrator."""
     down = down or set()

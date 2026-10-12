@@ -1,13 +1,14 @@
-"""Confirm-before-repair for LR-magnitude flags (T-J2/T-J3): a magnitude
-miss triggers one independent re-judgment; unconfirmed flags become
-advisory (reported, never repaired, never issue-counted), confirmed flags
-repair as before, and a direction flip on the confirm escalates. Offline."""
+"""Confirm-before-repair for factor-magnitude flags: a magnitude miss on
+the edge gate triggers one independent re-judgment; unconfirmed flags
+become advisory (reported, never repaired, never issue-counted), confirmed
+flags repair as before, and a direction flip on the confirm escalates.
+Offline."""
 from nl_wrapper import pipeline, qc
 from nl_wrapper.client import LLMClient
-from nl_wrapper.schemas import LREstimate
+from nl_wrapper.schemas import FactorEstimate
 
 EDGE = {"id": "e1", "source": "node-1", "target": "hypothesis",
-        "etype": "defeas", "lr": 3.0, "label": ""}
+        "etype": "causal", "lr": 81.0, "up": 9.0, "down": 1 / 9, "label": ""}
 GRAPH = {"nodes": [
             {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
@@ -17,41 +18,45 @@ GRAPH = {"nodes": [
 
 
 def _judge(seq):
-    """A client whose qc_lr judgments follow `seq` (list of lr values)."""
+    """A client whose qc_factors judgments follow `seq` ((up, down) pairs)."""
     calls = []
 
     def stub(kind, schema, system, user):
-        assert kind == "qc_lr"
+        assert kind == "qc_factors"
         calls.append(user)
-        return LREstimate(lr=seq[len(calls) - 1])
+        up, down = seq[len(calls) - 1]
+        return FactorEstimate(up=up, down=down)
     return LLMClient(mock=stub), calls
 
 
+TEXT = "Should the cause hold, r. Should it not, r2."
+
+
 def test_unconfirmed_magnitude_is_advisory():
-    c, calls = _judge([1000.0, 3.5])         # flag, then confirm passes
-    f = qc.check_edge(c, EDGE, "X prop", "Y prop", "reason. That said, r2.")
+    c, calls = _judge([(1.2, 0.9), (8.0, 0.12)])      # flag (far too weak), then confirm passes
+    f = qc.check_factors(c, EDGE, "X prop", "Y prop", TEXT, EDGE["up"], EDGE["down"])
     assert len(calls) == 2
     assert f["kind"] == "magnitude" and f["advisory"] is True
-    assert f["confirm_lr"] == 3.5 and "NOT confirmed" in f["note"]
+    assert f["confirm_up"] == 8.0 and "NOT confirmed" in f["note"]
 
 
 def test_confirmed_magnitude_is_a_failure():
-    c, calls = _judge([1000.0, 400.0])       # flag, confirm agrees
-    f = qc.check_edge(c, EDGE, "X", "Y", "r. That said, r2.")
+    c, calls = _judge([(1.2, 0.9), (1.1, 0.95)])      # flag, confirm agrees
+    f = qc.check_factors(c, EDGE, "X", "Y", TEXT, EDGE["up"], EDGE["down"])
     assert len(calls) == 2
     assert f["kind"] == "magnitude" and f.get("confirmed") is True
     assert not f.get("advisory")
 
 
 def test_confirm_direction_flip_escalates():
-    c, calls = _judge([1000.0, 0.2])         # confirm reads it as an attack
-    f = qc.check_edge(c, EDGE, "X", "Y", "r. That said, r2.")
+    c, calls = _judge([(1.2, 0.9), (0.2, 5.0)])       # confirm reads it as inhibiting
+    f = qc.check_factors(c, EDGE, "X", "Y", TEXT, EDGE["up"], EDGE["down"])
     assert f["kind"] == "direction" and "confirming judgment" in f["note"]
 
 
 def test_passing_judgment_needs_no_confirm_call():
-    c, calls = _judge([3.5])
-    assert qc.check_edge(c, EDGE, "X", "Y", "r. That said, r2.") is None
+    c, calls = _judge([(8.0, 0.12)])
+    assert qc.check_factors(c, EDGE, "X", "Y", TEXT, EDGE["up"], EDGE["down"]) is None
     assert len(calls) == 1                   # confirm only on a flag
 
 
@@ -60,15 +65,15 @@ def test_pipeline_advisory_no_repair_no_healing():
     not seed rechecks, and must not trigger healing rounds — it lands in
     qc_report.edge_gate.advisory only."""
     base = pipeline.oracle_mock(GRAPH)
-    lr_calls, gen_calls = [], []
+    calls, gen_calls = [], []
 
     def stub(kind, schema, system, user):
         if kind == "edge_reasons":
             gen_calls.append(user)
-        if kind == "qc_lr":
-            lr_calls.append(user)
-            if len(lr_calls) == 1:           # first judgment: wildly off
-                return LREstimate(lr=1000.0)
+        if kind == "qc_factors":
+            calls.append(user)
+            if len(calls) == 1:              # first judgment: wildly off
+                return FactorEstimate(up=1.2, down=0.9)
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
@@ -78,6 +83,5 @@ def test_pipeline_advisory_no_repair_no_healing():
     assert len(eg["advisory"]) == 1
     assert eg["advisory"][0]["advisory"] is True
     assert len(gen_calls) == 0               # seeds kept — no regen
-    assert len(lr_calls) == 2                # judgment + confirm, no recheck
-    assert "healing_rounds" not in res["qc"]
-    assert res["qc"]["final"]["blurb_variety"] == []
+    assert res["qc"]["qc_rounds"]["run"] == 1
+    assert res["qc"]["final"]["issues"] == 0

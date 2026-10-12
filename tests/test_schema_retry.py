@@ -7,12 +7,12 @@ import csv
 import pytest
 
 from nl_wrapper.client import LLMClient
-from nl_wrapper.schemas import LREstimate
+from nl_wrapper.schemas import FactorEstimate
 
 
 class _FakeAgent:
     """Stands in for an orchestral Agent: fails structured() with a payload
-    missing `lr` until `fail_first` attempts are spent, then succeeds."""
+    missing `up` until `fail_first` attempts are spent, then succeeds."""
 
     def __init__(self, script):
         self._script = script          # shared list of planned outcomes
@@ -22,14 +22,14 @@ class _FakeAgent:
         step = self._script.pop(0)
         if step == "fail":
             raise StructuredOutputError(
-                "Could not obtain a valid LREstimate after 2 attempt(s). "
-                "Last error: 1 validation error for LREstimate\nlr\n"
+                "Could not obtain a valid FactorEstimate after 2 attempt(s). "
+                "Last error: 1 validation error for FactorEstimate\nup\n"
                 "  Field required",
                 raw={"reasoning": "it is strong evidence",
                      "restatement": False}, attempts=2)
         assert "YOUR PREVIOUS STRUCTURED REPLY was rejected" in user
         assert "Field required" in user
-        return LREstimate(lr=3.0, lead_direction="promotes")
+        return FactorEstimate(up=3.0, down=0.33)
 
     def get_total_cost(self):
         return 0.01
@@ -48,9 +48,9 @@ def _client(script, tmp_path=None):
 def test_schema_retry_recovers_and_logs(tmp_path):
     script = ["fail", "ok"]
     c = _client(script, tmp_path)
-    out = c.structured(kind="qc_lr", schema=LREstimate,
+    out = c.structured(kind="qc_factors", schema=FactorEstimate,
                        system="S", user="U")
-    assert out.lr == 3.0
+    assert out.up == 3.0
     assert script == []                      # both attempts consumed
     # one accrual per attempt
     assert c.usage_total()["calls"] == 2
@@ -60,7 +60,7 @@ def test_schema_retry_recovers_and_logs(tmp_path):
     assert modes == ["api-error", "api-schema-retry"]
     # the failed attempt carries its raw payload as evidence
     assert "restatement" in rows[0]["output"]
-    assert "lr" not in rows[0]["output"].replace("lr_", "")
+    assert '"up"' not in rows[0]["output"]
 
 
 def test_schema_retry_gives_up_after_one_amended_attempt(tmp_path):
@@ -68,7 +68,7 @@ def test_schema_retry_gives_up_after_one_amended_attempt(tmp_path):
     c = _client(script, tmp_path)
     from orchestral.llm.base.structured import StructuredOutputError
     with pytest.raises(StructuredOutputError):
-        c.structured(kind="qc_lr", schema=LREstimate, system="S", user="U")
+        c.structured(kind="qc_factors", schema=FactorEstimate, system="S", user="U")
     assert script == []                  # initial + 1 amended, no loop
     assert c.usage_total()["calls"] == 2     # every failure accrued once
     # BOTH failures leave evidence now (the retry's failure used to vanish)
@@ -103,11 +103,11 @@ def test_qc_schemas_answer_fields_first():
     stochastic and not schema-determined, but answer-first means the only
     REQUIRED field leads — any prefix that carries it validates."""
     from nl_wrapper import schemas
-    for cls, first in ((schemas.LREstimate, "lr"),
-                       (schemas.PriorEstimate, "probability"),
+    for cls, first in ((schemas.FactorEstimate, "up"),
+                       (schemas.EvidenceFactorEstimate, "factor"),
                        (schemas.RestatementVerdict, "restatement"),
                        (schemas.IndependenceVerdict, "independent"),
-                       (schemas.BlurbIndependence, "based_on_causes")):
+                       (schemas.ObservationIndependence, "leans_on_linked")):
         order = list(cls.model_fields)
         assert order[0] == first, (cls.__name__, order)
         assert order[-1] == "reasoning", (cls.__name__, order)
@@ -118,11 +118,11 @@ def test_clean_call_unaffected(tmp_path):
     class _OkAgent(_FakeAgent):
         def structured(self, user, schema, **kw):
             assert "rejected" not in user
-            return LREstimate(lr=1.5)
+            return FactorEstimate(up=1.5, down=0.6667)
     c = _client([], tmp_path)
     c._agent = lambda system: _OkAgent([])
-    out = c.structured(kind="qc_lr", schema=LREstimate, system="S", user="U")
-    assert out.lr == 1.5
+    out = c.structured(kind="qc_factors", schema=FactorEstimate, system="S", user="U")
+    assert out.up == 1.5
     assert c.usage_total()["calls"] == 1
     rows = list(csv.DictReader(open(c.log_path, newline="")))
     assert [r["mode"] for r in rows] == ["api"]

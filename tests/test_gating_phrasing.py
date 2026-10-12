@@ -1,6 +1,6 @@
 """Effect-aware gate phrasing (nl_wrapper.gating): a 1.2 gate node is
 written for what its gate DOES (switch off / damp / amplify / reverse the
-link), while a 0.x undercutter keeps the legacy hard-gate strings
+link), while a 0.x gate node keeps the legacy hard-gate strings
 byte-for-byte. Hand-made legacy skeletons; no probability-flow needed."""
 from nl_wrapper import annotate, gating, qc, topic_select
 
@@ -47,7 +47,7 @@ def test_gate_heads_are_written_for_their_effect():
     assert "it GATES edge e2 [C -> H] (strengthened" in g2 and "AMPLIFIES" in g2
     assert "it GATES edge e4 [H -> E] (reversed" in g3 and "REVERSES" in g3
     for text in (g1, g2, g3):
-        assert "UNDERCUTS" not in text and "voids" not in text
+        assert "voids" not in text               # no 0.x hard-gate wording
         assert "speaks only to HOW the cause's influence" in text
         assert "disjoint from the main case except for the link it gates" in text
     # the side-debate line names what this chunk's gate does
@@ -65,25 +65,6 @@ def test_endpoints_see_the_gate_by_its_effect():
     assert "is GATED by G3: a separate claim that reverses this link" in e
 
 
-def test_legacy_undercutter_strings_are_unchanged():
-    g = _skeleton(with_gates=False)
-    g1 = _lines(g, "G1")
-    assert "it UNDERCUTS edge e1 [A -> H]" in g1
-    assert "INOPERATIVE" in g1 and "GATES" not in g1
-    assert "whose conclusion voids a causal link" in g1
-    a = _lines(g, "A", kind="main")
-    assert ("is attacked by undercutter G1: a separate claim that voids "
-            "this link") in a
-    assert gating.phrasing(None) == gating.LEGACY_PHRASING == annotate._UC_PHRASING
-    assert gating.mint_header([None]).startswith("NAME THE UNDERCUTTER STRAND")
-    assert qc.gate_family_system(None) is qc.GATE_FAMILY_SYSTEM
-    assert qc.gate_family_system({"G1": None}) is qc.GATE_FAMILY_SYSTEM
-    assert topic_select.topic_system(False, False) is topic_select.TOPIC_SYSTEM
-    assert topic_select.topic_system(True, False) is topic_select.TOPIC_SYSTEM_NEG
-    assert gating.stage1_count_line(3, 2, False).endswith(
-        "2 undercutter side-debates.")
-
-
 def test_minting_judge_and_stage1_wording_follow_the_effect():
     hdr = gating.mint_header(["strengthened"])
     assert hdr.startswith("NAME THE GATE STRAND") and "does not act" not in hdr
@@ -99,7 +80,6 @@ def test_minting_judge_and_stage1_wording_follow_the_effect():
     assert "reverse the link through a different condition" in rep
     assert "gating side-debates" in gating.stage1_count_line(3, 3, True)
     assert "GATED by side-conditions" in topic_select.topic_system(False, True)
-    assert "attacked by undercutters" in topic_select.topic_system(False, False)
 
 
 def test_effect_lookup_helpers():
@@ -110,4 +90,4 @@ def test_effect_lookup_helpers():
     assert gating.effect_of(g, "G2", "C", "H") == "strengthened"
     assert gating.effect_of(g, "G2") == "strengthened"
     assert gating.effect_of(g, "nobody") is None
-    assert gating.gate_effect({"gate": {"effect": "bogus"}}) is None
+    assert gating.gate_effect({"gate": {"effect": "bogus"}}) == "removed"

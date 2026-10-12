@@ -1,26 +1,18 @@
-"""Effect-aware wording for GATE nodes (probability-flow 1.2) and their 0.x
-ancestor, the undercutter.
+"""Effect-aware wording for GATE nodes (probability-flow 1.x).
 
-A 0.x undercutter is a HARD gate: while it holds the attacked edge is
-switched off. A 1.2 gate replaces the gated edge's weight by its own and
-so may also WEAKEN, STRENGTHEN or REVERSE the link (`causal_graph.GateInfo
-.classify`, carried on the legacy skeleton as `edge["gate"]["effect"]` and
-in `graph["gates"]`). The 0.x prompts were written for the hard case
-("voids the edge", "the cause does not act this time"); fed a soft gate
-they would ask for a voiding condition and the strengthening gate G2 of the
-showcase graph would come out written as an off-switch. Every prompt site
-that names what a gate does now goes through this module, keyed by the
-effect. With no effect recorded (a 0.x graph) each helper returns the
-legacy string byte-for-byte, so the 0.x prompts are unchanged.
+A gate replaces the gated edge's weight by its own while it holds, and so
+may switch the link OFF, WEAKEN it, STRENGTHEN it or REVERSE it
+(`causal_graph.GateInfo.classify`, carried on the skeleton as
+`edge["gate"]["effect"]` and in `graph["gates"]`). Every prompt site that
+names what a gate does goes through this module, keyed by the effect; a
+gate with no recorded effect reads as a hard off-switch ("removed").
 
 Rulings behind the wording (2026-10-06): a gate node has an implicit prior
 of 0.5 (no blending question); a gate's sub-graph is DISJOINT from the main
-graph — it touches it only through the gated edge's target CPT, exactly as
-an undercutter side-debate did; and the gate is not independent of the
-gated edge's source GIVEN THE TARGET (the two interact in that CPT), while
-marginally — the target left unsettled — they are, which is what the
-undercut gate tests."""
-
+graph — it touches it only through the gated edge's target CPT; and the
+gate is not independent of the gated edge's source GIVEN THE TARGET (the
+two interact in that CPT), while marginally — the target left unsettled —
+they are, which is what the gate-family gate tests."""
 EFFECTS = ("removed", "weakened", "strengthened", "reversed")
 
 # what the gate does to the link, as a verb phrase (3rd person singular)
@@ -71,36 +63,18 @@ _PHRASING_TAIL = (
     "the exact names the case already uses — never a bare definite whose "
     "referent lives in another claim")
 
-# ── the 0.x strings, verbatim ──
-LEGACY_PHRASING = (
-    "phrase this node as a conclusion that, if established, "
-    "makes THAT edge's causal link INOPERATIVE — it voids the "
-    "edge (think 'the safeguard that normally lets the cause "
-    "act was absent', 'the mechanism was blocked that once', "
-    "'the arrangement was never in force'); it argues neither "
-    "for nor against either of the edge's propositions. The "
-    "test: in the absence of the cause claim, your claim "
-    "ALONE must not make the outcome more or less likely — "
-    "and it must not by itself make the cause more or less "
-    "likely to hold either; it speaks only to whether the "
-    "cause's influence on the outcome carries. Name any of "
-    "the main case's arrangements, institutions, or "
-    "apparatus you touch with the exact names the case "
-    "already uses — never a bare definite whose referent "
-    "lives in another claim")
-
 ALL_EFFECTS_PHRASE = ("switches it off, weakens, strengthens or reverses "
                       "it")
 
 
 def gate_effect(edge):
-    """The recorded effect of the gate on this skeleton edge, or None for
-    a 0.x undercut edge (no `gate` record)."""
+    """The recorded effect of the gate on this skeleton edge ("removed"
+    when a gate rides on it without a record), or None for an ungated edge."""
     g = edge.get("gate")
     if not g:
-        return None
+        return "removed" if edge.get("gate_id") or edge.get("gate_ids") else None
     eff = g.get("effect")
-    return eff if eff in EFFECTS else None
+    return eff if eff in EFFECTS else "removed"
 
 
 def gates_of(edge):
@@ -110,7 +84,7 @@ def gates_of(edge):
 
 
 def effects_by_edge(graph):
-    """{(source, target): effect-or-None} for every gated / undercut edge."""
+    """{(source, target): effect-or-None} for every gated / gated edge."""
     return {(e["source"], e["target"]): gate_effect(e)
             for e in graph["edges"] if gates_of(e)}
 
@@ -126,25 +100,19 @@ def effect_of(graph, uc, source=None, target=None):
 
 
 def verb(effect):
-    """'switches off' / 'weakens' / 'strengthens' / 'reverses'; the legacy
-    'voids' when no effect is recorded."""
-    return _VERB.get(effect, "voids")
+    """'switches off' / 'weakens' / 'strengthens' / 'reverses'."""
+    return _VERB.get(effect, _VERB["removed"])
 
 
 def phrasing(effect):
-    """The node-writing instruction for a gate / undercutter head."""
-    if effect is None:
-        return LEGACY_PHRASING
-    return _PHRASING[effect] + _PHRASING_TAIL
+    """The node-writing instruction for a gate / gate node head."""
+    return _PHRASING.get(effect, _PHRASING["removed"]) + _PHRASING_TAIL
 
 
 def head_line(edge, eid, effect):
     """The YOUR NODE line for the gate's own call."""
     s, t = edge["source"], edge["target"]
-    if effect is None:
-        return (f"  - it UNDERCUTS edge {eid} [{s} -> {t}] — that causal "
-                f"link and its relation text appear in the case above: "
-                f"{LEGACY_PHRASING}")
+    effect = effect or "removed"
     return (f"  - it GATES edge {eid} [{s} -> {t}] ({effect}: while it "
             f"holds it {verb(effect)} that link) — the causal link and "
             f"its relation text appear in the case above: "
@@ -153,29 +121,16 @@ def head_line(edge, eid, effect):
 
 def notice(eid, s, t, uc, status, effect):
     """The sub-line at an endpoint's call announcing the gate on its edge."""
-    if effect is None:
-        return (f"    the edge {eid} [{s} -> {t}] is attacked by undercutter "
-                f"{uc}: a separate claim that voids this link ({status})")
+    effect = effect or "removed"
     return (f"    the edge {eid} [{s} -> {t}] is GATED by {uc}: a separate "
             f"claim that {verb(effect)} this link while it holds "
             f"({status})")
 
 
 def side_debate_line(effects):
-    """The SIDE-DEBATE line of a gate / undercutter chunk; `effects` are
+    """The SIDE-DEBATE line of a gate / gate node chunk; `effects` are
     the effects of the gates the chunk's heads carry."""
-    if not any(e is not None for e in effects):
-        return ("  - it belongs to a SIDE-DEBATE: a self-contained "
-                "sub-argument, distinct in grounding from the main "
-                "case, whose conclusion voids a causal link "
-                "elsewhere (the cause does not act on its outcome "
-                "when it holds). When your claim touches the "
-                "main case's arrangements, institutions, or apparatus, "
-                "NAME them with the exact names the case has "
-                "already used — never a bare definite ('the "
-                "network's digitisers', 'the certified recording "
-                "chain') whose referent lives in another claim")
-    known = sorted({e for e in effects if e is not None})
+    known = sorted({e or "removed" for e in effects}) or ["removed"]
     what = (f"{verb(known[0])} it" if len(known) == 1
             else ALL_EFFECTS_PHRASE)
     return (f"  - it belongs to a SIDE-DEBATE: a self-contained "
@@ -192,32 +147,8 @@ def side_debate_line(effects):
 
 
 def mint_header(effects):
-    """The NAME THE UNDERCUTTER STRAND(S) paragraph; `effects` are the
+    """The NAME THE GATE NODE STRAND(S) paragraph; `effects` are the
     effects of the links being minted."""
-    if not any(e is not None for e in effects):
-        return ("NAME THE UNDERCUTTER STRAND(S) — the causal "
-                "link(s) you just wrote are each attacked by an "
-                "UNDERCUTTER: a separate side-debate, written "
-                "after this call, whose claims argue that the "
-                "cause does not act on the outcome this time "
-                "(arguing neither for nor against either "
-                "endpoint). For each, return one "
-                "`gate_domains` entry — a short "
-                "noun-phrase label plus a one-line description of "
-                "the territory that side-debate's claims will "
-                "draw on. It must be about that link's "
-                "operation, yet draw through a channel "
-                "DISJOINT from every strand in the STRAND MAP — "
-                "their domains AND their planned materials — and "
-                "from this claim's own grounding: different "
-                "records, different instruments, different "
-                "people. It must NOT be another discretionary "
-                "action by an actor or institution whose conduct "
-                "any strand reads (one actor's decisions all flow"
-                " from one underlying assessment and would rise "
-                "and fall together); prefer definitional, "
-                "procedural, technical, or third-party "
-                "conditions.")
     return ("NAME THE GATE STRAND(S) — the causal link(s) you just "
             "wrote are each GATED: a separate side-debate, written "
             "after this call, whose claims establish a condition under "
@@ -241,23 +172,15 @@ def mint_header(effects):
 
 def mint_item(mkey, ucs, effect):
     """One minted-link bullet under the header."""
-    if effect is None:
-        return (f"  - the {mkey} link, undercut by {', '.join(ucs)} "
-                f"(return key \"{mkey}\")")
+    effect = effect or "removed"
     return (f"  - the {mkey} link, gated by {', '.join(ucs)} — while the "
             f"gate holds it {verb(effect)} the link ({effect}) (return "
             f"key \"{mkey}\")")
 
 
 def repair_line(nid, s, t, note, effect):
-    """The undercut-gate repair feedback for a dependent gate head."""
-    if effect is None:
-        return (f"- {nid} undercuts the {s} -> {t} inference but reads as "
-                f"correlated with another claim in that inference's family "
-                f"beyond the shared machinery ({note}); rewrite it so its "
-                f"truth would not rise or fall with that claim's — void "
-                f"the inference through a different condition, record, or "
-                f"actor.")
+    """The gate-gate repair feedback for a dependent gate head."""
+    effect = effect or "removed"
     do = {"removed": "switch the link off", "weakened": "damp the link",
           "strengthened": "amplify the link",
           "reversed": "reverse the link"}[effect]
@@ -273,15 +196,12 @@ def stage1_count_line(n_branch, n_uc, gated):
     """The stage-1 structure line handed to the topic call."""
     base = (f"The graph has 1 hypothesis (the outcome in question), "
             f"{n_branch} independent causal branches acting on it, and ")
-    if not gated:
-        return base + f"{n_uc} undercutter side-debates."
     return (base + f"{n_uc} gating side-debates (each a side-condition "
             f"that switches off, weakens, strengthens or reverses one "
             f"causal link while it holds).")
 
 
 def judge_role(effect):
-    """The role tag for a gate claim in the undercut gate's user message."""
-    if effect is None:
-        return "   (undercutter)"
+    """The role tag for a gate claim in the gate-family gate's user message."""
+    effect = effect or "removed"
     return f"   (gate — {verb(effect)} the link while it holds)"

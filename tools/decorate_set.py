@@ -27,7 +27,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nl_wrapper import calibration as C  # noqa: E402
 from nl_wrapper import pipeline, util  # noqa: E402
 from nl_wrapper.client import LLMClient  # noqa: E402
 
@@ -60,15 +59,15 @@ def decorate_one(gpath, outdir, args, say):
         max_node_words=args.max_node_text_length or None,
         qc=args.qc, qc_rounds=args.qc_rounds, judge_client=judge,
         checkpoint_path=str(outdir / "decoration_checkpoint.json"),
-        resume=not args.no_resume, log=say, semantics=args.semantics)
+        resume=not args.no_resume, log=say)
     (outdir / "glossary.json").write_text(
         json.dumps(res["glossary"], indent=2))
     (outdir / "gold-graph.json").write_text(
-        json.dumps(res.get("gold_native") or res["gold"], indent=2))
+        json.dumps(res["gold"], indent=2))
     (outdir / "qc_report.json").write_text(json.dumps(res["qc"], indent=2))
     try:                               # interactive viewer (convenience)
         from nl_wrapper import viewer as _viewer
-        _viewer.write_viewer(res.get("gold_native") or res["gold"],
+        _viewer.write_viewer({"gold": res["gold"], "document": res.get("document")},
                              outdir / "viewer.html", title=outdir.name)
     except Exception as e:  # noqa: BLE001
         say(f"viewer.html skipped: {e!r}")
@@ -119,13 +118,6 @@ def main():
                     default="medium")
     ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"],
                     default="fuzzy")
-    ap.add_argument("--semantics", choices=list(C.SEMANTICS),
-                    default=C.DEFAULT_SEMANTICS,
-                    help="what the graphs' lr/prior numbers mean — 'odds' "
-                         "(default: odds ratios + baselines given no "
-                         "evidence, the engine's reading) or 'lr' (legacy "
-                         "likelihood-ratio / prior wording); see "
-                         "`python -m nl_wrapper --help`")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True)
     ap.add_argument("--qc-rounds", type=int, default=1)
@@ -194,7 +186,7 @@ def main():
         "anthropic_budget": args.anthropic_budget,
         "config": {k: getattr(args, k) for k in
                    ("provider", "model", "judge_provider", "judge_model",
-                    "effort", "mode", "semantics", "qc", "qc_rounds",
+                    "effort", "mode", "qc", "qc_rounds",
                     "loadbearing_relations", "min_node_text_length",
                     "max_node_text_length", "concurrency", "workers")},
     }

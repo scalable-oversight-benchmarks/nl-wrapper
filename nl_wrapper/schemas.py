@@ -18,19 +18,19 @@ class BranchHint(BaseModel):
 
 
 class GateHint(BaseModel):
-    """A specialized sub-topic for one undercut edge's UNDERCUTTER
+    """A specialized sub-topic for one gated edge's GATE NODE
     cluster — the side-debate arguing that the source -> target inference
     does not carry. MINTED DURING ANNOTATION, not at stage 1: the attacked
     edge's source-node call names it (at high effort) once the inference's
     actual text exists, so the domain fits what really landed there. The
-    attacked edge's own evidence needs no refinement: it stays a normal
+    gated edge's own evidence needs no refinement: it stays a normal
     part of its host branch. Minted domains accumulate on
     `Topic.gate_hints` (checkpointed with the topic) and join the
-    sub-topic pool, so every branch and the undercutter strand are steered
-    out of each other (an edge with several undercutters shares one)."""
+    sub-topic pool, so every branch and the gate node strand are steered
+    out of each other (an edge with several gate nodes shares one)."""
     edge: str               # "source->target" exactly as given in the prompt
     gate_domain: str  # the gating condition's separate channel (a 0.x
-                             # undercutter voids the link; a 1.2 gate may
+                             # gate node voids the link; a 1.2 gate may
                              # also weaken, strengthen or reverse it)
 
 
@@ -45,7 +45,7 @@ class TopicCore(BaseModel):
 class BranchPlan(BaseModel):
     """Sub-topics for the graph's d-separated branches (chosen per graph).
     Undercutter strands are NOT planned here — they are minted during
-    annotation, once the attacked inference's text exists."""
+    annotation, once the gated inference's text exists."""
     branch_hints: List[BranchHint]
 
 
@@ -90,7 +90,7 @@ class Topic(BaseModel):
     tone: str
     branch_hints: List[BranchHint]
     gate_hints: List[GateHint] = []   # the minted-at-annotation
-                                              # undercutter-strand registry
+                                              # gate node-strand registry
     subtopic_overlaps: List[SubtopicOverlap] = []   # audit residuals after
                                                     # the one repair round
 
@@ -107,23 +107,8 @@ class ChunkAnnotation(BaseModel):
 
 
 # ── Decoration: per-edge reason pairs + per-node prior blurbs (reasons.py) ──
-class EdgeReason(BaseModel):
-    """The RELATION text of one edge X -> Y. Arrows run in the CAUSAL
-    direction: the source X is a cause (causal factor) acting on the
-    outcome Y. Both clauses are written for the world in which X HOLDS;
-    the mechanism always leads the assembled sentence."""
-    source: str             # the cause's node id
-    target: str             # the outcome's node id
-    mechanism: str          # how X brings Y about (promoting edge) or holds
-                            # it off (inhibiting edge); 8-16 words
-    exception: str          # how Y can still fail to follow X (promoting) /
-                            # still come about despite X (inhibiting) — an
-                            # affirmative alternative course whose rarity
-                            # or commonness carries the band; 8-16 words
 
 
-class ChunkEdgeReasons(BaseModel):
-    reasons: List[EdgeReason]
 
 
 class EdgeFactors(BaseModel):
@@ -144,24 +129,8 @@ class ChunkEdgeFactors(BaseModel):
     reasons: List[EdgeFactors]
 
 
-class NodeAnnotationWithEdges(BaseModel):
-    """Per-node annotation: the node's
-    proposition plus a reason pair for each of its outgoing inferences to
-    already-annotated targets, written together in one call. No theme
-    field: the batch schema's chunk theme is record-keeping nothing
-    downstream consumes, and with chunkmates visible verbatim in every
-    call it steers nothing either."""
-    propositions: List[NodeProp]     # exactly one entry: the asked node
-    reasons: List[EdgeReason]        # one per listed inference (may be [])
 
 
-class NodeAnnotationWithEdgesUC(NodeAnnotationWithEdges):
-    """The combined call for a source node whose outgoing edge is
-    UNDERCUT: additionally mints the undercutter strand's domain (one
-    GateHint per requested edge key), now that the attacked
-    inference's actual text exists. These calls run at high effort (see
-    client.KIND_EFFORT, kind "annotate_edges_uc")."""
-    gate_domains: List[GateHint]
 
 
 class NodeAnnotationWithFactors(BaseModel):
@@ -241,18 +210,6 @@ class ChunkConstituentTexts(BaseModel):
 # validates, and client-side recovery (_xml_param_salvage + the schema
 # retry) handles the rest. Both default judges reason natively, so nothing
 # is lost by putting the scratchpad last.
-class LREstimate(BaseModel):
-    lr: float               # estimated odds multiplier on Y — the odds
-                            # ratio odds(Y|X)/odds(Y|not-X) under "odds"
-                            # semantics, the Bayes factor under "lr" (the
-                            # gate prompt defines it; calibration.SEMANTICS)
-    restatement: bool = False   # X is essentially Y (or its negation) reworded
-    addresses_cause: bool = True   # relation text engages the cause X as
-                                   # stated (not a weakened/altered version)
-    lead_direction: str = ""   # which way the FIRST clause (the mechanism)
-                               # pushes Y: "promotes" | "inhibits" |
-                               # "unclear" ("" = not asked)
-    reasoning: str = ""     # scratchpad; kept last (see note above)
 
 
 class FactorEstimate(BaseModel):
@@ -280,9 +237,6 @@ class EvidenceFactorEstimate(BaseModel):
     reasoning: str = ""
 
 
-class PriorEstimate(BaseModel):
-    probability: float      # estimated standalone P(claim true) in [0, 1]
-    reasoning: str = ""
 
 
 class RestatementVerdict(BaseModel):
@@ -316,9 +270,3 @@ class ObservationIndependence(BaseModel):
     note: str = ""
     reasoning: str = ""
 
-
-class BlurbIndependence(BaseModel):
-    based_on_causes: bool   # does the outcome's baseline blurb rest on,
-                            # presuppose, or cite one of its listed causes?
-    note: str = ""
-    reasoning: str = ""

@@ -88,7 +88,7 @@ def build(h_baseline=None):
     a0 = var("A0", "A0 — root of strand A")
     a1 = var("A1", "A1 — intermediate claim, caused by A0")
     a2 = var("A2", "A2 — the claim that acts on H")
-    g1 = var("G1", "G1 — hard gate on A2 -> H (an undercutter)")
+    g1 = var("G1", "G1 — hard gate on A2 -> H (an gate node)")
     # ── strand B: a definitional AND whose part B2 is also a cause elsewhere ──
     b1 = var("B1", "B1 — first part of B")
     b2 = var("B2", "B2 — second part of B; also a cause of C2")

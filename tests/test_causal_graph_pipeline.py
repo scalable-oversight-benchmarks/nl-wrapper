@@ -1,6 +1,5 @@
 """The full mock pipeline on a probability-flow 1.2 document (build step 2).
 Skips itself unless the 1.2 package is on the path (see test_causal_graph)."""
-import json
 
 import pytest
 
@@ -36,7 +35,7 @@ def test_mock_run_end_to_end():
         assert e["etype"] == "causal" and "up" in e and "down" in e
         assert reasons.split_factor_relation(e["lr_reason"]) is not None
         assert e["lr_template"].startswith("Taking ")
-    # the gate rides on the modulated edge as its undercutter, the gate
+    # the gate rides on the modulated edge as its gate node, the gate
     # node's own edge is not a skeleton edge, the gate has text
     a_h = next(e for e in gold["edges"] if e["source"] == i["A"])
     assert a_h["gate_id"] == i["G"]
@@ -63,8 +62,8 @@ def test_mock_run_end_to_end():
     # gates all green under the oracle
     final = res["qc"]["final"]
     assert final["issues"] == 0, final
-    for gate_name in ("edge_gate", "prior_gate", "evidence_gate", "gate_text_gate",
-                      "blurb_gate", "restatement_gate"):
+    for gate_name in ("edge_gate", "evidence_gate", "gate_text_gate",
+                      "restatement_gate"):
         assert final[gate_name]["remaining"] == [], gate_name
     cov = final["coverage"]
     assert cov["evidence_gate"]["items"] == len(i) - 1          # H carries none
@@ -112,10 +111,6 @@ def test_semantics_resolution_and_errors():
     doc = g.to_json()
     with pytest.raises(ValueError, match="factors"):
         _run(doc, qc=False, semantics="odds")
-    legacy = json.loads(open("examples/example-graph.json").read())
-    with pytest.raises(ValueError, match="factors"):
-        pipeline.run(LLMClient(mock=pipeline.oracle_mock(legacy)), legacy,
-                     log=lambda *_: None, qc=False, semantics="factors")
 
 
 def test_hypothesis_argument_required_when_absent():
@@ -135,7 +130,5 @@ def test_factor_phrase_and_templates():
     assert C.factor_phrase(1.0, 1.0, "T").startswith("has no bearing")
     assert C.factor_to_phrase(1.0) == ("none", "no")
     assert C.factor_to_phrase(0.3)[0] == "down"
-    with pytest.raises(ValueError):
-        C.lr_effect_phrase(3.0, "T", semantics="factors")
     assert reasons.split_factor_relation(
         reasons.assemble_factor_relation("odds climb", "odds sink")) == ("odds climb", "odds sink")

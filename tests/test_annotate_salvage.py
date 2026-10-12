@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from nl_wrapper import annotate, chunking
 from nl_wrapper.client import LLMClient
-from nl_wrapper.schemas import NodeAnnotationWithEdges, NodeProp
+from nl_wrapper.schemas import NodeAnnotationWithFactors, NodeProp
 
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
@@ -20,7 +20,7 @@ CASE[HYP] = "claim r"
 
 
 def _out(nid, text):
-    return NodeAnnotationWithEdges(
+    return NodeAnnotationWithFactors(
         propositions=[NodeProp(node_id=nid, proposition=text)], reasons=[])
 
 

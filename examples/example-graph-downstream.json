@@ -1,4 +1,7 @@
 {
+  "schema": "causal-graph",
+  "semantics": "factors",
+  "hypothesis": "hypothesis",
   "nodes": [
     {
       "id": "hypothesis",
@@ -7,7 +10,10 @@
       "label": "Hypothesis",
       "ntype": "hypothesis",
       "prior": 0.3932,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-5",
@@ -16,7 +22,10 @@
       "label": "Node 5",
       "ntype": "ordinary",
       "prior": 0.0658,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-14",
@@ -25,7 +34,10 @@
       "label": "Node 14",
       "ntype": "conclusion",
       "prior": 0.246,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-15",
@@ -34,7 +46,10 @@
       "label": "Node 15",
       "ntype": "ordinary",
       "prior": 0.1837,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-17",
@@ -43,7 +58,10 @@
       "label": "Node 17",
       "ntype": "ordinary",
       "prior": 0.2077,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-16",
@@ -52,7 +70,10 @@
       "label": "Node 16",
       "ntype": "ordinary",
       "prior": 0.5117,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-18",
@@ -61,7 +82,10 @@
       "label": "Node 18",
       "ntype": "axiomatic",
       "prior": 1.0,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-9",
@@ -70,7 +94,10 @@
       "label": "Node 9",
       "ntype": "conclusion",
       "prior": 0.1471,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-10",
@@ -79,7 +106,10 @@
       "label": "Node 10",
       "ntype": "conclusion",
       "prior": 0.1146,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-12",
@@ -88,7 +118,10 @@
       "label": "Node 12",
       "ntype": "ordinary",
       "prior": 0.625,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-11",
@@ -97,7 +130,10 @@
       "label": "Node 11",
       "ntype": "axiomatic",
       "prior": 1.0,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-13",
@@ -106,7 +142,10 @@
       "label": "Node 13",
       "ntype": "ordinary",
       "prior": 0.5314,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-6",
@@ -115,7 +154,10 @@
       "label": "Node 6",
       "ntype": "conclusion",
       "prior": 0.2204,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-8",
@@ -124,7 +166,10 @@
       "label": "Node 8",
       "ntype": "ordinary",
       "prior": 0.6126,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-7",
@@ -133,7 +178,10 @@
       "label": "Node 7",
       "ntype": "ordinary",
       "prior": 0.1021,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-1",
@@ -142,7 +190,10 @@
       "label": "Node 1",
       "ntype": "conclusion",
       "prior": 0.2214,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-3",
@@ -151,7 +202,10 @@
       "label": "Node 3",
       "ntype": "conclusion",
       "prior": 0.1181,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-4",
@@ -160,7 +214,10 @@
       "label": "Node 4",
       "ntype": "ordinary",
       "prior": 0.6108,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-2",
@@ -169,7 +226,10 @@
       "label": "Node 2",
       "ntype": "conclusion",
       "prior": 0.1821,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-20",
@@ -178,7 +238,10 @@
       "label": "Node 20",
       "ntype": "conclusion",
       "prior": 0.12,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-21",
@@ -187,7 +250,10 @@
       "label": "Node 21",
       "ntype": "conclusion",
       "prior": 0.09,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-22",
@@ -196,7 +262,10 @@
       "label": "Node 22",
       "ntype": "ordinary",
       "prior": 0.31,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-23",
@@ -205,7 +274,10 @@
       "label": "Node 23",
       "ntype": "ordinary",
       "prior": 0.08,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-24",
@@ -214,7 +286,10 @@
       "label": "Node 24",
       "ntype": "conclusion",
       "prior": 0.35,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-25",
@@ -223,7 +298,10 @@
       "label": "Node 25",
       "ntype": "conclusion",
       "prior": 0.2,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     },
     {
       "id": "node-26",
@@ -232,7 +310,10 @@
       "label": "Node 26",
       "ntype": "ordinary",
       "prior": 0.44,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "root",
+      "operator": null
     },
     {
       "id": "node-27",
@@ -241,7 +322,10 @@
       "label": "Node 27",
       "ntype": "conclusion",
       "prior": 0.15,
-      "desc": ""
+      "credence_source": "reveal",
+      "desc": "",
+      "kind": "additive",
+      "operator": null
     }
   ],
   "edges": [
@@ -249,204 +333,303 @@
       "id": "e1",
       "source": "node-1",
       "target": "hypothesis",
-      "etype": "defeas",
-      "lr": 4.8204,
       "label": "",
-      "gate_id": "node-5"
+      "etype": "causal",
+      "lr": 4.8204,
+      "up": 2.1955,
+      "down": 0.4555,
+      "gate_id": "node-5",
+      "gate": {
+        "node": "node-5",
+        "up": 1.0,
+        "down": 1.0,
+        "effect": "removed"
+      }
     },
     {
       "id": "e2",
       "source": "node-6",
       "target": "hypothesis",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 11.5208,
-      "label": ""
+      "up": 3.3942,
+      "down": 0.2946
     },
     {
       "id": "e3",
       "source": "node-9",
       "target": "hypothesis",
-      "etype": "rebut",
+      "label": "",
+      "etype": "causal",
       "lr": 0.1323,
-      "label": ""
+      "up": 0.3637,
+      "down": 2.7493
     },
     {
       "id": "e4",
       "source": "node-14",
       "target": "hypothesis",
-      "etype": "rebut",
+      "label": "",
+      "etype": "causal",
       "lr": 0.2751,
-      "label": ""
+      "up": 0.5245,
+      "down": 1.9066
     },
     {
       "id": "e5",
       "source": "node-18",
       "target": "node-14",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 8.1493,
-      "label": ""
+      "up": 2.8547,
+      "down": 0.3503
     },
     {
       "id": "e6",
       "source": "node-15",
       "target": "node-14",
-      "etype": "strict",
-      "lr": null,
-      "label": ""
+      "label": "",
+      "etype": "causal",
+      "lr": 16.0,
+      "up": 4.0,
+      "down": 0.25
     },
     {
       "id": "e7",
       "source": "node-16",
       "target": "node-15",
-      "etype": "undermine",
-      "lr": 0.2613,
       "label": "",
-      "gate_id": "node-17"
+      "etype": "causal",
+      "lr": 0.2613,
+      "up": 0.5112,
+      "down": 1.9563,
+      "gate_id": "node-17",
+      "gate": {
+        "node": "node-17",
+        "up": 1.0,
+        "down": 1.0,
+        "effect": "removed"
+      }
     },
     {
       "id": "e8",
       "source": "node-13",
       "target": "node-9",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 4.7685,
-      "label": ""
+      "up": 2.1837,
+      "down": 0.4579
     },
     {
       "id": "e9",
       "source": "node-10",
       "target": "node-9",
-      "etype": "strict",
-      "lr": null,
-      "label": ""
+      "label": "",
+      "etype": "causal",
+      "lr": 16.0,
+      "up": 4.0,
+      "down": 0.25
     },
     {
       "id": "e10",
       "source": "node-11",
       "target": "node-10",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 5.3424,
-      "label": ""
+      "up": 2.3114,
+      "down": 0.4326
     },
     {
       "id": "e11",
       "source": "node-12",
       "target": "node-10",
-      "etype": "strict",
-      "lr": null,
-      "label": ""
+      "label": "",
+      "etype": "causal",
+      "lr": 16.0,
+      "up": 4.0,
+      "down": 0.25
     },
     {
       "id": "e12",
       "source": "node-7",
       "target": "node-6",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 1.7741,
-      "label": ""
+      "up": 1.332,
+      "down": 0.7508
     },
     {
       "id": "e13",
       "source": "node-8",
       "target": "node-6",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 5.515,
-      "label": ""
+      "up": 2.3484,
+      "down": 0.4258
     },
     {
       "id": "e14",
       "source": "node-8",
       "target": "node-7",
-      "etype": "undermine",
+      "label": "",
+      "etype": "causal",
       "lr": 0.2266,
-      "label": ""
+      "up": 0.476,
+      "down": 2.1007
     },
     {
       "id": "e15",
       "source": "node-2",
       "target": "node-1",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 7.5806,
-      "label": ""
+      "up": 2.7533,
+      "down": 0.3632
     },
     {
       "id": "e16",
       "source": "node-3",
       "target": "node-1",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 4.598,
-      "label": ""
+      "up": 2.1443,
+      "down": 0.4664
     },
     {
       "id": "e17",
       "source": "node-4",
       "target": "node-3",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 2.2373,
-      "label": ""
+      "up": 1.4958,
+      "down": 0.6686
     },
     {
       "id": "e18",
       "source": "node-3",
       "target": "node-2",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 4.8056,
-      "label": ""
+      "up": 2.1922,
+      "down": 0.4562
     },
     {
       "id": "e19",
       "source": "hypothesis",
       "target": "node-20",
-      "etype": "defeas",
-      "lr": 6.2,
       "label": "",
-      "gate_id": "node-23"
+      "etype": "causal",
+      "lr": 6.2,
+      "up": 2.49,
+      "down": 0.4016,
+      "gate_id": "node-23",
+      "gate": {
+        "node": "node-23",
+        "up": 1.0,
+        "down": 1.0,
+        "effect": "removed"
+      }
     },
     {
       "id": "e20",
       "source": "node-20",
       "target": "node-21",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 3.4,
-      "label": ""
+      "up": 1.8439,
+      "down": 0.5423
     },
     {
       "id": "e21",
       "source": "node-22",
       "target": "node-21",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 4.1,
-      "label": ""
+      "up": 2.0248,
+      "down": 0.4939
     },
     {
       "id": "e22",
       "source": "hypothesis",
       "target": "node-24",
-      "etype": "rebut",
+      "label": "",
+      "etype": "causal",
       "lr": 0.21,
-      "label": ""
+      "up": 0.4583,
+      "down": 2.1822
     },
     {
       "id": "e23",
       "source": "node-26",
       "target": "node-24",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 5.0,
-      "label": ""
+      "up": 2.2361,
+      "down": 0.4472
     },
     {
       "id": "e24",
       "source": "node-24",
       "target": "node-25",
-      "etype": "strict",
-      "lr": null,
-      "label": ""
+      "label": "",
+      "etype": "causal",
+      "lr": 16.0,
+      "up": 4.0,
+      "down": 0.25
     },
     {
       "id": "e25",
       "source": "node-25",
       "target": "node-27",
-      "etype": "defeas",
+      "label": "",
+      "etype": "causal",
       "lr": 2.9,
-      "label": ""
+      "up": 1.7029,
+      "down": 0.5872
     }
-  ]
+  ],
+  "gates": [
+    {
+      "node": "node-5",
+      "source": "node-1",
+      "target": "hypothesis",
+      "up": 1.0,
+      "down": 1.0,
+      "weight_gated": 0.0,
+      "effect": "removed"
+    },
+    {
+      "node": "node-17",
+      "source": "node-16",
+      "target": "node-15",
+      "up": 1.0,
+      "down": 1.0,
+      "weight_gated": 0.0,
+      "effect": "removed"
+    },
+    {
+      "node": "node-23",
+      "source": "hypothesis",
+      "target": "node-20",
+      "up": 1.0,
+      "down": 1.0,
+      "weight_gated": 0.0,
+      "effect": "removed"
+    }
+  ],
+  "conjunctions": [],
+  "evidence": {}
 }

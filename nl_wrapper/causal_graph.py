@@ -664,3 +664,75 @@ def legacy_skeleton(loaded, evidence_observed="true"):
     if loaded.hypothesis is not None:
         out["hypothesis"] = loaded.hypothesis
     return out
+
+
+# ── skeleton dicts ─────────────────────────────────────────────────────────
+
+def coerce_skeleton(graph):
+    """A causal-graph SKELETON dict (the shape `legacy_skeleton` produces)
+    from a dict that may be in nl-wrapper's older skeleton spelling: edges
+    with a single `lr` and no factors, `etype` "defeas"/"rebut"/"undermine"/
+    "strict", gates as `undercutter_id`, no `gates` list, no `schema`
+    stamp. Used by the pipeline's entry points for hand-built graphs
+    (tests, tooling); a probability-flow document never comes through
+    here. Returns a NEW dict; raises for anything that is not a nodes +
+    edges graph.
+
+    An `lr`-only edge becomes the two factors at q = 1/2: up = sqrt(lr),
+    down = 1/sqrt(lr) (a strict edge: lr = 16). A gate rides on its edge
+    as `gate_id` with a hard "removed" effect."""
+    import math
+    if not (isinstance(graph, dict) and "nodes" in graph and "edges" in graph):
+        raise ValueError("expected a probability-flow causal-graph document "
+                         "or a causal-graph skeleton dict (nodes + edges)")
+    g = json.loads(json.dumps(graph))
+    g["schema"] = SCHEMA_CAUSAL_GRAPH
+    g.setdefault("semantics", "factors")
+    if not g.get("hypothesis"):
+        g["hypothesis"] = next((n["id"] for n in g["nodes"]
+                                if n.get("ntype") in ("hypothesis", "root")), None)
+    incoming = set()
+    for e in g["edges"]:
+        incoming.add(e["target"])
+    for c in g.get("conjunctions") or []:
+        incoming.add(c["target"])
+    for n in g["nodes"]:
+        if n.get("ntype") == "root":               # pre-switch spelling
+            n["ntype"] = "hypothesis"
+        n.setdefault("kind", "additive" if n["id"] in incoming else "root")
+        n.setdefault("credence_source", "reveal")
+        n.setdefault("operator", None)
+        n["prior"] = float(n.get("prior", 0.5))
+    gates = list(g.get("gates") or [])
+    seen = {(x["node"], x["source"], x["target"]) for x in gates}
+    for e in g["edges"]:
+        e["etype"] = EDGE_CAUSAL_SPELLING
+        if e.get("up") is None or e.get("down") is None:
+            lr = e.get("lr")
+            lr = 16.0 if lr is None else float(lr)
+            e["lr"] = round(lr, 4)
+            e["up"], e["down"] = round(math.sqrt(lr), 4), round(1 / math.sqrt(lr), 4)
+        uc = e.pop("undercutter_id", None) or e.get("gate_id")
+        ids = e.pop("undercutter_ids", None) or e.get("gate_ids")
+        if ids and not uc:
+            uc = ids[0]
+        if uc:
+            e["gate_id"] = uc
+            e.setdefault("gate", {"node": uc, "up": 1.0, "down": 1.0,
+                                  "effect": "removed"})
+            if (uc, e["source"], e["target"]) not in seen:
+                gates.append({"node": uc, "source": e["source"],
+                              "target": e["target"], "up": 1.0, "down": 1.0,
+                              "weight_gated": 0.0, "effect": "removed"})
+                seen.add((uc, e["source"], e["target"]))
+    g["gates"] = gates
+    g.setdefault("conjunctions", [])
+    for c in g["conjunctions"]:
+        c.setdefault("operator", "and")
+        c.setdefault("leak", 0.0)
+    g.setdefault("evidence", {})
+    return g
+
+
+EDGE_CAUSAL_SPELLING = "causal"
+

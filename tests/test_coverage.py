@@ -28,7 +28,7 @@ def test_errored_judgment_is_recovered_by_verification():
     lr_calls = []
 
     def stub(kind, schema, system, user):
-        if kind == "qc_lr":
+        if kind == "qc_factors":
             lr_calls.append(user)
             if len(lr_calls) == 1:
                 raise ValueError("simulated judge failure")
@@ -49,7 +49,7 @@ def test_persistent_error_reported_as_coverage_gap():
     base = pipeline.oracle_mock(GRAPH)
 
     def stub(kind, schema, system, user):
-        if kind == "qc_lr":
+        if kind == "qc_factors":
             raise ValueError("simulated persistent judge failure")
         return base(kind=kind, schema=schema, system=system, user=user)
 
@@ -65,10 +65,8 @@ def test_clean_run_reports_full_coverage():
     cov = res["qc"]["final"]["coverage"]
     assert set(cov) == {"edge_gate", "restatement_gate", "coparent_gate",
                         "gate_family_gate", "coupling_gate", "cluster_gate",
-                        "prior_gate", "blurb_gate",
                         # 1.2-document families: empty on a 0.x graph
                         "evidence_gate", "observation_gate", "gate_text_gate"}
     assert cov["evidence_gate"]["items"] == 0
     assert cov["gate_text_gate"]["items"] == 0
     assert all(c["unjudged_final"] == [] for c in cov.values())
-    assert cov["prior_gate"]["items"] == 1    # node-1's blurb

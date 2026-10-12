@@ -523,13 +523,13 @@ DEFAULT_MODELS = {
     "restatement_gate": "anthropic/claude-opus-5",
 }
 
-# per-call-kind reasoning effort: stage 1 (the topic + branch/undercut
+# per-call-kind reasoning effort: stage 1 (the topic + branch/gate
 # sub-topic planning) is a handful of calls whose output steers every
 # downstream annotation, gate, and avoid-list — it thinks at "high".
 # Every other call runs at the client's own default effort ("medium").
 KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
-               # a combined call that also MINTS an undercutter strand's
-               # domain (the attacked edge's source-node turn)
+               # a combined call that also MINTS an gate node strand's
+               # domain (the gated edge's source-node turn)
                "annotate_edges_uc": "high"}
 
 
@@ -544,11 +544,10 @@ TASK_KINDS = {
     "annotate": ("annotate_edges", "annotate_edges_uc", "annotate_repair"),
     "reasons": ("edge_reasons", "gate_texts", "constituent_texts"),
     "blurbs": ("prior_blurbs", "evidence"),
-    "edge_gate": ("qc_lr", "qc_factors"),
-    "prior_gate": ("qc_prior", "qc_evidence"),
-    "coparent_gate": ("qc_coparents",),
+    "edge_gate": ("qc_factors",),
+    "evidence_gate": ("qc_evidence", "qc_observation"),
+    "coparent_gate": ("qc_coparents", "qc_gate_family"),
     "coupling_gate": ("qc_coupling", "qc_dated", "qc_cluster"),
-    "blurb_gate": ("qc_blurb", "qc_observation"),
     "restatement_gate": ("qc_restatement",),
 }
 

@@ -198,7 +198,7 @@ def test_legacy_skeleton_bridge():
     assert et[(i["A"], i["H"])]["etype"] == "causal"
     assert et[(i["A"], i["H"])]["lr"] == pytest.approx(8.0, abs=1e-3)
     assert et[(i["A"], i["H"])]["up"] == pytest.approx(2 ** 2.25, abs=1e-3)
-    # the gate is the modulated edge's undercutter; a pure gate's own edge
+    # the gate is the modulated edge's gate node; a pure gate's own edge
     # is not a skeleton edge; constitutive edges become a conjunction group
     assert et[(i["A"], i["H"])]["gate_id"] == i["G"]
     assert et[(i["A"], i["H"])]["gate"]["effect"] == "removed"
@@ -247,7 +247,7 @@ def test_showcase_skeleton_structures():
     assert L.node("H").starting_credence == pytest.approx(0.5, abs=1e-6)
     # weights are in bits: A2 -> H was designed as an odds ratio of 9
     assert L.edge("A2", "H").factors.weight == pytest.approx(math.log2(9.0))
-    # the bridge: G2 is both an undercutter of C2 -> H and a parent of H; its
+    # the bridge: G2 is both an gate node of C2 -> H and a parent of H; its
     # side-debate must not swallow H (regression: the hypothesis chunk was
     # no longer solo and chunking crashed)
     leg = cg.legacy_skeleton(L)
@@ -316,7 +316,7 @@ def test_shipped_examples_load():
     v5 = L.node("v5")
     assert (v5.kind, v5.operator, v5.k) == ("definitional", "exactly", 1)
     assert set(v5.constituents) == {"v0", "v1"}
-    assert L.edge("v7", "v9").gate.source == "v8"                           # hard undercut
+    assert L.edge("v7", "v9").gate.source == "v8"                           # hard gate
     assert L.evidence["v6"].states == ("no marks", "inconclusive", "fresh scratches")
     assert L.evidence["v6"].lr_plus is None                                 # categorical: rows only
     assert L.node("v4").kind == "table"                                     # authored 3×3 table

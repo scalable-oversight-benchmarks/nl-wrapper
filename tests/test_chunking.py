@@ -57,10 +57,10 @@ def check(graph, chunks, hyp, *, min_size=3, label=""):
             continue
         if len(c["own"]) < min_size:
             # a remaining sub-min chunk must be a MAIN branch with no same-comp
-            # non-hyp neighbour (e.g. feeds only hyp); undercut sub-args always
+            # non-hyp neighbour (e.g. feeds only hyp); gate sub-args always
             # have a fallback (fold into the head's chunk) so none should remain
             assert c["comp"] == "main", (
-                f"[{label}] {c['id']} undercut sub-arg left at "
+                f"[{label}] {c['id']} gate sub-arg left at "
                 f"{len(c['own'])} < {min_size} (should fold into head's chunk)")
             nb = _neighbours(c["own"], chunks, par, ch)
             nb = [j for j in nb if chunks[j]["own"] != [hyp]
@@ -78,7 +78,7 @@ def show(chunks):
               f"inputs={c['inputs']} head={c['head']} "
               f"targets={c['targets']}{uo}")
         for s, t, u in c["gatings"]:
-            print(f"        undercut: {u} voids {s}->{t}")
+            print(f"        gate: {u} voids {s}->{t}")
 
 
 # 1. split spec: intermediate A (NOT hyp) with a 5-node and a 3-node branch
@@ -118,15 +118,15 @@ def test_example():
         u = e.get("gate_id")
         if not u:
             continue
-        # edges are narrated source-side, so the undercutter HEAD is OWNED by
-        # the chunk owning the attacked edge's SOURCE
+        # edges are narrated source-side, so the gate node HEAD is OWNED by
+        # the chunk owning the gated edge's SOURCE
         host = owner[e["source"]]
         assert u in host["own"], (u, host["id"], host["own"])
         assert (e["source"], e["target"], u) in host["gatings"]
-    print("[example] OK — undercutter heads OWNED by the attacked-edge chunk")
+    print("[example] OK — gate node heads OWNED by the attacked-edge chunk")
 
 
-# 3. nested undercutter (degenerate tiny graph: chunks stay small but
+# 3. nested gate node (degenerate tiny graph: chunks stay small but
 #    unmergeable, which check() permits)
 def test_nested():
     nodes = [_hyp("hypothesis")] + [_node(x) for x in
@@ -142,7 +142,7 @@ def test_nested():
     owner = {n: c for c in chunks for n in c["own"]}
     assert "u1" in owner["s"]["own"]      # u1 owned by s->t's source chunk
     assert "u2" in owner["u1a"]["own"]    # u2 owned by u1a->u1's source chunk
-    print("[nested] OK — nesting; undercutter heads OWNED by attacked-edge chunk")
+    print("[nested] OK — nesting; gate node heads OWNED by attacked-edge chunk")
 
 
 

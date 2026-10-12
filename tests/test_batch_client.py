@@ -106,8 +106,8 @@ def test_schema_validation_failure_retries():
 def test_schema_dict_strictness():
     s = schema_dict(TopicCore)
     assert s["additionalProperties"] is False
-    from nl_wrapper.schemas import ChunkEdgeReasons
-    s2 = schema_dict(ChunkEdgeReasons)
+    from nl_wrapper.schemas import ChunkEdgeFactors
+    s2 = schema_dict(ChunkEdgeFactors)
     assert s2["additionalProperties"] is False
     assert all(d.get("additionalProperties") is False
                for d in s2.get("$defs", {}).values())
@@ -129,8 +129,8 @@ def test_pipeline_e2e_through_batch_client():
     assert c.batched
     res = pipeline.run(c, GRAPH, log=lambda *a, **k: None)
     qc_rep = res["qc"]
-    for gate in ("negation", "coparent_gate", "edge_gate", "prior_gate",
-                 "blurb_gate"):
+    for gate in ("negation", "dangling", "verdict", "coparent_gate",
+                 "edge_gate"):
         assert (gate in qc_rep["pass-1"]
                 and qc_rep["pass-1"][gate]["failures"] == []), gate
     assert any("lr_reason" in e for e in res["gold"]["edges"])

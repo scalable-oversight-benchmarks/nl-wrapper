@@ -613,6 +613,16 @@ probe and the band re-cut question above; schema slots for decoration text
   write_back(evidence_observed="true")` does the same on the decorated
   document, so the viewer's "recorded" column matches the text. Example
   documents and run 3's document rewritten accordingly.
+- **0.x mode removed (2026-10-12, user).** nl-wrapper reads probability-flow
+  1.x causal-graph documents only: `calibration.SEMANTICS == ("factors",)`;
+  the aspic bridge, the odds-ratio / likelihood-ratio wordings, the
+  SOURCE_LADDER blurbs, the single-number edge gate, the prior and blurb
+  gates, the 0.x renderer/viewer, the 0.x tools and examples and their
+  tests are gone (`git log` has them). Hand-built skeleton dicts still run
+  through `causal_graph.coerce_skeleton` (lr-only edges become factors at
+  q = 1/2). Gate vocabulary throughout (`gate_cluster`, `gate_families`,
+  `gate_family_gate`, `gate_hints`/`GateHint`, `gates_of`, strand label
+  "<edge>/gate"); the skeleton no longer stamps `topology`.
 - **Viewer picture = pf's tree (2026-10-09, user).** `nl_wrapper/cg_tree.py`
   draws the document with `probability_flow.viz.render` (ids as box labels,
   evidence chips renamed with their claims) and overlays hit areas from

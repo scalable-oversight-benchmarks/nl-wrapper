@@ -27,7 +27,7 @@ def test_nonfuzzy_is_the_proposition_core_only():
     qc_rep = res["qc"]
     assert qc_rep["mode"] == "nonfuzzy"
     # no prior/LR text generation and none of the QC related to those two
-    for kind in ("edge_reasons", "prior_blurbs", "qc_lr", "qc_prior",
+    for kind in ("edge_reasons", "prior_blurbs", "qc_factors", "qc_prior",
                  "qc_blurb"):
         assert kind not in kinds, kind
     for key in ("edge_gate", "prior_gate", "blurb_gate"):
@@ -54,8 +54,7 @@ def test_fuzzy_is_the_default_and_unchanged():
     res, kinds = _run(fuzzy=True)
     assert res["qc"]["mode"] == "fuzzy"
     assert "annotate_edges" in kinds and "prior_blurbs" in kinds
-    assert ("edge_gate" in res["qc"]["pass-1"]
-            and "prior_gate" in res["qc"]["pass-1"])
+    assert ("edge_gate" in res["qc"]["pass-1"])
     assert any("lr_reason" in e for e in res["gold"]["edges"])
     # run() defaults to fuzzy
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))

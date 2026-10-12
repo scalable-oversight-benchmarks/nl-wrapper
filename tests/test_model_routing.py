@@ -62,7 +62,7 @@ def test_kind_effort_reaches_reasoning_kwargs(monkeypatch):
                   model="claude-opus-5")
     assert c._reasoning_kwargs("branches")["output_config"] == \
         {"effort": "high"}
-    assert c._reasoning_kwargs("qc_lr")["output_config"] == \
+    assert c._reasoning_kwargs("qc_factors")["output_config"] == \
         {"effort": "medium"}
     assert c._reasoning_kwargs()["output_config"] == {"effort": "medium"}
 
@@ -76,19 +76,19 @@ def test_router_builds_clients_from_specs(monkeypatch):
     r = ModelRouter(base, legacy)
     c = r._client("qc_restatement")
     assert (c.provider, c.model) == ("anthropic", "claude-sonnet-5")
-    d = r._client("qc_lr")
+    d = r._client("qc_factors")
     assert (d.provider, d.model) == ("groq", "openai/gpt-oss-120b")
     # unrouted kinds (unknown ones included) go to the default client
     assert r._client("no_such_kind") is d and r._client("annotate") is d
     # identical specs share ONE client instance
     r2 = ModelRouter(base, {"default": "groq/openai/gpt-oss-120b",
                             "edge_gate": "groq/openai/gpt-oss-120b"})
-    assert r2._client("qc_lr") is r2._client("annotate")
+    assert r2._client("qc_factors") is r2._client("annotate")
     # spec-built clients inherit the base client's settings
     base2 = LLMClient(mock=lambda **k: "x", effort="high",
                       prompt_cache=False)
     r3 = ModelRouter(base2, {"edge_gate": "groq/openai/gpt-oss-120b"})
-    c3 = r3._client("qc_lr")
+    c3 = r3._client("qc_factors")
     assert c3.effort == "high" and c3.prompt_cache is False
 
 
@@ -106,12 +106,12 @@ def test_run_routes_gates_to_override_clients():
     base = LLMClient(mock=_tracking(oracle, base_seen))
     override = LLMClient(mock=_tracking(oracle, ov_seen))
     res = pipeline.run(base, GRAPH,
-                       models={"prior_gate": override,
+                       models={"edge_gate": override,
                                "coparent_gate": override},
                        log=lambda *a, **k: None)
-    assert set(ov_seen) == {"qc_prior", "qc_coparents"}
-    assert not {"qc_prior", "qc_coparents"} & set(base_seen)
-    assert {"annotate_edges", "prior_blurbs", "qc_lr"} <= set(base_seen)
+    assert set(ov_seen) == {"qc_factors", "qc_coparents"}
+    assert not {"qc_factors", "qc_coparents"} & set(base_seen)
+    assert {"annotate_edges", "prior_blurbs"} <= set(base_seen)
     # aggregate usage covers both clients; per-model split exposed
     total = base.usage_total()["calls"] + override.usage_total()["calls"]
     assert res["usage"]["calls"] == total
@@ -137,7 +137,7 @@ def test_task_kinds_cover_all_decoration_kinds():
     covered = {k for kinds in TASK_KINDS.values() for k in kinds}
     assert {"topic", "branches", "annotate_edges", "annotate_edges_uc",
             "annotate_repair", "edge_reasons",
-            "prior_blurbs", "qc_lr", "qc_prior", "qc_coparents", "qc_blurb",
+            "prior_blurbs", "qc_factors", "qc_coparents", "qc_observation",
             "qc_restatement"} <= covered
 
 

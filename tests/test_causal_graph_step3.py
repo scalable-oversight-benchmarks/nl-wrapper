@@ -49,7 +49,6 @@ def test_hypothesis_gets_a_generated_starting_credence_blurb():
     # under the factors semantics the blurb gates retire (a sourceless band
     # stance); the observation gate covers every claim's fact on file
     cov = res["qc"]["final"]["coverage"]
-    assert cov["prior_gate"]["items"] == 0 and cov["blurb_gate"]["items"] == 0
     assert cov["observation_gate"]["items"] == len(i) - 1   # H has no evidence
     assert res["qc"]["final"]["issues"] == 0
     # the written document carries it as the hypothesis's description

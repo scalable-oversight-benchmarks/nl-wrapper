@@ -1,6 +1,6 @@
-"""The undercut gate: in the BN an undercutter on the S -> T edge is a
+"""The gate-family gate: in the BN an gate node on the S -> T edge is a
 co-parent, with S, of the latent splice node (X = S AND NOT U; X -> T —
-see probability-flow's aspic lowering), so the family {S} + undercutters
+see probability-flow's aspic lowering), so the family {S} + gate nodes
 must be MARGINALLY independent. Covers the geometry fix (U is a directed
 ancestor of T only — no (U, S) link), the head-pair anchor exemptions,
 and the judged gate. Offline, no API — judge votes are stubbed."""
@@ -10,7 +10,7 @@ from nl_wrapper import pipeline, qc
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import IndependenceVerdict
 
-# hypothesis <- a1 <- a2 ; hypothesis <- b1 <- b2 ; the b1 -> hypothesis edge is undercut
+# hypothesis <- a1 <- a2 ; hypothesis <- b1 <- b2 ; the b1 -> hypothesis edge is gate
 # by u1, which carries its own evidence u2
 EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
          {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
@@ -37,10 +37,10 @@ def _gl(**over):
 
 # ── structure helpers ──────────────────────────────────────────────────────
 
-def test_undercut_families_and_head_pairs():
+def test_gate_families_and_head_pairs():
     assert qc.gate_families(G) == {("b1", "hypothesis"): ["u1"]}
     assert qc.gate_head_pairs(G) == {frozenset(("b1", "u1"))}
-    # plural field + two undercutters on one edge: co-undercutter pairs too
+    # plural field + two gate nodes on one edge: co-gate node pairs too
     g2 = {"nodes": [], "edges": [dict(EDGES[2], gate_id=None,
                                       gate_ids=["u1", "u3"])]}
     assert qc.gate_families(g2) == {("b1", "hypothesis"): ["u1", "u3"]}
@@ -49,7 +49,7 @@ def test_undercut_families_and_head_pairs():
                                           frozenset(("u1", "u3"))}
 
 
-def test_geometry_undercutter_upstream_of_target_only():
+def test_geometry_gate_node_upstream_of_target_only():
     # the splice makes u1 (and its evidence u2) ancestors of hypothesis, NOT of
     # b1 — u1 and b1 are co-parents of the latent collider
     props = {nid: p for nid, p in BASE.items() if nid != "hypothesis"}
@@ -63,7 +63,7 @@ def test_geometry_undercutter_upstream_of_target_only():
 # ── anchor nets: head pairs exempt, subtree pairs checked ──────────────────
 
 def test_head_pair_exempt_from_anchor_nets():
-    # the head must engage the attacked inference's machinery: sharing the
+    # the head must engage the gated inference's machinery: sharing the
     # source's anchor is sanctioned — no variety flag, no coupling pair
     gl = _gl(b1="the Ostrel Assay reported tin in the north seam",
              u1="the Ostrel Assay was run on a contaminated sample")
@@ -73,7 +73,7 @@ def test_head_pair_exempt_from_anchor_nets():
 
 
 def test_uc_evidence_vs_source_evidence_is_candidate():
-    # u2 (undercutter evidence) and b2 (source evidence) are BN-independent
+    # u2 (gate node evidence) and b2 (source evidence) are BN-independent
     # — the old (uc, source) link wrongly chain-exempted them; now a shared
     # anchor makes the pair a coupling candidate meeting at hypothesis
     gl = _gl(b2="the Karvel Ledger lists a forty-mark payment for March",
@@ -85,7 +85,7 @@ def test_uc_evidence_vs_source_evidence_is_candidate():
 
 
 def test_uc_target_pair_stays_chain_exempt():
-    # u1 -> (splice) -> hypothesis: the undercutter IS upstream of the attacked
+    # u1 -> (splice) -> hypothesis: the gate node IS upstream of the attacked
     # edge's target, so sharing its subject stays a chain exemption
     props = {nid: p for nid, p in BASE.items() if nid != "hypothesis"}
     _links, reach, _anc, _conj = qc._evidence_geometry(props, G)
@@ -125,7 +125,7 @@ def test_unanimous_dependent_flags():
     assert f["votes"] == {"dependent": 3, "independent": 0}
     # the prompt frames the meet as the inference, not a third claim
     assert "put forward as a cause acting on" in calls[0]
-    assert "(undercutter)" in calls[0]
+    assert "(gate — switches off the link while it holds)" in calls[0]
 
 
 def test_minority_dependent_passes():
@@ -140,7 +140,7 @@ def test_misapplied_vote_counts_independent():
     assert f is None
 
 
-def test_run_undercut_gate_keys_and_only():
+def test_run_gate_gate_keys_and_only():
     c, calls = _judge([(True, [])] * 9)
     ks, fails = qc.run_gate_family_gate(c, G, BASE, workers=2)
     assert ks == [("b1", "hypothesis")] and fails == []
@@ -158,13 +158,13 @@ def test_rubric_scope():
     assert "UNSETTLED" in s                   # marginal, not conditioned
     assert "NAME the carrier" in s            # no vague verdicts
     # the predicts-the-finding probe (27-aug audit: seed840 n22->hypothesis miss)
-    assert "the undercutter ALONE" in s
+    assert "the gate ALONE" in s
     assert "shuttered and emptied" in s
 
 
-# ── pipeline: gate flags -> the UNDERCUTTER is repaired, never the source ──
+# ── pipeline: gate flags -> the GATE NODE is repaired, never the source ──
 
-def test_pipeline_repairs_undercutter_and_reports():
+def test_pipeline_repairs_gate_node_and_reports():
     import json
     from pathlib import Path
     graph = json.loads((Path(__file__).resolve().parent.parent /
@@ -192,11 +192,11 @@ def test_pipeline_repairs_undercutter_and_reports():
     res = pipeline.run(LLMClient(mock=stub), graph,
                        log=lambda *a, **k: None)
     rep = res["qc"]["pass-1"]["gate_family_gate"]
-    assert rep["checked"] == 2                 # two undercut edges
+    assert rep["checked"] == 2                 # two gated edges
     assert len(rep["failures"]) == 1
     assert rep["failures"][0]["edge"] == ["node-1", "hypothesis"]
     assert rep["remaining"] == []
-    # the repair targeted the UNDERCUTTER node-5; node-1 keeps its text
+    # the repair targeted the GATE NODE node-5; node-1 keeps its text
     uc_fb = [u for u in fb_calls
              if "corrected proposition for node-5 ONLY" in u]
     assert uc_fb and all("corrected proposition for node-1 ONLY" not in u

@@ -54,24 +54,18 @@ state its negation with "not" — never a negative-prefix paraphrase (say
 encode the claim's probability in the wording or pick the more-plausible
 side; its likelihood is a separate quantity, handled elsewhere."""
 
-_GATING_LEGACY = "some causal links attacked by undercutters"
-_GATING_12 = ("some causal links GATED by side-conditions that switch "
-              "them off, weaken, strengthen or reverse them while they hold")
-TOPIC_SYSTEM = _TOPIC_BASE.format(framing=_FRAMING_AFFIRMATIVE,
-                                  gating=_GATING_LEGACY)
-TOPIC_SYSTEM_NEG = _TOPIC_BASE.format(framing=_FRAMING_NEGATION,
-                                      gating=_GATING_LEGACY)
+_GATING = ("some causal links GATED by side-conditions that switch "
+           "them off, weaken, strengthen or reverse them while they hold")
 
 
-def topic_system(negate_hypothesis, gated=False):
+def topic_system(negate_hypothesis, gated=True):
     """The stage-1 system prompt: framing by `negate_hypothesis`; the
-    structure sentence names gates (a 1.2 graph whose skeleton edges
-    carry `gate` records) or the 0.x undercutters."""
-    if not gated:
-        return TOPIC_SYSTEM_NEG if negate_hypothesis else TOPIC_SYSTEM
+    structure sentence names the gates (`gated` is accepted for the
+    caller's convenience — every causal-graph document's gates are
+    gates)."""
     return _TOPIC_BASE.format(
         framing=_FRAMING_NEGATION if negate_hypothesis else _FRAMING_AFFIRMATIVE,
-        gating=_GATING_12)
+        gating=_GATING)
 
 
 def _branch_table(branches):
@@ -92,7 +86,7 @@ _SIDE_LABEL = {"down": " — EFFECT strand", "mixed": " — MIXED strand"}
 
 
 def _gated_edges(graph):
-    """[(edge_key, source, target, [undercutter ids])] per undercut edge."""
+    """[(edge_key, source, target, [gate node ids])] per gated edge."""
     out = []
     for e in graph["edges"]:
         ucs = pf_core.edge_gates(e)
