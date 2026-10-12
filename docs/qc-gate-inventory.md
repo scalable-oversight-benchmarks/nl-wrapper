@@ -22,7 +22,7 @@ Vocabulary used below:
   upstream cones, with any side-effect cones folded in), one per
   d-separated group of H's children (effect strands: descendants plus
   their co-causes outside H's ancestry), plus one minted strand per
-  undercutter cluster. Stage 1 plans a domain per strand; `strands.strand_map`
+  gate node cluster. Stage 1 plans a domain per strand; `strands.strand_map`
   gives `node → strand label`.
 - **strand component (prop_variety only)** — undirected connectivity
   over links with H removed. Two nodes are "cross-branch" when they are
@@ -169,9 +169,9 @@ H appears as a cause for H's children. Direction is correct either way.
   suspected cross-cluster pairs with a named carrier; each flagged pair
   is confirmed by `check_coupling`.
 - **Selection.** Every pair of strands from `strands.strand_map` whose members
-  are annotated (cause strands, effect strands, minted undercutter
+  are annotated (cause strands, effect strands, minted gate node
   strands). Meet = H for every pair except (host branch, its own
-  undercutter strand), whose meet is the attacked target and which
+  gate node strand), whose meet is the gated edge's target and which
   carries the sanctioned-engagement hint. Stage-1 overlap notes ride as
   hints. Nodes outside every strand are silently absent.
 - **Radial assumptions.**
@@ -247,6 +247,6 @@ exercise it.
    geometry-exempt pairs and uses the pair's own meet. The meet-framing rows
    above are closed by this.
 4. **Blurb gates retire under the factors semantics.** `prior_gate` and
-   `blurb_gate` run for 0.x semantics only. New `observation_gate` (step 5c):
+   `blurb_gate` were removed with the 0.x mode. New `observation_gate` (step 5c):
    a claim's fact on file must not rest on any linked claim (edge partners,
    constitutive fellows, gates on its edges).
