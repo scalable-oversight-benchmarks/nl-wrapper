@@ -83,12 +83,6 @@ def gates_of(edge):
     return edge_gates(edge)
 
 
-def effects_by_edge(graph):
-    """{(source, target): effect-or-None} for every gated / gated edge."""
-    return {(e["source"], e["target"]): gate_effect(e)
-            for e in graph["edges"] if gates_of(e)}
-
-
 def effect_of(graph, uc, source=None, target=None):
     """The effect recorded for gate `uc` (on the (source, target) edge when
     given, else on the first edge it gates), or None."""

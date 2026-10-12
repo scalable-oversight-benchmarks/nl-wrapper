@@ -85,17 +85,6 @@ def _branch_table(branches):
 _SIDE_LABEL = {"down": " — EFFECT strand", "mixed": " — MIXED strand"}
 
 
-def _gated_edges(graph):
-    """[(edge_key, source, target, [gate node ids])] per gated edge."""
-    out = []
-    for e in graph["edges"]:
-        ucs = pf_core.edge_gates(e)
-        if ucs:
-            out.append((f"{e['source']}->{e['target']}",
-                        e["source"], e["target"], ucs))
-    return out
-
-
 # ── the strong branch sub-topic prompt ─────────────────────────────────────
 BRANCH_SYSTEM = """\
 You are planning the CAUSAL structure of a debate. Arrows in the graph run

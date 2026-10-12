@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive graph viewer CLI — see nl_wrapper.viewer.
+"""Interactive graph viewer CLI — see nl_wrapper.cg_viewer.
 
     python tools/graph_viewer.py <decorated-dir | gold-graph.json> \\
         [-o viewer.html] [--title "..."]
@@ -15,7 +15,7 @@ for _mod, _repo in (("probability_flow",
     except ImportError:
         sys.path.insert(0, str(_repo))
 
-from nl_wrapper.viewer import main  # noqa: E402
+from nl_wrapper.cg_viewer import main  # noqa: E402
 
 if __name__ == "__main__":
     main()

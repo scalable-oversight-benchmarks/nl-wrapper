@@ -11,9 +11,6 @@ import re
 
 from . import pf_core
 
-_ROLE = {"hypothesis": "hypothesis", "axiomatic": "axiom", "ordinary": "premise",
-         "conclusion": "conclusion"}
-
 
 def _nat(nid):
     m = re.match(r"([a-zA-Z]*)(\d+)$", nid)
@@ -24,7 +21,7 @@ def _traversal_edges(graph):
     """The graph's real edges PLUS one pseudo-edge per conjunction link
     (source -> target of each noisy-AND group), for structural traversal
     only — cones, parents/children, d-separation, chunk levels. Pseudo-edges
-    carry no etype/lr and must never be narrated."""
+    carry no factors and must never be narrated."""
     edges = list(graph["edges"])
     for c in graph.get("conjunctions") or []:
         edges += [{"source": s, "target": c["target"]} for s in c["sources"]]
@@ -64,15 +61,6 @@ def _conj_clusters(conjunctions, hyp_id=None):
     for x in uf:
         members.setdefault(find(x), set()).add(x)
     return {x: frozenset(m) for m in members.values() for x in m}
-
-
-def evidence_cone(graph, head):
-    """`head` plus every node with a directed path INTO it over feed edges
-    (conjunction links included, gate node links excluded — an inner
-    gate node's cluster is not part of the cone it attacks)."""
-    edges = _traversal_edges(graph)
-    all_ids = {n["id"] for n in graph["nodes"]}
-    return pf_core.collect_branch_nids(head, edges, all_ids)
 
 
 def gate_cluster(graph, uc):
@@ -266,25 +254,6 @@ def _dsep_partition(heads, edges, allowed, stop=None):
             for mem in groups.values()]
 
 
-def annotate_dsep_branches(graph):
-    """Attach to each node the number and sizes of the d-separated branches
-    feeding it: node['dsep_in'] (count) and node['dsep_in_sizes'] (sorted
-    branch cone sizes). A diagnostic/analysis helper (used by external
-    scripts and tests); `chunk_graph` computes its splits independently."""
-    edges = _traversal_edges(graph)     # conjunction links count as feeds
-    all_ids = {n["id"] for n in graph["nodes"]}
-    for n in graph["nodes"]:
-        nid = n["id"]
-        anc = pf_core._upstream_cone(nid, edges, all_ids) - {nid}
-        parents = list({e["source"] for e in edges
-                        if e["target"] == nid and e["source"] in anc})
-        groups = _dsep_partition(parents, edges, anc, stop=nid) if parents else []
-        sizes = sorted(len(ns) for _, ns in groups)
-        n["dsep_in"] = len(sizes)
-        n["dsep_in_sizes"] = sizes
-    return graph
-
-
 def chunk_graph(graph, max_size=5, min_size=3):
     """Return (hyp_id, chunks) under the size-capped chunk model above.
 
@@ -308,7 +277,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
     # narratable) is kept for gate placement and finalize metadata.
     tedges = _traversal_edges(graph)
     all_ids = {n["id"] for n in nodes}
-    hyp = next(n for n in nodes if n["ntype"] == "hypothesis")["id"]
+    hyp = pf_core.hypothesis_id(nodes)
     # a conjunction block (sources + target, hypothesis excepted) is an ATOMIC
     # annotation unit: the target's proposition is a conditional over the
     # member propositions, so one chunk must own the whole block.

@@ -68,7 +68,7 @@ Rules for propositions:
   - Phrase each as a claim, NOT as a relationship between two claims: write
     what the claim asserts, not "X causes Y" (the promote, inhibit or gate
     links are recorded separately).
-  - Consistent with the node's ROLE: a premise (a root — nothing acts on
+  - Consistent with the node's ROLE: a root claim (nothing acts on
     it) reads as a CONDITION of the world: a standing arrangement, a
     decision, an act, an event, a state of affairs; a conclusion reads as
     an OUTCOME brought about or held off by the claims that act on it; an
@@ -593,9 +593,9 @@ class _Geometry:
                                      []).append(e)
         self.conj_sources = {g["target"]: list(g["sources"])
                              for g in graph.get("conjunctions") or []}
-        # a 1.x constitutive group names its operator (and / or / at_least /
-        # exactly / at_most, with k and a leak); a 0.x noisy-AND conjunction
-        # has none and reads as "and"
+        # a constitutive group names its operator (and / or / at_least /
+        # exactly / at_most, with k and a leak); a hand-built conjunction
+        # without one reads as "and"
         self.conj_ops = {g["target"]: (g.get("operator") or "and")
                          for g in graph.get("conjunctions") or []}
         self.conj_meta = {g["target"]: g for g in graph.get("conjunctions") or []}
@@ -666,7 +666,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
 
     _ucs = pf_core.edge_gates
 
-    role = chunking._ROLE.get(geo.nmap[nid].get("ntype"), "claim")
+    role = pf_core.node_role(geo.nmap[nid])
     nb = [f"YOUR NODE — {nid} [{role}]:"]
     if nid in geo.uc_effects:
         nb.append(f"  - it lies BELOW the gate node {geo.uc_effects[nid]}, "
@@ -771,7 +771,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         rule = _conj_rule(geo.conj_ops.get(t, "and"), meta.get("k"), len(members),
                           meta.get("leak") or 0.0)
         if t in geo.down and not meta.get("operator"):
-            # a 0.x noisy-AND conjunctive effect; a 1.x definitional whole on
+            # a conjunction without an operator; a definitional whole on
             # the effect side is still a DEFINITION (its parts may straddle
             # the hypothesis) and takes the constituent wording below
             nb.append(f"  - it is one of the JOINT causes of the effect {t} "

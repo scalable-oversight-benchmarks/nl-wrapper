@@ -1,4 +1,4 @@
-"""Regression (showcase run 2026-10-06): the restatement gate judges a 1.2
+"""Regression (showcase run 2026-10-06): the restatement gate judges a 1.x
 constitutive (part, whole) pair under the strict-pair rubric, but the
 repair routing looked the pair up in the EDGE narrator map and crashed
 with KeyError(('D2', 'D')) half an hour into the run. Constitutive pairs
@@ -7,7 +7,7 @@ import pytest
 
 pf = pytest.importorskip("probability_flow")
 if not hasattr(pf, "CausalGraph"):
-    pytest.skip("needs probability-flow 1.2", allow_module_level=True)
+    pytest.skip("needs probability-flow 1.x", allow_module_level=True)
 
 from _cg_fixture import build, ids  # noqa: E402
 
@@ -20,7 +20,7 @@ from nl_wrapper.schemas import RestatementVerdict  # noqa: E402
 def test_constitutive_pairs_have_a_narrator():
     g = build()
     K = ids(g)
-    leg = cg.legacy_skeleton(cg.load(g.to_json()))
+    leg = cg.skeleton(cg.load(g.to_json()))
     narr = chunking.narrators(leg)
     # cause side: the PART is written after the whole it defines
     assert narr[(K["C"], K["B"])] == K["C"] and narr[(K["D"], K["B"])] == K["D"]

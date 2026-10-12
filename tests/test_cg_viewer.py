@@ -1,47 +1,46 @@
 # ruff: noqa: E501 — hand-made gold with long text fields
-"""The interactive viewer for probability-flow 1.2 decorations. The
-hand-made gold below needs no pf at all (beliefs are a convenience that
-degrade to nothing), so this file runs under either package generation;
-the last test builds a real decoration and needs pf 1.2."""
+"""The interactive viewer for probability-flow decorations. The hand-made
+gold below needs no pf at all (beliefs are a convenience that degrade to
+nothing); the last tests build a real decoration and need pf."""
 import json
 
 import pytest
 
-from nl_wrapper import cg_viewer, viewer
+from nl_wrapper import cg_viewer
 
 GOLD = {
     "schema": "causal-graph", "semantics": "factors",
     "hypothesis": "h",
     "nodes": [
-        {"id": "a", "ntype": "ordinary", "kind": "root", "prior": 0.3,
+        {"id": "a", "kind": "root", "credence": 0.3,
          "proposition": "A holds", "fuzzy": "“A holds”: going in, likely.",
-         "prior_reason": "“A holds”: going in, this is unlikely.",
-         "prior_template": "Before anything else in the case is revealed, the claim “A holds” is unlikely to be true."},
-        {"id": "g", "ntype": "ordinary", "kind": "root", "prior": 0.2,
+         "credence_reason": "“A holds”: going in, this is unlikely.",
+         "credence_template": "Before anything else in the case is revealed, the claim “A holds” is unlikely to be true."},
+        {"id": "g", "kind": "root", "credence": 0.2,
          "proposition": "G holds", "fuzzy": "g fuzzy"},
-        {"id": "c", "ntype": "ordinary", "kind": "root", "prior": 0.6, "proposition": "C part"},
-        {"id": "d", "ntype": "ordinary", "kind": "root", "prior": 0.4, "proposition": "D part"},
-        {"id": "b", "ntype": "conclusion", "kind": "definitional", "operator": "and",
-         "prior": 0.24, "proposition": "B whole", "fuzzy": "b fuzzy"},
-        {"id": "h", "ntype": "hypothesis", "kind": "additive", "prior": 0.42,
+        {"id": "c", "kind": "root", "credence": 0.6, "proposition": "C part"},
+        {"id": "d", "kind": "root", "credence": 0.4, "proposition": "D part"},
+        {"id": "b", "kind": "definitional", "operator": "and",
+         "credence": 0.24, "proposition": "B whole", "fuzzy": "b fuzzy"},
+        {"id": "h", "hypothesis": True, "kind": "additive", "credence": 0.42,
          "proposition": "H is the question", "fuzzy": "“H is the question”: even. The question in dispute…"},
-        {"id": "e", "ntype": "conclusion", "kind": "additive", "prior": 0.17,
+        {"id": "e", "kind": "additive", "credence": 0.17,
          "proposition": "E effect", "fuzzy": "e fuzzy"},
     ],
     "edges": [
-        {"id": "e1", "source": "a", "target": "h", "etype": "defeas", "lr": 8.0,
+        {"id": "e1", "source": "a", "target": "h", "lr": 8.0,
          "up": 4.7568, "down": 0.5946, "gate_id": "g",
          "gate": {"node": "g", "up": 1.0, "down": 1.0, "effect": "removed"},
          "proposition": "“A holds” makes “H is the question” more likely.",
          "fuzzy": "Should the cause hold, odds climb. Should it not, odds sink. Overall, …",
-         "lr_reason": "Should the cause hold, odds climb. Should it not, odds sink.",
-         "lr_template": "Taking “A holds”: …"},
-        {"id": "e2", "source": "b", "target": "h", "etype": "defeas", "lr": 4.0,
-         "up": 2.0, "down": 0.5, "proposition": "p", "fuzzy": "f", "lr_reason": "r",
-         "lr_template": "t"},
-        {"id": "e3", "source": "h", "target": "e", "etype": "defeas", "lr": 16.0,
-         "up": 4.0, "down": 0.25, "proposition": "p", "fuzzy": "f", "lr_reason": "r",
-         "lr_template": "t"},
+         "relation_reason": "Should the cause hold, odds climb. Should it not, odds sink.",
+         "relation_template": "Taking “A holds”: …"},
+        {"id": "e2", "source": "b", "target": "h", "lr": 4.0,
+         "up": 2.0, "down": 0.5, "proposition": "p", "fuzzy": "f", "relation_reason": "r",
+         "relation_template": "t"},
+        {"id": "e3", "source": "h", "target": "e", "lr": 16.0,
+         "up": 4.0, "down": 0.25, "proposition": "p", "fuzzy": "f", "relation_reason": "r",
+         "relation_template": "t"},
     ],
     "gates": [{"node": "g", "source": "a", "target": "h", "up": 1.0, "down": 1.0,
                "effect": "removed", "weight_gated": 0.0,
@@ -88,14 +87,14 @@ def test_hit_areas_for_every_item(tmp_path):
 def test_tree_is_the_default_and_layered_the_fallback(tmp_path):
     """Without a document the tree picture (pf's renderer) cannot be drawn:
     the viewer falls back to the plain layered SVG. The radial picture is
-    the 0.x viewer's and is refused here."""
+    gone and is refused."""
     out = cg_viewer.write_viewer(GOLD, tmp_path / "r.html", title="t")   # tree default
     page = out.read_text()
     assert 'class="wrap "' in page                            # layered fallback, not mpl
     assert page.count('id="hit:node:') == len(GOLD["nodes"])
     layered = cg_viewer.write_viewer(GOLD, tmp_path / "l.html", layout_name="layered")
     assert layered.read_text().count('id="hit:node:') == len(GOLD["nodes"])
-    with pytest.raises(ValueError, match="0.x viewer"):
+    with pytest.raises(ValueError, match="radial"):
         cg_viewer.write_viewer(GOLD, tmp_path / "x.html", layout_name="radial")
     with pytest.raises(ValueError, match="layout"):
         cg_viewer.write_viewer(GOLD, tmp_path / "x.html", layout_name="spiral")
@@ -107,7 +106,7 @@ def test_tree_picture_carries_every_hit_area(tmp_path):
     constitutive link and gate link, on the viewer's ids."""
     pf = pytest.importorskip("probability_flow")
     if not hasattr(pf, "CausalGraph"):
-        pytest.skip("needs probability-flow 1.2")
+        pytest.skip("needs probability-flow 1.x")
     pytest.importorskip("matplotlib")
     from _cg_fixture import build, ids
 
@@ -144,7 +143,7 @@ def test_layout_is_layered_causes_above_effects():
 
 
 def test_viewer_dispatches_on_schema(tmp_path):
-    out = viewer.write_viewer(GOLD, tmp_path / "d.html", title="t")
+    out = cg_viewer.write_viewer(GOLD, tmp_path / "d.html", title="t")
     assert 'id="hit:gate:' in out.read_text()
     with pytest.raises(ValueError, match="causal-graph"):
         cg_viewer.write_viewer({"nodes": [], "edges": []}, tmp_path / "x.html")
@@ -153,10 +152,10 @@ def test_viewer_dispatches_on_schema(tmp_path):
 def test_undecorated_document_renders_as_skeleton(tmp_path):
     pf = pytest.importorskip("probability_flow")
     if not hasattr(pf, "CausalGraph"):
-        pytest.skip("needs probability-flow 1.2")
+        pytest.skip("needs probability-flow 1.x")
     from pathlib import Path
     doc = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.causal-graph.json"
-    out = viewer.write_viewer(str(doc), tmp_path / "s.html")      # dispatches by `format`
+    out = cg_viewer.write_viewer(str(doc), tmp_path / "s.html")      # dispatches by `format`
     page = out.read_text()
     assert "SKELETON" in page and page.count('id="hit:node:') == 20
     assert page.count('id="hit:ev:') == 19 and page.count('id="hit:gate:') == 3   # H: none
@@ -170,7 +169,7 @@ def test_undecorated_document_renders_as_skeleton(tmp_path):
 def test_real_decoration_viewer_has_beliefs(tmp_path):
     pf = pytest.importorskip("probability_flow")
     if not hasattr(pf, "CausalGraph"):
-        pytest.skip("needs probability-flow 1.2")
+        pytest.skip("needs probability-flow 1.x")
     from _cg_fixture import build
 
     from nl_wrapper import pipeline

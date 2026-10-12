@@ -3,19 +3,21 @@ neither the hypothesis nor an gate node (pf 1.3's generator grows them
 freely — the first generated graph crashed chunking with an unowned node).
 They are effect-side nodes: chunked in their own cone grown away from the
 cause they hang off, narrated at their own call, in the strand of that
-cause. Hand-made legacy graph; no probability-flow needed."""
+cause. Hand-made skeleton; no probability-flow needed."""
 from nl_wrapper import annotate, chunking, pf_core
 
 
 def _graph():
     """H <- A <- R;  A -> S <- W (S: a side effect of A, W its co-cause
     root);  S -> S2 (a deeper side effect);  H -> E;  B -> H."""
-    def node(i, ntype="ordinary"):
-        return {"id": i, "label": i, "ntype": ntype, "prior": 0.5, "desc": ""}
+    def node(i, role=None):
+        n = {"id": i, "credence": 0.5, "desc": ""}
+        if role == "hypothesis":
+            n["hypothesis"] = True
+        return n
 
     def edge(i, s, t, lr=4.0):
-        return {"id": f"e{i}", "source": s, "target": t, "etype": "defeas",
-                "lr": lr, "up": 2.0, "down": 0.5, "label": ""}
+        return {"id": f"e{i}", "source": s, "target": t, "lr": lr, "up": 2.0, "down": 0.5}
 
     nodes = [node("H", "hypothesis"), node("A", "conclusion"), node("R"),
              node("S", "conclusion"), node("W"), node("S2", "conclusion"),

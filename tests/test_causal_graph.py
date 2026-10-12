@@ -1,10 +1,8 @@
-"""The 1.2 causal-graph adapter (nl_wrapper.causal_graph).
+"""The causal-graph adapter (nl_wrapper.causal_graph).
 
-Runs ONLY against probability-flow 1.2 (the `causal-graphs` package); the rest
-of the suite needs the 0.x package, and the two cannot share an environment,
-so this file skips itself when the 1.2 package is not the one on the path:
+Needs probability-flow on the path and skips itself otherwise:
 
-    PYTHONPATH="<pf 1.2 checkout>:." python -m pytest tests/test_causal_graph.py
+    PYTHONPATH="<pf 1.x checkout>:." python -m pytest tests/test_causal_graph.py
 """
 import math
 import os
@@ -13,7 +11,7 @@ import pytest
 
 pf = pytest.importorskip("probability_flow")
 if not hasattr(pf, "CausalGraph"):
-    pytest.skip("probability-flow 1.2 (causal-graph) not on the path", allow_module_level=True)
+    pytest.skip("probability-flow 1.x (causal-graph) not on the path", allow_module_level=True)
 
 from _cg_fixture import build, ids  # noqa: E402
 
@@ -170,16 +168,19 @@ def test_write_back_refuses_to_name_an_evidence_node():
         cg.write_back(L, {ev.id: "a name"})
 
 
-def test_legacy_skeleton_bridge():
+def test_skeleton_shape():
     g = build()
     L = cg.load(g.to_json())
     i = ids(g)
-    leg = cg.legacy_skeleton(L)
+    leg = cg.skeleton(L)
     assert leg["schema"] == "causal-graph" and "topology" not in leg
-    nt = {n["id"]: n["ntype"] for n in leg["nodes"]}
-    assert nt[i["H"]] == "hypothesis" and nt[i["A"]] == "ordinary"
-    assert nt[i["B"]] == "conclusion" and nt[i["E"]] == "conclusion"
-    pri = {n["id"]: n["prior"] for n in leg["nodes"]}
+    hyp = [n["id"] for n in leg["nodes"] if n.get("hypothesis")]
+    assert hyp == [i["H"]]
+    kinds = {n["id"]: n["kind"] for n in leg["nodes"]}
+    assert kinds[i["A"]] == "root" and kinds[i["B"]] == "definitional"
+    assert kinds[i["E"]] == "additive"
+    assert not any(k in n for n in leg["nodes"] for k in ("ntype", "x", "y", "label", "prior"))
+    pri = {n["id"]: n["credence"] for n in leg["nodes"]}
     assert pri[i["H"]] == round(L.node(i["H"]).starting_credence, 4)        # starting credences
     assert pri[i["A"]] == 0.3 and pri[i["B"]] == 0.25
     # the skeleton's `observed` and `factor` follow the policy — the game's
@@ -187,16 +188,15 @@ def test_legacy_skeleton_bridge():
     # drawn outcome; no ground truth ever reaches the prompt-facing shape
     assert all(ev["observed"] is True and ev["factor"] == pytest.approx(ev["lr_plus"])
                for ev in leg["evidence"].values())
-    by_doc = cg.legacy_skeleton(L, evidence_observed="document")["evidence"]
+    by_doc = cg.skeleton(L, evidence_observed="document")["evidence"]
     assert by_doc[i["E"]]["observed"] is True and by_doc[i["A"]]["observed"] is None
     assert by_doc[i["A"]]["factor"] is None
-    none = cg.legacy_skeleton(L, evidence_observed="none")["evidence"]
+    none = cg.skeleton(L, evidence_observed="none")["evidence"]
     assert all(ev["observed"] is None and ev["factor"] is None for ev in none.values())
     assert L.evidence[i["E"]].factor(False) == pytest.approx(0.1 / 0.7)   # LR- kept
     assert all("ground_truth" not in n.metadata for n in L.nodes.values())
     et = {(e["source"], e["target"]): e for e in leg["edges"]}
-    assert et[(i["A"], i["H"])]["etype"] == "causal"
-    assert et[(i["A"], i["H"])]["lr"] == pytest.approx(8.0, abs=1e-3)
+    assert not any(k in e for e in leg["edges"] for k in ("etype", "lr", "label"))
     assert et[(i["A"], i["H"])]["up"] == pytest.approx(2 ** 2.25, abs=1e-3)
     # the gate is the modulated edge's gate node; a pure gate's own edge
     # is not a skeleton edge; constitutive edges become a conjunction group
@@ -208,7 +208,7 @@ def test_legacy_skeleton_bridge():
     assert grp["operator"] == "and"
     assert leg["gates"][0]["node"] == i["G"] and leg["gates"][0]["effect"] == "removed"
     assert leg["evidence"][i["E"]]["lr_plus"] == pytest.approx(3.0)
-    assert all(":" not in n["label"] for n in leg["nodes"])     # no evidence in skeleton
+    assert all(":" not in n["name"] for n in leg["nodes"])      # no evidence in skeleton
 
 
 SHOWCASE = os.path.join(os.path.dirname(__file__), "..", "examples",
@@ -250,7 +250,7 @@ def test_showcase_skeleton_structures():
     # the bridge: G2 is both an gate node of C2 -> H and a parent of H; its
     # side-debate must not swallow H (regression: the hypothesis chunk was
     # no longer solo and chunking crashed)
-    leg = cg.legacy_skeleton(L)
+    leg = cg.skeleton(L)
     assert pf_core.gate_cluster(leg, "G2") == {"G2"}
     assert pf_core.gate_cluster(leg, "G1") == {"G1"}
     assert "H" not in pf_core.effect_side(leg) and "E1" in pf_core.effect_side(leg)

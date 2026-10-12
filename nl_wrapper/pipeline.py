@@ -38,16 +38,6 @@ _DEF_JUDGE_PROVIDER, _, _DEF_JUDGE_MODEL = \
     DEFAULT_MODELS["restatement_gate"].partition("/")
 
 
-def _domain_for(chunk, node2domain):
-    """The sub-topic domain of the first mapped node this chunk owns: the
-    top-level branch's domain, or — under gate refinement — the cone's
-    refined domain (None only when no owned node is mapped)."""
-    for nid in chunk["own"]:
-        if nid in node2domain:
-            return node2domain[nid]
-    return None
-
-
 class _Reporter:
     """Emits a flushed diagnostic block after each stage: per-stage and
     cumulative wall-clock, running call count / tokens / cost, and
@@ -120,8 +110,8 @@ def _judged_load(data):
 
 
 def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
-                      lr_reasons, prior_reasons, extras=None):
-    """`extras`: the 1.2 text families — {"evidence_texts": {nid: {...}},
+                      relations, blurbs, extras=None):
+    """`extras`: the 1.x text families — {"evidence_texts": {nid: {...}},
     "gate_texts": {(gate, source, target): {...}}, "constituent_texts":
     {(source, target): text}} — persisted so a resume regenerates only
     what is missing, like reasons and blurbs; plus `judged` (per gate, the
@@ -140,9 +130,9 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
                                   "propositions": {p.node_id: p.proposition
                                                    for p in a.propositions}}
                             for cid, a in annotations.items()},
-            "lr_reasons": {f"{s}->{t}": r
-                           for (s, t), r in (lr_reasons or {}).items()},
-            "prior_reasons": dict(prior_reasons or {}),
+            "relations": {f"{s}->{t}": r
+                           for (s, t), r in (relations or {}).items()},
+            "blurbs": dict(blurbs or {}),
             "evidence_texts": dict(extras.get("evidence_texts") or {}),
             "gate_texts": {f"{g}|{s}->{t}": v for (g, s, t), v in
                            (extras.get("gate_texts") or {}).items()},
@@ -154,7 +144,7 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
 
 
 def _checkpoint_extras(ck):
-    """The persisted 1.2 text families of a loaded checkpoint, keys
+    """The persisted 1.x text families of a loaded checkpoint, keys
     restored (older checkpoints have none)."""
     gt = {}
     for k, v in (ck.get("gate_texts") or {}).items():
@@ -469,21 +459,21 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
 
     # persist progress (see --resume): the annotation is now reusable, and
     # decoration re-saves after every stage that changes generated text
-    def save_ckpt(stage, lr_reasons=None, prior_reasons=None, extras=None):
+    def save_ckpt(stage, relations=None, blurbs=None, extras=None):
         if checkpoint_path:
             _write_checkpoint(checkpoint_path, stage, topic, negate_hypothesis,
-                              annotations, lr_reasons, prior_reasons, extras=extras)
+                              annotations, relations, blurbs, extras=extras)
 
-    save_ckpt("annotated", lr_reasons=reason_seed or None)
+    save_ckpt("annotated", relations=reason_seed or None)
     preload = None
     if ck is not None:
-        preload = {"lr_reasons": {tuple(k.split("->", 1)): v
-                                  for k, v in ck["lr_reasons"].items()},
-                   "prior_reasons": dict(ck["prior_reasons"]),
+        preload = {"relations": {tuple(k.split("->", 1)): v
+                                  for k, v in (ck.get("relations") or {}).items()},
+                   "blurbs": dict(ck.get("blurbs") or {}),
                    **_checkpoint_extras(ck)}
     elif reason_seed:
-        preload = {"lr_reasons": dict(reason_seed), "prior_reasons": {},
-                   "lr_seed_glossary": seed_gl}
+        preload = {"relations": dict(reason_seed), "blurbs": {},
+                   "relation_seed_glossary": seed_gl}
     return {"topic": topic, "negate_hypothesis": negate_hypothesis, "hyp_id": hyp_id,
             "chunks": chunks, "annotations": annotations,
             "reannotate": reannotate, "rep": rep,
@@ -492,8 +482,8 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
 
 def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         concurrency=8, fuzzy=True,
-        lr_template=True, lr_reason=True,
-        prior_template=True, prior_reason=True,
+        relation_template=True, relation_reason=True,
+        credence_template=True, credence_reason=True,
         min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=1, judge_client=None,
         models=None, checkpoint_path=None, resume=False, log=print,
@@ -538,11 +528,11 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     or "none" (unknown: the text covers both outcomes)."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
-    if fuzzy and not (lr_template or lr_reason):
-        raise ValueError("at least one of lr_template / lr_reason must be on")
-    if fuzzy and not (prior_template or prior_reason):
+    if fuzzy and not (relation_template or relation_reason):
+        raise ValueError("at least one of relation_template / relation_reason must be on")
+    if fuzzy and not (credence_template or credence_reason):
         raise ValueError(
-            "at least one of prior_template / prior_reason must be on")
+            "at least one of credence_template / credence_reason must be on")
     if models:
         client = ModelRouter(client, models)
     # the input: a probability-flow 1.x causal-graph document (loaded and
@@ -553,7 +543,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         if loaded.hypothesis is None:
             raise ValueError("the document names no hypothesis; pass "
                              "hypothesis=<variable id>")
-        graph = causal_graph.legacy_skeleton(loaded,
+        graph = causal_graph.skeleton(loaded,
                                              evidence_observed=evidence_observed)
     else:
         graph = causal_graph.coerce_skeleton(graph)
@@ -569,7 +559,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     # `*_reason` component whatever the flags say (fuzzy = the both-on
     # composition)
     extras = {}
-    glossary, prior_reasons, lr_reasons, qc_report, dec_lines = decorate(
+    glossary, blurbs, relations, qc_report, dec_lines = decorate(
         client, graph, p["chunks"], p["topic"], p["hyp_id"],
         p["annotations"], p["reannotate"], concurrency,
         gates=qc, qc_rounds=qc_rounds,
@@ -578,12 +568,12 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         extras_out=extras)
     qc_report = structure_qc_report(qc_report)
     gold = describe.enrich(graph, glossary,
-                           prior_reasons=prior_reasons,
-                           lr_reasons=lr_reasons,
-                           prior_template=prior_template,
-                           lr_template=lr_template,
-                           prior_reason=prior_reason,
-                           lr_reason=lr_reason,
+                           blurbs=blurbs,
+                           relations=relations,
+                           credence_template=credence_template,
+                           relation_template=relation_template,
+                           credence_reason=credence_reason,
+                           relation_reason=relation_reason,
                            evidence_texts=extras.get("evidence_texts"),
                            gate_texts=extras.get("gate_texts"),
                            constituent_texts=extras.get("constituent_texts"))
@@ -608,7 +598,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
 
 
 def _write_document(loaded, gold, evidence_observed=None):
-    """The decorated 1.2 document (name/description written back through
+    """The decorated 1.x document (name/description written back through
     pf's writer) and the decoration SIDECAR — every field the schema has no
     slot for yet (docs/cpt-schema-mode-spec.md §2b), keyed by variable id,
     "source->target" edge key, and gate key. Returns (json text, dict)."""
@@ -621,11 +611,9 @@ def _write_document(loaded, gold, evidence_observed=None):
             "constitutive": []}
     for nid, n in nodes.items():
         side["variables"][nid] = {
-            k: n[k] for k in ("proposition", "fuzzy", "prior_template",
-                              "prior_reason", "prior", "credence_source")
+            k: n[k] for k in ("proposition", "fuzzy", "credence_template",
+                              "credence_reason", "credence")
             if k in n}
-        side["variables"][nid]["credence_template"] = n.get("prior_template")
-        side["variables"][nid]["credence_reason"] = n.get("prior_reason")
     for nid, ev in (gold.get("evidence") or {}).items():
         descs[ev["id"]] = ev["fuzzy"]
         side["evidence"][ev["id"]] = {
@@ -635,12 +623,9 @@ def _write_document(loaded, gold, evidence_observed=None):
             "observation_reason": ev.get("observation_reason")}
     for e in gold["edges"]:
         side["edges"][f"{e['source']}->{e['target']}"] = {
-            k: e[k] for k in ("proposition", "fuzzy", "lr_template",
-                              "lr_reason", "up", "down")
+            k: e[k] for k in ("proposition", "fuzzy", "relation_template",
+                              "relation_reason", "up", "down")
             if k in e}
-        side["edges"][f"{e['source']}->{e['target']}"].update(
-            relation_template=e.get("lr_template"),
-            relation_reason=e.get("lr_reason"))
     for g in gold.get("gates") or []:
         side["gates"].append({k: g.get(k) for k in
                               ("node", "source", "target", "effect",
@@ -674,7 +659,7 @@ def oracle_mock(graph):
     import re
 
     if causal_graph.detect_schema(graph) == causal_graph.SCHEMA_CAUSAL_GRAPH:
-        graph = causal_graph.legacy_skeleton(causal_graph.load(graph))
+        graph = causal_graph.skeleton(causal_graph.load(graph))
     else:
         graph = causal_graph.coerce_skeleton(graph)
 
@@ -703,10 +688,8 @@ def oracle_mock(graph):
         TopicCore,
     )
     nmap = {n["id"]: n for n in graph["nodes"]}
-    elr = {(e["source"], e["target"]): e.get("lr")
-           for e in graph["edges"]}
-    # 1.2 skeletons: the two factors per edge, the gated pairs, the
-    # evidence rows — the mock's clauses carry them as markers
+    # the two factors per edge, the gated pairs, the evidence rows — the
+    # mock's clauses carry them as markers
     efac = {(e["source"], e["target"]): (e.get("up"), e.get("down"))
             for e in graph["edges"]}
     egate = {(g["node"], g["source"], g["target"]): (g["up"], g["down"])
@@ -782,7 +765,7 @@ def oracle_mock(graph):
         if kind == "prior_blurbs":
             ids = re.findall(r"- (\S+) \((?:INTERNAL|ROOT)", user)
             return ChunkBlurbs(blurbs=[NodeBlurb(
-                node_id=i, blurb=mock_blurb(i, nmap[i].get("prior", 0.5)))
+                node_id=i, blurb=mock_blurb(i, nmap[i].get("credence", 0.5)))
                 for i in ids])
         if kind == "qc_restatement":
             return RestatementVerdict(restatement=False)
@@ -842,7 +825,7 @@ def oracle_mock(graph):
             tail = user.split(header, 1)[1] if header in user else ""
             pairs = [(s2, t2) for s2, t2 in
                      re.findall(r"edge \S+ \[(\S+) -> (\S+)\]", tail)
-                     if elr.get((s2, t2)) is not None]
+                     if (s2, t2) in efac]
             rs = _factor_reasons(pairs)
             if kind == "annotate_edges_uc":
                 keys = re.findall(r'return key "([^"]+)"', user)
@@ -914,7 +897,7 @@ def main():
                          "of the QC related to those two; the gold graph "
                          "carries template-only fuzzy")
     ap.add_argument("--hypothesis", default=None,
-                    help="(probability-flow 1.2 documents) the variable id "
+                    help="(probability-flow 1.x documents) the variable id "
                          "under debate, when the document does not name "
                          "one in its `hypothesis` field")
     ap.add_argument("--evidence-observed", choices=("true", "document", "none"),
@@ -924,30 +907,30 @@ def main():
                          "and observed positive (the game's rule; default); "
                          "document = the recorded outcome; none = unknown, "
                          "both outcomes worded")
-    ap.add_argument("--lr-template", action=argparse.BooleanOptionalAction,
+    ap.add_argument("--relation-template", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="include the deterministic strength sentence in edge "
                          "fuzzy text (default on)")
-    ap.add_argument("--lr-reason", action=argparse.BooleanOptionalAction,
+    ap.add_argument("--relation-reason", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="include the LLM-written two-clause reason pair in "
-                         "edge fuzzy text (default on); with --lr-template "
+                         "edge fuzzy text (default on); with --relation-template "
                          "the fuzzy is '{reasons} Overall, {template}'. The "
                          "pair is generated, gated, and stored on every "
-                         "causal edge (lr_template / lr_reason) "
+                         "causal edge (relation_template / relation_reason) "
                          "whichever flags are set")
-    ap.add_argument("--prior-template", action=argparse.BooleanOptionalAction,
+    ap.add_argument("--credence-template", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="include the deterministic prior sentence in node "
                          "fuzzy text (default on)")
-    ap.add_argument("--prior-reason", action=argparse.BooleanOptionalAction,
+    ap.add_argument("--credence-reason", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="include the LLM-written source-credibility blurb "
                          "in node fuzzy text (default on); with "
-                         "--prior-template the fuzzy is '{blurb} Overall, "
+                         "--credence-template the fuzzy is '{blurb} Overall, "
                          "{template}'. The blurb is generated, gated, and "
-                         "stored on every eligible node (prior_template / "
-                         "prior_reason) whichever flags are set")
+                         "stored on every eligible node (credence_template / "
+                         "credence_reason) whichever flags are set")
     ap.add_argument("--negate-hypothesis", action=argparse.BooleanOptionalAction,
                     default=None,
                     help="force the hypothesis's framing: --negate-hypothesis = "
@@ -1118,9 +1101,9 @@ def main():
               domain_hint=args.domain_hint, tone_hint=args.tone_hint,
               concurrency=args.concurrency,
               fuzzy=(args.mode == "fuzzy"),
-              lr_template=args.lr_template, lr_reason=args.lr_reason,
-              prior_template=args.prior_template,
-              prior_reason=args.prior_reason,
+              relation_template=args.relation_template, relation_reason=args.relation_reason,
+              credence_template=args.credence_template,
+              credence_reason=args.credence_reason,
               min_node_words=args.min_node_text_length or None,
               max_node_words=args.max_node_text_length or None,
               negate_hypothesis=args.negate_hypothesis,
@@ -1134,8 +1117,7 @@ def main():
     (out / "glossary.json").write_text(json.dumps(res["glossary"], indent=2))
     # enriched gold graph (built in run()): every node/edge carries `proposition`
     # (NL description) + `fuzzy` (worded, numbers->phrases), from the canonical
-    # glossary wording. For a native input this is the SUPERSET — the native
-    # payload with the decoration fields grafted on.
+    # glossary wording.
     (out / "gold-graph.json").write_text(json.dumps(res["gold"], indent=2))
     written_qc = []
     if res.get("qc") is not None:

@@ -1,5 +1,5 @@
 """Graph-structure helpers over nl-wrapper's skeleton dict (the shape
-`causal_graph.legacy_skeleton` produces from a probability-flow 1.x
+`causal_graph.skeleton` produces from a probability-flow 1.x
 document): cones, d-separation groups, effect sides, gate clusters, side
 effects, narrators. Pure functions over `nodes` / `edges` / `conjunctions`
 / `gate_id` links; nothing here imports probability-flow.
@@ -90,10 +90,31 @@ def d_separated_branch_groups(nodes, edges, hyp_id):
 
 
 def hypothesis_id(nodes):
-    """The hypothesis node's id, or None for a bare fragment (test
-    graphs, sub-argument slices) that carries no hypothesis."""
-    return next((n["id"] for n in nodes if n.get("ntype") == "hypothesis"),
-                None)
+    """The hypothesis node's id (the node stamped `hypothesis: true`), or
+    None for a bare fragment (test graphs, sub-argument slices) that
+    carries no hypothesis."""
+    return next((n["id"] for n in nodes if n.get("hypothesis")), None)
+
+
+#: a root whose starting credence is (numerically) certain: taken as given,
+#: never given a blurb
+AXIOM_AT = 0.9999
+
+
+def is_axiom(node):
+    return (node.get("kind", "root") == "root"
+            and float(node.get("credence", 0.5)) >= AXIOM_AT)
+
+
+def node_role(node):
+    """The word a prompt uses for a node's place in the case: the
+    hypothesis, an axiom (a certain root), a root claim (no causes) or an
+    outcome (has causes)."""
+    if node.get("hypothesis"):
+        return "hypothesis"
+    if is_axiom(node):
+        return "axiom"
+    return "root claim" if node.get("kind", "root") == "root" else "outcome"
 
 
 def _downstream_closure(start, edges, all_ids, *, stop=None):
@@ -156,9 +177,9 @@ def _attacked_targets(graph, uc):
 def _links_below(graph, uc):
     """The links an gate node's side-debate grows DOWN along: every real
     edge and conjunction link EXCEPT an edge from `uc` itself into the
-    target of an edge it gates. A probability-flow 1.2 gate that also
+    target of an edge it gates. A probability-flow 1.x gate that also
     carries a weight of its own is such a node — an ordinary parent of the
-    outcome AND the modulator of a sibling edge (causal_graph.legacy_skeleton
+    outcome AND the modulator of a sibling edge (causal_graph.skeleton
     keeps both roles) — and its evidential edge into the outcome must not
     make the outcome, and with it the whole cause side, the gate's
     "effects"."""
@@ -183,7 +204,7 @@ def gate_effects(graph):
 
 
 def effect_side(graph):
-    """The EFFECT side of a whole legacy graph dict: the hypothesis's proper
+    """The EFFECT side of a whole skeleton: the hypothesis's proper
     descendants, every gate node head's descendants, and the SIDE
     EFFECTS — outcomes hanging off cause-side claims (`side_effects`) —
     over edges and conjunction links alike. These are the nodes written
@@ -324,47 +345,3 @@ def d_separated_child_groups(nodes, edges, hyp_id):
     return [frozenset(m) for m in groups.values()]
 
 
-def find_cycle(nodes, edges):
-    """Return a directed cycle (list of node ids, first == last) over the
-    real source->target edges, or None if the graph is acyclic.
-
-    Used to reject a reconstructed graph BEFORE inference: a directed cycle
-    is an invalid Bayesian network, and handing it to belief propagation
-    wastes time/space (it can't converge) — better to fail fast.
-    gate_id references are not directed edges and are ignored.
-    """
-    ids = {n["id"] for n in nodes}
-    adj = {nid: [] for nid in ids}
-    for e in edges:
-        if e["source"] in ids and e["target"] in ids:
-            adj[e["source"]].append(e["target"])
-    WHITE, GRAY, BLACK = 0, 1, 2
-    color = {nid: WHITE for nid in ids}
-    stack = []  # current DFS path
-
-    def dfs(u):
-        color[u] = GRAY
-        stack.append(u)
-        for v in adj[u]:
-            if color[v] == GRAY:                 # back edge -> cycle
-                return stack[stack.index(v):] + [v]
-            if color[v] == WHITE:
-                found = dfs(v)
-                if found:
-                    return found
-        color[u] = BLACK
-        stack.pop()
-        return None
-
-    import sys as _sys
-    _old = _sys.getrecursionlimit()
-    _sys.setrecursionlimit(max(_old, len(ids) + 1000))
-    try:
-        for nid in ids:
-            if color[nid] == WHITE:
-                cyc = dfs(nid)
-                if cyc:
-                    return cyc
-    finally:
-        _sys.setrecursionlimit(_old)
-    return None

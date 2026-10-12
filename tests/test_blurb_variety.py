@@ -7,16 +7,15 @@ from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import ChunkBlurbs, NodeBlurb
 
 GRAPH = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0},
-            {"id": "node-2", "ntype": "ordinary", "prior": 0.3,
-             "label": "node-2", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""},
+            {"id": "node-2", "credence": 0.3,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 3.0, "label": ""},
+                    "lr": 3.0},
                    {"id": "e2", "source": "node-2", "target": "node-1",
-                    "etype": "defeas", "lr": 2.0, "label": ""}]}
+                    "lr": 2.0}]}
 
 COLLIDING = "the Vellmark Registry attests this near {p}%"
 
@@ -50,9 +49,8 @@ def test_shared_phrase_scoped_by_coparenthood():
             if f["kind"] == "shared_phrase"] == ["warning"], out
     # co-parents — sources of a common target: hard failure
     sib_graph = {"nodes": [], "edges": [
-        {"source": "node-1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-        {"source": "node-2", "target": "hypothesis", "etype": "defeas",
-         "lr": 2.0}]}
+        {"source": "node-1", "target": "hypothesis", "lr": 3.0},
+        {"source": "node-2", "target": "hypothesis", "lr": 2.0}]}
     out = qc.blurb_variety(pr, sib_graph)
     assert [f["level"] for f in out
             if f["kind"] == "shared_phrase"] == ["failure"], out
@@ -111,7 +109,7 @@ def test_step3b_repairs_collision_and_reports():
             return ChunkBlurbs(blurbs=[NodeBlurb(
                 node_id=i,
                 blurb=COLLIDING.format(
-                    p=f"{nmap[i]['prior'] * 100:.0f}"))
+                    p=f"{nmap[i]['credence'] * 100:.0f}"))
                 for i in ("node-1", "node-2")])
         return base(kind=kind, schema=schema, system=system, user=user)
 
@@ -132,8 +130,8 @@ def test_step3b_repairs_collision_and_reports():
 
 def test_prior_blurbs_chunk_only_restricts_generation():
     from types import SimpleNamespace
-    g = {"nodes": [{"id": "node-1", "ntype": "ordinary", "prior": 0.4},
-                   {"id": "node-2", "ntype": "ordinary", "prior": 0.3}],
+    g = {"nodes": [{"id": "node-1", "credence": 0.4},
+                   {"id": "node-2", "credence": 0.3}],
          "edges": []}
     gl = {"node-1": "claim node-1 holds", "node-2": "claim node-2 holds"}
     topic = SimpleNamespace(world="w", tone="t")
@@ -145,7 +143,7 @@ def test_prior_blurbs_chunk_only_restricts_generation():
             node_id=i, blurb=pipeline.mock_blurb(i, 0.4))
             for i in ("node-1", "node-2")])
 
-    out = reasons.prior_blurbs_chunk(
+    out = reasons.blurbs_chunk(
         LLMClient(mock=stub), g, {"own": ["node-1", "node-2"]}, gl, topic,
         internal=set(), used=["existing blurb of node-1"],
         only={"node-2"})
@@ -175,7 +173,7 @@ def test_healing_round_repairs_surviving_collision():
             return ChunkBlurbs(blurbs=[NodeBlurb(
                 node_id=i,
                 blurb=COLLIDING.format(
-                    p=f"{nmap[i]['prior'] * 100:.0f}"))
+                    p=f"{nmap[i]['credence'] * 100:.0f}"))
                 for i in ("node-1", "node-2")])
         return base(kind=kind, schema=schema, system=system, user=user)
 

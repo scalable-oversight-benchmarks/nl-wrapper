@@ -16,10 +16,6 @@ renderer picks each chip's corner itself.
 Node boxes show the variable IDS (the panel carries the propositions):
 the document's names would be the full propositions and wrap into tall
 boxes. Evidence nodes keep their names (the chip shows bits only).
-
-The 0.x viewer (`nl_wrapper.viewer`) keeps pf 0.x's radial argument
-picture; the radial port that used to draw 1.x documents is gone
-(2026-10-09).
 """
 import io
 import json

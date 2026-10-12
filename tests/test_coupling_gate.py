@@ -6,10 +6,10 @@ from nl_wrapper import qc
 from nl_wrapper.schemas import CouplingVerdict
 
 # hypothesis <- a1 <- a2 ; hypothesis <- b1 <- b2 : two strands meeting at hypothesis
-EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-         {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
-         {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3},
-         {"source": "b2", "target": "b1", "etype": "defeas", "lr": 2.0}]
+EDGES = [{"source": "a1", "target": "hypothesis", "lr": 3.0},
+         {"source": "a2", "target": "a1", "lr": 2.0},
+         {"source": "b1", "target": "hypothesis", "lr": 0.3},
+         {"source": "b2", "target": "b1", "lr": 2.0}]
 G = {"nodes": [], "edges": EDGES}
 
 BASE = {"hypothesis": "the hypothesis",
@@ -44,8 +44,8 @@ def test_chain_and_shared_upstream_exempt():
                       a1="the Karvel Ledger was seized in April")) == {}
     # shared upstream: d1 feeds both a2 and b2 — exempt
     edges = EDGES + [
-        {"source": "d1", "target": "a2", "etype": "defeas", "lr": 2.0},
-        {"source": "d1", "target": "b2", "etype": "defeas", "lr": 2.0}]
+        {"source": "d1", "target": "a2", "lr": 2.0},
+        {"source": "d1", "target": "b2", "lr": 2.0}]
     gl = _gl(a2="the Karvel Ledger lists a forty-mark payment",
              b2="an audit of the Karvel Ledger found missing pages",
              d1="a clerk resigned from the counting house that winter")
@@ -89,9 +89,9 @@ def test_token_overlap_triggers_without_entity():
 def test_meet_is_nearest_join_not_hypothesis():
     # c1 and c2 both hang under a1 via separate mid nodes -> meet at a1
     edges = EDGES + [
-        {"source": "m1", "target": "a1", "etype": "defeas", "lr": 2.0},
-        {"source": "c1", "target": "m1", "etype": "defeas", "lr": 2.0},
-        {"source": "c2", "target": "a2", "etype": "defeas", "lr": 2.0}]
+        {"source": "m1", "target": "a1", "lr": 2.0},
+        {"source": "c1", "target": "m1", "lr": 2.0},
+        {"source": "c2", "target": "a2", "lr": 2.0}]
     gl = _gl(m1="a harbormaster logged the tide tables that month",
              c1="the Karvel Ledger lists a forty-mark payment",
              c2="an audit of the Karvel Ledger found missing pages")

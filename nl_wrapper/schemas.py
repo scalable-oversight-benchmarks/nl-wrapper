@@ -29,9 +29,9 @@ class GateHint(BaseModel):
     sub-topic pool, so every branch and the gate node strand are steered
     out of each other (an edge with several gate nodes shares one)."""
     edge: str               # "source->target" exactly as given in the prompt
-    gate_domain: str  # the gating condition's separate channel (a 0.x
-                             # gate node voids the link; a 1.2 gate may
-                             # also weaken, strengthen or reverse it)
+    gate_domain: str  # the gating condition's separate channel (the gate
+                             # may remove, weaken, strengthen or reverse
+                             # the link)
 
 
 class TopicCore(BaseModel):
@@ -113,7 +113,7 @@ class ChunkAnnotation(BaseModel):
 
 class EdgeFactors(BaseModel):
     """The RELATION text of one edge X -> Y under the FACTORS semantics
-    (probability-flow 1.2 documents): two clauses indexed by the CAUSE's
+    (probability-flow 1.x documents): two clauses indexed by the CAUSE's
     truth. `if_true` says what X turning out TRUE does to the odds of Y
     (landing the edge's UP factor), `if_false` what X turning out FALSE
     does to them (landing the DOWN factor). Assembled as "Should the cause
@@ -156,7 +156,7 @@ class ChunkBlurbs(BaseModel):
     blurbs: List[NodeBlurb]
 
 
-# ── probability-flow 1.2 documents: evidence, gates, constituents ──────────
+# ── probability-flow 1.x documents: evidence, gates, constituents ──────────
 class NodeEvidence(BaseModel):
     """The virtual-evidence text of one claim: the OBSERVATION on file,
     stated as a FACT that is true in the case, plus one clause saying what

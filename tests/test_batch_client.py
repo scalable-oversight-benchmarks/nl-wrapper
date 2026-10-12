@@ -133,8 +133,8 @@ def test_pipeline_e2e_through_batch_client():
                  "edge_gate"):
         assert (gate in qc_rep["pass-1"]
                 and qc_rep["pass-1"][gate]["failures"] == []), gate
-    assert any("lr_reason" in e for e in res["gold"]["edges"])
-    assert any("prior_reason" in n for n in res["gold"]["nodes"])
+    assert any("relation_reason" in e for e in res["gold"]["edges"])
+    assert any("credence_reason" in n for n in res["gold"]["nodes"])
     assert c.usage_total()["cost"] > 0
 
 

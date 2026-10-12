@@ -12,7 +12,7 @@ GRAPH = json.loads((Path(__file__).resolve().parent.parent /
 
 
 def test_run_restatement_gate_enumeration_and_only():
-    """Judges EVERY edge from the propositions alone — defeasible edges
+    """Judges EVERY edge from the propositions alone — causal edges
     for restatement, strict edges for same-level paraphrase; `only=`
     restricts the keys."""
     glossary = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}

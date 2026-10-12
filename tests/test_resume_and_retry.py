@@ -109,7 +109,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
     res1 = pipeline.run(LLMClient(mock=base), GRAPH,
                         checkpoint_path=ckpt, log=lambda *a, **k: None)
     data = json.loads(Path(ckpt).read_text())
-    assert data["stage"] == "decorated" and data["lr_reasons"]
+    assert data["stage"] == "decorated" and data["relations"]
 
     def poisoned(kind, schema, system, user):
         assert kind not in ("topic", "branches", "plan", "annotate",
@@ -122,9 +122,9 @@ def test_checkpoint_resume_skips_generation(tmp_path):
                         log=lambda *a, **k: None)
     assert res2["glossary"] == res1["glossary"]
     assert res2["hypothesis_negated"] == res1["hypothesis_negated"]
-    r1 = {(e["source"], e["target"]): e.get("lr_reason")
+    r1 = {(e["source"], e["target"]): e.get("relation_reason")
           for e in res1["gold"]["edges"]}
-    r2 = {(e["source"], e["target"]): e.get("lr_reason")
+    r2 = {(e["source"], e["target"]): e.get("relation_reason")
           for e in res2["gold"]["edges"]}
     assert r1 == r2
 
@@ -137,7 +137,7 @@ def test_stale_checkpoint_ignored(tmp_path):
                                 "topic": {}, "negate_hypothesis": False,
                                 "annotations": {"cX": {"theme": "t",
                                                        "propositions": {}}},
-                                "lr_reasons": {}, "prior_reasons": {}}))
+                                "relations": {}, "blurbs": {}}))
     kinds = []
 
     def counting(kind, schema, system, user):

@@ -9,11 +9,11 @@ from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import NodeProp
 
 # hypothesis <- a1 <- a2, a3 (a2/a3 co-parents under a1); hypothesis <- b1; hypothesis <- c1
-EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-         {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
-         {"source": "a3", "target": "a1", "etype": "defeas", "lr": 2.0},
-         {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3},
-         {"source": "c1", "target": "hypothesis", "etype": "defeas", "lr": 4.0}]
+EDGES = [{"source": "a1", "target": "hypothesis", "lr": 3.0},
+         {"source": "a2", "target": "a1", "lr": 2.0},
+         {"source": "a3", "target": "a1", "lr": 2.0},
+         {"source": "b1", "target": "hypothesis", "lr": 0.3},
+         {"source": "c1", "target": "hypothesis", "lr": 4.0}]
 G = {"nodes": [], "edges": EDGES}
 
 BASE = {"hypothesis": "the hypothesis",
@@ -196,8 +196,8 @@ def test_shared_upstream_evidence_exempt():
     # a shared anchor — both descend from one evidence source, the way a
     # chain does. Remove the share and the same pair is a failure again.
     edges = EDGES + [
-        {"source": "d1", "target": "a2", "etype": "defeas", "lr": 2.0},
-        {"source": "d1", "target": "b1", "etype": "defeas", "lr": 2.0}]
+        {"source": "d1", "target": "a2", "lr": 2.0},
+        {"source": "d1", "target": "b1", "lr": 2.0}]
     g = {"nodes": [], "edges": edges}
     gl = _gl(a2="the Karvel Ledger lists a forty-mark payment for March",
              b1="an audit of the Karvel Ledger found three missing pages",

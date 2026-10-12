@@ -53,7 +53,7 @@ def test_generated_document_loads_and_hides_the_world(tmp_path):
     for n in L.nodes.values():
         for g in n.gates:
             assert L.node(g.source).q == 0.0
-    leg = cg.legacy_skeleton(L)
+    leg = cg.skeleton(L)
     # the skeleton's `observed` follows the POLICY (the game's rule: every
     # report on file, observed True), never the document's drawn outcome
     assert all(ev["observed"] is True for ev in leg["evidence"].values())
@@ -61,7 +61,7 @@ def test_generated_document_loads_and_hides_the_world(tmp_path):
     # from the world; `observations="drawn"` keeps those — see the test below)
     drawn = {v["id"]: v["observed"] for v in doc["variables"] if "evidence_for" in v}
     assert drawn and all(o is True for o in drawn.values())
-    by_doc = cg.legacy_skeleton(L, evidence_observed="document")["evidence"]
+    by_doc = cg.skeleton(L, evidence_observed="document")["evidence"]
     assert all(ev["observed"] == drawn[ev["id"]] for ev in by_doc.values())
 
 
@@ -132,7 +132,7 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
                for c in defs)
     L = cg.load(path.read_text())
     assert all(e.factors is None for e in L.edges if e.is_gate_edge)
-    leg = cg.legacy_skeleton(L)
+    leg = cg.skeleton(L)
     ops = {x["operator"] for x in leg["conjunctions"]}
     assert ops <= {"and", "or", "at_least", "exactly", "at_most"}
     _, chunks = chunking.chunk_graph(leg)

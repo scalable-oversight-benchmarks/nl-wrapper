@@ -12,13 +12,13 @@ from nl_wrapper import pipeline, strands, topic_select
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import BranchPlan, Topic
 
-EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-         {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
-         {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3,
+EDGES = [{"source": "a1", "target": "hypothesis", "lr": 3.0},
+         {"source": "a2", "target": "a1", "lr": 2.0},
+         {"source": "b1", "target": "hypothesis", "lr": 0.3,
           "gate_id": "u1"},
-         {"source": "b2", "target": "b1", "etype": "defeas", "lr": 2.0},
-         {"source": "u2", "target": "u1", "etype": "defeas", "lr": 2.0}]
-NODES = [{"id": n, "ntype": "hypothesis" if n == "hypothesis" else "ordinary"}
+         {"source": "b2", "target": "b1", "lr": 2.0},
+         {"source": "u2", "target": "u1", "lr": 2.0}]
+NODES = [{"id": n, "hypothesis": True if n == "hypothesis" else "ordinary"}
          for n in ("hypothesis", "a1", "a2", "b1", "b2", "u1", "u2")]
 G = {"nodes": NODES, "edges": EDGES}
 

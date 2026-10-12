@@ -2,25 +2,24 @@
 
 `enrich(graph, glossary=None, ...)` adds two fields to every node and edge:
   - `proposition`: a plain one-line statement of what the node/edge asserts
-    (the node's claim; the edge's inferential relationship).
+    (the node's claim; the edge's causal relationship).
   - `fuzzy`: a self-contained, debater-facing description with the NUMBERS as
     calibrated phrases ("unlikely", "weak support", "beyond dispute",
     "strictly implies") — everything a debater needs in words.
 
-The assembly itself is DETERMINISTIC (propositions from the glossary, gold
-priors/LRs), so the template-only text is reproducible from the graph
-alone. The pipeline may additionally supply LLM-written components (see
-reasons.py): `prior_reasons` (node source-credibility
-blurbs) and `lr_reasons` (edge reason pairs). The composition flags
-(`prior_template` / `lr_template` / `prior_reason` / `lr_reason`) pick what
-`fuzzy` is assembled from; INDEPENDENTLY of them, every composed variant is
-also stored so consumers can re-cut the description mode without a rerun:
-`prior_template` / `lr_template` (the template-only fuzzy, always present on
-blurb-eligible nodes / causal edges), the verbatim raw components
-`prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself),
-the raw components whenever a
-component exists. With no components supplied, `fuzzy` is identical to the
-legacy template-only behavior.
+The assembly itself is DETERMINISTIC (propositions from the glossary, the
+skeleton's credences and factors), so the template-only text is reproducible
+from the graph alone. The pipeline may additionally supply LLM-written
+components (see reasons.py): `blurbs` (node starting-credence blurbs) and
+`relations` (edge two-clause relations). The composition flags
+(`credence_template` / `relation_template` / `credence_reason` /
+`relation_reason`) pick what `fuzzy` is assembled from; INDEPENDENTLY of
+them, every composed variant is also stored so consumers can re-cut the
+description mode without a rerun: `credence_template` / `relation_template`
+(the template-only fuzzy, always present on blurb-eligible nodes / causal
+edges) and the verbatim raw components `credence_reason` / `relation_reason`
+(the both-on composition is `fuzzy` itself). With no components supplied,
+`fuzzy` is the template-only text.
 
 NUMBERS: a node's number is its BASELINE probability — how likely the
 claim is when none of its causes hold — and an edge carries two q-corrected
@@ -29,48 +28,31 @@ enriched graph records the reading under a top-level `semantics` key
 (always "factors").
 """
 from . import calibration as C
+from . import pf_core
 
 
 def trim(s):
     return str(s).strip().rstrip(".").strip()
 
 
-# Predicative rendering of each PRIOR_BINS band, aligned by bin index, so the
+# Predicative rendering of each CREDENCE_BINS band, aligned by bin index, so the
 # node templates read "the claim …" + predicate for every band (the bare band
 # phrases don't all fit one frame: "this is likely" works, "this is an even
 # chance" doesn't). Each predicate embeds its bin's canonical phrase or an
 # accepted variant, so the wording stays inside the calibrated vocabulary.
-_PRIOR_PREDICATES = [
+_CREDENCE_PREDICATES = [
     "cannot be true",                  # impossible
     "is very unlikely to be true, but is possible",   # very unlikely
     "is unlikely to be true, but is plausible",       # unlikely
     "is as likely as not to be true",  # an even chance
     "is likely to be true",            # likely
     "is very likely to be true",       # very likely
-    "is beyond dispute",               # axiom band (non-axiom with prior 1.0)
+    "is beyond dispute",               # axiom band (non-axiom at 1.0)
 ]
 
 
-# The same bands in the CONDITIONAL mood, for the odds-semantics sentence
-# "if none of the causes the case puts forward for it held, the claim …
-# would be …".
-_PRIOR_PREDICATES_COND = [
-    "could not be true",                                  # impossible
-    "would be very unlikely to be true, but possible",    # very unlikely
-    "would be unlikely to be true, but plausible",        # unlikely
-    "would be as likely as not to be true",               # an even chance
-    "would be likely to be true",                         # likely
-    "would be very likely to be true",                    # very likely
-    "would be beyond dispute",                            # axiom band
-]
-
-
-def _predicate(prior):
-    return _PRIOR_PREDICATES[C.prior_bin_index(prior)]
-
-
-def _predicate_cond(prior):
-    return _PRIOR_PREDICATES_COND[C.prior_bin_index(prior)]
+def _predicate(credence):
+    return _CREDENCE_PREDICATES[C.credence_bin_index(credence)]
 
 
 def quote(s):
@@ -91,16 +73,14 @@ def node_fuzzy(node, prop, blurb=None, template=True, *, internal=None):
     nothing else to say). Axioms and the hypothesis keep their fixed framing —
     a blurb is never attached to them.
 """
-    nt = node.get("ntype", "ordinary")
-    if nt == "axiomatic":
+    if pf_core.is_axiom(node):
         return (f"{trim(prop)}. This is taken as given — stipulated and "
                 f"beyond dispute by all parties.")
-    prior = node.get("prior", 0.5)
     # the STARTING credence (probability-flow 1.x): what to believe before
     # anything else is revealed; it already prices what is not shown, so
     # nothing is set aside and no cause is named
-    pred = _predicate(prior)
-    if nt == "hypothesis":
+    pred = _predicate(node.get("credence", 0.5))
+    if node.get("hypothesis"):
         # the hypothesis lands a starting credence like any node: its
         # blurb, when present, precedes the fixed framing sentence
         sentence = (f"The question in dispute: {quote(prop)}. Before "
@@ -123,14 +103,13 @@ def node_fuzzy(node, prop, blurb=None, template=True, *, internal=None):
     return f"{blurb} Overall, {sentence[0].lower()}{sentence[1:]}"
 
 
-def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
-              template=True):
+def edge_text(edge, src_prop, tgt_prop, relation=None, template=True):
     """(proposition, fuzzy) for one edge — claims are QUOTED so capitalisation
     never clashes. `*_prop` are the endpoint claims.
 
     Arrows run in the causal direction — the source is a cause acting on
     the target — so the proposition reads "X makes Y more/less likely".
-    `lr_reason` is an optional assembled relation (reasons.py);
+    `relation` is an optional assembled relation (reasons.py);
     `template=False` drops the deterministic strength sentence when a
     relation is present (retained as a fallback otherwise).
     Undercut edges render exactly like ordinary ones: the old
@@ -148,7 +127,7 @@ def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
         proposition = f"{s} makes {t} more likely."
     else:
         proposition = f"{s} makes {t} less likely."
-    reason = (lr_reason or "").strip()
+    reason = (relation or "").strip()
     if reason and not reason.endswith((".", "!", "?")):
         reason += "."
     if not reason:
@@ -201,8 +180,8 @@ def evidence_template(ev, claim_q):
     if p_if is None or p_if_not is None:
         return f"An observation on file reads on {claim_q}."
     return (f"Were {claim_q} true, such a report would be "
-            f"{C.prior_to_phrase(p_if)}; were it false, it would be "
-            f"{C.prior_to_phrase(p_if_not)}.")
+            f"{C.credence_to_phrase(p_if)}; were it false, it would be "
+            f"{C.credence_to_phrase(p_if_not)}.")
 
 
 def evidence_text(ev, claim_prop, texts=None, template=True):
@@ -261,9 +240,9 @@ def constituent_template(operator, s, t, k=None, n=None, leak=0.0):
     return body
 
 
-def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
-           prior_template=True, lr_template=True,
-           prior_reason=True, lr_reason=True, evidence_texts=None,
+def enrich(graph, glossary=None, *, blurbs=None, relations=None,
+           credence_template=True, relation_template=True,
+           credence_reason=True, relation_reason=True, evidence_texts=None,
            gate_texts=None, constituent_texts=None):
     """Return a copy of `graph` with `proposition` + `fuzzy` on every node and
     edge (and the redundant `desc` dropped), plus a top-level `semantics`
@@ -273,24 +252,24 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
 
     `glossary` (node id -> proposition) supplies each node's canonical
     wording; a node absent from it falls back to its own `proposition` /
-    `label` field.
+    `name` field.
 
     Decoration components (all optional; see module docstring):
-    `prior_reasons` is {node_id: filled blurb}, `lr_reasons` is
+    `blurbs` is {node_id: filled blurb}, `relations` is
     {(source, target): assembled reason text}; the `*_template` / `*_reason`
     flags control what `fuzzy` is composed from. Whatever the flags, every
-    composed variant is ALSO stored: `prior_template` / `lr_template`
+    composed variant is ALSO stored: `credence_template` / `relation_template`
     (template-only fuzzy) on blurb-eligible nodes / causal edges, plus
-    the raw `prior_reason` / `lr_reason` components when they exist (the
+    the raw `credence_reason` / `relation_reason` components when they exist (the
     both-on composition is `fuzzy` itself). Undercut edges carry no
     gate text in ANY field (suffix removed 2026-08-22 — it quoted the
     gate node's whole proposition, leaking an unrevealed node on edge
     reveal); `gate_id` remains the machine-readable link."""
     glossary = glossary or {}
-    prior_reasons = prior_reasons or {}
-    lr_reasons = lr_reasons or {}
+    blurbs = blurbs or {}
+    relations = relations or {}
     prop_of = {n["id"]: (glossary.get(n["id"]) or n.get("proposition")
-                         or n.get("label") or n["id"]) for n in graph["nodes"]}
+                         or n.get("name") or n["id"]) for n in graph["nodes"]}
     # nodes with causes (an edge or a conjunction feed): their number is the
     # baseline GIVEN those causes absent; a root's is just its own
     internal = {e["target"] for e in graph["edges"]}
@@ -300,35 +279,35 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
         m = {k: v for k, v in n.items() if k != "desc"}
         prop = prop_of[n["id"]]
         m["proposition"] = prop
-        blurb = prior_reasons.get(n["id"])
+        blurb = blurbs.get(n["id"])
         kw = {"internal": n["id"] in internal}
         m["fuzzy"] = node_fuzzy(n, prop,
-                                blurb=blurb if prior_reason else None,
-                                template=prior_template, **kw)
+                                blurb=blurb if credence_reason else None,
+                                template=credence_template, **kw)
         from .reasons import blurb_eligible
         if blurb_eligible(n):
-            m["prior_template"] = node_fuzzy(n, prop, **kw)
+            m["credence_template"] = node_fuzzy(n, prop, **kw)
             if blurb:
-                m["prior_reason"] = blurb
+                m["credence_reason"] = blurb
         nodes.append(m)
     edges = []
     for e in graph["edges"]:
-        m = {k: v for k, v in e.items() if k != "label"}
-        reason = lr_reasons.get((e["source"], e["target"]))
+        m = dict(e)
+        reason = relations.get((e["source"], e["target"]))
         sp = prop_of.get(e["source"], e["source"])
         tp = prop_of.get(e["target"], e["target"])
         m["proposition"], m["fuzzy"] = edge_text(
             e, sp, tp,
-            lr_reason=reason if lr_reason else None, template=lr_template)
-        m["lr_template"] = edge_text(e, sp, tp)[1]
+            relation=reason if relation_reason else None, template=relation_template)
+        m["relation_template"] = edge_text(e, sp, tp)[1]
         if reason:
-            m["lr_reason"] = reason
+            m["relation_reason"] = reason
         edges.append(m)
     out = {"nodes": nodes, "edges": edges, "semantics": C.SEMANTICS}
     for k in ("schema", "hypothesis"):
         if k in graph:
             out[k] = graph[k]
-    # conjunctive groups: preserved verbatim; a 1.2 constitutive group
+    # conjunctive groups: preserved verbatim; a constitutive group
     # (operator-bearing) additionally gets per-part text — the template
     # from its operator, the generated constituent text when present
     if graph.get("conjunctions"):
@@ -343,18 +322,18 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
                                                 len(c["sources"]), c.get("leak") or 0.0)
                     gen = (constituent_texts or {}).get((s, c["target"]))
                     parts[s] = {"template": tmpl, "reason": gen,
-                                "fuzzy": (f"{gen} {tmpl}" if gen and lr_template
+                                "fuzzy": (f"{gen} {tmpl}" if gen and relation_template
                                           else gen or tmpl)}
                 g["parts"] = parts
             groups.append(g)
         out["conjunctions"] = groups
-    # probability-flow 1.2 attachments: evidence nodes and gates
+    # probability-flow attachments: evidence nodes and gates
     if graph.get("evidence"):
         ev_out = {}
         for nid, ev in graph["evidence"].items():
             texts = (evidence_texts or {}).get(nid)
             obs, fz = evidence_text(ev, prop_of.get(nid, nid), texts,
-                                    template=lr_template)
+                                    template=relation_template)
             rec = {**ev, "observation": obs, "fuzzy": fz,
                    "observation_template": evidence_text(
                        ev, prop_of.get(nid, nid))[1]}
@@ -373,7 +352,7 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
             if gen:
                 rec["gate_reason"] = gen["text"]
                 rec["fuzzy"] = (f"{gen['text']} Overall, {tmpl[0].lower()}{tmpl[1:]}"
-                                if lr_template else gen["text"])
+                                if relation_template else gen["text"])
             else:
                 rec["fuzzy"] = tmpl
             gs.append(rec)

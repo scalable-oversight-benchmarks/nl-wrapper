@@ -120,7 +120,7 @@ def test_validate_should_ban_and_bounds():
 def test_negation_check_river_delta():
     # the real Benchmark 2 failure: literal negation at LR 0.142
     g = {"nodes": [], "edges": [{"source": "node-28", "target": "hypothesis",
-                                 "etype": "defeas", "lr": 0.142}]}
+                                 "lr": 0.142}]}
     gl = {"node-28": "The River Delta Flood Insurance Company is not liable "
                      "for the damages caused by the 2026 delta flood.",
           "hypothesis": "The River Delta Flood Insurance Company is liable for "
@@ -264,12 +264,12 @@ def test_mock_pipeline_defaults():
     res = _run()
     gold, qc_rep = res["gold"], res["qc"]
     n_def = len(GRAPH["edges"])
-    assert sum("lr_reason" in e for e in gold["edges"]) == n_def
-    n_eligible = sum(1 for n in GRAPH["nodes"] if n["ntype"] != "axiomatic")
-    assert sum("prior_reason" in n for n in gold["nodes"]) == n_eligible
+    assert sum("relation_reason" in e for e in gold["edges"]) == n_def
+    n_eligible = sum(1 for n in GRAPH["nodes"] if n.get("credence", 0.5) < 1.0)
+    assert sum("credence_reason" in n for n in gold["nodes"]) == n_eligible
     # the template variant rides along on every eligible node/edge
-    assert sum("lr_template" in e for e in gold["edges"]) == n_def
-    assert sum("prior_template" in n for n in gold["nodes"]) == n_eligible
+    assert sum("relation_template" in e for e in gold["edges"]) == n_def
+    assert sum("credence_template" in n for n in gold["nodes"]) == n_eligible
     assert not any("lr_reason_and_template" in e for e in gold["edges"])
     assert not any("prior_reason_and_template" in n for n in gold["nodes"])
     for gate in ("negation", "dangling", "verdict", "coparent_gate",
@@ -292,26 +292,26 @@ def test_mock_pipeline_defaults():
         u["node_text_qc"]["calls"] + u["reasons"]["calls"]
         + u["reason_gates"]["calls"])
     # composed forms present
-    e = next(e for e in gold["edges"] if "lr_reason" in e)
+    e = next(e for e in gold["edges"] if "relation_reason" in e)
     assert "Should it not," in e["fuzzy"] and " Overall, " in e["fuzzy"]
     n = next(n for n in gold["nodes"]
-             if "prior_reason" in n and n["ntype"] != "hypothesis")
+             if "credence_reason" in n and not n.get("hypothesis"))
     assert "Overall," in n["fuzzy"]
 
 
 def test_mock_pipeline_flag_combos():
     # reason-only: no template sentences in fuzzy (variants still stored)
-    res = _run(lr_template=False, prior_template=False)
-    e = next(e for e in res["gold"]["edges"] if "lr_reason" in e)
+    res = _run(relation_template=False, credence_template=False)
+    e = next(e for e in res["gold"]["edges"] if "relation_reason" in e)
     assert "Taking " not in e["fuzzy"]
-    assert "lr_template" in e and "lr_reason_and_template" not in e
+    assert "relation_template" in e and "lr_reason_and_template" not in e
     # template-only FUZZY: reasons are still generated, gated, and stored —
     # the flags only choose what fuzzy is composed from
-    res = _run(lr_reason=False, prior_reason=False)
-    e = next(e for e in res["gold"]["edges"] if "lr_reason" in e)
-    assert "Should the cause hold," not in e["fuzzy"] and e["fuzzy"] == e["lr_template"]
-    n = next(n for n in res["gold"]["nodes"] if "prior_reason" in n)
-    assert n["fuzzy"] == n["prior_template"]
+    res = _run(relation_reason=False, credence_reason=False)
+    e = next(e for e in res["gold"]["edges"] if "relation_reason" in e)
+    assert "Should the cause hold," not in e["fuzzy"] and e["fuzzy"] == e["relation_template"]
+    n = next(n for n in res["gold"]["nodes"] if "credence_reason" in n)
+    assert n["fuzzy"] == n["credence_template"]
     assert "edge_gate" in res["qc"]["pass-1"]
     # qc off: deterministic checks only (spend breakdown and log-only
     # verification sweep always present)
@@ -324,8 +324,8 @@ def test_mock_pipeline_flag_combos():
     assert res["qc"]["final"]["unreasoned_edges"] == []
     assert res["qc"]["usage"]["reason_gates"]["calls"] == 0
     # both-off combos error
-    for kw in ({"lr_template": False, "lr_reason": False},
-               {"prior_template": False, "prior_reason": False}):
+    for kw in ({"relation_template": False, "relation_reason": False},
+               {"credence_template": False, "credence_reason": False}):
         try:
             _run(**kw)
             raise AssertionError(f"accepted {kw}")
@@ -339,12 +339,11 @@ def test_repair_paths_and_strength_neutral_prompt():
     (fixable on retry), the prior gate stays broken (recorded as remaining).
     Also asserts the strength-neutral block is in the annotate system prompt."""
     g = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.3,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.3,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 0.2, "label": ""}]}
+                    "lr": 0.2}]}
     base = pipeline.oracle_mock(g)
     seen_systems, lr_calls = [], []
     from nl_wrapper.schemas import FactorEstimate
@@ -381,12 +380,11 @@ def test_restatement_routing():
     RE-ANNOTATION (not reason regeneration), with the reasons rebuilt for the
     changed node afterwards."""
     g = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 0.2, "label": ""}]}
+                    "lr": 0.2}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import FactorEstimate
     lr_calls = []
@@ -424,12 +422,11 @@ def test_dangling_repair_routing():
     a dangling demonstrative is flagged by the deterministic check and
     repaired by re-annotation with the phrase quoted back."""
     g = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 3.0, "label": ""}]}
+                    "lr": 3.0}]}
     base = pipeline.oracle_mock(g)
 
     stub = _single_node_stub(
@@ -451,12 +448,11 @@ def test_verdict_repair_routing():
     causal-denial proposition is flagged by the deterministic verdict check
     and repaired by re-annotation with the construction quoted back."""
     g = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 0.3, "label": ""}]}
+                    "lr": 0.3}]}
     base = pipeline.oracle_mock(g)
 
     stub = _single_node_stub(
@@ -479,12 +475,11 @@ def test_edge_gate_mismatch_routing():
     kind='mismatch' by the edge gate and repaired by relation REGENERATION
     — the proposition itself survives."""
     g = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 3.0, "label": ""}]}
+                    "lr": 3.0}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import FactorEstimate
     lr_calls, reason_calls = [], []
@@ -519,12 +514,11 @@ def test_verification_catches_stale_blurb_frame():
     regeneration fails, the surviving blurb's frame quotes the OLD
     proposition — no gate re-checks that, but the sweep flags it."""
     g = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 0.2, "label": ""}]}
+                    "lr": 0.2}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import FactorEstimate
     lr_calls, blurb_calls = [], []
@@ -562,16 +556,15 @@ def test_verification_catches_stale_blurb_frame():
 
 
 def test_regen_reasons_are_rejudged_in_healing():
-    """The lr_seen fix: a healing round that regenerates a reason pair must
+    """The rel_seen fix: a healing round that regenerates a reason pair must
     RE-JUDGE it in the re-verify, even when neither endpoint proposition
     changed — otherwise the round would claim health it never checked."""
     g = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 3.0, "label": ""}]}
+                    "lr": 3.0}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import FactorEstimate
     lr_calls = []
@@ -618,12 +611,11 @@ def test_call_log_contexts():
     import os
     import tempfile
     g = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 3.0, "label": ""}]}
+                    "lr": 3.0}]}
     base = pipeline.oracle_mock(g)
     from nl_wrapper.schemas import FactorEstimate
     lr_calls = []
@@ -696,23 +688,23 @@ def test_gate_and_generation_failures_are_not_fatal():
     bg = qc_rep["pass-1"]["coparent_gate"]
     assert bg["failures"] == [] and bg["remaining"] == []
     assert len(bg["gate_errors"]) == bg["checked"] > 0
-    # edge reasons all failed to generate: no lr_reason(_and_template)
-    # fields, template-only fuzzy (the lr_template variant still attaches —
+    # edge reasons all failed to generate: no relation_reason(_and_template)
+    # fields, template-only fuzzy (the relation_template variant still attaches —
     # it is deterministic), and edge gate skipped (nothing reasoned to judge)
-    assert not any("lr_reason" in e for e in res["gold"]["edges"])
+    assert not any("relation_reason" in e for e in res["gold"]["edges"])
     assert not any("lr_reason_and_template" in e
                    for e in res["gold"]["edges"])
     e = res["gold"]["edges"][0]
     assert "Taking " in e["fuzzy"]
-    assert e["lr_template"] == e["fuzzy"]
+    assert e["relation_template"] == e["fuzzy"]
     assert "edge_gate" not in qc_rep["pass-1"]
     assert len(qc_rep["generation_errors"]) > 0
-    # every defeasible edge is reported as unreasoned — visible in the
+    # every edge is reported as unreasoned — visible in the
     # report, not just derivable from generation_errors
     n_def = len(GRAPH["edges"])
     assert len(qc_rep["final"]["unreasoned_edges"]) == n_def > 0
     # blurbs still generated normally
-    assert any("prior_reason" in n for n in res["gold"]["nodes"])
+    assert any("credence_reason" in n for n in res["gold"]["nodes"])
 
 
 def test_unreasoned_edges_healed_in_round_two():
@@ -741,7 +733,7 @@ def test_unreasoned_edges_healed_in_round_two():
     assert qc_rep["final"]["unreasoned_edges"] == []
     hr = qc_rep["pass-2"]["healing"]
     assert hr["reason_gen_chunks"]                # generation was retried
-    assert sum("lr_reason" in e for e in res["gold"]["edges"]) == len(GRAPH["edges"])
+    assert sum("relation_reason" in e for e in res["gold"]["edges"]) == len(GRAPH["edges"])
 
 
 def test_negate_hypothesis():
@@ -759,7 +751,7 @@ def test_negate_hypothesis():
     res = pipeline.run(client, GRAPH, seed_topic=t,
                        negate_hypothesis=True, log=lambda *a, **k: None)
     assert res["hypothesis_negated"] is True
-    hyp = next(n for n in res["gold"]["nodes"] if n.get("ntype") == "hypothesis")
+    hyp = next(n for n in res["gold"]["nodes"] if n.get("hypothesis"))
     assert hyp["proposition"] == t["hypothesis_neg"]
     # invented-topic path: the framing prompt variant follows the flag
     seen = {}

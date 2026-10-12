@@ -40,14 +40,14 @@ def test_nonfuzzy_is_the_proposition_core_only():
     assert ("negation" in qc_rep["pass-1"]
             and "verification" in qc_rep["pass-1"])
     # gold: template-only fuzzy; no reason/blurb fields anywhere
-    assert not any("lr_reason" in e for e in res["gold"]["edges"])
-    assert not any("prior_reason" in n for n in res["gold"]["nodes"])
+    assert not any("relation_reason" in e for e in res["gold"]["edges"])
+    assert not any("credence_reason" in n for n in res["gold"]["nodes"])
     for e in res["gold"]["edges"]:
-        if "lr_template" in e:
-            assert e["fuzzy"] == e["lr_template"]
+        if "relation_template" in e:
+            assert e["fuzzy"] == e["relation_template"]
     for n in res["gold"]["nodes"]:
-        if "prior_template" in n:
-            assert n["fuzzy"] == n["prior_template"]
+        if "credence_template" in n:
+            assert n["fuzzy"] == n["credence_template"]
 
 
 def test_fuzzy_is_the_default_and_unchanged():
@@ -55,7 +55,7 @@ def test_fuzzy_is_the_default_and_unchanged():
     assert res["qc"]["mode"] == "fuzzy"
     assert "annotate_edges" in kinds and "prior_blurbs" in kinds
     assert ("edge_gate" in res["qc"]["pass-1"])
-    assert any("lr_reason" in e for e in res["gold"]["edges"])
+    assert any("relation_reason" in e for e in res["gold"]["edges"])
     # run() defaults to fuzzy
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
     res2 = pipeline.run(client, GRAPH, log=lambda *a, **k: None)
@@ -67,7 +67,7 @@ def test_nonfuzzy_ignores_composition_flag_validation():
     them (they have nothing to compose)."""
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
     res = pipeline.run(client, GRAPH, fuzzy=False,
-                       lr_template=False, lr_reason=False,
-                       prior_template=False, prior_reason=False,
+                       relation_template=False, relation_reason=False,
+                       credence_template=False, credence_reason=False,
                        log=lambda *a, **k: None)
     assert res["qc"]["mode"] == "nonfuzzy"

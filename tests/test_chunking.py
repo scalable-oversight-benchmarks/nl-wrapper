@@ -6,16 +6,15 @@ from nl_wrapper import chunking as B
 
 
 def _hyp(nid="hypothesis"):
-    return {"id": nid, "ntype": "hypothesis", "prior": 0.5, "label": nid}
+    return {"id": nid, "hypothesis": True, "credence": 0.5}
 
 
 def _node(nid):
-    return {"id": nid, "ntype": "ordinary", "prior": 0.5, "label": nid}
+    return {"id": nid, "credence": 0.5}
 
 
 def _e(s, t, lr=3.0, uc=None):
-    d = {"id": f"e{s}{t}", "source": s, "target": t, "etype": "defeas",
-         "lr": lr, "label": ""}
+    d = {"id": f"e{s}{t}", "source": s, "target": t, "lr": lr}
     if uc:
         d["gate_id"] = uc
     return d
@@ -91,10 +90,6 @@ def test_split():
              _e("P1", "A"),
              _e("R2", "R1"), _e("R1", "P2"), _e("P2", "A")]
     graph = {"nodes": nodes, "edges": edges}
-    B.annotate_dsep_branches(graph)
-    a = next(n for n in graph["nodes"] if n["id"] == "A")
-    print(f"\n[split] A.dsep_in={a['dsep_in']} sizes={a['dsep_in_sizes']}")
-    assert a["dsep_in_sizes"] == [3, 5]
     hyp, chunks = B.chunk_graph(graph, max_size=5)
     show(chunks)
     check(graph, chunks, hyp, label="split")
@@ -108,7 +103,6 @@ def test_split():
 def test_example():
     graph = json.loads((Path(__file__).resolve().parent.parent
                         / "examples" / "example-graph.json").read_text())
-    B.annotate_dsep_branches(graph)
     hyp, chunks = B.chunk_graph(graph, max_size=5)
     print("\n[example]")
     show(chunks)
@@ -134,7 +128,6 @@ def test_nested():
     edges = [_e("t", "hypothesis"), _e("s", "t", uc="u1"),
              _e("u1a", "u1", uc="u2"), _e("u2a", "u2")]
     graph = {"nodes": nodes, "edges": edges}
-    B.annotate_dsep_branches(graph)
     hyp, chunks = B.chunk_graph(graph, max_size=5)
     print("\n[nested]")
     show(chunks)

@@ -1,19 +1,20 @@
-"""Effect-aware gate phrasing (nl_wrapper.gating): a 1.2 gate node is
-written for what its gate DOES (switch off / damp / amplify / reverse the
-link), while a 0.x gate node keeps the legacy hard-gate strings
-byte-for-byte. Hand-made legacy skeletons; no probability-flow needed."""
+"""Effect-aware gate phrasing (nl_wrapper.gating): a gate node is written
+for what its gate DOES (switch off / damp / amplify / reverse the link).
+Hand-made skeletons; no probability-flow needed."""
 from nl_wrapper import annotate, gating, qc, topic_select
 
 
 def _skeleton(with_gates=True):
     """H ← A gated by G1 (removed); H ← C gated by G2 (strengthened), G2
     also a cause of H; H → E gated by G3 (reversed)."""
-    def node(i, ntype="ordinary"):
-        return {"id": i, "label": i, "ntype": ntype, "prior": 0.5, "desc": ""}
+    def node(i, role=None):
+        n = {"id": i, "credence": 0.5, "desc": ""}
+        if role == "hypothesis":
+            n["hypothesis"] = True
+        return n
 
     def edge(i, s, t, lr, uc=None, effect=None):
-        e = {"id": f"e{i}", "source": s, "target": t, "etype": "defeas",
-             "lr": lr, "up": 2.0, "down": 0.5, "label": ""}
+        e = {"id": f"e{i}", "source": s, "target": t, "lr": lr, "up": 2.0, "down": 0.5}
         if uc:
             e["gate_id"] = uc
             if with_gates:
@@ -47,7 +48,7 @@ def test_gate_heads_are_written_for_their_effect():
     assert "it GATES edge e2 [C -> H] (strengthened" in g2 and "AMPLIFIES" in g2
     assert "it GATES edge e4 [H -> E] (reversed" in g3 and "REVERSES" in g3
     for text in (g1, g2, g3):
-        assert "voids" not in text               # no 0.x hard-gate wording
+        assert "voids" not in text               # no hard-gate-only wording
         assert "speaks only to HOW the cause's influence" in text
         assert "disjoint from the main case except for the link it gates" in text
     # the side-debate line names what this chunk's gate does
@@ -84,9 +85,6 @@ def test_minting_judge_and_stage1_wording_follow_the_effect():
 
 def test_effect_lookup_helpers():
     g = _skeleton()
-    assert gating.effects_by_edge(g) == {("A", "H"): "removed",
-                                         ("C", "H"): "strengthened",
-                                         ("H", "E"): "reversed"}
     assert gating.effect_of(g, "G2", "C", "H") == "strengthened"
     assert gating.effect_of(g, "G2") == "strengthened"
     assert gating.effect_of(g, "nobody") is None

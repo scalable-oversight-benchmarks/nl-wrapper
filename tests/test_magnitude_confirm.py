@@ -8,12 +8,11 @@ from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import FactorEstimate
 
 EDGE = {"id": "e1", "source": "node-1", "target": "hypothesis",
-        "etype": "causal", "lr": 81.0, "up": 9.0, "down": 1 / 9, "label": ""}
+        "lr": 81.0, "up": 9.0, "down": 1 / 9}
 GRAPH = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [EDGE]}
 
 

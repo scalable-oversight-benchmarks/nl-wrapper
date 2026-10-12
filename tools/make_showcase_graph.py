@@ -1,7 +1,7 @@
-"""A 20-claim probability-flow 1.2 skeleton showcasing every structure the
+"""A 20-claim probability-flow 1.x skeleton showcasing every structure the
 causal-graph mode decorates, written to examples/showcase-20.causal-graph.json.
 
-    PYTHONPATH="<pf 1.2 checkout>:." python tools/make_showcase_graph.py
+    PYTHONPATH="<pf 1.x checkout>:." python tools/make_showcase_graph.py
 
 Built through pf's own API (a valid 1.3 document: weights in BITS, gates by
 `weight_when_gated`), and reveal-legal by pf's own `check_reveal_legal`:

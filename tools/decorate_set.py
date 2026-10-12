@@ -65,8 +65,8 @@ def decorate_one(gpath, outdir, args, say):
         json.dumps(res["gold"], indent=2))
     (outdir / "qc_report.json").write_text(json.dumps(res["qc"], indent=2))
     try:                               # interactive viewer (convenience)
-        from nl_wrapper import viewer as _viewer
-        _viewer.write_viewer({"gold": res["gold"], "document": res.get("document")},
+        from nl_wrapper import cg_viewer
+        cg_viewer.write_viewer({"gold": res["gold"], "document": res.get("document")},
                              outdir / "viewer.html", title=outdir.name)
     except Exception as e:  # noqa: BLE001
         say(f"viewer.html skipped: {e!r}")
@@ -89,7 +89,7 @@ def main():
     ap = argparse.ArgumentParser(
         description="Decorate a set of graphs under one API budget.")
     ap.add_argument("graphs", nargs="+",
-                    help="graph json paths or globs (native or legacy)")
+                    help="causal-graph documents or skeleton json paths / globs")
     ap.add_argument("-o", "--out", required=True, help="output root")
     ap.add_argument("--budget", type=int, default=48,
                     help="max in-flight API calls across the WHOLE set "

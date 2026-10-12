@@ -1,13 +1,13 @@
 """Step 3 of the causal-graph mode: the hypothesis blurb, checkpoint/resume
-of the 1.2 text families, healing routes for evidence and gate-text
-residuals, and the pf 1.2 render. Skips itself under pf 0.x."""
+of the 1.x text families, healing routes for evidence and gate-text
+residuals, and the pf render. Skips itself without pf."""
 import json
 
 import pytest
 
 pf = pytest.importorskip("probability_flow")
 if not hasattr(pf, "CausalGraph"):
-    pytest.skip("probability-flow 1.2 (causal-graph) not on the path", allow_module_level=True)
+    pytest.skip("probability-flow 1.x (causal-graph) not on the path", allow_module_level=True)
 
 from _cg_fixture import build, ids  # noqa: E402
 
@@ -39,13 +39,13 @@ def test_hypothesis_gets_a_generated_starting_credence_blurb():
     doc = g.to_json()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=True,
                        **NOLOG)
-    hyp = next(n for n in res["gold"]["nodes"] if n["ntype"] == "hypothesis")
+    hyp = next(n for n in res["gold"]["nodes"] if n.get("hypothesis"))
     # the blurb lands pf reveal's starting credence for H (the oracle quotes it)
     from probability_flow import reveal
     near = f"near {round(100 * reveal.starting_credence(g[i['H']]))}%"
-    assert hyp["prior_reason"] and near in hyp["prior_reason"]
+    assert hyp["credence_reason"] and near in hyp["credence_reason"]
     assert hyp["fuzzy"].startswith("“") and "The question in dispute" in hyp["fuzzy"]
-    assert hyp["prior_template"].startswith("The question in dispute")
+    assert hyp["credence_template"].startswith("The question in dispute")
     # under the factors semantics the blurb gates retire (a sourceless band
     # stance); the observation gate covers every claim's fact on file
     cov = res["qc"]["final"]["coverage"]

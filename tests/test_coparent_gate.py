@@ -84,9 +84,9 @@ def test_rubric_carries_v2_guards():
 
 def test_conjunction_members_exempt_from_coparent_sets():
     g = {"nodes": [], "edges": [
-            {"source": "z", "target": "t", "etype": "defeas", "lr": 3.0},
-            {"source": "a", "target": "hypothesis", "etype": "defeas", "lr": 2.0},
-            {"source": "b", "target": "hypothesis", "etype": "defeas", "lr": 4.0}],
+            {"source": "z", "target": "t", "lr": 3.0},
+            {"source": "a", "target": "hypothesis", "lr": 2.0},
+            {"source": "b", "target": "hypothesis", "lr": 4.0}],
          "conjunctions": [{"target": "t", "sources": ["x", "y"],
                            "leak": 0.0, "rule": None}]}
     # full sets: t has [z, x, y], the hypothesis has [a, b]
@@ -99,9 +99,9 @@ def test_conjunction_members_exempt_from_coparent_sets():
 
 def test_run_coparent_gate_skips_exempt_targets():
     g = {"nodes": [], "edges": [
-            {"source": "z", "target": "t", "etype": "defeas", "lr": 3.0},
-            {"source": "a", "target": "hypothesis", "etype": "defeas", "lr": 2.0},
-            {"source": "b", "target": "hypothesis", "etype": "defeas", "lr": 4.0}],
+            {"source": "z", "target": "t", "lr": 3.0},
+            {"source": "a", "target": "hypothesis", "lr": 2.0},
+            {"source": "b", "target": "hypothesis", "lr": 4.0}],
          "conjunctions": [{"target": "t", "sources": ["x", "y"],
                            "leak": 0.0, "rule": None}]}
     gl = {n: f"claim {n} holds" for n in ("t", "z", "x", "y", "hypothesis",
@@ -115,14 +115,14 @@ def test_run_coparent_gate_skips_exempt_targets():
 # hypothesis <- a, b ; a <- b (chain inside the co-parent set) ; hypothesis <- c, d ; e -> c, e -> d
 # (shared upstream) ; hypothesis <- f (free)
 G_GEO = {"nodes": [], "edges": [
-    {"source": "a", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-    {"source": "b", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-    {"source": "b", "target": "a", "etype": "strict"},          # b => a: chain
-    {"source": "c", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-    {"source": "d", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-    {"source": "e", "target": "c", "etype": "defeas", "lr": 2.0},
-    {"source": "e", "target": "d", "etype": "defeas", "lr": 2.0},  # shared upstream
-    {"source": "f", "target": "hypothesis", "etype": "defeas", "lr": 3.0}]}
+    {"source": "a", "target": "hypothesis", "lr": 3.0},
+    {"source": "b", "target": "hypothesis", "lr": 3.0},
+    {"source": "b", "target": "a"},          # b => a: chain
+    {"source": "c", "target": "hypothesis", "lr": 3.0},
+    {"source": "d", "target": "hypothesis", "lr": 3.0},
+    {"source": "e", "target": "c", "lr": 2.0},
+    {"source": "e", "target": "d", "lr": 2.0},  # shared upstream
+    {"source": "f", "target": "hypothesis", "lr": 3.0}]}
 
 
 def test_licensed_pairs_chain_and_shared_upstream():
@@ -135,9 +135,9 @@ def test_licensed_pairs_chain_and_shared_upstream():
 
 def test_fully_licensed_set_leaves_the_gate():
     g = {"nodes": [], "edges": [
-        {"source": "a", "target": "t", "etype": "defeas", "lr": 3.0},
-        {"source": "b", "target": "t", "etype": "defeas", "lr": 3.0},
-        {"source": "b", "target": "a", "etype": "defeas", "lr": 2.0}]}
+        {"source": "a", "target": "t", "lr": 3.0},
+        {"source": "b", "target": "t", "lr": 3.0},
+        {"source": "b", "target": "a", "lr": 2.0}]}
     assert qc.multi_parent_targets(g) == {"t": ["a", "b"]}
     assert qc.coparent_sets(g) == {}              # nothing unlicensed to judge
     assert "hypothesis" in qc.coparent_sets(G_GEO)      # mixed set stays

@@ -4,7 +4,7 @@ import threading
 import time
 from types import SimpleNamespace
 
-from nl_wrapper import decoration, pipeline, reasons, util
+from nl_wrapper import pipeline, reasons, util
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import ChunkBlurbs, NodeBlurb
 
@@ -59,8 +59,8 @@ def test_prior_blurb_stable_context_lives_in_system():
     run-stable — they must sit in the SYSTEM prompt (one cacheable prefix
     shared by every serial call and regen), leaving only the per-call
     claims/used/feedback in the user message."""
-    g = {"nodes": [{"id": "node-1", "ntype": "ordinary", "prior": 0.4},
-                   {"id": "node-2", "ntype": "ordinary", "prior": 0.3}],
+    g = {"nodes": [{"id": "node-1", "credence": 0.4},
+                   {"id": "node-2", "credence": 0.3}],
          "edges": []}
     gl = {"node-1": "claim node-1 holds", "node-2": "claim node-2 holds"}
     topic = SimpleNamespace(world="a river kingdom", tone="dry chronicle")
@@ -73,9 +73,9 @@ def test_prior_blurb_stable_context_lives_in_system():
             node_id=i, blurb=pipeline.mock_blurb(i, 0.4)) for i in ids])
 
     c = LLMClient(mock=stub)
-    reasons.prior_blurbs_chunk(c, g, {"own": ["node-1"]}, gl, topic,
+    reasons.blurbs_chunk(c, g, {"own": ["node-1"]}, gl, topic,
                                internal=set())
-    reasons.prior_blurbs_chunk(c, g, {"own": ["node-2"]}, gl, topic,
+    reasons.blurbs_chunk(c, g, {"own": ["node-2"]}, gl, topic,
                                internal=set(), used=["blurb one"],
                                feedback="- fix it")
     (s1, u1), (s2, u2) = calls
@@ -87,20 +87,6 @@ def test_prior_blurb_stable_context_lives_in_system():
     assert "blurb one" in u2 and "fix it" in u2
 
 
-def test_reason_prime_order_prefers_both_family_chunk():
-    """The reason fan-out primes the prompt cache with its first thunk;
-    support and attack edges use different system prompts, so a chunk
-    carrying BOTH families must sort first."""
-    emap = {("a", "t"): {"up": 3.0}, ("b", "t"): {"up": 0.2},
-            ("c", "t"): {"up": 2.0}, ("d", "t"): {"up": 5.0}}
-    todo = {"ck-1": {("a", "t")},                  # support only
-            "ck-2": {("c", "t"), ("b", "t")},      # both families
-            "ck-3": {("d", "t")}}                  # support only
-    ordered = decoration.reason_prime_order(todo, emap)
-    assert next(iter(ordered)) == "ck-2"
-    assert set(ordered) == set(todo)
-
-
 def test_gate_runners_accept_prime_flag():
     """Prime-once support: runners take prime= and pass it to the fan-out
     (the pipeline primes each prompt family once per run; rechecks and
@@ -108,7 +94,7 @@ def test_gate_runners_accept_prime_flag():
     from nl_wrapper import qc
     from nl_wrapper.schemas import RestatementVerdict
     g = {"nodes": [], "edges": [
-            {"source": "a", "target": "b", "etype": "defeas", "lr": 2.0}]}
+            {"source": "a", "target": "b", "lr": 2.0}]}
     gl = {"a": "claim a holds", "b": "claim b holds"}
 
     def stub(kind, schema, system, user):

@@ -6,12 +6,11 @@ from nl_wrapper import pipeline
 from nl_wrapper.client import LLMClient
 
 GRAPH = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 3.0, "label": ""}]}
+                    "lr": 3.0}]}
 
 
 def _run(stub):
@@ -65,7 +64,7 @@ def test_clean_run_reports_full_coverage():
     cov = res["qc"]["final"]["coverage"]
     assert set(cov) == {"edge_gate", "restatement_gate", "coparent_gate",
                         "gate_family_gate", "coupling_gate", "cluster_gate",
-                        # 1.2-document families: empty on a 0.x graph
+                        # document-only families: empty on a bare skeleton
                         "evidence_gate", "observation_gate", "gate_text_gate"}
     assert cov["evidence_gate"]["items"] == 0
     assert cov["gate_text_gate"]["items"] == 0

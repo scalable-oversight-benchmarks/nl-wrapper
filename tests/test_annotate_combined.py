@@ -15,7 +15,7 @@ from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp
 
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
-N_DEFEAS = sum(1 for e in GRAPH["edges"] if e.get("etype") != "strict")
+N_DEFEAS = len(GRAPH["edges"])
 
 
 def _recording(kinds, prompts=None, systems=None):
@@ -45,7 +45,7 @@ def test_combined_seeds_all_edge_reasons():
             == len(GRAPH["nodes"]) - 1)
     assert kinds.count("edge_reasons") == 0
     assert res["qc"]["final"]["unreasoned_edges"] == []
-    gold_reasoned = [e for e in res["gold"]["edges"] if e.get("lr_reason")]
+    gold_reasoned = [e for e in res["gold"]["edges"] if e.get("relation_reason")]
     assert len(gold_reasoned) == N_DEFEAS
 
 
@@ -125,7 +125,7 @@ def test_prefix_is_stable_and_ledger_append_only():
 
 def test_topdown_order_and_edges_per_call():
     """Within a chunk: targets before sources; each call's YOUR EDGES
-    covers exactly the node's outgoing defeasible edges; the gate node
+    covers exactly the node's outgoing causal edges; the gate node
     comes after the gated edge's source."""
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
@@ -141,7 +141,7 @@ def test_topdown_order_and_edges_per_call():
         uc = e.get("gate_id")
         if uc and uc in pos and e["source"] in pos:
             assert pos[e["source"]] < pos[uc], (e["id"], uc)
-    # node-8 has two outgoing defeasible edges -> both in its one call
+    # node-8 has two outgoing causal edges -> both in its one call
     u8 = users[pos["node-8"]]
     tail = u8.split("YOUR EDGES", 1)[1]
     assert "[node-8 -> node-6]" in tail and "[node-8 -> node-7]" in tail
@@ -292,8 +292,7 @@ def test_failed_pair_tolerated_prop_kept():
     assert bad_edge not in reasons
     assert [p.node_id for p in ann.propositions] == chunk["own"]
     own_defeas = {(e["source"], e["target"]) for e in GRAPH["edges"]
-                  if e["source"] in chunk["own"]
-                  and e.get("etype") != "strict"}
+                  if e["source"] in chunk["own"]}
     assert set(reasons) == own_defeas - {bad_edge}
 
 

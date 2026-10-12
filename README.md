@@ -26,7 +26,7 @@ ratio readings — was removed on 2026-10-12; `git log` has it.)
 
 | # | Stage | Module | What it does |
 |---|-------|--------|--------------|
-| 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, the hypothesis always alone in a chunk, undercutter heads co-located with the chunk that narrates the edge they attack; effect cones below the hypothesis chunked after the cause side). |
+| 0 | Chunk | `chunking` | Split the graph into d-separation-aware chunks (usually ≤5 nodes, the hypothesis always alone in a chunk, gate nodes co-located with the chunk that narrates the edge they gate; effect cones below the hypothesis chunked after the cause side). |
 | 1 | Topic | `topic_select`, `topics` | Pick / generate the debate's hypothesis, world, tone, and per-branch sub-topics. |
 | 2 | Annotate | `annotate` | Write a one-line **proposition** for every node → the glossary. By default one node per call, serially from the hypothesis outward, each call also writing the relations of the node's outgoing edges against the case ledger so far (see [Annotation](#annotation)); per-node salvage: one bad proposition costs only its own node's retry. |
 | 3 | Decorate | `reasons`, `qc` | LLM-written edge relations (two clauses, one per truth state of the cause), starting-credence blurbs, evidence / gate / constituent text, deterministic validators, blind QC gates with targeted repair, then verification / healing rounds (see [QC](#qc-gates-verification-healing)). |
@@ -181,7 +181,7 @@ PYTHONPATH=~/Claude/probability-flow:. python -m nl_wrapper examples/showcase-20
 | `glossary.json` | `node_id → one-line proposition`. |
 | `decorated.causal-graph.json` | The input document with every claim's `name` set to its proposition and every `description` to its revealed text (pf's own writer; every report pinned observed positive). |
 | `decorations.json` | The sidecar: every text field, including the ones the document has no slot for (per-edge relations, gate and constituent text, templates and model-written parts separately). |
-| `gold-graph.json` | The skeleton + this run's propositions + the gold numbers, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `prior_template` / `lr_template` and the raw `prior_reason` / `lr_reason` (the both-on composition is `fuzzy` itself). |
+| `gold-graph.json` | The skeleton + this run's propositions + the gold numbers, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `credence_template` / `relation_template` and the raw `credence_reason` / `relation_reason` (the both-on composition is `fuzzy` itself). |
 | `qc_report.json` | Per-gate QC results: what was checked, flagged, repaired, and left unresolved; the verification sweep(s); healing-round before/after diffs; and the spend breakdown. |
 | `decoration_checkpoint.json` | Atomic progress checkpoint (topic, annotations, reasons, blurbs, judged fingerprints) — see `--resume`. |
 | `causal-graph.png`, `viewer.html` | pf's picture and the interactive viewer (see the 1.3 section). |
@@ -236,9 +236,9 @@ stage reads the graph this way:
   the cause multiplies the outcome's odds and checks that the mechanism
   clause pushes the stated way; the co-parent gate checks that the causes
   of one outcome are independent with the outcome unsettled; the
-  undercut gate checks that an undercutter voids the link without making
-  the cause itself more or less likely; the baseline gate checks that an
-  outcome's background rate does not rest on any of its listed causes.
+  gate-family gate checks that a gate node is independent of the cause of
+  the edge it gates; the observation gate checks that a report reads on
+  its own claim only.
 
 ### Effect cones below the hypothesis
 
@@ -259,13 +259,13 @@ What changes on the effect side, and what does not:
   an edge on the cause side, the *target* for an edge into the effect
   side — always the endpoint written later. The hypothesis is never a
   narrator (its proposition is fixed by the topic stage). Step-3
-  generation, repairs, seed invalidation, healing, and undercutter
+  generation, repairs, seed invalidation, healing, and gate node
   co-location all key off the narrator.
 - **Order.** Annotation runs hypothesis-outward in both directions:
   every cause strand first (targets-first, as before), then every effect
   strand, parents-first — an effect's call comes after all of its causes
   and writes its proposition together with the relations of its
-  **incoming** edges. An undercutter of an effect-side edge follows the
+  **incoming** edges. A gate node of an effect-side edge follows the
   effect that narrates it.
 - **Prompts.** An effect node is told it lies below the hypothesis and is
   held to the mirror of the cause rule (`EFFECT NODES` in the annotation
@@ -338,8 +338,8 @@ own `probability_flow.reveal` module, never re-derived here:
   ("Should the cause hold, …. Should it not, …."), and the edge gate recovers
   both factors;
 - a **gate** (a parent that replaces another edge's weight while it holds)
-  rides the undercutter machinery — it is revealable only after the edge it
-  gates — and gets its own two-clause text for the gated pair;
+  rides on the edge it gates (`gate_id`) — it is revealable only after that
+  edge — and gets its own two-clause text for the gated pair;
 - a **definitional** node (constitutive edges, `logical` `and`/`or`) is
   written first, its constituents as parts of it; each part gets a sentence
   on its role in the definition;
@@ -382,13 +382,13 @@ what it exposes and the prompt-facing skeleton carries no observations; the
 written document carries both through untouched (pf's own `leaks_ground_truth`
 is the test).
 
-`nl_wrapper/causal_graph.py` is the only module that imports the 1.x package
-(`probability_flow.CausalGraph`, the 1.3 series); the 0.x adapter (`pf_core`)
-and it cannot share one environment — the two packages have the same import
-name — so the 0.x imports are lazy and the 1.x tests skip themselves under 0.x:
+`nl_wrapper/causal_graph.py` is the only module that imports the package
+(`probability_flow.CausalGraph`, the 1.3 series), and lazily: the offline
+tests that need no document run without it, and the document tests skip
+themselves when it is absent.
 
 ```bash
-# the 1.3 mode (pf checkout on the causal-graphs branch)
+# with the pf checkout on the path
 PYTHONPATH="<pf checkout>:." python -m pytest tests/test_causal_graph.py tests/test_causal_graph_pipeline.py tests/test_generate_cg.py
 PYTHONPATH="<pf checkout>:." python -m nl_wrapper examples/causal-graph-fixture.json --mock -o out/
 # graphs with real numbers, through pf's own generator (seeded, reveal-legal)
@@ -414,8 +414,7 @@ constitutive link and gate link, so each item is clickable and opens the
 text and the numbers it must land, plus pf's posteriors, in the side panel.
 Boxes show variable ids; the propositions live in the panel. Without
 matplotlib (or without the document) a plain layered SVG is drawn instead.
-The radial argument picture is the 0.x viewer's (`nl_wrapper.viewer`,
-pf 0.x's own renderer); it no longer draws 1.x documents. The viewer
+The viewer
 renders an undecorated document too (placeholder names, template text).
 `--hypothesis`
 supplies the debated variable for a skeleton that names none. Noisy CPDs are
@@ -441,21 +440,21 @@ flags only choose what `fuzzy` is composed from: reasons and blurbs are
 **always generated and gated**, and every composed variant is stored
 alongside `fuzzy` regardless of the flags, so any fuzzy mode can be re-cut
 from one run's output. (On undercut edges the two `lr_*template` variants
-carry the undercut suffix exactly as `fuzzy` would; the raw `lr_reason`
+carry the undercut suffix exactly as `fuzzy` would; the raw `relation_reason`
 never does.)
 
-- **`--lr-template`** — the deterministic strength sentence ("… being true
+- **`--relation-template`** — the deterministic strength sentence ("… being true
   would lend moderate support to …").
-- **`--lr-reason`** — an LLM-written relation per defeasible edge
+- **`--relation-reason`** — an LLM-written relation per causal edge
   ("{how the cause brings the outcome about, or holds it off}. That said,
   {how the outcome can still go the other way despite it}."), mechanism
   first, calibrated to the edge's number. Promoting and inhibiting edges
   are generated in separate calls under dedicated prompts. Both on →
   "{relation} Overall, {template}".
-- **`--prior-template`** — the deterministic baseline sentence ("If none of
+- **`--credence-template`** — the deterministic baseline sentence ("If none of
   the causes the case puts forward for it held, …"; wording per
   [Number semantics](#number-semantics)).
-- **`--prior-reason`** — an LLM-written baseline blurb per node (roots —
+- **`--credence-reason`** — an LLM-written baseline blurb per node (roots —
   nodes with no parents: a source archetype from the fixed ladder in
   `calibration.py`; outcomes with causes: a background rate stated with
   the case's causes set aside; hypothesis/axioms keep their fixed
@@ -542,7 +541,7 @@ that graphs overlap in wall time.)
 
 Annotation is **one node per call, from the hypothesis outward**. Chunks
 (the d-separated branches into the hypothesis, the effect cones below it,
-plus undercutter asides) are annotated one at a time: every cause-side
+plus gate node side-debates) are annotated one at a time: every cause-side
 chunk after the chunks its edges point into, then every effect-side chunk
 after the chunks its edges come from. Within a cause-side chunk the order
 is targets-first, so every outcome a node acts on is written before the
@@ -593,10 +592,10 @@ python -m nl_wrapper <graph.json> [options]
                         choice is reported as `hypothesis_negated` in the result
   --mode fuzzy|nonfuzzy full decoration (default) vs the proposition core
                         only (no blurbs/reasons or their gates)
-  --lr-template / --no-lr-template      edge template sentence (default on)
-  --lr-reason / --no-lr-reason          edge relation, the two clauses (default on)
-  --prior-template / --no-prior-template  starting-credence template sentence (default on)
-  --prior-reason / --no-prior-reason    starting-credence blurb (default on)
+  --relation-template / --no-lr-template      edge template sentence (default on)
+  --relation-reason / --no-lr-reason          edge relation, the two clauses (default on)
+  --credence-template / --no-prior-template  starting-credence template sentence (default on)
+  --credence-reason / --no-prior-reason    starting-credence blurb (default on)
   --evidence-observed true|document|none
                         which outcome each report's text is written for
                         (default true: every report on file and positive)

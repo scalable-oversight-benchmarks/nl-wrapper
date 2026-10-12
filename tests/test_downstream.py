@@ -65,15 +65,14 @@ def test_upstream_cause_of_an_effect_stays_on_the_cause_side():
     """A node that is both an ancestor of the hypothesis and a co-cause
     of an effect belongs to the cause side: its edge into the effect is
     narrated by the effect, and it is not part of the effect cone."""
-    g = {"nodes": [{"id": i, "ntype": t, "prior": 0.4}
-                   for i, t in (("hypothesis", "hypothesis"),
-                                ("a", "ordinary"), ("e", "conclusion"))],
+    g = {"nodes": [{"id": "hypothesis", "hypothesis": True, "credence": 0.4},
+                   {"id": "a", "credence": 0.4}, {"id": "e", "credence": 0.4}],
          "edges": [{"id": "e1", "source": "a", "target": "hypothesis",
-                    "etype": "defeas", "lr": 3.0},
+                    "lr": 3.0},
                    {"id": "e2", "source": "hypothesis", "target": "e",
-                    "etype": "defeas", "lr": 4.0},
+                    "lr": 4.0},
                    {"id": "e3", "source": "a", "target": "e",
-                    "etype": "defeas", "lr": 2.0}]}
+                    "lr": 2.0}]}
     narr = chunking.narrators(g)
     assert narr == {("a", "hypothesis"): "a", ("hypothesis", "e"): "e",
                     ("a", "e"): "e"}
@@ -214,7 +213,7 @@ def test_every_edge_is_seeded_and_owned_by_its_narrator():
     res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
                        log=lambda *a, **k: None)
     n_def = len(GRAPH["edges"])
-    assert sum("lr_reason" in e for e in res["gold"]["edges"]) == n_def
+    assert sum("relation_reason" in e for e in res["gold"]["edges"]) == n_def
     assert kinds.count("edge_reasons") == 0          # all seeded
     assert res["qc"]["final"]["unreasoned_edges"] == []
     assert set(res["glossary"]) == {n["id"] for n in GRAPH["nodes"]}
@@ -315,8 +314,8 @@ def test_mock_run_is_clean_on_the_downstream_fixture():
     assert res["qc"]["pass-1"]["gate_family_gate"]["checked"] == 3
     # every claim, the hypothesis included, lands a starting-credence blurb
     nodes = {n["id"]: n for n in res["gold"]["nodes"]}
-    assert "prior_reason" in nodes["node-21"] and "prior_reason" in nodes["node-22"]
-    assert HYP in {n for n in nodes if "prior_reason" in nodes[n]}
+    assert "credence_reason" in nodes["node-21"] and "credence_reason" in nodes["node-22"]
+    assert HYP in {n for n in nodes if "credence_reason" in nodes[n]}
 
 
 # ── effect-side conjunctions ──────────────────────────────────────────────

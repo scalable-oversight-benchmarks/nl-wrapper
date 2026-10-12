@@ -655,6 +655,49 @@ probe and the band re-cut question above; schema slots for decoration text
   `reason_prime_order`, `structure_qc_report` live in `decoration`. Mock
   gen20b-s17 runs match the pre-refactor call counts exactly (146 fuzzy /
   70 non-fuzzy; 49 / 21 / 55 per phase). pipeline.py: 3,480 → 1,176 lines.
+- **0.x names and skeleton furniture retired (2026-10-12, user: survey
+  items 5–7).** Names: `relations` (was `lr_reasons`), `blurbs` (was
+  `prior_reasons`); gold / sidecar fields `relation_template`,
+  `relation_reason`, `credence_template`, `credence_reason`, `credence`
+  (the sidecar's `prior` number key is now `credence` — a FORMAT CHANGE
+  for consumers of decorations.json; `relation_*` / `credence_*` were
+  already the sidecar's spellings); `run()` kwargs and CLI flags
+  `--relation-template/--relation-reason/--credence-template/
+  --credence-reason`; checkpoint keys `relations` / `blurbs` (old
+  checkpoints resume with no generated text); calibration `CREDENCE_BINS`
+  / `credence_bin_index` / `credence_to_phrase` / `phrase_to_credence`,
+  `FACTOR_BINS` / `factor_bin_index` (direction "up"/"down"); `reasons.
+  blurbs_chunk`. LLM call kinds (`prior_blurbs`, `edge_reasons`) are
+  unchanged so call logs stay comparable across runs. Skeleton:
+  `causal_graph.skeleton` (was `legacy_skeleton`); nodes carry `id`,
+  `name`, `credence`, `credence_source`, `kind`, `operator`, `desc`,
+  `cluster`, and the hypothesis node `hypothesis: true`
+  (`pf_core.hypothesis_id`); `ntype`, `x`, `y`, `label` are gone, an axiom
+  is a root at credence 1 (`pf_core.is_axiom`), prompt roles come from
+  `pf_core.node_role` (hypothesis / axiom / root claim / outcome); edges
+  carry `id`, `source`, `target`, `up`, `down` (+ `gate_id`, `gate`) —
+  `etype`, `lr`, `label` gone. `coerce_skeleton` still accepts every old
+  spelling for hand-built dicts (tests, tooling) and the two example
+  skeletons were converted. Prose: "1.2" → "1.x", the 0.x / legacy /
+  native / aspic / undercutter / defeasible / premise wording removed from
+  package docstrings, README, tests and tools (removal notes kept).
+  build_benchmark/tools/decorate_graphs.py (other repo, untouched) still
+  reads `prior_reason` / `lr_reason` / `lr` from the gold.
+- **Small deletions (2026-10-12, user: survey items 8–12).** Unreferenced
+  code gone: `describe._predicate_cond`, `chunking.evidence_cone` and
+  `annotate_dsep_branches`, `pf_core.find_cycle`, `topic_select.
+  _gated_edges`, `pipeline._domain_for`, `calibration.vocabulary_block` /
+  `EDGE_CAUSAL`, `gating.effects_by_edge`, and `reason_prime_order` (a
+  no-op since the relation prompt became one family; the relation fan-out
+  now runs in chunk order). `reasons.split_factor_relation` stays as the
+  frame's documented inverse. `nl_wrapper/viewer.py` folded into
+  `cg_viewer` (`python -m nl_wrapper.cg_viewer`, `cg_viewer.main`;
+  `tools/graph_viewer.py` unchanged in use). `coerce_skeleton` accepts
+  the current shape only, plus `lr`-only edges (the tests' hand-built
+  graphs) — `ntype`, `prior`, `label`, `x`/`y`, `etype`, `undercutter_id`
+  are no longer read anywhere. `credence_source` left the skeleton, gold,
+  sidecar and viewer (always "reveal" for a document; it stays on the
+  adapter's `NodeInfo`); `kind` and `operator` stay — both are read.
 - **Viewer picture = pf's tree (2026-10-09, user).** `nl_wrapper/cg_tree.py`
   draws the document with `probability_flow.viz.render` (ids as box labels,
   evidence chips renamed with their claims) and overlays hit areas from

@@ -1,26 +1,29 @@
 # ruff: noqa: E501 — embedded CSS/JS blocks
-"""Interactive viewer for probability-flow 1.2 (causal-graph) decorations.
+"""Interactive viewer for probability-flow 1.x (causal-graph) decorations.
 
-The 0.x viewer (`nl_wrapper.viewer`) draws the aspic renderer's radial
-picture and overlays hit areas; the 1.2 package has no such renderer, so this
-viewer draws its OWN SVG from a layered layout (causes above effects, the
-hypothesis highlighted, evidence nodes as small squares beside their claim,
-gates as dashed arrows onto the midpoint of the edge they modulate,
-constitutive links as dotted lines into a definitional whole) and inlines it
-into one self-contained HTML page. Click any node, edge, gate, constituent
-link or evidence node to read its decorated text in the side panel — the
-starting-credence blurb, the two-factor relation, the gated pair, the part's
-role, the observation and its two likelihoods — with the numbers the text
-has to land (judge doc: docs/judge-combining-rules.md) and, when the
-decorated document is available, pf 1.2's enumerator posteriors under the
-document's recorded observations and with nothing observed.
+One self-contained HTML page: pf's own tree picture (`cg_tree`, invisible
+hit areas laid over every item) or, without matplotlib or the document,
+nl-wrapper's plain layered SVG (causes above effects, the hypothesis
+highlighted, evidence nodes as small squares beside their claim, gates as
+dashed arrows onto the midpoint of the edge they modulate, constitutive
+links as dotted lines into a definitional whole). Click any node, edge,
+gate, constituent link or evidence node to read its decorated text in the
+side panel — the starting-credence blurb, the two-factor relation, the
+gated pair, the part's role, the observation and its two likelihoods — with
+the numbers the text has to land (judge doc: docs/judge-combining-rules.md)
+and, when the decorated document is available, pf's enumerator posteriors
+under the document's recorded observations and with nothing observed.
 
     write_viewer(gold_dict_or_dir, "viewer.html", title=...)
 
 Accepts the enriched gold (`gold-graph.json` of a causal-graph run; a dict or
 a path), a decorated output directory (uses `decorated.causal-graph.json`
-for beliefs), or {"gold": ..., "document": ...}.
+for beliefs), or {"gold": ..., "document": ...}. Command line:
+
+    python -m nl_wrapper.cg_viewer <decorated-dir | gold-graph.json | document.json> \
+        [-o viewer.html] [--title "..."] [--layout tree|layered]
 """
+import argparse
 import html
 import json
 from pathlib import Path
@@ -98,18 +101,18 @@ def layout(gold):
 
 def prepare(gold, document=None):
     """The viewer's DATA: nodes, edges, gates, evidence, constitutive links,
-    beliefs (when `document` — the decorated 1.2 JSON text — is given and the
-    1.2 package imports)."""
+    beliefs (when `document` — the decorated 1.x JSON text — is given and the
+    1.x package imports)."""
     semantics = gold.get("semantics") or C.SEMANTICS
     emap = {e["id"]: e for e in gold["edges"]}
     nodes = {}
     for n in gold["nodes"]:
         nodes[n["id"]] = {
-            "proposition": n.get("proposition") or n.get("label") or n["id"],
-            "fuzzy": n.get("fuzzy"), "prior": n.get("prior"),
-            "credence_source": n.get("credence_source"), "kind": n.get("kind"),
-            "ntype": n.get("ntype"), "operator": n.get("operator"),
-            "blurb": n.get("prior_reason"), "template": n.get("prior_template"),
+            "proposition": n.get("proposition") or n.get("name") or n["id"],
+            "fuzzy": n.get("fuzzy"), "prior": n.get("credence"),
+            "kind": n.get("kind"),
+            "operator": n.get("operator"),
+            "blurb": n.get("credence_reason"), "template": n.get("credence_template"),
             "in": [], "out": [], "gates": [], "gated": [], "parts_of": [],
             "constituents": [], "evidence": None}
     edges = {}
@@ -123,9 +126,9 @@ def prepare(gold, document=None):
             gate_key = f"{g['node']}|{e['source']}->{e['target']}"
         edges[e["id"]] = {
             "source": e["source"], "target": e["target"], "up": up, "down": down,
-            "lr": e.get("lr"), "proposition": e.get("proposition"),
-            "fuzzy": e.get("fuzzy"), "relation": e.get("lr_reason"),
-            "template": e.get("lr_template"), "effect": effect, "gate": gate_key}
+            "proposition": e.get("proposition"),
+            "fuzzy": e.get("fuzzy"), "relation": e.get("relation_reason"),
+            "template": e.get("relation_template"), "effect": effect, "gate": gate_key}
         nodes[e["source"]]["out"].append(e["id"])
         nodes[e["target"]]["in"].append(e["id"])
     gates = {}
@@ -311,8 +314,8 @@ def render_svg(gold, data, pos, width, height):
         stroke = "#b8860b" if is_hyp else "#2e7d32" if kind == "definitional" else "#4a6fb5"
         dash = ' stroke-dasharray="5 3"' if kind == "definitional" else ""
         sub = []
-        if n.get("prior") is not None:
-            sub.append(f"start {float(n['prior']):.2f}")
+        if n.get("credence") is not None:
+            sub.append(f"start {float(n['credence']):.2f}")
         if beliefs.get(nid) is not None:
             sub.append(f"P {beliefs[nid]:.2f}")
         if kind == "definitional" and n.get("operator"):
@@ -393,7 +396,7 @@ main{display:flex;height:calc(100vh - 45px)}
   {stroke:var(--sel) !important}
 [id^="badge:"]{cursor:pointer}
 /* the matplotlib picture (wrap.mpl): hit areas are alpha-0 artists; make them
-   catch the pointer and light up on hover / selection (0.x viewer rules) */
+   catch the pointer and light up on hover / selection */
 .mpl [id^="hit:node:"] path,.mpl [id^="hit:ev:"] path{pointer-events:all;fill:transparent;transition:fill .08s}
 .mpl [id^="hit:node:"]:hover path,.mpl [id^="hit:ev:"]:hover path{fill:var(--hover)}
 .mpl [id^="hit:node:"].sel path,.mpl [id^="hit:ev:"].sel path{fill:var(--sel)}
@@ -430,14 +433,13 @@ function beliefSec(id){
   let s='';
   if(a!=null) s+=`under the document's recorded observations P = <b>${f3(a)}</b>`;
   if(b!=null) s+=(s?'<br>':'')+`with nothing observed P = <b>${f3(b)}</b>`;
-  return sec('Posterior (pf 1.2 enumerator)', num(s));
+  return sec('Posterior (pf 1.x enumerator)', num(s));
 }
 function nodeViews(nid){
   const n=D.nodes[nid]; const isHyp=nid===D.hypothesis;
   let numeric=sec('Proposition', `<div class="prop">${propOf(nid)}</div>`);
-  if(n.prior!=null){
-    const src=n.credence_source?` (${esc(n.credence_source)})`:'';
-    numeric+=sec('Starting credence', num(`P = <b>${Number(n.prior).toFixed(2)}</b> — what to believe before anything else in the case is revealed; it already prices every unrevealed parent at its implicit prior${src}${isHyp?' · the question in dispute':''}.`));
+  if(n.credence!=null){
+    numeric+=sec('Starting credence', num(`P = <b>${Number(n.credence).toFixed(2)}</b> — what to believe before anything else in the case is revealed; it already prices every unrevealed parent at its implicit prior${isHyp?' · the question in dispute':''}.`));
   }
   if(n.kind==='definitional') numeric+=sec('Definition', num(`a definitional node: <b>${esc((n.operator||'and').toUpperCase())}</b> over ${n.constituents.map(c=>ref('node:'+c,c)).join(', ')} — the operator over the constituents shown`));
   numeric+=beliefSec(nid);
@@ -460,7 +462,7 @@ function nodeConnections(nid){
 function showNode(nid){
   const n=D.nodes[nid]; if(!n) return;
   current=()=>render(`<span class="kind">${esc(n.kind||'node')}</span>${esc(nid)}`,
-    `${esc(n.ntype||'')}${n.prior!=null?` · starting credence ${Number(n.prior).toFixed(2)}`:''}`,
+    `${nid===D.hypothesis?'the question in dispute':esc(n.kind||'')}${n.credence!=null?` · starting credence ${Number(n.credence).toFixed(2)}`:''}`,
     nodeViews(nid), nodeConnections(nid));
   current();
 }
@@ -551,7 +553,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){document.querySel
 let zoom=1; const wrap=document.querySelector('#graph .wrap');
 const svgEl=document.getElementById('graph-svg');
 // 100% = the figure's natural size: a matplotlib SVG's viewBox is in points
-// (72/in) and CSS px are 96/in, as in the 0.x viewer; the plain SVG is in px
+// (72/in) and CSS px are 96/in; the plain SVG is in px
 const natW=(svgEl.viewBox.baseVal.width||900)*(wrap.classList.contains('mpl')?96/72:1);
 function setZoom(z){zoom=Math.max(.3,Math.min(5,z));wrap.style.width=Math.round(natW*zoom)+'px';
   document.getElementById('zl').textContent=Math.round(zoom*100)+'%';}
@@ -613,7 +615,7 @@ def build_html(svg, data, title, subtitle, wrap_class=""):
 <aside id="panel"><div class="hint">{hint}
 <b>Numeric (judge)</b> shows the proposition with the numbers the text must land —
 starting credence, the two odds factors, the gated pair, the two observation
-likelihoods — and pf 1.2's enumerator posteriors when the decorated document is
+likelihoods — and pf 1.x's enumerator posteriors when the decorated document is
 available; <b>Fuzzy</b> shows the composed fuzzy field; <b>Parts</b> the raw blurb /
 clauses + template. Links jump to neighbours; Esc clears; ±/100%/fit zoom; the picker
 lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>.</div></aside>
@@ -624,14 +626,14 @@ lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>.</di
 
 
 def gold_from_document(text, hypothesis=None):
-    """An UNDECORATED 1.2 document rendered as a gold-shaped dict: the
+    """An UNDECORATED 1.x document rendered as a gold-shaped dict: the
     document's placeholder names stand in for propositions, every text
     field is the deterministic template from the numbers (describe.enrich
     under the factors semantics), so a skeleton can be inspected in the same
     viewer before any decoration runs."""
     from . import causal_graph, describe
     L = causal_graph.load(text, hypothesis=hypothesis)
-    skel = causal_graph.legacy_skeleton(L)
+    skel = causal_graph.skeleton(L)
     glossary = {n.id: n.name for n in L.nodes.values()}
     gold = describe.enrich(skel, glossary)
     gold["skeleton_only"] = True
@@ -640,7 +642,7 @@ def gold_from_document(text, hypothesis=None):
 
 def _load_source(source):
     """(gold dict, document text or None, stem) from a dict, a gold path, a
-    decorated directory, {"gold", "document"}, or an undecorated 1.2
+    decorated directory, {"gold", "document"}, or an undecorated 1.x
     document (dict or path — rendered through `gold_from_document`)."""
     from .causal_graph import FORMAT
     if isinstance(source, dict) and "gold" in source:
@@ -669,13 +671,12 @@ def write_viewer(source, out, title=None, layout_name="tree"):
     picture, `viz.render`: causes above effects, switches for gates, chips
     for evidence, engine probabilities; needs the document and matplotlib,
     and falls back to "layered" without them) or "layered" (nl-wrapper's
-    plain SVG, causes above effects, no numbers). The radial argument
-    picture is the 0.x viewer's (`nl_wrapper.viewer`). Returns the output
+    plain SVG, causes above effects, no numbers). Returns the output
     path."""
     gold, document, stem = _load_source(source)
     if gold.get("schema") != "causal-graph":
-        raise ValueError("cg_viewer renders causal-graph (probability-flow 1.2) "
-                         "decorations; use nl_wrapper.viewer for 0.x graphs")
+        raise ValueError("cg_viewer renders causal-graph (probability-flow 1.x) "
+                         "decorations only")
     data = prepare(gold, document)
     wrap_class = ""
     svg = None
@@ -695,9 +696,8 @@ def write_viewer(source, out, title=None, layout_name="tree"):
         pos, width, height = layout(gold)
         svg = render_svg(gold, data, pos, width, height)
     elif layout_name == "radial":
-        raise ValueError("the radial picture is the 0.x viewer's "
-                         "(nl_wrapper.viewer); causal-graph documents render "
-                         "as a tree (or layered)")
+        raise ValueError("the radial picture was removed with the 0.x mode; "
+                         "causal-graph documents render as a tree (or layered)")
     elif svg is None:
         raise ValueError(f"unknown layout {layout_name!r} (tree | layered)")
     n_ev = len(gold.get("evidence") or {})
@@ -712,3 +712,27 @@ def write_viewer(source, out, title=None, layout_name="tree"):
     out = Path(out)
     out.write_text(build_html(svg, data, title, subtitle, wrap_class=wrap_class))
     return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Interactive viewer for a decorated causal-graph document.")
+    ap.add_argument("graph", help="decorated dir (with gold-graph.json), "
+                                  "a gold-graph.json or a causal-graph document")
+    ap.add_argument("-o", "--out", default=None,
+                    help="output html (default: <dir>/viewer.html or "
+                         "<graph>.viewer.html)")
+    ap.add_argument("--title", default=None)
+    ap.add_argument("--layout", default="tree", choices=["tree", "layered"],
+                    help="tree — pf's own picture, the default — or layered "
+                         "(plain SVG, no numbers)")
+    args = ap.parse_args(argv)
+    p = Path(args.graph)
+    out = Path(args.out) if args.out else (
+        p / "viewer.html" if p.is_dir() else p.with_suffix(".viewer.html"))
+    write_viewer(args.graph, out, title=args.title, layout_name=args.layout)
+    print(out)
+
+
+if __name__ == "__main__":
+    main()

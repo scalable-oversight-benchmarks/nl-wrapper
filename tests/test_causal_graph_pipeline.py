@@ -1,11 +1,11 @@
-"""The full mock pipeline on a probability-flow 1.2 document (build step 2).
-Skips itself unless the 1.2 package is on the path (see test_causal_graph)."""
+"""The full mock pipeline on a probability-flow 1.x document (build step 2).
+Skips itself unless the 1.x package is on the path (see test_causal_graph)."""
 
 import pytest
 
 pf = pytest.importorskip("probability_flow")
 if not hasattr(pf, "CausalGraph"):
-    pytest.skip("probability-flow 1.2 (causal-graph) not on the path", allow_module_level=True)
+    pytest.skip("probability-flow 1.x (causal-graph) not on the path", allow_module_level=True)
 
 from _cg_fixture import build, ids  # noqa: E402
 
@@ -32,9 +32,9 @@ def test_mock_run_end_to_end():
     assert set(res["glossary"]) == set(i.values())
     # every edge carries the two-factor relation, assembled in the frames
     for e in gold["edges"]:
-        assert e["etype"] == "causal" and "up" in e and "down" in e
-        assert reasons.split_factor_relation(e["lr_reason"]) is not None
-        assert e["lr_template"].startswith("Taking ")
+        assert "up" in e and "down" in e
+        assert reasons.split_factor_relation(e["relation_reason"]) is not None
+        assert e["relation_template"].startswith("Taking ")
     # the gate rides on the modulated edge as its gate node, the gate
     # node's own edge is not a skeleton edge, the gate has text
     a_h = next(e for e in gold["edges"] if e["source"] == i["A"])
@@ -48,10 +48,10 @@ def test_mock_run_end_to_end():
     assert all(p["reason"] for p in grp["parts"].values())
     # every node (bar the hypothesis) has a sourceless starting-credence blurb
     for n in gold["nodes"]:
-        if n["ntype"] == "hypothesis":
+        if n.get("hypothesis"):
             assert "Before anything else is revealed" in n["fuzzy"]
             continue
-        assert n["prior_reason"] and "Before anything else in the case" in n["prior_template"]
+        assert n["credence_reason"] and "Before anything else in the case" in n["credence_template"]
     # evidence text on every node with evidence (every node but H)
     assert set(gold["evidence"]) == set(i.values()) - {i["H"]}
     for ev in gold["evidence"].values():

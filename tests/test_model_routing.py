@@ -15,20 +15,19 @@ from nl_wrapper.client import (
 
 # the hypothesis has TWO parents so the co-parent gate has a multi-parent target to run on
 GRAPH = {"nodes": [
-            {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
-             "desc": "", "x": 0, "y": 0},
-            {"id": "node-1", "ntype": "ordinary", "prior": 0.4,
-             "label": "node-1", "desc": "", "x": 0, "y": 0},
-            {"id": "node-2", "ntype": "ordinary", "prior": 0.3,
-             "label": "node-2", "desc": "", "x": 0, "y": 0},
-            {"id": "node-3", "ntype": "ordinary", "prior": 0.6,
-             "label": "node-3", "desc": "", "x": 0, "y": 0}],
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""},
+            {"id": "node-2", "credence": 0.3,
+             "desc": ""},
+            {"id": "node-3", "credence": 0.6,
+             "desc": ""}],
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
-                    "etype": "defeas", "lr": 3.0, "label": ""},
+                    "lr": 3.0},
                    {"id": "e2", "source": "node-2", "target": "node-1",
-                    "etype": "defeas", "lr": 2.0, "label": ""},
+                    "lr": 2.0},
                    {"id": "e3", "source": "node-3", "target": "hypothesis",
-                    "etype": "defeas", "lr": 4.0, "label": ""}]}
+                    "lr": 4.0}]}
 
 
 def _tracking(base, seen):

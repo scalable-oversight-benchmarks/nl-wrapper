@@ -21,7 +21,7 @@ modes"). Two per-chunk generators:
     the numeric magnitude. Promoting and inhibiting edges are generated in
     separate calls (EDGE_SYSTEM / ATTACK_EDGE_SYSTEM).
 
-  * `prior_blurbs_chunk` — for every owned node except the hypothesis and
+  * `blurbs_chunk` — for every owned node except the hypothesis and
     axioms, a BASELINE blurb that refers to the claim only as "this",
     registered to the calibration SOURCE_LADDER rung of the node's numeric
     prior: a ROOT (a node with no parents — a condition the case gives no
@@ -42,7 +42,7 @@ deterministic template.
 import re
 
 from . import calibration as C
-from . import chunking, describe
+from . import chunking, describe, pf_core
 from .schemas import ChunkBlurbs
 
 # ── assembly helpers (deterministic) ───────────────────────────────────────
@@ -145,12 +145,10 @@ def frame_ok(filled, proposition):
 
 
 def blurb_eligible(node):
-    """Does this node get a blurb? Axioms never do. The hypothesis is fixed
-    input under the 0.x readings (its sentence is the template), but under
-    the FACTORS semantics every node lands a starting credence — the
-    hypothesis included (its proposition stays fixed; only the blurb is
-    generated)."""
-    return node.get("ntype", "ordinary") != "axiomatic"
+    """Does this node get a blurb? Axioms (certain roots) never do; every
+    other node lands a starting credence — the hypothesis included (its
+    proposition stays fixed; only the blurb is generated)."""
+    return not pf_core.is_axiom(node)
 
 
 def internal_ids(graph):
@@ -199,13 +197,13 @@ _COMBINED_LOADBEARING_NOTE = """
     whose significance is not common knowledge — only your clauses
     establish what it does to the outcome in this world.)"""
 
-# ── the FACTORS-semantics relation contract (probability-flow 1.2) ─────────
+# ── the FACTORS-semantics relation contract (probability-flow 1.x) ─────────
 # Shares the cause/outcome, causal-direction, division-of-labor, as-stated,
 # no-new-facts and never-settle rules with COMBINED_EDGE_BLOCK; replaces the
 # mechanism/exception contract and the exception-tail ladder with two clauses
 # indexed by the CAUSE's truth, each landing one q-corrected odds factor.
 
-_LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.PRIOR_BINS[1:-1])
+_LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.CREDENCE_BINS[1:-1])
 
 COMBINED_FACTOR_BLOCK = """
 
@@ -522,7 +520,7 @@ Rules:
 Return a blurb for every listed node id."""
 
 
-def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
+def blurbs_chunk(client, graph, chunk, glossary, topic, *,
                        internal, used=None, feedback=None, only=None):
     """Generate blurbs for this chunk's eligible nodes (caller excludes the hypothesis
     and axioms via the chunk node list it derives; this function excludes
@@ -555,11 +553,11 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     lines = [f"Claims needing blurbs ({len(eligible)}):"]
     for nid in eligible:
         n = nmap[nid]
-        prior = n.get("prior", 0.5)
+        prior = n.get("credence", 0.5)
         role = ("INTERNAL outcome (has causes)" if nid in internal
                 else "ROOT condition (no causes)")
         lines.append(f"  - {nid} ({role}; starting credence "
-                     f"\"{C.prior_to_phrase(prior)}\"): "
+                     f"\"{C.credence_to_phrase(prior)}\"): "
                      f"\"{glossary[nid]}\"")
         if nid in internal and causes.get(nid):
             cause_txt = "; ".join(f"\"{glossary[k]}\"" for k in causes[nid]
@@ -607,7 +605,7 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     return result
 
 
-# ── probability-flow 1.2 documents: evidence, gate and constituent text ─────
+# ── probability-flow 1.x documents: evidence, gate and constituent text ─────
 
 EVIDENCE_FRAME_EFFECT = "Given this, "            # the report on file is TRUE
 EVIDENCE_FRAME_ABSENT = "Had it not been so, "     # the report came back negative
@@ -709,7 +707,7 @@ def evidence_factor_line(ev):
 def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
                    feedback=None, only=None):
     """Generate the evidence text for this chunk's nodes that carry an
-    evidence node (`graph["evidence"]`, see causal_graph.legacy_skeleton).
+    evidence node (`graph["evidence"]`, see causal_graph.skeleton).
     Returns {node id: {"observation", "effect", "effect_if_absent",
     "text"}} for every node that validates (two attempts; failures absent
     — the pipeline reports them and healing retries). `used` lists

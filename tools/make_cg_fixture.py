@@ -1,7 +1,7 @@
-"""Write the probability-flow 1.2 fixture document (tests/_cg_fixture.py)
-to examples/causal-graph-fixture.json. Needs the 1.2 package on the path:
+"""Write the probability-flow 1.x fixture document (tests/_cg_fixture.py)
+to examples/causal-graph-fixture.json. Needs the 1.x package on the path:
 
-    PYTHONPATH="<pf 1.2 checkout>:." python tools/make_cg_fixture.py
+    PYTHONPATH="<pf 1.x checkout>:." python tools/make_cg_fixture.py
 """
 import sys
 from pathlib import Path

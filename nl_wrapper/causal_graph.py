@@ -2,10 +2,8 @@
 
 The ONLY module that touches the 1.x package (`probability_flow.CausalGraph`,
 format "probability-flow/causal-graph"). Everything else in nl-wrapper sees the
-plain records below. The 0.x adapter (`pf_core`, the aspic layer) and this one
-cannot import in the same environment — the 1.x package is a rewrite with the
-same import name — so this module imports probability-flow lazily and never
-imports `pf_core`.
+plain records below; it imports probability-flow lazily, so the rest of the
+package runs without it.
 
 What it does (spec: docs/cpt-schema-mode-spec.md §4, numbers:
 docs/judge-combining-rules.md):
@@ -24,10 +22,9 @@ docs/judge-combining-rules.md):
   reloading it once as a check. Decoration fields beyond name/description have
   no schema slot yet (unknown keys are rejected) and are returned to the caller
   as a sidecar (see pipeline, step 2).
-- `legacy_skeleton(...)` renders the skeleton in the shape the chunking /
-  annotation machinery already consumes, so the radial-topology stages can run
-  on a 1.2 document before they are taught the new roles (provisional; the
-  role mapping is step 2 of the build order).
+- `skeleton(...)` renders the prompt-facing skeleton every later stage
+  consumes: nodes with starting credences, edges with their two factors,
+  gates, constitutive groups, evidence attachments.
 
 NUMBER CONTRACT (pf 1.3, 2026-10-07): edge weights ARE conditional log-odds
 ratios in BITS (`cpd.weight(parent)`; a gate's `weight_when_gated` likewise).
@@ -44,7 +41,7 @@ bits; `sigmoid2` is pf's. Nothing is written into `metadata`.
 GROUND TRUTH NEVER REACHES A PROMPT: a generated document carries the sampled
 world (`metadata.ground_truth` per variable, and each evidence node's
 `observed` outcome drawn from it). `load` strips `ground_truth` from the
-metadata it exposes, and `legacy_skeleton` — the only shape the prompt
+metadata it exposes, and `skeleton` — the only shape the prompt
 builders ever see — carries no `observed` at all. The viewers read
 observations from the document itself.
 """
@@ -71,8 +68,8 @@ Q_GATE_SOURCE = 0.0                      # forced by pf reveal for a gate source
 
 def detect_schema(doc):
     """`"causal-graph"` for a probability-flow 1.x document (dict or JSON
-    text), `"flow"` for anything else (the 0.x native payload and nl-wrapper's
-    legacy dict both lack the `format` key)."""
+    text), `"flow"` for anything else (a hand-built skeleton dict lacks the
+    `format` key)."""
     if isinstance(doc, str):
         try:
             doc = json.loads(doc)
@@ -94,9 +91,7 @@ def _pf():
     if not hasattr(pf, "CausalGraph") or not str(version).startswith(SERIES + "."):
         raise ImportError(
             f"nl_wrapper.causal_graph needs probability-flow {SERIES}.x "
-            f"(the causal-graph format); found {version or 'an older package'} "
-            f"— the 0.x aspic package is used by nl_wrapper.pf_core instead, and "
-            f"the two cannot share one environment")
+            f"(the causal-graph format); found {version or 'an older package'}")
     return pf
 
 
@@ -336,7 +331,7 @@ def _evidence_info(ev, graph):
 
 
 def load(source, *, hypothesis=None, q_default=Q_DEFAULT):
-    """Read a 1.2 document (JSON text, a path, a parsed dict, or a
+    """Read a 1.x document (JSON text, a path, a parsed dict, or a
     `CausalGraph`) into a `Loaded`.
 
     `hypothesis` overrides / supplies the document's `hypothesis` (a skeleton
@@ -362,8 +357,7 @@ def load(source, *, hypothesis=None, q_default=Q_DEFAULT):
             text = source
         doc = json.loads(text)
         if detect_schema(doc) != SCHEMA_CAUSAL_GRAPH:
-            raise ValueError("not a probability-flow/causal-graph document "
-                             "(use pf_core for the 0.x schema)")
+            raise ValueError("not a probability-flow/causal-graph document")
         version = str(doc.get("version", ""))
         graph = pf.CausalGraph.from_json(text)
 
@@ -515,11 +509,10 @@ def write_back(loaded, propositions=None, descriptions=None, *, check=True,
 
 
 def render_png(document, out_path, *, title=None):
-    """A topology picture of a (decorated) document through pf 1.2's own
+    """A topology picture of a (decorated) document through pf 1.x's own
     renderer: variables labelled by id (a decorated name is a whole
     sentence), evidence nodes by `"<parent id>:<label>"`, posteriors from
-    pf's enumerator under the document's recorded observations. The
-    0.x viewer/render have no 1.2 counterpart yet; this is the interim."""
+    pf's enumerator under the document's recorded observations."""
     import os as _os
     _os.environ.setdefault("MPLBACKEND", "Agg")
     pf = _pf()
@@ -543,7 +536,7 @@ def render_png(document, out_path, *, title=None):
     return str(out_path)
 
 
-# ── the legacy bridge (provisional) ────────────────────────────────────────
+# ── the prompt-facing skeleton ──────────────────────────────────────────────
 
 EVIDENCE_OBSERVED_POLICIES = ("true", "document", "none")
 
@@ -561,20 +554,21 @@ def _observed_by_policy(ev, policy):
                      f"{policy!r}")
 
 
-def legacy_skeleton(loaded, evidence_observed="true"):
-    """The skeleton in the shape the pipeline's radial-topology stages
-    (chunking, topic planning, annotation, the gates) consume, so they run
-    on a 1.2 document unchanged. The mapping keeps the OLD roles where the
-    new model is a generalisation of them:
+def skeleton(loaded, evidence_observed="true"):
+    """The SKELETON of a loaded document: the plain dict every stage after
+    the adapter (chunking, topic planning, annotation, the gates, the
+    renderers) consumes. Nothing in it names a reveal number or the
+    sampled world.
 
-    - nodes: `ntype` hypothesis / ordinary (root) / axiomatic (root at 1.0)
-      / conclusion (anything with parents); `prior` = the STARTING
-      CREDENCE (what the blurb stage lands under the factors semantics;
-      0.5 with `credence_source: "none"` when the document provides none
-      for a definitional node); `kind`, `operator` carried through.
-    - causal edges: `etype: "causal"`, `lr` = the odds ratio 2**w — read
-      only for DIRECTION and the ledger's strength word — plus `up` /
-      `down`, the q-corrected factors the text actually carries.
+    - nodes: `id`, `name` (pf's variable name), `credence` = the STARTING
+      CREDENCE the blurb stage lands (0.5 when the document provides none
+      for a definitional node), `kind`
+      (root / additive / definitional), `operator`, `desc`, pf's `cluster`
+      tag when present; the hypothesis node is stamped `hypothesis: true`
+      (pf_core.hypothesis_id). An axiom is a root at credence 1
+      (pf_core.is_axiom).
+    - causal edges: `id`, `source`, `target`, `up` / `down` — the two
+      q-corrected odds factors the text carries.
     - gates: the gate node becomes the modulated edge's `gate_id` (the
       reveal rule — a gate only after the edge it gates — rides with it); a pure gate's
       own edge is NOT a skeleton edge (its text is generated at the gate
@@ -588,18 +582,13 @@ def legacy_skeleton(loaded, evidence_observed="true"):
     `schema` and `hypothesis` are stamped for dispatch."""
     nodes = []
     for n in loaded.nodes.values():
-        if n.id == loaded.hypothesis:
-            ntype = "hypothesis"
-        elif n.kind == "root":
-            ntype = "axiomatic" if (n.prior or 0.0) >= 0.9999 else "ordinary"
-        else:
-            ntype = "conclusion"
-        rec = {"id": n.id, "x": 0, "y": 0, "label": n.name, "ntype": ntype,
-               "prior": round(n.starting_credence, 4)
+        rec = {"id": n.id, "name": n.name,
+               "credence": round(n.starting_credence, 4)
                if n.starting_credence is not None else 0.5,
-               "credence_source": n.credence_source,
                "desc": n.description or "", "kind": n.kind,
                "operator": n.operator}
+        if n.id == loaded.hypothesis:
+            rec["hypothesis"] = True
         tag = (n.metadata or {}).get(META_CLUSTER)
         if tag is not None and tag != "":
             rec["cluster"] = str(tag)        # strand identity (chunking.cluster_strands)
@@ -617,7 +606,7 @@ def legacy_skeleton(loaded, evidence_observed="true"):
         if e.kind == "constitutive":
             tgt = loaded.node(e.target)
             grp = conj.setdefault(e.target, {
-                "target": e.target, "sources": [], "lr": None,
+                "target": e.target, "sources": [],
                 "leak": tgt.leak, "operator": tgt.operator, "k": tgt.k,
                 "when": {}})
             grp["sources"].append(e.source)
@@ -626,8 +615,7 @@ def legacy_skeleton(loaded, evidence_observed="true"):
         if e.is_gate_edge and e.factors is None:
             continue                     # a pure gate rides on the edge it gates
         i += 1
-        rec = {"id": f"e{i}", "source": e.source, "target": e.target, "label": "",
-               "etype": "causal", "lr": round(e.factors.odds_ratio, 4),
+        rec = {"id": f"e{i}", "source": e.source, "target": e.target,
                "up": round(e.factors.up, 4), "down": round(e.factors.down, 4)}
         if e.gate is not None:
             rec["gate_id"] = e.gate.source
@@ -669,53 +657,47 @@ def legacy_skeleton(loaded, evidence_observed="true"):
 # ── skeleton dicts ─────────────────────────────────────────────────────────
 
 def coerce_skeleton(graph):
-    """A causal-graph SKELETON dict (the shape `legacy_skeleton` produces)
-    from a dict that may be in nl-wrapper's older skeleton spelling: edges
-    with a single `lr` and no factors, `etype` "defeas"/"rebut"/"undermine"/
-    "strict", gates as `undercutter_id`, no `gates` list, no `schema`
-    stamp. Used by the pipeline's entry points for hand-built graphs
-    (tests, tooling); a probability-flow document never comes through
-    here. Returns a NEW dict; raises for anything that is not a nodes +
-    edges graph.
-
-    An `lr`-only edge becomes the two factors at q = 1/2: up = sqrt(lr),
-    down = 1/sqrt(lr) (a strict edge: lr = 16). A gate rides on its edge
-    as `gate_id` with a hard "removed" effect."""
+    """A complete causal-graph SKELETON dict (the shape `skeleton`
+    produces) from a hand-built one: the `schema` stamp, the graph-level
+    `hypothesis` (from the node stamped `hypothesis: true`), node defaults
+    (`kind`, `operator`, `credence` 0.5), the two factors for an edge
+    written with a single odds ratio `lr` (q = 1/2: up = sqrt(lr), down =
+    1/sqrt(lr); the `lr` itself is dropped), and for every `gate_id` the
+    edge's `gate` record and the graph-level `gates` entry (a hard
+    "removed" gate unless given). Used by the pipeline's entry points for
+    hand-built graphs (tests, tooling); a probability-flow document never
+    comes through here. Returns a NEW dict; raises for anything that is
+    not a nodes + edges graph."""
     import math
     if not (isinstance(graph, dict) and "nodes" in graph and "edges" in graph):
         raise ValueError("expected a probability-flow causal-graph document "
                          "or a causal-graph skeleton dict (nodes + edges)")
     g = json.loads(json.dumps(graph))
     g["schema"] = SCHEMA_CAUSAL_GRAPH
-    g.setdefault("semantics", "factors")
     if not g.get("hypothesis"):
         g["hypothesis"] = next((n["id"] for n in g["nodes"]
-                                if n.get("ntype") in ("hypothesis", "root")), None)
+                                if n.get("hypothesis")), None)
     incoming = set()
     for e in g["edges"]:
         incoming.add(e["target"])
     for c in g.get("conjunctions") or []:
         incoming.add(c["target"])
     for n in g["nodes"]:
-        if n.get("ntype") == "root":               # pre-switch spelling
-            n["ntype"] = "hypothesis"
+        n.pop("hypothesis", None)
+        if n["id"] == g["hypothesis"]:
+            n["hypothesis"] = True
         n.setdefault("kind", "additive" if n["id"] in incoming else "root")
-        n.setdefault("credence_source", "reveal")
         n.setdefault("operator", None)
-        n["prior"] = float(n.get("prior", 0.5))
+        n["credence"] = float(n.get("credence", 0.5))
     gates = list(g.get("gates") or [])
     seen = {(x["node"], x["source"], x["target"]) for x in gates}
     for e in g["edges"]:
-        e["etype"] = EDGE_CAUSAL_SPELLING
         if e.get("up") is None or e.get("down") is None:
             lr = e.get("lr")
             lr = 16.0 if lr is None else float(lr)
-            e["lr"] = round(lr, 4)
             e["up"], e["down"] = round(math.sqrt(lr), 4), round(1 / math.sqrt(lr), 4)
-        uc = e.pop("undercutter_id", None) or e.get("gate_id")
-        ids = e.pop("undercutter_ids", None) or e.get("gate_ids")
-        if ids and not uc:
-            uc = ids[0]
+        e.pop("lr", None)
+        uc = e.get("gate_id")
         if uc:
             e["gate_id"] = uc
             e.setdefault("gate", {"node": uc, "up": 1.0, "down": 1.0,
@@ -733,6 +715,4 @@ def coerce_skeleton(graph):
     g.setdefault("evidence", {})
     return g
 
-
-EDGE_CAUSAL_SPELLING = "causal"
 

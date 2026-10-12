@@ -1,6 +1,6 @@
 """The gate-family gate: in the BN an gate node on the S -> T edge is a
 co-parent, with S, of the latent splice node (X = S AND NOT U; X -> T —
-see probability-flow's aspic lowering), so the family {S} + gate nodes
+see probability-flow's BN lowering), so the family {S} + gate nodes
 must be MARGINALLY independent. Covers the geometry fix (U is a directed
 ancestor of T only — no (U, S) link), the head-pair anchor exemptions,
 and the judged gate. Offline, no API — judge votes are stubbed."""
@@ -12,12 +12,12 @@ from nl_wrapper.schemas import IndependenceVerdict
 
 # hypothesis <- a1 <- a2 ; hypothesis <- b1 <- b2 ; the b1 -> hypothesis edge is gate
 # by u1, which carries its own evidence u2
-EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
-         {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
-         {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3,
+EDGES = [{"source": "a1", "target": "hypothesis", "lr": 3.0},
+         {"source": "a2", "target": "a1", "lr": 2.0},
+         {"source": "b1", "target": "hypothesis", "lr": 0.3,
           "gate_id": "u1"},
-         {"source": "b2", "target": "b1", "etype": "defeas", "lr": 2.0},
-         {"source": "u2", "target": "u1", "etype": "defeas", "lr": 2.0}]
+         {"source": "b2", "target": "b1", "lr": 2.0},
+         {"source": "u2", "target": "u1", "lr": 2.0}]
 G = {"nodes": [], "edges": EDGES}
 
 BASE = {"hypothesis": "the hypothesis",

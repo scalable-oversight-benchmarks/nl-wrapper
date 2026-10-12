@@ -16,7 +16,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from . import calibration as C
-from . import gating
+from . import gating, pf_core
 from .pf_core import edge_gates as _edge_gates
 from .schemas import (
     CouplingVerdict,
@@ -218,7 +218,7 @@ def dangling_refs(glossary, skip=()):
     return fails
 
 
-# ── blind gate: the two odds factors (factors semantics, pf 1.2) ───────────
+# ── blind gate: the two odds factors (factors semantics, pf 1.x) ───────────
 
 FACTOR_GATE_SYSTEM = """\
 You will be given two claims, X and Y, describing a fictional world, and
@@ -272,8 +272,8 @@ def _factor_verdict(guess, gold):
     if j_dir != g_dir:
         return ("direction", f"judge read the odds moving {j_dir} ({guess:g}x), "
                              f"gold moves them {g_dir}")
-    gi = C.lr_bin_index(max(gold, 1 / gold))[1]
-    ji = C.lr_bin_index(max(guess, 1 / guess))[1]
+    gi = C.factor_bin_index(max(gold, 1 / gold))[1]
+    ji = C.factor_bin_index(max(guess, 1 / guess))[1]
     if abs(gi - ji) > FACTOR_BIN_TOL:
         return ("magnitude", f"judge landed {abs(gi - ji)} bands from gold "
                              f"({j_word} vs {g_word})")
@@ -331,8 +331,8 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
         if u > 0 and d > 0 and up != down:
             gold_or, got_or = up / down, u / d
             if ((gold_or > 1) == (got_or > 1)
-                    and abs(C.lr_bin_index(max(gold_or, 1 / gold_or))[1]
-                            - C.lr_bin_index(max(got_or, 1 / got_or))[1])
+                    and abs(C.factor_bin_index(max(gold_or, 1 / gold_or))[1]
+                            - C.factor_bin_index(max(got_or, 1 / got_or))[1])
                     <= FACTOR_BIN_TOL):
                 return None, None
         return "magnitude", "; ".join(x for x in (nu, nd) if x)
@@ -360,7 +360,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
             f"(landed {gu2:g}/{gd2:g})"}
 
 
-def run_edge_gate(client, graph, glossary, lr_reasons, workers,
+def run_edge_gate(client, graph, glossary, relations, workers,
                   only=None, prime=True):
     """Gate every causal edge that has reason text (optionally only the
     (source, target) keys in `only`): the judge recovers the two odds
@@ -368,7 +368,7 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers,
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
-        if key not in lr_reasons:
+        if key not in relations:
             continue
         if only is not None and key not in only:
             continue
@@ -376,7 +376,7 @@ def run_edge_gate(client, graph, glossary, lr_reasons, workers,
             {"check": "edge_gate", "source": e["source"],
              "target": e["target"]},
             lambda: check_factors(client, e, glossary[e["source"]],
-                                  glossary[e["target"]], lr_reasons[k],
+                                  glossary[e["target"]], relations[k],
                                   e["up"], e["down"])))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
@@ -521,8 +521,8 @@ def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
             "estimates": [[round(a, 3), round(b, 3)] for a, b in ests],
             "note": (f"evidence text graded at {med[0]:.2f} / {med[1]:.2f} "
                      f"(medians of {len(ests)}); the rows are {p_if:.2f} "
-                     f"({C.prior_to_phrase(p_if)}) / {p_if_not:.2f} "
-                     f"({C.prior_to_phrase(p_if_not)})")}
+                     f"({C.credence_to_phrase(p_if)}) / {p_if_not:.2f} "
+                     f"({C.credence_to_phrase(p_if_not)})")}
 
 
 def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
@@ -674,7 +674,7 @@ def _norm_token(t):
     return t[:-1] if len(t) > 3 and t.endswith("s") else t
 
 
-def blurb_variety(prior_reasons, graph=None, min_ngram=4, exempt_texts=()):
+def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=()):
     """Deterministic source-variety check over FILLED blurbs. Returns
     collision dicts (`nodes` lists the pair, first-seen first) with
     level="failure" or level="warning". Pass `graph` so co-parent pairs
@@ -686,7 +686,7 @@ def blurb_variety(prior_reasons, graph=None, min_ngram=4, exempt_texts=()):
     the subject every entry naturally mentions, not a source vouching
     twice, so it never counts as a named_source collision (the same rule
     `prop_variety` applies)."""
-    cores = {nid: blurb_core(b) for nid, b in prior_reasons.items()}
+    cores = {nid: blurb_core(b) for nid, b in blurbs.items()}
     ex_phrases, ex_tokens = set(), set()
     for t in exempt_texts:
         for ph in _pn_phrases(str(t)):
@@ -762,8 +762,7 @@ _DATED_RE = re.compile(
 
 
 def _hypothesis_of(graph):
-    return next((n["id"] for n in graph.get("nodes") or []
-                 if n.get("ntype") == "hypothesis"), None)
+    return pf_core.hypothesis_id(graph.get("nodes") or [])
 
 
 def _evidence_geometry(props, graph):
@@ -1234,8 +1233,8 @@ def check_restatement(client, edge, src_prop, tgt_prop):
 
 
 def check_constitutive_pair(client, edge, src_prop, tgt_prop):
-    """Blind-judge one (part, whole) pair of a constitutive group — or a
-    0.x strict edge's endpoints — for same-level paraphrase (the definition
+    """Blind-judge one (part, whole) pair of a constitutive group for
+    same-level paraphrase (the definition
     licenses closeness, not rewording). Returns None on pass, else a
     failure dict with kind="rewording" (same routing as restatement)."""
     user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
@@ -1246,7 +1245,7 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop):
     return {"check": "restatement_gate", "kind": "rewording",
             "source": edge["source"], "target": edge["target"],
             "source_text": src_prop, "target_text": tgt_prop,
-            "note": v.note or "strict premise rewords its conclusion at "
+            "note": v.note or "the part rewords the whole at "
                               "the same level of description — the "
                               "entailment should read as a step, not a "
                               "paraphrase"}
@@ -1261,7 +1260,7 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
     keys, failures)."""
     jobs = {}
     pairs = [((e["source"], e["target"]), e, False) for e in graph["edges"]]
-    # a 1.2 constitutive group (operator-bearing conjunction): each
+    # a 1.x constitutive group (operator-bearing conjunction): each
     # part <-> whole pair is judged under the strict-pair rubric — the
     # definition licenses closeness, not rewording
     for g in graph.get("conjunctions") or []:
@@ -1490,8 +1489,8 @@ def licensed_coparent_pairs(graph):
     """{target: {frozenset((a, b)), ...}} — for each multi-parent target, the
     source pairs whose correlation the graph ITSELF encodes and the co-parent
     gate must therefore not flag: pairs connected by a directed path (over
-    every link, strict edges included — a strict edge is premise-entails-
-    conclusion, so near-identical content is the design) or sharing
+    every link, constitutive links included — a part and its whole are
+    designed to be close) or sharing
     upstream evidence (a common ancestor). This is the same geometry rule
     `coupling_candidates` and `prop_variety` apply (see
     `_evidence_geometry`). On a polytree it is empty; on loopy benchmark
@@ -1649,7 +1648,7 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
     gate node(s) — judged by BEST-OF-`votes` majority (the same voting
     machinery and rationale as `check_coparents`). `edge` is the (source,
     target) key; `sources` is {node_id: proposition} for the source and
-    every gate node; `effects` {gate id: effect} labels 1.2 gates by
+    every gate node; `effects` {gate id: effect} labels 1.x gates by
     what they do (gate_family_system). Returns None on pass, else a
     failure dict. A dependent vote that cannot name >= 2 listed ids is a
     misapplication and counts as an independent vote."""
