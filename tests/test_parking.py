@@ -3,7 +3,7 @@ after PARK_AFTER (=2) routed healing repairs is parked — no further
 repairs, shipped as a named `parked_residuals` entry, and the healing loop
 halts once everything left is parked. Independent text changes unpark with
 a clean ledger. Offline."""
-from nl_wrapper import pipeline
+from nl_wrapper import decoration
 
 GRAPH = {"nodes": [
             {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
@@ -21,7 +21,7 @@ GRAPH = {"nodes": [
 # ── unit: the ratchet's parking ledger ─────────────────────────────────────
 
 def test_ratchet_parks_after_two_same_kind_attempts():
-    r = pipeline._Ratchet()
+    r = decoration.Ratchet()
     key = ("blurb", "node-1")
     assert r.route_or_park(key, {"prior_gate"}, "t0")      # attempt 1
     assert r.route_or_park(key, {"prior_gate"}, "t0")      # attempt 2
@@ -34,7 +34,7 @@ def test_ratchet_parks_after_two_same_kind_attempts():
 
 
 def test_ratchet_new_kind_keeps_routing():
-    r = pipeline._Ratchet()
+    r = decoration.Ratchet()
     key = ("blurb", "node-1")
     r.route_or_park(key, {"prior_gate"}, "t0")
     r.route_or_park(key, {"prior_gate"}, "t0")
@@ -45,7 +45,7 @@ def test_ratchet_new_kind_keeps_routing():
 
 
 def test_ratchet_unparks_on_independent_text_change():
-    r = pipeline._Ratchet()
+    r = decoration.Ratchet()
     key = ("blurb", "node-1")
     for _ in range(2):
         r.route_or_park(key, {"prior_gate"}, "t0")
@@ -58,7 +58,7 @@ def test_ratchet_unparks_on_independent_text_change():
 
 
 def test_ratchet_unparks_when_no_longer_flagged():
-    r = pipeline._Ratchet()
+    r = decoration.Ratchet()
     key = ("blurb", "node-1")
     for _ in range(3):
         r.route_or_park(key, {"prior_gate"}, "t0")

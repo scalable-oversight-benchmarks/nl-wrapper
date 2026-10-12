@@ -361,11 +361,10 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
 
 
 def run_edge_gate(client, graph, glossary, lr_reasons, workers,
-                  only=None, prime=True, semantics=C.DEFAULT_SEMANTICS):
+                  only=None, prime=True):
     """Gate every causal edge that has reason text (optionally only the
     (source, target) keys in `only`): the judge recovers the two odds
     factors (`check_factors`). Returns (checked keys, failures)."""
-    C.check_semantics(semantics)
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])

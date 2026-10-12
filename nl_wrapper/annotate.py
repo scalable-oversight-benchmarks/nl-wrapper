@@ -6,7 +6,7 @@ Produces the GLOSSARY (node_id -> proposition), the shared key every later
 stage uses, and the SEED relations step 3 of decoration keeps while both
 endpoint propositions stand. Propositions must be unique across the graph.
 
-The system prompt is assembled by `combined_system_prompt(loadbearing=...)`:
+The system prompt is assembled by `combined_system_prompt()`:
 the one-node-per-call intro, the proposition rules, one of two STRENGTH
 blocks — default (node text telegraphs direction and rough strength,
 calibrated to the numeric odds multiplier) or load-bearing (node text stays
@@ -319,44 +319,9 @@ Rules for propositions:
     Self-contained (don't rely on other nodes' wording).
 """
 
-# Default mode: the proposition pair itself should let a careful reader guess
-# the direction and rough strength of every causal link — calibrated to the
-# NUMERIC odds multiplier shown in the skeleton, not just the band word.
-STRENGTH_DEFAULT = """\
-  - STRENGTH COMPATIBILITY — match the words to the numbers. Each causal
-    link in the skeleton carries a strength (with its rough odds
-    multiplier). The CONTENT of the two propositions must imply about that
-    much causal force — no more, no less — because a reader will judge the
-    strength from the text alone. Self-test every linked pair: "if the
-    cause were stipulated to hold, could the outcome still reasonably fail
-    to come about (or still come about, for an inhibitor)?" The answer
-    must NEVER be "logically impossible":
-      * NEVER write a proposition that is the negation, a contradiction, an
-        entailment, or a restatement of a claim it acts on — at ANY
-        strength. A cause shifts the outcome's odds; it does not settle
-        the outcome.
-        BAD (inhibitor): "The company is not liable for the flood damages"
-        acting on "The company is liable for the flood damages" — that is
-        a verdict, not a cause, and would make the outcome impossible.
-        GOOD (moderate inhibitor): "The policy's storm-surge rider had
-        lapsed before the 2026 flood" — a condition that works against
-        liability, yet liability could still be found.
-      * Never a verdict on the outcome's own question, in either
-        direction, and never a "…, not <the outcome's claim>" construction
-        embedding the outcome or its negation inside the cause.
-      * Register by band, weakest to strongest: faint = barely nudges the
-        outcome, one factor among many; weak = a minor contributing
-        condition, easily outweighed; noticeable = a real factor,
-        alternatives remain comfortable; moderate = a solid factor whose
-        effect can still be counteracted; firm = the outcome usually
-        follows, exceptions strained; strong = the outcome rarely fails to
-        follow; compelling = all but guarantees the outcome, yet does not
-        LOGICALLY settle it. Words like "proves", "guarantees", "alone is
-        sufficient", "rules out" overstate anything below compelling —
-        avoid them."""
-
-# Load-bearing mode: node text deliberately UNDERDETERMINES the causal link —
-# direction and strength will be supplied by separately written edge text.
+# Node text deliberately UNDERDETERMINES the causal link — direction and
+# strength are supplied by the separately written edge relations (the only
+# mode since 2026-10-12; the strength-compatible alternative is gone).
 STRENGTH_LOADBEARING = """\
   - STRENGTH-NEUTRAL (load-bearing edges mode). Write each proposition as a
     plain fact of the story world that does NOT by itself reveal whether —
@@ -377,7 +342,7 @@ STRENGTH_LOADBEARING = """\
     this mode exists to withhold."""
 
 
-def combined_system_prompt(loadbearing=False, semantics=C.DEFAULT_SEMANTICS):
+def combined_system_prompt():
     """The annotation system prompt: the one-node-per-call intro, the
     shared proposition rules, the strength block, and the rules for
     relations (the mechanism/exception contract, or under the "factors"
@@ -385,11 +350,11 @@ def combined_system_prompt(loadbearing=False, semantics=C.DEFAULT_SEMANTICS):
     prefix for every call of the run (the per-run context is appended by
     `_run_context`)."""
     from . import reasons as _reasons
-    strength = (STRENGTH_LOADBEARING if loadbearing else STRENGTH_DEFAULT)
+    strength = STRENGTH_LOADBEARING
     rules = SYSTEM_RULES.replace("the chunk instructions",
                                  "the call's instructions")
     return (_SYSTEM_INTRO_COMBINED + rules + strength
-            + _reasons.combined_edge_block(loadbearing, semantics))
+            + _reasons.combined_edge_block())
 
 
 def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
@@ -523,13 +488,12 @@ proposition below, and never reusing the mechanisms, sources, or
 invented specifics of the relations below:"""
 
 
-def case_ledger_lines(graph, case_props, case_reasons=None,
-                      semantics=C.DEFAULT_SEMANTICS):
+def case_ledger_lines(graph, case_props, case_reasons=None):
     """The append-only case ledger: claims in the order written, each
     edge attached at its later-written endpoint (strict edges once both
     ends exist; causal edges once their link text exists). Shared by
     the combined annotation calls and the repair-time case block. Edge
-    lines spell out the number's effect per `semantics`."""
+    lines spell out each edge's two odds factors as band words."""
     from . import reasons as _reasons
     case_reasons = case_reasons or {}
     incident = {}
@@ -546,20 +510,18 @@ def case_ledger_lines(graph, case_props, case_reasons=None,
                 key = (e["source"], e["target"])
                 if key in case_reasons:
                     lines.append(_reasons.edge_case_line(
-                        e, case_reasons.get(key), semantics))
+                        e, case_reasons.get(key)))
     return lines
 
 
-def render_case_block(graph, case_props, case_reasons=None,
-                      semantics=C.DEFAULT_SEMANTICS):
+def render_case_block(graph, case_props, case_reasons=None):
     """The repair-time full-visibility block (combined mode): the case
     ledger under an immutability/independence header. None when there is
     nothing to show."""
     if not case_props:
         return None
     return "\n".join([_REPAIR_CASE_HEADER]
-                     + case_ledger_lines(graph, case_props, case_reasons,
-                                         semantics))
+                     + case_ledger_lines(graph, case_props, case_reasons))
 
 
 def _own_order_combined(graph, chunk, down=None):
@@ -923,9 +885,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                               other_domains=None, strand_map=None,
                               node_strands=None, hypothesis=None,
                               hyp_id=None, case_props=None,
-                              case_reasons=None, loadbearing=False,
-                              min_words=None, max_words=None,
-                              semantics=C.DEFAULT_SEMANTICS):
+                              case_reasons=None,
+                              min_words=None, max_words=None):
     """COMBINED node+edge annotation, hypothesis-outward: one call per
     node writes the node's proposition AND the relation clauses for ALL
     of the edges it NARRATES (pf_core.narrator) — on the cause side its
@@ -961,13 +922,10 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     and {(source, target): assembled reason text}). A reason pair that
     fails validation twice is ABSENT from the result (the pipeline
     reports the edge unreasoned; step 3 / healing regenerate it); a
-    proposition that fails twice raises ValueError. `semantics`
-    (calibration.SEMANTICS) picks how each edge's number is spelled out
-    in the ledger and the YOUR EDGES block."""
+    proposition that fails twice raises ValueError."""
     from . import reasons as _reasons
     from .schemas import NodeAnnotationWithFactors, NodeAnnotationWithFactorsUC
-    C.check_semantics(semantics)
-    sysp = combined_system_prompt(loadbearing, semantics) + _run_context(
+    sysp = combined_system_prompt() + _run_context(
         topic, hypothesis=hypothesis, min_words=min_words,
         max_words=max_words, strand_map=strand_map)
     geo = _Geometry(graph)
@@ -983,7 +941,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                    "factor")
 
     def _ledger(case, case_lr):
-        return case_ledger_lines(graph, case, case_lr, semantics)
+        return case_ledger_lines(graph, case, case_lr)
 
     order = _own_order_combined(graph, chunk, geo.down)
     case = dict(case_props or {})
@@ -1007,7 +965,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             tail.append("YOUR EDGES — write the RELATION (two clauses) "
                         "for each of these edges in this call:")
             for e in pairs:
-                tail += _reasons.combined_edge_ask_lines(e, nid, semantics)
+                tail += _reasons.combined_edge_ask_lines(e, nid)
             ask = (f"Return the proposition for {nid} ONLY (one entry, "
                    f"keyed to exactly {nid}) and the two clauses for EACH "
                    f"edge under YOUR EDGES, keyed by the exact source "
@@ -1136,8 +1094,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
 def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
                 case_props, case_reasons=None, strand_map=None,
                 node_strands=None, other_domains=None, hypothesis=None,
-                loadbearing=False, min_words=None, max_words=None,
-                semantics=C.DEFAULT_SEMANTICS):
+                min_words=None, max_words=None):
     """Rewrite ONE node's proposition after a QC finding. The prompt is the
     annotation call's own: the same system prompt and run-stable context,
     THE CASE SO FAR (every proposition and relation except this node's,
@@ -1148,8 +1105,7 @@ def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
     attempts with the deterministic error quoted back; the new text must
     differ from every proposition in the case. Returns the new
     proposition; raises ValueError when both attempts fail."""
-    C.check_semantics(semantics)
-    sysp = combined_system_prompt(loadbearing, semantics) + _run_context(
+    sysp = combined_system_prompt() + _run_context(
         topic, hypothesis=hypothesis, min_words=min_words,
         max_words=max_words, strand_map=strand_map)
     geo = _Geometry(graph)
@@ -1157,7 +1113,7 @@ def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
     case_lr = {k: v for k, v in (case_reasons or {}).items()
                if nid not in k}
     lines = ([_REPAIR_CASE_HEADER]
-             + case_ledger_lines(graph, case, case_lr, semantics)
+             + case_ledger_lines(graph, case, case_lr)
              + [""] + _neighbourhood_lines(graph, chunk, nid, case, geo,
                                            repair=True)
              + _strand_lines(graph, nid, topic, node_strands=node_strands,

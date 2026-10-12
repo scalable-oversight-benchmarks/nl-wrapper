@@ -45,7 +45,9 @@ Supporting modules the stages call — not steps in the sequence:
 | `client` | The single LLM client (`LLMClient`), built on native **orchestral**. One class, two providers (`--provider anthropic\|groq`); structured output, provider-native reasoning, prompt caching, retries with backoff, running usage/cost, CSV logging, and an offline mock. See [Providers](#providers). |
 | `batch_client` | The same `structured()`/`text()` surface over the providers' batch APIs at 50% token price (`--batch`). |
 | `cg_tree`, `cg_viewer` | pf's tree picture with clickable hit areas, and the interactive viewer page around it. |
-| `pipeline` | The orchestrator. `run()` does all computation and returns data; the CLI `main()` is the only part that touches the filesystem. |
+| `strands` | The stage-1 plan flattened: strands (branches + minted gate node strands), their domains, the strand pairs the cluster gate screens. |
+| `decoration` | Stage 3: the validators and judged gates as table rows (`DETS`, `GATES`: run, universe, failure key, fingerprint, repair route), one `Decoration` run object with the shared flow — judge, repair, re-judge, report; the repair router that rebuilds every dependent of a rewritten proposition; the verification sweep; the healing rounds. |
+| `pipeline` | The orchestrator. `run()` does stages 1–3 and returns data; the CLI `main()` is the only part that touches the filesystem. |
 
 Graphs come from probability-flow's generator (`tools/generate_cg.py`
 wraps it with presets); this repo is the decoration engine.
@@ -458,8 +460,6 @@ never does.)
   `calibration.py`; outcomes with causes: a background rate stated with
   the case's causes set aside; hypothesis/axioms keep their fixed
   framing). Both on → "{blurb} Overall, {template}".
-- **`--loadbearing-relations`** — node propositions stay strength-neutral;
-  the edge relations carry direction and strength.
 - **`--min-node-text-length N` / `--max-node-text-length N`** — proposition
   word bounds, enforced with one retry.
 
@@ -600,10 +600,6 @@ python -m nl_wrapper <graph.json> [options]
   --evidence-observed true|document|none
                         which outcome each report's text is written for
                         (default true: every report on file and positive)
-  --loadbearing-relations / --no-loadbearing-relations
-                        strength-neutral node text; the edge relations carry
-                        the direction and strength (default ON — the
-                        benchmark-build mode)
   --min-node-text-length N / --max-node-text-length N
                         proposition word bounds as stated to the model
                         (defaults 8 / 25; enforced with silent slack,

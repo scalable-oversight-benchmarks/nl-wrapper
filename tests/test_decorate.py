@@ -243,15 +243,13 @@ def _single_node_stub(base, first, fixed, nid="node-1", extra=None):
     return stub
 
 
-def test_system_prompt_modes():
-    default = annotate.combined_system_prompt(False)
-    load = annotate.combined_system_prompt(True)
-    assert "STRENGTH COMPATIBILITY" in default and "negation" in default
+def test_system_prompt_is_strength_neutral():
+    load = annotate.combined_system_prompt()
     assert "STRENGTH-NEUTRAL" in load and "STRENGTH COMPATIBILITY" not in load
     for common in ("FACT, NOT OPINION", "INDEPENDENT CAUSES",
                    "SPECIFIC AND NEWSWORTHY", "OWN WORLD ONLY",
                    "CONDITIONS, NOT VERDICTS", "STAND ALONE"):
-        assert common in default and common in load, common
+        assert common in load, common
 
 
 # ── full mock pipeline, flag combos ────────────────────────────────────────
@@ -335,11 +333,11 @@ def test_mock_pipeline_flag_combos():
             pass
 
 
-def test_repair_paths_and_loadbearing():
+def test_repair_paths_and_strength_neutral_prompt():
     """Force gate failures on a 2-node graph: the negation check repairs via
     re-annotation (fixable), the edge gate repairs via reason regeneration
     (fixable on retry), the prior gate stays broken (recorded as remaining).
-    Also asserts the loadbearing flag reaches the annotate system prompt."""
+    Also asserts the strength-neutral block is in the annotate system prompt."""
     g = {"nodes": [
             {"id": "hypothesis", "ntype": "hypothesis", "prior": 0.5, "label": "hypothesis",
              "desc": "", "x": 0, "y": 0},
@@ -365,7 +363,7 @@ def test_repair_paths_and_loadbearing():
         base, "claim hypothesis holds not",
         "an archive survey found no compensation record", extra=extra)
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, loadbearing_relations=True,
+    res = pipeline.run(client, g,
                        log=lambda *a, **k: None)
     neg = res["qc"]["pass-1"]["negation"]
     assert len(neg["failures"]) == 1 and neg["remaining"] == [], neg

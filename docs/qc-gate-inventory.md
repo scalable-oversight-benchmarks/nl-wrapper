@@ -1,7 +1,7 @@
 # QC gate inventory — what each gate checks and which nodes it selects
 
 Written 2026-10-08 against `nl_wrapper/qc.py` and the orchestration in
-`nl_wrapper/pipeline.py` (stage 3, `decorate:*` contexts). Purpose: the
+`nl_wrapper/decoration.py` (stage 3, `decorate:*` contexts; the gate table `GATES`). Purpose: the
 gates were designed for RADIAL graphs (every cause→effect chain passes
 through the hypothesis, H). pf 1.3's generator produces non-radial
 graphs (side effects off cause-side claims, effect→effect chains with
@@ -22,7 +22,7 @@ Vocabulary used below:
   upstream cones, with any side-effect cones folded in), one per
   d-separated group of H's children (effect strands: descendants plus
   their co-causes outside H's ancestry), plus one minted strand per
-  undercutter cluster. Stage 1 plans a domain per strand; `_strand_map`
+  undercutter cluster. Stage 1 plans a domain per strand; `strands.strand_map`
   gives `node → strand label`.
 - **strand component (prop_variety only)** — undirected connectivity
   over links with H removed. Two nodes are "cross-branch" when they are
@@ -163,12 +163,12 @@ H appears as a cause for H's children. Direction is correct either way.
   - A cause-side node that feeds an effect directly (`A → E` with
     `A → H`) is reach-linked → exempt. Fine.
 
-#### cluster_gate — `run_cluster_gate` / `pipeline._cluster_pairs`
+#### cluster_gate — `run_cluster_gate` / `strands.cluster_pairs`
 
 - **Function.** Anchor-free screen: dump two whole strands, ask for
   suspected cross-cluster pairs with a named carrier; each flagged pair
   is confirmed by `check_coupling`.
-- **Selection.** Every pair of strands from `_strand_map` whose members
+- **Selection.** Every pair of strands from `strands.strand_map` whose members
   are annotated (cause strands, effect strands, minted undercutter
   strands). Meet = H for every pair except (host branch, its own
   undercutter strand), whose meet is the attacked target and which

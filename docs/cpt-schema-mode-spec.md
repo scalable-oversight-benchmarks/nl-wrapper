@@ -623,6 +623,38 @@ probe and the band re-cut question above; schema slots for decoration text
   q = 1/2). Gate vocabulary throughout (`gate_cluster`, `gate_families`,
   `gate_family_gate`, `gate_hints`/`GateHint`, `gates_of`, strand label
   "<edge>/gate"); the skeleton no longer stamps `topology`.
+- **`semantics` parameter and loadbearing-off path removed (2026-10-12,
+  user).** `calibration.SEMANTICS` is the string `"factors"` (still
+  recorded in the gold graph / QC report / checkpoint); `run()`,
+  `_prepare`, `annotate.combined_system_prompt()`, `reasons.
+  combined_edge_block()`, `describe.*`, `qc.run_edge_gate` take no
+  `semantics`. Node propositions are always strength-neutral
+  (`STRENGTH_LOADBEARING`; `STRENGTH_DEFAULT` deleted) — `run(
+  loadbearing_relations=)`, CLI `--loadbearing-relations`, and the harness
+  driver flag are gone. `--mode nonfuzzy` (proposition core only, template
+  fuzzy) stays alive.
+- **Decoration stage refactored (2026-10-12, user: survey item 4).**
+  `pipeline._decorate` (1,900 lines, eleven copies of judge / repair /
+  re-judge / report) is now `nl_wrapper/decoration.py`: every judged gate
+  is a `_Gate` row in `GATES` (run, universe, failure key, fingerprint,
+  repair route, judge/advisory flags), every validator a `_Det` row in
+  `DETS`; `Decoration.run_gate` is the one main-pass flow, `_apply` the one
+  repair router (feedback to its channel, then every dependent of a
+  rewritten proposition rebuilt: relations, blurb, observation, gate
+  texts), `verification` the one sweep, `heal` the one round.
+  Behavioural deltas: re-judgment scope is now "previous residuals + items
+  whose current fingerprint carries no judgment" everywhere (the per-gate
+  changed-endpoint heuristics were a subset); a main-pass recheck also
+  covers items the repair touched; the edge gate's restatement repair
+  rebuilds the changed node's blurb only (not the whole chunk's); one
+  feedback wording per family (main pass and healing used to differ);
+  `inhibiting_edges_checked` (read the dead `lr`) dropped from the edge
+  gate report. Stage-1 plan helpers moved to `nl_wrapper/strands.py`
+  (`strand_map`, `gate_domain_maps`, `node_strands_for`, `cluster_pairs`);
+  `Ratchet`, `pkey`, `build_glossary`, `dedup_glossary`,
+  `reason_prime_order`, `structure_qc_report` live in `decoration`. Mock
+  gen20b-s17 runs match the pre-refactor call counts exactly (146 fuzzy /
+  70 non-fuzzy; 49 / 21 / 55 per phase). pipeline.py: 3,480 → 1,176 lines.
 - **Viewer picture = pf's tree (2026-10-09, user).** `nl_wrapper/cg_tree.py`
   draws the document with `probability_flow.viz.render` (ids as box labels,
   evidence chips renamed with their claims) and overlays hit areas from

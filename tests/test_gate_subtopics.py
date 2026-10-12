@@ -8,7 +8,7 @@ import json
 import threading
 from pathlib import Path
 
-from nl_wrapper import pipeline, topic_select
+from nl_wrapper import pipeline, strands, topic_select
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import BranchPlan, Topic
 
@@ -112,14 +112,14 @@ def _topic():
 
 
 def test_gate_domain_maps():
-    overrides = pipeline._gate_domain_maps(G, _topic())
+    overrides = strands.gate_domain_maps(G, _topic())
     # ONLY the gate node cluster is re-mapped: the gated edge's own
     # evidence (b1, b2) stays a normal part of its host branch
     assert overrides == {"u1": "dU", "u2": "dU"}
     # no hints -> no-op
     t0 = Topic(hypothesis="rc", world="w", tone="t",
                branch_hints=[{"branch_id": "a1", "domain": "dA"}])
-    assert pipeline._gate_domain_maps(G, t0) == {}
+    assert strands.gate_domain_maps(G, t0) == {}
 
 
 def test_pipeline_per_node_avoid_lists():

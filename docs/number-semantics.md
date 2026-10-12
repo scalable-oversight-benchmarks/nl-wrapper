@@ -1,5 +1,9 @@
 # Number semantics — what landed, and what the prompt pass still has to decide
 
+> **Historical (0.x).** The `odds` / `lr` modes, `--semantics` and
+> `run(semantics=)` were removed on 2026-10-12 with the 0.x path; the only
+> reading is `factors` (see `docs/cpt-schema-mode-spec.md` §7g).
+
 ## The fact
 
 probability-flow's `IndependentEvidenceCPD` computes

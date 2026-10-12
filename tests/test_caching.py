@@ -4,7 +4,7 @@ import threading
 import time
 from types import SimpleNamespace
 
-from nl_wrapper import pipeline, reasons, util
+from nl_wrapper import decoration, pipeline, reasons, util
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import ChunkBlurbs, NodeBlurb
 
@@ -91,12 +91,12 @@ def test_reason_prime_order_prefers_both_family_chunk():
     """The reason fan-out primes the prompt cache with its first thunk;
     support and attack edges use different system prompts, so a chunk
     carrying BOTH families must sort first."""
-    emap = {("a", "t"): {"lr": 3.0}, ("b", "t"): {"lr": 0.2},
-            ("c", "t"): {"lr": 2.0}, ("d", "t"): {"lr": 5.0}}
+    emap = {("a", "t"): {"up": 3.0}, ("b", "t"): {"up": 0.2},
+            ("c", "t"): {"up": 2.0}, ("d", "t"): {"up": 5.0}}
     todo = {"ck-1": {("a", "t")},                  # support only
             "ck-2": {("c", "t"), ("b", "t")},      # both families
             "ck-3": {("d", "t")}}                  # support only
-    ordered = pipeline._reason_prime_order(todo, emap)
+    ordered = decoration.reason_prime_order(todo, emap)
     assert next(iter(ordered)) == "ck-2"
     assert set(ordered) == set(todo)
 

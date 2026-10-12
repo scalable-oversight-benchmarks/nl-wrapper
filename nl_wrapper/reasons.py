@@ -31,7 +31,7 @@ modes"). Two per-chunk generators:
     which is exactly the engine's baseline P(node | all causes false). The
     frame '"<claim>": <blurb>' is applied deterministically, so the claim
     text appears exactly once, outside the blurb. The credence a blurb
-    must land is stated per number semantics (`prior_system(semantics)`).
+    must land is stated as a band word (`CREDENCE_SYSTEM`).
 
 Both validate the model output and retry ONCE with the error quoted back.
 Relations degrade PER EDGE — pairs that still fail are absent from the
@@ -144,13 +144,12 @@ def frame_ok(filled, proposition):
             and not _restates(core, proposition))
 
 
-def blurb_eligible(node, semantics=C.DEFAULT_SEMANTICS):
+def blurb_eligible(node):
     """Does this node get a blurb? Axioms never do. The hypothesis is fixed
     input under the 0.x readings (its sentence is the template), but under
     the FACTORS semantics every node lands a starting credence — the
     hypothesis included (its proposition stays fixed; only the blurb is
     generated)."""
-    C.check_semantics(semantics)
     return node.get("ntype", "ordinary") != "axiomatic"
 
 
@@ -282,43 +281,39 @@ Rules for relations:
     """ + _LIKELIHOOD_WORDS + "."
 
 
-def combined_edge_block(loadbearing=False, semantics=C.DEFAULT_SEMANTICS):
+def combined_edge_block():
     """The edge-text instruction block appended to the ANNOTATE system
     prompt in combined node+edge mode. The mode note differs: loadbearing
     puts ALL direction/strength in the clauses; default reminds that the
     proposition and the clauses carry the same strength story twice and
     must agree. Under the FACTORS semantics the block is the two-clause
     truth-state contract (COMBINED_FACTOR_BLOCK)."""
-    C.check_semantics(semantics)
-    return COMBINED_FACTOR_BLOCK + (_COMBINED_LOADBEARING_NOTE
-                                    if loadbearing else "")
+    return COMBINED_FACTOR_BLOCK + _COMBINED_LOADBEARING_NOTE
 
 
 def edge_id(edge):
     return edge.get("id") or f"{edge['source']}->{edge['target']}"
 
 
-def edge_case_line(edge, text=None, semantics=C.DEFAULT_SEMANTICS):
+def edge_case_line(edge, text=None):
     """One ledger line for an ALREADY-WRITTEN edge in the combined call's
     case-so-far block: edge id, endpoints (cause -> outcome), the edge
-    number's effect spelled out per `semantics`
-    (calibration.lr_effect_phrase), and the written relation text."""
+    two odds factors spelled out as band words (`edge_number_phrase`),
+    and the written relation text."""
     eid = edge_id(edge)
     head = f"  - edge {eid} [{edge['source']} -> {edge['target']}]: "
-    line = head + edge_number_phrase(edge, semantics)
+    line = head + edge_number_phrase(edge)
     return line + (f". Relation: {text}" if text else "")
 
 
-def edge_number_phrase(edge, semantics=C.DEFAULT_SEMANTICS):
-    """The spelled-out reading of a non-strict edge's number(s) against its
-    target, per `semantics`: the odds ratio / likelihood ratio sentence, or
-    under "factors" both q-corrected odds factors (`up` / `down` on the
-    edge record)."""
-    C.check_semantics(semantics)
+def edge_number_phrase(edge):
+    """The spelled-out reading of an edge's two q-corrected odds factors
+    (`up` / `down` on the edge record) against its target, band words
+    only."""
     return C.factor_phrase(edge["up"], edge["down"], edge["target"])
 
 
-def combined_edge_ask_lines(edge, writing_nid, semantics=C.DEFAULT_SEMANTICS):
+def combined_edge_ask_lines(edge, writing_nid):
     """The per-edge lines of the combined call's YOUR EDGES block. The
     node being written (`writing_nid`) is one endpoint; the other is
     already written and FIXED (its text is in the case ledger above)."""
@@ -333,7 +328,7 @@ def combined_edge_ask_lines(edge, writing_nid, semantics=C.DEFAULT_SEMANTICS):
         f"  - edge {edge_id(edge)} [{s} -> {t}]:",
         f"      cause {s} ({src_note})",
         f"      outcome {t} ({tgt_note})",
-        f"      {edge_number_phrase(edge, semantics)}.",
+        f"      {edge_number_phrase(edge)}.",
     ]
 
 
@@ -372,8 +367,7 @@ target ids."""
 
 
 def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
-                       loadbearing=False, feedback=None, only=None,
-                       case_block=None, semantics=C.DEFAULT_SEMANTICS):
+                       feedback=None, only=None, case_block=None):
     """Generate relations for the causal edges this chunk NARRATES
     (chunking.narrators: it owns the source on the cause side, the target
     on the effect side) — all of them, or just the `only` (source, target)
@@ -402,8 +396,7 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
         edges = [e for e in edges if (e["source"], e["target"]) in only]
     if not edges:
         return {}
-    C.check_semantics(semantics)
-    system = EDGE_FACTORS_SYSTEM + (_LOADBEARING_SUFFIX if loadbearing else "")
+    system = EDGE_FACTORS_SYSTEM + _LOADBEARING_SUFFIX
     return _generate_factor_pairs(client, edges, glossary, topic, system,
                                   feedback, case_block)
 
@@ -530,8 +523,7 @@ Return a blurb for every listed node id."""
 
 
 def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
-                       internal, used=None, feedback=None, only=None,
-                       semantics=C.DEFAULT_SEMANTICS):
+                       internal, used=None, feedback=None, only=None):
     """Generate blurbs for this chunk's eligible nodes (caller excludes the hypothesis
     and axioms via the chunk node list it derives; this function excludes
     them again defensively). `internal` is the set of node ids with incoming
@@ -548,7 +540,7 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     for c in graph.get("conjunctions") or []:
         causes.setdefault(c["target"], []).extend(c["sources"])
     eligible = [nid for nid in chunk["own"]
-                if blurb_eligible(nmap[nid], semantics)
+                if blurb_eligible(nmap[nid])
                 and (only is None or nid in only)]
     if not eligible:
         return {}
@@ -559,7 +551,6 @@ def prior_blurbs_chunk(client, graph, chunk, glossary, topic, *,
     # cacheable prefix on Anthropic models (and PRIOR_SYSTEM alone sits
     # below the ~1k-token cache minimum). This is also T4's "block 0";
     # the staircase design appends blurb batches after it.
-    C.check_semantics(semantics)
     system = CREDENCE_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
     lines = [f"Claims needing blurbs ({len(eligible)}):"]
     for nid in eligible:

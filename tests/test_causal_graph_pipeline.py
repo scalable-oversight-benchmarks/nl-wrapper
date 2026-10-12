@@ -106,10 +106,10 @@ def test_document_write_back_and_sidecar():
             assert float(g2[v.id].posterior()) == pytest.approx(float(v.posterior()), abs=1e-12)
 
 
-def test_semantics_resolution_and_errors():
+def test_semantics_parameter_is_gone():
     g = build()
     doc = g.to_json()
-    with pytest.raises(ValueError, match="factors"):
+    with pytest.raises(TypeError):
         _run(doc, qc=False, semantics="odds")
 
 

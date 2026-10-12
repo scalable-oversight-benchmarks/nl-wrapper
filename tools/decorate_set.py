@@ -54,7 +54,6 @@ def decorate_one(gpath, outdir, args, say):
     res = pipeline.run(
         client, graph, concurrency=args.concurrency,
         fuzzy=(args.mode == "fuzzy"),
-        loadbearing_relations=args.loadbearing_relations,
         min_node_words=args.min_node_text_length or None,
         max_node_words=args.max_node_text_length or None,
         qc=args.qc, qc_rounds=args.qc_rounds, judge_client=judge,
@@ -121,8 +120,6 @@ def main():
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True)
     ap.add_argument("--qc-rounds", type=int, default=1)
-    ap.add_argument("--loadbearing-relations",
-                    action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--min-node-text-length", type=int, default=8)
     ap.add_argument("--max-node-text-length", type=int, default=25)
     ap.add_argument("--concurrency", type=int, default=8,
@@ -187,7 +184,7 @@ def main():
         "config": {k: getattr(args, k) for k in
                    ("provider", "model", "judge_provider", "judge_model",
                     "effort", "mode", "qc", "qc_rounds",
-                    "loadbearing_relations", "min_node_text_length",
+                    "min_node_text_length",
                     "max_node_text_length", "concurrency", "workers")},
     }
     (out / "set_summary.json").write_text(json.dumps(summary, indent=2))

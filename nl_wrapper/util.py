@@ -118,3 +118,9 @@ def pmap(thunks, workers, prime=False):
         for f in as_completed(futs):
             out[futs[f]] = f.result()
     return out
+
+
+def trunc(s, n=90):
+    """One-line, whitespace-collapsed preview of `s`, at most `n` chars."""
+    s = " ".join(str(s).split())
+    return s if len(s) <= n else s[:n - 1] + "…"

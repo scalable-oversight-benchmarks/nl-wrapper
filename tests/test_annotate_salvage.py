@@ -32,9 +32,8 @@ def _repair(stub, **kw):
 
 
 def test_exact_id_instruction_in_prompt():
-    for lb in (False, True):
-        s = annotate.combined_system_prompt(lb)
-        assert "FULL id EXACTLY as listed" in s and "DISCARDED" in s
+    s = annotate.combined_system_prompt()
+    assert "FULL id EXACTLY as listed" in s and "DISCARDED" in s
 
 
 def test_repair_prompt_layout():
@@ -61,7 +60,7 @@ def test_repair_prompt_layout():
     assert "- vague" in user
     assert f"Return a corrected proposition for {NID} ONLY" in user
     assert "Return no relations" in user
-    assert system.startswith(annotate.combined_system_prompt(False))
+    assert system.startswith(annotate.combined_system_prompt())
 
 
 def test_bad_first_attempt_is_retried_with_the_error_quoted():

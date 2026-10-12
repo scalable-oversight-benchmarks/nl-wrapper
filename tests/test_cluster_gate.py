@@ -5,7 +5,7 @@ import json
 import threading
 from pathlib import Path
 
-from nl_wrapper import pipeline, qc
+from nl_wrapper import pipeline, qc, strands
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import CoupledPair, CouplingVerdict, StrandScreen, Topic
 
@@ -31,7 +31,7 @@ TOPIC = Topic(hypothesis="rc", world="w", tone="t",
 
 
 def test_cluster_pairs_enumeration():
-    pairs = pipeline._cluster_pairs(G, TOPIC, GL, "hypothesis")
+    pairs = strands.cluster_pairs(G, TOPIC, GL, "hypothesis")
     keys = {tuple(p["key"]) for p in pairs}
     # branch x branch, uc x other branch, AND uc x its host branch (the
     # Ardmore class — gate-family gate only judges the head family)
@@ -65,7 +65,7 @@ def test_screen_filters_invalid_ids():
 
 
 def _pairs():
-    return pipeline._cluster_pairs(G, TOPIC, GL, "hypothesis")
+    return strands.cluster_pairs(G, TOPIC, GL, "hypothesis")
 
 
 def test_run_cluster_gate_screen_then_escalate():

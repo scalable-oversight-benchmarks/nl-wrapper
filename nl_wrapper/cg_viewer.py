@@ -100,7 +100,7 @@ def prepare(gold, document=None):
     """The viewer's DATA: nodes, edges, gates, evidence, constitutive links,
     beliefs (when `document` — the decorated 1.2 JSON text — is given and the
     1.2 package imports)."""
-    semantics = C.check_semantics(gold.get("semantics") or "factors")
+    semantics = gold.get("semantics") or C.SEMANTICS
     emap = {e["id"]: e for e in gold["edges"]}
     nodes = {}
     for n in gold["nodes"]:
@@ -633,7 +633,7 @@ def gold_from_document(text, hypothesis=None):
     L = causal_graph.load(text, hypothesis=hypothesis)
     skel = causal_graph.legacy_skeleton(L)
     glossary = {n.id: n.name for n in L.nodes.values()}
-    gold = describe.enrich(skel, glossary, semantics="factors")
+    gold = describe.enrich(skel, glossary)
     gold["skeleton_only"] = True
     return gold
 

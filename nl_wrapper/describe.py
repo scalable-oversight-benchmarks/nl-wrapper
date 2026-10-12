@@ -22,13 +22,11 @@ the raw components whenever a
 component exists. With no components supplied, `fuzzy` is identical to the
 legacy template-only behavior.
 
-NUMBER SEMANTICS: every sentence that states what a node's number means is
-rendered per `semantics` (calibration.SEMANTICS): "odds" (default) reads it
-as the BASELINE probability — how likely the claim is when none of the
-evidence bearing on it holds — and "lr" as the legacy "before the other
-evidence is weighed" prior. The edge template names only direction and
-band word, so it is identical in both modes. The enriched graph records the
-mode under a top-level `semantics` key.
+NUMBERS: a node's number is its BASELINE probability — how likely the
+claim is when none of its causes hold — and an edge carries two q-corrected
+odds factors (`up` / `down`). Every rendering uses band words only; the
+enriched graph records the reading under a top-level `semantics` key
+(always "factors").
 """
 from . import calibration as C
 
@@ -82,8 +80,7 @@ def quote(s):
     return f"“{trim(s)}”"
 
 
-def node_fuzzy(node, prop, blurb=None, template=True, *,
-               semantics=C.DEFAULT_SEMANTICS, internal=None):
+def node_fuzzy(node, prop, blurb=None, template=True, *, internal=None):
     """A worded, self-contained description of one node. The claim is QUOTED
     and framed as a claim under evaluation (not asserted flat-out), and the
     marker names what is being set aside — the case's other evidence.
@@ -93,18 +90,7 @@ def node_fuzzy(node, prop, blurb=None, template=True, *,
     when a blurb is present (it is retained as a fallback when there is
     nothing else to say). Axioms and the hypothesis keep their fixed framing —
     a blurb is never attached to them.
-
-    `semantics` picks the reading of the node's number. Under "odds" it
-    is the baseline given none of the node's causes (arrows run cause ->
-    effect): "If none of the causes the case puts forward for it held,
-    the claim … would be likely to be true" — or, for a root (a node with
-    no causes, `internal=False`; the engine's baseline is then just its
-    probability), "Taken on its own, the claim … is likely to be true".
-    `internal=None` (unknown) uses the conditional form, which is true of
-    a root as well. Under "lr" the legacy prior sentence ("Before the
-    other evidence in the case is weighed, …") is rendered
-    byte-for-byte."""
-    C.check_semantics(semantics)
+"""
     nt = node.get("ntype", "ordinary")
     if nt == "axiomatic":
         return (f"{trim(prop)}. This is taken as given — stipulated and "
@@ -138,7 +124,7 @@ def node_fuzzy(node, prop, blurb=None, template=True, *,
 
 
 def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
-              template=True, *, semantics=C.DEFAULT_SEMANTICS):
+              template=True):
     """(proposition, fuzzy) for one edge — claims are QUOTED so capitalisation
     never clashes. `*_prop` are the endpoint claims.
 
@@ -146,21 +132,13 @@ def edge_text(edge, src_prop, tgt_prop, lr_reason=None,
     the target — so the proposition reads "X makes Y more/less likely".
     `lr_reason` is an optional assembled relation (reasons.py);
     `template=False` drops the deterministic strength sentence when a
-    relation is present (retained as a fallback otherwise). `semantics` is
-    accepted for symmetry with `node_fuzzy`: the template states only the
-    direction and the calibrated band word, never what the number is a
-    ratio OF, so it reads identically under both modes. (The band words
-    were calibrated in exactly these two frames — "lend X support" / "X
-    grounds to doubt" — so the frames stay; both name the direction of
-    X's influence on Y.) Strict edges keep the "necessarily brings about"
-    rendering in all modes — there is no number to reason about.
+    relation is present (retained as a fallback otherwise).
     Undercut edges render exactly like ordinary ones: the old
     "This inference does not apply if …" suffix quoted the gate node's
     ENTIRE proposition, leaking an unrevealed node the moment the edge was
     revealed (removed 2026-08-22). The gate relationship is conveyed by
     revealing the gating node and its gate link, not by edge
     text."""
-    C.check_semantics(semantics)
     s, t = quote(src_prop), quote(tgt_prop)
     sentence = factor_template(edge["up"], edge["down"], s, t)
     up, down = float(edge["up"]), float(edge["down"])
@@ -285,8 +263,7 @@ def constituent_template(operator, s, t, k=None, n=None, leak=0.0):
 
 def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
            prior_template=True, lr_template=True,
-           prior_reason=True, lr_reason=True,
-           semantics=C.DEFAULT_SEMANTICS, evidence_texts=None,
+           prior_reason=True, lr_reason=True, evidence_texts=None,
            gate_texts=None, constituent_texts=None):
     """Return a copy of `graph` with `proposition` + `fuzzy` on every node and
     edge (and the redundant `desc` dropped), plus a top-level `semantics`
@@ -309,7 +286,6 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
     gate text in ANY field (suffix removed 2026-08-22 — it quoted the
     gate node's whole proposition, leaking an unrevealed node on edge
     reveal); `gate_id` remains the machine-readable link."""
-    C.check_semantics(semantics)
     glossary = glossary or {}
     prior_reasons = prior_reasons or {}
     lr_reasons = lr_reasons or {}
@@ -325,12 +301,12 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
         prop = prop_of[n["id"]]
         m["proposition"] = prop
         blurb = prior_reasons.get(n["id"])
-        kw = {"semantics": semantics, "internal": n["id"] in internal}
+        kw = {"internal": n["id"] in internal}
         m["fuzzy"] = node_fuzzy(n, prop,
                                 blurb=blurb if prior_reason else None,
                                 template=prior_template, **kw)
         from .reasons import blurb_eligible
-        if blurb_eligible(n, semantics):
+        if blurb_eligible(n):
             m["prior_template"] = node_fuzzy(n, prop, **kw)
             if blurb:
                 m["prior_reason"] = blurb
@@ -343,13 +319,12 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
         tp = prop_of.get(e["target"], e["target"])
         m["proposition"], m["fuzzy"] = edge_text(
             e, sp, tp,
-            lr_reason=reason if lr_reason else None, template=lr_template,
-            semantics=semantics)
-        m["lr_template"] = edge_text(e, sp, tp, semantics=semantics)[1]
+            lr_reason=reason if lr_reason else None, template=lr_template)
+        m["lr_template"] = edge_text(e, sp, tp)[1]
         if reason:
             m["lr_reason"] = reason
         edges.append(m)
-    out = {"nodes": nodes, "edges": edges, "semantics": semantics}
+    out = {"nodes": nodes, "edges": edges, "semantics": C.SEMANTICS}
     for k in ("schema", "hypothesis"):
         if k in graph:
             out[k] = graph[k]

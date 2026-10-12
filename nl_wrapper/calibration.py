@@ -20,19 +20,9 @@ likelihood-ratio modes of nl-wrapper's legacy graph dict — were removed on
 """
 import math
 
-SEMANTICS = ("factors",)
-DEFAULT_SEMANTICS = "factors"
-
-
-def check_semantics(semantics):
-    """Validate a semantics mode name; returns it. "auto" and None read as
-    the one mode."""
-    if semantics in (None, "auto"):
-        return DEFAULT_SEMANTICS
-    if semantics not in SEMANTICS:
-        raise ValueError(f"unknown number semantics {semantics!r} "
-                         f"(expected one of {SEMANTICS})")
-    return semantics
+#: the one reading of a document's numbers, recorded in the gold, the
+#: sidecar and the QC report for the record
+SEMANTICS = "factors"
 
 
 #: the one edge kind of a probability-flow 1.x skeleton: every edge is
@@ -211,9 +201,8 @@ def factor_phrase(up, down, target):
 
 # ── vocabulary block for prompts ───────────────────────────────────────────
 
-def vocabulary_block(semantics=DEFAULT_SEMANTICS):
+def vocabulary_block():
     """Human-readable calibration table to ship in prompts."""
-    check_semantics(semantics)
     lines = ["LIKELIHOOD phrases (for a claim's starting credence — how "
              "likely it is before anything else is revealed):"]
     for lo, hi, c, vs, _ in PRIOR_BINS:
