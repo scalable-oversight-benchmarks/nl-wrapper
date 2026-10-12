@@ -91,7 +91,7 @@ def _branch_table(branches):
 _SIDE_LABEL = {"down": " — EFFECT strand", "mixed": " — MIXED strand"}
 
 
-def _undercut_edges(graph):
+def _gated_edges(graph):
     """[(edge_key, source, target, [undercutter ids])] per undercut edge."""
     out = []
     for e in graph["edges"]:

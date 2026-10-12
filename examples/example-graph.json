@@ -180,7 +180,7 @@
       "etype": "defeas",
       "lr": 4.8204,
       "label": "",
-      "undercutter_id": "node-5"
+      "gate_id": "node-5"
     },
     {
       "id": "e2",
@@ -229,7 +229,7 @@
       "etype": "undermine",
       "lr": 0.2613,
       "label": "",
-      "undercutter_id": "node-17"
+      "gate_id": "node-17"
     },
     {
       "id": "e8",

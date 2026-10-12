@@ -12,7 +12,7 @@ from nl_wrapper.schemas import CoupledPair, CouplingVerdict, StrandScreen, Topic
 EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
          {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
          {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3,
-          "undercutter_id": "u1"},
+          "gate_id": "u1"},
          {"source": "b2", "target": "b1", "etype": "defeas", "lr": 2.0},
          {"source": "u2", "target": "u1", "etype": "defeas", "lr": 2.0}]
 G = {"nodes": [{"id": n, "ntype": "hypothesis" if n == "hypothesis" else "ordinary"}
@@ -24,8 +24,8 @@ GL = {"hypothesis": "the hypothesis", "a1": "claim a1", "a2": "claim a2",
 TOPIC = Topic(hypothesis="rc", world="w", tone="t",
               branch_hints=[{"branch_id": "a1", "domain": "dA"},
                             {"branch_id": "b1", "domain": "dB"}],
-              undercut_hints=[{"edge": "b1->hypothesis",
-                               "undercutter_domain": "dU"}],
+              gate_hints=[{"edge": "b1->hypothesis",
+                               "gate_domain": "dU"}],
               subtopic_overlaps=[{"a": "a1", "b": "b1",
                                   "note": "planner suspected overlap"}])
 
@@ -36,10 +36,10 @@ def test_cluster_pairs_enumeration():
     # branch x branch, uc x other branch, AND uc x its host branch (the
     # Ardmore class — undercut gate only judges the head family)
     assert ("a1", "b1") in keys
-    assert ("a1", "b1->hypothesis/undercutter") in keys
-    assert ("b1", "b1->hypothesis/undercutter") in keys
+    assert ("a1", "b1->hypothesis/gate") in keys
+    assert ("b1", "b1->hypothesis/gate") in keys
     hostp = next(p for p in pairs
-                 if tuple(p["key"]) == ("b1", "b1->hypothesis/undercutter"))
+                 if tuple(p["key"]) == ("b1", "b1->hypothesis/gate"))
     assert hostp["meet"] == GL["hypothesis"]         # attacked target is hypothesis here
     assert "legitimately engages" in hostp["hint"]
     # residual hint rides on the matching pair

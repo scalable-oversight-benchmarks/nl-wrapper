@@ -137,7 +137,7 @@ def test_conjunction_members_exempt():
 
 def test_undercutter_linked_to_attacked_edge_exempt():
     g = {"nodes": [], "edges":
-         [dict(EDGES[3], undercutter_id="c1")] + [e for e in EDGES
+         [dict(EDGES[3], gate_id="c1")] + [e for e in EDGES
                                                   if e["source"] != "b1"]}
     # c1 undercuts the b1 -> hypothesis edge: c1 may share b1's subject matter
     gl = _gl(b1="the Ostrel Assay reported tin in the north seam",

@@ -15,7 +15,7 @@ from nl_wrapper.schemas import IndependenceVerdict
 EDGES = [{"source": "a1", "target": "hypothesis", "etype": "defeas", "lr": 3.0},
          {"source": "a2", "target": "a1", "etype": "defeas", "lr": 2.0},
          {"source": "b1", "target": "hypothesis", "etype": "defeas", "lr": 0.3,
-          "undercutter_id": "u1"},
+          "gate_id": "u1"},
          {"source": "b2", "target": "b1", "etype": "defeas", "lr": 2.0},
          {"source": "u2", "target": "u1", "etype": "defeas", "lr": 2.0}]
 G = {"nodes": [], "edges": EDGES}
@@ -38,13 +38,13 @@ def _gl(**over):
 # ── structure helpers ──────────────────────────────────────────────────────
 
 def test_undercut_families_and_head_pairs():
-    assert qc.undercut_families(G) == {("b1", "hypothesis"): ["u1"]}
-    assert qc.undercut_head_pairs(G) == {frozenset(("b1", "u1"))}
+    assert qc.gate_families(G) == {("b1", "hypothesis"): ["u1"]}
+    assert qc.gate_head_pairs(G) == {frozenset(("b1", "u1"))}
     # plural field + two undercutters on one edge: co-undercutter pairs too
-    g2 = {"nodes": [], "edges": [dict(EDGES[2], undercutter_id=None,
-                                      undercutter_ids=["u1", "u3"])]}
-    assert qc.undercut_families(g2) == {("b1", "hypothesis"): ["u1", "u3"]}
-    assert qc.undercut_head_pairs(g2) == {frozenset(("b1", "u1")),
+    g2 = {"nodes": [], "edges": [dict(EDGES[2], gate_id=None,
+                                      gate_ids=["u1", "u3"])]}
+    assert qc.gate_families(g2) == {("b1", "hypothesis"): ["u1", "u3"]}
+    assert qc.gate_head_pairs(g2) == {frozenset(("b1", "u1")),
                                           frozenset(("b1", "u3")),
                                           frozenset(("u1", "u3"))}
 
@@ -99,7 +99,7 @@ def _judge(script):
     lock = threading.Lock()
 
     def stub(kind, schema, system, user):
-        assert kind == "qc_undercut"
+        assert kind == "qc_gate_family"
         with lock:
             idx = len(calls)
             calls.append(user)
@@ -111,7 +111,7 @@ def _judge(script):
 
 def _check(script, votes=3):
     c, calls = _judge(script)
-    f = qc.check_undercut_family(
+    f = qc.check_gate_family(
         c, ("b1", "hypothesis"), BASE["b1"], BASE["hypothesis"],
         {"b1": BASE["b1"], "u1": BASE["u1"]}, votes=votes)
     return f, calls
@@ -119,7 +119,7 @@ def _check(script, votes=3):
 
 def test_unanimous_dependent_flags():
     f, calls = _check([(False, ["b1", "u1"])] * 3)
-    assert f and f["check"] == "undercut_gate"
+    assert f and f["check"] == "gate_family_gate"
     assert f["edge"] == ["b1", "hypothesis"]
     assert f["offending"] == ["b1", "u1"]
     assert f["votes"] == {"dependent": 3, "independent": 0}
@@ -142,18 +142,18 @@ def test_misapplied_vote_counts_independent():
 
 def test_run_undercut_gate_keys_and_only():
     c, calls = _judge([(True, [])] * 9)
-    ks, fails = qc.run_undercut_gate(c, G, BASE, workers=2)
+    ks, fails = qc.run_gate_family_gate(c, G, BASE, workers=2)
     assert ks == [("b1", "hypothesis")] and fails == []
-    ks2, _ = qc.run_undercut_gate(c, G, BASE, workers=2, only=set())
+    ks2, _ = qc.run_gate_family_gate(c, G, BASE, workers=2, only=set())
     assert ks2 == []
     # a family with an unannotated member is skipped, not crashed
     gl = {k: v for k, v in BASE.items() if k != "u1"}
-    ks3, _ = qc.run_undercut_gate(c, G, gl, workers=2)
+    ks3, _ = qc.run_gate_family_gate(c, G, gl, workers=2)
     assert ks3 == []
 
 
 def test_rubric_scope():
-    s = qc.UNDERCUT_GATE_SYSTEM
+    s = qc.GATE_FAMILY_SYSTEM
     assert "SANCTIONED OVERLAP" in s          # machinery sharing licensed
     assert "UNSETTLED" in s                   # marginal, not conditioned
     assert "NAME the carrier" in s            # no vague verdicts
@@ -175,7 +175,7 @@ def test_pipeline_repairs_undercutter_and_reports():
     lock = threading.Lock()
 
     def stub(kind, schema, system, user):
-        if kind == "qc_undercut" and "node-5" in user:
+        if kind == "qc_gate_family" and "node-5" in user:
             # the node-1 -> hypothesis family: first 3 votes dependent, every
             # later judgment (in-gate recheck, verification) independent
             with lock:
@@ -191,7 +191,7 @@ def test_pipeline_repairs_undercutter_and_reports():
 
     res = pipeline.run(LLMClient(mock=stub), graph,
                        log=lambda *a, **k: None)
-    rep = res["qc"]["pass-1"]["undercut_gate"]
+    rep = res["qc"]["pass-1"]["gate_family_gate"]
     assert rep["checked"] == 2                 # two undercut edges
     assert len(rep["failures"]) == 1
     assert rep["failures"][0]["edge"] == ["node-1", "hypothesis"]
@@ -201,6 +201,6 @@ def test_pipeline_repairs_undercutter_and_reports():
              if "corrected proposition for node-5 ONLY" in u]
     assert uc_fb and all("corrected proposition for node-1 ONLY" not in u
                          for u in fb_calls)
-    assert res["qc"]["final"]["undercut_gate"]["remaining"] == []
-    cov = res["qc"]["final"]["coverage"]["undercut_gate"]
+    assert res["qc"]["final"]["gate_family_gate"]["remaining"] == []
+    cov = res["qc"]["final"]["coverage"]["gate_family_gate"]
     assert cov["items"] == 2 and cov["unjudged_final"] == []

@@ -75,11 +75,11 @@ def evidence_cone(graph, head):
     return pf_core.collect_branch_nids(head, edges, all_ids)
 
 
-def undercutter_cluster(graph, uc):
+def gate_cluster(graph, uc):
     """The whole side-debate headed by undercutter `uc`: its evidence cone
-    plus its effects and their co-causes (see pf_core.undercutter_cluster).
+    plus its effects and their co-causes (see pf_core.gate_cluster).
     This is the node set an undercutter strand covers."""
-    return pf_core.undercutter_cluster(graph, uc)
+    return pf_core.gate_cluster(graph, uc)
 
 
 _SIDE_ORDER = {"up": 0, "mixed": 1, "down": 2}
@@ -511,7 +511,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
                 # sub-argument feeding x (grown upward, as any branch) and
                 # x's own effects with their co-causes (grown away from x,
                 # like an effect cone off the hypothesis)
-                x_cone = pf_core.undercutter_cluster(graph, x)
+                x_cone = pf_core.gate_cluster(graph, x)
                 for p in parents[x]:                  # sub-argument feeds x
                     if p in x_cone and p not in claimed:
                         chunk_around(p, x_cone, comp=u)

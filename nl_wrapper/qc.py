@@ -971,11 +971,6 @@ _DATED_RE = re.compile(
     r"\b(" + "|".join(sorted(_PV_CALENDAR)) + r"|[12]\d{3})\b", re.I)
 
 
-def _edge_undercutters(e):
-    """The gate ids attached to one edge (either schema spelling)."""
-    return _edge_gates(e)
-
-
 def _hypothesis_of(graph):
     return next((n["id"] for n in graph.get("nodes") or []
                  if n.get("ntype") == "hypothesis"), None)
@@ -995,7 +990,7 @@ def _evidence_geometry(props, graph):
     CPD), so the link recorded is (G, T): G and S are marginally
     independent co-parents, nothing above G reaches S. Their sanctioned
     surface overlap (the gate must engage the gated inference's machinery)
-    is carried by `undercut_head_pairs`, and their independence is judged
+    is carried by `gate_head_pairs`, and their independence is judged
     by the undercut gate.
 
     The geometry is the FULL DAG (ruling 2026-10-08): the hypothesis is an
@@ -1010,7 +1005,7 @@ def _evidence_geometry(props, graph):
     for c in graph.get("conjunctions") or []:
         links += [(s, c["target"]) for s in c["sources"]]
     for e in graph["edges"]:
-        for uc in _edge_undercutters(e):
+        for uc in _edge_gates(e):
             links.append((uc, e["target"]))
     conj_pairs = {frozenset((a, b)) for g in graph.get("conjunctions") or []
                   for a in g["sources"] for b in g["sources"] if a != b}
@@ -1051,7 +1046,7 @@ class PairGeometry:
     def __init__(self, props, graph, hyp_id):
         self.hyp = hyp_id
         _l, self.reach, self.anc, self.conj = _evidence_geometry(props, graph)
-        self.uc = undercut_head_pairs(graph)
+        self.uc = gate_head_pairs(graph)
         self.sib = set()
         tgt_sources = {}
         for e in graph["edges"]:
@@ -1092,7 +1087,7 @@ def pair_geometry(glossary, graph, hyp_id):
     return PairGeometry(props, graph, hyp_id)
 
 
-def undercut_families(graph):
+def gate_families(graph):
     """{(source, target): [undercutter ids]} for every undercut edge. In
     the BN lowering the source and the edge's undercutters are co-parents
     of the latent splice node (X = source AND NOT U), so the family
@@ -1101,10 +1096,10 @@ def undercut_families(graph):
     dependence is the modelled explaining-away."""
     return {(e["source"], e["target"]): sorted(ucs, key=str)
             for e in graph["edges"]
-            if (ucs := _edge_undercutters(e))}
+            if (ucs := _edge_gates(e))}
 
 
-def undercut_head_pairs(graph):
+def gate_head_pairs(graph):
     """Pairs within one undercut family — frozensets of (source,
     undercutter) and (undercutter, undercutter) for each undercut edge.
     These pairs must be marginally independent (the undercut gate judges
@@ -1114,7 +1109,7 @@ def undercut_head_pairs(graph):
     nets (`prop_variety`, `coupling_candidates`) therefore skip them —
     string overlap there is sanctioned engagement, not a leak."""
     out = set()
-    for (s, _t), ucs in undercut_families(graph).items():
+    for (s, _t), ucs in gate_families(graph).items():
         members = [s, *ucs]
         for i, a in enumerate(members):
             for b in members[i + 1:]:
@@ -1145,7 +1140,7 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
         independent co-parents of the latent splice, but the head must
         engage the attacked inference's machinery, so surface overlap is
         sanctioned — the judged undercut gate owns their independence
-        (see `undercut_head_pairs`);
+        (see `gate_head_pairs`);
       - pairs with SHARED UPSTREAM EVIDENCE (a common ancestor in the
         directed evidence graph): both descend from one source, which
         licenses shared anchors the way a chain does. A collider
@@ -1177,7 +1172,7 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
     judged check). Returns collision dicts; `nodes` is sorted."""
     props = {nid: str(p) for nid, p in glossary.items() if nid != hyp_id}
     links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
-    uc_pairs = undercut_head_pairs(graph)
+    uc_pairs = gate_head_pairs(graph)
 
     # strand components (the fallback when no strand map is given):
     # undirected connectivity over the same links with the hypothesis
@@ -1891,11 +1886,11 @@ def run_coparent_gate(client, graph, glossary, workers, only=None,
 # geometry of co-parent parents, so the family {S} + undercutters must be
 # MARGINALLY independent. The co-parent gate never sees the family (an
 # undercutter is not a parent of T), and the anchor nets deliberately
-# exempt its pairs (`undercut_head_pairs`: the head must engage the
+# exempt its pairs (`gate_head_pairs`: the head must engage the
 # attacked inference's machinery, so surface overlap is sanctioned).
 # This gate is the judged check those exemptions defer to.
 
-UNDERCUT_GATE_SYSTEM = """\
+GATE_FAMILY_SYSTEM = """\
 You will be given one causal link from a fictional case — a claim (the
 SOURCE, a cause) put forward as acting on an outcome (the TARGET); arrows
 run from cause to effect — plus one or more UNDERCUTTER claims. An
@@ -1956,17 +1951,17 @@ offending (a list of ids, empty when independent), and note (one line
 naming the carrier)."""
 
 
-def undercut_gate_system(effects=None):
+def gate_family_system(effects=None):
     """The undercut-gate prompt for a family. With no recorded effect (a
-    0.x undercutter) it is UNDERCUT_GATE_SYSTEM verbatim; for 1.2 gates
+    0.x undercutter) it is GATE_FAMILY_SYSTEM verbatim; for 1.2 gates
     (`effects` = {gate id: effect}) the hard-gate description ("voids the
     link … does not act this time") is widened to what a gate does — the
     independence test itself is unchanged, since it leaves the target
     unsettled: the gate and the source interact only in the target's CPT
     and are marginally independent by design."""
     if not effects or not any(effects.values()):
-        return UNDERCUT_GATE_SYSTEM
-    s = UNDERCUT_GATE_SYSTEM
+        return GATE_FAMILY_SYSTEM
+    s = GATE_FAMILY_SYSTEM
     s = s.replace(
         "undercutter argues neither for nor against either endpoint: it "
         "voids the\nlink itself, describing a condition under which the "
@@ -1994,18 +1989,18 @@ def undercut_gate_system(effects=None):
         "is dependent. (The\nexample pair below is a switch-off gate; the "
         "same test applies to a\ngate that weakens, strengthens or "
         "reverses the link.)")
-    assert s != UNDERCUT_GATE_SYSTEM
+    assert s != GATE_FAMILY_SYSTEM
     return s
 
 
-def check_undercut_family(client, edge, src_prop, tgt_prop, sources,
+def check_gate_family(client, edge, src_prop, tgt_prop, sources,
                           votes=COPARENT_VOTES, effects=None):
     """One undercut family — the attacked edge's source plus its
     undercutter(s) — judged by BEST-OF-`votes` majority (the same voting
     machinery and rationale as `check_coparents`). `edge` is the (source,
     target) key; `sources` is {node_id: proposition} for the source and
     every undercutter; `effects` {gate id: effect} labels 1.2 gates by
-    what they do (undercut_gate_system). Returns None on pass, else a
+    what they do (gate_family_system). Returns None on pass, else a
     failure dict. A dependent vote that cannot name >= 2 listed ids is a
     misapplication and counts as an independent vote."""
     s_id = edge[0]
@@ -2018,10 +2013,10 @@ def check_undercut_family(client, edge, src_prop, tgt_prop, sources,
            + ("   (the link's source claim — the cause)" if nid == s_id
               else gating.judge_role(effects.get(nid)))
            for nid, p in sources.items()])
-    system = undercut_gate_system(effects)
+    system = gate_family_system(effects)
 
     def _vote(_i):
-        v = client.structured(kind="qc_undercut",
+        v = client.structured(kind="qc_gate_family",
                               schema=IndependenceVerdict,
                               system=system, user=user)
         off = [i for i in v.offending if i in sources]
@@ -2045,7 +2040,7 @@ def check_undercut_family(client, edge, src_prop, tgt_prop, sources,
     thresh = len(dep) // 2 + 1
     common = [i for i in sorted(counts) if counts[i] >= thresh]
     offending = common if len(common) >= 2 else sorted(counts)
-    return {"check": "undercut_gate", "edge": list(edge),
+    return {"check": "gate_family_gate", "edge": list(edge),
             "offending": offending,
             "offending_texts": {i: sources[i] for i in offending},
             "votes": {"dependent": len(dep), "independent": ind},
@@ -2053,13 +2048,13 @@ def check_undercut_family(client, edge, src_prop, tgt_prop, sources,
                                  "with the attacked edge's source"}
 
 
-def run_undercut_gate(client, graph, glossary, workers, only=None,
+def run_gate_family_gate(client, graph, glossary, workers, only=None,
                       prime=True):
-    """The judged pass over `undercut_families`. Returns (list of edge
+    """The judged pass over `gate_families`. Returns (list of edge
     keys checked, failures). `only` restricts to the given (source,
     target) keys."""
     jobs = {}
-    for key, ucs in undercut_families(graph).items():
+    for key, ucs in gate_families(graph).items():
         if only is not None and key not in only:
             continue
         s, t = key
@@ -2068,8 +2063,8 @@ def run_undercut_gate(client, graph, glossary, workers, only=None,
             continue
         effects = {uc: gating.effect_of(graph, uc, s, t) for uc in ucs}
         jobs[key] = (lambda key=key, members=members, effects=effects: _guard(
-            {"check": "undercut_gate", "edge": list(key), "offending": []},
-            lambda: check_undercut_family(
+            {"check": "gate_family_gate", "edge": list(key), "offending": []},
+            lambda: check_gate_family(
                 client, key, glossary[key[0]], glossary[key[1]],
                 {m: glossary[m] for m in members}, effects=effects)))
     res = _pmap(jobs, workers, prime=prime)
@@ -2192,7 +2187,7 @@ def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
          members of one conjunction, not direct co-parents of one target
          (the co-parent gate's jurisdiction), and not an undercut-family
          head pair (the undercut gate's jurisdiction — see
-         `undercut_head_pairs`);
+         `gate_head_pairs`);
       2. signal — they share a non-topical invented entity, a >=
          `min_ngram`-token content window, or >= `token_overlap_at`
          informative tokens (stop/register words, exempt-text vocabulary
@@ -2631,7 +2626,7 @@ def linked_claims(graph):
 
     for e in graph["edges"]:
         _link(e["source"], e["target"])
-        for g in _edge_undercutters(e):
+        for g in _edge_gates(e):
             _link(g, e["source"])
             _link(g, e["target"])
     for c in graph.get("conjunctions") or []:

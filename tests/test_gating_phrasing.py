@@ -15,7 +15,7 @@ def _skeleton(with_gates=True):
         e = {"id": f"e{i}", "source": s, "target": t, "etype": "defeas",
              "lr": lr, "up": 2.0, "down": 0.5, "label": ""}
         if uc:
-            e["undercutter_id"] = uc
+            e["gate_id"] = uc
             if with_gates:
                 e["gate"] = {"node": uc, "up": 1.0, "down": 1.0,
                              "effect": effect}
@@ -76,8 +76,8 @@ def test_legacy_undercutter_strings_are_unchanged():
             "this link") in a
     assert gating.phrasing(None) == gating.LEGACY_PHRASING == annotate._UC_PHRASING
     assert gating.mint_header([None]).startswith("NAME THE UNDERCUTTER STRAND")
-    assert qc.undercut_gate_system(None) is qc.UNDERCUT_GATE_SYSTEM
-    assert qc.undercut_gate_system({"G1": None}) is qc.UNDERCUT_GATE_SYSTEM
+    assert qc.gate_family_system(None) is qc.GATE_FAMILY_SYSTEM
+    assert qc.gate_family_system({"G1": None}) is qc.GATE_FAMILY_SYSTEM
     assert topic_select.topic_system(False, False) is topic_select.TOPIC_SYSTEM
     assert topic_select.topic_system(True, False) is topic_select.TOPIC_SYSTEM_NEG
     assert gating.stage1_count_line(3, 2, False).endswith(
@@ -90,7 +90,7 @@ def test_minting_judge_and_stage1_wording_follow_the_effect():
     item = gating.mint_item("C->H", ["G2"], "strengthened")
     assert "gated by G2" in item and "strengthens the link (strengthened)" in item
     assert 'return key "C->H"' in item
-    sysp = qc.undercut_gate_system({"G2": "strengthened"})
+    sysp = qc.gate_family_system({"G2": "strengthened"})
     assert "CHANGES the link itself" in sysp and "voids the\nlink" not in sysp
     assert "left UNSETTLED" in sysp               # the marginal test stands
     assert gating.judge_role("reversed") == "   (gate — reverses the link while it holds)"

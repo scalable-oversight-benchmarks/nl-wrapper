@@ -64,7 +64,7 @@ def test_clean_run_reports_full_coverage():
     res = _run(pipeline.oracle_mock(GRAPH))
     cov = res["qc"]["final"]["coverage"]
     assert set(cov) == {"edge_gate", "restatement_gate", "coparent_gate",
-                        "undercut_gate", "coupling_gate", "cluster_gate",
+                        "gate_family_gate", "coupling_gate", "cluster_gate",
                         "prior_gate", "blurb_gate",
                         # 1.2-document families: empty on a 0.x graph
                         "evidence_gate", "observation_gate", "gate_text_gate"}

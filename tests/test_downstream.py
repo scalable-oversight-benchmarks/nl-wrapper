@@ -313,7 +313,7 @@ def test_mock_run_is_clean_on_the_downstream_fixture():
     for key in ("negation", "dangling", "verdict", "prop_variety"):
         assert fin[key] == [], key
     assert res["qc"]["pass-1"]["coparent_gate"]["checked"] == 3
-    assert res["qc"]["pass-1"]["undercut_gate"]["checked"] == 3
+    assert res["qc"]["pass-1"]["gate_family_gate"]["checked"] == 3
     # effects get background-rate blurbs; co-cause roots get source blurbs
     nodes = {n["id"]: n for n in res["gold"]["nodes"]}
     assert "prior_reason" in nodes["node-21"] and "prior_reason" in nodes["node-22"]
@@ -426,10 +426,10 @@ def _uc_effect_graph():
 
 def test_undercutter_effects_are_effect_side_nodes_of_their_side_debate():
     g = _uc_effect_graph()
-    assert pf_core.undercutter_heads(g) == ["u"]
-    assert pf_core.undercutter_effects(g) == {"v": "u", "w": "u"}
+    assert pf_core.gate_nodes(g) == ["u"]
+    assert pf_core.gate_effects(g) == {"v": "u", "w": "u"}
     assert pf_core.effect_side(g) == {"v", "w"}          # not descendants of H
-    assert pf_core.undercutter_cluster(g, "u") == {"u", "pu", "v", "k", "w"}
+    assert pf_core.gate_cluster(g, "u") == {"u", "pu", "v", "k", "w"}
     narr = chunking.narrators(g)
     assert narr[("u", "v")] == "v" and narr[("k", "v")] == "v" and narr[("v", "w")] == "w"
     assert narr[("a", "h")] == "a"
@@ -480,5 +480,5 @@ def test_undercutter_strand_covers_its_effects():
                        log=lambda *a, **k: None)
     from nl_wrapper.pipeline import _strand_map
     strands, n2s = _strand_map(g, res["topic"])
-    assert n2s["v"] == n2s["w"] == n2s["k"] == n2s["u"] == "a->h/undercutter"
+    assert n2s["v"] == n2s["w"] == n2s["k"] == n2s["u"] == "a->h/gate"
     assert res["qc"]["final"]["unreasoned_edges"] == []

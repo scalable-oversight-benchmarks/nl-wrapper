@@ -39,7 +39,7 @@ def test_combined_seeds_all_edge_reasons():
     # one call per non-hypothesis node; with the oracle (no repairs) NO separate
     # edge-reason generation happens at all
     n_uc_src = len({(e["source"], e["target"]) for e in GRAPH["edges"]
-                    if e.get("undercutter_id") or e.get("undercutter_ids")})
+                    if e.get("gate_id") or e.get("gate_ids")})
     assert kinds.count("annotate_edges_uc") == n_uc_src
     assert (kinds.count("annotate_edges") + n_uc_src
             == len(GRAPH["nodes"]) - 1)
@@ -138,7 +138,7 @@ def test_topdown_order_and_edges_per_call():
         if e["source"] in pos and e["target"] in pos:
             assert pos[e["target"]] < pos[e["source"]], e["id"]
         # undercutter after the attacked edge's source
-        uc = e.get("undercutter_id")
+        uc = e.get("gate_id")
         if uc and uc in pos and e["source"] in pos:
             assert pos[e["source"]] < pos[uc], (e["id"], uc)
     # node-8 has two outgoing defeasible edges -> both in its one call
@@ -158,8 +158,8 @@ def test_undercutter_sees_attacked_link_text():
                  
                  log=lambda *a, **k: None)
     users = [u for k, u in prompts if k == "annotate_edges"]
-    uc_edges = {e["undercutter_id"]: e for e in GRAPH["edges"]
-                if e.get("undercutter_id")}
+    uc_edges = {e["gate_id"]: e for e in GRAPH["edges"]
+                if e.get("gate_id")}
     assert uc_edges, "example graph should carry an undercutter"
     for uc, e in uc_edges.items():
         u = next(x for x in users if f"YOUR NODE — {uc} " in x)
@@ -305,7 +305,7 @@ def test_one_call_per_node_props_and_edges_together():
     pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
                  log=lambda *a, **k: None)
     n_uc_src = len({(e["source"], e["target"]) for e in GRAPH["edges"]
-                    if e.get("undercutter_id") or e.get("undercutter_ids")})
+                    if e.get("gate_id") or e.get("gate_ids")})
     assert kinds.count("annotate_edges_uc") == n_uc_src
     assert (kinds.count("annotate_edges") + n_uc_src
             == len(GRAPH["nodes"]) - 1)

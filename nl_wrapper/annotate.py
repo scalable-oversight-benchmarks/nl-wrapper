@@ -23,9 +23,9 @@ from . import calibration as C
 from . import chunking, gating, pf_core
 from .schemas import (
     ChunkAnnotation,
+    GateHint,
     NodeAnnotationWithEdges,
     NodeAnnotationWithEdgesUC,
-    UndercutHint,
 )
 
 # One node per call, hypothesis-outward: on the cause side a node comes
@@ -628,7 +628,7 @@ class _Geometry:
     def __init__(self, graph):
         self.nmap = {n["id"]: n for n in graph["nodes"]}
         self.down = pf_core.effect_side(graph)
-        self.uc_effects = pf_core.undercutter_effects(graph)   # node -> its undercutter
+        self.uc_effects = pf_core.gate_effects(graph)   # node -> its undercutter
         self.side = pf_core.side_effects(graph)       # effects of cause-side claims
         self.inc, self.out, self.narrated = {}, {}, {}
         for e in graph["edges"]:
@@ -892,16 +892,16 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
     tail = []
     ns = (node_strands or {}).get(nid)
     if ns is None and strand_map:
-        reg = {h.edge: h.undercutter_domain
-               for h in getattr(topic, "undercut_hints", []) or []}
+        reg = {h.edge: h.gate_domain
+               for h in getattr(topic, "gate_hints", []) or []}
         for e in graph["edges"]:
             mkey = f"{e['source']}->{e['target']}"
             if mkey not in reg:
                 continue
             ucs = pf_core.edge_gates(e)
             if any(nid == uc or nid in
-                   chunking.undercutter_cluster(graph, uc) for uc in ucs):
-                ns = {"label": f"{mkey}/undercutter",
+                   chunking.gate_cluster(graph, uc) for uc in ucs):
+                ns = {"label": f"{mkey}/gate",
                       "domain": reg[mkey],
                       "avoid": [s["label"] for s in strand_map]}
                 break
@@ -914,8 +914,8 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
                         "strands' territories or materials — in "
                         "particular: "
                         + ", ".join(f"[{a}]" for a in ns["avoid"]))
-        minted_now = [(f"{h.edge}/undercutter", h.undercutter_domain)
-                      for h in getattr(topic, "undercut_hints", [])
+        minted_now = [(f"{h.edge}/gate", h.gate_domain)
+                      for h in getattr(topic, "gate_hints", [])
                       or []]
         am = [(lb, d) for lb, d in minted_now if lb != ns["label"]]
         if am:
@@ -1046,7 +1046,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         # the domain can fit what really landed there; the call runs at
         # high effort — see client.KIND_EFFORT["annotate_edges_uc"])
         minted_keys = {h.edge for h in
-                       getattr(topic, "undercut_hints", []) or []}
+                       getattr(topic, "gate_hints", []) or []}
         mint = []
         for e in geo.narrated.get(nid, ()):
             mkey = f"{e['source']}->{e['target']}"
@@ -1058,7 +1058,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             tail.append(gating.mint_header([eff for _, _, eff in mint]))
             for mkey, ucs, eff in mint:
                 tail.append(gating.mint_item(mkey, ucs, eff))
-            ask += (" Also return one undercutter_domains entry per "
+            ask += (" Also return one gate_domains entry per "
                     "link listed above, keyed by the exact edge "
                     "key shown.")
         tail += ["", ask]
@@ -1076,12 +1076,12 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             for mkey, _ucs, _eff in mint:
                 if mkey in mint_ok:
                     continue
-                got_d = next((d.undercutter_domain for d in
-                              getattr(ann, "undercutter_domains", [])
+                got_d = next((d.gate_domain for d in
+                              getattr(ann, "gate_domains", [])
                               if d.edge == mkey
-                              and d.undercutter_domain.strip()), None)
+                              and d.gate_domain.strip()), None)
                 if got_d is None:
-                    errs.append(f"missing undercutter_domains entry for "
+                    errs.append(f"missing gate_domains entry for "
                                 f"edge key \"{mkey}\"")
                 else:
                     mint_ok[mkey] = got_d.strip()
@@ -1147,8 +1147,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         # exists by its turn); a persistently missing mint degrades soft:
         # the undercutter cluster simply stays strand-less
         for mkey, dom in mint_ok.items():
-            topic.undercut_hints.append(
-                UndercutHint(edge=mkey, undercutter_domain=dom))
+            topic.gate_hints.append(
+                GateHint(edge=mkey, gate_domain=dom))
     # theme "" by design: nothing downstream consumes the chunk theme, so
     # the combined call does not ask for one (see NodeAnnotationWithEdges)
     return (ChunkAnnotation(theme="",

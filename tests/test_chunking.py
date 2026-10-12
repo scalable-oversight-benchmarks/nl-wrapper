@@ -17,7 +17,7 @@ def _e(s, t, lr=3.0, uc=None):
     d = {"id": f"e{s}{t}", "source": s, "target": t, "etype": "defeas",
          "lr": lr, "label": ""}
     if uc:
-        d["undercutter_id"] = uc
+        d["gate_id"] = uc
     return d
 
 
@@ -115,7 +115,7 @@ def test_example():
     check(graph, chunks, hyp, label="example")
     owner = {n: c for c in chunks for n in c["own"]}
     for e in graph["edges"]:
-        u = e.get("undercutter_id")
+        u = e.get("gate_id")
         if not u:
             continue
         # edges are narrated source-side, so the undercutter HEAD is OWNED by

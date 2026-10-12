@@ -22,7 +22,7 @@ def test_viewer_has_a_hit_area_per_node_and_edge(tmp_path):
     assert "<script" in page and "const DATA" in page
     # the undercutter link gets its own hit area
     assert page.count('id="hit:undercut:') == sum(
-        1 for e in GRAPH["edges"] if e.get("undercutter_id"))
+        1 for e in GRAPH["edges"] if e.get("gate_id"))
 
 
 def test_viewer_carries_decorated_text():

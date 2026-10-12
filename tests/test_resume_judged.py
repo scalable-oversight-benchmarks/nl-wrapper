@@ -17,7 +17,7 @@ from _cg_fixture import build  # noqa: E402
 from nl_wrapper import pipeline  # noqa: E402
 from nl_wrapper.client import LLMClient  # noqa: E402
 
-QC_KINDS = {"qc_coparents", "qc_undercut", "qc_coupling", "qc_cluster", "qc_dated",
+QC_KINDS = {"qc_coparents", "qc_gate_family", "qc_coupling", "qc_cluster", "qc_dated",
             "qc_restatement", "qc_lr", "qc_factors", "qc_prior", "qc_blurb",
             "qc_evidence", "qc_observation"}
 

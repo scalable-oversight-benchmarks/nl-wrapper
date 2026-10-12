@@ -387,7 +387,7 @@ def enrich(graph, glossary=None, *, prior_reasons=None, lr_reasons=None,
                 m["lr_reason"] = reason
         edges.append(m)
     out = {"nodes": nodes, "edges": edges, "semantics": semantics}
-    for k in ("schema", "topology", "hypothesis"):
+    for k in ("schema", "hypothesis"):
         if k in graph:
             out[k] = graph[k]
     # conjunctive groups: preserved verbatim; a 1.2 constitutive group

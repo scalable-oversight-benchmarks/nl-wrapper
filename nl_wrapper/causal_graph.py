@@ -67,7 +67,6 @@ META_GROUND_TRUTH = "ground_truth"       # per variable; the sampled world — N
 META_CLUSTER = "cluster"                 # per variable; pf's generator strand tag
 Q_DEFAULT = 0.5                          # pf reveal's default when the key is absent
 Q_GATE_SOURCE = 0.0                      # forced by pf reveal for a gate source
-TOPOLOGY_RADIAL = "radial"
 
 
 def detect_schema(doc):
@@ -271,7 +270,6 @@ class Loaded:
     nodes: dict                      # id -> NodeInfo, skeleton only, document order
     edges: list                      # EdgeInfo, skeleton only, document order
     evidence: dict                   # parent id -> EvidenceInfo
-    topology: str = TOPOLOGY_RADIAL
     version: str = ""
 
     def node(self, nid):
@@ -587,7 +585,7 @@ def legacy_skeleton(loaded, evidence_observed="true"):
       whole + parts are co-chunked atomically as conjunction members are;
       the per-part text is generated from the group.
     - evidence nodes are not skeleton nodes; they ride on `evidence`.
-    `schema`, `topology`, `hypothesis` are stamped for dispatch."""
+    `schema` and `hypothesis` are stamped for dispatch."""
     nodes = []
     for n in loaded.nodes.values():
         if n.id == loaded.hypothesis:
@@ -643,7 +641,7 @@ def legacy_skeleton(loaded, evidence_observed="true"):
                             if e.get("gate") and e["gate"]["node"] == g["node"]
                             and e["source"] == g["source"]
                             and e["target"] == g["target"]), None)
-    out = {"schema": SCHEMA_CAUSAL_GRAPH, "topology": loaded.topology,
+    out = {"schema": SCHEMA_CAUSAL_GRAPH,
            "nodes": nodes, "edges": edges, "gates": gates,
            # `observed` and `factor` follow the POLICY, not the document's
            # drawn outcome: "true" (the game's rule — a claim's virtual

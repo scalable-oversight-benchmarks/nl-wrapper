@@ -103,7 +103,7 @@ def gate_effect(edge):
     return eff if eff in EFFECTS else None
 
 
-def undercutters(edge):
+def gates_of(edge):
     """The gate ids attached to a skeleton edge (see pf_core.edge_gates)."""
     from .pf_core import edge_gates
     return edge_gates(edge)
@@ -112,14 +112,14 @@ def undercutters(edge):
 def effects_by_edge(graph):
     """{(source, target): effect-or-None} for every gated / undercut edge."""
     return {(e["source"], e["target"]): gate_effect(e)
-            for e in graph["edges"] if undercutters(e)}
+            for e in graph["edges"] if gates_of(e)}
 
 
 def effect_of(graph, uc, source=None, target=None):
     """The effect recorded for gate `uc` (on the (source, target) edge when
     given, else on the first edge it gates), or None."""
     for e in graph["edges"]:
-        if uc in undercutters(e) and (
+        if uc in gates_of(e) and (
                 source is None or (e["source"], e["target"]) == (source, target)):
             return gate_effect(e)
     return None
@@ -202,7 +202,7 @@ def mint_header(effects):
                 "cause does not act on the outcome this time "
                 "(arguing neither for nor against either "
                 "endpoint). For each, return one "
-                "`undercutter_domains` entry — a short "
+                "`gate_domains` entry — a short "
                 "noun-phrase label plus a one-line description of "
                 "the territory that side-debate's claims will "
                 "draw on. It must be about that link's "
@@ -224,7 +224,7 @@ def mint_header(effects):
             "which the cause's influence on the outcome CHANGES — each "
             "link below says how (switched off, weakened, strengthened "
             "or reversed) — arguing neither for nor against either "
-            "endpoint. For each, return one `undercutter_domains` "
+            "endpoint. For each, return one `gate_domains` "
             "entry — a short noun-phrase label plus a one-line "
             "description of the territory that side-debate's claims "
             "will draw on. It must be about HOW that link operates, "

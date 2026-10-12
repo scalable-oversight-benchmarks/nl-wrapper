@@ -53,7 +53,7 @@ def main():
     Path(args.out).write_text(json.dumps(graph, indent=2))
     hyp = next(n for n in graph["nodes"] if n["ntype"] == "hypothesis")
     P = pf_core.run_inference(graph["nodes"], graph["edges"])
-    n_uc = sum(1 for e in graph["edges"] if e.get("undercutter_id"))
+    n_uc = sum(1 for e in graph["edges"] if e.get("gate_id"))
     print(f"Saved {args.out}: {len(graph['nodes'])} nodes, "
           f"{len(graph['edges'])} edges, {n_uc} undercuts "
           f"(seed {args.seed}, hypothesis posterior {P[hyp['id']]:.4f})")

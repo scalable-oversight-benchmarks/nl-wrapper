@@ -75,28 +75,28 @@ def _strand_map(graph, topic):
                         "side": b.get("side", "up")})
         for nid in b["cone"]:
             node2strand[nid] = bid
-    for u in getattr(topic, "undercut_hints", []) or []:
+    for u in getattr(topic, "gate_hints", []) or []:
         e = next((e for e in graph["edges"]
                   if f"{e['source']}->{e['target']}" == u.edge), None)
         if e is None:
             continue
-        strands.append({"label": f"{u.edge}/undercutter",
-                        "domain": u.undercutter_domain, "rungs": []})
+        strands.append({"label": f"{u.edge}/gate",
+                        "domain": u.gate_domain, "rungs": []})
         for uc in pf_core.edge_gates(e):
-            for nid in chunking.undercutter_cluster(graph, uc):
-                node2strand[nid] = f"{u.edge}/undercutter"
+            for nid in chunking.gate_cluster(graph, uc):
+                node2strand[nid] = f"{u.edge}/gate"
     return strands, node2strand
 
 
-def _undercut_domain_maps(graph, topic):
-    """{nid: undercutter_domain} for every undercutter cluster
-    (`topic.undercut_hints`). Those nodes were previously domainless —
+def _gate_domain_maps(graph, topic):
+    """{nid: gate_domain} for every undercutter cluster
+    (`topic.gate_hints`). Those nodes were previously domainless —
     undercutter links are not feed edges, so they sit in no branch cone;
     merged into `node2domain` the undercutter domains join the sub-topic
     pool, so every branch (the host included) is steered out of them and
     vice versa. The attacked edge's own evidence keeps its host branch's
     domain — it argues for/against its target like any branch node."""
-    hints = {h.edge: h for h in getattr(topic, "undercut_hints", []) or []}
+    hints = {h.edge: h for h in getattr(topic, "gate_hints", []) or []}
     if not hints:
         return {}
     overrides = {}
@@ -106,8 +106,8 @@ def _undercut_domain_maps(graph, topic):
         if h is None:
             continue
         for uc in ucs:
-            for nid in chunking.undercutter_cluster(graph, uc):
-                overrides[nid] = h.undercutter_domain
+            for nid in chunking.gate_cluster(graph, uc):
+                overrides[nid] = h.gate_domain
     return overrides
 
 
@@ -134,7 +134,7 @@ def _cluster_pairs(graph, topic, glossary, hyp_id):
     for e in graph["edges"]:
         ucs = pf_core.edge_gates(e)
         if ucs:
-            lab = f"{e['source']}->{e['target']}/undercutter"
+            lab = f"{e['source']}->{e['target']}/gate"
             hb = n2s.get(narr[(e["source"], e["target"])])
             if hb:
                 host[lab] = hb
@@ -481,7 +481,7 @@ def _dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2,
 
 _QC_DET = ("negation", "dangling", "verdict", "prop_variety",
            "blurb_variety", "stale_blurb_frames")
-_QC_GATES = ("coparent_gate", "undercut_gate", "coupling_gate",
+_QC_GATES = ("coparent_gate", "gate_family_gate", "coupling_gate",
              "cluster_gate", "restatement_gate", "edge_gate", "prior_gate",
              "blurb_gate", "evidence_gate", "observation_gate",
              "gate_text_gate")
@@ -671,7 +671,7 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
     branch_labels = {s["label"] for s in base_strands}
     for c in order:
         # the call for an undercut edge's source node also MINTS the
-        # undercutter strand's domain (appended to topic.undercut_hints
+        # undercutter strand's domain (appended to topic.gate_hints
         # inside annotate_chunk_with_edges)
         ann, rs = annotate.annotate_chunk_with_edges(
             client, graph, c, topic,
@@ -687,7 +687,7 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
         annotations[c["id"]] = ann
         # minted undercutter domains flow into node2domain (in place: the
         # repair closures share this dict)
-        node2domain.update(_undercut_domain_maps(graph, topic))
+        node2domain.update(_gate_domain_maps(graph, topic))
         # extend `known` in the chunk's CALL order (not own-order): the
         # next chunk's case ledger must be an append-only extension of
         # this chunk's last call, or the cache prefix breaks at every
@@ -847,13 +847,13 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     # co-parent universe: conjunction members exempt (see qc.coparent_sets);
     # the blurb-variety net keeps the full multi_parent_targets sets
     mpt = qc_checks.coparent_sets(graph)
-    ufam = qc_checks.undercut_families(graph)
+    ufam = qc_checks.gate_families(graph)
     kids_of = {}
     for e in graph["edges"]:
         kids_of.setdefault(e["target"], []).append(e["source"])
     for c in graph.get("conjunctions") or []:
         kids_of.setdefault(c["target"], []).extend(c["sources"])
-    judged = {"edge": {}, "coparent": {}, "undercut": {}, "coupling": {},
+    judged = {"edge": {}, "coparent": {}, "gate_family": {}, "coupling": {},
               "cluster": {}, "restatement": {}, "prior": {}, "blurb": {},
               "evidence": {}, "observation": {}, "gate_text": {}}
     # the observation gate's universe: every claim's linked claims (edges,
@@ -912,7 +912,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         if check == "coparent":
             return (gl.get(key), tuple(gl.get(s) for s in
                                        sorted(mpt.get(key, []))))
-        if check == "undercut":
+        if check == "gate_family":
             return (gl.get(key[0]), gl.get(key[1]),
                     tuple(gl.get(u) for u in ufam.get(key, [])))
         if check == "coupling":
@@ -936,7 +936,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     _ERRKEY = {"edge": lambda f: (f.get("source"), f.get("target")),
                "restatement": lambda f: (f.get("source"), f.get("target")),
                "coparent": lambda f: f.get("target"),
-               "undercut": lambda f: tuple(f.get("edge") or ("?", "?")),
+               "gate_family": lambda f: tuple(f.get("edge") or ("?", "?")),
                "coupling": lambda f: tuple(f.get("nodes") or ("?", "?")),
                "cluster": lambda f: tuple(f.get("strands") or ("?", "?")),
                "prior": lambda f: f.get("node"),
@@ -1219,15 +1219,15 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
     # ── 2a. blind undercut gate (source x undercutters at the splice — the
     #      collider family the co-parent gate cannot see and the anchor nets
-    #      deliberately exempt; see qc.undercut_families) ──────────────────
+    #      deliberately exempt; see qc.gate_families) ──────────────────
     setctx("decorate:2a-undercut-gate")
     if gates and ufam:
-        ks, fails = qc_checks.run_undercut_gate(
+        ks, fails = qc_checks.run_gate_family_gate(
             client, graph, glossary, workers,
-            only=_resume_only("undercut", list(ufam)),
-            prime=_prime_once("undercut"))
+            only=_resume_only("gate_family", list(ufam)),
+            prime=_prime_once("gate_family"))
         n = len(ks)
-        _mark_judged("undercut", ks, fails, glossary, passed_only=True)
+        _mark_judged("gate_family", ks, fails, glossary, passed_only=True)
         fails, errs = _split_gate_errors(fails)
         rem = []
         if fails:
@@ -1248,13 +1248,13 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 repair_chunks({cid: "\n".join(v) for cid, v in fb.items()},
                               dict(fbn))
                 glossary = glossary_now()
-            ks2, rem = qc_checks.run_undercut_gate(
+            ks2, rem = qc_checks.run_gate_family_gate(
                 client, graph, glossary, workers, only=retried,
-                prime=_prime_once("undercut"))
-            _mark_judged("undercut", ks2, rem, glossary)
+                prime=_prime_once("gate_family"))
+            _mark_judged("gate_family", ks2, rem, glossary)
             rem, errs2 = _split_gate_errors(rem)
             errs += errs2
-        report["undercut_gate"] = {"checked": n, "failures": fails,
+        report["gate_family_gate"] = {"checked": n, "failures": fails,
                                    "remaining": rem, "gate_errors": errs}
         lines.append(f"undercut gate: {n} undercut famil"
                      f"{'y' if n == 1 else 'ies'}, "
@@ -2027,7 +2027,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         prev_sib = {f["target"] for f in
                     prev.get("coparent_recheck", {}).get("failures", [])}
         prev_uc = {tuple(f["edge"]) for f in
-                   prev.get("undercut_recheck", {}).get("failures", [])}
+                   prev.get("gate_family_recheck", {}).get("failures", [])}
         prev_coup = {tuple(f["nodes"]) for f in
                      prev.get("coupling_recheck", {}).get("failures", [])}
         prev_cl = {tuple(f["strands"]) for f in
@@ -2089,14 +2089,14 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                      if k[0] in changed or k[1] in changed
                      or any(u in changed for u in us)
                      or k in prev_uc}
-            ukeys |= _uncovered("undercut", live_uf)
+            ukeys |= _uncovered("gate_family", live_uf)
             if ukeys:
-                ks_u, uf = qc_checks.run_undercut_gate(
+                ks_u, uf = qc_checks.run_gate_family_gate(
                     client, graph, gl, workers, only=ukeys,
-                    prime=_prime_once("undercut"))
-                _mark_judged("undercut", ks_u, uf, gl)
+                    prime=_prime_once("gate_family"))
+                _mark_judged("gate_family", ks_u, uf, gl)
                 uf, verrs = _split_gate_errors(uf)
-                ver["undercut_recheck"] = {"checked": len(ks_u),
+                ver["gate_family_recheck"] = {"checked": len(ks_u),
                                            "failures": uf,
                                            "gate_errors": verrs}
             # coupling recheck: candidate pairs are recomputed on the
@@ -2263,7 +2263,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 "coparent_gate": ("coparent",
                                  {t for t, ss in mpt.items() if t in gl
                                   and all(s in gl for s in ss)}),
-                "undercut_gate": ("undercut", set(live_uf)),
+                "gate_family_gate": ("gate_family", set(live_uf)),
                 "coupling_gate": ("coupling", cand_now),
                 "cluster_gate": ("cluster",
                                  {k for k, ids in cl_ids.items()
@@ -2294,7 +2294,7 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                 + len(ver["stale_blurb_frames"])
                 + len(ver["blurb_variety"])
                 + sum(len(ver.get(k, {}).get("failures", []))
-                      for k in ("coparent_recheck", "undercut_recheck",
+                      for k in ("coparent_recheck", "gate_family_recheck",
                                 "coupling_recheck", "cluster_recheck",
                                 "edge_recheck", "prior_recheck",
                                 "blurb_recheck", "restatement_recheck",
@@ -2311,8 +2311,8 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         "coparent_recheck": {"failures":
                             report.get("coparent_gate", {}).get("remaining",
                                                                [])},
-        "undercut_recheck": {"failures":
-                             report.get("undercut_gate",
+        "gate_family_recheck": {"failures":
+                             report.get("gate_family_gate",
                                         {}).get("remaining", [])},
         "cluster_recheck": {"failures":
                             report.get("cluster_gate",
@@ -2406,12 +2406,12 @@ def _decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                         f"({f['note']}); replace it with a genuinely "
                         f"different KIND of causal factor, off that "
                         f"path.{_terr(nid)}"))
-        for f in ver.get("undercut_recheck", {}).get("failures", []):
+        for f in ver.get("gate_family_recheck", {}).get("failures", []):
             s, t = f["edge"]
             # the most-bound family member keeps its text (main-pass rule)
             for nid in _repair_rest(f["offending"]):
                 if nid in owner:
-                    flagged.append((("prop", nid), "undercut",
+                    flagged.append((("prop", nid), "gate_family",
                         gating.repair_line(
                             nid, s, t, f["note"],
                             gating.effect_of(graph, nid, s, t)) + _terr(nid)))
@@ -2809,7 +2809,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     _setctx = getattr(client, "set_context", lambda *_: None)
     _setctx("topic")
     n_main = sum(c["kind"] == "main" for c in chunks)
-    n_undercut = sum(c["kind"] == "gate" for c in chunks)
+    n_gate_chunks = sum(c["kind"] == "gate" for c in chunks)
 
     # ── Stage 1: topic + branch subtopics ────────────────────────────────
     if ck is not None:
@@ -2825,16 +2825,16 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     # each chunk inherits the domain of the branch it belongs to; undercut
     # refinement then re-maps each undercut edge's source cone and
     # undercutter cluster to their own paired sub-topics (see
-    # `_undercut_domain_maps`)
+    # `_gate_domain_maps`)
     dom_by_branch = {h.branch_id: h.domain for h in topic.branch_hints}
     node2domain = {nid: dom_by_branch[b["branch_id"]]
                    for b in chunking.top_level_branches(graph)
                    if b["branch_id"] in dom_by_branch for nid in b["cone"]}
-    uc_overrides = _undercut_domain_maps(graph, topic)
+    uc_overrides = _gate_domain_maps(graph, topic)
     node2domain.update(uc_overrides)
     rep.stage("Stage 1 · topic + branch subtopics", [
         f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges → "
-        f"{len(chunks)} chunks ({n_main} main, {n_undercut} undercut)",
+        f"{len(chunks)} chunks ({n_main} main, {n_gate_chunks} undercut)",
         f"source: {'bank topic' if seed_topic else 'model-invented'}",
         f"hypothesis framing: {'negation' if negate_hypothesis else 'affirmative'}",
         f"hypothesis: {_trunc(topic.hypothesis, 120)}",
@@ -2926,8 +2926,8 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         (f"dedup: {repaired} chunk(s) re-annotated for uniqueness"
          if repaired else "dedup: all node prose globally unique"),
         *(f"minted undercutter strand {h.edge}: "
-          f"{_trunc(h.undercutter_domain, 66)}"
-          for h in getattr(topic, "undercut_hints", []) or []),
+          f"{_trunc(h.gate_domain, 66)}"
+          for h in getattr(topic, "gate_hints", []) or []),
         *(f"e.g. {_trunc(s, 80)}" for s in sample),
     ])
 
@@ -3316,7 +3316,7 @@ def oracle_mock(graph):
             return RestatementVerdict(restatement=False)
         if kind == "qc_coparents":
             return IndependenceVerdict(independent=True)
-        if kind == "qc_undercut":
+        if kind == "qc_gate_family":
             return IndependenceVerdict(independent=True)
         if kind == "qc_coupling":
             return CouplingVerdict(coupled=False)
@@ -3363,7 +3363,7 @@ def oracle_mock(graph):
             # already-written edges in the same "edge eN [s -> t]" shape.
             # The _uc variant additionally mints one undercutter domain
             # per requested edge key.
-            from .schemas import NodeAnnotationWithEdgesUC, UndercutHint
+            from .schemas import GateHint, NodeAnnotationWithEdgesUC
             nid = re.search(r"proposition for (\S+)\s+ONLY", user).group(1)
             # split on the block HEADER, not the phrase: the YOUR NODE lines
             # say "see YOUR EDGES" too, and an undercut strict edge listed
@@ -3387,9 +3387,9 @@ def oracle_mock(graph):
                     propositions=[NodeProp(node_id=nid,
                                            proposition=prop(nid))],
                     reasons=rs,
-                    undercutter_domains=[
-                        UndercutHint(edge=k,
-                                     undercutter_domain=f"uc domain {k}")
+                    gate_domains=[
+                        GateHint(edge=k,
+                                     gate_domain=f"uc domain {k}")
                         for k in keys])
             cls = NodeAnnotationWithFactors if factors else NodeAnnotationWithEdges
             return cls(

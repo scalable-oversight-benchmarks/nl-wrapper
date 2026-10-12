@@ -432,7 +432,7 @@ def _links(graph):
                                    for s in c["sources"]]
 
 
-def undercutter_heads(graph):
+def gate_nodes(graph):
     """Every undercutter id in the graph (the heads of the side-debates)."""
     out = []
     for e in graph["edges"]:
@@ -461,7 +461,7 @@ def _links_below(graph, uc):
             if not (ln["source"] == uc and ln["target"] in skip)]
 
 
-def undercutter_effects(graph):
+def gate_effects(graph):
     """{node id: undercutter id} for every node BELOW an undercutter head —
     a claim the undercutter feeds, or one those feed — over real edges and
     conjunction links (`_links_below`). An undercutter's effects are
@@ -469,7 +469,7 @@ def undercutter_effects(graph):
     are of the main case."""
     all_ids = {n["id"] for n in graph["nodes"]}
     out = {}
-    for uc in undercutter_heads(graph):
+    for uc in gate_nodes(graph):
         links = _links_below(graph, uc)
         for n in _downstream_closure(uc, links, all_ids) - {uc}:
             out.setdefault(n, uc)
@@ -485,7 +485,7 @@ def effect_side(graph):
     at their own call."""
     return (downstream_ids(graph["nodes"], graph["edges"],
                            conjunctions=graph.get("conjunctions"))
-            | set(undercutter_effects(graph)) | side_effects(graph))
+            | set(gate_effects(graph)) | side_effects(graph))
 
 
 def cause_core(graph):
@@ -498,7 +498,7 @@ def cause_core(graph):
     core = set()
     if hyp is not None:
         core |= _upstream_cone(hyp, links, all_ids)
-    for uc in undercutter_heads(graph):
+    for uc in gate_nodes(graph):
         core |= _upstream_cone(uc, links, all_ids)
     return core
 
@@ -518,7 +518,7 @@ def side_effects(graph):
     core = cause_core(graph)
     below_h = downstream_ids(graph["nodes"], graph["edges"],
                              conjunctions=graph.get("conjunctions"))
-    uce = set(undercutter_effects(graph))
+    uce = set(gate_effects(graph))
     caused = {ln["target"] for ln in links if ln["source"] in all_ids}
     return {n for n in all_ids
             if n in caused and n != hyp and n not in core
@@ -553,7 +553,7 @@ def side_effect_cones(graph):
     return out
 
 
-def undercutter_cluster(graph, uc):
+def gate_cluster(graph, uc):
     """The undercutter `uc`'s whole side-debate: its upstream cone, its
     effects (descendants over edges and conjunction links) and those
     effects' upstream cones (their co-causes). Undercutter links are not

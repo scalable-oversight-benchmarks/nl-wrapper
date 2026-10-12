@@ -102,9 +102,9 @@ def test_enrich_raw_fields_and_flags():
     assert out["semantics"] == "odds"
     # e0 carries an undercutter: NO field mentions it (the old suffix quoted
     # the undercutter's whole proposition — an unrevealed-node leak on edge
-    # reveal, removed 2026-08-22); the undercut lives only in undercutter_id
-    assert e0.get("undercutter_id")
-    uc_prop = glossary[e0["undercutter_id"]]
+    # reveal, removed 2026-08-22); the undercut lives only in gate_id
+    assert e0.get("gate_id")
+    uc_prop = glossary[e0["gate_id"]]
     for field in ("proposition", "fuzzy", "lr_template", "lr_reason"):
         assert "voided" not in edge[field] and "does not apply" not in edge[field]
         assert uc_prop not in edge[field]

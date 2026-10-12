@@ -175,7 +175,7 @@ def test_legacy_skeleton_bridge():
     L = cg.load(g.to_json())
     i = ids(g)
     leg = cg.legacy_skeleton(L)
-    assert leg["schema"] == "causal-graph" and leg["topology"] == "radial"
+    assert leg["schema"] == "causal-graph" and "topology" not in leg
     nt = {n["id"]: n["ntype"] for n in leg["nodes"]}
     assert nt[i["H"]] == "hypothesis" and nt[i["A"]] == "ordinary"
     assert nt[i["B"]] == "conclusion" and nt[i["E"]] == "conclusion"
@@ -251,8 +251,8 @@ def test_showcase_skeleton_structures():
     # side-debate must not swallow H (regression: the hypothesis chunk was
     # no longer solo and chunking crashed)
     leg = cg.legacy_skeleton(L)
-    assert pf_core.undercutter_cluster(leg, "G2") == {"G2"}
-    assert pf_core.undercutter_cluster(leg, "G1") == {"G1"}
+    assert pf_core.gate_cluster(leg, "G2") == {"G2"}
+    assert pf_core.gate_cluster(leg, "G1") == {"G1"}
     assert "H" not in pf_core.effect_side(leg) and "E1" in pf_core.effect_side(leg)
     hyp, chunks = chunking.chunk_graph(leg)
     assert hyp == "H" and any(set(c["own"]) == {"H"} for c in chunks)

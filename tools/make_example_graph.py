@@ -99,14 +99,14 @@ def serialize_legacy(arg):
             e = {"id": f"e{n}", "source": ids[src], "target": ids[c],
                  "etype": et, "lr": round(float(lr), 4), "label": ""}
             if id(src) in uc_by_src:
-                e["undercutter_id"] = ids[uc_by_src[id(src)][0]]
+                e["gate_id"] = ids[uc_by_src[id(src)][0]]
             edges.append(e)
         for src in c._strict:
             n += 1
             e = {"id": f"e{n}", "source": ids[src], "target": ids[c],
                  "etype": "strict", "lr": None, "label": ""}
             if id(src) in uc_by_src:
-                e["undercutter_id"] = ids[uc_by_src[id(src)][0]]
+                e["gate_id"] = ids[uc_by_src[id(src)][0]]
             edges.append(e)
     return pf_core.assign_types(nodes, edges)
 
@@ -133,7 +133,7 @@ def feature_counts(graph):
     n_uc = 0
     for e in graph["edges"]:
         et[e["etype"]] += 1
-        if e.get("undercutter_id"):
+        if e.get("gate_id"):
             n_uc += 1
     n_ax = sum(1 for n in graph["nodes"] if n["ntype"] == "axiomatic")
     return et, n_uc, n_ax

@@ -10,7 +10,7 @@ import pytest
 from nl_wrapper import cg_viewer, viewer
 
 GOLD = {
-    "schema": "causal-graph", "topology": "radial", "semantics": "factors",
+    "schema": "causal-graph", "semantics": "factors",
     "hypothesis": "h",
     "nodes": [
         {"id": "a", "ntype": "ordinary", "kind": "root", "prior": 0.3,

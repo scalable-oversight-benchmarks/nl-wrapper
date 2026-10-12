@@ -17,7 +17,7 @@ class BranchHint(BaseModel):
                                 # the surface the stage-1 audit checks
 
 
-class UndercutHint(BaseModel):
+class GateHint(BaseModel):
     """A specialized sub-topic for one undercut edge's UNDERCUTTER
     cluster — the side-debate arguing that the source -> target inference
     does not carry. MINTED DURING ANNOTATION, not at stage 1: the attacked
@@ -25,11 +25,11 @@ class UndercutHint(BaseModel):
     actual text exists, so the domain fits what really landed there. The
     attacked edge's own evidence needs no refinement: it stays a normal
     part of its host branch. Minted domains accumulate on
-    `Topic.undercut_hints` (checkpointed with the topic) and join the
+    `Topic.gate_hints` (checkpointed with the topic) and join the
     sub-topic pool, so every branch and the undercutter strand are steered
     out of each other (an edge with several undercutters shares one)."""
     edge: str               # "source->target" exactly as given in the prompt
-    undercutter_domain: str  # the gating condition's separate channel (a 0.x
+    gate_domain: str  # the gating condition's separate channel (a 0.x
                              # undercutter voids the link; a 1.2 gate may
                              # also weaken, strengthen or reverse it)
 
@@ -89,7 +89,7 @@ class Topic(BaseModel):
     world: str              # setting / who is debating / what's at stake
     tone: str
     branch_hints: List[BranchHint]
-    undercut_hints: List[UndercutHint] = []   # the minted-at-annotation
+    gate_hints: List[GateHint] = []   # the minted-at-annotation
                                               # undercutter-strand registry
     subtopic_overlaps: List[SubtopicOverlap] = []   # audit residuals after
                                                     # the one repair round
@@ -158,10 +158,10 @@ class NodeAnnotationWithEdges(BaseModel):
 class NodeAnnotationWithEdgesUC(NodeAnnotationWithEdges):
     """The combined call for a source node whose outgoing edge is
     UNDERCUT: additionally mints the undercutter strand's domain (one
-    UndercutHint per requested edge key), now that the attacked
+    GateHint per requested edge key), now that the attacked
     inference's actual text exists. These calls run at high effort (see
     client.KIND_EFFORT, kind "annotate_edges_uc")."""
-    undercutter_domains: List[UndercutHint]
+    gate_domains: List[GateHint]
 
 
 class NodeAnnotationWithFactors(BaseModel):
@@ -172,7 +172,7 @@ class NodeAnnotationWithFactors(BaseModel):
 
 
 class NodeAnnotationWithFactorsUC(NodeAnnotationWithFactors):
-    undercutter_domains: List[UndercutHint]
+    gate_domains: List[GateHint]
 
 
 class NodeBlurb(BaseModel):

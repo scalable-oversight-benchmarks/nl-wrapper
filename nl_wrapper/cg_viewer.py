@@ -180,8 +180,7 @@ def prepare(gold, document=None):
             evidence[eid]["observed"] = state
     return {"nodes": nodes, "edges": edges, "gates": gates, "evidence": evidence,
             "conj": conj, "beliefs": beliefs, "beliefs_none": beliefs_none,
-            "hypothesis": gold.get("hypothesis"), "semantics": semantics,
-            "topology": gold.get("topology")}
+            "hypothesis": gold.get("hypothesis"), "semantics": semantics}
 
 
 def _beliefs(document):
