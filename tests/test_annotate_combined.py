@@ -221,7 +221,7 @@ def test_repair_invalidates_seed_and_step3_regenerates():
     for k, u in prompts:
         if k != "edge_reasons":
             continue
-        tail = u.split("Inferences", 1)[1]
+        tail = u.split("Causal links", 1)[1]
         pairs = list(zip(_re.findall(r"- source (\S+) ", tail),
                          _re.findall(r"target (\S+) ", tail)))
         assert pairs

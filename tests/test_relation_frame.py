@@ -46,7 +46,7 @@ def _recording(kinds, prompts=None):
 
 def _edge_pairs(user):
     import re
-    tail = user.split("Inferences", 1)[1]
+    tail = user.split("Causal links", 1)[1]
     return list(zip(re.findall(r"- source (\S+) ", tail),
                     re.findall(r"target (\S+) ", tail)))
 

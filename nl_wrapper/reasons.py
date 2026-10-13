@@ -435,7 +435,7 @@ def _generate_factor_pairs(client, edges, glossary, topic, system, feedback,
         lines = [f"World: {topic.world}", f"Tone: {topic.tone}", ""]
         if case_block:
             lines += [case_block, ""]
-        lines.append(f"Inferences ({len(keys)}):")
+        lines.append(f"Causal links ({len(keys)}):")
         for s, t in keys:
             e = want[(s, t)]
             lines += [
