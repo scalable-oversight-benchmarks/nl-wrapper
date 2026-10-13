@@ -204,7 +204,7 @@ reduces it to the **skeleton** the stages work on: claims with their
 starting credence, causal edges with the two q-corrected odds factors
 (`up` / `down`), gates riding on the edge they modulate (`gate_id`, plus a
 top-level `gates` list with each gate's effect), constitutive relations as
-`conjunctions` groups (operator, k, leak), and the virtual evidence per
+`conjunctions` groups (operator `and` or `or`, leak), and the virtual evidence per
 claim. Hand-built skeleton dicts (tests, tooling) are accepted too, through
 `causal_graph.coerce_skeleton`.
 
