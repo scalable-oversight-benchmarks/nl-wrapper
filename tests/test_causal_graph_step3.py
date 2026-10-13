@@ -40,9 +40,9 @@ def test_hypothesis_gets_a_generated_starting_credence_blurb():
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=True,
                        **NOLOG)
     hyp = next(n for n in res["gold"]["nodes"] if n.get("hypothesis"))
-    # the blurb lands pf reveal's starting credence for H (the oracle quotes it)
-    from probability_flow import reveal
-    near = f"near {round(100 * reveal.starting_credence(g[i['H']]))}%"
+    # the blurb lands H's starting credence from pf's reveal module (the
+    # oracle quotes it)
+    near = f"near {round(100 * causal_graph.starting_credence(g, g[i['H']]))}%"
     assert hyp["credence_reason"] and near in hyp["credence_reason"]
     assert hyp["fuzzy"].startswith("“") and "The question in dispute" in hyp["fuzzy"]
     assert hyp["credence_template"].startswith("The question in dispute")

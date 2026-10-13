@@ -35,7 +35,7 @@ def test_load_splits_skeleton_from_evidence():
     assert set(L.evidence) == set(i.values()) - {i["H"]}   # every node but H
     assert L.node(i["H"]).evidence is None
     assert L.hypothesis == i["H"]
-    assert L.version.startswith("1.3")
+    assert L.version.startswith(cg.SERIES + ".")
     h = L.node(i["H"])
     assert h.kind == "additive" and set(h.parents) == {i["A"], i["B"], i["G"]}
     assert h.children == (i["E"],)                      # evidence children excluded
@@ -83,17 +83,20 @@ def test_gate_on_the_modulated_edge():
 
 def test_starting_credence_from_pf_reveal():
     """The reveal-game numbers come from pf's own reveal module, never
-    re-derived here: the starting credence is the node's marginal with every
-    parent at its q (defined for every kind), the composite baseline β̃ in
-    bits for additive nodes."""
+    re-derived here: the starting credence is the node revealed alone with
+    its own report set aside (every parent at its q, defined for every
+    kind), the composite baseline β̃ in bits for additive nodes."""
     from probability_flow import reveal
     g = build()
     L = cg.load(g.to_json())
     i = ids(g)
     h, a, e, b, gate = (L.node(i[k]) for k in "HAEBG")
     assert all(n.credence_source == "reveal" for n in L.nodes.values())
-    assert h.starting_credence == pytest.approx(reveal.starting_credence(g[i["H"]]))
+    # H is additive: its starting credence is σ(β̃), pf's composite baseline
+    # through pf's own sigmoid — independent of the induce route the adapter
+    # takes
     assert h.composite_baseline == pytest.approx(reveal.composite_baseline(g[i["H"]]))
+    assert h.starting_credence == pytest.approx(reveal.sigmoid2(h.composite_baseline))
     # a root: its prior
     assert a.starting_credence == pytest.approx(0.3)
     assert a.composite_baseline == pytest.approx(cg.logit2(0.3))
@@ -143,9 +146,17 @@ def test_write_back_renames_and_round_trips():
     props = {nid: f"Proposition for {nid}" for nid in L.nodes}
     descs = {nid: f"Blurb for {nid}" for nid in L.nodes}
     descs.update({ev.id: f"Observation for {ev.parent}" for ev in L.evidence.values()})
-    out = cg.write_back(L, props, descs)
+    rel = {(i["A"], i["H"]): "A relation for A -> H."}
+    out = cg.write_back(L, props, descs, edge_descriptions=rel)
     g2 = pf.CausalGraph.from_json(out)
     assert {v.id for v in g2.variables} == {v.id for v in g.variables}     # ids stable
+    # edge text lands on exactly the edges given; the rest keep three keys
+    assert g2.edge(g2[i["A"]], g2[i["H"]]).description == "A relation for A -> H."
+    import json as _json
+    assert sum("description" in e for e in _json.loads(out)["edges"]) == 1
+    assert cg.load(out).edge(i["A"], i["H"]).description == "A relation for A -> H."
+    with pytest.raises(KeyError):
+        cg.write_back(L, edge_descriptions={(i["H"], i["A"]): "no such edge"})
     assert g2[i["H"]].name == f"Proposition for {i['H']}"
     assert g2[i["H"]].description == f"Blurb for {i['H']}"
     ev = g2[i["E"]].evidence
@@ -247,7 +258,7 @@ def test_showcase_skeleton_structures():
     assert L.node("H").starting_credence == pytest.approx(0.5, abs=1e-6)
     # weights are in bits: A2 -> H was designed as an odds ratio of 9
     assert L.edge("A2", "H").factors.weight == pytest.approx(math.log2(9.0))
-    # the bridge: G2 is both an gate node of C2 -> H and a parent of H; its
+    # the bridge: G2 is both a gate node of C2 -> H and a parent of H; its
     # side-debate must not swallow H (regression: the hypothesis chunk was
     # no longer solo and chunking crashed)
     leg = cg.skeleton(L)
@@ -278,19 +289,30 @@ def _doc_shape(doc):
 
 def test_showcase_has_the_generators_document_shape():
     """The hand-built showcase must carry everything a generated document
-    carries (top-level metadata, implicit priors, a ground-truth world,
-    observed evidence) and nothing pf's writer would not emit — it is
-    written by pf's own writer and round-trips through pf's reader — and
-    every virtual evidence node is observed True (the game's rule)."""
+    carries (top-level metadata, implicit priors, observed evidence) and
+    nothing pf's writer would not emit — it is written by pf's own writer and
+    round-trips through pf's reader — carries no sampled world (pf 1.4's
+    rule), and every virtual evidence node is observed True (the game's
+    rule)."""
     import json
 
-    from probability_flow.generate import GraphSpec, StructureSpec, check_reveal_legal, generate
+    from probability_flow.generation import (
+        GraphSpec,
+        StructureSpec,
+        check_reveal_legal,
+        generate,
+        leaks_ground_truth,
+    )
     show = json.loads(open(SHOWCASE).read())
     # a generated document WITH gates, so the gate record shape is compared too
     spec = GraphSpec(structures=(StructureSpec(n=2, m=1, size=5),), gate_prob=1.0)
     gen = next(d for d in (json.loads(generate(spec, seed=s).to_json()) for s in range(20))
                if any(c["cpd"].get("gates") for c in d["cpds"]))
     a, b = _doc_shape(show), _doc_shape(gen)
+    # pf 1.4's generator fingerprints the code that drew a document (version,
+    # and the commit when pf runs from a checkout): provenance of pf's
+    # generator, which the hand-built showcase must not claim
+    b["metadata"] -= {"generator_version", "generator_commit", "generator_dirty"}
     for part in b:
         assert b[part] <= a[part], f"{part}: showcase lacks {b[part] - a[part]}"
     # the showcase's extras are official format features the generator does
@@ -300,8 +322,7 @@ def test_showcase_has_the_generators_document_shape():
     assert a["top"] - b["top"] == set()
     ev = [v for v in show["variables"] if "evidence_for" in v]
     assert ev and all(v["observed"] is True for v in ev)
-    assert all("ground_truth" in v["metadata"] for v in show["variables"]
-               if "evidence_for" not in v)
+    assert not leaks_ground_truth(show)
     assert show["metadata"]["generator"].startswith("nl-wrapper")
     # pf accepts it unchanged and it is reveal-legal
     g = pf.CausalGraph.from_json(open(SHOWCASE).read())
@@ -311,15 +332,21 @@ def test_showcase_has_the_generators_document_shape():
 
 @pytest.mark.skipif(not os.path.isdir(PF_EXAMPLES), reason="pf examples not alongside the package")
 def test_shipped_examples_load():
-    L = cg.load(os.path.join(PF_EXAMPLES, "spare-key-example.json"))
+    # pf 1.4 replaced spare-key with Twelve Angry Men: counted and logical
+    # definitions, removed / weakened / strengthened gates, authored tables
+    L = cg.load(os.path.join(PF_EXAMPLES, "twelve-angry-men.json"))
     assert L.hypothesis == "v6"
-    v5 = L.node("v5")
-    assert (v5.kind, v5.operator, v5.k) == ("definitional", "exactly", 1)
-    assert set(v5.constituents) == {"v0", "v1"}
-    assert L.edge("v7", "v9").gate.source == "v8"                           # hard gate
-    assert L.evidence["v6"].states == ("no marks", "inconclusive", "fresh scratches")
-    assert L.evidence["v6"].lr_plus is None                                 # categorical: rows only
-    assert L.node("v4").kind == "table"                                     # authored 3×3 table
+    v9 = L.node("v9")
+    assert (v9.kind, v9.operator, v9.k) == ("definitional", "exactly", 1)
+    assert set(v9.constituents) == {"v6", "v8"}
+    assert {n.operator for n in L.nodes.values() if n.kind == "definitional"} == {
+        "exactly", "and", "or"}
+    assert L.edge("v15", "v26").gate.source == "v14"                        # hard gate
+    effects = {e.gate.classify(e.factors.weight) for e in L.edges if e.gate}
+    assert effects == {"removed", "weakened", "strengthened"}
+    assert any(n.kind == "table" for n in L.nodes.values())                 # authored tables
+    assert all(0 < n.starting_credence < 1 for n in L.nodes.values()
+               if n.starting_credence is not None)
 
     S = cg.load(os.path.join(PF_EXAMPLES, "speeding-camera.json"))
     v2_v5 = S.edge("v2", "v5")

@@ -91,7 +91,7 @@ def cluster_pairs(graph, topic, glossary, hyp_id):
     """Strand-pair jobs for the cluster gate: every pair of strands from
     the strand map (branches + minted gate node strands) whose members
     are annotated. Cross-branch (and uc x other-strand) pairs meet only
-    at the hypothesis, so the hypothesis is the meet. An gate node strand
+    at the hypothesis, so the hypothesis is the meet. A gate node strand
     with its OWN HOST branch is included too — the gate-family gate judges
     only the head family, and the blind-confirmed seed130/Ardmore
     couplings were exactly host-evidence x uc-cluster pairs — with the

@@ -1,4 +1,4 @@
-"""The gate-family gate: in the BN an gate node on the S -> T edge is a
+"""The gate-family gate: in the BN a gate node on the S -> T edge is a
 co-parent, with S, of the latent splice node (X = S AND NOT U; X -> T —
 see probability-flow's BN lowering), so the family {S} + gate nodes
 must be MARGINALLY independent. Covers the geometry fix (U is a directed

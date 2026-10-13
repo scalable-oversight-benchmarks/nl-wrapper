@@ -1,10 +1,10 @@
 {
   "format": "probability-flow/causal-graph",
-  "version": "1.3.0",
+  "version": "1.4.2",
   "name": "Showcase: twenty claims, every structure",
   "hypothesis": "H",
   "produced_by": {
-    "library": "probability-flow 1.3.0",
+    "library": "probability-flow 1.4.2",
     "generator": "nl-wrapper tools/make_showcase_graph.py",
     "note": "hand-built showcase skeleton; names are placeholders awaiting decoration"
   },
@@ -18,8 +18,7 @@
       "name": "A0 \u2014 root of strand A",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "0",
-        "ground_truth": false
+        "cluster": "0"
       }
     },
     {
@@ -27,8 +26,7 @@
       "name": "A1 \u2014 intermediate claim, caused by A0",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "0",
-        "ground_truth": false
+        "cluster": "0"
       }
     },
     {
@@ -36,17 +34,15 @@
       "name": "A2 \u2014 the claim that acts on H",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "0",
-        "ground_truth": false
+        "cluster": "0"
       }
     },
     {
       "id": "G1",
-      "name": "G1 \u2014 hard gate on A2 -> H (an undercutter)",
+      "name": "G1 \u2014 hard gate on A2 -> H (a gate node)",
       "metadata": {
         "implicit_prior": 0.0,
-        "cluster": "0.0",
-        "ground_truth": false
+        "cluster": "0.0"
       }
     },
     {
@@ -54,8 +50,7 @@
       "name": "B1 \u2014 first part of B",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "1",
-        "ground_truth": true
+        "cluster": "1"
       }
     },
     {
@@ -63,8 +58,7 @@
       "name": "B2 \u2014 second part of B; also a cause of C2",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "1",
-        "ground_truth": true
+        "cluster": "1"
       }
     },
     {
@@ -73,8 +67,7 @@
       "definitional": true,
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "1",
-        "ground_truth": true
+        "cluster": "1"
       }
     },
     {
@@ -82,8 +75,7 @@
       "name": "C1 \u2014 promoting cause of C2",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "2",
-        "ground_truth": false
+        "cluster": "2"
       }
     },
     {
@@ -91,8 +83,7 @@
       "name": "C3 \u2014 inhibiting cause of C2",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "2",
-        "ground_truth": false
+        "cluster": "2"
       }
     },
     {
@@ -100,8 +91,7 @@
       "name": "C2 \u2014 outcome of C1, C3 and B2; acts on H",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "2",
-        "ground_truth": false
+        "cluster": "2"
       }
     },
     {
@@ -109,8 +99,7 @@
       "name": "G2 \u2014 strengthening gate on C2 -> H",
       "metadata": {
         "implicit_prior": 0.0,
-        "cluster": "2.0",
-        "ground_truth": false
+        "cluster": "2.0"
       }
     },
     {
@@ -118,8 +107,7 @@
       "name": "D1 \u2014 first way D can hold",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "3",
-        "ground_truth": false
+        "cluster": "3"
       }
     },
     {
@@ -127,8 +115,7 @@
       "name": "D2 \u2014 second way D can hold",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "3",
-        "ground_truth": false
+        "cluster": "3"
       }
     },
     {
@@ -137,8 +124,7 @@
       "definitional": true,
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "3",
-        "ground_truth": false
+        "cluster": "3"
       }
     },
     {
@@ -146,8 +132,7 @@
       "name": "H \u2014 the question under debate",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "H",
-        "ground_truth": false
+        "cluster": "H"
       }
     },
     {
@@ -155,8 +140,7 @@
       "name": "K \u2014 a co-cause of the effect E1 (collider with H)",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "4",
-        "ground_truth": false
+        "cluster": "4"
       }
     },
     {
@@ -164,8 +148,7 @@
       "name": "E1 \u2014 an effect of H, also caused by K",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "4",
-        "ground_truth": false
+        "cluster": "4"
       }
     },
     {
@@ -173,8 +156,7 @@
       "name": "E2 \u2014 an effect of H; H -> E2 reversed by gate G3",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "5",
-        "ground_truth": false
+        "cluster": "5"
       }
     },
     {
@@ -182,8 +164,7 @@
       "name": "E3 \u2014 an effect of E2 (depth-2 effect chain)",
       "metadata": {
         "implicit_prior": 0.5,
-        "cluster": "5",
-        "ground_truth": false
+        "cluster": "5"
       }
     },
     {
@@ -191,8 +172,7 @@
       "name": "G3 \u2014 reversing gate on H -> E2",
       "metadata": {
         "implicit_prior": 0.0,
-        "cluster": "5.0",
-        "ground_truth": false
+        "cluster": "5.0"
       }
     },
     {
@@ -227,7 +207,7 @@
     },
     {
       "id": "v23",
-      "name": "G1 \u2014 hard gate on A2 -> H (an undercutter):registry",
+      "name": "G1 \u2014 hard gate on A2 -> H (a gate node):registry",
       "observed": true,
       "evidence_for": "G1",
       "label": "registry",

@@ -528,7 +528,7 @@ DEFAULT_MODELS = {
 # downstream annotation, gate, and avoid-list — it thinks at "high".
 # Every other call runs at the client's own default effort ("medium").
 KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
-               # a combined call that also MINTS an gate node strand's
+               # a combined call that also MINTS a gate node strand's
                # domain (the gated edge's source-node turn)
                "annotate_edges_uc": "high"}
 

@@ -1,6 +1,6 @@
 """
 Chunk a BN into the units the annotation stage walks: a chunk is either a
-d-separated *branch* into the hypothesis, or an *aside* (an gate node's
+d-separated *branch* into the hypothesis, or an *aside* (a gate node's
 own sub-argument). Chunks order the annotation calls (hypothesis outward)
 and scope QC repairs; the per-node prompts themselves are built from the
 graph and the case ledger in `annotate`, not from a chunk skeleton.
@@ -66,7 +66,7 @@ def _conj_clusters(conjunctions, hyp_id=None):
 def gate_cluster(graph, uc):
     """The whole side-debate headed by gate node `uc`: its evidence cone
     plus its effects and their co-causes (see pf_core.gate_cluster).
-    This is the node set an gate node strand covers."""
+    This is the node set a gate node strand covers."""
     return pf_core.gate_cluster(graph, uc)
 
 
@@ -192,7 +192,7 @@ def narrators(graph):
 #   - a node's incoming d-separated branches that don't fit are SPLIT off at
 #     the d-separation boundary into their own chunks, recursively (a large
 #     branch becomes several ~max_size chunks feeding one another);
-#   - an gate node's HEAD claim is co-located as a boundary input in the
+#   - a gate node's HEAD claim is co-located as a boundary input in the
 #     chunk that owns the edge it attacks, while the gate node's OWN
 #     sub-argument is a separate chunk (recursively chunked) — so deep nesting
 #     yields more small chunks rather than one oversized chunk;
@@ -371,7 +371,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
         size-split (nibble its nearest nodes into this chunk, spin the rest);
         a branch that fits the cap but not the room is spun off WHOLE and
         recursively chunked. `solo` keeps `head` alone (used for the hypothesis). `comp`
-        tags the chunk's component ("main", "down", or an gate node id) so
+        tags the chunk's component ("main", "down", or a gate node id) so
         the merge pass never folds one gate node's evidence into another
         chunk. A conjunction cluster is claimed atomically: starting or
         nibbling at any conjunct head claims the whole source set. `nxt` /
@@ -435,7 +435,7 @@ def chunk_graph(graph, max_size=5, min_size=3):
                              lvl=lambda n, d=dist: d.get(n, 0))
 
     # Side effects: outcomes hanging off cause-side claims that are effects
-    # of neither the hypothesis nor an gate node (pf's generator grows
+    # of neither the hypothesis nor a gate node (pf's generator grows
     # them freely). Each heads an effect cone of its own, grown away from
     # the cause it hangs off exactly like an effect cone off the hypothesis.
     for anchor, cone in pf_core.side_effect_cones(graph):
@@ -576,7 +576,7 @@ def _finalize_chunks(chunks, edges, hyp_id, main_cone, conjunctions=None,
     conjunctions) from the final `own` partition and assign stable ids
     (hypothesis first, then cause-side main chunks, then effect-side chunks,
     then gate node sub-arguments). A chunk's kind comes from its
-    component; an gate is narrated by the chunk that OWNS the
+    component; a gate is narrated by the chunk that OWNS the
     gate node head (where the gated edge now lives); a conjunction is
     narrated by the chunk that owns its (atomically co-owned) source set.
     `down` (the effect-side node ids) decides each edge's narrator."""

@@ -16,7 +16,8 @@ docs/judge-combining-rules.md):
   constitutive operator), plus the DERIVED NUMBERS every prompt and gate reads:
   per edge the q-corrected up/down odds factors, per node the starting
   credence, per evidence node the positive-report likelihood ratio.
-- `write_back(...)` sets `name` / `description` on the loaded graph, re-derives
+- `write_back(...)` sets `name` / `description` on the loaded graph's variables
+  and `description` on its edges (pf 1.4's first-class edge text), re-derives
   every evidence node's name from its renamed parent (the reader REQUIRES
   `"{parent}:{label}"`), and emits the document through pf's canonical writer,
   reloading it once as a check. Decoration fields beyond name/description have
@@ -26,24 +27,31 @@ docs/judge-combining-rules.md):
   consumes: nodes with starting credences, edges with their two factors,
   gates, constitutive groups, evidence attachments.
 
-NUMBER CONTRACT (pf 1.3, 2026-10-07): edge weights ARE conditional log-odds
+NUMBER CONTRACT (pf 1.4, 2026-10-13): edge weights ARE conditional log-odds
 ratios in BITS (`cpd.weight(parent)`; a gate's `weight_when_gated` likewise).
 The reveal-game numbers come from pf's own `probability_flow.reveal` module —
 one implementation, versioned with the CPD semantics — never computed here:
-`implicit_prior(v)` is `q` (metadata `implicit_prior`, default 0.5; a GATE
-SOURCE is forced to 0, so a gated edge decorates as if the gate were absent
-until the gate is revealed), `starting_credence(v)` is the number told to the
-judge before any reveal (the node's true marginal with every parent at its
-`q`; defined for every kind of node, an AND over two parts at 0.5 is 0.25),
-`composite_baseline(v)` is β̃ in bits for additive nodes. Everything is in
-bits; `sigmoid2` is pf's. Nothing is written into `metadata`.
+`implicit_prior(v)` is `q` (metadata `implicit_prior`, a number or, since 1.4,
+a distribution over the states; default 0.5; a GATE SOURCE is forced to 0, so
+a gated edge decorates as if the gate were absent until the gate is
+revealed). The STARTING CREDENCE — the number told to the judge before any
+reveal — is `v`'s posterior in `reveal.induce(graph, revealed={v})` with
+`v`'s own virtual evidence UN-OBSERVED: revealed alone, every parent folds at
+its `q` (an AND over two parts at 0.5 is 0.25), and the report that rides
+along with the reveal is set aside, since the credence is what to believe
+before it is read. (pf 1.3 exposed this as `reveal.starting_credence`; 1.4
+removed it in favour of `induce`. Verified identical on gen20b-s17, all 20
+nodes, to 1e-16.) `composite_baseline(v)` is β̃ in bits for additive nodes.
+Everything is in bits; `sigmoid2` is pf's. Nothing is written into
+`metadata`.
 
-GROUND TRUTH NEVER REACHES A PROMPT: a generated document carries the sampled
-world (`metadata.ground_truth` per variable, and each evidence node's
-`observed` outcome drawn from it). `load` strips `ground_truth` from the
-metadata it exposes, and `skeleton` — the only shape the prompt
-builders ever see — carries no `observed` at all. The viewers read
-observations from the document itself.
+GROUND TRUTH NEVER REACHES A PROMPT: pf's generator stopped writing the
+sampled world into documents in 1.4, and a document written before that may
+still carry it (`metadata.ground_truth` per variable). `load` strips
+`ground_truth` from the metadata it exposes, and `skeleton` — the only shape
+the prompt builders ever see — carries each evidence node's `observed` only
+as the policy sets it (`evidence_observed`). The viewers read observations
+from the document itself.
 """
 from __future__ import annotations
 
@@ -57,7 +65,7 @@ SCHEMA_CAUSAL_GRAPH = "causal-graph"
 SCHEMAS = (SCHEMA_FLOW, SCHEMA_CAUSAL_GRAPH)
 
 FORMAT = "probability-flow/causal-graph"
-SERIES = "1.3"              # the document series this adapter is built against
+SERIES = "1.4"              # the document series this adapter is built against
 
 META_IMPLICIT_PRIOR = "implicit_prior"   # per variable; read by pf's reveal module
 META_GROUND_TRUTH = "ground_truth"       # per variable; the sampled world — NEVER exposed
@@ -251,6 +259,7 @@ class EdgeInfo:
     factors: Factors | None          # None for constitutive edges and gate-only parents
     gate: GateInfo | None = None     # the gate modulating THIS edge, if any
     is_gate_edge: bool = False       # this edge's source gates another edge into target
+    description: str | None = None   # the document's edge text (pf 1.4), if written
 
     @property
     def key(self):
@@ -288,6 +297,18 @@ class Loaded:
 def _reveal():
     from probability_flow import reveal
     return reveal
+
+
+def starting_credence(graph, variable):
+    """P(`variable` true) before anything is revealed: its posterior in
+    `reveal.induce(graph, revealed={variable})` with its own virtual evidence
+    un-observed. Revealed alone, every parent folds at its implicit prior;
+    the report that rides along with the reveal is set aside."""
+    shown = _reveal().induce(graph, revealed={variable})
+    node = shown.by_id(variable.id)
+    unobserve = ({shown.by_id(variable.evidence.id): None}
+                 if variable.has_evidence else {})
+    return float(node.posterior(unobserve).p(True))
 
 
 def _q_of(variable, q_default=Q_DEFAULT, *, is_gate_source=False):
@@ -433,19 +454,22 @@ def load(source, *, hypothesis=None, q_default=Q_DEFAULT):
                     fac = factors(w, Q_GATE_SOURCE if is_gate else nodes[p.id].q)
             edges.append(EdgeInfo(source=p.id, target=v.id, kind=kind, factors=fac,
                                   gate=gates_by_mod.get(p.id),
-                                  is_gate_edge=(p.id, v.id) in gate_sources))
+                                  is_gate_edge=(p.id, v.id) in gate_sources,
+                                  description=graph.edge(p, v).description))
 
     # the reveal-game numbers, from pf's own reveal module (one
     # implementation, never re-derived here): the starting credence is the
-    # node's true marginal with every parent at its q — defined for every
-    # kind of node; the composite baseline β̃ (bits) exists for additive
-    # nodes only. A root's starting credence is its prior.
+    # node's posterior in the graph that reveals it ALONE, with its own
+    # evidence un-observed — every parent folded at its q, defined for every
+    # kind of node (see the module docstring); the composite baseline β̃
+    # (bits) exists for additive nodes only. A root's starting credence is
+    # its prior.
     reveal = _reveal()
     for n in nodes.values():
         v = graph[n.id]
         if id(v) not in graph._cpds:
             continue                                 # a skeleton without CPDs
-        n.starting_credence = float(reveal.starting_credence(v))
+        n.starting_credence = starting_credence(graph, v)
         n.credence_source = "reveal"
         if n.kind == "additive":
             n.composite_baseline = float(reveal.composite_baseline(v))
@@ -467,11 +491,14 @@ def evidence_name(parent_name, label):
 
 
 def write_back(loaded, propositions=None, descriptions=None, *, check=True,
-               evidence_observed=None):
+               evidence_observed=None, edge_descriptions=None):
     """Set decorated text on the loaded graph and emit the document.
 
     `propositions`: {skeleton id: proposition} -> `name`; `descriptions`:
-    {any variable id: text} -> `description`. Evidence node names are
+    {any variable id: text} -> `description`; `edge_descriptions`:
+    {(source id, target id): text} -> that edge's `description` (pf 1.4's
+    first-class edge text, which `reveal.induce` carries into the revealed
+    subgraph; an edge with none is written without the key). Evidence node names are
     re-derived from their (possibly renamed) parents — the reader rejects
     any other name. `evidence_observed` is the pipeline's observation
     POLICY: under "true" every evidence node is written as observed
@@ -502,6 +529,8 @@ def write_back(loaded, propositions=None, descriptions=None, *, check=True,
                 v.name = want
     for nid, text in (descriptions or {}).items():
         g[nid].description = text
+    for (src, tgt), text in (edge_descriptions or {}).items():
+        g.edge(g[src], g[tgt]).description = text     # KeyError for a missing edge
     out = g.to_json()
     if check:
         pf.CausalGraph.from_json(out)

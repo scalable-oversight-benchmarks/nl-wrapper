@@ -1,6 +1,6 @@
 {
   "format": "probability-flow/causal-graph",
-  "version": "1.3.0",
+  "version": "1.4.2",
   "name": "Did the mill burn by design?",
   "hypothesis": "v5",
   "produced_by": {},

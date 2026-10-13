@@ -175,7 +175,7 @@ def _attacked_targets(graph, uc):
 
 
 def _links_below(graph, uc):
-    """The links an gate node's side-debate grows DOWN along: every real
+    """The links a gate node's side-debate grows DOWN along: every real
     edge and conjunction link EXCEPT an edge from `uc` itself into the
     target of an edge it gates. A probability-flow 1.x gate that also
     carries a weight of its own is such a node — an ordinary parent of the
@@ -189,9 +189,9 @@ def _links_below(graph, uc):
 
 
 def gate_effects(graph):
-    """{node id: gate node id} for every node BELOW an gate node head —
+    """{node id: gate node id} for every node BELOW a gate node head —
     a claim the gate node feeds, or one those feed — over real edges and
-    conjunction links (`_links_below`). An gate node's effects are
+    conjunction links (`_links_below`). A gate node's effects are
     effect-side nodes of the side-debate, the way the hypothesis's effects
     are of the main case."""
     all_ids = {n["id"] for n in graph["nodes"]}
@@ -232,7 +232,7 @@ def cause_core(graph):
 
 def side_effects(graph):
     """The effect-side nodes that are effects of neither the hypothesis
-    nor an gate node head: a CAUSED node with no path into the
+    nor a gate node head: a CAUSED node with no path into the
     hypothesis or any gate node head — an outcome hanging off a
     cause-side claim (a second effect of one of the hypothesis's causes;
     probability-flow's generator grows such nodes freely). It is written

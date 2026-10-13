@@ -531,7 +531,7 @@ def _own_order_combined(graph, chunk, down=None):
     AFTER the edge's other endpoint, so each node's call can write ALL of
     its edges against fixed neighbours: on the cause side every target is
     annotated before its sources, on the effect side every cause before
-    its effects. An gate node head additionally comes AFTER the
+    its effects. A gate node head additionally comes AFTER the
     narrator of the edge it attacks: by its turn the gated edge and
     both its endpoints are all written. (Conjunction links are ordered
     like plain feed links; the conjunctive-conclusion embedding needs its

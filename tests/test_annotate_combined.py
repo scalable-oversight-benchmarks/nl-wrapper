@@ -160,7 +160,7 @@ def test_gate_node_sees_attacked_link_text():
     users = [u for k, u in prompts if k == "annotate_edges"]
     uc_edges = {e["gate_id"]: e for e in GRAPH["edges"]
                 if e.get("gate_id")}
-    assert uc_edges, "example graph should carry an gate node"
+    assert uc_edges, "example graph should carry a gate node"
     for uc, e in uc_edges.items():
         u = next(x for x in users if f"YOUR NODE — {uc} " in x)
         assert "it GATES edge" in u
@@ -298,7 +298,7 @@ def test_failed_pair_tolerated_prop_kept():
 
 def test_one_call_per_node_props_and_edges_together():
     """run() annotates every non-hypothesis node in exactly one call
-    (`annotate_edges`, or `annotate_edges_uc` for an gated edge's
+    (`annotate_edges`, or `annotate_edges_uc` for a gated edge's
     source), writing its proposition and outgoing relations together."""
     kinds = []
     pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,

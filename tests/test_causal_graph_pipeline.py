@@ -93,6 +93,20 @@ def test_document_write_back_and_sidecar():
     assert side["gates"][0]["node"] == i["G"] and side["gates"][0]["gate_reason"]
     assert side["constitutive"][0]["operator"] == "and"
     assert set(side["evidence"]) == {g[k].evidence.id for k in i.values() if k != i["H"]}
+    # edge text in the document: every causal edge carries its composed
+    # relation and every constitutive part its text; gate-source and
+    # evidence edges carry none
+    from probability_flow.evidence import Evidence as _Ev
+    descs = {(e.source.id, e.target.id): e.description for e in g2.edges()}
+    for key, rec in side["edges"].items():
+        s, t = key.split("->")
+        assert descs[(s, t)] == rec["fuzzy"]
+    (grp,) = side["constitutive"]
+    for part, rec in grp["parts"].items():
+        assert descs[(part, grp["target"])] == rec["fuzzy"]
+    gate_edges = {(x["node"], x["target"]) for x in side["gates"]}
+    assert gate_edges and all(descs[k] is None for k in gate_edges)
+    assert all(e.description is None for e in g2.edges() if isinstance(e.target, _Ev))
     # numbers untouched by the write-back — modulo the observation policy:
     # under "true" (the default) every report is written as observed
     # positive, the state the text describes, so compare against the input

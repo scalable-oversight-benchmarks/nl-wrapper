@@ -924,7 +924,7 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
         makes it that target's ancestor): an evidence chain legitimately
         stays on one subject, and its degenerate cases are the negation
         net's and the restatement gate's job;
-      - gate-family head pairs (an gate node with the attacked
+      - gate-family head pairs (a gate node with the attacked
         edge's SOURCE, or two gate nodes of one edge): marginally
         independent co-parents of the latent splice, but the head must
         engage the gated inference's machinery, so surface overlap is
@@ -1834,7 +1834,7 @@ def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
       1. geometry — a and b are not connected upstream: no directed path
          between them, no shared upstream evidence (common ancestor), not
          members of one conjunction, not direct co-parents of one target
-         (the co-parent gate's jurisdiction), and not an gate-family
+         (the co-parent gate's jurisdiction), and not a gate-family
          head pair (the gate-family gate's jurisdiction — see
          `gate_head_pairs`);
       2. signal — they share a non-topical invented entity, a >=

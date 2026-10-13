@@ -1,27 +1,27 @@
-"""Generate probability-flow 1.3 causal-graph documents for decoration runs,
-through pf's own generator (`probability_flow.generate`): real structures
+"""Generate probability-flow 1.4 causal-graph documents for decoration runs,
+through pf's own generator (`probability_flow.generation`): real structures
 around the hypothesis (cause cones, effect cones, loopy structures), gates,
-virtual evidence on every node but the hypothesis, explicit implicit priors,
-and a sampled ground-truth world. Reveal-legal by pf's own check. Nothing
-here invents numbers.
+virtual evidence on every node but the hypothesis, and explicit implicit
+priors. Reveal-legal by pf's own check. Nothing here invents numbers.
 
 pf's generator (2026-10-08) grows every structure the mode decorates: cause
 and effect cones, loopy structures, GATES as closed components of their own
 (a gate source carries no weight into the gated target and its component
 meets the rest of the graph only at the edge it modulates — the 2026-10-07
 ruling, now the generator's rule), and DEFINITIONAL nodes with constitutive
-edges under logical and / or / at_least / exactly / at_most with a small
-leak. Its "conjunction" / "disjunction" families are NOISY And / Or on
-ORDINARY nodes, which this mode still refuses, so the presets keep both at 0.
+edges with a small leak, drawing from `GraphSpec.definition_cpds` (pf's
+default since 1.4: logical AND and OR only). Its "conjunction" /
+"disjunction" families are NOISY And / Or on ORDINARY nodes, which this mode
+still refuses, so the presets keep both at 0.
 
     PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seed 42
     PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seeds 1-20 --preset medium
     PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seed 7 --spec '{"gate_prob": 0.5}'
 
 Each document lands at `<out>/gen-<seed>.causal-graph.json` (plus a skeleton
-viewer.html when --viewer). The ground truth stays inside the document's
-metadata, as pf stores it; nl_wrapper.causal_graph strips it before any prompt
-is built and `write_back` carries it through untouched.
+viewer.html when --viewer). pf 1.4 samples a ground-truth world but no longer
+writes it into the document; each report's outcome is set by
+`GraphSpec.evidence_observed`, which `--observations` chooses.
 
 Presets (every knob can still be overridden by --spec JSON):
   small    1 loopy structure of 4 — the generator's own default
@@ -63,7 +63,7 @@ PRESETS = {
 def make_spec(preset="small", overrides=None):
     """A `GraphSpec` from a preset name plus JSON-shaped overrides
     (`structures` as a list of {n, m, size} dicts)."""
-    from probability_flow.generate import GraphSpec, StructureSpec
+    from probability_flow.generation import GraphSpec, StructureSpec
     knobs = dict(PRESETS[preset])
     knobs.update(overrides or {})
     if "structures" in knobs:
@@ -90,31 +90,25 @@ def parse_seeds(text):
     return out
 
 
-OBSERVATIONS = ("all-true", "drawn")
-
-
-def observe_all_true(graph):
-    """Pin every evidence node to a POSITIVE report (the reveal game's rule:
-    a claim's virtual evidence is on file and true at its reveal). pf's
-    generator draws each report from the sampled world instead — about
-    three in four come back negative — and offers no knob for it, so the
-    document is corrected here before it is written. Returns the graph."""
-    from probability_flow.evidence import Evidence
-    for v in graph.variables:
-        if isinstance(v, Evidence):
-            v.observe(True)
-    return graph
+#: `--observations` -> pf's `GraphSpec.evidence_observed`: "all-true" pins
+#: every report positive (the reveal game's rule: a claim's virtual evidence
+#: is on file and true at its reveal); "drawn" keeps pf's default, each
+#: report drawn from the sampled world at its own p_if / p_if_not.
+OBSERVATIONS = {"all-true": True, "drawn": "world"}
 
 
 def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print,
                        observations="all-true"):
     """Generate one document per seed into `out_dir`; returns the paths
     written. A seed the generator cannot satisfy is reported and skipped.
-    `observations`: "all-true" (default; see `observe_all_true`) or
-    "drawn" (pf's world-sampled outcomes, kept as generated)."""
-    from probability_flow.generate import GenerationError, check_reveal_legal, generate
+    `observations`: "all-true" (default) or "drawn" — see `OBSERVATIONS`;
+    it overrides the spec's `evidence_observed`."""
+    import dataclasses
+
+    from probability_flow.generation import GenerationError, check_reveal_legal, generate
     if observations not in OBSERVATIONS:
-        raise ValueError(f"observations must be one of {OBSERVATIONS}")
+        raise ValueError(f"observations must be one of {tuple(OBSERVATIONS)}")
+    spec = dataclasses.replace(spec, evidence_observed=OBSERVATIONS[observations])
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
@@ -124,8 +118,6 @@ def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print,
         except (GenerationError, ValueError) as e:
             log(f"seed {seed}: skipped ({type(e).__name__}: {e})")
             continue
-        if observations == "all-true":
-            observe_all_true(g)
         check_reveal_legal(g)
         path = out_dir / f"gen-{seed}.causal-graph.json"
         path.write_text(g.to_json())
@@ -156,10 +148,10 @@ def main(argv=None):
     ap.add_argument("--preset", choices=sorted(PRESETS), default="small")
     ap.add_argument("--spec", default=None,
                     help="JSON overrides for GraphSpec knobs (see "
-                         "probability_flow.generate.GraphSpec)")
+                         "probability_flow.generation.GraphSpec)")
     ap.add_argument("--viewer", action="store_true",
                     help="also write a skeleton viewer.html per document")
-    ap.add_argument("--observations", choices=OBSERVATIONS, default="all-true",
+    ap.add_argument("--observations", choices=list(OBSERVATIONS), default="all-true",
                     help="every report on file and positive (the game's rule, "
                          "default) or pf's world-drawn outcomes")
     args = ap.parse_args(argv)

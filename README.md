@@ -179,12 +179,12 @@ PYTHONPATH=~/Claude/probability-flow:. python -m nl_wrapper examples/showcase-20
 | File | Contents |
 |------|----------|
 | `glossary.json` | `node_id → one-line proposition`. |
-| `decorated.causal-graph.json` | The input document with every claim's `name` set to its proposition and every `description` to its revealed text (pf's own writer; every report pinned observed positive). |
-| `decorations.json` | The sidecar: every text field, including the ones the document has no slot for (per-edge relations, gate and constituent text, templates and model-written parts separately). |
+| `decorated.causal-graph.json` | The input document with every claim's `name` set to its proposition, every variable's `description` to its revealed text, and every causal edge's and constitutive part's `description` to its relation text (pf's own writer; every report pinned observed positive). |
+| `decorations.json` | The sidecar: every text field, including the ones the document has no slot for (gate text, templates and model-written parts separately). |
 | `gold-graph.json` | The skeleton + this run's propositions + the gold numbers, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `credence_template` / `relation_template` and the raw `credence_reason` / `relation_reason` (the both-on composition is `fuzzy` itself). |
 | `qc_report.json` | Per-gate QC results: what was checked, flagged, repaired, and left unresolved; the verification sweep(s); healing-round before/after diffs; and the spend breakdown. |
 | `decoration_checkpoint.json` | Atomic progress checkpoint (topic, annotations, reasons, blurbs, judged fingerprints) — see `--resume`. |
-| `causal-graph.png`, `viewer.html` | pf's picture and the interactive viewer (see the 1.3 section). |
+| `causal-graph.png`, `viewer.html` | pf's picture and the interactive viewer (see the causal-graph section). |
 | `api_log_<ts>.csv` | One row per model call: full inputs, outputs, thinking, tokens (incl. cache reads/writes), cost, timing, and a stage/round `context` stamp. |
 
 ---
@@ -315,9 +315,9 @@ prompt — and every blind judge recovers the number from the words.
 
 ---
 
-## Probability-flow 1.3 documents (the causal-graph format)
+## Probability-flow 1.4 documents (the causal-graph format)
 
-A document in probability-flow's 1.3 format (`"format":
+A document in probability-flow's 1.4 format (`"format":
 "probability-flow/causal-graph"` — variables, `causal`/`constitutive` edges,
 a tagged-union CPD per variable with **weights in bits**, virtual-evidence
 nodes, gates, a top-level `hypothesis`) is detected on input and decorated
@@ -326,8 +326,9 @@ under the **`factors`** semantics, the reveal-game reading (design:
 `docs/judge-combining-rules.md`). The reveal-game numbers come from pf's
 own `probability_flow.reveal` module, never re-derived here:
 
-- a node's number is its **starting credence** — `reveal.starting_credence`,
-  the node's marginal with every unrevealed parent at its implicit prior
+- a node's number is its **starting credence** — the node's posterior in
+  `reveal.induce(graph, revealed={node})` with its own report set aside:
+  revealed alone, every parent folds at its implicit prior
   (`metadata.implicit_prior`, 0.5 by prescription; a **gate source is 0**,
   so a gated edge decorates as if the gate were absent until the gate is
   revealed) — and every node, the hypothesis included, gets a **sourceless**
@@ -371,19 +372,20 @@ gate** judges every claim's fact on file against its linked claims instead
 failure the node rewritten is the one bound to the fewest other nodes'
 existing decorations.
 
-A generated document carries the sampled **ground-truth world** (per
-variable `metadata.ground_truth`). pf draws each evidence node's `observed`
-outcome from that world too (no generator knob), but the reveal game has
-every report on file and positive, so `tools/generate_cg.py` pins every
-report `observed: true` (`--observations drawn` keeps pf's outcomes) and the
-write-back does the same under `--evidence-observed true`, so the decorated
-document agrees with its text. Neither ever reaches a prompt: the adapter strips the world from
-what it exposes and the prompt-facing skeleton carries no observations; the
-written document carries both through untouched (pf's own `leaks_ground_truth`
-is the test).
+pf's generator samples a **ground-truth world** but, since 1.4, does not
+write it into the document; a document from an older generator may still
+carry it (per variable `metadata.ground_truth`), and the adapter strips it
+from everything it exposes (pf's own `leaks_ground_truth` is the test). Each
+evidence node's `observed` outcome is set by pf's
+`GraphSpec.evidence_observed`: the reveal game has every report on file and
+positive, so `tools/generate_cg.py` sets it to true (`--observations drawn`
+keeps pf's default, drawn from the world), and the write-back does the same
+under `--evidence-observed true`, so the decorated document agrees with its
+text. Observations never reach a prompt except as the policy sets them.
 
 `nl_wrapper/causal_graph.py` is the only module that imports the package
-(`probability_flow.CausalGraph`, the 1.3 series), and lazily: the offline
+(`probability_flow.CausalGraph`, the 1.4 series; a 1.4 reader refuses a 1.3
+document, whose migration is a version-string edit), and lazily: the offline
 tests that need no document run without it, and the document tests skip
 themselves when it is absent.
 
@@ -397,9 +399,12 @@ PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seeds 1-10
 
 Outputs add `decorated.causal-graph.json` (the input document with `name` /
 `description` written back through pf's own writer — ids untouched, evidence
-names re-derived) and `decorations.json`, the sidecar of every text field the
-schema has no slot for yet (templates, reasons, per-edge relations, gate and
-constituent text), `causal-graph.png` (pf's renderer) and `viewer.html` —
+names re-derived — and each causal edge's relation and each constitutive
+part's text in `edges[].description`, pf 1.4's edge text field, which
+`reveal.induce` carries into a revealed subgraph) and `decorations.json`, the
+sidecar of every text field (it repeats the document's text and adds what the
+schema has no slot for: gate text, and the template and model-written parts
+of every composed text), `causal-graph.png` (pf's renderer) and `viewer.html` —
 the interactive viewer for these decorations (`nl_wrapper.cg_viewer`, also
 reached through `tools/graph_viewer.py <dir-or-document> [--layout
 tree|layered]`): by default pf's own tree picture (`probability_flow.viz.

@@ -3,7 +3,7 @@
 Written 2026-10-08 against `nl_wrapper/qc.py` and the orchestration in
 `nl_wrapper/decoration.py` (stage 3, `decorate:*` contexts; the gate table `GATES`). Purpose: the
 gates were designed for RADIAL graphs (every cause→effect chain passes
-through the hypothesis, H). pf 1.3's generator produces non-radial
+through the hypothesis, H). pf's generator produces non-radial
 graphs (side effects off cause-side claims, effect→effect chains with
 shortcuts from H, co-causes of effects that are also causes of H). This
 lists, per gate, its function, its selection rule, and where a radial
@@ -109,7 +109,7 @@ H appears as a cause for H's children. Direction is correct either way.
   rubric via `gating.effect_of`. Best-of-3.
 - **Selection.** Every edge with a `gate_id`; members = source +
   gates; the target is shown as context.
-- **Radial assumption.** None. Local to the family. Matches the pf 1.3
+- **Radial assumption.** None. Local to the family. Matches the pf 1.x
   ruling (gate ⟂ source marginally; gate sub-graphs disjoint).
 
 #### prop_variety (deterministic) — `qc.prop_variety`

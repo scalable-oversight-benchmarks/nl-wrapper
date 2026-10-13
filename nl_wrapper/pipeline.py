@@ -224,9 +224,9 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
     """Annotate the chunks ONE AT A TIME from the hypothesis outward —
     cause side first (a chunk comes after every chunk its edges point
     into), then the effect side (a chunk comes after every chunk whose
-    nodes its edges come FROM), and an gate node chunk after the chunk
+    nodes its edges come FROM), and a gate node chunk after the chunk
     narrating the gated edge, so by any node's turn the other ends of
-    all the edges it writes (and, for an gate node, the gated link
+    all the edges it writes (and, for a gate node, the gated link
     and both its endpoints) are written and FIXED. Each chunk goes
     through `annotate.annotate_chunk_with_edges`: one call per node, the
     proposition plus the relations of the node's narrated edges, against
@@ -258,7 +258,7 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
                 before[owner[uc]].add(owner[n])
     level = _chunk_levels(chunks, before)
     # CAUSES FIRST, THEN EFFECTS: an effect-side chunk — and any chunk
-    # that must follow one (an gate node of an effect-side edge) —
+    # that must follow one (a gate node of an effect-side edge) —
     # ranks after the whole cause side, so every effect is written
     # against the complete causal case
     rank = {c["id"]: 1 if c.get("side") == "down" else 0 for c in chunks}
@@ -284,7 +284,7 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
     base_strands, _ = strand_map(graph, topic)
     branch_labels = {s["label"] for s in base_strands}
     for c in order:
-        # the call for an gated edge's source node also MINTS the
+        # the call for a gated edge's source node also MINTS the
         # gate node strand's domain (appended to topic.gate_hints
         # inside annotate_chunk_with_edges)
         ann, rs = annotate.annotate_chunk_with_edges(
@@ -635,8 +635,20 @@ def _write_document(loaded, gold, evidence_observed=None):
             side["constitutive"].append(
                 {"target": c["target"], "operator": c["operator"],
                  "leak": c.get("leak", 0.0), "parts": c.get("parts", {})})
+    # the edge text the document now has a slot for (pf 1.4's
+    # `edges[].description`): each causal edge's composed relation, and each
+    # constitutive part's text on its part -> whole edge. A gate source's
+    # edge and an evidence node's edge get none: gate text describes the
+    # edge it modulates, and a report's text already sits on its node.
+    edge_descs = {(e["source"], e["target"]): e["fuzzy"]
+                  for e in gold["edges"] if e.get("fuzzy")}
+    for c in gold.get("conjunctions") or []:
+        for part, rec in (c.get("parts") or {}).items():
+            if rec.get("fuzzy"):
+                edge_descs[(part, c["target"])] = rec["fuzzy"]
     text = causal_graph.write_back(loaded, props, descs,
-                                   evidence_observed=evidence_observed)
+                                   evidence_observed=evidence_observed,
+                                   edge_descriptions=edge_descs)
     return text, side
 
 
@@ -819,7 +831,7 @@ def oracle_mock(graph):
             from .schemas import GateHint
             nid = re.search(r"proposition for (\S+)\s+ONLY", user).group(1)
             # split on the block HEADER, not the phrase: the YOUR NODE lines
-            # say "see YOUR EDGES" too, and an gated edge listed
+            # say "see YOUR EDGES" too, and a gated edge listed
             # after that phrase would otherwise be parsed as a pair
             header = "YOUR EDGES — write the RELATION"
             tail = user.split(header, 1)[1] if header in user else ""

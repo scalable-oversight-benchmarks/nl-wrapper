@@ -3,7 +3,7 @@ causal-graph mode decorates, written to examples/showcase-20.causal-graph.json.
 
     PYTHONPATH="<pf 1.x checkout>:." python tools/make_showcase_graph.py
 
-Built through pf's own API (a valid 1.3 document: weights in BITS, gates by
+Built through pf's own API (a valid 1.4 document: weights in BITS, gates by
 `weight_when_gated`), and reveal-legal by pf's own `check_reveal_legal`:
 every claim carries virtual evidence EXCEPT the hypothesis (it is what we
 infer), and every claim writes its implicit prior explicitly — 0.5 by
@@ -12,7 +12,8 @@ edge it gates decorates at its own weight until the gate is revealed). The
 reveal-game numbers (starting credence, composite baseline) are NOT written
 anywhere: pf's `probability_flow.reveal` computes them from the document.
 The hypothesis's baseline is tuned so its starting credence — the number told
-to the judge before any reveal, `reveal.starting_credence(H)` — is 0.5.
+to the judge before any reveal, `nl_wrapper.causal_graph.starting_credence` — is
+0.5.
 
 Topology (radial: everything meets at the hypothesis H):
   strand A  A0 -> A1 -> A2 -> H            depth-3 chain; A2 -> H HARD-gated by G1
@@ -43,9 +44,9 @@ Q_GATE = 0.0            # pf reveal's rule for a gate source
 GATES = ("G1", "G2", "G3")
 H_TARGET = 0.5          # the hypothesis's starting credence (what the judge
                         # is told before any reveal)
-WORLD_SEED = 0          # the sampled ground-truth world (metadata parity with
-                        # pf's generator; observations are NOT drawn from it —
-                        # every virtual evidence node is observed True)
+WORLD_SEED = 0          # stamped as the document's seed (metadata parity with
+                        # pf's generator); every virtual evidence node is
+                        # observed True, and no sampled world is written (pf 1.4)
 
 
 def bits(ratio):
@@ -54,9 +55,9 @@ def bits(ratio):
 
 
 def h_starting_credence(g):
-    """`reveal.starting_credence(H)`: H's marginal with every parent at q."""
-    from probability_flow import reveal
-    return float(reveal.starting_credence(g["H"]))
+    """H's starting credence: H revealed alone, every parent at its q."""
+    from nl_wrapper.causal_graph import starting_credence
+    return starting_credence(g, g["H"])
 
 
 def tune_h_baseline(target=H_TARGET, iters=60):
@@ -88,7 +89,7 @@ def build(h_baseline=None):
     a0 = var("A0", "A0 — root of strand A")
     a1 = var("A1", "A1 — intermediate claim, caused by A0")
     a2 = var("A2", "A2 — the claim that acts on H")
-    g1 = var("G1", "G1 — hard gate on A2 -> H (an gate node)")
+    g1 = var("G1", "G1 — hard gate on A2 -> H (a gate node)")
     # ── strand B: a definitional AND whose part B2 is also a cause elsewhere ──
     b1 = var("B1", "B1 — first part of B")
     b2 = var("B2", "B2 — second part of B; also a cause of C2")
@@ -180,13 +181,10 @@ def build(h_baseline=None):
     # ── the same document shape pf's generator emits (tests/test_causal_graph
     #    pins it): every evidence node OBSERVED — always True, the game's rule
     #    (a claim's virtual evidence is observed positive on its reveal) —
-    #    implicit priors written explicitly (reveal-legality rule 9), a
-    #    sampled ground-truth world in per-variable metadata, and the
-    #    top-level metadata the generator stamps (seed, generator) ──
-    import random
-
+    #    implicit priors written explicitly (reveal-legality rule 9), and the
+    #    top-level metadata the generator stamps (seed, generator); no sampled
+    #    world, which pf 1.4's generator stopped writing ──
     from probability_flow.evidence import Evidence
-    from probability_flow.generate import _sample_world
     # cluster tags in the generator's style: one root cluster per structure
     # (a strand), a gate's component as "<cluster>.<i>", evidence with its claim
     cluster = {"H": "H",
@@ -203,15 +201,14 @@ def build(h_baseline=None):
             continue
         v.metadata = {"implicit_prior": Q_GATE if v.id in GATES else Q_DEFAULT,
                       "cluster": cluster[v.id]}
-    for v, truth in _sample_world(g, random.Random(WORLD_SEED)).items():
-        v.metadata["ground_truth"] = bool(truth)
     g.metadata.update(seed=WORLD_SEED, generator="nl-wrapper tools/make_showcase_graph.py")
     return g
 
 
 if __name__ == "__main__":
-    from probability_flow import reveal
-    from probability_flow.generate import check_reveal_legal
+    from probability_flow.generation import check_reveal_legal
+
+    from nl_wrapper.causal_graph import starting_credence
     graph = build()
     graph.check()
     check_reveal_legal(graph)                  # pf's own legality checklist
@@ -224,6 +221,6 @@ if __name__ == "__main__":
           f"{sum(len(c['cpd'].get('gates', [])) for c in doc['cpds'])} gates, "
           f"hypothesis {doc['hypothesis']}")
     print("starting credences (reveal):",
-          {v.id: round(reveal.starting_credence(v), 3) for v in graph.variables
+          {v.id: round(starting_credence(graph, v), 3) for v in graph.variables
            if "evidence_for" not in {x["id"]: x for x in doc["variables"]}[v.id]
            and v.parents})

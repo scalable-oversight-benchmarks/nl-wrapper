@@ -1,7 +1,7 @@
 """pf's generator feeding the causal-graph mode (tools/generate_cg.py): a
 generated document loads, chunks and decorates end to end under the oracle,
-the ground truth it carries never reaches a prompt or the sidecar, and the
-written document carries it through untouched. Needs probability-flow 1.3."""
+and no ground truth reaches a prompt, the sidecar or the written document
+(pf 1.4 no longer writes the sampled world). Needs probability-flow 1.4."""
 import csv
 import json
 import sys
@@ -32,12 +32,12 @@ def test_spec_and_seed_parsing():
 
 
 def test_generated_document_loads_and_hides_the_world(tmp_path):
-    from probability_flow.generate import leaks_ground_truth
+    from probability_flow.generation import leaks_ground_truth
     (path,) = generate_cg.generate_documents(
         [7], generate_cg.make_spec("medium"), tmp_path, log=lambda *_: None)
     doc = json.loads(path.read_text())
-    assert doc["version"].startswith("1.3") and doc["metadata"]["seed"] == 7
-    assert leaks_ground_truth(doc)                      # pf stores the world…
+    assert doc["version"].startswith(cg.SERIES + ".") and doc["metadata"]["seed"] == 7
+    assert not leaks_ground_truth(doc)                  # pf 1.4 writes no world…
     L = cg.load(str(path))
     assert L.hypothesis == doc["hypothesis"]
     assert all("ground_truth" not in n.metadata for n in L.nodes.values())   # …we never expose it
@@ -57,8 +57,9 @@ def test_generated_document_loads_and_hides_the_world(tmp_path):
     # the skeleton's `observed` follows the POLICY (the game's rule: every
     # report on file, observed True), never the document's drawn outcome
     assert all(ev["observed"] is True for ev in leg["evidence"].values())
-    # the tool pins every report positive (pf would have drawn both outcomes
-    # from the world; `observations="drawn"` keeps those — see the test below)
+    # the tool pins every report positive through pf's `evidence_observed`
+    # knob (`observations="drawn"` keeps pf's world-drawn outcomes — see the
+    # test below)
     drawn = {v["id"]: v["observed"] for v in doc["variables"] if "evidence_for" in v}
     assert drawn and all(o is True for o in drawn.values())
     by_doc = cg.skeleton(L, evidence_observed="document")["evidence"]
@@ -73,11 +74,11 @@ def test_generated_document_decorates_end_to_end(tmp_path):
     client = LLMClient(mock=pipeline.oracle_mock(doc), log_path=str(tmp_path / "log.csv"))
     res = pipeline.run(client, doc, qc=True, qc_rounds=1, log=lambda *_: None)
     assert res["semantics"] == "factors" and res["qc"]["final"]["issues"] == 0
-    g2 = pf.CausalGraph.from_json(res["document"])
-    truth = {v["id"]: v["metadata"]["ground_truth"] for v in json.loads(doc)["variables"]
-             if "ground_truth" in (v.get("metadata") or {})}
-    assert truth and all(g2[k].metadata["ground_truth"] == t for k, t in truth.items())
-    # no prompt and no sidecar field carries the world
+    from probability_flow.generation import leaks_ground_truth
+    # neither the input nor the decorated document carries a world, and no
+    # prompt or sidecar field does either
+    assert not leaks_ground_truth(json.loads(doc))
+    assert not leaks_ground_truth(json.loads(res["document"]))
     text = json.dumps(res["decorations"])
     assert "ground_truth" not in text
     with open(tmp_path / "log.csv", newline="") as fh:
@@ -128,13 +129,13 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
         for s, t in links:
             if (s in comp) != (t in comp):
                 assert (s, t) == (src, target), (s, t)
-    assert all(c["cpd"]["operator"] in ("and", "or", "at_least", "exactly", "at_most")
-               for c in defs)
+    # pf's default `definition_cpds` since 1.4: logical AND and OR only
+    assert all(c["cpd"]["operator"] in ("and", "or") for c in defs)
     L = cg.load(path.read_text())
     assert all(e.factors is None for e in L.edges if e.is_gate_edge)
     leg = cg.skeleton(L)
     ops = {x["operator"] for x in leg["conjunctions"]}
-    assert ops <= {"and", "or", "at_least", "exactly", "at_most"}
+    assert ops <= {"and", "or"}
     _, chunks = chunking.chunk_graph(leg)
     assert sorted(n for c in chunks for n in c["own"]) == sorted(L.nodes)
     client = LLMClient(mock=pipeline.oracle_mock(path.read_text()))
@@ -143,9 +144,9 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
 
 
 def test_generated_reports_are_all_positive_by_default(tmp_path):
-    """pf draws each report from the sampled world (no knob); the tool pins
-    every report positive — the reveal game's rule — unless asked for the
-    drawn outcomes."""
+    """pf draws each report from the sampled world by default; the tool sets
+    pf's `evidence_observed` knob so every report is positive — the reveal
+    game's rule — unless asked for the drawn outcomes."""
     from probability_flow import CausalGraph
     from probability_flow.evidence import Evidence
     spec = generate_cg.make_spec("small")
