@@ -795,7 +795,8 @@ def oracle_mock(graph):
             return StrandScreen(reasoning="", coupled=[])
         if kind == "qc_observation":
             from .schemas import ObservationIndependence
-            return ObservationIndependence(leans_on_linked=False)
+            return ObservationIndependence(leans_on_linked=False,
+                                           restates_claim=False)
         if kind == "topic":
             # hypothesis follows the mock's "claim <id> holds" pattern like
             # every other node's proposition

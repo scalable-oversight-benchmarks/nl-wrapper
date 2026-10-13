@@ -325,9 +325,12 @@ numbers anyway. Fill EVERY field of the structured output: reasoning
 (true or false), addresses_cause (true or false), production (true or
 false)."""
 
-#: tolerance for a recovered factor: ±2 bins of the (PROVISIONAL) factor
-#: banding, the same slack the odds-ratio gate uses; see calibration.
-FACTOR_BIN_TOL = 2
+#: tolerance for a recovered factor: ±1 bin of the (PROVISIONAL) factor
+#: banding (see calibration), for every factor gate — the edge gate's
+#: entries, its implied-odds-ratio backup and magnitude confirm, the
+#: gate-text gate, and the evidence gate on a report on file. Two bands let
+#: a "noticeable" report whose text read "firm" pass (ruling 2026-10-13).
+FACTOR_BIN_TOL = 1
 
 
 def _factor_verdict(guess, gold):
@@ -2343,7 +2346,10 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
 # presupposes or is produced by a LINKED claim (a cause, an effect, a
 # fellow part or the whole, a gate on one of its edges) re-correlates
 # channels the graph treats as separate, and a reveal of the observation
-# leaks the linked claim.
+# leaks the linked claim. Nor may it merely RE-ASSERT its own claim (team
+# review 2026-10-13: v12's observation re-read the claim's own plate
+# collection for the claim's own regularity) — the gate's second question,
+# asked of every observation whether or not its claim has linked claims.
 
 OBSERVATION_GATE_SYSTEM = """\
 You are checking one OBSERVATION ON FILE from a fictional case file: the
@@ -2352,21 +2358,39 @@ measurement — that reads on one claim (quoted at the start of the entry).
 Arrows in the case run from cause to effect. You are also given the
 claims LINKED to that claim in the case: its causes, its effects, the
 parts or whole of any definition it takes part in, and any side-condition
-gating one of its links.
+gating one of its links (a claim may have none).
 
-Answer one question: does the observation REST ON any of those linked
-claims — does its wording cite, paraphrase, presuppose, or report the
-specific content of a linked claim (the act, condition, arrangement, or
-event that claim asserts), or is the instrument itself the kind of record
-that linked claim would produce? Decide on content: merely sharing the
-case's setting, actors, or subject matter with the linked claims does NOT
-count — every report about a claim shares its subject. A report that
-reads on the claim's own condition through its own instrument, saying
-nothing a reader could take as a verdict on a linked claim, passes.
+Answer two questions.
+
+1. Does the observation REST ON any of those linked claims — does its
+wording cite, paraphrase, presuppose, or report the specific content of a
+linked claim (the act, condition, arrangement, or event that claim
+asserts), or is the instrument itself the kind of record that linked
+claim would produce? Decide on content: merely sharing the case's
+setting, actors, or subject matter with the linked claims does NOT count
+— every report about a claim shares its subject. A report that reads on
+the claim's own condition through its own instrument, saying nothing a
+reader could take as a verdict on a linked claim, passes. With no linked
+claims the answer is false.
+
+2. Does the observation merely RE-ASSERT its own claim? The claim is the
+state of the world; the observation must be an instrument's READING — a
+named procedure, record or measurement and what it registered — that
+would come out this way if the claim held and differently if not. Strip
+the instrument wrapper ("a re-scan of … yields", "the log shows"): if
+what remains says the claim's own content again in other words — its
+condition, its quantity, its conclusion — it re-asserts the claim (true).
+So does an observation that re-reads the very record the claim describes
+and finds what the claim says that record shows. Naming the claim's
+subject is NOT a re-assertion — every reading identifies what it reads
+on; a reading that registers something the claim does not itself state
+(a different quantity, a trace, a consequence) passes.
 
 Fill EVERY field of the structured output: reasoning (brief),
 leans_on_linked (true or false), linked (the linked claim it rests on,
-quoted or named, empty when false), and note (one line)."""
+quoted or named, empty when false), restates_claim (true or false),
+restated (the observation's words that re-assert the claim, quoted, empty
+when false), and note (one line)."""
 
 
 def linked_claims(graph):
@@ -2395,37 +2419,173 @@ def linked_claims(graph):
 
 def check_observation(client, node_id, claim_prop, observation, linked):
     """Blind-judge one observation against its claim's linked claims
-    (`linked` = {id: proposition}). Returns None on pass, else a failure."""
+    (`linked` = {id: proposition}, possibly empty) and against its OWN
+    claim (does it merely re-assert it?). Returns None on pass, else one
+    failure whose `kind` is "restates_claim" when the observation
+    re-asserts its claim, else "leans_on_linked"; both verdict flags ride
+    on the dict, so a failure on both routes both repairs."""
     from .describe import quote
     from .schemas import ObservationIndependence
     lines = [f"{quote(claim_prop)}: {observation}", "",
              "The claims linked to it in the case:"]
-    lines += [f'  - {nid}: "{p}"' for nid, p in linked.items()]
+    lines += ([f'  - {nid}: "{p}"' for nid, p in linked.items()]
+              or ["  (none)"])
     v = client.structured(kind="qc_observation", schema=ObservationIndependence,
                           system=OBSERVATION_GATE_SYSTEM, user="\n".join(lines))
-    if not v.leans_on_linked:
+    leans = bool(v.leans_on_linked and linked)
+    if not (leans or v.restates_claim):
         return None
-    return {"check": "observation_gate", "node": node_id,
-            "observation": observation, "linked": v.linked,
-            "note": v.note or "the observation rests on a linked claim "
-                              "(the instrument reads past its own claim)"}
+    out = {"check": "observation_gate", "node": node_id,
+           "observation": observation, "claim": claim_prop,
+           "kind": "restates_claim" if v.restates_claim else "leans_on_linked",
+           "leans_on_linked": leans, "restates_claim": bool(v.restates_claim)}
+    if leans:
+        out["linked"] = v.linked
+    if v.restates_claim:
+        out["restated"] = v.restated
+    out["note"] = v.note or (
+        "the observation re-asserts its own claim (an instrument wrapper on "
+        "the claim's content, not a reading of it)" if v.restates_claim else
+        "the observation rests on a linked claim (the instrument reads past "
+        "its own claim)")
+    return out
 
 
 def run_observation_gate(client, graph, glossary, evidence_texts, workers,
                          only=None, prime=True):
-    """Gate every observation on file against its claim's linked claims.
-    Returns (checked node ids, failures)."""
+    """Gate EVERY observation on file: against its claim's linked claims
+    (when it has any) and against its own claim (restatement). Returns
+    (checked node ids, failures)."""
     linked = linked_claims(graph)
     jobs = {}
     for nid, et in evidence_texts.items():
         if nid not in glossary or only is not None and nid not in only:
             continue
         lk = {k: glossary[k] for k in linked.get(nid, []) if k in glossary}
-        if not lk:
-            continue
         jobs[nid] = (lambda nid=nid, et=et, lk=lk: _guard(
             {"check": "observation_gate", "node": nid},
             lambda: check_observation(client, nid, glossary[nid],
                                       et["observation"], lk)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
+
+
+# ── deterministic: an observation vs its OWN claim (word-overlap screen) ───
+# The zero-call companion of the observation gate's restatement question.
+# The claim is the state of the world; the observation is an instrument's
+# reading. An observation that repeats a large share of the claim's
+# DISTINCTIVE wording — the content words no other claim of the case and no
+# furniture text (hypothesis, world) uses — is likely the claim again
+# behind an instrument wrapper. Shared case vocabulary never counts, and
+# neither does the topic's subject ("KIC-9"): words that recur across the
+# case are furniture, not this claim's own content.
+#
+# Calibrated on gen20b-s17 (KIC-9, 19 claim/observation pairs, 2026-10-13):
+# v12/v31 — the same plate collection re-read — repeats 3 of its claim's 11
+# distinctive words (0.27). Lexical overlap cannot see a paraphrase, so the
+# screen is levelled: a hit whose observation names an instrument of its
+# OWN (a capitalized name neither the claim nor the furniture uses — "The
+# Ilbery pattern-speed analysis") is a warning — it reads through a
+# separate instrument and the overlap is it identifying its subject — while
+# a hit that names nothing the claim did not (v12 re-reads "the Bellamy
+# collection") is a failure. On the pack: failures v10, v12, v15; warnings
+# v14, v19. The judged observation gate is the decider.
+
+OVERLAP_MIN_SHARED = 3      # distinctive claim words the observation repeats
+OVERLAP_RATIO = 0.25        # ... as a share of the claim's distinctive words
+
+
+# prepositions, quantifiers and reading verbs the variety stop-list leaves
+# in: how ANY claim or report talks, never what it is about
+_OVERLAP_STOP = {
+    "across", "along", "around", "through", "throughout", "beyond", "over",
+    "under", "between", "toward", "towards", "into", "onto", "upon",
+    "against", "without", "during", "after", "before", "since", "until",
+    "via", "per", "past", "every", "each", "very", "show", "shows", "shown",
+    "showed", "yield", "yields", "yielded", "give", "gives", "gave", "find",
+    "finds", "found",
+}
+
+
+def _content_words(text):
+    return {_norm_token(w) for w in _tokens(text)
+            if w not in _VARIETY_STOP and w not in _OVERLAP_STOP
+            and len(w) > 2}
+
+
+def _named_words(text):
+    """Capitalized words past each sentence's first word, in source order
+    (normalized) — the names a text uses ("The Ilbery pattern-speed
+    analysis" -> ilbery)."""
+    out = []
+    for sent in re.split(r"[.!?]", str(text)):
+        toks = [t.strip(",;:()'\"“”‘’") for t in sent.split()]
+        out += [_norm_token(t.lower()) for t in toks[1:]
+                if t[:1].isupper() and t.lower() not in _VARIETY_STOP]
+    return out
+
+
+def observation_overlap_scores(observations, glossary, exempt_texts=(),
+                               min_shared=OVERLAP_MIN_SHARED,
+                               ratio=OVERLAP_RATIO):
+    """Score every observation ({node id: observation text}) against its
+    own claim in `glossary`. Returns one row per scored node: `score` (the
+    share of the claim's distinctive words the observation repeats),
+    `shared`, `distinctive` (how many the claim has), `own_instrument`
+    (the first name the observation uses that its claim does not, or
+    None) and `level` — None,
+    "warning" or "failure" (see the block comment above)."""
+    df = Counter()
+    for t in [*glossary.values(), *exempt_texts]:
+        df.update(_content_words(t))
+    ex_tokens = set()
+    for t in exempt_texts:
+        for ph in _pn_phrases(str(t)):
+            ex_tokens.update(_norm_token(w) for w in ph.split()
+                             if w not in _VARIETY_STOP)
+    rows = []
+    for nid in sorted(observations):
+        if nid not in glossary:
+            continue
+        claim, obs = str(glossary[nid]), str(observations[nid])
+        distinct = {w for w in _content_words(claim)
+                    if df[w] <= 1 and w not in ex_tokens}
+        shared = distinct & _content_words(obs)
+        score = len(shared) / len(distinct) if distinct else 0.0
+        claim_tokens = {_norm_token(w) for w in _tokens(claim)}
+        own = [w for w in _named_words(obs)
+               if w not in claim_tokens and w not in ex_tokens
+               and w not in _PV_CALENDAR]
+        level = None
+        if len(shared) >= min_shared and score >= ratio:
+            level = "warning" if own else "failure"
+        rows.append({"node": nid, "score": round(score, 3),
+                     "shared": sorted(shared), "distinctive": len(distinct),
+                     "own_instrument": own[0] if own else None,
+                     "level": level})
+    return rows
+
+
+def observation_overlap(observations, glossary, exempt_texts=(), **kw):
+    """The flagged rows of `observation_overlap_scores` as finding dicts
+    (level "failure" or "warning")."""
+    out = []
+    for r in observation_overlap_scores(observations, glossary,
+                                        exempt_texts, **kw):
+        if r["level"] is None:
+            continue
+        out.append({
+            "check": "observation_overlap", "node": r["node"],
+            "level": r["level"], "score": r["score"], "shared": r["shared"],
+            "observation": observations[r["node"]],
+            "claim": glossary[r["node"]],
+            "own_instrument": r["own_instrument"],
+            "note": (f"the observation repeats {len(r['shared'])} of its "
+                     f"claim's {r['distinctive']} distinctive words "
+                     f"({', '.join(r['shared'])})"
+                     + (f" but names its own instrument "
+                        f"({r['own_instrument']!r}) — advisory"
+                        if r["level"] == "warning" else
+                        " and names no instrument of its own — the claim "
+                        "again behind an instrument wrapper"))})
+    return out

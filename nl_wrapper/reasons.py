@@ -663,6 +663,20 @@ true, that the judge will be shown. For each listed claim write:
     Otherwise leave it empty.
 
 Rules:
+  - CLAIM vs OBSERVATION. The claim is the STATE OF THE WORLD — what is
+    the case. The observation is the INSTRUMENT'S READING — a named
+    procedure, record or measurement, and what it registered — which
+    would come out this way if the claim held and differently if not. It
+    identifies its subject but never re-asserts the claim's content (its
+    condition, its quantity, its conclusion), however reworded; when the
+    claim itself says what a record shows, read a DIFFERENT instrument,
+    never that record again.
+    Claim: "The mill's waterwheel stood jammed throughout the week of the
+    fire."
+      GOOD: "The millpond's gauge-post chalk marks for that week climb
+          day after day, with no drawdown on any of them"
+      BAD:  "The miller's day-book records the waterwheel standing jammed
+          on every day of that week" (the claim again behind "records")
   - The instrument reads on THIS claim only. It must not cite, presuppose,
     or lean on any OTHER claim of the case — in particular none of the
     claim's listed causes or effects — and must not be an instrument

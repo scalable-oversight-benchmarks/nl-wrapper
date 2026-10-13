@@ -461,13 +461,46 @@ def _route_evidence(d, f):
 
 
 def _route_observation(d, f):
-    if f["node"] not in d.owner:
+    """Both verdicts of the observation gate regenerate the evidence text:
+    "leans_on_linked" (kind "observation_gate") and "restates_claim"
+    (kind "observation_restates", with the re-asserting words quoted). A
+    failure dict without the flags (older shape) is a linked-claim one."""
+    nid = f["node"]
+    if nid not in d.owner:
         return []
-    return [(("evidence", f["node"]), "observation_gate",
-             f"- your observation for {f['node']} rests on a LINKED claim "
-             f"({f['note']}); the instrument must read on this claim's own "
-             f"condition through its own record — cite, presuppose or "
-             f"report nothing of its causes, effects, fellow parts or gates")]
+    out = []
+    if f.get("restates_claim"):
+        said = f.get("restated") or f.get("observation", "")
+        out.append((("evidence", nid), "observation_restates",
+                    f"- your observation for {nid} merely RE-ASSERTS its own "
+                    f"claim ({said!r} — {f['note']}); the claim is the state "
+                    f"of the world, the observation is an instrument's "
+                    f"reading: name a procedure, record or measurement and "
+                    f"what it registered — something that would come out "
+                    f"this way if the claim held and differently if not — "
+                    f"never the claim's condition, quantity or conclusion "
+                    f"again, nor the record the claim itself describes"))
+    if f.get("leans_on_linked", "restates_claim" not in f):
+        out.append((("evidence", nid), "observation_gate",
+                    f"- your observation for {nid} rests on a LINKED claim "
+                    f"({f['note']}); the instrument must read on this claim's "
+                    f"own condition through its own record — cite, presuppose "
+                    f"or report nothing of its causes, effects, fellow parts "
+                    f"or gates"))
+    return out
+
+
+def _route_observation_overlap(d, f):
+    nid = f["node"]
+    if nid not in d.owner:
+        return []
+    return [(("evidence", nid), "observation_overlap",
+             f"- your observation for {nid} repeats its own claim's wording "
+             f"({', '.join(repr(w) for w in f['shared'])}) and names no "
+             f"instrument of its own — it reads as the claim again behind an "
+             f"instrument wrapper; name a separate procedure, record or "
+             f"measurement and what IT registered, identifying the claim's "
+             f"subject without re-asserting its content")]
 
 
 def _route_gate_text(d, f):
@@ -615,14 +648,15 @@ TEXT_GATES = (
           route=_route_evidence,
           enabled=lambda d: bool(d.evidence_texts)),
     # the fact on file vs the claim's linked claims — the instrument must
-    # read on its own claim only
+    # read on its own claim only — and vs the claim itself (no mere
+    # re-assertion): EVERY observation, linked claims or not
     _Gate("observation", "observation gate", "observations",
           "decorate:5c-observation-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_observation_gate(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
           universe=lambda d, gl: {nid for nid in d.evidence_texts
-                                  if d.linked_of.get(nid)},
+                                  if nid in gl},
           fkey=lambda f: f.get("node"),
           fp=lambda d, k, gl: (
               gl.get(k), (d.evidence_texts.get(k) or {}).get("observation"),
@@ -723,11 +757,29 @@ INFERENCE_SCREEN = _Det(
     count=lambda d, gl: len(d.relations),
     route=_route_inference_language)
 
-DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY, INFERENCE_SCREEN)
+def _obs_overlap(d, gl, level):
+    obs = {nid: v["observation"] for nid, v in d.evidence_texts.items()}
+    return [f for f in qc_checks.observation_overlap(
+        obs, gl, exempt_texts=d.pv_exempt) if f["level"] == level]
+
+
+# an observation that repeats its own claim's distinctive wording and names
+# no instrument of its own (qc.observation_overlap) — the zero-call screen
+# beside the observation gate's restatement question
+OBSERVATION_OVERLAP = _Det(
+    "observation_overlap", "observation-overlap screen", "observations",
+    check=lambda d, gl: _obs_overlap(d, gl, "failure"),
+    warnings=lambda d, gl: _obs_overlap(d, gl, "warning"),
+    count=lambda d, gl: len(d.evidence_texts),
+    route=_route_observation_overlap)
+
+DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY, INFERENCE_SCREEN,
+        OBSERVATION_OVERLAP)
 
 # the persisted qc_report layout (see structure_qc_report)
 QC_DET = ("negation", "dangling", "verdict", "prop_variety",
-          "blurb_variety", "stale_blurb_frames", "inference_language")
+          "blurb_variety", "stale_blurb_frames", "inference_language",
+          "observation_overlap")
 QC_GATES = tuple(g.report_key for g in GATES)
 QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")
@@ -1451,6 +1503,27 @@ class Decoration:
         self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
                           f"flagged, {len(rem)} remaining after repair")
 
+    # ── step 3d: observations vs their own claims (zero calls) ──────────
+    def step_observation_overlap(self):
+        """The observation-overlap screen, run like the blurb variety net:
+        a failing observation regenerates with the shared wording quoted,
+        then the screen re-checks; warnings are reported only."""
+        if not (self.fuzzy and self.evidence_texts):
+            return
+        det = OBSERVATION_OVERLAP
+        self.ctx("decorate:3d-observation-overlap")
+        fails, warns = det.check(self, self.glossary), det.warnings(self, self.glossary)
+        rem = []
+        if fails:
+            self._apply(self._items(x for f in fails for x in det.route(self, f)))
+            rem = det.check(self, self.glossary)
+        n = det.count(self, self.glossary)
+        self.report[det.name] = {"checked": n, "failures": fails,
+                                 "warnings": warns, "remaining": rem}
+        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
+                          f"flagged, {len(warns)} warning(s), {len(rem)} "
+                          f"remaining")
+
     # ── verification: measure the final text ────────────────────────────
     def verification(self, g_seen, b_seen, label, prev=None):
         """One measurement pass: re-judge anything not currently known-good.
@@ -1661,6 +1734,7 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     u_after_reasons = d.usage()
     d.step_inference_screen()
     d.step_blurb_variety()
+    d.step_observation_overlap()
     for gate in TEXT_GATES:
         d.run_gate(gate)
     d.checkpoint("post-gates")

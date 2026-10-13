@@ -41,6 +41,7 @@ Vocabulary used below:
 | 2c'' | 2c-cluster-gate | cluster_gate (screen → check_coupling) | judged |
 | 2d | restatement_gate | restatement_gate | judged, 1 vote |
 | 3b | 3b-blurb-variety | blurb_variety (blurbs + observations) | deterministic |
+| 3d | 3d-observation-overlap | observation_overlap (observation vs own claim) | deterministic |
 | 4 | 4-edge-gate | edge_gate (factors) | judged, escalate to 2 |
 | 5 | prior_gate | prior_gate | judged, median of votes |
 | 6 | blurb_gate | blurb_gate | judged, 1 vote |
@@ -61,7 +62,7 @@ in the graph. They need no change for non-radial graphs.
 | **dangling** | demonstrative references that cannot be resolved from the claim alone | every node but H | one proposition |
 | **verdict** | causal-denial constructions ("was not caused by…", "…rather than…") | every node but H | one proposition |
 | **restatement_gate** | is the source a restatement of the target (causal) / same-level paraphrase (strict + constitutive part↔whole) | every edge + every (part, whole) pair of an operator-bearing conjunction | the two propositions |
-| **edge_gate** (factors) | judge recovers UP and DOWN from the two-clause relation; ±2 bands, direction, restatement, addresses_cause | every causal edge that has reason text | source prop, target prop, relation text |
+| **edge_gate** (factors) | judge recovers UP and DOWN from the two-clause relation; ±1 band (`FACTOR_BIN_TOL`, all factor gates), direction, restatement, addresses_cause | every causal edge that has reason text | source prop, target prop, relation text |
 | **gate_text_gate** | judge, told the gate holds, recovers the GATED factor pair | every (gate, source, target) in `graph["gates"]` with text | gate prop as context, source/target props, gated text |
 | **prior_gate** | judge grades the starting-credence blurb; median within ±0.2 of gold | every node with a blurb (H included) | claim + blurb |
 | **evidence_gate** | judge recovers the single odds factor (observed-true) from fact + "Given this" clause | every node with evidence and `p_if` | claim, observation, effect clause |
@@ -249,4 +250,9 @@ exercise it.
 4. **Blurb gates retire under the factors semantics.** `prior_gate` and
    `blurb_gate` were removed with the 0.x mode. New `observation_gate` (step 5c):
    a claim's fact on file must not rest on any linked claim (edge partners,
-   constitutive fellows, gates on its edges).
+   constitutive fellows, gates on its edges). Since 2026-10-13 it also asks
+   whether the observation merely re-asserts its OWN claim
+   (`restates_claim`, failure kind `restates_claim`, routed to evidence
+   regeneration), so it covers EVERY evidence node, linked claims or not;
+   the zero-call `observation_overlap` screen (step 3d) flags an
+   observation repeating its claim's distinctive wording.
