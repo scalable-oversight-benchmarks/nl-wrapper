@@ -267,6 +267,10 @@ class ObservationIndependence(BaseModel):
     leans_on_linked: bool   # does the observation on file rest on, cite
                             # or presuppose one of the claim's linked claims?
     linked: str = ""        # the linked claim it rests on, when true
+    restates_claim: bool = False  # does the observation merely re-assert
+                                  # its OWN claim (an instrument wrapper on
+                                  # the claim's content)? Defaults to pass.
+    restated: str = ""      # the observation's words that re-assert it
     note: str = ""
     reasoning: str = ""
 

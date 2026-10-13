@@ -37,7 +37,7 @@ Supporting modules the stages call — not steps in the sequence:
 |--------|------|
 | `describe` | Add `proposition` + `fuzzy` (numbers → words) to every node/edge, composing the fuzzy from the reason/blurb components per the mode flags. |
 | `reasons` | Per-edge two-clause relations ("Should the cause hold, …" / "Should it not, …", each landing one odds factor), sourceless starting-credence blurbs, and the evidence, gate and constituent texts. |
-| `qc` | Decoration QC: deterministic validators (negation/restatement, dangling references, verdict-shaped claims, proposition and blurb/observation variety) + blind judge gates (the two factors of every relation and gate text, the evidence factor, restatement, co-parent / gate-family / cross-strand independence, observation independence). |
+| `qc` | Decoration QC: deterministic validators (negation/restatement, dangling references, verdict-shaped claims, proposition and blurb/observation variety, observation-vs-claim word overlap) + blind judge gates (the two factors of every relation and gate text, the evidence factor, restatement, co-parent / gate-family / cross-strand independence, observation independence and observation-vs-claim restatement). |
 | `causal_graph` | The adapter over probability-flow 1.x: load a document, reduce it to the skeleton the stages consume, write the decoration back. |
 | `pf_core` | Graph-structure helpers over the skeleton (cones, d-separation groups, effect sides, gate clusters). |
 | `calibration` | Map node / edge numbers ↔ calibrated band words ("unlikely", "noticeable", …) — see [Number semantics](#number-semantics). |
@@ -238,7 +238,7 @@ stage reads the graph this way:
   of one outcome are independent with the outcome unsettled; the
   gate-family gate checks that a gate node is independent of the cause of
   the edge it gates; the observation gate checks that a report reads on
-  its own claim only.
+  its own claim only and is a reading of it, not the claim re-asserted.
 
 ### Effect cones below the hypothesis
 
@@ -311,7 +311,9 @@ text lands the same pair for the link while the gate holds; an
 observation's text lands the factor the report applies to its claim (LR₊,
 every report being on file and positive). Every worded rendering uses
 band words only — the numbers never appear in revealed text or in a writer
-prompt — and every blind judge recovers the number from the words.
+prompt — and every blind judge recovers the number from the words. A
+factor gate (edge, gate text, evidence on file) passes a judged factor
+within ONE band of gold, in the right direction (`qc.FACTOR_BIN_TOL`).
 
 ---
 
@@ -367,8 +369,12 @@ of the hypothesis (or two of its effects) are never judged for coupling;
 judged pairs are framed by the nearest claim both reach, or as unrelated.
 Under the factors semantics the prior and blurb gates do not run (a
 starting-credence blurb is a sourceless band stance); the **observation
-gate** judges every claim's fact on file against its linked claims instead
-(the instrument must read on its own claim only). On any pair or set
+gate** judges every claim's fact on file instead, against its linked
+claims (the instrument must read on its own claim only) and against the
+claim itself (the claim is the state of the world, the observation an
+instrument's reading — never the claim re-asserted); the zero-call
+observation-overlap screen flags an observation that repeats its claim's
+distinctive wording and names no instrument of its own. On any pair or set
 failure the node rewritten is the one bound to the fewest other nodes'
 existing decorations.
 
