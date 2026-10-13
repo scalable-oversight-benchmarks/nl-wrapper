@@ -222,7 +222,12 @@ Rules for relations:
     condition, decision, act, or event that brings Y about or holds it
     off — never a sign, symptom, trace, measurement, or record OF Y.
     Test every X: could X have obtained before Y did, and would X still
-    be a fact of the world if Y had not come about?
+    be a fact of the world if Y had not come about? The clauses describe
+    PRODUCTION — how X makes Y come about or holds it off — never an
+    INFERENCE from X to Y ("X suggests / implies / means Y", "Y must
+    then be …") and never X as evidence or a sign of Y. Below the
+    hypothesis too, they say what the fixed cause DOES to bring the
+    outcome about, not what its truth would let a reader conclude.
   - TWO CLAUSES, ONE PER TRUTH STATE OF THE CAUSE. A relation is two short
     clauses, each for ONE way the cause can turn out:
       * if_true: what X turning out TRUE does to the odds of Y — how much
@@ -356,6 +361,10 @@ Rules:
     mechanically), no digits.
   - Engage the cause X EXACTLY AS STATED — the whole claim, with any agent,
     act, or attribution it asserts.
+  - Describe PRODUCTION: how X brings Y about or holds it off, through
+    what process in the world — never an INFERENCE from X to Y ("X
+    suggests / implies / means Y", "Y must then be …") and never X as
+    evidence or a sign of Y.
   - Speak in general mechanisms and dispositions of the story world; add
     no new checkable specifics; lean on no proposition but this edge's two.
   - Never assert that the outcome came about or did not — say how its

@@ -765,7 +765,7 @@ def oracle_mock(graph):
                               user.split("Account on file:", 1)[-1])
             up, down = (float(nums[0]), float(nums[1])) if len(nums) >= 2 \
                 else (1.0, 1.0)
-            return FactorEstimate(up=up, down=down)
+            return FactorEstimate(up=up, down=down, production=True)
         if kind == "qc_evidence":
             fac = re.search(r"factor ([0-9.]+) given", user)
             if fac:
@@ -780,7 +780,7 @@ def oracle_mock(graph):
                 node_id=i, blurb=mock_blurb(i, nmap[i].get("credence", 0.5)))
                 for i in ids])
         if kind == "qc_restatement":
-            return RestatementVerdict(restatement=False)
+            return RestatementVerdict(restatement=False, brings_about=True)
         if kind == "qc_coparents":
             return IndependenceVerdict(independent=True)
         if kind == "qc_gate_family":

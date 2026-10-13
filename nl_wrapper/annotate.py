@@ -92,7 +92,14 @@ Rules for propositions:
     follow if they held; exactly the kind of claim the previous rule
     keeps OUT of a cause. The test runs the other way: could the effect
     have come about before its cause did, or stand as a fact of the
-    world with the cause absent? Then it is not that cause's effect. An
+    world with the cause absent? Then it is not that cause's effect.
+    Two look-alikes fail it: a STANDING FACT the world had all along (a
+    geometry, an orientation, a composition, an age, an inborn trait)
+    is never brought about by a later cause, however well it fits one;
+    and a fact you would merely REASON TO from the cause ("if the mill
+    was torched, its owner must have been in debt") is an inference,
+    not a production. Name the process by which the cause makes the
+    effect come about; if there is none, write a different effect. An
     effect is still an OUTCOME (something brought about or held off) —
     never a verdict on its causes, never a restatement of one of them,
     and never a bare consequence-in-name ("the effects of X were

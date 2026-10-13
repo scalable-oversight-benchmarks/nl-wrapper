@@ -219,6 +219,9 @@ class FactorEstimate(BaseModel):
     down: float             # odds multiplier on Y when X turns out FALSE
     restatement: bool = False
     addresses_cause: bool = True
+    production: bool = True     # the clauses describe X bringing Y about
+    #                             (or holding it off), not an inference
+    #                             from X to Y or X as evidence of Y
     reasoning: str = ""
 
 
@@ -243,7 +246,11 @@ class RestatementVerdict(BaseModel):
     """Split-out restatement check (propositions only, no reason text) —
     run on a stronger judge model than the numeric gates."""
     restatement: bool       # X is Y (or its negation/verdict) in disguise
+    brings_about: bool = True   # (causal pairs) Y is something X can bring
+    #                             about or hold off — not a standing fact,
+    #                             a sign of X, or independent of X
     note: str = ""          # one line naming the shared state of affairs
+    #                         (or, when brings_about is false, why not)
     reasoning: str = ""
 
 

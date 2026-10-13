@@ -356,6 +356,26 @@ def _route_restatement(d, f):
     if nn not in d.owner:
         return []
     note = f.get("note", "")
+    if f.get("kind") == "not_produced":
+        # causal direction: the target is not something the source can
+        # bring about (a standing fact, a sign of it, independent of it)
+        if nn == f["source"]:
+            line = (f"- your proposition for {nn} cannot bring about {rel} "
+                    f"({d.glossary[o]!r}) — {note}; an outcome must be "
+                    f"something its cause brings about or holds off, so "
+                    f"write a cause that acts on it through a process in "
+                    f"the world: a condition, act, or event upstream of it, "
+                    f"never a sign, record, or consequence of it.{d.terr(nn)}")
+        else:
+            line = (f"- your proposition for {nn} is not something {rel} "
+                    f"({d.glossary[o]!r}) can bring about — {note}; an "
+                    f"effect must be something its cause brings about or "
+                    f"holds off — a consequence, record, trace, or later "
+                    f"event that comes about BECAUSE the cause holds — never "
+                    f"a standing fact the world had all along, a sign one "
+                    f"would merely infer from the cause, or something "
+                    f"independent of it.{d.terr(nn)}")
+        return [(("prop", nn), "not_produced", line)]
     if (f["source"], f["target"]) in d.conj_pairs:
         line = (f"- your proposition for {nn} merely REWORDS {rel} "
                 f"({d.glossary[o]!r}) — {note}; "
@@ -386,9 +406,17 @@ def _route_edge(d, f):
     semantic paraphrase/negation the lexical negation check can't catch)
     -> rewrite it (its reasons are then rebuilt); "direction" /
     "magnitude" / "mismatch" (the relation answers a weakened version of
-    the cause) mean the RELATION misled the judge -> regenerate it with
-    the miss quoted."""
+    the cause) / "inference" (the clauses argue from the cause to the
+    outcome instead of describing production) mean the RELATION misled
+    the judge -> regenerate it with the miss quoted."""
     key = (f["source"], f["target"])
+    if f.get("kind") == "inference":
+        text = f.get("reason_text") or d.relations.get(key, "")
+        return [(("reason", key), "inference",
+                 f"- edge {key[0]} -> {key[1]}: a blind judge read your "
+                 f"clauses ({text!r}) as an INFERENCE from the cause to the "
+                 f"outcome, or the cause as evidence of it — {_PRODUCTION}; "
+                 f"{d.must_read(d.emap[key])}")]
     if f.get("kind") == "restatement":
         nn, o, rel = d.nrole(*key)
         if nn not in d.owner:
@@ -401,6 +429,27 @@ def _route_edge(d, f):
                  f"condition, actor, mechanism)")]
     return [(("reason", key), f.get("kind", "edge"),
              f"- edge {f['source']} -> {f['target']}: {f['note']}; "
+             f"{d.must_read(d.emap[key])}")]
+
+
+# the repair instruction shared by both relation-level direction failures
+_PRODUCTION = ("rewrite both clauses as PRODUCTION: how the cause, holding "
+               "or not, brings the outcome about or holds it off through a "
+               "process in the world — never what its truth would let a "
+               "reader conclude about the outcome")
+
+
+def _route_inference_language(d, f):
+    """The zero-call screen's hit: the relation's clauses use inference
+    wording -> regenerate that relation with the phrases quoted."""
+    key = (f["source"], f["target"])
+    if key not in d.emap or d.narr.get(key) not in d.owner:
+        return []
+    said = ", ".join(repr(p) for p in f["phrases"])
+    return [(("reason", key), "inference_language",
+             f"- edge {key[0]} -> {key[1]}: your clauses use inference "
+             f"language ({said}) — they argue FROM the cause TO the outcome; "
+             f"{_PRODUCTION}, and use none of those words; "
              f"{d.must_read(d.emap[key])}")]
 
 
@@ -664,11 +713,21 @@ STALE_FRAMES = _Det(
     count=lambda d, gl: len(d.blurbs),
     route=_route_stale_frame)
 
-DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY)
+# relation clauses that argue from the cause to the outcome ("suggests",
+# "implies", "must be", …) instead of describing production; runs after
+# generation (step_inference_screen), in every verification sweep and in
+# healing
+INFERENCE_SCREEN = _Det(
+    "inference_language", "inference-language screen", "relations",
+    check=lambda d, gl: qc_checks.inference_language(d.relations),
+    count=lambda d, gl: len(d.relations),
+    route=_route_inference_language)
+
+DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY, INFERENCE_SCREEN)
 
 # the persisted qc_report layout (see structure_qc_report)
 QC_DET = ("negation", "dangling", "verdict", "prop_variety",
-          "blurb_variety", "stale_blurb_frames")
+          "blurb_variety", "stale_blurb_frames", "inference_language")
 QC_GATES = tuple(g.report_key for g in GATES)
 QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")
@@ -1344,6 +1403,26 @@ class Decoration:
                           + f", {len(fails)} collision(s), {len(warns)} "
                           f"warning(s), {len(rem)} remaining")
 
+    # ── step 3a: the inference-language screen ──────────────────────────
+    def step_inference_screen(self):
+        """Zero judge calls, runs whether or not gates are on: relations
+        whose clauses argue from the cause to the outcome regenerate with
+        the phrases quoted (before the edge gate judges them)."""
+        if not (self.fuzzy and self.relations):
+            return
+        det = INFERENCE_SCREEN
+        self.ctx("decorate:3a-inference-screen")
+        fails = det.check(self, self.glossary)
+        rem = []
+        if fails:
+            self._apply(self._items(x for f in fails for x in det.route(self, f)))
+            rem = det.check(self, self.glossary)
+        n = det.count(self, self.glossary)
+        self.report[det.name] = {"checked": n, "failures": fails,
+                                 "remaining": rem}
+        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
+                          f"flagged, {len(rem)} remaining after repair")
+
     # ── verification: measure the final text ────────────────────────────
     def verification(self, g_seen, b_seen, label, prev=None):
         """One measurement pass: re-judge anything not currently known-good.
@@ -1549,6 +1628,7 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     g_signed = dict(d.glossary)
     d.generate()
     u_after_reasons = d.usage()
+    d.step_inference_screen()
     d.step_blurb_variety()
     for gate in TEXT_GATES:
         d.run_gate(gate)
