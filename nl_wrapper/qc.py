@@ -218,6 +218,74 @@ def dangling_refs(glossary, skip=()):
     return fails
 
 
+# ── deterministic: inference language in relation clauses ─────────────────
+
+# A relation describes PRODUCTION — how the cause brings the outcome about
+# or holds it off. These phrasings argue FROM the cause TO the outcome
+# instead (an inference, or the cause read as evidence of the outcome).
+# Deliberately conservative: only constructions that are evidential in
+# (nearly) every use. Left to the edge gate's `production` question:
+# "thus"/"hence"/"therefore" (also causal connectives), bare "must"
+# (as often a mechanism's necessity — "crews must buy footholds" — as an
+# inference — "material must orbit across our sightline"), "infer" /
+# "conclude" (usually an ACTOR inferring, part of a mechanism), "reveals" /
+# "confirms" / "signals" / "reflects" (literal senses in instrument and
+# optics worlds), "explains", "a poorer culprit"-style abductive talk.
+INFERENCE_PHRASES = (
+    ("suggests", r"suggest(?:s|ed|ing)?"),
+    ("implies", r"impl(?:y|ies|ied|ying)"),
+    ("indicates", r"indicat(?:e|es|ed|ing)"),
+    ("is evidence", r"(?:is|are|was|were|be|been|as)\s+(?:\w+\s+)?evidence"
+                    r"|evidence\s+(?:that|for)"),
+    ("points to", r"point(?:s|ed|ing)?\s+to"),
+    ("means that", r"(?:means?|meant)\s+that"),
+    ("it follows", r"it\s+follows|follows\s+that"),
+    ("must be / must have", r"must\s+(?:first\s+)?(?:be|have|mean)"),
+    ("rules out", r"rul(?:e|es|ed|ing)\s+out"),
+    ("a sign of", r"(?:a|the|one)\s+(?:\w+\s+)?sign\s+(?:of|that)"),
+    ("consistent with", r"consistent\s+with"),
+    ("shows that", r"(?:shows|showed|proves|proved|proven)\s+that"),
+    ("hints at", r"hint(?:s|ed|ing)?\s+(?:at|that)"),
+    ("tells us", r"tells?\s+us"),
+)
+_INFERENCE_RE = re.compile(
+    r"\b(?:" + "|".join(f"(?P<p{i}>{rx})"
+                        for i, (_, rx) in enumerate(INFERENCE_PHRASES))
+    + r")\b", re.IGNORECASE)
+
+
+def inference_phrases(text):
+    """[(label, matched phrase)] of every inference construction in
+    `text`, in order."""
+    out = []
+    for m in _INFERENCE_RE.finditer(str(text)):
+        i = int(next(k for k, v in m.groupdict().items() if v)[1:])
+        out.append((INFERENCE_PHRASES[i][0], " ".join(m.group(0).split())))
+    return out
+
+
+def inference_language(relations):
+    """Relation texts ({(source, target): text}) whose clauses argue from
+    the cause to the outcome — "suggests", "implies", "must be", "rules
+    out", … (INFERENCE_PHRASES) — instead of describing how the cause
+    brings the outcome about. Zero API calls. Returns one failure dict
+    per flagged relation, quoting every matched phrase."""
+    fails = []
+    for (s, t), text in sorted(relations.items()):
+        hits = inference_phrases(text)
+        if not hits:
+            continue
+        phrases = list(dict.fromkeys(p for _, p in hits))
+        fails.append({
+            "check": "inference_language", "kind": "inference_language",
+            "source": s, "target": t, "text": text, "phrases": phrases,
+            "note": "relation argues from the cause to the outcome ("
+                    + ", ".join(repr(p) for p in phrases)
+                    + ") instead of describing how the cause brings the "
+                      "outcome about or holds it off"})
+    return fails
+
+
 # ── blind gate: the two odds factors (factors semantics, pf 1.x) ───────────
 
 FACTOR_GATE_SYSTEM = """\
@@ -245,12 +313,17 @@ test: remove any "records show / a panel found" wrapper and ask whether
 what remains asserts, negates, or rules on the SAME state of affairs Y
 asserts. And: does the account engage X AS STATED — the whole claim,
 with any agent, act, or attribution it asserts — or quietly answer a
-weaker or different claim (addresses_cause false)?
+weaker or different claim (addresses_cause false)? And: do the clauses
+describe PRODUCTION — X bringing Y about or holding it off through some
+process in the world — or do they argue from X to Y instead: an
+INFERENCE ("X suggests / implies / means Y", "Y must then be …") or X
+treated as EVIDENCE or a sign of Y (production false)?
 
 You always have incomplete context; commit to your single best positive
 numbers anyway. Fill EVERY field of the structured output: reasoning
 (brief), up (a positive number), down (a positive number), restatement
-(true or false), addresses_cause (true or false)."""
+(true or false), addresses_cause (true or false), production (true or
+false)."""
 
 #: tolerance for a recovered factor: ±2 bins of the (PROVISIONAL) factor
 #: banding, the same slack the odds-ratio gate uses; see calibration.
@@ -319,6 +392,11 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
                 "the relation text answers a weaker or altered version of "
                 "the cause claim, not the claim as stated — the clauses must "
                 "engage the WHOLE proposition"}
+    if not est.production:
+        return {**base, "kind": "inference", "note":
+                "judge read the clauses as an INFERENCE from the cause to "
+                "the outcome (or the cause as evidence of it), not as the "
+                "cause producing or holding off the outcome"}
 
     def verdict(u, d):
         ku, nu = _factor_verdict(u, up)
@@ -1072,7 +1150,8 @@ from cause to effect: X is a condition, act, or event acting on Y). Assume
 the world operates under the same physical, causal, and statistical
 regularities as the real world.
 
-Answer ONE question: is X a RESTATEMENT of Y rather than a separate cause
+Answer TWO questions. FIRST (restatement): is X a RESTATEMENT of Y
+rather than a separate cause
 — the same claim (or its direct negation) in different words, or a
 verdict on Y's own question in disguise? The species to catch:
   - a PARAPHRASE or NEGATION of Y;
@@ -1182,9 +1261,30 @@ call. These calibrate the boundary; judge your pair the same way.
     but the residual (a specific arrangement) is learnable beyond Y's
     truth value. Topical overlap alone never makes a restatement.
 
+SECOND (brings_about): is Y something X can BRING ABOUT or hold off — an
+outcome that comes about, or fails to, because X holds? The arrow needs
+a process in the world running FROM X TO Y. Answer brings_about = false
+when Y is:
+  - a STANDING FACT that holds or fails whatever X does — a geometry, an
+    orientation, a composition, an age, a property the world already had
+    before X could act on it (X: "a thief cut the vault's alarm line";
+    Y: "the vault's walls are of quarried granite");
+  - something one would only REASON to from X, or reason back to X from,
+    with no process by which X makes it so (X: "the archivist sold
+    duplicate seals of the charter"; Y: "the archivist's gambling debts
+    fell due that spring" — a motive one might infer, which the sale
+    cannot have produced);
+  - unrelated to X altogether.
+Answer brings_about = true whenever such a process exists, however weak:
+a condition X promotes or inhibits, an act X prompts, and the records,
+traces, measurements, and later events X would leave behind. This
+question asks only which way the world runs, not how strongly, and is
+separate from the first.
+
 Fill EVERY field of the structured output: reasoning (brief), restatement
-(true or false), and note (one line naming the shared state of affairs when
-true; empty otherwise)."""
+(true or false), brings_about (true or false), and note (one line naming
+the shared state of affairs when restatement is true, or why X cannot
+bring Y about when brings_about is false; empty otherwise)."""
 
 
 CONSTITUTIVE_PAIR_SYSTEM = """\
@@ -1215,19 +1315,28 @@ shared same-level fact when true; empty otherwise)."""
 
 
 def check_restatement(client, edge, src_prop, tgt_prop):
-    """Blind-judge one edge's PROPOSITIONS for restatement. Returns None on
-    pass, else a failure dict with kind="restatement" (same routing key the
-    edge gate uses: the SOURCE proposition is the problem)."""
+    """Blind-judge one edge's PROPOSITIONS for restatement and for causal
+    direction. Returns None on pass, else a failure dict: kind=
+    "restatement" (same routing key the edge gate uses: a proposition is
+    the problem), or kind="not_produced" when the target is not something
+    the source can bring about (a standing fact, a sign of it, or
+    independent of it). Restatement takes precedence."""
     user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
     v = client.structured(kind="qc_restatement", schema=RestatementVerdict,
                           system=RESTATEMENT_SYSTEM, user=user)
-    if not v.restatement:
-        return None
-    return {"check": "restatement_gate", "kind": "restatement",
-            "source": edge["source"], "target": edge["target"],
-            "source_text": src_prop, "target_text": tgt_prop,
-            "note": v.note or "source is the target (or its negation/"
-                              "verdict) in different words"}
+    base = {"check": "restatement_gate", "source": edge["source"],
+            "target": edge["target"], "source_text": src_prop,
+            "target_text": tgt_prop}
+    if v.restatement:
+        return {**base, "kind": "restatement",
+                "note": v.note or "source is the target (or its negation/"
+                                  "verdict) in different words"}
+    if not v.brings_about:
+        return {**base, "kind": "not_produced",
+                "note": v.note or "the outcome is not something the cause "
+                                  "can bring about — a standing fact, a "
+                                  "sign of it, or independent of it"}
+    return None
 
 
 def check_constitutive_pair(client, edge, src_prop, tgt_prop):

@@ -479,20 +479,33 @@ states a condition, never a ruling on its outcome), and the **blurb
 source-variety net** — a zero-API post-hoc check that no named source
 vouches for two claims and that co-parent blurbs (causes of a common
 outcome) share no content wording; non-co-parent wording overlaps are
-reported as warnings.
+reported as warnings. The **inference-language screen**
+(`qc.inference_language`) flags relation clauses that argue from the cause
+to the outcome ("suggests", "implies", "indicates", "is evidence",
+"points to", "means that", "it follows", "must be / must have", "rules
+out", "a sign of", "consistent with", "shows that", "hints at", "tells
+us") and regenerates that relation with the phrases quoted; it runs right
+after generation, in every verification sweep and in healing.
 
 **Blind judge gates** (`--qc`, default on) ask one blind question per item,
 with the gold numbers hidden: edge-strength recovery (the judge estimates
 how much the cause multiplies the outcome's odds, as defined by the
 [number semantics](#number-semantics); plus restatement, relation
-addresses the cause as stated, and each clause's direction), co-parent
+addresses the cause as stated, each clause's direction, and whether the
+clauses describe the cause PRODUCING the outcome rather than an inference
+or evidence — `production`, failure kind `inference`, repaired by relation
+regeneration), co-parent
 independence (the causes of one outcome, outcome unsettled), gate-family
 independence, cross-strand coupling and cluster coupling, evidence
 recovery (the report must land its two likelihoods), observation
 independence (a report reads on its own claim only), and gate-text
 recovery (the gated factor pair). The
 **restatement gate** runs pre-generation on the judge client (see split
-judge above). Each gate repairs its failures once — **targeted**: only the
+judge above); for causal edges it also asks whether the target is
+something the source can bring about rather than a standing fact, a sign
+of it, or independent of it (`brings_about`, failure kind
+`not_produced`, repaired by rewriting the less-bound endpoint — never the
+hypothesis). Each gate repairs its failures once — **targeted**: only the
 flagged edges/nodes regenerate; untouched chunkmates keep their text and
 are passed back as context — and re-checks; survivors are recorded, not
 fatal.

@@ -319,6 +319,7 @@ def test_mock_pipeline_flag_combos():
     assert sorted(res["qc"]) == ["final", "mode", "pass-1", "semantics",
                                  "usage"]
     assert sorted(res["qc"]["pass-1"]) == ["blurb_variety", "dangling",
+                                           "inference_language",
                                            "negation", "prop_variety",
                                            "verdict", "verification"]
     assert res["qc"]["final"]["unreasoned_edges"] == []
