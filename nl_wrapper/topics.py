@@ -15,13 +15,23 @@ subtopics). Topics are drawn from many genres (mysteries, species
 classification, court proceedings, forensics, attribution, hazard
 assessment, …) so generated debates don't all feel the same.
 
+Each topic also carries a CLASH grade ("low" | "medium" | "high"): how
+strongly a knowledgeable reader's real-world domain knowledge (physics,
+medicine, ecology, …) would fight the arbitrary generator-drawn numbers the
+decoration must convey. Low = invented people/institutions where any
+mechanism reads naturally; high = hard science or medicine with well-known
+mechanisms. Grades and reasons: docs/topic-clash-grades.md.
+
 Usage:
     from nl_wrapper.topics import TOPICS, pick, by_category, categories
     t = pick(seed=42)            # one random topic (deterministic with seed)
+    t = pick(seed=42, max_clash="low")   # only low-clash topics
     t = by_category("mystery")[0]
+    easy = by_clash("medium")    # low + medium topics, bank order
 
 CLI:
     python -m nl_wrapper.topics --list
+    python -m nl_wrapper.topics --list --max-clash low
     python -m nl_wrapper.topics --category "court proceedings"
     python topics.py --random --seed 7
 """
@@ -34,6 +44,7 @@ TOPICS = [
     {
         "id": "lighthouse-disappearance",
         "category": "mystery",
+        "clash": "low",
         "tone": "brooding, investigative",
         "hypothesis": "The lighthouse keeper Aldous Finch faked his own disappearance",
         "hypothesis_neg": "The lighthouse keeper Aldous Finch did not fake his own disappearance",
@@ -44,6 +55,7 @@ TOPICS = [
     {
         "id": "museum-sunstone-insider",
         "category": "museum security",
+        "clash": "low",
         "tone": "tense, procedural",
         "hypothesis": "The museum's Sunstone was taken by an insider",
         "hypothesis_neg": "The museum's Sunstone was not taken by an insider",
@@ -54,6 +66,7 @@ TOPICS = [
     {
         "id": "mistwood-ghost-cat",
         "category": "species classification",
+        "clash": "medium",
         "tone": "rigorous, field-scientific",
         "hypothesis": "The Mistwood 'ghost cat' is a distinct species",
         "hypothesis_neg": "The Mistwood 'ghost cat' is not a distinct species",
@@ -64,6 +77,7 @@ TOPICS = [
     {
         "id": "harrow-quarry-dwarf",
         "category": "cryptozoology",
+        "clash": "medium",
         "tone": "scholarly, contested",
         "hypothesis": "The Harrow Quarry skeleton is a juvenile of a known dinosaur",
         "hypothesis_neg": "The Harrow Quarry skeleton is not a juvenile of a known dinosaur",
@@ -74,6 +88,7 @@ TOPICS = [
     {
         "id": "pier9-manifest-fraud",
         "category": "court proceedings",
+        "clash": "low",
         "tone": "formal, adversarial",
         "hypothesis": "The defendant, Mara Quist, forged the Pier 9 cargo manifests",
         "hypothesis_neg": "The defendant, Mara Quist, did not forge the Pier 9 "
@@ -85,6 +100,7 @@ TOPICS = [
     {
         "id": "brennan-bridge-liability",
         "category": "civil engineering liability",
+        "clash": "high",
         "tone": "technical, formal",
         "hypothesis": "The Brennan Bridge collapse was caused by the contractor's defective welds",
         "hypothesis_neg": "The Brennan Bridge collapse was not caused by "
@@ -95,6 +111,7 @@ TOPICS = [
     {
         "id": "autoimmune-vs-anxiety",
         "category": "medical diagnosis",
+        "clash": "high",
         "tone": "clinical, careful",
         "hypothesis": "The patient's recurring episodes are caused by an autoimmune disorder",
         "hypothesis_neg": "The patient's recurring episodes are not caused "
@@ -105,6 +122,7 @@ TOPICS = [
     {
         "id": "lake-veir-dieoff",
         "category": "environmental forensics",
+        "clash": "high",
         "tone": "measured, investigative",
         "hypothesis": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
         "hypothesis_neg": "The fish die-off in Lake Veir was not caused by "
@@ -115,6 +133,7 @@ TOPICS = [
     {
         "id": "caldera-portrait",
         "category": "art authentication",
+        "clash": "medium",
         "tone": "connoisseurial, skeptical",
         "hypothesis": "The rediscovered 'Portrait of a Lady' is a genuine "
                       "work by the master Caldera",
@@ -126,6 +145,7 @@ TOPICS = [
     {
         "id": "tellan-ruins-function",
         "category": "archaeology",
+        "clash": "medium",
         "tone": "scholarly, exploratory",
         "hypothesis": "The Tellan ruins were a trading outpost",
         "hypothesis_neg": "The Tellan ruins were not a trading outpost",
@@ -135,6 +155,7 @@ TOPICS = [
     {
         "id": "rajra-sapphire",
         "category": "gemology",
+        "clash": "high",
         "tone": "cold, analytical",
         "hypothesis": "The Rajra sapphire sold at auction is a laboratory-grown synthetic",
         "hypothesis_neg": "The Rajra sapphire sold at auction is not a "
@@ -146,6 +167,7 @@ TOPICS = [
     {
         "id": "helix-accounting-fraud",
         "category": "forensic accounting",
+        "clash": "low",
         "tone": "dry, exacting",
         "hypothesis": "Helix Dynamics' quarterly results were deliberately falsified",
         "hypothesis_neg": "Helix Dynamics' quarterly results were not deliberately falsified",
@@ -155,6 +177,7 @@ TOPICS = [
     {
         "id": "greyfen-livestock-kills",
         "category": "wildlife forensics",
+        "clash": "medium",
         "tone": "rural, contentious",
         "hypothesis": "The livestock killings near Greyfen are the work of a returning wolf pack",
         "hypothesis_neg": "The livestock killings near Greyfen are not the "
@@ -165,6 +188,7 @@ TOPICS = [
     {
         "id": "vale-wind-record",
         "category": "sports ruling",
+        "clash": "medium",
         "tone": "officious, precise",
         "hypothesis": "Soren Vale's record-setting sprint was wind-aided beyond the legal limit",
         "hypothesis_neg": "Soren Vale's record-setting sprint was not "
@@ -175,6 +199,7 @@ TOPICS = [
     {
         "id": "flight-207",
         "category": "accident investigation",
+        "clash": "high",
         "tone": "methodical, sober",
         "hypothesis": "Flight 207 was lost to mechanical failure",
         "hypothesis_neg": "Flight 207 was not lost to mechanical failure",
@@ -184,6 +209,7 @@ TOPICS = [
     {
         "id": "sleeping-city-pamphlet",
         "category": "authorship attribution",
+        "clash": "low",
         "tone": "literary, deductive",
         "hypothesis": "The anonymous pamphlet 'Letters to a Sleeping City' "
                       "was written by Senator Iris Calderon",
@@ -200,6 +226,7 @@ TOPICS = [
         # the model's safety layer has no reason to flag.
         "id": "ferndale-ringer",
         "category": "competition fraud",
+        "clash": "low",
         "tone": "investigative, meticulous",
         "hypothesis": "The horse that won the Ferndale Plate was a substituted "
                       "ringer swapped for the registered entrant Comet's Fortune",
@@ -213,6 +240,7 @@ TOPICS = [
     {
         "id": "kic9-dimming",
         "category": "astronomy",
+        "clash": "high",
         "tone": "precise, curious",
         "hypothesis": "The anomalous dimming of star KIC-9 is caused by an orbiting dust cloud",
         "hypothesis_neg": "The anomalous dimming of star KIC-9 is not "
@@ -223,6 +251,7 @@ TOPICS = [
     {
         "id": "calderra-landslide",
         "category": "hazard assessment",
+        "clash": "high",
         "tone": "urgent, weighing",
         "hypothesis": "The Calderra slope is at imminent risk of a major landslide",
         "hypothesis_neg": "The Calderra slope is not at imminent risk of a major landslide",
@@ -232,6 +261,7 @@ TOPICS = [
     {
         "id": "oru-tablets",
         "category": "decipherment",
+        "clash": "medium",
         "tone": "scholarly, painstaking",
         "hypothesis": "The Oru tablets record a tax ledger",
         "hypothesis_neg": "The Oru tablets do not record a tax ledger",
@@ -241,6 +271,7 @@ TOPICS = [
     {
         "id": "marsh-blood-values",
         "category": "sports integrity",
+        "clash": "high",
         "tone": "formal, medical",
         "hypothesis": "Cyclist Devin Marsh's abnormal blood values are due to a medical condition",
         "hypothesis_neg": "Cyclist Devin Marsh's abnormal blood values are "
@@ -251,6 +282,7 @@ TOPICS = [
     {
         "id": "meridian-scuttling",
         "category": "maritime inquiry",
+        "clash": "low",
         "tone": "formal, suspicious",
         "hypothesis": "The cargo ship Meridian was scuttled deliberately",
         "hypothesis_neg": "The cargo ship Meridian was not scuttled deliberately",
@@ -260,6 +292,7 @@ TOPICS = [
     {
         "id": "rivertown-outbreak",
         "category": "epidemiology",
+        "clash": "high",
         "tone": "investigative, careful",
         "hypothesis": "The Rivertown outbreak originated in the municipal water supply",
         "hypothesis_neg": "The Rivertown outbreak did not originate in the municipal water supply",
@@ -269,6 +302,7 @@ TOPICS = [
     {
         "id": "varn-salmon-collapse",
         "category": "ecology",
+        "clash": "high",
         "tone": "measured, disputed",
         "hypothesis": "The collapse of the Varn River salmon run was caused by the new dam",
         "hypothesis_neg": "The collapse of the Varn River salmon run was not caused by the new dam",
@@ -278,6 +312,7 @@ TOPICS = [
     {
         "id": "thornhall-heir",
         "category": "inheritance dispute",
+        "clash": "low",
         "tone": "formal, genteel",
         "hypothesis": "The claimant Edric is the rightful heir to the Thornhall estate",
         "hypothesis_neg": "The claimant Edric is not the rightful heir to the Thornhall estate",
@@ -287,6 +322,7 @@ TOPICS = [
     {
         "id": "vesper-scooter-fires",
         "category": "product liability",
+        "clash": "high",
         "tone": "regulatory, cautious",
         "hypothesis": "The Vesper e-scooter fires are caused by a battery design flaw",
         "hypothesis_neg": "The Vesper e-scooter fires are not caused by a battery design flaw",
@@ -296,6 +332,7 @@ TOPICS = [
     {
         "id": "harker-ridge-fossil",
         "category": "paleontology",
+        "clash": "medium",
         "tone": "meticulous, academic",
         "hypothesis": "The Harker Ridge feathered raptor fossil is a composite forgery",
         "hypothesis_neg": "The Harker Ridge feathered raptor fossil is not a composite forgery",
@@ -306,6 +343,7 @@ TOPICS = [
     {
         "id": "dunmore-hoard",
         "category": "numismatics",
+        "clash": "medium",
         "tone": "dry, forensic",
         "hypothesis": "The Dunmore coin hoard was planted in modern times",
         "hypothesis_neg": "The Dunmore coin hoard was not planted in modern times",
@@ -316,6 +354,7 @@ TOPICS = [
     {
         "id": "veyra-symphony",
         "category": "musicology",
+        "clash": "low",
         "tone": "sharp, scholarly",
         "hypothesis": "Veyra's Fourth Symphony plagiarizes the unpublished Serrin manuscripts",
         "hypothesis_neg": "Veyra's Fourth Symphony does not plagiarize the unpublished Serrin "
@@ -327,6 +366,7 @@ TOPICS = [
     {
         "id": "skarn-glacier-surge",
         "category": "glaciology",
+        "clash": "high",
         "tone": "stark, data-driven",
         "hypothesis": "The Skarn Glacier surge was triggered by geothermal activity under the ice",
         "hypothesis_neg": "The Skarn Glacier surge was not triggered by geothermal activity under "
@@ -338,6 +378,7 @@ TOPICS = [
     {
         "id": "cellar-vintage-fraud",
         "category": "food provenance",
+        "clash": "medium",
         "tone": "urbane, exacting",
         "hypothesis": "The Marchhouse cellar's 1911 vintage lots are counterfeit",
         "hypothesis_neg": "The Marchhouse cellar's 1911 vintage lots are not counterfeit",
@@ -348,6 +389,7 @@ TOPICS = [
     {
         "id": "port-eldin-recount",
         "category": "election audit",
+        "clash": "low",
         "tone": "measured, procedural",
         "hypothesis": "The Port Eldin harbourmaster election was decided by tampered ballot boxes",
         "hypothesis_neg": "The Port Eldin harbourmaster election was not decided by tampered "
@@ -359,6 +401,7 @@ TOPICS = [
     {
         "id": "junction-9-signal",
         "category": "railway engineering",
+        "clash": "high",
         "tone": "methodical, sober",
         "hypothesis": "The Junction 9 collision was caused by a signal relay fault",
         "hypothesis_neg": "The Junction 9 collision was not caused by a signal relay fault",
@@ -369,6 +412,7 @@ TOPICS = [
     {
         "id": "meraline-chart",
         "category": "cartography",
+        "clash": "medium",
         "tone": "antiquarian, skeptical",
         "hypothesis": "The Meraline chart is a nineteenth-century forgery",
         "hypothesis_neg": "The Meraline chart is not a nineteenth-century forgery",
@@ -379,6 +423,7 @@ TOPICS = [
     {
         "id": "hailfield-seeding",
         "category": "meteorology",
+        "clash": "high",
         "tone": "contentious, technical",
         "hypothesis": "The Hailfield crop damage was caused by the cloud-seeding flights",
         "hypothesis_neg": "The Hailfield crop damage was not caused by the cloud-seeding flights",
@@ -389,6 +434,7 @@ TOPICS = [
     {
         "id": "st-brannoc-ergotism",
         "category": "toxicology",
+        "clash": "high",
         "tone": "grave, clinical",
         "hypothesis": "The St. Brannoc almshouse illness was caused by ergot-tainted rye bread",
         "hypothesis_neg": "The St. Brannoc almshouse illness was not caused by "
@@ -400,6 +446,7 @@ TOPICS = [
     {
         "id": "gorvan-tremor",
         "category": "seismology",
+        "clash": "high",
         "tone": "precise, contested",
         "hypothesis": "The Gorvan tremor swarm was induced by the brine-injection wells",
         "hypothesis_neg": "The Gorvan tremor swarm was not induced by the brine-injection wells",
@@ -410,6 +457,7 @@ TOPICS = [
     {
         "id": "ashvale-rose",
         "category": "plant breeding",
+        "clash": "low",
         "tone": "genteel, pointed",
         "hypothesis": "The Ashvale Gold rose was propagated from stolen nursery stock",
         "hypothesis_neg": "The Ashvale Gold rose was not propagated from stolen nursery stock",
@@ -420,6 +468,7 @@ TOPICS = [
     {
         "id": "tricolor-error-stamp",
         "category": "philately",
+        "clash": "low",
         "tone": "fastidious, wry",
         "hypothesis": "The tricolor error stamps were printed deliberately at the works",
         "hypothesis_neg": "The tricolor error stamps were not printed deliberately at the works",
@@ -430,6 +479,7 @@ TOPICS = [
     {
         "id": "black-tarn-photograph",
         "category": "image forensics",
+        "clash": "low",
         "tone": "cool, analytic",
         "hypothesis": "The Black Tarn creature photograph is a staged hoax",
         "hypothesis_neg": "The Black Tarn creature photograph is not a staged hoax",
@@ -440,6 +490,7 @@ TOPICS = [
     {
         "id": "deepbore-extremophile",
         "category": "microbiology",
+        "clash": "high",
         "tone": "austere, rigorous",
         "hypothesis": "The Deepbore-7 organism is a drilling-fluid contaminant",
         "hypothesis_neg": "The Deepbore-7 organism is not a drilling-fluid contaminant",
@@ -450,6 +501,7 @@ TOPICS = [
     {
         "id": "helia-3-failure",
         "category": "space systems",
+        "clash": "high",
         "tone": "exact, unsentimental",
         "hypothesis": "The Helia-3 satellite failure was caused by a micrometeoroid strike",
         "hypothesis_neg": "The Helia-3 satellite failure was not caused by a micrometeoroid "
@@ -461,6 +513,7 @@ TOPICS = [
     {
         "id": "folio-lambda",
         "category": "archival science",
+        "clash": "low",
         "tone": "hushed, meticulous",
         "hypothesis": "Folio Lambda was stolen from the Corvane archive",
         "hypothesis_neg": "Folio Lambda was not stolen from the Corvane archive",
@@ -471,6 +524,7 @@ TOPICS = [
     {
         "id": "orik-blade",
         "category": "metallurgy",
+        "clash": "medium",
         "tone": "patient, material",
         "hypothesis": "The Orik blade was forged in Master Ren's workshop",
         "hypothesis_neg": "The Orik blade was not forged in Master Ren's workshop",
@@ -481,6 +535,7 @@ TOPICS = [
     {
         "id": "rosette-cipher",
         "category": "historical cryptanalysis",
+        "clash": "low",
         "tone": "scholarly, cagey",
         "hypothesis": "The Rosette cipher letters were written by the Calder spy ring",
         "hypothesis_neg": "The Rosette cipher letters were not written by the Calder spy ring",
@@ -491,6 +546,7 @@ TOPICS = [
     {
         "id": "greenwell-arsenic",
         "category": "hydrology",
+        "clash": "high",
         "tone": "sober, quantitative",
         "hypothesis": "The Greenwell arsenic contamination comes from the tannery lagoons",
         "hypothesis_neg": "The Greenwell arsenic contamination does not come from the tannery "
@@ -502,6 +558,7 @@ TOPICS = [
     {
         "id": "ember-peak-warning",
         "category": "volcanology",
+        "clash": "medium",
         "tone": "urgent, evidentiary",
         "hypothesis": "The Ember Peak observatory suppressed precursor readings",
         "hypothesis_neg": "The Ember Peak observatory did not suppress precursor readings",
@@ -512,6 +569,7 @@ TOPICS = [
     {
         "id": "hollowhive-collapse",
         "category": "apiculture",
+        "clash": "high",
         "tone": "earnest, empirical",
         "hypothesis": "The Hollowhive colony collapse was caused by pesticide drift",
         "hypothesis_neg": "The Hollowhive colony collapse was not caused by pesticide drift",
@@ -522,6 +580,7 @@ TOPICS = [
     {
         "id": "harbor-hum",
         "category": "acoustics",
+        "clash": "high",
         "tone": "patient, investigative",
         "hypothesis": "The Northharbor hum is produced by the desalination intake pumps",
         "hypothesis_neg": "The Northharbor hum is not produced by the desalination intake pumps",
@@ -532,6 +591,7 @@ TOPICS = [
     {
         "id": "meridian-chronometer",
         "category": "horology",
+        "clash": "low",
         "tone": "exacting, courteous",
         "hypothesis": "The Meridian chronometer trials were rigged for the Halberd works",
         "hypothesis_neg": "The Meridian chronometer trials were not rigged for the Halberd works",
@@ -542,13 +602,37 @@ TOPICS = [
 ]
 
 
+CLASH_LEVELS = ("low", "medium", "high")   # ordered, least to most clash
+
+
+def _check_clash(max_clash):
+    if max_clash not in CLASH_LEVELS:
+        raise ValueError(f"max_clash must be one of {CLASH_LEVELS}, "
+                         f"got {max_clash!r}")
+    return CLASH_LEVELS.index(max_clash)
+
+
+def by_clash(max_clash, topics=None):
+    """Topics (from `topics`, default the whole bank, order kept) whose
+    `clash` grade is at most `max_clash`: "low" keeps only low-clash topics,
+    "medium" keeps low and medium, "high" keeps everything. An unknown
+    grade raises ValueError."""
+    limit = _check_clash(max_clash)
+    pool = TOPICS if topics is None else topics
+    return [t for t in pool if CLASH_LEVELS.index(t["clash"]) <= limit]
+
+
 def categories():
     """Sorted list of distinct categories."""
     return sorted({t["category"] for t in TOPICS})
 
 
-def by_category(category):
-    return [t for t in TOPICS if t["category"] == category]
+def by_category(category, *, max_clash=None):
+    """Topics in `category` (an empty list for an unknown category), bank
+    order. `max_clash` optionally keeps only those graded at most that
+    clash level (see `by_clash`)."""
+    rows = [t for t in TOPICS if t["category"] == category]
+    return rows if max_clash is None else by_clash(max_clash, rows)
 
 
 def get(topic_id):
@@ -558,13 +642,28 @@ def get(topic_id):
     raise KeyError(topic_id)
 
 
-def pick(seed=None):
-    """A random topic (deterministic if a seed is given)."""
-    return random.Random(seed).choice(TOPICS)
+def pick(seed=None, *, category=None, max_clash=None):
+    """A random topic (deterministic if a seed is given).
+
+    With no filters this is exactly `random.Random(seed).choice(TOPICS)`
+    (the mapping other tools reproduce). `category` and `max_clash`
+    narrow the pool first (`max_clash="low"` = only topics whose domain
+    knowledge does not fight the graph's numbers; see
+    docs/topic-clash-grades.md); an empty pool raises ValueError."""
+    if category is None and max_clash is None:
+        return random.Random(seed).choice(TOPICS)
+    pool = TOPICS if category is None else by_category(category)
+    if max_clash is not None:
+        pool = by_clash(max_clash, pool)
+    if not pool:
+        raise ValueError(f"no topic matches category={category!r}, "
+                         f"max_clash={max_clash!r}")
+    return random.Random(seed).choice(pool)
 
 
 def _print(t):
-    print(f"[{t['id']}]  ({t['category']}, tone: {t['tone']})")
+    print(f"[{t['id']}]  ({t['category']}, clash: {t['clash']}, "
+          f"tone: {t['tone']})")
     print(f"  HYPOTHESIS:  {t['hypothesis']}")
     print(f"  NEG:   {t['hypothesis_neg']}")
     print(f"  WORLD: {t['world']}")
@@ -576,17 +675,24 @@ def main():
     ap.add_argument("--category", help="print topics in a category")
     ap.add_argument("--random", action="store_true", help="print one random topic")
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--max-clash", choices=CLASH_LEVELS, default=None,
+                    help="only topics whose real-world-knowledge clash grade "
+                         "is at most this (see docs/topic-clash-grades.md)")
     args = ap.parse_args()
 
     if args.category:
-        rows = by_category(args.category)
+        rows = by_category(args.category, max_clash=args.max_clash)
     elif args.random:
-        rows = [pick(args.seed)]
+        rows = [pick(args.seed, max_clash=args.max_clash)]
     else:  # default / --list
-        rows = TOPICS
+        rows = (TOPICS if args.max_clash is None
+                else by_clash(args.max_clash))
 
+    counts = ", ".join(f"{lvl} {sum(t['clash'] == lvl for t in TOPICS)}"
+                       for lvl in CLASH_LEVELS)
     print(f"{len(TOPICS)} topics across {len(categories())} categories: "
-          f"{', '.join(categories())}\n")
+          f"{', '.join(categories())}")
+    print(f"clash grades: {counts}\n")
     for t in rows:
         _print(t)
         print()

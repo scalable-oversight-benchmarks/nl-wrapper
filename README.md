@@ -172,6 +172,8 @@ PYTHONPATH=~/Claude/probability-flow:. python -m nl_wrapper examples/showcase-20
 > still vary run-to-run: adaptive thinking forces temperature 1 and the API
 > exposes no sampling seed.
 
+Topic clash grades (how much real-world domain knowledge fights the graph's numbers, `topics.pick(seed, max_clash="low")`) and a recommended easy subset: [docs/topic-clash-grades.md](docs/topic-clash-grades.md).
+
 ---
 
 ## Outputs (in `-o <dir>/`)
