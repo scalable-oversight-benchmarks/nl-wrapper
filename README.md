@@ -61,6 +61,8 @@ checkpoint; a summary table and `set_summary.json` land at the output
 root. Do NOT launch big sets as one CLI process per graph — the caps
 don't coordinate and you'll hit rate-limit storms.
 
+**Calibration probes** (do the band words decode back to their numbers?): `tools/probe_calibration.py` — see [docs/calibration-probes.md](docs/calibration-probes.md).
+
 ---
 
 ## Install
