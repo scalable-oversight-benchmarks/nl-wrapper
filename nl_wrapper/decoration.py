@@ -780,6 +780,26 @@ class Decoration:
             self.lines.append(f"WARNING: {desc} failed — {_trunc(str(e), 110)}")
             return default
 
+    def framed(self, rels, desc):
+        """The entries of `rels` ({(source, target): text}) that are in the
+        two-clause frame (`reasons.is_framed_relation`) — the invariant of
+        every STORED relation. The rest are dropped and recorded like a
+        failed generation (`try_`): a relation in any other shape (e.g.
+        the retired "{mechanism}. That said, {exception}.") never reaches
+        `self.relations`, so its edge counts as unreasoned and healing
+        rounds regenerate it."""
+        bad = sorted(k for k, v in rels.items()
+                     if not reasons.is_framed_relation(v))
+        if not bad:
+            return dict(rels)
+        names = ", ".join(f"{s}->{t}" for s, t in bad)
+        self.gen_errors.append({"stage": desc, "error": (
+            f"relation(s) not in the two-clause frame dropped: {names}")[:300]})
+        self.lines.append(f"WARNING: {desc}: {len(bad)} relation(s) not in "
+                          f"the two-clause frame dropped — {_trunc(names, 90)}")
+        drop = set(bad)
+        return {k: v for k, v in rels.items() if k not in drop}
+
     def extras(self):
         return {"evidence_texts": self.evidence_texts,
                 "gate_texts": self.gate_texts,
@@ -944,13 +964,19 @@ class Decoration:
         with the miss quoted back and the case ledger minus those edges."""
         for cid, v in fb_by_chunk.items():
             ks = keys_by_chunk[cid]
-            self.relations.update(self.try_(
+            got = self.try_(
                 f"{desc} for {cid}",
                 lambda cid=cid, v=v, ks=ks: reasons.edge_reasons_chunk(
                     self.client, self.graph, self.by_id[cid], self.glossary,
                     self.topic, only=ks,
                     feedback="\n".join(dict.fromkeys(v)) or None,
-                    case_block=self.case_block(exclude_edges=ks)), {}))
+                    case_block=self.case_block(exclude_edges=ks)), {})
+            ok = self.framed(got, f"{desc} for {cid}")
+            # an unframed rewrite is a failed generation: the edge's old
+            # text goes too, so it is unreasoned and healing retries it
+            for k in set(got) - set(ok):
+                self.relations.pop(k, None)
+            self.relations.update(ok)
 
     def regen_blurbs(self, fb_by_chunk, only_by_chunk):
         """Regenerate the blurbs of the flagged nodes (cid -> node ids);
@@ -1180,8 +1206,10 @@ class Decoration:
         # was written — a dedup/QC repair invalidates it and the missing-
         # relation path below regenerates against the final text.
         sgl = pl.get("relation_seed_glossary")
-        pre_rel = {k: v for k, v in (pl.get("relations") or {}).items()
-                  if k in self.emap}
+        # an unframed preloaded/seeded text is dropped here; the missing-
+        # relation path below regenerates it in the frame
+        pre_rel = self.framed({k: v for k, v in (pl.get("relations") or {}).items()
+                               if k in self.emap}, "preloaded relations")
         n_stale = 0
         if sgl is not None:
             fresh = {k: v for k, v in pre_rel.items()
@@ -1209,8 +1237,8 @@ class Decoration:
                 only=ks, case_block=cb3),
             {})) for cid, ks in todo.items()}, self.workers,
             prime=self.prime_once("reasons"))
-        for d in res.values():
-            self.relations.update(d)
+        for cid, d in res.items():
+            self.relations.update(self.framed(d, f"edge reasons for {cid}"))
         unre = self.unreasoned()
         self.report["unreasoned_edges"] = [f"{s}->{t}" for s, t in unre]
         self.lines.append(f"edge reasons: {len(self.relations)} causal edges"
@@ -1511,7 +1539,10 @@ class Decoration:
                 if p.node_id == ident:
                     p.proposition = text
         elif group == "reason":
-            self.relations[ident] = text
+            if self.framed({ident: text}, "relation revert"):
+                self.relations[ident] = text
+            else:                       # never store an unframed baseline
+                self.relations.pop(ident, None)
         elif group == "evidence":
             self.evidence_texts[ident] = text
         elif group == "gate_text":
