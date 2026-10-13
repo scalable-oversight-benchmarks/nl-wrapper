@@ -95,13 +95,20 @@ def test_constituent_template_is_atomic(op, leak):
 
 def test_constituent_template_wording():
     assert D.constituent_template("and", S, T) == (
-        f"{S} is required for {T}: {T} cannot hold without it, and it does "
-        f"not by itself make {T} true.")
+        f"{S} is required for {T}: that claim cannot hold without it, and it "
+        f"does not by itself make that claim true.")
     assert D.constituent_template("or", S, T) == (
-        f"{S} is sufficient for {T}: if it holds, so does {T}, and {T} can "
-        f"hold without it.")
+        f"{S} is sufficient for {T}: if it holds, so does that claim, which "
+        f"can still hold without it.")
     assert D.constituent_template("and", S, T, 0.01).endswith(
-        f" Rarely, {T} holds regardless.")
+        " Rarely, that claim holds regardless.")
+
+
+def test_constituent_template_names_the_whole_once():
+    for op in ("and", "or"):
+        for leak in (0.0, 0.01):
+            text = D.constituent_template(op, S, T, leak)
+            assert text.count(T) == 1 and text.count(S) == 1, (op, leak, text)
 
 
 def test_counted_operators_are_gone_from_every_prompt():

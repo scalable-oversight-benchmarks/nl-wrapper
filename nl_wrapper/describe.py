@@ -246,18 +246,25 @@ def gate_template(gate, g, s, t):
 DEFINITION_OPERATORS = ("and", "or")
 
 
+#: how a constituent sentence refers back to its whole after naming it once
+WHOLE_BACK_REF = "that claim"
+
+
 def constituent_template(operator, s, t, leak=0.0):
     """The deterministic constituent sentence for one part of a definitional
     whole, under a logical AND or OR, plus the whole's leak when it is not
     negligible. ATOMIC: it speaks of its own part `s` and the whole `t`
     only — nothing in it mentions, counts or alludes to any other part
-    (what the part does and does not settle is said of THIS part)."""
+    (what the part does and does not settle is said of THIS part). The
+    whole is quoted ONCE; later mentions refer back to it as
+    `WHOLE_BACK_REF`."""
+    w = WHOLE_BACK_REF
     if operator == "or":
-        body = (f"{s} is sufficient for {t}: if it holds, so does {t}, and "
-                f"{t} can hold without it.")
+        body = (f"{s} is sufficient for {t}: if it holds, so does {w}, "
+                f"which can still hold without it.")
     elif operator == "and":
-        body = (f"{s} is required for {t}: {t} cannot hold without it, and "
-                f"it does not by itself make {t} true.")
+        body = (f"{s} is required for {t}: {w} cannot hold without it, and "
+                f"it does not by itself make {w} true.")
     else:
         # never decorated (pipeline.run refuses the document); the viewer
         # still renders an undecorated one, so name the rule plainly
@@ -265,7 +272,7 @@ def constituent_template(operator, s, t, leak=0.0):
                 f"which decoration does not support.")
     if leak and leak >= 0.005:
         # band word only: the fuzzy field is revealed, the leak is gold
-        body += f" Rarely, {t} holds regardless."
+        body += f" Rarely, {WHOLE_BACK_REF} holds regardless."
     return body
 
 
