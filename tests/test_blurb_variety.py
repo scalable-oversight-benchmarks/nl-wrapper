@@ -185,9 +185,10 @@ def test_healing_round_repairs_surviving_collision():
     assert hr["blurb_regen_chunks"], hr
     assert res["qc"]["final"]["blurb_variety"] == []
     assert len(fb_calls) == 2
-    # the healing feedback names the colliding pair and demands a new source
+    # the healing feedback names the colliding pair and asks for a new
+    # framing — never for a source (a blurb is a sourceless stance)
     assert "with the blurb for node-1" in fb_calls[1]
-    assert "DIFFERENT source" in fb_calls[1]
+    assert "DIFFERENT framing" in fb_calls[1] and "names no source" in fb_calls[1]
 
 
 def test_topic_furniture_is_not_a_named_source():

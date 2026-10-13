@@ -129,9 +129,9 @@ def cluster_pairs(graph, topic, glossary, hyp_id):
                 # host branch x its own gate node strand: meet at the
                 # attacked target; the head's engagement is sanctioned
                 meet = glossary.get(attacked_tgt[uc_lab], meet)
-                note = ("the second-listed cluster gates an "
-                        "inference inside the first; its head "
-                        "legitimately engages that inference's "
+                note = ("the second-listed cluster gates a "
+                        "causal link inside the first; its head "
+                        "legitimately engages that link's "
                         "machinery — flag only carriers BEYOND that "
                         "engagement (one actor's discretion, a shared "
                         "custodian, a causal chain between the "

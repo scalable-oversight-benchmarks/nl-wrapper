@@ -51,7 +51,7 @@ def test_gate_heads_are_written_for_their_effect():
         assert "voids" not in text               # no hard-gate-only wording
         assert "speaks only to HOW the cause's influence" in text
         assert "disjoint from the main case except for the link it gates" in text
-    # the side-debate line names what this chunk's gate does
+    # the gate-strand line names what this chunk's gate does
     assert "GATES a causal link elsewhere" in g2 and "strengthens it" in g2
     # a gate with its own weight is also a plain cause of the target
     assert "it is a CAUSE of H (edge e3" in g2
@@ -77,9 +77,12 @@ def test_minting_judge_and_stage1_wording_follow_the_effect():
     assert "left UNSETTLED" in sysp               # the marginal test stands
     assert gating.judge_role("reversed") == "   (gate — reverses the link while it holds)"
     rep = gating.repair_line("G3", "H", "E", "shares a witness", "reversed")
-    assert "gates the H -> E inference (reversed" in rep
+    assert "gates the H -> E causal link (reversed" in rep
     assert "reverse the link through a different condition" in rep
-    assert "gating side-debates" in gating.stage1_count_line(3, 3, True)
+    line = gating.stage1_count_line(3, 3, True, n_effect=2)
+    assert "3 independent causal branches acting on it" in line
+    assert "2 independent strands of its consequences" in line
+    assert "3 gate strands" in line and "side-debate" not in line
     assert "GATED by side-conditions" in topic_select.topic_system(False, True)
 
 

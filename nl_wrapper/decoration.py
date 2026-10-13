@@ -243,8 +243,8 @@ def _route_dangling(d, f):
              f"- your proposition for {nid} contains {f['phrase']!r} — a "
              f"reference a reader cannot resolve from this claim alone "
              f"(claims are revealed in isolation); name the referent inside "
-             f"the proposition itself (a dated event, a named place, record, "
-             f"or actor) instead of pointing at it")]
+             f"the proposition itself (a named event, place, record, or "
+             f"actor) instead of pointing at it")]
 
 
 def _route_verdict(d, f):
@@ -298,10 +298,10 @@ def _route_blurb_variety(d, f):
                  f"wording {f['phrase']!r} with another entry ({other}) — "
                  f"use a clearly DIFFERENT instrument and source")]
     return [(("blurb", nid), "variety",
-             f"- your blurb for {nid} shares the source or wording "
-             f"{f['phrase']!r} with the blurb for {other} — "
-             f"attribute this claim to a clearly DIFFERENT source "
-             f"(different institution, person, and phrasing)")]
+             f"- your blurb for {nid} shares the wording "
+             f"{f['phrase']!r} with the blurb for {other} — write a "
+             f"clearly DIFFERENT framing and colour; a blurb names no "
+             f"source, record, or witness at all")]
 
 
 def _route_coparent(d, f):
@@ -386,14 +386,6 @@ def _route_restatement(d, f):
                    "never a rewording of it" if nn == f["source"] else
                    "write the whole as ONE claim settled by its parts "
                    "together, without restating any part"))
-    elif f.get("kind") == "rewording":
-        line = (f"- your proposition for {nn} merely REWORDS the claim it "
-                f"is strictly joined to ({d.glossary[o]!r}) — {note}; "
-                f"restate it one level MORE CONCRETE: the specific "
-                f"document, record, measurement, or dated act "
-                + ("from which that claim follows with certainty"
-                   if nn == f["source"] else
-                   "that follows from that claim with certainty"))
     else:
         line = (f"- your proposition for {nn} is essentially a restatement, "
                 f"negation, or verdict on {rel} ({d.glossary[o]!r}) — "
@@ -1171,8 +1163,8 @@ class Decoration:
         ids), with every other observation as used-instrument context."""
         for cid, fb in fb_by_chunk.items():
             only = only_by_chunk.get(cid) or set()
-            other = ([v["observation"] for nid, v in self.evidence_texts.items()
-                      if nid not in only] + list(self.blurbs.values()))
+            other = [v["observation"] for nid, v in self.evidence_texts.items()
+                     if nid not in only]
             self.evidence_texts.update(self.try_(
                 f"evidence regen for {cid}",
                 lambda cid=cid, fb=fb, only=only, other=other:
@@ -1511,8 +1503,9 @@ class Decoration:
         self.constituent_texts.update({k: v for k, v in (pl.get("constituent_texts") or {}).items()
                                        if k in conj_keys})
         n_pre = len(self.evidence_texts) + len(self.gate_texts) + len(self.constituent_texts)
-        used_obs = (list(self.blurbs.values())
-                    + [v["observation"] for v in self.evidence_texts.values()])
+        # observations only: blurbs are sourceless stances, so they name
+        # no instrument an observation could repeat
+        used_obs = [v["observation"] for v in self.evidence_texts.values()]
         for c in self.chunks:
             miss = {nid for nid in c["own"]
                     if nid in ev_ids and nid not in self.evidence_texts}

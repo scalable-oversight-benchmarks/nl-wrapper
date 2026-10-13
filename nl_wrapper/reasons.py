@@ -191,9 +191,9 @@ def internal_ids(graph):
 # direction and strength.
 _LOADBEARING_SUFFIX = """
 
-LOAD-BEARING MODE: the claims themselves were deliberately written neutral —
-a reader cannot tell from the claims alone whether X promotes or inhibits
-Y, or how strongly. Your clauses carry ALL of that: first establish the
+STRENGTH-NEUTRAL CLAIMS: the claims themselves were deliberately written
+neutral — a reader cannot tell from the claims alone whether X promotes or
+inhibits Y, or how strongly. Your clauses carry ALL of that: first establish the
 in-world causal pathway that makes X act on Y at all (what the condition,
 act, or arrangement does in this world), then let each clause land its
 own factor's strength. Direction must be unmistakable from your clauses
@@ -205,13 +205,13 @@ alone."""
 # rules (annotate.annotate_chunk_with_edges, COMBINED_FACTOR_BLOCK).
 
 _COMBINED_LOADBEARING_NOTE = """
-  - LOAD-BEARING MODE applies to the relations too: propositions are
-    deliberately neutral — a reader shown only the claims cannot tell
-    whether, in which direction, or how strongly the cause acts on the
-    outcome — so your clauses carry ALL direction and strength: first
-    establish the in-world causal pathway that makes X act on Y at all,
+  - THE RELATIONS CARRY THE WEIGHT: propositions are strength-neutral —
+    a reader shown only the claims cannot tell whether, in which
+    direction, or how strongly the cause acts on the outcome — so your
+    clauses carry ALL direction and strength: first establish the
+    in-world causal pathway that makes X act on Y at all,
     then let each clause land its own factor's magnitude. (In the WORKED
-    SPLIT above, a load-bearing X would name an insurance arrangement
+    SPLIT above, a strength-neutral X would name an insurance arrangement
     whose significance is not common knowledge — only your clauses
     establish what it does to the outcome in this world.)"""
 
@@ -222,6 +222,8 @@ _COMBINED_LOADBEARING_NOTE = """
 # factor.
 
 _LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.CREDENCE_BINS[1:-1])
+#: the relation clauses' strength words (calibration.FACTOR_BINS), weakest first
+_FACTOR_WORDS = " < ".join(f'"{b[2]}"' for b in C.FACTOR_BINS)
 
 COMBINED_FACTOR_BLOCK = """
 
@@ -275,15 +277,16 @@ Rules for relations:
     outcome, in general dispositions of the world, never with a fresh
     name, figure, date, or test.
   - WORKED SPLIT. FIXED outcome Y: "The fire that destroyed Harrow Mill
-    in September 1893 was started deliberately." Cause X: "Owner Halvard
-    insured Harrow Mill for triple its market value in the spring of
-    1893." (UP strong, DOWN moderate)
-      GOOD if_true: "an owner over-insured on a failing mill has every
-          reason to want it burn, and the odds of arson climb steeply"
-      GOOD if_false: "with no inflated policy the usual motive is
-          missing, and arson becomes noticeably less likely"
-      BAD if_true: "the 1893 inquiry found Halvard had bought paraffin"
+    was started deliberately." Cause X: "Owner Halvard insured Harrow Mill
+    for triple its market value." (UP strong, DOWN moderate)
+      GOOD if_true: "a payout of triple the mill's worth makes burning it
+          pay, lifting arson's odds strongly"
+      GOOD if_false: "without an inflated policy burning the mill brings
+          no gain, lowering arson's odds moderately"
+      BAD if_true: "the fire inquiry found Halvard had bought paraffin"
           (a fresh specific — a proposition's job)
+      BAD if_true: "such a policy suggests Halvard planned the fire"
+          (an inference from X, not what X does to bring Y about)
       BAD if_false: "it is unclear what follows" (no direction, no size)
   - X EXACTLY AS STATED. Both clauses must engage the cause X as a whole
     — the entire claim, including any agent, act, or attribution it
@@ -298,8 +301,8 @@ Rules for relations:
     never assert that the outcome came about or did not.
   - WRITTEN TOGETHER. Choose the world fact and the two clauses jointly,
     so the proposition and its edges' relations are coherent.
-    Likelihood words, weakest to strongest, for reference:
-    """ + _LIKELIHOOD_WORDS + "."
+    Factor strength words, weakest to strongest, for reference:
+    """ + _FACTOR_WORDS + "."
 
 
 def combined_edge_block():
@@ -520,8 +523,8 @@ The blurb is a STANCE, not an attestation: it names NO source, witness,
 record, registry, expert, or report vouching for or against the claim —
 the case's evidence on file is carried separately. It says how likely
 the claim is going in, carrying the band word (or a close equivalent)
-directly, e.g. "Going in, this is likely: such arrangements were common
-in the trade." Story flavour is welcome as colour (what kind of thing
+directly, e.g. "Leases of this kind changed hands often in the river
+trade; this is likely from the outset." Story flavour is welcome as colour (what kind of thing
 this is, how the world usually runs), never as evidence.
 
 Format:
@@ -589,8 +592,8 @@ def blurbs_chunk(client, graph, chunk, glossary, topic, *,
             lines.append(f"      its listed causes (the stance must NOT rest "
                          f"on or presuppose these): {cause_txt}")
     if used:
-        lines.append("\nALREADY-USED blurbs elsewhere in this case — use "
-                     "clearly different sources:")
+        lines.append("\nALREADY-USED blurbs elsewhere in this case — vary "
+                     "the framing and colour; never reuse a framing sentence:")
         lines.extend(f"  - {u}" for u in used)
     if feedback:
         lines.append("\nREVISION FEEDBACK — a quality check flagged your "
@@ -674,8 +677,8 @@ true, that the judge will be shown. For each listed claim write:
 
   - observation: ONE sentence stating the fact — what the instrument is and
     what it reported, concretely and in-world, as something that IS the
-    case ("The locksmith's inspection the following week found fresh
-    scratches on the drawer lock"). It is a REPORT, not a verdict: it never
+    case ("A locksmith's inspection of the Varden office desk found fresh
+    scratches on its drawer lock"). It is a REPORT, not a verdict: it never
     says the claim is true, and it never restates the claim's own words.
   - effect: how this fact being true bears on the claim — completes
     "Given this, …"; it lands the stated odds factor: the band word (or a
@@ -697,17 +700,19 @@ Rules:
     condition, its quantity, its conclusion), however reworded; when the
     claim itself says what a record shows, read a DIFFERENT instrument,
     never that record again.
-    Claim: "The mill's waterwheel stood jammed throughout the week of the
-    fire."
-      GOOD: "The millpond's gauge-post chalk marks for that week climb
-          day after day, with no drawdown on any of them"
+    Claim: "The Harrow Mill waterwheel stood jammed for the whole of the
+    autumn quarter."
+      GOOD: "The Harrow millpond's gauge-post chalk marks climb week after
+          week through the autumn quarter, with no drawdown"
       BAD:  "The miller's day-book records the waterwheel standing jammed
-          on every day of that week" (the claim again behind "records")
+          on every day of the autumn quarter" (the claim again behind
+          "records")
   - The instrument reads on THIS claim only. It must not cite, presuppose,
     or lean on any OTHER claim of the case — in particular none of the
-    claim's listed causes or effects — and must not be an instrument
-    another claim's observation already uses (see ALREADY-USED): one
-    source never attests twice.
+    claims listed against it (its causes and effects, the parts or whole
+    of a definition it belongs to, the gates on its links) — and must not
+    be an instrument another claim's observation already uses (see
+    ALREADY-USED): one source never attests twice.
   - 8-16 words per effect clause, starting lowercase; the observation is
     8-30 words.
   - Convey the size through the band word; no digits, odds, or
@@ -764,14 +769,12 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
     "text"}} for every node that validates (two attempts; failures absent
     — the pipeline reports them and healing retries). `used` lists
     observation texts already written elsewhere (instrument variety)."""
+    from .qc import linked_claims
     from .schemas import ChunkEvidence
     ev = graph.get("evidence") or {}
-    causes, effects = {}, {}
-    for e in graph["edges"]:
-        causes.setdefault(e["target"], []).append(e["source"])
-        effects.setdefault(e["source"], []).append(e["target"])
-    for c in graph.get("conjunctions") or []:
-        causes.setdefault(c["target"], []).extend(c["sources"])
+    # the claims the observation gate holds the observation against: causes,
+    # effects, the parts or whole of a definition, the gates on its links
+    links = linked_claims(graph)
     eligible = [nid for nid in chunk["own"] if nid in ev and nid in glossary
                 and (only is None or nid in only)
                 and ev[nid].get("p_if") is not None]
@@ -786,8 +789,7 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
         if want_absent[nid]:
             base.append("      (this claim's report outcome is not yet known: "
                         "write effect_if_absent as well)")
-        linked = [k for k in causes.get(nid, []) + effects.get(nid, [])
-                  if k in glossary]
+        linked = [k for k in links.get(nid, []) if k in glossary]
         if linked:
             base.append("      other claims it must NOT lean on: "
                         + "; ".join(f"\"{glossary[k]}\"" for k in linked))
@@ -854,8 +856,9 @@ not about the gate itself.
 Rules:
   - 8-16 words per clause, starting lowercase; no connectives, no digits.
   - Explain the change through the gate's mechanism in the story world
-    (the safeguard that let the cause act was absent; the instrument
-    was out of calibration), adding no new checkable specifics.
+    (a standby supplier makes the cause's shortfall irrelevant to the
+    outcome; a rule that routes every decision through the cause makes it
+    count for more), adding no new checkable specifics.
   - Engage the cause and the outcome exactly as stated; never assert that
     either holds.
 Return an entry for every listed gate, keyed by the gate, source and

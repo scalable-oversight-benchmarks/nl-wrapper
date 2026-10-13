@@ -1223,8 +1223,8 @@ call. These calibrate the boundary; judge your pair the same way.
    — states its OWN fact and stays a separate cause.)
 
 7. Y: "The vault was opened during the night shift."
-   X: "The night-shift roster for that week posted a single guard to the
-   whole vault corridor."
+   X: "The bank's night-shift roster posted a single guard to the whole
+   vault corridor."
    -> restatement = false. The residual — one guard on the corridor — is
    a distinct condition of the world. Whether or not the vault was
    opened, a reader learns something (the corridor was thinly held).
@@ -1232,32 +1232,32 @@ call. These calibrate the boundary; judge your pair the same way.
 
 8. Y: "The reservoir was drained to conceal the wreck."
    X: "The reservoir's outflow sluice was left under the wreck-owner's
-   sole control for the whole of that month."
+   sole control for a full month."
    -> restatement = false. Strip nothing — a specific arrangement remains:
    who held the sluice. It acts heavily on Y but asserts its own fact,
    informative either way.
 
 9. Y: "The archivist sold duplicate seals of the crown charter."
    X: "The archivist's gambling debts to the Harrow syndicate fell due in
-   the spring of that year."
+   the spring."
    -> restatement = false. A motive-shaped condition, not Y restated: the
    debts are their own fact of the world. (Whether it is too entangled
    with a CO-PARENT claim is a different check, not this one.)
 
 10. Y: "The mine flooding was an act of sabotage."
     X: "The pump-house log records that the drainage pumps were left
-    unguarded through that week."
+    unguarded for a full week."
     -> restatement = false. "The log records" is a frame, but the
     residual — pumps unguarded for a week — is a world condition a reader
     learns regardless of Y's truth.
 
-11. Y: "The fresco was painted during the Veiled Era."
-    X: "The pigment used across the fresco's sky was first synthesized
-    two centuries after the Veiled Era."
+11. Y: "The Ammar vineyard's vintage reached the autumn market."
+    X: "The garrison requisitioned the Ammar vineyard's whole crop before
+    the harvest."
     -> restatement = false. X all but rules Y out, yet its residual is a
-    distinct fact about what was available to paint with — informative
-    either way. A decisive inhibitor is still a separate cause, not a
-    negation of Y in other words.
+    distinct act — a requisition — informative either way, and it holds Y
+    off through a process in the world. A decisive inhibitor is still a
+    separate cause, not a negation of Y in other words.
 
 12. Y: "The courier diverted the tax consignment at the ford."
     X: "The courier had arranged a meeting with the Marrow smugglers at
@@ -1277,7 +1277,7 @@ when Y is:
   - something one would only REASON to from X, or reason back to X from,
     with no process by which X makes it so (X: "the archivist sold
     duplicate seals of the charter"; Y: "the archivist's gambling debts
-    fell due that spring" — a motive one might infer, which the sale
+    fell due in the spring" — a motive one might infer, which the sale
     cannot have produced);
   - unrelated to X altogether.
 Answer brings_about = true whenever such a process exists, however weak:
@@ -1295,8 +1295,8 @@ bring Y about when brings_about is false; empty otherwise)."""
 CONSTITUTIVE_PAIR_SYSTEM = """\
 You will be given two claims from a fictional case joined by a
 CONSTITUTIVE link: X is one of the parts that together DEFINE Y — Y holds
-by a fixed rule over its parts (all of them, any of them, at least k of
-them), so X settles part of Y by definition rather than by causing it.
+by a fixed rule over its parts (all of them, or any one of them), so X
+settles part of Y by definition rather than by causing it.
 That licenses closeness: X may share Y's actors, place, and event, and may
 even make Y obvious. You are checking ONE narrower defect: X being Y
 REWORDED — the same fact at the same level of description, dressed in
@@ -1304,15 +1304,15 @@ synonyms (a "standing waiver suspending the coverage floor" as a part of
 a "suspension letter releasing from the coverage test").
 
 The test: name what X asserts that Y does not. A sound part is a STEP
-DOWN in concreteness — one specific condition, instrument, document,
-arrangement, decision, or dated act that is ONE of the things Y's
-definition turns on (the executed letter's notarised signature page; the
-order that closed the gate; a register entry in a named hand). If the
+DOWN in concreteness — one specific condition, act, arrangement, or
+decision that is ONE of the things Y's definition turns on (for "the
+Brenner lease is in force": the land office's registration of the lease;
+the estate trustee's countersignature on it). If the
 only difference between X and Y is wording — every substantive element of
 X is an element of Y under a synonym — answer restatement = true.
 
 Answer restatement = false whenever X names a concrete carrier that Y
-does not (a document, decision, arrangement, or dated act), even though Y
+does not (an act, decision, arrangement, or condition), even though Y
 is settled in part by it: a part should read as a step, and a step is not
 a paraphrase. Fill EVERY field of the structured output: reasoning
 (brief), restatement (true or false), and note (one line naming the
@@ -1358,8 +1358,8 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop):
             "source": edge["source"], "target": edge["target"],
             "source_text": src_prop, "target_text": tgt_prop,
             "note": v.note or "the part rewords the whole at "
-                              "the same level of description — the "
-                              "entailment should read as a step, not a "
+                              "the same level of description — a part "
+                              "should read as one concrete step, not a "
                               "paraphrase"}
 
 
@@ -1728,13 +1728,14 @@ is a switch-off gate; the same test applies to a gate that weakens,
 strengthens or reverses the link.)
   BAD:  source "the mill's night watch was stood down for the fever
         season" (a cause acting on "the strongroom was entered"); a gate
-        "the mill had already been shuttered and emptied that summer."
-        An emptied mill needs no watch — the gate alone already makes the
-        stand-down expected. Dependent.
-  GOOD: gate "the strongroom's iron door was fitted with a time-lock
-        that season, barring entry whether watched or not." Switches off
-        the pathway from a missing watch to an entry, bears not at all on
-        whether the watch was stood down. Independent.
+        "the mill had been shuttered and emptied before the fever
+        season." An emptied mill needs no watch — the gate alone already
+        makes the stand-down expected. Dependent.
+  GOOD: gate "the strongroom corridor lay outside the beat the mill's
+        night watch patrolled." Whether the watch was stood down stops
+        mattering to an entry, so the link is switched off; the gate says
+        nothing about entry itself, and bears not at all on whether the
+        watch was stood down. Independent.
 
 A vague "they concern the same event" does not count — the link's own
 event IS the shared subject by design. If you cannot name a carrier
@@ -1767,7 +1768,7 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
     s_id = edge[0]
     effects = effects or {}
     user = "\n".join(
-        [f'The causal link under attack: the claim {src_prop!r} is put '
+        [f'The gated causal link: the claim {src_prop!r} is put '
          f'forward as a cause acting on {tgt_prop!r}.', "",
          "Claims to judge:"]
         + [f'  - {nid}: "{p}"'

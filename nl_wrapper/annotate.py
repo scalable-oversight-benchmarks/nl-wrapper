@@ -7,11 +7,9 @@ stage uses, and the SEED relations step 3 of decoration keeps while both
 endpoint propositions stand. Propositions must be unique across the graph.
 
 The system prompt is assembled by `combined_system_prompt()`:
-the one-node-per-call intro, the proposition rules, one of two STRENGTH
-blocks — default (node text telegraphs direction and rough strength,
-calibrated to the numeric odds multiplier) or load-bearing (node text stays
-strength-neutral; the relation text carries the connection) — and the
-rules for relations, followed by the run-stable context (world, tone,
+the one-node-per-call intro, the proposition rules, the STRENGTH-NEUTRAL
+block (node text stays strength-neutral; the relation text carries the
+connection) and the rules for relations, followed by the run-stable context (world, tone,
 bounds, hypothesis, strand map) so the whole prefix caches.
 
 `repair_node` is the QC-repair path: one flagged node rewritten against
@@ -70,9 +68,9 @@ Rules for propositions:
     links are recorded separately).
   - Consistent with the node's ROLE: a root claim (nothing acts on
     it) reads as a CONDITION of the world: a standing arrangement, a
-    decision, an act, an event, a state of affairs; a conclusion reads as
-    an OUTCOME brought about or held off by the claims that act on it; an
-    axiom as an established certainty.
+    decision, an act, an event, a state of affairs; a claim with causes
+    reads as an OUTCOME brought about or held off by the claims that act
+    on it; an axiom as an established certainty.
   - Consistent with the CAUSAL LINKS — the arrows run from cause to
     effect. If X -> Y is in the skeleton, X must be a plausible CAUSE
     (causal factor) of Y in the story world: a condition, act, or event
@@ -81,11 +79,11 @@ Rules for propositions:
     X still be a fact of the world if Y had not come about? A record,
     trace, symptom, or measurement OF Y fails that test — it is Y's
     effect, and an arrow from it into Y reads backwards. For the outcome
-    "the mill fire was set deliberately": "the owner insured the mill for
-    triple its value that spring" is a cause; "the wreckage held paraffin
+    "the mill fire was set deliberately": "the owner moved the mill's fire
+    policy to the Lisle underwriters" is a cause; "the wreckage held paraffin
     residue at three seats" is an effect and may not be a parent of it.
-    (See the STRENGTH rules at the end for how tight a causal link may
-    be.)
+    (See DISTINCT SUBSTANCE for how close even the strongest causal
+    link may run.)
   - EFFECT NODES. A node BELOW the hypothesis — an effect of it, or of
     something it brings about — is what its causes PRODUCE: a
     consequence, record, trace, measurement, or later event that would
@@ -112,33 +110,33 @@ Rules for propositions:
     story world that is definitely true or definitely false there — never a
     moral judgment, recommendation, or evaluation. NEVER use "should" or
     "ought". Prefer claims with crisp resolution criteria: a named
-    measurement, a threshold, a dated event — something that could be checked
-    by "running the simulation" of the world.
-      BAD:  "It is wrong for Velani to assume the throne."
-      BAD:  "Opening the station to the public would cause the city to
-            prosper."  (vague — prosper by what standard?)
-      GOOD: "The decommissioning of the Gordona dam caused the 2019
-            mudslides."
-      GOOD: "Opening the station to the public would bring in at least two
-            million marks over the following two years."
+    measurement, a threshold, a recorded act — something that could be
+    checked by "running the simulation" of the world.
+      BAD:  "It is wrong for Velani to assume the throne."  (a judgment)
+      BAD:  "Opening the Velnor station to the public would make the
+            city prosper."  (vague — prosper by what standard?)
+      GOOD: "The Velani succession council ratified the regency charter by
+            a single vote."
+      GOOD: "Public ticket sales at the Velnor station passed two million
+            marks in its first year open."
   - SPECIFIC AND NEWSWORTHY. Each proposition must be a specific, contingent,
-    event-shaped claim a reader could NOT have guessed before it was stated —
-    its implicit/baseline prior, before anyone states it, should be near
-    zero. No truisms or general world
+    event-shaped claim a reader could NOT have guessed before it was stated:
+    its content is news, not background (how likely it is to hold is a
+    separate quantity, conveyed elsewhere). No truisms or general world
     knowledge ("prolonged droughts strain reserves" is useless: everyone
     already believes it). State negative or default-true conditions as the
     outcome of a specific act or arrangement: not "the archive was
-    unguarded" but "the guild withdrew the archive's night watch for the
-    whole of the 1524 fever season".
+    unguarded" but "the Selden chapter stood down its archive's night
+    watch for the length of a quarantine order".
   - NO CAUSAL TAILS. State the condition and STOP. Never append a clause
     that draws the outcome for the reader — "…, causing X", "…, which led
     to X", "…, which is why X", "…, setting off X", "…, so that X" — where
     X is (or paraphrases) a claim this node acts on. The causal link is
     recorded separately as the edge's relation; a proposition that argues
     its own consequence double-counts that link and leaks the outcome.
-      BAD:  "The treasury routed the surcharge into the war-fund account,
-            which is how the covert alliance was financed."
-      GOOD: "The treasury routed the 1524 surcharge into the royal
+      BAD:  "The treasury routed the bridge surcharge into the war-fund
+            account, which is how the covert alliance was financed."
+      GOOD: "The treasury routed the bridge surcharge into the royal
             war-fund account."
   - CONDITIONS, NOT VERDICTS. A proposition states a condition, act, or
     event of the story world — it never rules on the outcome that
@@ -153,8 +151,10 @@ Rules for propositions:
         make it a condition.
       BAD:  "The supply data show that the recent price surge was not
             caused by deliberate manipulation."
-      GOOD: "Guild warehouses released grain through the surge months at
-            the five-year seasonal rate."
+      GOOD: "The Ostrava trading house took over the Corn Exchange's
+            grain warehouses in the autumn."  (a condition of its own;
+            what it does to the manipulation question is the relation's
+            job)
     Causal-denial constructions ("was not the result of", "not caused by",
     "did not cause") are rejected mechanically — state the condition and
     let the relation carry its causal significance.
@@ -196,8 +196,8 @@ Rules for propositions:
             the second is entailed by the first — one causal factor
             stated at two points along its own path, not a second cause)
       GOOD: keep the frost; replace the blossom-kill with a factor no
-            path connects to it: "The orchard's irrigation channel was
-            left dry through June 1524 after the mill claimed its water."
+            path connects to it: "The Aldermoor water board moved the
+            orchard onto the upper canal's watering rota for the summer."
       BAD:  co-parents on "the Harrowgate mint debased its 1519 silver":
             "The crown's 1519 silver levy left the mint short of bullion"
             AND "Harrowgate's bullion stocks fell below the coinage quota
@@ -207,8 +207,8 @@ Rules for propositions:
             entirely open, one already predicts the other; two wordings
             do not make two causes when the condition is one)
       GOOD: keep the levy; replace the stock shortfall with a factor of a
-            different KIND: "Mint-master Lunt owed gambling debts to the
-            Weighhouse syndicate in 1519."
+            different KIND: "Mint-master Lunt took a share in the Weighhouse
+            syndicate's river trade."
       BAD:  co-parents on "the counting-house strongroom was entered
             outside recorded hours": "Night clerk Orrin sold a copy of the
             strongroom key to a Harrow Street fence in 1524" AND "A
@@ -218,9 +218,9 @@ Rules for propositions:
             key, so whoever entered and whenever, one makes the other
             near-certain — they share the unstated act, not just the
             outcome)
-      GOOD: keep the key sale; replace the circulating key with an
-            independent factor: "The counting-house suspended its night
-            watch for the whole of the 1524 fever season."
+      GOOD: keep the key sale; replace the circulating key with a factor
+            of a different KIND: "The strongroom door was rehung on hinges
+            of a new Brecken pattern."
   - DATED EVENTS — a lean, not a ban. Prefer timeless grounding (standing
     records, stable properties, mechanisms, aggregate patterns) over
     claims pinned to calendar dates: a dated occurrence invites
@@ -240,12 +240,12 @@ Rules for propositions:
     Never use a demonstrative or anaphoric phrase ("these deliveries",
     "those same records", "this season", "the aforementioned audit") whose
     referent is stated in some OTHER claim — name the referent inside the
-    proposition itself (a dated event, a named place, record, or actor).
+    proposition itself (a named event, place, record, or actor).
     Never imply an UNSHOWN PRIOR ACT: phrasings like "repeating the
     ten transfers", "a rerun of the diagnostic battery", "re-tested",
     "a second series" tell the reader an earlier, unshown claim exists.
-    State the act as its own named, dated act — or name the earlier act
-    inside the same sentence.
+    State the act as its own named act — or name the earlier act inside
+    the same sentence.
     Never state a COUNT, TOTALITY, or UNIQUENESS over the case's own
     records, exhibits, or events — "the only surviving text", "the sole
     archived capture", "the original message" (implying a copy exists
@@ -258,10 +258,11 @@ Rules for propositions:
     below them:
       BAD:  "The cumulative effect of these disruptive deliveries forced the
             guild to suspend production for an entire harvest season."
-            (which deliveries? unintelligible on its own)
-      GOOD: "Repeated deliveries of contaminated casting sand to the guild's
-            workshops in 1524 forced it to suspend production for an entire
-            harvest season."
+            (which deliveries? unintelligible on its own — and it folds
+            its causes into the outcome)
+      GOOD: "The Tessaly founders' guild suspended all casting for an
+            entire harvest season."  (the outcome alone, named in full;
+            what brought it about is its causes' own claims)
   - OWN WORLD ONLY. Ground claims in the fiction: invented places, people,
     institutions, methods. Use a real-world mechanism (a disease's course,
     a metal's melting point) only if its commonly known force matches the
@@ -276,26 +277,22 @@ Rules for propositions:
     two nodes would say nearly the same thing in different words, that is
     a FAILURE — give them different substance instead. Do NOT pad a chain
     by paraphrasing one idea at each step.
-    This holds with FULL FORCE across STRICT (necessarily-brings-about)
-    links: a strict cause guarantees its outcome, and that certainty
-    licenses closeness, NOT paraphrase. The shape of a good strict link is
-    a specific condition that makes a more general outcome inevitable —
-    "the shape is a square" -strict-> "the shape is a rectangle": the
-    cause is the STRONGER, more specific state of affairs, the outcome the
-    WEAKER, more general one it entails — which is why the outcome's
-    baseline is always higher than the cause's (everything that makes the
-    cause hold makes the outcome hold, and the outcome has other ways to
-    come about besides). Concretely, the cause must sit one level MORE
-    CONCRETE than the outcome it brings about — the executed document
-    behind the arrangement, the register entry behind the transfer, the
-    act behind the event — never the same fact in synonyms.
-      BAD:  "The crown executed a toll-suspension letter releasing the
-            guild from the bridge toll" as the strict cause of "The crown
-            had granted the guild a standing waiver of the bridge toll."
+    This holds with FULL FORCE across the STRONGEST links: a compelling
+    cause all but settles its outcome, and that strength licenses a tight
+    causal connection, NOT paraphrase. The cause is still an earlier,
+    separate condition, act, or event that PRODUCES the outcome through a
+    process in the world — never the outcome described a second time, and
+    never a record or trace of it (those are its effects).
+      BAD:  "The Ostwick granary's roof gave way and fell in" as a
+            compelling cause of "The Ostwick granary's roof collapsed."
             (one fact, two wordings)
-      GOOD: "Notary Behrens' protocol register records her attestation of
-            the signatures on the crown's toll-suspension letter to the
-            guild."  (a concrete instrument from which the waiver follows)
+      BAD:  "The town surveyor's report describes the fallen granary roof"
+            as a cause of the same outcome  (a record OF the outcome — its
+            effect, not its cause)
+      GOOD: "Builders working under a repair order refitted the Ostwick
+            granary's roof with Selmark ironwood tie-beams."  (an earlier
+            act of its own; how decisively it bears on the collapse is
+            the relation's to say)
   - ATOMIC, with a SINGLE concrete anchor. Each proposition is ONE assertion
     that is true or false as a whole, carrying at most ONE concrete specific
     (a single test, record, figure, person, or mechanism). Do NOT bundle
@@ -310,17 +307,16 @@ Rules for propositions:
     seems to want two claims, assert only the SINGLE one it stands for — AND/OR
     combinations get their own dedicated nodes elsewhere, never inside one
     proposition. ("and"/"or" is fine only inside one indivisible phrase, e.g.
-    "black-and-white film", not to link two assertions.) The ONE exception:
-    a CONJUNCTIVE conclusion explicitly flagged in the chunk instructions
-    states its condition by enumerating its member claims with "and" — that
-    conditional IS the graph's AND gate and is the only compound proposition
-    allowed.
-      BAD:  "remote work produces measurable productivity gains OR maintains
-            output quality comparable to office work."
-      GOOD: "remote work produces measurable productivity gains."
-      BAD:  "the surveys contain documented methodological errors OR were
-            criticized for cherry-picking data."
-      GOOD: "the surveys contain documented methodological errors."
+    "black-and-white film", not to link two assertions.) A DEFINITIONAL
+    claim (one defined by its parts) is no exception: it is ONE claim and
+    never lists its parts.
+      BAD:  "The Merrow ferry ran fewer than ten crossings in its first
+            month OR lost its river licence."
+      GOOD: "The Merrow ferry ran fewer than ten crossings in its first
+            month."
+      BAD:  "The Kessel assay office weighs on an uncalibrated balance AND
+            keeps no duplicate ledger."
+      GOOD: "The Kessel assay office weighs on an uncalibrated balance."
   - UNIQUE across the whole graph in BOTH wording AND meaning — two
     propositions that are merely rephrasings of the same point are NOT unique.
     Self-contained (don't rely on other nodes' wording).
@@ -330,23 +326,23 @@ Rules for propositions:
 # strength are supplied by the separately written edge relations (the only
 # mode since 2026-10-12; the strength-compatible alternative is gone).
 STRENGTH_LOADBEARING = """\
-  - STRENGTH-NEUTRAL (load-bearing edges mode). Write each proposition as a
+  - STRENGTH-NEUTRAL. Write each proposition as a
     plain fact of the story world that does NOT by itself reveal whether —
     or how strongly — it acts on its neighbours; the causal connection will
     be stated separately, and THAT text carries the causal weight. A reader
     shown only the two propositions should find the claimed causal link
     plausible but should NOT be able to guess its direction or strength
     from wording alone ("the mill's insurance was renewed through the
-    Corvane house that spring" — whether that promotes or inhibits a
+    Corvane underwriting house" — whether that promotes or inhibits a
     deliberate fire depends on facts about the world stated elsewhere).
     Still forbidden at any strength: a proposition that is the negation, a
     contradiction, an entailment, or a restatement of a claim it acts on,
     or a verdict on the outcome's own question — a cause must leave the
     outcome open. Avoid editorializing markers ("suspiciously", "as
     expected", "damningly") that leak direction. The NO CAUSAL TAILS rule
-    is ABSOLUTE in this mode: a single "…, which led to X" tail defeats
-    the entire design, because the tail is precisely the direction signal
-    this mode exists to withhold."""
+    is ABSOLUTE here: a single "…, which led to X" tail defeats the
+    entire design, because the tail is precisely the direction signal
+    neutral claims exist to withhold."""
 
 
 def combined_system_prompt():
@@ -357,9 +353,7 @@ def combined_system_prompt():
     `_run_context`)."""
     from . import reasons as _reasons
     strength = STRENGTH_LOADBEARING
-    rules = SYSTEM_RULES.replace("the chunk instructions",
-                                 "the call's instructions")
-    return (_SYSTEM_INTRO_COMBINED + rules + strength
+    return (_SYSTEM_INTRO_COMBINED + SYSTEM_RULES + strength
             + _reasons.combined_edge_block())
 
 
@@ -662,7 +656,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
     nb = [f"YOUR NODE — {nid} [{role}]:"]
     if nid in geo.uc_effects:
         nb.append(f"  - it lies BELOW the gate node {geo.uc_effects[nid]}, "
-                  f"on the EFFECT side of that side-debate: an outcome the "
+                  f"on the EFFECT side of that gate strand: an outcome the "
                   f"gate node's claim produces (see the EFFECT NODES rule); "
                   f"it is not an effect of the main case's hypothesis")
     elif nid in geo.side:
@@ -739,7 +733,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         lab = ", ".join(_fellow_label(m) for m in members)
         nb.append(f"  - it is the JOINT effect of {lab}: it comes about only "
                   f"when ALL of them hold together (a conjunction — one "
-                  f"joint inference, no relation text for its links); "
+                  f"joint outcome, no relation text for its links); "
                   f"write an OUTCOME that requires each of them")
     elif nid in geo.conj_sources:
         # a DEFINITIONAL whole on the cause side: written before its parts

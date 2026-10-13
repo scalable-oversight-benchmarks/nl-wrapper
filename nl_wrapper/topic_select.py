@@ -133,10 +133,11 @@ different territory. Concretely, two strands must NEVER share:
     material and technical conditions, human motives and acts,
     institutional decisions and arrangements, natural processes, and
     economic pressures rather than several of one kind.
-(For a disease outbreak, say: a contaminated water source / a
-breakdown in the quarantine regime / a season of crop failure and
-hunger / a crowded new workhouse — four self-contained causal strands
-with different actors and mechanisms.)
+(For a disease outbreak, say: a cracked well lining in the old
+quarter / a ship's crew landing from an infected port / a lapsed
+rat-catching contract at the granaries / an overcrowded new workhouse
+— four self-contained causal strands with different actors and
+mechanisms.)
 
 LEAN AWAY FROM TEMPORAL STRUCTURE — a preference, not a ban. A strand
 whose causal force is a chronology of dated events invites hidden
@@ -239,7 +240,7 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
     """Returns (BranchPlan, residual overlaps): branch_hints (domain +
     depth-many subtopics each) and whatever the independence audit still
     flags after one repair re-ask (an empty list on the common clean
-    path). Undercutter strands are minted later, during annotation."""
+    path). Gate strands are minted later, during annotation."""
     branches = chunking.top_level_branches(graph)
     depth = {b["branch_id"]: b["depth"] for b in branches}
 
@@ -297,10 +298,12 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
         world = seed_topic["world"]
         tone = seed_topic.get("tone", "neutral")
     else:
-        n_branch = len(chunking.top_level_branches(graph))
+        sides = [b["side"] for b in chunking.top_level_branches(graph)]
         n_uc = len({uc for e in graph["edges"] for uc in pf_core.edge_gates(e)})
         gated = any(gating.gate_effect(e) for e in graph["edges"])
-        user = gating.stage1_count_line(n_branch, n_uc, gated)
+        user = gating.stage1_count_line(
+            sides.count("up"), n_uc, gated, n_effect=sides.count("down"),
+            n_mixed=sides.count("mixed"))
         if domain_hint:
             user += f"\nDomain hint from the user: {domain_hint}"
         if tone_hint:

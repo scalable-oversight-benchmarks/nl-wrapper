@@ -7,9 +7,10 @@ may switch the link OFF, WEAKEN it, STRENGTHEN it or REVERSE it
 names what a gate does goes through this module, keyed by the effect; a
 gate with no recorded effect reads as a hard off-switch ("removed").
 
-Rulings behind the wording (2026-10-06): a gate node has an implicit prior
-of 0.5 (no blending question); a gate's sub-graph is DISJOINT from the main
-graph — it touches it only through the gated edge's target CPT; and the
+Rulings behind the wording (2026-10-06): an unrevealed gate source folds
+in at q = 0 (probability-flow's `reveal.implicit_prior`: the link runs
+ungated until the gate is revealed true); a gate's sub-graph is DISJOINT
+from the main graph — it touches it only through the gated edge's target CPT; and the
 gate is not independent of the gated edge's source GIVEN THE TARGET (the
 two interact in that CPT), while marginally — the target left unsettled —
 they are, which is what the gate-family gate tests."""
@@ -22,33 +23,34 @@ _VERB = {"removed": "switches off", "weakened": "weakens",
 # the mechanism to invent, per effect
 _PHRASING = {
     "removed": (
-        "phrase this node as a conclusion that, if established, SWITCHES "
-        "THAT edge's causal link OFF while it holds — the cause then has "
-        "no bearing on the outcome either way (think 'the safeguard that "
-        "normally lets the cause act was absent', 'the mechanism was "
-        "blocked that once', 'the arrangement was never in force')"),
+        "phrase this node as a condition that, while it holds, SWITCHES "
+        "THAT edge's causal link OFF — the cause then has no bearing on "
+        "the outcome either way (think 'the channel the cause acts "
+        "through was sealed off', 'a standby arrangement made the cause "
+        "irrelevant', 'the arrangement the cause works through was never "
+        "in force')"),
     "weakened": (
-        "phrase this node as a conclusion that, if established, DAMPS "
-        "THAT edge's causal link while it holds — the cause still acts "
+        "phrase this node as a condition that, while it holds, DAMPS "
+        "THAT edge's causal link — the cause still acts "
         "on the outcome in the same direction, but with markedly less "
         "force (think 'the channel was partly blocked', 'a buffer "
         "absorbed most of the effect', 'the arrangement applied only "
         "part of the time')"),
     "strengthened": (
-        "phrase this node as a conclusion that, if established, "
-        "AMPLIFIES THAT edge's causal link while it holds — the cause "
-        "acts on the outcome in the same direction, but with markedly "
-        "more force (think 'the check that normally limits the cause "
-        "was absent', 'the channel was wide open that season', 'the "
-        "mechanism ran unchecked')"),
+        "phrase this node as a condition that, while it holds, "
+        "AMPLIFIES THAT edge's causal link — the cause acts on the "
+        "outcome in the same direction, but with markedly more force "
+        "(think 'the check that normally limits the cause was absent', "
+        "'the channel stood wide open', 'the mechanism ran "
+        "unchecked')"),
     "reversed": (
-        "phrase this node as a conclusion that, if established, REVERSES "
-        "THAT edge's causal link while it holds — the cause then acts on "
-        "the outcome the OTHER way round: where it normally makes the "
-        "outcome more likely it makes it less, and vice versa (think 'the "
-        "mechanism was wired backwards', 'the remedy that normally "
-        "follows the cause made things worse', 'the signal was "
-        "inverted')"),
+        "phrase this node as a condition that, while it holds, REVERSES "
+        "THAT edge's causal link — the cause then acts on the outcome "
+        "the OTHER way round: where it normally makes the outcome more "
+        "likely it makes it less, and vice versa (think 'the mechanism "
+        "was wired backwards', 'the remedy that normally follows the "
+        "cause made things worse', 'the valve's flow was set to run the "
+        "other way')"),
 }
 
 _PHRASING_TAIL = (
@@ -57,7 +59,7 @@ _PHRASING_TAIL = (
     "claim ALONE must not make the outcome more or less likely — and it "
     "must not by itself make the cause more or less likely to hold "
     "either; it speaks only to HOW the cause's influence on the outcome "
-    "carries. Its grounding is a self-contained side-argument, disjoint "
+    "carries. Its grounding is a self-contained gate strand, disjoint "
     "from the main case except for the link it gates. Name any of the "
     "main case's arrangements, institutions, or apparatus you touch with "
     "the exact names the case already uses — never a bare definite whose "
@@ -122,14 +124,14 @@ def notice(eid, s, t, uc, status, effect):
 
 
 def side_debate_line(effects):
-    """The SIDE-DEBATE line of a gate / gate node chunk; `effects` are
+    """The GATE STRAND line of a gate / gate node chunk; `effects` are
     the effects of the gates the chunk's heads carry."""
     known = sorted({e or "removed" for e in effects}) or ["removed"]
     what = (f"{verb(known[0])} it" if len(known) == 1
             else ALL_EFFECTS_PHRASE)
-    return (f"  - it belongs to a SIDE-DEBATE: a self-contained "
-            f"sub-argument, disjoint in grounding from the main case, "
-            f"whose conclusion GATES a causal link elsewhere — while it "
+    return (f"  - it belongs to a GATE STRAND: a self-contained "
+            f"strand of claims, disjoint in grounding from the main case, "
+            f"whose head claim GATES a causal link elsewhere — while it "
             f"holds it {what} (the cause then acts differently on its "
             f"outcome; the gate node's own line says exactly how). It "
             f"meets the main case only at that link. When your claim "
@@ -144,14 +146,14 @@ def mint_header(effects):
     """The NAME THE GATE NODE STRAND(S) paragraph; `effects` are the
     effects of the links being minted."""
     return ("NAME THE GATE STRAND(S) — the causal link(s) you just "
-            "wrote are each GATED: a separate side-debate, written "
-            "after this call, whose claims establish a condition under "
+            "wrote are each GATED: a separate gate strand, written "
+            "after this call, whose claims set out a condition under "
             "which the cause's influence on the outcome CHANGES — each "
             "link below says how (switched off, weakened, strengthened "
             "or reversed) — arguing neither for nor against either "
             "endpoint. For each, return one `gate_domains` "
             "entry — a short noun-phrase label plus a one-line "
-            "description of the territory that side-debate's claims "
+            "description of the territory that gate strand's claims "
             "will draw on. It must be about HOW that link operates, "
             "yet draw through a channel DISJOINT from every strand in "
             "the STRAND MAP — their domains AND their planned "
@@ -178,21 +180,28 @@ def repair_line(nid, s, t, note, effect):
     do = {"removed": "switch the link off", "weakened": "damp the link",
           "strengthened": "amplify the link",
           "reversed": "reverse the link"}[effect]
-    return (f"- {nid} gates the {s} -> {t} inference ({effect}: it "
+    return (f"- {nid} gates the {s} -> {t} causal link ({effect}: it "
             f"{verb(effect)} the link while it holds) but reads as "
-            f"correlated with another claim in that inference's family "
+            f"correlated with another claim in that link's family "
             f"beyond the shared machinery ({note}); rewrite it so its "
             f"truth would not rise or fall with that claim's — {do} "
             f"through a different condition, record, or actor.")
 
 
-def stage1_count_line(n_branch, n_uc, gated):
-    """The stage-1 structure line handed to the topic call."""
-    base = (f"The graph has 1 hypothesis (the outcome in question), "
-            f"{n_branch} independent causal branches acting on it, and ")
-    return (base + f"{n_uc} gating side-debates (each a side-condition "
-            f"that switches off, weakens, strengthens or reverses one "
-            f"causal link while it holds).")
+def stage1_count_line(n_branch, n_uc, gated, n_effect=0, n_mixed=0):
+    """The stage-1 structure line handed to the topic call: `n_branch`
+    cause strands acting on the hypothesis, `n_effect` strands of its
+    consequences, `n_mixed` strands holding both, `n_uc` gate strands."""
+    parts = [f"{n_branch} independent causal branches acting on it"]
+    if n_effect:
+        parts.append(f"{n_effect} independent strands of its consequences")
+    if n_mixed:
+        parts.append(f"{n_mixed} mixed strands holding causes of it and "
+                     f"consequences of it")
+    return (f"The graph has 1 hypothesis (the outcome in question), "
+            f"{', '.join(parts)}, and {n_uc} gate strands (each headed by "
+            f"a side-condition that switches off, weakens, strengthens or "
+            f"reverses one causal link while it holds).")
 
 
 def judge_role(effect):
