@@ -19,7 +19,7 @@ from nl_wrapper.client import LLMClient  # noqa: E402
 
 QC_KINDS = {"qc_coparents", "qc_gate_family", "qc_coupling", "qc_cluster", "qc_dated",
             "qc_restatement", "qc_factors", "qc_factors", "qc_prior", "qc_blurb",
-            "qc_evidence", "qc_observation"}
+            "qc_evidence", "qc_observation", "qc_constituent"}
 
 
 def _counting(doc):

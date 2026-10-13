@@ -269,3 +269,18 @@ class ObservationIndependence(BaseModel):
     note: str = ""
     reasoning: str = ""
 
+
+class ConstituentLeak(BaseModel):
+    """One part whose constituent text points at the whole's other parts."""
+    part: str               # the part's id exactly as given
+    words: str = ""         # the offending words, quoted from its text
+    note: str = ""          # one line
+
+
+class ConstituentLeakVerdict(BaseModel):
+    """The constituent gate's verdict (qc.CONSTITUENT_GATE_SYSTEM): every
+    part of one whole whose text reveals anything about the other parts
+    (answer field first, see above)."""
+    leaks: List[ConstituentLeak]
+    reasoning: str = ""
+

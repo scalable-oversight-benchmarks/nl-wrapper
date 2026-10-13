@@ -362,6 +362,7 @@ def synthetic_items(families=FAMILIES, k=1):
                     relation_prompt(up, down, CLAIM_CAUSE, CLAIM_OUTCOME, text),
                     "template"))
     if "gate" in families:
+        gq = describe.quote(CLAIM_GATE)
         gates = [{"node": "G", "up": 1.0, "down": 1.0, "effect": "removed"}]
         for eff in ("weakened", "strengthened", "reversed"):
             for _, m in factor_magnitudes(k):
@@ -370,7 +371,7 @@ def synthetic_items(families=FAMILIES, k=1):
                     gates.append({"node": "G", "up": round(up, 4),
                                   "down": round(down, 4), "effect": eff})
         for g in gates:
-            text = describe.gate_template(g, s, t)
+            text = describe.gate_template(g, gq, s, t)
             items.append(_factor_item(
                 "gate", src, f"{g['effect']}:up{g['up']:g}:down{g['down']:g}",
                 g["up"], g["down"], text,
@@ -539,9 +540,10 @@ def harvest_gold(gold, *, tag="run", glossary=None, decorations=None,
             key = f"{g['node']}:{g['source']}->{g['target']}"
             meta = {"effect": g.get("effect")}
             if "template" in variants:
-                # rendered exactly as describe.enrich renders it (the gate
-                # record as stored, `node` = the gate's id)
-                text = describe.gate_template(g, describe.quote(sp), describe.quote(tp))
+                # rendered exactly as describe.enrich renders the stored
+                # template: the gate named by its quoted claim
+                text = describe.gate_template(g, describe.quote(gp), describe.quote(sp),
+                                              describe.quote(tp))
                 items.append(_factor_item("gate", tag, key, up, down, text,
                                           gate_prompt(g, gp, sp, tp, text),
                                           "template", meta))

@@ -871,24 +871,25 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
 
 
 CONSTITUENT_SYSTEM = """\
-You are writing CONSTITUENT text for one chunk of a fictional debate case
-file. A DEFINITIONAL claim is not caused by its parts — it is another way
-of saying them. Each whole states its RULE over its parts: "and" (every
-part), "or" (at least one), "at_least k", "exactly k" or "at_most k" of
-them, and sometimes a small LEAK (rarely the whole holds regardless). For
-each listed part write ONE sentence (8-24 words) stating the part's role in
-what the whole MEANS, in the world's own terms:
-  - under "and": the part is one of the conditions the whole requires —
-    the whole cannot hold without it, and it alone does not settle the
-    whole;
-  - under "or": the part is one of the ways the whole can hold — on its
-    own it suffices;
-  - under a COUNT rule (at_least / exactly / at_most k): the part is one
-    of the parts counted — say what its holding does to the count, and
-    never that it alone settles the whole.
+You are writing CONSTITUENT text for one DEFINITIONAL claim of a fictional
+debate case file. A definitional claim (the WHOLE) is not caused by its
+parts — it is another way of saying them. Its RULE is "and" (the whole
+holds exactly when every part holds) or "or" (it holds exactly when at
+least one part holds), sometimes with a small LEAK (rarely the whole holds
+regardless). For each listed part write ONE sentence (8-24 words) stating
+that part's role in what the whole MEANS, in the world's own terms:
+  - under "and": the whole cannot hold without this part, and this part
+    does not by itself make the whole true;
+  - under "or": this part holding is enough for the whole, and the whole
+    can hold without it.
+ATOMIC: parts are revealed one at a time, so each sentence speaks ONLY of
+its own part and the whole, and must read correctly with every other entry
+unseen. Never mention, count, or allude to any other part — neither its
+content nor its existence: no "also", "another", "the other", "remaining",
+"both", "either", "together with", "alongside", "one of the", "first /
+second condition".
 Rules: no causation language (the part does not bring the whole about —
-it is part of it); refer to the whole and the part as stated; name no
-other part; no digits.
+it is part of it); refer to the whole and the part as stated; no digits.
 Return an entry for every listed part, keyed by the source and target ids
 exactly as given."""
 
@@ -897,28 +898,36 @@ def constituent_texts_chunk(client, graph, chunk, glossary, topic, *,
                             feedback=None, only=None):
     """Generate the constituent text for every constitutive group whose
     WHOLE this chunk owns (`graph["conjunctions"]` entries carrying an
-    `operator`). Returns {(source, target): text}."""
-    from .schemas import ChunkConstituentTexts
+    `operator`), ONE CALL PER WHOLE (every part of a whole in one call;
+    `only` restricts to the given (source, target) keys; a repair passes
+    one whole's keys and its `feedback`). Returns {(source, target):
+    text}."""
     own = set(chunk["own"])
     groups = [g for g in graph.get("conjunctions") or []
               if g.get("operator") and g["target"] in own
               and g["target"] in glossary]
-    keys = [(s, g["target"]) for g in groups for s in g["sources"]
-            if s in glossary and (only is None or (s, g["target"]) in only)]
-    if not keys:
-        return {}
-    grp_of = {g["target"]: g for g in groups}
+    result = {}
+    for g in groups:
+        keys = [(s, g["target"]) for s in g["sources"]
+                if s in glossary and (only is None or (s, g["target"]) in only)]
+        if not keys:
+            continue
+        result.update(_constituent_texts_whole(client, g, keys, glossary,
+                                               topic, feedback))
+    return result
+
+
+def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
+    """One call: the constituent text of the parts `keys` of the whole `g`."""
+    from .schemas import ChunkConstituentTexts
+    t = g["target"]
     system = CONSTITUENT_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
-    base = [f"Parts ({len(keys)}):"]
-    for s, t in keys:
-        g = grp_of[t]
-        rule = g["operator"]
-        if g.get("k") is not None and g["operator"] in ("at_least", "exactly", "at_most"):
-            rule = f"{g['operator']} {g['k']} of its {len(g['sources'])} parts"
-        if (g.get("leak") or 0.0) >= 0.005:
-            rule += ", with a small leak"
-        base += [f"  - part {s}: \"{glossary[s]}\"",
-                 f"      of the whole {t} (\"{glossary[t]}\"), rule \"{rule}\""]
+    rule = g["operator"]
+    if (g.get("leak") or 0.0) >= 0.005:
+        rule += ", with a small leak"
+    base = [f"The whole {t}: \"{glossary[t]}\" — rule \"{rule}\"",
+            f"Its parts to write ({len(keys)}):"]
+    base += [f"  - part {s}: \"{glossary[s]}\"" for s, _ in keys]
     if feedback:
         base.append("\nREVISION FEEDBACK — a quality check flagged your "
                     "previous entries as follows; fix exactly this:\n"
@@ -938,8 +947,8 @@ def constituent_texts_chunk(client, graph, chunk, glossary, topic, *,
             elif not 5 <= n <= 40:
                 bad.append(f"text for {key} is {n} words (want 8-24)")
             else:
-                t = _clause(x.text)
-                result[key] = t[0].upper() + t[1:] + "."
+                txt = _clause(x.text)
+                result[key] = txt[0].upper() + txt[1:] + "."
         pending -= set(result)
         if not pending:
             break
