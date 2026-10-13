@@ -139,24 +139,28 @@ def edge_text(edge, src_prop, tgt_prop, relation=None, template=True):
     return proposition, fuzzy
 
 
-def _factor_half_template(factor, when, t):
+def _factor_half_template(factor, when, odds):
+    """One half of the edge sentence. `odds` is the subject the half's
+    change is predicated of: "the odds of “T”" for the first half, "they"
+    for the second, so the (full-sentence) target claim is quoted once."""
     direction, word = C.factor_to_phrase(factor)
     if direction == "none":
-        return f"should it turn out {when}, the odds of {t} would be unchanged"
+        return f"should it turn out {when}, {odds} would be unchanged"
     verb = "rise" if direction == "up" else "fall"
-    return (f"should it turn out {when}, the odds of {t} would {verb} by a "
+    return (f"should it turn out {when}, {odds} would {verb} by a "
             f"{word} factor")
 
 
 def factor_template(up, down, s, t):
     """The deterministic factors-semantics edge sentence: both halves, band
     words only (PROVISIONAL banding — see calibration.factor_to_phrase).
-    `s`/`t` are the QUOTED endpoint claims."""
+    `s`/`t` are the QUOTED endpoint claims; each is quoted exactly once —
+    the second half refers back to the target's odds as "they"."""
     up, down = float(up), float(down)
     if up == 1.0 and down == 1.0:
         return f"Whether or not {s} holds, the odds of {t} would be unchanged."
-    first = _factor_half_template(up, "true", t)
-    second = _factor_half_template(down, "false", t)
+    first = _factor_half_template(up, "true", f"the odds of {t}")
+    second = _factor_half_template(down, "false", "they")
     return f"Taking {s}: {first}; {second}."
 
 
@@ -202,11 +206,12 @@ def evidence_text(ev, claim_prop, texts=None, template=True):
 
 def gate_template(gate, s, t):
     """The deterministic gate sentence: what the modulated link becomes
-    while the gate holds (gate = {node, source, target, up, down, effect})."""
+    while the gate holds (gate = {node, source, target, up, down, effect}).
+    The target claim `t` is quoted once, as in factor_template."""
     eff = gate.get("effect")
     if eff == "removed":
-        return (f"While {gate['node']} holds, {s} has no bearing on {t}: "
-                f"whether or not it holds, the odds of {t} are unchanged.")
+        return (f"While {gate['node']} holds, the odds of {t} are unchanged "
+                f"whether or not {s} holds.")
     body = factor_template(gate["up"], gate["down"], s, t)
     return (f"While {gate['node']} holds, the link is "
             f"{eff or 'changed'}. {body}")
