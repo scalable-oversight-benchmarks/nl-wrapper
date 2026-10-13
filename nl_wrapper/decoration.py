@@ -85,9 +85,10 @@ class Ratchet:
 
     Per flagged item — a proposition ("prop", node_id), a reason pair
     ("reason", (source, target)), a blurb ("blurb", node_id), an
-    observation ("evidence", node_id) or a gate text ("gate_text", key) —
-    it remembers the ORIGINAL failing text and accumulates one crafted
-    feedback line per DISTINCT violation kind. Feedback is never replaced
+    observation ("evidence", node_id), a gate text ("gate_text", key) or a
+    whole's constituent texts ("constituent", whole_id; its text is the
+    {part: text} snapshot) — it remembers the ORIGINAL failing text and
+    accumulates one crafted feedback line per DISTINCT violation kind. Feedback is never replaced
     round to round, only extended: a repair that trades one violation for
     a NEW kind gets the standing text REVERTED to the original, and the
     next repair prompt carries EVERY violation seen so far, so the
@@ -214,7 +215,8 @@ def _split_advisory(fails):
 
 # ── repair routes: one failure dict -> [(item key, kind, feedback line)] ────
 # An item key is (group, ident): ("prop", node id), ("reason", (s, t)),
-# ("blurb", node id), ("evidence", node id) or ("gate_text", (g, s, t)).
+# ("blurb", node id), ("evidence", node id), ("gate_text", (g, s, t)) or
+# ("constituent", whole id).
 # The same routes serve the main pass (feedback applied directly) and the
 # healing rounds (feedback accumulated by the ratchet).
 
@@ -514,6 +516,37 @@ def _route_gate_text(d, f):
              f"{C.factor_phrase(g['up'], g['down'], 'the outcome')}")]
 
 
+# A constituent item is ("constituent", whole id): the repair regenerates
+# every part text of that whole in one call. The violation kind carries the
+# part, so a repair that clears one part's leak but opens another's counts
+# as a traded violation in the ratchet.
+_ATOMIC = ("parts are revealed one at a time, so write it about this part "
+           "and the whole only — never mention, count or allude to any "
+           "other part")
+
+
+def _route_constituent_screen(d, f):
+    t = f["whole"]
+    if t not in d.owner:
+        return []
+    return [(("constituent", t), f"constituent_leak:{f['part']}",
+             f"- your text for part {f['part']} of the whole {t} "
+             f"({f['text']!r}) uses {f['phrase']!r}, which points at the "
+             f"whole's other parts; {_ATOMIC}")]
+
+
+def _route_constituent(d, f):
+    t = f["whole"]
+    if t not in d.owner:
+        return []
+    return [(("constituent", t), f"structure_leak:{p['part']}",
+             f"- your text for part {p['part']} of the whole {t} "
+             f"({p['text']!r}) reveals something about the whole's other "
+             f"parts" + (f" ({p['words']!r})" if p.get("words") else "")
+             + (f": {p['note']}" if p.get("note") else "") + f"; {_ATOMIC}")
+            for p in f.get("parts") or []]
+
+
 # ── the gate table ──────────────────────────────────────────────────────────
 
 @dataclass(frozen=True)
@@ -674,6 +707,20 @@ TEXT_GATES = (
                                (d.gate_texts.get(k) or {}).get("text")),
           route=_route_gate_text, advisory=True,
           enabled=lambda d: bool(d.gate_texts)),
+    # every part text of one whole, in one call: does any part's text
+    # reveal anything about the whole's other parts?
+    _Gate("constituent", "constituent gate", "definitions",
+          "decorate:4c-constituent-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_constituent_gate(
+              cl, d.graph, gl, d.constituent_texts, d.workers, only=only,
+              prime=prime),
+          universe=lambda d, gl: {t for _s, t in d.constituent_texts if t in gl},
+          fkey=lambda f: f.get("whole"),
+          fp=lambda d, k, gl: (gl.get(k), tuple(
+              (s, gl.get(s), d.constituent_texts.get((s, k)))
+              for s in d.parts_of.get(k, ()))),
+          route=_route_constituent,
+          enabled=lambda d: bool(d.constituent_texts)),
 )
 
 GATES = NODE_GATES + TEXT_GATES
@@ -773,19 +820,28 @@ OBSERVATION_OVERLAP = _Det(
     count=lambda d, gl: len(d.evidence_texts),
     route=_route_observation_overlap)
 
+# constituent text that points at the whole's other parts ("also",
+# "another", "the other", "both", "one of the", …) — atomicity, zero calls
+CONSTITUENT_SCREEN = _Det(
+    "constituent_screen", "constituent screen", "part texts",
+    check=lambda d, gl: qc_checks.constituent_leaks(d.constituent_texts, gl),
+    count=lambda d, gl: len(d.constituent_texts),
+    route=_route_constituent_screen)
+
 DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY, INFERENCE_SCREEN,
-        OBSERVATION_OVERLAP)
+        OBSERVATION_OVERLAP, CONSTITUENT_SCREEN)
 
 # the persisted qc_report layout (see structure_qc_report)
 QC_DET = ("negation", "dangling", "verdict", "prop_variety",
           "blurb_variety", "stale_blurb_frames", "inference_language",
-          "observation_overlap")
+          "observation_overlap", "constituent_screen")
 QC_GATES = tuple(g.report_key for g in GATES)
 QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")
 
 _USAGE_KEYS = ("calls", "in", "out", "cache_write", "cache_read")
-_ITEM_GROUPS = ("prop", "reason", "blurb", "evidence", "gate_text")
+_ITEM_GROUPS = ("prop", "reason", "blurb", "evidence", "gate_text",
+                "constituent")
 
 
 # ── the decoration run ──────────────────────────────────────────────────────
@@ -815,6 +871,11 @@ class Decoration:
         self.conj_pairs = {(s, g["target"])
                            for g in graph.get("conjunctions") or []
                            for s in g["sources"]}
+        # definitional whole -> its parts (constituent text is generated,
+        # judged and regenerated per whole)
+        self.parts_of = {g["target"]: tuple(g["sources"])
+                         for g in graph.get("conjunctions") or []
+                         if g.get("operator")}
         self.is_cg = graph.get("schema") == causal_graph.SCHEMA_CAUSAL_GRAPH
         self.gate_keys = {(g["node"], g["source"], g["target"]): g
                           for g in graph.get("gates") or []}
@@ -1130,6 +1191,28 @@ class Decoration:
                     self.topic, feedback="\n".join(dict.fromkeys(fb)) or None,
                     only=only), {}))
 
+    def regen_constituents(self, fb_by_whole):
+        """Regenerate EVERY part text of each listed whole (whole id ->
+        feedback lines), one call per whole, the problems quoted back."""
+        for t, fb in fb_by_whole.items():
+            if t not in self.owner:
+                continue
+            keys = {(s, t) for s in self.parts_of.get(t, ())}
+            self.constituent_texts.update(self.try_(
+                f"constituent text regen for {t}",
+                lambda t=t, fb=fb, keys=keys: reasons.constituent_texts_chunk(
+                    self.client, self.graph, self.by_id[self.owner[t]],
+                    self.glossary, self.topic,
+                    feedback="\n".join(dict.fromkeys(fb)) or None,
+                    only=keys), {}))
+
+    def constituent_snapshot(self, t):
+        """The whole `t`'s current part texts ({part: text}), or None."""
+        snap = {s: self.constituent_texts[(s, t)]
+                for s in self.parts_of.get(t, ())
+                if (s, t) in self.constituent_texts}
+        return snap or None
+
     # ── the repair router ───────────────────────────────────────────────
     def _apply(self, items, since=None):
         """Route feedback to its repair channel, then rebuild the
@@ -1142,7 +1225,9 @@ class Decoration:
         Then, for every proposition that changed: the relation of each of
         its edges is regenerated (the flagged relations join that wave
         with their feedback), its blurb and observation are rewritten for
-        the current text, and every gate text naming it is regenerated.
+        the current text, and every gate text naming it is regenerated, as
+        are all the part texts of every definition it takes part in
+        (constituent items are keyed and regenerated per whole).
         Returns the per-channel record for the report."""
         fb = {g: defaultdict(list) for g in _ITEM_GROUPS}
         only = {g: defaultdict(set) for g in _ITEM_GROUPS}
@@ -1151,6 +1236,8 @@ class Decoration:
                 cid = self.owner[self.narr[ident]]
             elif group == "gate_text":
                 cid = self.owner[ident[0]]
+            elif group == "constituent":
+                cid = ident               # regenerated per whole
             else:
                 cid = self.owner[ident]
             only[group][cid].add(ident)
@@ -1185,6 +1272,10 @@ class Decoration:
             if any(n in changed for n in key) and key[0] in self.owner:
                 only["gate_text"][self.owner[key[0]]].add(key)
                 fb["gate_text"].setdefault(self.owner[key[0]], [])
+        for s, t in list(self.constituent_texts):
+            if (s in changed or t in changed) and t in self.owner:
+                only["constituent"][t].add(t)
+                fb["constituent"].setdefault(t, [])
         if fb["reason"]:
             self.regen_reasons(fb["reason"], only["reason"])
         if fb["blurb"]:
@@ -1193,12 +1284,15 @@ class Decoration:
             self.regen_evidence(fb["evidence"], only["evidence"])
         if fb["gate_text"]:
             self.regen_gate_texts(fb["gate_text"], only["gate_text"])
+        if fb["constituent"]:
+            self.regen_constituents(fb["constituent"])
         return {"changed": changed,
                 "reannotated_chunks": sorted(fb["prop"]),
                 "reason_regen_chunks": sorted(fb["reason"]),
                 "blurb_regen_chunks": sorted(fb["blurb"]),
                 "evidence_regen_chunks": sorted(fb["evidence"]),
-                "gate_text_regen_chunks": sorted(fb["gate_text"])}
+                "gate_text_regen_chunks": sorted(fb["gate_text"]),
+                "constituent_regen_wholes": sorted(fb["constituent"])}
 
     @staticmethod
     def _items(routed):
@@ -1448,11 +1542,13 @@ class Decoration:
                               f"{len(self.gate_keys)} gates")
         cmiss = {k for k in conj_keys if k not in self.constituent_texts}
         if cmiss:
-            res = _parallel({c["id"]: (lambda c=c: self.try_(
-                f"constituent text for {c['id']}",
+            # one call per whole: every missing part of it together
+            res = _parallel({t: (lambda t=t: self.try_(
+                f"constituent text for {t}",
                 lambda: reasons.constituent_texts_chunk(
-                    self.client, graph, c, gl, self.topic, only=cmiss), {}))
-                for c in self.chunks if any(k[1] in c["own"] for k in cmiss)},
+                    self.client, graph, self.by_id[self.owner[t]], gl,
+                    self.topic, only={k for k in cmiss if k[1] == t}), {}))
+                for t in sorted({k[1] for k in cmiss}) if t in self.owner},
                 self.workers)
             for d in res.values():
                 self.constituent_texts.update(d)
@@ -1524,6 +1620,25 @@ class Decoration:
                           f"flagged, {len(warns)} warning(s), {len(rem)} "
                           f"remaining")
 
+    # ── step 3c: the constituent atomicity screen ───────────────────────
+    def step_constituent_screen(self):
+        """Zero calls, gates or not: a part text that points at its whole's
+        other parts regenerates that whole's texts once with the leak
+        quoted; survivors reach verification and healing."""
+        if not (self.fuzzy and self.constituent_texts):
+            return
+        det = CONSTITUENT_SCREEN
+        self.ctx("decorate:3c-constituent-screen")
+        fails, rem = det.check(self, self.glossary), []
+        if fails:
+            self._apply(self._items(x for f in fails for x in det.route(self, f)))
+            rem = det.check(self, self.glossary)
+        n = det.count(self, self.glossary)
+        self.report[det.name] = {"checked": n, "failures": fails,
+                                 "remaining": rem}
+        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
+                          f"flagged, {len(rem)} remaining after repair")
+
     # ── verification: measure the final text ────────────────────────────
     def verification(self, g_seen, b_seen, label, prev=None):
         """One measurement pass: re-judge anything not currently known-good.
@@ -1593,6 +1708,7 @@ class Decoration:
         u_round = self.usage()
         g_seen, b_seen = dict(self.glossary), dict(self.blurbs)
         rel_seen = dict(self.relations)
+        con_seen = dict(self.constituent_texts)
         # this round's findings as (item key, kind, crafted line)
         flagged = [x for det in DETS for f in ver[det.name]
                    for x in det.route(self, f)]
@@ -1603,7 +1719,8 @@ class Decoration:
                "reason": lambda i: self.relations.get(i),
                "blurb": lambda i: self.blurbs.get(i),
                "evidence": lambda i: self.evidence_texts.get(i),
-               "gate_text": lambda i: self.gate_texts.get(i)}
+               "gate_text": lambda i: self.gate_texts.get(i),
+               "constituent": self.constituent_snapshot}
         # ratchet: accumulate feedback per item; revert text when a repair
         # traded one violation kind for a new one. A parked item whose text
         # changed through some OTHER repair gets a fresh start first.
@@ -1667,7 +1784,11 @@ class Decoration:
                         if rel_seen.get((s, t)) != r},
             "blurbs": {nid: {"before": b_seen.get(nid), "after": b}
                        for nid, b in sorted(self.blurbs.items())
-                       if b_seen.get(nid) != b}})
+                       if b_seen.get(nid) != b},
+            "constituents": {f"{s}->{t}": {"before": con_seen.get((s, t)),
+                                           "after": c}
+                             for (s, t), c in sorted(self.constituent_texts.items())
+                             if con_seen.get((s, t)) != c}})
         ver, self.glossary = self.verification(g_seen, b_seen, f"verify:{rnd}",
                                                prev=ver)
         self.checkpoint(f"post-heal-{rnd}")
@@ -1678,7 +1799,9 @@ class Decoration:
             f"chunk(s), regenerated reasons in {len(rec['reason_regen_chunks'])} "
             f"and blurbs in {len(rec['blurb_regen_chunks'])}"
             + (f", evidence in {len(rec['evidence_regen_chunks'])}, gate text "
-               f"in {len(rec['gate_text_regen_chunks'])}" if self.is_cg else "")
+               f"in {len(rec['gate_text_regen_chunks'])}, constituent text "
+               f"for {len(rec['constituent_regen_wholes'])} whole(s)"
+               if self.is_cg else "")
             + (f", reverted {len(reverted)} traded rewrite(s)" if reverted else "")
             + f" — {self.issue_count(ver)} issue(s) remain "
             f"(${d_round['cost']:.4f}, {d_round['calls']} calls)")
@@ -1699,6 +1822,9 @@ class Decoration:
             self.evidence_texts[ident] = text
         elif group == "gate_text":
             self.gate_texts[ident] = text
+        elif group == "constituent":
+            for s, part_text in text.items():
+                self.constituent_texts[(s, ident)] = part_text
         else:
             self.blurbs[ident] = text
 
@@ -1735,6 +1861,7 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     d.step_inference_screen()
     d.step_blurb_variety()
     d.step_observation_overlap()
+    d.step_constituent_screen()
     for gate in TEXT_GATES:
         d.run_gate(gate)
     d.checkpoint("post-gates")

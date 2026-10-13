@@ -599,9 +599,8 @@ class _Geometry:
                                      []).append(e)
         self.conj_sources = {g["target"]: list(g["sources"])
                              for g in graph.get("conjunctions") or []}
-        # a constitutive group names its operator (and / or / at_least /
-        # exactly / at_most, with k and a leak); a hand-built conjunction
-        # without one reads as "and"
+        # a constitutive group names its operator (logical and / or, with
+        # a leak); a hand-built conjunction without one reads as "and"
         self.conj_ops = {g["target"]: (g.get("operator") or "and")
                          for g in graph.get("conjunctions") or []}
         self.conj_meta = {g["target"]: g for g in graph.get("conjunctions") or []}
@@ -610,17 +609,13 @@ class _Geometry:
         return e["target"] if e["source"] == nid else e["source"]
 
 
-def _conj_rule(op, k=None, n=None, leak=0.0):
-    """How a definitional whole follows from its parts, in words: the five
-    logical operators pf 1.x writes (and / or / at_least k / exactly k /
-    at_most k), plus the leak when it is not negligible."""
-    count = f"{k} of its {n}" if (k is not None and n) else f"{k}" if k is not None else "k"
+def _conj_rule(op, leak=0.0):
+    """How a definitional whole follows from its parts, in words: a logical
+    AND or OR (the only operators decoration accepts — pipeline.run refuses
+    any other), plus the leak when it is not negligible."""
     rule = {
         "and": "it holds exactly when ALL of them hold",
         "or": "it holds exactly when AT LEAST ONE of them holds",
-        "at_least": f"it holds exactly when AT LEAST {count} parts hold",
-        "exactly": f"it holds exactly when EXACTLY {count} parts hold, no more and no fewer",
-        "at_most": f"it holds exactly when AT MOST {count} parts hold (none holding counts)",
     }.get(op, f"it holds by the rule '{op}' over them")
     if leak and leak >= 0.005:
         rule += (" — with a small leak: rarely it holds even when the rule is "
@@ -628,21 +623,12 @@ def _conj_rule(op, k=None, n=None, leak=0.0):
     return rule
 
 
-def _part_role(op, k=None, n=None):
-    """What ONE part does for the whole, per operator."""
+def _part_role(op):
+    """What ONE part does for the whole, per operator (AND / OR)."""
     if op == "and":
         return "one of the conditions it requires — it cannot hold without this"
     if op == "or":
         return "one of the ways it can hold — this alone suffices"
-    if op == "at_least":
-        return (f"one of the parts counted toward the {k or 'k'} it needs — this "
-                "contributes to the count, and alone settles nothing")
-    if op == "exactly":
-        return (f"one of the parts counted toward the exact {k or 'k'} — this "
-                "contributes to the count, and too many parts holding breaks it")
-    if op == "at_most":
-        return (f"one of the parts counted against the ceiling of {k or 'k'} — "
-                "this holding uses up part of the allowance")
     return f"one of its parts under the rule '{op}'"
 
 
@@ -760,8 +746,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         # (target first), which are then written AS PARTS OF IT
         members = geo.conj_sources[nid]
         meta = geo.conj_meta.get(nid, {})
-        rule = _conj_rule(geo.conj_ops.get(nid, "and"), meta.get("k"),
-                          len(members), meta.get("leak") or 0.0)
+        rule = _conj_rule(geo.conj_ops.get(nid, "and"), meta.get("leak") or 0.0)
         nb.append(f"  - it is DEFINED by its constituents "
                   f"{', '.join(_fellow_label(m) for m in members)}: {rule} "
                   f"(a definition, not a causal link — its parts are "
@@ -774,8 +759,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         others = sorted(set(members) - {nid})
         lab = ", ".join(_fellow_label(m) for m in others) or "nothing else"
         meta = geo.conj_meta.get(t, {})
-        rule = _conj_rule(geo.conj_ops.get(t, "and"), meta.get("k"), len(members),
-                          meta.get("leak") or 0.0)
+        rule = _conj_rule(geo.conj_ops.get(t, "and"), meta.get("leak") or 0.0)
         if t in geo.down and not meta.get("operator"):
             # a conjunction without an operator; a definitional whole on
             # the effect side is still a DEFINITION (its parts may straddle
@@ -785,7 +769,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                       f"comes about only when all of them hold")
         else:
             op = geo.conj_ops.get(t, "and")
-            part = _part_role(op, meta.get("k"), len(members))
+            part = _part_role(op)
             nb.append(f"  - it is a CONSTITUENT of {t} ({_fellow_label(t)}"
                       f"{', FIXED' if t in case else ''}), alongside {lab}: "
                       f"{rule}; this node is {part}. Write a PART of what {t} "

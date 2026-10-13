@@ -32,15 +32,15 @@ def test_factor_template_quotes_target_once(case):
 @pytest.mark.parametrize("case", CASES)
 def test_gate_template_quotes_target_once(case):
     up, down = CASES[case]
-    gate = {"node": G, "up": up, "down": down, "effect": "weakened"}
-    text = D.gate_template(gate, S, T)
+    gate = {"node": "g7", "up": up, "down": down, "effect": "weakened"}
+    text = D.gate_template(gate, G, S, T)
     assert text.count(T) == 1, text
     assert text.count(G) == 1, text
     assert not re.search(r"\d", text), text
 
 
 def test_removed_gate_quotes_target_once():
-    text = D.gate_template({"node": G, "effect": "removed"}, S, T)
+    text = D.gate_template({"node": "g7", "effect": "removed"}, G, S, T)
     assert text.count(T) == 1 and text.count(S) == 1, text
     assert "unchanged" in text
 

@@ -2589,3 +2589,137 @@ def observation_overlap(observations, glossary, exempt_texts=(), **kw):
                         " and names no instrument of its own — the claim "
                         "again behind an instrument wrapper"))})
     return out
+
+
+# ── constituent text: atomic parts (deterministic screen + blind gate) ──────
+# A definitional whole's parts are revealed one at a time, so each part's
+# constituent text must speak only of ITS OWN part and the whole: pointing at
+# the existence, number or content of any other part leaks the definition's
+# structure before those parts are revealed. A part may still say what it
+# does and does not settle about the whole (AND: the whole cannot hold
+# without it, it does not by itself make the whole true; OR: it suffices,
+# the whole can hold without it) — that is the operator's meaning for this
+# one part, not a pointer at another.
+
+_PART_NOUNS = (r"(?:parts?|conditions?|constituents?|requirements?|elements?|"
+               r"ways?|halves|half|prongs?|components?|criteria|criterion|"
+               r"factors?|pieces?|routes?)")
+_CONSTITUENT_LEAK_RE = re.compile(
+    r"\b(?:also|another|remaining|both|either|neither|together\s+with|"
+    r"alongside|as\s+well\s+as|in\s+addition|besides|jointly|the\s+rest|"
+    r"the\s+latter|the\s+former|one\s+of\s+the|"
+    r"(?:the|its|any)\s+other|other\s+" + _PART_NOUNS + r"|"
+    r"(?:first|second|third|fourth|final|last)\s+" + _PART_NOUNS + r"|"
+    r"(?:each|all|any|none)\s+of\s+(?:the|its)\s+" + _PART_NOUNS + r")\b",
+    re.IGNORECASE)
+
+
+def constituent_leak_phrases(text, exempt=()):
+    """The cross-part leak phrases in one constituent text (lower-cased,
+    in order, de-duplicated). A phrase that also occurs in one of the
+    `exempt` texts — the part's and the whole's own propositions, which a
+    constituent text may restate — is not a leak."""
+    ex = " ".join(" ".join(str(x).lower().split()) for x in exempt)
+    out = []
+    for m in _CONSTITUENT_LEAK_RE.finditer(str(text)):
+        ph = " ".join(m.group(0).lower().split())
+        if ph not in out and not re.search(rf"\b{re.escape(ph)}\b", ex):
+            out.append(ph)
+    return out
+
+
+def constituent_leaks(constituent_texts, glossary):
+    """The deterministic atomicity screen over every constituent text
+    ({(part, whole): text}): one failure per part text that uses a word
+    pointing at the whole's other parts ("also", "another", "the other",
+    "remaining", "both", "either", "together with", "one of the",
+    "first / second condition", …). Zero API calls."""
+    out = []
+    for (s, t), text in sorted(constituent_texts.items()):
+        ph = constituent_leak_phrases(text, (glossary.get(s, ""),
+                                             glossary.get(t, "")))
+        if ph:
+            out.append({"check": "constituent_screen", "kind": "constituent_leak",
+                        "whole": t, "part": s, "phrase": ", ".join(ph),
+                        "text": text})
+    return out
+
+
+CONSTITUENT_GATE_SYSTEM = """\
+You are checking the CONSTITUENT texts of one definitional claim from a
+fictional case file. The WHOLE is a claim defined by a fixed logical rule
+over its parts; each PART has one short text explaining its role in the
+whole. Parts are revealed to the reader ONE AT A TIME, so each text must be
+ATOMIC: it may speak only of its own part and the whole. A reader of one
+part's text must learn nothing from it about any OTHER part.
+
+You are given the whole, then every part: its claim and its text. Name
+every part whose TEXT reveals anything about parts other than its own:
+  - it says or implies that further parts, conditions or ways exist
+    ("also", "another", "the other", "the remaining", "both", "either",
+    "together with", "alongside", "one of the conditions", "the first
+    condition", "as its second requirement");
+  - it counts the parts or says how many there are;
+  - it names, paraphrases or alludes to the content of another part's
+    claim.
+Do NOT flag what a text says about its OWN part's standing: that the whole
+cannot hold without this part, that this part does not by itself make the
+whole true, that this part suffices for the whole, or that the whole can
+hold without it. Sharing the case's setting, actors or subject matter with
+another part is not a leak; only pointing at another part is.
+
+Fill EVERY field of the structured output: leaks (one entry per offending
+part — its id exactly as given, the offending words quoted from its text,
+and a one-line note; an empty list when every text is atomic) and
+reasoning (brief)."""
+
+
+def check_constituents(client, whole_id, whole_prop, parts):
+    """Blind-judge every constituent text of one whole in ONE call (`parts`
+    = [(part id, part proposition, text)]): the judge names each part
+    whose text reveals anything about the other parts. Returns None on
+    pass, else one failure for the whole listing the flagged parts."""
+    from .schemas import ConstituentLeakVerdict
+    lines = [f'The whole: "{whole_prop}"', "", "Its parts:"]
+    for pid, prop, text in parts:
+        lines += [f'  - part {pid}: claim "{prop}"', f'      text: "{text}"']
+    v = client.structured(kind="qc_constituent", schema=ConstituentLeakVerdict,
+                          system=CONSTITUENT_GATE_SYSTEM, user="\n".join(lines))
+    texts = {pid: text for pid, _, text in parts}
+    flagged = {}
+    for x in v.leaks:
+        pid = x.part.strip()
+        if pid in texts and pid not in flagged:
+            flagged[pid] = {"part": pid, "words": x.words, "note": x.note,
+                            "text": texts[pid]}
+    if not flagged:
+        return None
+    return {"check": "constituent_gate", "kind": "structure_leak",
+            "whole": whole_id, "parts": list(flagged.values()),
+            "note": "; ".join(f"{p['part']}: {p['note'] or p['words']}"
+                              for p in flagged.values())}
+
+
+def run_constituent_gate(client, graph, glossary, constituent_texts, workers,
+                         only=None, prime=True):
+    """Gate every definitional whole that has constituent text: one blind
+    call per whole with all its part texts shown (`check_constituents`).
+    `only` restricts to the given whole ids. Returns (checked wholes,
+    failures)."""
+    jobs = {}
+    for g in graph.get("conjunctions") or []:
+        t = g["target"]
+        if not g.get("operator") or t not in glossary:
+            continue
+        if only is not None and t not in only:
+            continue
+        parts = [(s, glossary[s], constituent_texts[(s, t)])
+                 for s in g["sources"]
+                 if s in glossary and (s, t) in constituent_texts]
+        if not parts:
+            continue
+        jobs[t] = (lambda t=t, parts=parts: _guard(
+            {"check": "constituent_gate", "whole": t},
+            lambda: check_constituents(client, t, glossary[t], parts)))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]

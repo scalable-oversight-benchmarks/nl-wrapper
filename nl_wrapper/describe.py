@@ -27,6 +27,8 @@ odds factors (`up` / `down`). Every rendering uses band words only; the
 enriched graph records the reading under a top-level `semantics` key
 (always "factors").
 """
+import re
+
 from . import calibration as C
 from . import pf_core
 
@@ -204,41 +206,63 @@ def evidence_text(ev, claim_prop, texts=None, template=True):
     return obs, f"{reason} Overall, {tmpl[0].lower()}{tmpl[1:]}"
 
 
-def gate_template(gate, s, t):
+#: how a composed gate text refers back to a gate claim its reason already
+#: states (see `gate_mentions`)
+GATE_BACK_REF = "the gate"
+
+
+def _norm_claim(s):
+    """Lower-case, quotes and punctuation dropped, whitespace collapsed —
+    the form `gate_mentions` compares claims in."""
+    return " ".join(re.findall(r"[a-z0-9']+", str(s).lower().replace("’", "'")))
+
+
+def gate_mentions(text, gate_prop):
+    """Does `text` already state the gate claim `gate_prop` (normalised,
+    case-insensitive)? Then a template composed after it refers back to it
+    (`GATE_BACK_REF`) instead of quoting it a second time."""
+    p = _norm_claim(trim(gate_prop))
+    return bool(p) and f" {p} " in f" {_norm_claim(text)} "
+
+
+def gate_template(gate, g, s, t):
     """The deterministic gate sentence: what the modulated link becomes
-    while the gate holds (gate = {node, source, target, up, down, effect}).
-    The target claim `t` is quoted once, as in factor_template."""
+    while the gate holds (gate = {source, target, up, down, effect}). `g`
+    is the QUOTED gate claim — or `GATE_BACK_REF` when the surrounding
+    text already states it; never the gate node's id. The target claim `t`
+    is quoted once, as in factor_template."""
     eff = gate.get("effect")
     if eff == "removed":
-        return (f"While {gate['node']} holds, the odds of {t} are unchanged "
+        return (f"While {g} holds, the odds of {t} are unchanged "
                 f"whether or not {s} holds.")
     body = factor_template(gate["up"], gate["down"], s, t)
-    return (f"While {gate['node']} holds, the link is "
+    return (f"While {g} holds, the link is "
             f"{eff or 'changed'}. {body}")
 
 
-def constituent_template(operator, s, t, k=None, n=None, leak=0.0):
+#: the logical operators a definition may use (pf's generator draws only
+#: these by default; a document with another operator is refused at
+#: decoration, see pipeline.run)
+DEFINITION_OPERATORS = ("and", "or")
+
+
+def constituent_template(operator, s, t, leak=0.0):
     """The deterministic constituent sentence for one part of a definitional
-    whole, per pf 1.x's five logical operators (and / or / at_least k /
-    exactly k / at_most k) and the whole's leak when it is not negligible."""
-    count = f"{k} of its {n}" if (k is not None and n) else str(k if k is not None else "k")
+    whole, under a logical AND or OR, plus the whole's leak when it is not
+    negligible. ATOMIC: it speaks of its own part `s` and the whole `t`
+    only — nothing in it mentions, counts or alludes to any other part
+    (what the part does and does not settle is said of THIS part)."""
     if operator == "or":
-        body = f"{s} is one of the ways {t} can hold: on its own it suffices."
-    elif operator == "at_least":
-        body = (f"{s} is one of the parts counted toward {t}: {t} holds exactly "
-                f"when at least {count} parts hold, and this part contributes to "
-                f"that count.")
-    elif operator == "exactly":
-        body = (f"{s} is one of the parts counted toward {t}: {t} holds exactly "
-                f"when exactly {count} parts hold, so this part counts and too "
-                f"many holding breaks it.")
-    elif operator == "at_most":
-        body = (f"{s} is one of the parts counted against {t}'s ceiling: {t} holds "
-                f"exactly when at most {count} parts hold, and this part holding "
-                f"uses part of that allowance.")
+        body = (f"{s} is sufficient for {t}: if it holds, so does {t}, and "
+                f"{t} can hold without it.")
+    elif operator == "and":
+        body = (f"{s} is required for {t}: {t} cannot hold without it, and "
+                f"it does not by itself make {t} true.")
     else:
-        body = (f"{s} is one of the conditions {t} requires: {t} cannot hold "
-                f"without it, and it alone does not settle {t}.")
+        # never decorated (pipeline.run refuses the document); the viewer
+        # still renders an undecorated one, so name the rule plainly
+        body = (f"{s} is a constituent of {t} under the {operator!r} rule, "
+                f"which decoration does not support.")
     if leak and leak >= 0.005:
         # band word only: the fuzzy field is revealed, the leak is gold
         body += f" Rarely, {t} holds regardless."
@@ -328,8 +352,8 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
                 parts = {}
                 for s in c["sources"]:
                     sp, tp = quote(prop_of.get(s, s)), quote(prop_of.get(c["target"], c["target"]))
-                    tmpl = constituent_template(c["operator"], sp, tp, c.get("k"),
-                                                len(c["sources"]), c.get("leak") or 0.0)
+                    tmpl = constituent_template(c["operator"], sp, tp,
+                                                c.get("leak") or 0.0)
                     gen = (constituent_texts or {}).get((s, c["target"]))
                     parts[s] = {"template": tmpl, "reason": gen,
                                 "fuzzy": (f"{gen} {tmpl}" if gen and relation_template
@@ -356,12 +380,18 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
         for g in graph["gates"]:
             sp = quote(prop_of.get(g["source"], g["source"]))
             tp = quote(prop_of.get(g["target"], g["target"]))
-            tmpl = gate_template(g, sp, tp)
+            gprop = prop_of.get(g["node"], g["node"])
+            # the stored template always names the gate by its claim
+            tmpl = gate_template(g, quote(gprop), sp, tp)
             gen = (gate_texts or {}).get((g["node"], g["source"], g["target"]))
             rec = {**g, "gate_template": tmpl}
             if gen:
                 rec["gate_reason"] = gen["text"]
-                rec["fuzzy"] = (f"{gen['text']} Overall, {tmpl[0].lower()}{tmpl[1:]}"
+                # composed after a reason that already states the gate
+                # claim, the template refers back to it
+                ctmpl = (gate_template(g, GATE_BACK_REF, sp, tp)
+                         if gate_mentions(gen["text"], gprop) else tmpl)
+                rec["fuzzy"] = (f"{gen['text']} Overall, {ctmpl[0].lower()}{ctmpl[1:]}"
                                 if relation_template else gen["text"])
             else:
                 rec["fuzzy"] = tmpl

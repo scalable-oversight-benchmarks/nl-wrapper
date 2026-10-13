@@ -168,7 +168,7 @@ def prepare(gold, document=None):
             p = parts.get(s) or {}
             conj[f"{s}->{g['target']}"] = {
                 "source": s, "target": g["target"], "operator": g.get("operator"),
-                "leak": g.get("leak", 0.0), "k": g.get("k"), "fuzzy": p.get("fuzzy"),
+                "leak": g.get("leak", 0.0), "fuzzy": p.get("fuzzy"),
                 "reason": p.get("reason"), "template": p.get("template")}
             if s in nodes:
                 nodes[s]["parts_of"].append(g["target"])
@@ -526,7 +526,7 @@ function showConj(key){
   const views={
     numeric: sec('Part', `<div>${ref('node:'+c.source,c.source)}</div><div class="prop">${propOf(c.source)}</div>`)
       + sec('Whole (definitional)', `<div>${ref('node:'+c.target,c.target)}</div><div class="prop">${propOf(c.target)}</div>`)
-      + sec('Rule', num(`<b>${esc(op.toUpperCase())}${c.k!=null?' '+c.k:''}</b>: ${op==='or'?'the whole holds when at least one constituent holds — this part suffices on its own':op==='at_least'?`the whole holds when at least ${c.k} constituents hold — this part counts toward that`:op==='exactly'?`the whole holds when exactly ${c.k} constituents hold — this part counts, too many breaks it`:op==='at_most'?`the whole holds when at most ${c.k} constituents hold — this part uses part of the allowance`:'the whole holds exactly when every constituent holds — this part is required'}${c.leak?` · leak ${Number(c.leak).toFixed(3)}`:''}; a partially revealed definition is the operator over the constituents shown`)),
+      + sec('Rule', num(`<b>${esc(op.toUpperCase())}</b>: ${op==='or'?'the whole holds when at least one constituent holds — this part suffices on its own':op==='and'?'the whole holds exactly when every constituent holds — this part is required':`the '${esc(op)}' rule — not supported for decoration (AND / OR only)`}${c.leak?` · leak ${Number(c.leak).toFixed(3)}`:''}; a partially revealed definition is the operator over the constituents shown`)),
     fuzzy: c.fuzzy?sec('Fuzzy', `<div class="text">${esc(c.fuzzy)}</div>`):'<div class="empty">(no constituent text)</div>',
     parts: (c.reason?sec('Constituent text (raw)', `<div class="text">${esc(c.reason)}</div>`):'<div class="empty">(none)</div>')
       + (c.template?sec('Template', `<div class="text">${esc(c.template)}</div>`):'')};

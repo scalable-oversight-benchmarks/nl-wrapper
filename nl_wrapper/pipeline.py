@@ -540,6 +540,10 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     loaded = None
     if causal_graph.detect_schema(graph) == causal_graph.SCHEMA_CAUSAL_GRAPH:
         loaded = causal_graph.load(graph, hypothesis=hypothesis)
+        # decoration only (loading and viewing such a document still work)
+        refuse_unsupported_definitions(
+            (n.id, n.operator) for n in loaded.nodes.values()
+            if n.operator is not None)
         if loaded.hypothesis is None:
             raise ValueError("the document names no hypothesis; pass "
                              "hypothesis=<variable id>")
@@ -547,6 +551,9 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                                              evidence_observed=evidence_observed)
     else:
         graph = causal_graph.coerce_skeleton(graph)
+        refuse_unsupported_definitions(
+            (c["target"], c["operator"]) for c in graph.get("conjunctions") or []
+            if c.get("operator"))
     p = _prepare(client, graph, seed_topic=seed_topic,
                  domain_hint=domain_hint, tone_hint=tone_hint,
                  concurrency=concurrency,
@@ -595,6 +602,24 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
             "glossary": glossary, "gold": gold,
             "document": document, "decorations": decorations,
             "qc": qc_report, "usage": usage}
+
+
+def refuse_unsupported_definitions(defs):
+    """Raise a ValueError naming every definitional node (`defs`: (node
+    id, operator) pairs) whose logical operator is not AND / OR — the only
+    definitions decoration writes text for (pf's generator draws only
+    these by default). Called by `run` before any work."""
+    bad = [(nid, op) for nid, op in defs
+           if op not in describe.DEFINITION_OPERATORS]
+    if not bad:
+        return
+    which = ", ".join(f"{nid} uses the {op!r} operator" for nid, op in bad)
+    raise ValueError(
+        f"cannot decorate this document: definitional "
+        f"node{'s' if len(bad) > 1 else ''} {which} — "
+        f"decoration supports only logical 'and' / 'or' definitions. The "
+        f"document still loads and views; regenerate it with AND / OR "
+        f"definitions (pf's generator default) to decorate it.")
 
 
 def _write_document(loaded, gold, evidence_observed=None):
@@ -707,6 +732,8 @@ def oracle_mock(graph):
     egate = {(g["node"], g["source"], g["target"]): (g["up"], g["down"])
              for g in graph.get("gates") or []}
     eev = graph.get("evidence") or {}
+    conj_op = {c["target"]: c.get("operator")
+               for c in graph.get("conjunctions") or []}
 
     def prop(nid):
         return f"claim {nid} holds"
@@ -754,12 +781,27 @@ def oracle_mock(graph):
                 if_false=_mock_factor_clause(egate[(g, s, t)][1], False))
                 for g, s, t in keys if (g, s, t) in egate])
         if kind == "constituent_texts":
-            keys = re.findall(r"- part (\S+): .*?\n\s+of the whole (\S+) ",
-                              user, flags=re.S)
+            # one call per whole; an atomic text per part (its own part
+            # and the whole only), worded per the whole's operator
+            t = re.search(r"The whole (\S+): ", user).group(1)
+            parts = re.findall(r"^\s+- part (\S+): \"", user, flags=re.M)
             return ChunkConstituentTexts(constituents=[ConstituentText(
                 source=s, target=t,
-                text=f"{s} is one of the parts the whole {t} consists of here")
-                for s, t in keys])
+                text=(f"part {s} holding is enough for the whole {t} here"
+                      if conj_op.get(t) == "or" else
+                      f"the whole {t} cannot hold unless part {s} holds here"))
+                for s in parts])
+        if kind == "qc_constituent":
+            # the oracle judge flags exactly what the deterministic screen
+            # would: a part text with a cross-part leak phrase
+            from . import qc as _qc
+            from .schemas import ConstituentLeak, ConstituentLeakVerdict
+            found = re.findall(r'^\s+- part (\S+): claim .*\n\s+text: "(.*)"$',
+                               user, flags=re.M)
+            return ConstituentLeakVerdict(leaks=[
+                ConstituentLeak(part=s, words=", ".join(ph), note="leak")
+                for s, text in found
+                if (ph := _qc.constituent_leak_phrases(text))])
         if kind == "qc_factors":
             nums = re.findall(r"factor ([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)",
                               user.split("Account on file:", 1)[-1])
