@@ -323,23 +323,17 @@ def test_gate_template_names_the_gate_by_its_claim(effect):
 
 
 @pytest.mark.parametrize("effect", CASES)
-@pytest.mark.parametrize("mentions", (False, True))
-def test_composed_gate_text_refers_back_when_the_reason_states_the_gate(effect, mentions):
-    reason = ("Should the cause hold, with the pumps running the breach drains "
-              "away. Should it not, nothing changes."
-              if not mentions else
-              "Should the cause hold, since the PUMPS ARE RUNNING, the breach "
+def test_composed_gate_text_names_the_gate_by_its_claim(effect):
+    """The template names the gate by its claim — never its id — whatever
+    the gate text says (the back-reference to "the gate" is gone: the
+    document's description puts the template first)."""
+    reason = ("Should the cause hold, since the PUMPS ARE RUNNING, the breach "
               "drains away. Should it not, nothing changes.")
     key = ("v9", "v3", "v4")
     gold = D.enrich(_gate_graph(effect, *CASES[effect]), GL,
                     gate_texts={key: {"text": reason}})
     (g,) = gold["gates"]
-    # the stored template always uses the claim
     assert g["gate_template"].startswith(f"While {D.quote(GP)} holds")
     tail = g["fuzzy"].split(" Overall, ", 1)[1]
-    if mentions:
-        assert tail.startswith("while the gate holds, ")
-        assert D.quote(GP) not in g["fuzzy"]
-    else:
-        assert tail.startswith(f"while {D.quote(GP)} holds, ")
+    assert tail.startswith(f"while {D.quote(GP)} holds, ")
     assert "v9" not in g["fuzzy"]

@@ -679,7 +679,8 @@ true, that the judge will be shown. For each listed claim write:
     what it reported, concretely and in-world, as something that IS the
     case ("A locksmith's inspection of the Varden office desk found fresh
     scratches on its drawer lock"). It is a REPORT, not a verdict: it never
-    says the claim is true, and it never restates the claim's own words.
+    says the claim is true or that it is false, and it never restates the
+    claim's own words.
   - effect: how this fact being true bears on the claim — completes
     "Given this, …"; it lands the stated odds factor: the band word (or a
     close equivalent) and the direction (the claim's odds RISE for a report

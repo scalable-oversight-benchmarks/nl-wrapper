@@ -354,7 +354,7 @@ def test_repair_paths_and_strength_neutral_prompt():
             seen_systems.append(system)
         if kind == "qc_factors":
             lr_calls.append(user)
-            if len(lr_calls) == 1:          # first judgment: wrong direction
+            if len(lr_calls) <= 2:          # judgment + its confirm: wrong direction
                 return FactorEstimate(up=50, down=0.02)
             return base(kind=kind, schema=schema, system=system, user=user)
         return None

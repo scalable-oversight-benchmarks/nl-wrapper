@@ -549,6 +549,7 @@ TASK_KINDS = {
     "coparent_gate": ("qc_coparents", "qc_gate_family"),
     "coupling_gate": ("qc_coupling", "qc_dated", "qc_cluster"),
     "restatement_gate": ("qc_restatement",),
+    "constituent_gate": ("qc_constituent",),
 }
 
 

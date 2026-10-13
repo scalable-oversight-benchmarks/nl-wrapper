@@ -148,6 +148,10 @@ def main():
     for g in args.graphs:
         hits = sorted(glob.glob(g))
         paths.extend(hits if hits else [g])
+    # every input is checked before any graph is decorated
+    bad = pipeline.preflight_files(paths)
+    if bad:
+        raise SystemExit(pipeline.preflight_report(bad))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     say_lock = threading.Lock()

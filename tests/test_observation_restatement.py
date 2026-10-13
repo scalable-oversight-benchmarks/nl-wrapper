@@ -72,6 +72,32 @@ def test_restates_claim_is_a_failure_kind_and_routes_to_evidence_regen():
     assert said in line and "RE-ASSERTS" in line
 
 
+def test_denies_claim_is_a_failure_kind_and_routes_to_evidence_regen():
+    """An observation that DENIES its claim (the claim's negation behind an
+    instrument wrapper) fails too: a verdict, not a reading. It defaults
+    to pass, and the gate's prompt asks the question."""
+    assert ObservationIndependence(leans_on_linked=False).denies_claim is False
+    assert "DENY its own claim" in qc.OBSERVATION_GATE_SYSTEM
+    # negative evidence (a report that lowers the claim's odds, LR+ < 1) is
+    # legitimate and is not a denial, however strong
+    assert "Evidence AGAINST a claim is legitimate" in qc.OBSERVATION_GATE_SYSTEM
+    assert "however strongly" in qc.OBSERVATION_GATE_SYSTEM
+    assert "denies_claim (true or false)" in qc.OBSERVATION_GATE_SYSTEM
+    said = "the waterwheel turning freely every day"
+    c, _ = _judge(ObservationIndependence(
+        leans_on_linked=False, denies_claim=True, denied=said,
+        note="the gauge reading says the wheel was not jammed"))
+    f = qc.check_observation(c, "v12", "The waterwheel stood jammed.",
+                             f"The mill log records {said}.", {})
+    assert f["kind"] == "denies_claim" and f["denies_claim"] is True
+    assert f["restates_claim"] is False and f["denied"] == said
+    routed = decoration._route_observation(SimpleNamespace(owner={"v12": "c1"}), f)
+    assert [k for _, k, _ in routed] == ["observation_denies"]
+    assert said in routed[0][2] and "DENIES" in routed[0][2]
+    # the writer is told an observation never says the claim is false
+    assert "is true or that it is false" in reasons.EVIDENCE_SYSTEM
+
+
 def test_both_verdicts_route_both_repairs():
     c, _ = _judge(ObservationIndependence(
         leans_on_linked=True, linked="v0", restates_claim=True,

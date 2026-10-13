@@ -138,6 +138,15 @@ def test_task_kinds_cover_all_decoration_kinds():
             "annotate_repair", "edge_reasons",
             "prior_blurbs", "qc_factors", "qc_coparents", "qc_observation",
             "qc_restatement"} <= covered
+    # every judge kind the package calls is routable (a missing one would
+    # silently fall through to the default client)
+    import re
+    from pathlib import Path
+    src = "\n".join(f.read_text() for f in
+                    (Path(__file__).resolve().parent.parent / "nl_wrapper").glob("*.py"))
+    judge_kinds = set(re.findall(r'kind="(qc_\w+)"', src))
+    assert "qc_constituent" in judge_kinds
+    assert judge_kinds <= covered, judge_kinds - covered
 
 
 def test_cli_models_json_parses():

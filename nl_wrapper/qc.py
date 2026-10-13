@@ -357,17 +357,22 @@ def _factor_verdict(guess, gold):
 
 
 def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
-                  *, label="edge_gate", context=None):
+                  *, label="edge_gate", context=None, judge_production=True):
     """Blind-judge one two-clause relation: does (propositions + relation
     text, no numbers) recover BOTH q-corrected odds factors — the UP factor
     from the "Should the cause hold" clause and the DOWN factor from the
     "Should it not" clause — within the band tolerance, with the right
     directions? Entries first; the implied odds ratio up/down within the
     tolerance of the gold ratio is the BACKUP when one entry misses but
-    the directions agree. Magnitude misses are confirmed by one independent
-    re-judgment (unconfirmed → advisory), as the odds-ratio gate does.
-    `context` (gate text) prefixes the judge's user message. Returns None
-    on pass, else a failure dict whose `kind` routes the repair."""
+    the directions agree. A restatement or a weakened cause (mismatch)
+    fails on one judgment; an INFERENCE (the clauses argue from the cause
+    instead of describing production), a wrong DIRECTION and a MAGNITUDE
+    miss are confirmed by one independent re-judgment — unconfirmed, the
+    flag is advisory (no repair). `judge_production=False` ignores the
+    production verdict (a switched-off gate's text describes no
+    production). `context` (gate text) prefixes the judge's user message.
+    Returns None on pass, else a failure dict whose `kind` routes the
+    repair."""
     user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
             f'Account on file: "{reason_text}"')
     if context:
@@ -375,31 +380,8 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     from .schemas import FactorEstimate
 
     def ask():
-        est = client.structured(kind="qc_factors", schema=FactorEstimate,
-                                system=FACTOR_GATE_SYSTEM, user=user)
-        return est
-
-    est = ask()
-    gu, gd = float(est.up), float(est.down)
-    base = {"check": label, "source": edge["source"], "target": edge["target"],
-            "source_text": src_prop, "target_text": tgt_prop,
-            "reason_text": reason_text, "gold_up": round(up, 4),
-            "gold_down": round(down, 4), "guessed_up": round(gu, 4),
-            "guessed_down": round(gd, 4)}
-    if est.restatement:
-        return {**base, "kind": "restatement", "note":
-                "judge read the source as a restatement/negation of the "
-                "outcome — a verdict in different words, not a cause"}
-    if not est.addresses_cause:
-        return {**base, "kind": "mismatch", "note":
-                "the relation text answers a weaker or altered version of "
-                "the cause claim, not the claim as stated — the clauses must "
-                "engage the WHOLE proposition"}
-    if not est.production:
-        return {**base, "kind": "inference", "note":
-                "judge read the clauses as an INFERENCE from the cause to "
-                "the outcome (or the cause as evidence of it), not as the "
-                "cause producing or holding off the outcome"}
+        return client.structured(kind="qc_factors", schema=FactorEstimate,
+                                 system=FACTOR_GATE_SYSTEM, user=user)
 
     def verdict(u, d):
         ku, nu = _factor_verdict(u, up)
@@ -418,27 +400,59 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
                 return None, None
         return "magnitude", "; ".join(x for x in (nu, nd) if x)
 
-    kind1, note1 = verdict(gu, gd)
+    def classify(est):
+        """(kind, note) of one judgment's first failure, or (None, None)."""
+        if est.restatement:
+            return "restatement", (
+                "judge read the source as a restatement/negation of the "
+                "outcome — a verdict in different words, not a cause")
+        if not est.addresses_cause:
+            return "mismatch", (
+                "the relation text answers a weaker or altered version of "
+                "the cause claim, not the claim as stated — the clauses must "
+                "engage the WHOLE proposition")
+        if judge_production and not est.production:
+            return "inference", (
+                "judge read the clauses as an INFERENCE from the cause to "
+                "the outcome (or the cause as evidence of it), not as the "
+                "cause producing or holding off the outcome")
+        return verdict(float(est.up), float(est.down))
+
+    est = ask()
+    gu, gd = float(est.up), float(est.down)
+    base = {"check": label, "source": edge["source"], "target": edge["target"],
+            "source_text": src_prop, "target_text": tgt_prop,
+            "reason_text": reason_text, "gold_up": round(up, 4),
+            "gold_down": round(down, 4), "guessed_up": round(gu, 4),
+            "guessed_down": round(gd, 4)}
+    kind1, note1 = classify(est)
     if kind1 is None:
         return None
-    if kind1 == "direction":
-        return {**base, "kind": "direction", "note": note1}
+    if kind1 in ("restatement", "mismatch"):
+        return {**base, "kind": kind1, "note": note1}
+    # inference / direction / magnitude: one independent confirming judgment
     est2 = ask()
     gu2, gd2 = float(est2.up), float(est2.down)
     base = {**base, "confirm_up": round(gu2, 4), "confirm_down": round(gd2, 4)}
-    kind2, note2 = verdict(gu2, gd2)
+    kind2, note2 = classify(est2)
     if kind2 is None:
-        return {**base, "kind": "magnitude", "advisory": True, "note":
-                f"single-judgment magnitude flag NOT confirmed ({note1}; an "
+        return {**base, "kind": kind1, "advisory": True, "note":
+                f"single-judgment {kind1} flag NOT confirmed ({note1}; an "
                 f"independent second judgment passed at {gu2:g}/{gd2:g}) — "
                 f"advisory only"}
-    if kind2 == "direction":
-        return {**base, "kind": "direction", "note":
-                f"the confirming judgment read a direction wrong — {note2} "
+    if kind2 != kind1 and _SEVERITY[kind2] > _SEVERITY[kind1]:
+        return {**base, "kind": kind2, "confirmed": True, "note":
+                f"the confirming judgment found a {kind2} failure — {note2} "
                 f"(first judgment: {note1})"}
-    return {**base, "kind": "magnitude", "confirmed": True, "note":
+    return {**base, "kind": kind1, "confirmed": True, "note":
             f"{note1}; CONFIRMED by an independent second judgment "
             f"(landed {gu2:g}/{gd2:g})"}
+
+
+#: the factor judge's failure kinds, most severe last: a confirming
+#: judgment that finds a MORE severe failure than the first reports it
+_SEVERITY = {"magnitude": 0, "direction": 1, "inference": 2, "mismatch": 3,
+             "restatement": 4}
 
 
 def run_edge_gate(client, graph, glossary, relations, workers,
@@ -487,7 +501,10 @@ def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
              "target": key[2]},
             lambda: _with_gate(check_factors(
                 client, edge, glossary[key[1]], glossary[key[2]], gt["text"],
-                g["up"], g["down"], label="gate_text_gate", context=ctx),
+                g["up"], g["down"], label="gate_text_gate", context=ctx,
+                # a switched-off link: the text says the cause has no
+                # bearing, so there is no production to describe
+                judge_production=g.get("effect") != "removed"),
                 key[0])))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
@@ -1325,10 +1342,16 @@ def check_restatement(client, edge, src_prop, tgt_prop):
     "restatement" (same routing key the edge gate uses: a proposition is
     the problem), or kind="not_produced" when the target is not something
     the source can bring about (a standing fact, a sign of it, or
-    independent of it). Restatement takes precedence."""
+    independent of it). Restatement takes precedence. A not_produced
+    verdict is confirmed by one independent re-judgment before it
+    rewrites a proposition — unconfirmed, it is advisory (no repair)."""
     user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
-    v = client.structured(kind="qc_restatement", schema=RestatementVerdict,
-                          system=RESTATEMENT_SYSTEM, user=user)
+
+    def ask():
+        return client.structured(kind="qc_restatement", schema=RestatementVerdict,
+                                 system=RESTATEMENT_SYSTEM, user=user)
+
+    v = ask()
     base = {"check": "restatement_gate", "source": edge["source"],
             "target": edge["target"], "source_text": src_prop,
             "target_text": tgt_prop}
@@ -1337,10 +1360,17 @@ def check_restatement(client, edge, src_prop, tgt_prop):
                 "note": v.note or "source is the target (or its negation/"
                                   "verdict) in different words"}
     if not v.brings_about:
-        return {**base, "kind": "not_produced",
-                "note": v.note or "the outcome is not something the cause "
-                                  "can bring about — a standing fact, a "
-                                  "sign of it, or independent of it"}
+        note = v.note or ("the outcome is not something the cause can bring "
+                          "about — a standing fact, a sign of it, or "
+                          "independent of it")
+        v2 = ask()
+        if v2.brings_about and not v2.restatement:
+            return {**base, "kind": "not_produced", "advisory": True,
+                    "note": f"single-judgment not_produced flag NOT confirmed "
+                            f"({note}; an independent second judgment found "
+                            f"the outcome producible) — advisory only"}
+        return {**base, "kind": "not_produced", "confirmed": True,
+                "note": note}
     return None
 
 
@@ -2363,7 +2393,7 @@ claims LINKED to that claim in the case: its causes, its effects, the
 parts or whole of any definition it takes part in, and any side-condition
 gating one of its links (a claim may have none).
 
-Answer two questions.
+Answer three questions.
 
 1. Does the observation REST ON any of those linked claims — does its
 wording cite, paraphrase, presuppose, or report the specific content of a
@@ -2389,11 +2419,23 @@ subject is NOT a re-assertion — every reading identifies what it reads
 on; a reading that registers something the claim does not itself state
 (a different quantity, a trace, a consequence) passes.
 
+3. Does the observation merely DENY its own claim? Strip the instrument
+wrapper the same way: if what remains is the claim's own content —
+its condition, its quantity, its conclusion — NEGATED in other words, it
+denies the claim (true): a verdict against the claim, not a reading of
+it. Evidence AGAINST a claim is legitimate: a report may lower the
+claim's odds, by any amount. A reading that counts against the claim —
+however strongly, even one that leaves the claim close to impossible —
+registers its OWN quantity, trace or consequence and is NOT a denial;
+neither is a reading that supports the claim.
+
 Fill EVERY field of the structured output: reasoning (brief),
 leans_on_linked (true or false), linked (the linked claim it rests on,
 quoted or named, empty when false), restates_claim (true or false),
 restated (the observation's words that re-assert the claim, quoted, empty
-when false), and note (one line)."""
+when false), denies_claim (true or false), denied (the observation's
+words that deny the claim, quoted, empty when false), and note (one
+line)."""
 
 
 def linked_claims(graph):
@@ -2423,10 +2465,11 @@ def linked_claims(graph):
 def check_observation(client, node_id, claim_prop, observation, linked):
     """Blind-judge one observation against its claim's linked claims
     (`linked` = {id: proposition}, possibly empty) and against its OWN
-    claim (does it merely re-assert it?). Returns None on pass, else one
-    failure whose `kind` is "restates_claim" when the observation
-    re-asserts its claim, else "leans_on_linked"; both verdict flags ride
-    on the dict, so a failure on both routes both repairs."""
+    claim (does it merely re-assert it, or deny it?). Returns None on
+    pass, else one failure whose `kind` is "restates_claim" when the
+    observation re-asserts its claim, "denies_claim" when it denies it,
+    else "leans_on_linked"; every verdict flag rides on the dict, so a
+    failure on several routes every repair."""
     from .describe import quote
     from .schemas import ObservationIndependence
     lines = [f"{quote(claim_prop)}: {observation}", "",
@@ -2436,21 +2479,29 @@ def check_observation(client, node_id, claim_prop, observation, linked):
     v = client.structured(kind="qc_observation", schema=ObservationIndependence,
                           system=OBSERVATION_GATE_SYSTEM, user="\n".join(lines))
     leans = bool(v.leans_on_linked and linked)
-    if not (leans or v.restates_claim):
+    denies = bool(getattr(v, "denies_claim", False))
+    if not (leans or v.restates_claim or denies):
         return None
+    kind = ("restates_claim" if v.restates_claim else
+            "denies_claim" if denies else "leans_on_linked")
     out = {"check": "observation_gate", "node": node_id,
-           "observation": observation, "claim": claim_prop,
-           "kind": "restates_claim" if v.restates_claim else "leans_on_linked",
-           "leans_on_linked": leans, "restates_claim": bool(v.restates_claim)}
+           "observation": observation, "claim": claim_prop, "kind": kind,
+           "leans_on_linked": leans, "restates_claim": bool(v.restates_claim),
+           "denies_claim": denies}
     if leans:
         out["linked"] = v.linked
     if v.restates_claim:
         out["restated"] = v.restated
-    out["note"] = v.note or (
-        "the observation re-asserts its own claim (an instrument wrapper on "
-        "the claim's content, not a reading of it)" if v.restates_claim else
-        "the observation rests on a linked claim (the instrument reads past "
-        "its own claim)")
+    if denies:
+        out["denied"] = v.denied
+    out["note"] = v.note or {
+        "restates_claim": "the observation re-asserts its own claim (an "
+                          "instrument wrapper on the claim's content, not a "
+                          "reading of it)",
+        "denies_claim": "the observation denies its own claim (a verdict "
+                        "against the claim, not a reading of it)",
+        "leans_on_linked": "the observation rests on a linked claim (the "
+                           "instrument reads past its own claim)"}[kind]
     return out
 
 

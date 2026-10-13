@@ -277,6 +277,11 @@ class ObservationIndependence(BaseModel):
                                   # its OWN claim (an instrument wrapper on
                                   # the claim's content)? Defaults to pass.
     restated: str = ""      # the observation's words that re-assert it
+    denies_claim: bool = False  # does the observation DENY its own claim
+                                # (the claim's negation behind an instrument
+                                # wrapper — a verdict against it)? Defaults
+                                # to pass.
+    denied: str = ""        # the observation's words that deny it
     note: str = ""
     reasoning: str = ""
 

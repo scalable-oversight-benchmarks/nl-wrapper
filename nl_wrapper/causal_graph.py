@@ -660,6 +660,12 @@ def skeleton(loaded, evidence_observed="true"):
             continue
         if e.is_gate_edge and e.factors is None:
             continue                     # a pure gate rides on the edge it gates
+        if e.factors is None:
+            raise ValueError(
+                f"causal edge {e.source} -> {e.target} has no odds factors: "
+                f"{e.target} has a non-additive (table) CPD over its parents, "
+                f"which this adapter cannot express (pf's generator never "
+                f"writes one)")
         i += 1
         rec = {"id": f"e{i}", "source": e.source, "target": e.target,
                "up": round(e.factors.up, 4), "down": round(e.factors.down, 4)}

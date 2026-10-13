@@ -217,7 +217,8 @@ def test_restatement_prompt_asks_brings_about_and_constitutive_does_not():
 
 def _not_produced_once(base, pair_user):
     """qc_restatement flags the pair whose user message contains
-    `pair_user` (first judgment only); everything else passes."""
+    `pair_user` on its first judgment AND the confirming one (so the flag
+    is confirmed and repaired); everything else passes."""
     seen = []
 
     def extra(kind, schema, system, user):
@@ -225,7 +226,7 @@ def _not_produced_once(base, pair_user):
             return None
         seen.append(user)
         if pair_user in user and len([u for u in seen
-                                      if pair_user in u]) == 1:
+                                      if pair_user in u]) <= 2:
             return RestatementVerdict(restatement=False, brings_about=False,
                                       note="a standing geometric fact")
         return RestatementVerdict(restatement=False)
@@ -272,6 +273,44 @@ def test_not_produced_on_the_cause_side_rewrites_the_cause():
 
 # ── the edge gate: production ─────────────────────────────────────────────
 
+def test_direction_verdicts_need_a_confirming_judgment():
+    """inference and not_produced flags repair only when an independent
+    second judgment agrees; unconfirmed, they are advisory."""
+    e = {"source": "x", "target": "y"}
+    seq = iter([FactorEstimate(up=3.0, down=1 / 3, production=False),
+                FactorEstimate(up=3.0, down=1 / 3, production=True)])
+    f = qc.check_factors(LLMClient(mock=lambda **_: next(seq)), e, "X", "Y",
+                         "the relation", 3.0, 1 / 3)
+    assert f["kind"] == "inference" and f["advisory"] is True
+    assert "NOT confirmed" in f["note"]
+    seq = iter([FactorEstimate(up=3.0, down=1 / 3, production=False)] * 2)
+    f = qc.check_factors(LLMClient(mock=lambda **_: next(seq)), e, "X", "Y",
+                         "the relation", 3.0, 1 / 3)
+    assert f["kind"] == "inference" and f.get("confirmed") is True
+    # a wrong sign is confirmed the same way
+    seq = iter([FactorEstimate(up=1 / 3, down=3.0), FactorEstimate(up=3.0, down=1 / 3)])
+    f = qc.check_factors(LLMClient(mock=lambda **_: next(seq)), e, "X", "Y",
+                         "the relation", 3.0, 1 / 3)
+    assert f["kind"] == "direction" and f["advisory"] is True
+    # not_produced: unconfirmed -> advisory, confirmed -> a failure
+    seq = iter([RestatementVerdict(restatement=False, brings_about=False),
+                RestatementVerdict(restatement=False, brings_about=True)])
+    f = qc.check_restatement(LLMClient(mock=lambda **_: next(seq)), e, "X", "Y")
+    assert f["kind"] == "not_produced" and f["advisory"] is True
+
+
+def test_switched_off_gate_text_skips_the_production_question():
+    e = {"source": "x", "target": "y"}
+    cl = LLMClient(mock=lambda **_: FactorEstimate(up=1.0, down=1.0,
+                                                   production=False))
+    assert qc.check_factors(cl, e, "X", "Y", "no bearing either way", 1.0, 1.0,
+                            label="gate_text_gate",
+                            judge_production=False) is None
+    f = qc.check_factors(cl, e, "X", "Y", "no bearing either way", 1.0, 1.0,
+                         label="gate_text_gate")
+    assert f["kind"] == "inference"
+
+
 def test_check_factors_inference_kind():
     e = {"source": "x", "target": "y"}
     cl = LLMClient(mock=lambda kind, schema, system, user: FactorEstimate(
@@ -290,7 +329,7 @@ def test_edge_gate_inference_regenerates_the_relation():
     def stub(kind, schema, system, user):
         if kind == "qc_factors":
             judged.append(user)
-            if len(judged) == 1:
+            if len(judged) <= 2:            # first judgment + its confirm
                 out = base(kind=kind, schema=schema, system=system, user=user)
                 return out.model_copy(update={"production": False})
         if kind == "edge_reasons":

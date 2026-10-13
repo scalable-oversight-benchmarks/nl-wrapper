@@ -1,6 +1,9 @@
 """The full mock pipeline on a probability-flow 1.x document (build step 2).
 Skips itself unless the 1.x package is on the path (see test_causal_graph)."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 pf = pytest.importorskip("probability_flow")
@@ -179,3 +182,62 @@ def test_factor_phrase_and_templates():
     assert C.factor_to_phrase(0.3)[0] == "down"
     assert reasons.split_factor_relation(
         reasons.assemble_factor_relation("odds climb", "odds sink")) == ("odds climb", "odds sink")
+
+
+# ── refusing undecoratable documents before any model call ─────────────────
+
+PF_EXAMPLES = Path("/Users/chatrik/Claude/probability-flow/examples")
+
+
+def _no_calls(kind, schema, system, user):
+    raise AssertionError(f"a model call ({kind}) before the refusal")
+
+
+def test_decoratable_fixture_passes_preflight():
+    assert pipeline.preflight(build().to_json()) == []
+
+
+@pytest.mark.parametrize("name", ["twelve-angry-men", "speeding-camera"])
+def test_hand_authored_table_cpds_are_refused_up_front(name, tmp_path):
+    """pf's hand-authored examples carry table CPDs over parents (no odds
+    factors to word): run refuses them with every problem listed and no
+    model call; the adapter's skeleton raises a clear error, not an
+    AttributeError."""
+    path = PF_EXAMPLES / f"{name}.json"
+    if not path.exists():
+        pytest.skip("probability-flow examples not present")
+    doc = path.read_text()
+    problems = pipeline.preflight(doc)
+    assert problems and all("table CPD over its parents" in p or "operator" in p
+                            for p in problems)
+    with pytest.raises(ValueError, match="cannot decorate this document") as ei:
+        pipeline.run(LLMClient(mock=_no_calls), doc, log=lambda *_: None)
+    assert len(str(ei.value).splitlines()) == len(problems) + 2
+    from nl_wrapper import causal_graph
+    with pytest.raises(ValueError, match="has no odds factors"):
+        causal_graph.skeleton(causal_graph.load(doc))
+    # a set run lists every bad input before starting anything
+    good = tmp_path / "good.json"
+    good.write_text(build().to_json())
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json")
+    bad = pipeline.preflight_files([good, path, broken], documents_only=True)
+    assert set(bad) == {path, broken}
+    assert bad[broken][0].startswith("unreadable")
+    report = pipeline.preflight_report(bad)
+    assert report.startswith("2 input(s) cannot be decorated — nothing was started")
+
+
+def test_preflight_names_every_problem_at_once():
+    g = build()
+    g.hypothesis = None
+    doc = json.loads(g.to_json())
+    for c in doc["cpds"]:                               # a counted definition
+        if c["cpd"].get("type") == "logical":
+            c["cpd"]["operator"] = "at_least"
+            c["cpd"]["k"] = 1
+    problems = pipeline.preflight(json.dumps(doc))
+    assert any("no hypothesis" in p for p in problems), problems
+    assert any("'at_least' operator" in p for p in problems), problems
+    assert pipeline.preflight({"nodes": []}, documents_only=True) == [
+        "not a probability-flow causal-graph document"]

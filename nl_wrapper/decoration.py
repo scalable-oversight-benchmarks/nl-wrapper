@@ -455,10 +455,12 @@ def _route_evidence(d, f):
 
 
 def _route_observation(d, f):
-    """Both verdicts of the observation gate regenerate the evidence text:
-    "leans_on_linked" (kind "observation_gate") and "restates_claim"
-    (kind "observation_restates", with the re-asserting words quoted). A
-    failure dict without the flags (older shape) is a linked-claim one."""
+    """Every verdict of the observation gate regenerates the evidence text:
+    "leans_on_linked" (kind "observation_gate"), "restates_claim" (kind
+    "observation_restates", with the re-asserting words quoted) and
+    "denies_claim" (kind "observation_denies", with the denying words
+    quoted). A failure dict without the flags (older shape) is a
+    linked-claim one."""
     nid = f["node"]
     if nid not in d.owner:
         return []
@@ -474,6 +476,15 @@ def _route_observation(d, f):
                     f"this way if the claim held and differently if not — "
                     f"never the claim's condition, quantity or conclusion "
                     f"again, nor the record the claim itself describes"))
+    if f.get("denies_claim"):
+        said = f.get("denied") or f.get("observation", "")
+        out.append((("evidence", nid), "observation_denies",
+                    f"- your observation for {nid} DENIES its own claim "
+                    f"({said!r} — {f['note']}); the observation is an "
+                    f"instrument's reading, never a verdict on the claim "
+                    f"either way: name a procedure, record or measurement "
+                    f"and what it registered, whose bearing on the claim "
+                    f"the effect sentence states"))
     if f.get("leans_on_linked", "restates_claim" not in f):
         out.append((("evidence", nid), "observation_gate",
                     f"- your observation for {nid} rests on a LINKED claim "
@@ -645,7 +656,7 @@ NODE_GATES = (
           | {k for k in d.conj_pairs if k[0] in gl and k[1] in gl},
           fkey=_pair,
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
-          route=_route_restatement, judge=True),
+          route=_route_restatement, judge=True, advisory=True),
 )
 
 TEXT_GATES = (

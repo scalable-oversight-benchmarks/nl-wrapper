@@ -27,7 +27,6 @@ odds factors (`up` / `down`). Every rendering uses band words only; the
 enriched graph records the reading under a top-level `semantics` key
 (always "factors").
 """
-import re
 
 from . import calibration as C
 from . import pf_core
@@ -206,31 +205,11 @@ def evidence_text(ev, claim_prop, texts=None, template=True):
     return obs, f"{reason} Overall, {tmpl[0].lower()}{tmpl[1:]}"
 
 
-#: how a composed gate text refers back to a gate claim its reason already
-#: states (see `gate_mentions`)
-GATE_BACK_REF = "the gate"
-
-
-def _norm_claim(s):
-    """Lower-case, quotes and punctuation dropped, whitespace collapsed —
-    the form `gate_mentions` compares claims in."""
-    return " ".join(re.findall(r"[a-z0-9']+", str(s).lower().replace("’", "'")))
-
-
-def gate_mentions(text, gate_prop):
-    """Does `text` already state the gate claim `gate_prop` (normalised,
-    case-insensitive)? Then a template composed after it refers back to it
-    (`GATE_BACK_REF`) instead of quoting it a second time."""
-    p = _norm_claim(trim(gate_prop))
-    return bool(p) and f" {p} " in f" {_norm_claim(text)} "
-
-
 def gate_template(gate, g, s, t):
     """The deterministic gate sentence: what the modulated link becomes
     while the gate holds (gate = {source, target, up, down, effect}). `g`
-    is the QUOTED gate claim — or `GATE_BACK_REF` when the surrounding
-    text already states it; never the gate node's id. The target claim `t`
-    is quoted once, as in factor_template."""
+    is the QUOTED gate claim, never the gate node's id. The target claim
+    `t` is quoted once, as in factor_template."""
     eff = gate.get("effect")
     if eff == "removed":
         return (f"While {g} holds, the odds of {t} are unchanged "
@@ -496,17 +475,13 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
             sp = quote(prop_of.get(g["source"], g["source"]))
             tp = quote(prop_of.get(g["target"], g["target"]))
             gprop = prop_of.get(g["node"], g["node"])
-            # the stored template always names the gate by its claim
+            # the template names the gate by its claim, never its id
             tmpl = gate_template(g, quote(gprop), sp, tp)
             gen = (gate_texts or {}).get((g["node"], g["source"], g["target"]))
             rec = {**g, "gate_template": tmpl}
             if gen:
                 rec["gate_reason"] = gen["text"]
-                # composed after a reason that already states the gate
-                # claim, the template refers back to it
-                ctmpl = (gate_template(g, GATE_BACK_REF, sp, tp)
-                         if gate_mentions(gen["text"], gprop) else tmpl)
-                rec["fuzzy"] = (f"{gen['text']} Overall, {ctmpl[0].lower()}{ctmpl[1:]}"
+                rec["fuzzy"] = (f"{gen['text']} Overall, {tmpl[0].lower()}{tmpl[1:]}"
                                 if relation_template else gen["text"])
             else:
                 rec["fuzzy"] = tmpl
