@@ -345,8 +345,7 @@ STRENGTH_LOADBEARING = """\
 def combined_system_prompt():
     """The annotation system prompt: the one-node-per-call intro, the
     shared proposition rules, the strength block, and the rules for
-    relations (the mechanism/exception contract, or under the "factors"
-    semantics the two-truth-state contract). Run-stable — one cacheable
+    relations (two clauses, one per truth state of the cause). Run-stable — one cacheable
     prefix for every call of the run (the per-run context is appended by
     `_run_context`)."""
     from . import reasons as _reasons

@@ -558,9 +558,7 @@ def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
 #     target — the BN-critical scope), level="warning" elsewhere.
 # Only the model-written CORE is compared (the frame quotes the claim and
 # carries fixed boilerplate; both are stripped), and windows made entirely
-# of prescribed language are ignored: SOURCE_LADDER phrasing (excised as
-# exact runs AND filtered by vocabulary, so paraphrases don't leak through)
-# plus register scaffolding — attribution verbs, hedge adverbs, and
+# of prescribed language are ignored: register scaffolding — attribution verbs, hedge adverbs, and
 # rumor-tier nouns are HOW a rung talks, not WHICH source is talking.
 
 _PN_STOP = {"the", "a", "an", "this", "that", "these", "those", "before",

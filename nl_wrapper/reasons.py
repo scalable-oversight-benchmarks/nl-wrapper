@@ -25,14 +25,10 @@ modes"). Two per-chunk generators:
     EDGE_FACTORS_SYSTEM (schema `ChunkEdgeFactors`); each clause carries
     its own direction.
 
-  * `blurbs_chunk` — for every owned node except the hypothesis and
-    axioms, a BASELINE blurb that refers to the claim only as "this",
-    registered to the calibration SOURCE_LADDER rung of the node's numeric
-    prior: a ROOT (a node with no parents — a condition the case gives no
-    cause for) gets a source archetype vouching for it; an INTERNAL node
-    (an outcome with modelled causes) gets a BACKGROUND-RATE stance — how
-    often such an outcome comes about when none of its listed causes hold,
-    which is exactly the engine's baseline P(node | all causes false). The
+  * `blurbs_chunk` — for every owned node except axioms (the hypothesis
+    included), a STARTING-CREDENCE blurb that refers to the claim only as
+    "this": a sourceless stance landing what to believe before anything
+    else in the case is revealed, in the node's band. The
     frame '"<claim>": <blurb>' is applied deterministically, so the claim
     text appears exactly once, outside the blurb. The credence a blurb
     must land is stated as a band word (`CREDENCE_SYSTEM`).
@@ -169,9 +165,8 @@ def blurb_eligible(node):
 
 def internal_ids(graph):
     """Node ids with at least one incoming edge or conjunction feed — the
-    OUTCOMES the case gives causes for, whose number is a baseline given
-    none of those causes (they get the background-rate blurb framing);
-    the rest are roots, attested by a source."""
+    OUTCOMES the case gives causes for; the rest are roots. The blurb
+    prompt names the role; both land a starting credence."""
     ids = {e["target"] for e in graph["edges"]}
     ids |= {c["target"] for c in graph.get("conjunctions") or []}
     return ids
@@ -179,28 +174,23 @@ def internal_ids(graph):
 
 # ── edge reasons ───────────────────────────────────────────────────────────
 
-# The band ladder for the exception clause — shared verbatim by the three
-# relation prompts, so the calibration signal is one text everywhere.
+# The load-bearing note appended to the step-3 relation prompt
+# (EDGE_FACTORS_SYSTEM): propositions are neutral, so the clauses carry
+# direction and strength.
 _LOADBEARING_SUFFIX = """
 
 LOAD-BEARING MODE: the claims themselves were deliberately written neutral —
 a reader cannot tell from the claims alone whether X promotes or inhibits
 Y, or how strongly. Your clauses carry ALL of that: first establish the
 in-world causal pathway that makes X act on Y at all (what the condition,
-act, or arrangement does in this world), then let the pair's balance
-convey the strength. Direction must be unmistakable from your clauses
+act, or arrangement does in this world), then let each clause land its
+own factor's strength. Direction must be unmistakable from your clauses
 alone."""
 
 
 # ── per-node annotation: proposition + outgoing relations ───────────────────────
-# A condensed merge of EDGE_SYSTEM / ATTACK_EDGE_SYSTEM for the per-node
-# combined call (annotate.annotate_chunk_with_edges): each call carries at
-# most a few links, individually labeled with their direction, so the
-# direction-split batching that motivated two separate prompts does not
-# apply — but the split prompts' key assets (fixed meaning of the clauses,
-# exception-not-denial, the bypass taxonomy) are kept verbatim in spirit.
-# Whether this mixed prompt matches the split prompts' quality is exactly
-# what the mode's A/B is for.
+# The load-bearing note appended to the per-node combined call's relation
+# rules (annotate.annotate_chunk_with_edges, COMBINED_FACTOR_BLOCK).
 
 _COMBINED_LOADBEARING_NOTE = """
   - LOAD-BEARING MODE applies to the relations too: propositions are
@@ -208,16 +198,16 @@ _COMBINED_LOADBEARING_NOTE = """
     whether, in which direction, or how strongly the cause acts on the
     outcome — so your clauses carry ALL direction and strength: first
     establish the in-world causal pathway that makes X act on Y at all,
-    then let the pair's balance convey the magnitude. (In the WORKED
+    then let each clause land its own factor's magnitude. (In the WORKED
     SPLIT above, a load-bearing X would name an insurance arrangement
     whose significance is not common knowledge — only your clauses
     establish what it does to the outcome in this world.)"""
 
 # ── the FACTORS-semantics relation contract (probability-flow 1.x) ─────────
-# Shares the cause/outcome, causal-direction, division-of-labor, as-stated,
-# no-new-facts and never-settle rules with COMBINED_EDGE_BLOCK; replaces the
-# mechanism/exception contract and the exception-tail ladder with two clauses
-# indexed by the CAUSE's truth, each landing one q-corrected odds factor.
+# The relation rules of the per-node combined call: cause and outcome,
+# causal direction, division of labour, as-stated, no new facts, and two
+# clauses indexed by the CAUSE's truth, each landing one q-corrected odds
+# factor.
 
 _LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.CREDENCE_BINS[1:-1])
 

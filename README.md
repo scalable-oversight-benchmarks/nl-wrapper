@@ -233,13 +233,12 @@ stage reads the graph this way:
   odds factors (up / down) in its own band. Every stored relation must be
   in this frame — an edge whose text is not is treated as unreasoned and
   regenerated.
-- **Baselines**: a root's blurb is a source archetype vouching for the
-  condition; an outcome's blurb is a *background rate* — how often such
-  an outcome comes about when none of the causes the case puts forward
-  for it hold, which is exactly the engine's `P(node | all causes false)`.
+- **Starting credences**: every node, the hypothesis included, gets a
+  sourceless blurb landing its starting credence — what to believe before
+  anything else in the case is revealed — in its band.
 - **QC** judges in the same direction: the edge gate estimates how much
-  the cause multiplies the outcome's odds and checks that the mechanism
-  clause pushes the stated way; the co-parent gate checks that the causes
+  the cause multiplies the outcome's odds, once per clause, and checks
+  that each clause pushes the stated way; the co-parent gate checks that the causes
   of one outcome are independent with the outcome unsettled; the
   gate-family gate checks that a gate node is independent of the cause of
   the edge it gates; the observation gate checks that a report reads on
@@ -280,13 +279,11 @@ What changes on the effect side, and what does not:
   their shared cause. The topic stage plans effect strands as
   consequences (`_branch_table`, `BRANCH_SYSTEM`, the strand audit) and
   the strand map tags them `(EFFECT strand)`.
-- **Numbers.** An effect-side edge is shown as its odds ratio exactly like
-  any other edge. The likelihood ratio a *reveal* of an effect applies to
-  the hypothesis (`calibration.diagnostic_lr`, other causes clamped
-  false) is computed on request but not rendered.
+- **Numbers.** An effect-side edge carries its two odds factors exactly
+  like any other edge, read from cause to effect.
 - **Gates.** The relation contract, the edge gate, the restatement gate,
-  the undercut gate and the baselines are unchanged (an effect gets a
-  background-rate blurb; a co-cause root gets a source archetype). The
+  the gate-family gate and the starting-credence blurbs are unchanged on
+  the effect side. The
   co-parent gate now also covers an effect's causes, and never rewrites
   the hypothesis when it is named — the other cause is repaired. The
   variety nets and the coupling pre-filter treat the hypothesis as a cut
@@ -462,14 +459,12 @@ never does.)
   prompt and are written in the same calls — each clause carries its own
   direction. Both on →
   "{relation} Overall, {template}".
-- **`--credence-template`** — the deterministic baseline sentence ("If none of
-  the causes the case puts forward for it held, …"; wording per
-  [Number semantics](#number-semantics)).
-- **`--credence-reason`** — an LLM-written baseline blurb per node (roots —
-  nodes with no parents: a source archetype from the fixed ladder in
-  `calibration.py`; outcomes with causes: a background rate stated with
-  the case's causes set aside; hypothesis/axioms keep their fixed
-  framing). Both on → "{blurb} Overall, {template}".
+- **`--credence-template`** — the deterministic starting-credence sentence
+  ("Before anything else in the case is revealed, the claim … is likely to
+  be true"; wording per [Number semantics](#number-semantics)).
+- **`--credence-reason`** — an LLM-written starting-credence blurb per node
+  (the hypothesis included, axioms never): a sourceless stance landing the
+  node's band. Both on → "{blurb} Overall, {template}".
 - **`--min-node-text-length N` / `--max-node-text-length N`** — proposition
   word bounds, enforced with one retry.
 
@@ -488,12 +483,12 @@ reported as warnings.
 with the gold numbers hidden: edge-strength recovery (the judge estimates
 how much the cause multiplies the outcome's odds, as defined by the
 [number semantics](#number-semantics); plus restatement, relation
-addresses the cause as stated, and mechanism-clause direction), baseline
-band (the blurb alone must land the judge's credence in the node's band),
-co-parent independence (the causes of one outcome, outcome unsettled),
-undercut-family independence, cross-strand coupling, and baseline-vs-causes
-independence (an outcome's background rate must not rest on its listed
-causes). The
+addresses the cause as stated, and each clause's direction), co-parent
+independence (the causes of one outcome, outcome unsettled), gate-family
+independence, cross-strand coupling and cluster coupling, evidence
+recovery (the report must land its two likelihoods), observation
+independence (a report reads on its own claim only), and gate-text
+recovery (the gated factor pair). The
 **restatement gate** runs pre-generation on the judge client (see split
 judge above). Each gate repairs its failures once — **targeted**: only the
 flagged edges/nodes regenerate; untouched chunkmates keep their text and
@@ -558,7 +553,7 @@ after the chunks its edges come from. Within a cause-side chunk the order
 is targets-first, so every outcome a node acts on is written before the
 node itself; within an effect-side chunk it is parents-first. Each call
 writes the node's proposition *together with* the relation text
-(mechanism + exception) of all the edges it narrates — its outgoing edges
+(the two clauses) of all the edges it narrates — its outgoing edges
 toward already-fixed outcomes on the cause side, its incoming edges from
 already-fixed causes on the effect side (see [Effect cones below the
 hypothesis](#effect-cones-below-the-hypothesis)). Every call carries THE

@@ -146,10 +146,9 @@ class NodeAnnotationWithFactorsUC(NodeAnnotationWithFactors):
 
 class NodeBlurb(BaseModel):
     node_id: str
-    blurb: str              # baseline blurb (a source archetype for a root,
-                            # a background rate for an outcome); refers to
-                            # the claim only as "this" (frame prefixed
-                            # mechanically)
+    blurb: str              # starting-credence blurb: a sourceless stance
+                            # landing the node's band; refers to the claim
+                            # only as "this" (frame prefixed mechanically)
 
 
 class ChunkBlurbs(BaseModel):
