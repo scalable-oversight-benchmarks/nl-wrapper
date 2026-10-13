@@ -12,14 +12,18 @@ modes"). Two per-chunk generators:
 
   * `edge_reasons_chunk` — for every causal edge the chunk NARRATES
     (its source on the cause side of the hypothesis, its target on the
-    effect side), a two-clause RELATION (`mechanism` / `exception`, 8-16 words
-    each), both written for the world in which the cause X HOLDS: the
-    mechanism says how X brings Y about (or holds it off), the exception
-    how Y can still go the other way despite X. Assembled by
-    `assemble_relation` as "{Mechanism}. That said, {exception}." — the
-    mechanism always leads; the exception's rarity or commonness carries
-    the numeric magnitude. Promoting and inhibiting edges are generated in
-    separate calls (EDGE_SYSTEM / ATTACK_EDGE_SYSTEM).
+    effect side), a two-clause RELATION, one clause per truth state of
+    the cause X (`if_true` / `if_false`, 8-16 words each): `if_true`
+    says what X turning out TRUE does to the odds of Y (and through what
+    mechanism), `if_false` what X turning out FALSE does to them; each
+    clause lands one of the edge's q-corrected odds factors (up / down)
+    in its own band. Assembled mechanically by `assemble_factor_relation`
+    as "Should the cause hold, {if_true}. Should it not, {if_false}."
+    (`split_factor_relation` is its inverse; `is_framed_relation` is the
+    invariant every stored relation must satisfy). Every edge of the
+    chunk — promoting or inhibiting — goes in ONE call under
+    EDGE_FACTORS_SYSTEM (schema `ChunkEdgeFactors`); each clause carries
+    its own direction.
 
   * `blurbs_chunk` — for every owned node except the hypothesis and
     axioms, a BASELINE blurb that refers to the claim only as "this",
@@ -77,6 +81,18 @@ def split_factor_relation(text):
         return None
     a, b = body.split(marker, 1)
     return a, b.rstrip(".")
+
+
+def is_framed_relation(text):
+    """True iff `text` is a relation in the two-clause frame
+    ("Should the cause hold, {if_true}. Should it not, {if_false}.") with
+    both clauses non-empty. THE invariant of every stored relation: the
+    decoration store sites drop anything else (it counts as a generation
+    error, the edge as unreasoned) and `describe.enrich` refuses it."""
+    if not isinstance(text, str):
+        return False
+    parts = split_factor_relation(text)
+    return parts is not None and all(_clause(p) for p in parts)
 
 
 # The retired closing sentence of the blurb frame. New frames no longer
@@ -380,12 +396,9 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
     and healing rounds retry them. Client/transport errors still raise (the
     pipeline's _try guard turns those into a recorded generation error).
 
-    DIRECTION SPLIT: promoting edges (odds ratio >= 1) and inhibiting
-    edges (< 1) are generated in SEPARATE calls — promoters under
-    EDGE_SYSTEM, inhibitors under ATTACK_EDGE_SYSTEM, whose examples are
-    all inhibitor-flavored (the audit's worst cell). Same schema, same
-    assembly, same validators either way; healing feedback for an
-    inhibiting edge therefore also routes through the inhibitor prompt."""
+    NO DIRECTION SPLIT: promoting and inhibiting edges go in one call
+    under EDGE_FACTORS_SYSTEM (schema `ChunkEdgeFactors`); every pair is
+    assembled into the two-clause frame by `assemble_factor_relation`."""
     own = set(chunk["own"])
     narr = chunking.narrators(graph)
     edges = [e for e in graph["edges"]

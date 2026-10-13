@@ -223,11 +223,14 @@ stage reads the graph this way:
   causes of their shared outcome; propositions never rule on the outcome
   ("conditions, not verdicts") and never append the outcome ("no causal
   tails").
-- **Relations** are two clauses, both written for the world in which the
-  cause holds: the *mechanism* (how the cause brings the outcome about,
-  or holds it off) always leads; the *exception* (how the outcome can
-  still go the other way despite the cause) follows after "That said,"
-  and its rarity or commonness carries the calibrated band.
+- **Relations** are two clauses, one per truth state of the cause,
+  joined mechanically as "Should the cause hold, {if_true}. Should it
+  not, {if_false}.": *if_true* says what the cause turning out true does
+  to the outcome's odds (and through what mechanism), *if_false* what it
+  turning out false does to them. Each clause lands one of the edge's two
+  odds factors (up / down) in its own band. Every stored relation must be
+  in this frame — an edge whose text is not is treated as unreasoned and
+  regenerated.
 - **Baselines**: a root's blurb is a source archetype vouching for the
   condition; an outcome's blurb is a *background rate* — how often such
   an outcome comes about when none of the causes the case puts forward
@@ -451,10 +454,11 @@ never does.)
 - **`--relation-template`** — the deterministic strength sentence ("… being true
   would lend moderate support to …").
 - **`--relation-reason`** — an LLM-written relation per causal edge
-  ("{how the cause brings the outcome about, or holds it off}. That said,
-  {how the outcome can still go the other way despite it}."), mechanism
-  first, calibrated to the edge's number. Promoting and inhibiting edges
-  are generated in separate calls under dedicated prompts. Both on →
+  ("Should the cause hold, {what that does to the outcome's odds}. Should
+  it not, {what that does to them}."), each clause calibrated to one of
+  the edge's two odds factors. Promoting and inhibiting edges share one
+  prompt and are written in the same calls — each clause carries its own
+  direction. Both on →
   "{relation} Overall, {template}".
 - **`--credence-template`** — the deterministic baseline sentence ("If none of
   the causes the case puts forward for it held, …"; wording per

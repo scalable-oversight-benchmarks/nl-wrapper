@@ -299,6 +299,11 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
     for e in graph["edges"]:
         m = dict(e)
         reason = relations.get((e["source"], e["target"]))
+        from .reasons import is_framed_relation
+        if reason and not is_framed_relation(reason):
+            # decoration drops unframed relations; one here is a pipeline bug
+            raise ValueError(f"relation for edge {e['source']}->{e['target']} "
+                             f"is not in the two-clause frame: {reason!r}")
         sp = prop_of.get(e["source"], e["source"])
         tp = prop_of.get(e["target"], e["target"])
         m["proposition"], m["fuzzy"] = edge_text(
