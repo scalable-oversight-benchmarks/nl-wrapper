@@ -132,7 +132,7 @@ def test_pipeline_regenerates_a_restating_observation():
     assert og["remaining"] == []
     regen = [u for u in ev_users if "RE-ASSERTS" in u]
     assert len(regen) == 1 and f"{i['A']} report {i['A']} filed" in regen[0]
-    n_ev = len(res["decorations"]["evidence"])
+    n_ev = len(res["gold"]["evidence"])
     assert res["qc"]["final"]["coverage"]["observation_gate"]["items"] == n_ev
     assert res["qc"]["final"]["observation_overlap"] == []
     assert res["qc"]["final"]["issues"] == 0

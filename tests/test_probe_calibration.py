@@ -259,3 +259,82 @@ def test_scoring_signs_and_bands():
     assert not P.score_one("factor", 1.0, 2.0)["band_hit"]
     s = P.score_one("prob", 0.27, 0.72)
     assert s["err_bits"] > 0 and s["wrong_direction"] and s["band_steps"] == 2
+
+
+# ── the decorated document, read directly ──────────────────────────────────
+
+def _decorated_run(tmp_path, qc=False):
+    """A mock-decorated fixture graph's output folder: the document (and,
+    with qc, the call log). Skips without the probability-flow 1.x package."""
+    import pytest
+    pf = pytest.importorskip("probability_flow")
+    if not hasattr(pf, "CausalGraph"):
+        pytest.skip("probability-flow 1.x (causal-graph) not on the path")
+    from _cg_fixture import build, ids
+
+    from nl_wrapper import pipeline
+    g = build()
+    doc = g.to_json()
+    d = tmp_path / "graph"
+    d.mkdir()
+    client = LLMClient(mock=pipeline.oracle_mock(doc), log_path=str(d / "llm_log.csv"))
+    res = pipeline.run(client, doc, qc=qc, log=lambda *_: None)
+    (d / pipeline.DOCUMENT_FILE).write_text(res["document"])
+    return d, ids(g), json.loads(res["document"])
+
+
+def test_harvest_document_reads_text_from_decorations(tmp_path):
+    d, i, doc = _decorated_run(tmp_path)
+    sk = Counter()
+    items = P.harvest_document((d / "decorated-causal-graph.json").read_text(),
+                               tag="t", skipped=sk)
+    g = _by_group(items)
+    V = {v["id"]: v for v in doc["variables"]}
+    E = {(e["source"], e["target"]): e for e in doc["edges"]}
+    dec = lambda x: x["metadata"]["decorations"]                       # noqa: E731
+    # credence: template and blurb from the claim's decorations, every claim
+    cred = {it["id"].rsplit(":", 1)[1]: it for it in g["credence/template"]}
+    assert set(cred) == set(i.values())
+    assert cred[i["A"]]["text"] == dec(V[i["A"]])["template"]
+    gen = {it["id"].rsplit(":", 1)[1]: it for it in g["credence/generated"]}
+    assert gen[i["A"]]["text"] == dec(V[i["A"]])["fuzzy"]
+    assert gen[i["A"]]["user"].startswith(f'Claim: “{V[i["A"]]["name"]}”')
+    # relation: the causal edge's decorations; the gate: its own edge's
+    rel = next(it for it in g["relation/generated"]
+               if it["id"].endswith(f"{i['B']}->{i['H']}"))
+    assert rel["text"] == dec(E[(i["B"], i["H"])])["fuzzy"]
+    (gate,) = g["gate/generated"]
+    assert gate["text"] == dec(E[(i["G"], i["H"])])["fuzzy"]
+    # evidence: the observation (the evidence node's name) then the edge's fuzzy
+    evid = next(v["id"] for v in doc["variables"] if v.get("evidence_for") == i["E"])
+    ev = next(it for it in g["evidence/generated"] if it["id"].endswith(f"{evid}->{i['E']}"))
+    assert ev["text"] == f"{V[evid]['name']} {dec(E[(i['E'], evid)])['fuzzy']}"
+    assert ev["gold"] == {"lr": 3.0} and ev["decoder"] == "ev_factor"
+    assert len(g["evidence/template"]) == len(i) - 1                     # H carries none
+    assert not any(k.endswith("no generated text") for k in sk)
+
+
+def test_run_dir_prefers_the_decorated_document(tmp_path):
+    d, i, _ = _decorated_run(tmp_path)
+    (d / "gold-graph.json").write_text(json.dumps(_gold(True)))       # a stale gold beside it
+    ((kind_tag, kind, path),) = P.find_sources(d)
+    assert kind == "document" and path.name == "decorated-causal-graph.json"
+    items = P.run_items(tmp_path)                                       # pack: one level down
+    assert {it["source"] for it in items} == {"graph"}
+    assert any(it["id"].endswith(f":{i['H']}") for it in items)
+    # a folder from before the document carried decorations: the legacy gold
+    old = tmp_path / "old"
+    old.mkdir()
+    (old / "gold-graph.json").write_text(json.dumps(_gold(True)))
+    assert P.find_sources(old) == [("old", "gold", old / "gold-graph.json")]
+
+
+def test_measure_joins_gate_judgments_to_the_document(tmp_path, capsys):
+    import measure_calibration as M
+    d, i, _ = _decorated_run(tmp_path, qc=True)
+    ev_rows, edge_rows = M.measure(d)
+    # every evidence node and every causal edge was judged and joined
+    assert {nid for nid, *_ in ev_rows} == set(i.values()) - {i["H"]}
+    assert {k for k, gated, *_ in edge_rows if not gated} >= {(i["A"], i["H"]), (i["B"], i["H"]),
+                                                              (i["H"], i["E"])}
+    assert "could not be joined" not in capsys.readouterr().out

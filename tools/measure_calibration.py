@@ -2,9 +2,11 @@
 """Judged-versus-gold calibration of one decoration run (probability-flow
 1.x documents, factors semantics).
 
-Joins every evidence-gate and edge-gate judgment in the run's `llm_log.csv`
-to the gold numbers in `gold-graph.json` (by the quoted claim text, via
-`glossary.json`) and prints the per-item and summary errors in bits
+Joins every evidence-gate and edge-gate judgment in the run's call log
+(`llm_log.csv`, or the newest `api_log_*.csv` the CLI writes) to the numbers
+of the decorated document (`decorated-causal-graph.json`: the quoted claim
+text is a claim's name; the numbers come from pf through the adapter,
+`decorated.read`) and prints the per-item and summary errors in bits
 (log2 judged/gold). Positive = the judge read the text as stronger than
 gold. Use it after a run to decide whether the factor bands or the
 prompts need re-cutting (the bands are left alone until the numbers say
@@ -22,7 +24,10 @@ import json
 import math
 import re
 import statistics as st
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
 def _norm(s):
@@ -47,15 +52,34 @@ def _summary(label, bits):
             f"{sum(abs(b) > 1.7 for b in bits)}")
 
 
+#: the decorated document's file name, and the one runs before 2026-10-13 used
+DOCUMENT_NAMES = ("decorated-causal-graph.json", "decorated.causal-graph.json")
+
+
+def _call_log(run_dir):
+    """The run's call log: the harness's llm_log.csv, else the newest
+    api_log_<timestamp>.csv the nl-wrapper CLI writes."""
+    if (run_dir / "llm_log.csv").exists():
+        return run_dir / "llm_log.csv"
+    logs = sorted(run_dir.glob("api_log_*.csv"))
+    if not logs:
+        raise FileNotFoundError(f"no llm_log.csv or api_log_*.csv in {run_dir}")
+    return logs[-1]
+
+
 def measure(run_dir):
+    from nl_wrapper import decorated
     run_dir = Path(run_dir)
-    rows = list(csv.DictReader(open(run_dir / "llm_log.csv")))
-    gold = json.load(open(run_dir / "gold-graph.json"))
-    gl = json.load(open(run_dir / "glossary.json"))
-    prop2id = {_norm(v): k for k, v in gl.items()}
-    ev = gold.get("evidence") or {}
-    edges = {(e["source"], e["target"]): e for e in gold["edges"]}
-    gates = {(g["source"], g["target"]): g for g in gold.get("gates") or []}
+    with open(_call_log(run_dir)) as fh:
+        rows = list(csv.DictReader(fh))
+    doc = next((run_dir / n for n in DOCUMENT_NAMES if (run_dir / n).exists()), None)
+    if doc is None:
+        raise FileNotFoundError(f"no decorated document in {run_dir}")
+    data = decorated.read(doc.read_text())
+    prop2id = {_norm(n["proposition"]): nid for nid, n in data["nodes"].items()}
+    ev = {e["claim"]: e for e in data["evidence"].values()}
+    edges = {(e["source"], e["target"]): e for e in data["edges"].values()}
+    gates = {(g["source"], g["target"]): g for g in data["gates"].values()}
 
     ev_rows, unjoined = [], 0
     for r in rows:
@@ -105,14 +129,14 @@ def measure(run_dir):
         print(f"   {s}->{t}{tag}: up {gu:5.2f} -> {ju:5.2f} ({math.log2(ju / gu):+.2f} b)"
               f"   down {gd:5.2f} -> {jd:5.2f} ({math.log2(jd / gd):+.2f} b)")
     if unjoined:
-        print(f"   ({unjoined} judgment(s) could not be joined to gold)")
+        print(f"   ({unjoined} judgment(s) could not be joined to the document)")
     return ev_rows, edge_rows
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("run_dir", help="the graph's output directory "
-                                    "(holds llm_log.csv, gold-graph.json, glossary.json)")
+    ap.add_argument("run_dir", help="the graph's output directory (holds the "
+                                    "call log and decorated-causal-graph.json)")
     args = ap.parse_args()
     measure(args.run_dir)
 

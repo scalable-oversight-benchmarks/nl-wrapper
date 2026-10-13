@@ -76,11 +76,10 @@ def test_generated_document_decorates_end_to_end(tmp_path):
     assert res["semantics"] == "factors" and res["qc"]["final"]["issues"] == 0
     from probability_flow.generation import leaks_ground_truth
     # neither the input nor the decorated document carries a world, and no
-    # prompt or sidecar field does either
+    # prompt or gold field does either
     assert not leaks_ground_truth(json.loads(doc))
     assert not leaks_ground_truth(json.loads(res["document"]))
-    text = json.dumps(res["decorations"])
-    assert "ground_truth" not in text
+    assert "ground_truth" not in json.dumps(res["gold"]) + res["document"]
     with open(tmp_path / "log.csv", newline="") as fh:
         rows = list(csv.DictReader(fh))
     assert rows and not any("ground_truth" in (r.get("system", "") + r.get("user", ""))

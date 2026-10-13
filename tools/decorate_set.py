@@ -9,8 +9,8 @@ Here every graph runs in a thread, all sharing one budget.
     python tools/decorate_set.py 'v0/graphs/graph_*.json' -o out/set \\
         --budget 48 --workers 8 --env-file /path/.env
 
-Per graph: its own subdirectory (glossary.json, gold-graph.json,
-qc_report.json, api log, checkpoint), resume ON by default — rerunning the
+Per graph: its own subdirectory (decorated-causal-graph.json, qc_report.json,
+viewer.html, api log, checkpoint), resume ON by default — rerunning the
 tool after a crash or Ctrl-C picks every graph up from its checkpoint.
 Ends with a per-graph summary table and <out>/set_summary.json. A graph
 that fails is recorded and skipped; the set continues.
@@ -59,14 +59,15 @@ def decorate_one(gpath, outdir, args, say):
         qc=args.qc, qc_rounds=args.qc_rounds, judge_client=judge,
         checkpoint_path=str(outdir / "decoration_checkpoint.json"),
         resume=not args.no_resume, log=say)
-    (outdir / "glossary.json").write_text(
-        json.dumps(res["glossary"], indent=2))
-    (outdir / "gold-graph.json").write_text(
-        json.dumps(res["gold"], indent=2))
+    if res.get("document") is not None:
+        (outdir / pipeline.DOCUMENT_FILE).write_text(res["document"])
+    else:                              # a hand-built skeleton: the gold is the record
+        (outdir / "gold-graph.json").write_text(
+            json.dumps(res["gold"], indent=2))
     (outdir / "qc_report.json").write_text(json.dumps(res["qc"], indent=2))
     try:                               # interactive viewer (convenience)
         from nl_wrapper import cg_viewer
-        cg_viewer.write_viewer({"gold": res["gold"], "document": res.get("document")},
+        cg_viewer.write_viewer(res["document"],
                              outdir / "viewer.html", title=outdir.name)
     except Exception as e:  # noqa: BLE001
         say(f"viewer.html skipped: {e!r}")

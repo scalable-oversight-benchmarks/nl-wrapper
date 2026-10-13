@@ -2,7 +2,7 @@
 """Interactive viewer for probability-flow 1.x (causal-graph) decorations.
 
 One self-contained HTML page: pf's own tree picture (`cg_tree`, invisible
-hit areas laid over every item) or, without matplotlib or the document,
+hit areas laid over every item) or, without matplotlib,
 nl-wrapper's plain layered SVG (causes above effects, the hypothesis
 highlighted, evidence nodes as small squares beside their claim, gates as
 dashed arrows onto the midpoint of the edge they modulate, constitutive
@@ -11,16 +11,18 @@ gate, constituent link or evidence node to read its decorated text in the
 side panel — the starting-credence blurb, the two-factor relation, the
 gated pair, the part's role, the observation and its two likelihoods — with
 the numbers the text has to land (judge doc: docs/judge-combining-rules.md)
-and, when the decorated document is available, pf's enumerator posteriors
+and pf's enumerator posteriors
 under the document's recorded observations and with nothing observed.
 
-    write_viewer(gold_dict_or_dir, "viewer.html", title=...)
+    write_viewer(document_or_dir, "viewer.html", title=...)
 
-Accepts the enriched gold (`gold-graph.json` of a causal-graph run; a dict or
-a path), a decorated output directory (uses `decorated.causal-graph.json`
-for beliefs), or {"gold": ..., "document": ...}. Command line:
+Reads the decorated document itself (`decorated-causal-graph.json`; a dict,
+JSON text, a path, or an output folder holding it): the text from its
+names, descriptions and `metadata.decorations`, the numbers from pf
+through the adapter (`causal_graph.load`). An undecorated causal-graph
+document renders as a skeleton. Command line:
 
-    python -m nl_wrapper.cg_viewer <decorated-dir | gold-graph.json | document.json> \
+    python -m nl_wrapper.cg_viewer <decorated-dir | document.json> \
         [-o viewer.html] [--title "..."] [--layout tree|layered]
 """
 import argparse
@@ -38,22 +40,21 @@ EV_W, EV_H = 78, 26
 PAD = 40
 
 
-def _links(gold):
-    """Skeleton edges plus constitutive links (part -> whole)."""
-    links = [(e["source"], e["target"]) for e in gold["edges"]]
-    for g in gold.get("conjunctions") or []:
-        links += [(s, g["target"]) for s in g["sources"]]
+def _links(data):
+    """Causal edges plus constitutive links (part -> whole)."""
+    links = [(e["source"], e["target"]) for e in data["edges"].values()]
+    links += [(c["source"], c["target"]) for c in data["conj"].values()]
     return links
 
 
-def layout(gold):
-    """{node id: (x, y)} for the skeleton — longest-path layers from the
+def layout(data):
+    """{node id: (x, y)} for the claims — longest-path layers from the
     roots (causes above effects), barycentre ordering within a layer —
     plus one position per evidence node beside its claim. Returns
     (positions, width, height)."""
-    ids = [n["id"] for n in gold["nodes"]]
+    ids = list(data["nodes"])
     parents = {i: [] for i in ids}
-    for s, t in _links(gold):
+    for s, t in _links(data):
         if s in parents and t in parents:
             parents[t].append(s)
     depth = {}
@@ -90,100 +91,25 @@ def layout(gold):
         for n in row:
             pos[n] = (PAD + order[n] * (width - 2 * PAD - EV_W) + EV_W / 2,
                       PAD + lvl * ROW_H + NODE_H / 2 + 10)
-    for nid, ev in (gold.get("evidence") or {}).items():
-        if nid in pos:
-            x, y = pos[nid]
-            pos[ev["id"]] = (x + NODE_W / 2 + EV_W / 2 + 10, y + NODE_H / 2 + 14)
+    for evid, ev in data["evidence"].items():
+        if ev["claim"] in pos:
+            x, y = pos[ev["claim"]]
+            pos[evid] = (x + NODE_W / 2 + EV_W / 2 + 10, y + NODE_H / 2 + 14)
     return pos, width, height
 
 
 # ── data for the panel ─────────────────────────────────────────────────────
 
-def prepare(gold, document=None):
-    """The viewer's DATA: nodes, edges, gates, evidence, constitutive links,
-    beliefs (when `document` — the decorated 1.x JSON text — is given and the
-    1.x package imports)."""
-    semantics = gold.get("semantics") or C.SEMANTICS
-    emap = {e["id"]: e for e in gold["edges"]}
-    nodes = {}
-    for n in gold["nodes"]:
-        nodes[n["id"]] = {
-            "proposition": n.get("proposition") or n.get("name") or n["id"],
-            "fuzzy": n.get("fuzzy"), "prior": n.get("credence"),
-            "kind": n.get("kind"),
-            "operator": n.get("operator"),
-            "blurb": n.get("credence_reason"), "template": n.get("credence_template"),
-            "in": [], "out": [], "gates": [], "gated": [], "parts_of": [],
-            "constituents": [], "evidence": None}
-    edges = {}
-    for e in gold["edges"]:
-        up, down = e.get("up"), e.get("down")
-        effect = (C.factor_phrase(up, down, e["target"])
-                  if up is not None and down is not None else "")
-        gate_key = None
-        if e.get("gate"):
-            g = e["gate"]
-            gate_key = f"{g['node']}|{e['source']}->{e['target']}"
-        edges[e["id"]] = {
-            "source": e["source"], "target": e["target"], "up": up, "down": down,
-            "proposition": e.get("proposition"),
-            "fuzzy": e.get("fuzzy"), "relation": e.get("relation_reason"),
-            "template": e.get("relation_template"), "effect": effect, "gate": gate_key}
-        nodes[e["source"]]["out"].append(e["id"])
-        nodes[e["target"]]["in"].append(e["id"])
-    gates = {}
-    for g in gold.get("gates") or []:
-        key = f"{g['node']}|{g['source']}->{g['target']}"
-        eid = next((i for i, e in emap.items() if e["source"] == g["source"]
-                    and e["target"] == g["target"]), None)
-        gates[key] = {"node": g["node"], "source": g["source"],
-                      "target": g["target"], "up": g.get("up"), "down": g.get("down"),
-                      "effect": g.get("effect"), "fuzzy": g.get("fuzzy"),
-                      "reason": g.get("gate_reason"), "template": g.get("gate_template"),
-                      "edge": eid,
-                      "phrase": (C.factor_phrase(g["up"], g["down"], g["target"])
-                                 if g.get("up") is not None else "")}
-        if g["node"] in nodes:
-            nodes[g["node"]]["gates"].append(key)
-        if eid:
-            edges[eid]["gate"] = key
-            nodes[g["source"]]["gated"].append(key)
-    evidence = {}
-    for nid, ev in (gold.get("evidence") or {}).items():
-        evidence[ev["id"]] = {
-            "claim": nid, "label": ev.get("label"),
-            "observation": ev.get("observation"), "fuzzy": ev.get("fuzzy"),
-            "reason": ev.get("observation_reason"),
-            "template": ev.get("observation_template"),
-            "p_if": ev.get("p_if"), "p_if_not": ev.get("p_if_not"),
-            "lr_plus": ev.get("lr_plus"), "observed": ev.get("observed"),
-            "factor": ev.get("factor"),
-            "states": ev.get("states"), "rows": ev.get("rows")}
-        if nid in nodes:
-            nodes[nid]["evidence"] = ev["id"]
-    conj = {}
-    for g in gold.get("conjunctions") or []:
-        parts = g.get("parts") or {}
-        for s in g["sources"]:
-            p = parts.get(s) or {}
-            conj[f"{s}->{g['target']}"] = {
-                "source": s, "target": g["target"], "operator": g.get("operator"),
-                "leak": g.get("leak", 0.0), "fuzzy": p.get("fuzzy"),
-                "reason": p.get("reason"), "template": p.get("template")}
-            if s in nodes:
-                nodes[s]["parts_of"].append(g["target"])
-            if g["target"] in nodes:
-                nodes[g["target"]]["constituents"].append(s)
-    beliefs, beliefs_none, observed = _beliefs(document)
-    # the skeleton carries no observations (they are drawn from the sampled
-    # world and must never reach a prompt); the viewer reads them from the
-    # document itself
-    for eid, state in observed.items():
-        if eid in evidence and evidence[eid].get("observed") is None:
-            evidence[eid]["observed"] = state
-    return {"nodes": nodes, "edges": edges, "gates": gates, "evidence": evidence,
-            "conj": conj, "beliefs": beliefs, "beliefs_none": beliefs_none,
-            "hypothesis": gold.get("hypothesis"), "semantics": semantics}
+def prepare(document, hypothesis=None):
+    """The viewer's DATA: `decorated.read` (text from the document, numbers
+    from pf) plus pf's enumerator beliefs under the document's recorded
+    observations and with nothing observed."""
+    from . import decorated
+    data = decorated.read(document, hypothesis=hypothesis)
+    text = data.pop("text")
+    data["beliefs"], data["beliefs_none"], _observed = _beliefs(text)
+    data["semantics"] = C.SEMANTICS
+    return data
 
 
 def _beliefs(document):
@@ -226,8 +152,8 @@ def _arrow(x0, y0, x1, y1, shrink0, shrink1):
             x1 - ux * shrink1, y1 - uy * shrink1)
 
 
-def render_svg(gold, data, pos, width, height):
-    hyp = gold.get("hypothesis")
+def render_svg(data, pos, width, height):
+    hyp = data.get("hypothesis")
     out = [f'<svg id="graph-svg" xmlns="http://www.w3.org/2000/svg" '
            f'viewBox="0 0 {width:.0f} {height:.0f}" preserveAspectRatio="xMidYMid meet">',
            '<defs>'
@@ -239,7 +165,7 @@ def render_svg(gold, data, pos, width, height):
            '<path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>'
            '</defs>']
     # skeleton edges
-    for e in gold["edges"]:
+    for eid, e in data["edges"].items():
         (x0, y0), (x1, y1) = pos[e["source"]], pos[e["target"]]
         ax0, ay0, ax1, ay1 = _arrow(x0, y0, x1, y1, NODE_H / 2 + 6, NODE_H / 2 + 8)
         colour = "#555"
@@ -247,19 +173,20 @@ def render_svg(gold, data, pos, width, height):
             colour = "#3a6fb5" if e["up"] > e["down"] else (
                 "#b53a3a" if e["up"] < e["down"] else "#777")
         mx, my = (ax0 + ax1) / 2, (ay0 + ay1) / 2
-        out.append(f'<g id="hit:edge:{_esc(e["id"])}">'
+        out.append(f'<g id="hit:edge:{_esc(eid)}">'
                    f'<path d="M{ax0:.1f},{ay0:.1f} L{ax1:.1f},{ay1:.1f}" '
                    f'stroke="{colour}" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>'
                    f'<path d="M{ax0:.1f},{ay0:.1f} L{ax1:.1f},{ay1:.1f}" '
                    f'stroke="transparent" stroke-width="14" fill="none"/></g>')
-        out.append(f'<g id="badge:hit:edge:{_esc(e["id"])}">'
+        out.append(f'<g id="badge:hit:edge:{_esc(eid)}">'
                    f'<rect x="{mx - 13:.1f}" y="{my - 9:.1f}" width="26" height="16" rx="4" '
                    f'fill="#fff" stroke="{colour}" stroke-width="1"/>'
                    f'<text x="{mx:.1f}" y="{my + 3:.1f}" font-size="10" text-anchor="middle" '
-                   f'fill="{colour}" font-family="sans-serif">{_esc(e["id"])}</text></g>')
+                   f'fill="{colour}" font-family="sans-serif">{_esc(eid)}</text></g>')
     # constitutive links
-    for g in gold.get("conjunctions") or []:
-        for s in g["sources"]:
+    for c in data["conj"].values():
+        if True:
+            s, g = c["source"], c
             (x0, y0), (x1, y1) = pos[s], pos[g["target"]]
             ax0, ay0, ax1, ay1 = _arrow(x0, y0, x1, y1, NODE_H / 2 + 6, NODE_H / 2 + 8)
             out.append(f'<g id="hit:conj:{_esc(s)}-&gt;{_esc(g["target"])}">'
@@ -268,7 +195,7 @@ def render_svg(gold, data, pos, width, height):
                        f'<path d="M{ax0:.1f},{ay0:.1f} L{ax1:.1f},{ay1:.1f}" '
                        f'stroke="transparent" stroke-width="14" fill="none"/></g>')
     # gates: dashed arrow from the gate node onto the modulated edge's midpoint
-    for g in gold.get("gates") or []:
+    for g in data["gates"].values():
         if g["node"] not in pos:
             continue
         (sx, sy), (tx, ty) = pos[g["source"]], pos[g["target"]]
@@ -284,10 +211,11 @@ def render_svg(gold, data, pos, width, height):
                    f'stroke="transparent" stroke-width="14" fill="none"/>'
                    f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="5" fill="#8a3ab9"/></g>')
     # evidence nodes
-    for nid, ev in (gold.get("evidence") or {}).items():
+    for evid, ev in data["evidence"].items():
+        nid = ev["claim"]
         if nid not in pos:
             continue
-        (x0, y0), (x1, y1) = pos[nid], pos[ev["id"]]
+        (x0, y0), (x1, y1) = pos[nid], pos[evid]
         out.append(f'<path d="M{x0 + NODE_W / 2 - 6:.1f},{y0 + NODE_H / 2 - 4:.1f} '
                    f'L{x1 - EV_W / 2 + 4:.1f},{y1 - EV_H / 2 + 2:.1f}" stroke="#999" '
                    f'stroke-width="1" fill="none"/>')
@@ -295,7 +223,7 @@ def render_svg(gold, data, pos, width, height):
         fill = "#ffe9b3" if observed not in (None, False) else "#f2f2f2"
         label = ev.get("label") or "evidence"
         label = label if len(label) <= 10 else label[:9] + "…"
-        out.append(f'<g id="hit:ev:{_esc(ev["id"])}">'
+        out.append(f'<g id="hit:ev:{_esc(evid)}">'
                    f'<rect x="{x1 - EV_W / 2:.1f}" y="{y1 - EV_H / 2:.1f}" width="{EV_W}" '
                    f'height="{EV_H}" rx="3" fill="{fill}" stroke="#888" stroke-width="1" '
                    f'stroke-dasharray="2 2"/>'
@@ -304,8 +232,7 @@ def render_svg(gold, data, pos, width, height):
                    f'{" ✓" if observed not in (None, False) else "?"}</text></g>')
     # skeleton nodes
     beliefs = data.get("beliefs") or {}
-    for n in gold["nodes"]:
-        nid = n["id"]
+    for nid, n in data["nodes"].items():
         x, y = pos[nid]
         is_hyp = nid == hyp
         kind = n.get("kind")
@@ -446,6 +373,7 @@ function nodeViews(nid){
   const fuzzy=n.fuzzy?sec('Fuzzy', `<div class="text">${esc(n.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this node)</div>';
   let parts=n.blurb?sec('Starting-credence blurb (raw)', `<div class="text">${esc(n.blurb)}</div>`):'<div class="empty">(no blurb — axiom, or template-only)</div>';
   if(n.template) parts+=sec('Template (calibrated credence sentence)', `<div class="text">${esc(n.template)}</div>`);
+  parts+=numSec(n);
   return {numeric, fuzzy, parts};
 }
 function nodeConnections(nid){
@@ -470,6 +398,7 @@ function factorsNum(up, down, phrase){
   const or=(up!=null&&down!=null&&down>0)?up/down:null;
   return num(`UP = <b>${f3(up)}</b> (the cause turning out true multiplies the outcome's odds by this) · DOWN = <b>${f3(down)}</b> (turning out false)${or!=null?` · implied odds ratio ${or.toFixed(3)}`:''}<br>${esc(phrase)}`);
 }
+function numSec(x){return x.numeric?sec('Numeric (template with exact numbers — never shown to a judge)', `<div class="text">${esc(x.numeric)}</div>`):'';}
 function edgeViews(eid){
   const e=D.edges[eid];
   let numeric=sec('Cause (source, parent)', `<div>${ref('node:'+e.source,e.source)}</div><div class="prop">${propOf(e.source)}</div>`);
@@ -478,6 +407,7 @@ function edgeViews(eid){
   const fuzzy=e.fuzzy?sec('Fuzzy', `<div class="text">${esc(e.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this edge)</div>';
   let parts=e.relation?sec('Relation (two clauses, raw)', `<div class="text">${esc(e.relation)}</div>`):'<div class="empty">(unreasoned)</div>';
   if(e.template) parts+=sec('Template (calibrated factors sentence)', `<div class="text">${esc(e.template)}</div>`);
+  parts+=numSec(e);
   return {numeric, fuzzy, parts};
 }
 function edgeConnections(eid){
@@ -499,7 +429,7 @@ function showGate(key){
       + sec(`While the gate holds (${esc(g.effect||'changed')})`, factorsNum(g.up, g.down, g.phrase)),
     fuzzy: g.fuzzy?sec('Fuzzy', `<div class="text">${esc(g.fuzzy)}</div>`):'<div class="empty">(no gate text)</div>',
     parts: (g.reason?sec('Gate text (two clauses, raw)', `<div class="text">${esc(g.reason)}</div>`):'<div class="empty">(no gate text)</div>')
-      + (g.template?sec('Template', `<div class="text">${esc(g.template)}</div>`):'')};
+      + (g.template?sec('Template', `<div class="text">${esc(g.template)}</div>`):'') + numSec(g)};
   current=()=>render(`<span class="kind">gate</span>${esc(g.node)} ⟂ ${esc(g.source)} → ${esc(g.target)}`,
     `revealable only after the edge it gates · ${esc(g.effect||'')}`, views, '');
   current();
@@ -515,8 +445,8 @@ function showEvidence(evid){
       + sec('The two likelihoods', num(rows||'—'))
       + (v.observed!=null?sec('Recorded in the document', num(`observed = <b>${esc(String(v.observed))}</b>`)):'') + beliefSec(evid),
     fuzzy: v.fuzzy?sec('Fuzzy', `<div class="text">${esc(v.fuzzy)}</div>`):'<div class="empty">(no evidence text)</div>',
-    parts: (v.reason?sec('Observation + likelihood clauses (raw)', `<div class="text">${esc(v.reason)}</div>`):'<div class="empty">(none)</div>')
-      + (v.template?sec('Template', `<div class="text">${esc(v.template)}</div>`):'')};
+    parts: (v.reason?sec('Bearing on the claim (raw)', `<div class="text">${esc(v.reason)}</div>`):'<div class="empty">(none)</div>')
+      + (v.template?sec('Template', `<div class="text">${esc(v.template)}</div>`):'') + numSec(v)};
   current=()=>render(`<span class="kind">evidence</span>${esc(evid)}`, `${esc(v.label||'')} · instrument on ${esc(v.claim)}`, views, '');
   current();
 }
@@ -529,7 +459,7 @@ function showConj(key){
       + sec('Rule', num(`<b>${esc(op.toUpperCase())}</b>: ${op==='or'?'the whole holds when at least one constituent holds — this part suffices on its own':op==='and'?'the whole holds exactly when every constituent holds — this part is required':`the '${esc(op)}' rule — not supported for decoration (AND / OR only)`}${c.leak?` · leak ${Number(c.leak).toFixed(3)}`:''}; a partially revealed definition is the operator over the constituents shown`)),
     fuzzy: c.fuzzy?sec('Fuzzy', `<div class="text">${esc(c.fuzzy)}</div>`):'<div class="empty">(no constituent text)</div>',
     parts: (c.reason?sec('Constituent text (raw)', `<div class="text">${esc(c.reason)}</div>`):'<div class="empty">(none)</div>')
-      + (c.template?sec('Template', `<div class="text">${esc(c.template)}</div>`):'')};
+      + (c.template?sec('Template', `<div class="text">${esc(c.template)}</div>`):'') + numSec(c)};
   current=()=>render(`<span class="kind">constituent</span>${esc(c.source)} ∈ ${esc(c.target)}`, `constitutive link · ${esc(op)}`, views, '');
   current();
 }
@@ -625,89 +555,73 @@ lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>.</di
 </body></html>"""
 
 
-def gold_from_document(text, hypothesis=None):
-    """An UNDECORATED 1.x document rendered as a gold-shaped dict: the
-    document's placeholder names stand in for propositions, every text
-    field is the deterministic template from the numbers (describe.enrich
-    under the factors semantics), so a skeleton can be inspected in the same
-    viewer before any decoration runs."""
-    from . import causal_graph, describe
-    L = causal_graph.load(text, hypothesis=hypothesis)
-    skel = causal_graph.skeleton(L)
-    glossary = {n.id: n.name for n in L.nodes.values()}
-    gold = describe.enrich(skel, glossary)
-    gold["skeleton_only"] = True
-    return gold
-
-
 def _load_source(source):
-    """(gold dict, document text or None, stem) from a dict, a gold path, a
-    decorated directory, {"gold", "document"}, or an undecorated 1.x
-    document (dict or path — rendered through `gold_from_document`)."""
+    """(document JSON text, stem) from a decorated causal-graph document —
+    a dict, JSON text, a path to it, or an output folder holding it."""
     from .causal_graph import FORMAT
-    if isinstance(source, dict) and "gold" in source:
-        return source["gold"], source.get("document"), ""
     if isinstance(source, dict):
-        if source.get("format") == FORMAT:
-            text = json.dumps(source)
-            return gold_from_document(text), text, source.get("name") or ""
-        return source, None, ""
+        if source.get("format") != FORMAT:
+            raise ValueError("cg_viewer renders causal-graph (probability-flow 1.x) "
+                             "documents only")
+        return json.dumps(source), source.get("name") or ""
+    if isinstance(source, str) and source.lstrip().startswith("{"):
+        return _load_source(json.loads(source))
     p = Path(source)
     if p.is_dir():
-        gold = json.loads((p / "gold-graph.json").read_text())
-        doc_p = p / "decorated.causal-graph.json"
-        return gold, (doc_p.read_text() if doc_p.exists() else None), p.name
-    text = p.read_text()
-    raw = json.loads(text)
-    if raw.get("format") == FORMAT:
-        return gold_from_document(text), text, p.stem
-    doc_p = p.parent / "decorated.causal-graph.json"
-    return raw, (doc_p.read_text() if doc_p.exists() else None), p.stem
+        doc_p = _document_in(p)
+        if doc_p is None:
+            raise FileNotFoundError(f"no decorated document in {p}")
+        return _load_source(json.loads(doc_p.read_text()))[0], p.name
+    return _load_source(json.loads(p.read_text()))[0], p.stem
+
+
+def _document_in(folder):
+    """The decorated document in an output folder: the current file name,
+    or the one runs before 2026-10-13 used."""
+    for name in ("decorated-causal-graph.json", "decorated.causal-graph.json"):
+        if (folder / name).exists():
+            return folder / name
+    return None
 
 
 def write_viewer(source, out, title=None, layout_name="tree"):
-    """Render a causal-graph decoration to a self-contained viewer.html at
-    `out`. `layout_name` is "tree" (default — probability-flow's own
-    picture, `viz.render`: causes above effects, switches for gates, chips
-    for evidence, engine probabilities; needs the document and matplotlib,
-    and falls back to "layered" without them) or "layered" (nl-wrapper's
-    plain SVG, causes above effects, no numbers). Returns the output
-    path."""
-    gold, document, stem = _load_source(source)
-    if gold.get("schema") != "causal-graph":
-        raise ValueError("cg_viewer renders causal-graph (probability-flow 1.x) "
-                         "decorations only")
-    data = prepare(gold, document)
+    """Render a decorated causal-graph document (see `_load_source`) to a
+    self-contained viewer.html at `out`. `layout_name` is "tree" (default —
+    probability-flow's own picture, `viz.render`: causes above effects,
+    switches for gates, chips for evidence, engine probabilities; needs
+    matplotlib, and falls back to "layered" without it) or "layered"
+    (nl-wrapper's plain SVG, causes above effects, no numbers). Returns the
+    output path."""
+    document, stem = _load_source(source)
+    data = prepare(document)
     wrap_class = ""
     svg = None
+    n_nodes, n_edges = len(data["nodes"]), len(data["edges"])
     if layout_name == "tree":
-        if document is not None:
-            try:
-                from . import cg_tree
-                svg = cg_tree.render_svg(
-                    gold, document,
-                    title=f"{len(gold['nodes'])} nodes, {len(gold['edges'])} edges")
-                wrap_class = "mpl"
-            except ImportError:            # no matplotlib / no pf 1.x
-                svg = None
+        try:
+            from . import cg_tree
+            svg = cg_tree.render_svg(data, document,
+                                     title=f"{n_nodes} nodes, {n_edges} edges")
+            wrap_class = "mpl"
+        except ImportError:            # no matplotlib
+            svg = None
         if svg is None:
             layout_name = "layered"
     if layout_name == "layered":
-        pos, width, height = layout(gold)
-        svg = render_svg(gold, data, pos, width, height)
+        pos, width, height = layout(data)
+        svg = render_svg(data, pos, width, height)
     elif layout_name == "radial":
         raise ValueError("the radial picture was removed with the 0.x mode; "
                          "causal-graph documents render as a tree (or layered)")
     elif svg is None:
         raise ValueError(f"unknown layout {layout_name!r} (tree | layered)")
-    n_ev = len(gold.get("evidence") or {})
-    subtitle = (f"{len(gold['nodes'])} nodes · {len(gold['edges'])} edges · "
-                f"{len(gold.get('gates') or [])} gate(s) · {n_ev} evidence chip(s)"
-                + (f" · hypothesis {gold['hypothesis']}" if gold.get("hypothesis") else "")
+    subtitle = (f"{n_nodes} nodes · {n_edges} edges · "
+                f"{len(data['gates'])} gate(s) · {len(data['evidence'])} evidence chip(s)"
+                + (f" · hypothesis {data['hypothesis']}" if data.get("hypothesis") else "")
                 + (" · SKELETON (undecorated: placeholder names, template text)"
-                   if gold.get("skeleton_only") else ""))
-    title = title or (f"{stem or 'graph'} — "
-                      + ("causal-graph skeleton" if gold.get("skeleton_only")
+                   if data.get("skeleton_only") else ""))
+    title = title or (f"{stem or data.get('name') or 'graph'} — "
+                      + ("causal-graph skeleton" if data.get("skeleton_only")
                          else "decorated causal graph"))
     out = Path(out)
     out.write_text(build_html(svg, data, title, subtitle, wrap_class=wrap_class))
@@ -717,8 +631,8 @@ def write_viewer(source, out, title=None, layout_name="tree"):
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Interactive viewer for a decorated causal-graph document.")
-    ap.add_argument("graph", help="decorated dir (with gold-graph.json), "
-                                  "a gold-graph.json or a causal-graph document")
+    ap.add_argument("graph", help="decorated output folder or a causal-graph "
+                                  "document")
     ap.add_argument("-o", "--out", default=None,
                     help="output html (default: <dir>/viewer.html or "
                          "<graph>.viewer.html)")

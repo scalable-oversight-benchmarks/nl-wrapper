@@ -171,12 +171,28 @@ def test_write_back_renames_and_round_trips():
         assert after[k] == pytest.approx(p, abs=1e-12)                        # numbers untouched
 
 
-def test_write_back_refuses_to_name_an_evidence_node():
+def test_write_back_names_evidence_freely_and_merges_metadata():
+    """pf reads an evidence node's name as free text (5427484): a name given
+    here is written as is; an evidence node not named keeps the conventional
+    "claim name:label". Metadata merges into what the item already has, and
+    `drop_evidence_labels` leaves no `label` on evidence nodes."""
+    import json as _json
     g = build()
+    i = ids(g)
     L = cg.load(g)
-    ev = next(iter(L.evidence.values()))
-    with pytest.raises(ValueError, match="evidence node"):
-        cg.write_back(L, {ev.id: "a name"})
+    named, other = list(L.evidence.values())[:2]
+    out = cg.write_back(L, {named.id: "A free-text observation."},
+                        metadata={i["A"]: {"decorations": {"numeric": "n"}}},
+                        edge_metadata={(i["A"], i["H"]): {"decorations": {"fuzzy": "f"}}},
+                        drop_evidence_labels=True)
+    g2 = pf.CausalGraph.from_json(out)
+    assert g2[named.id].name == "A free-text observation."
+    assert g2[other.id].name == f"{g2[other.parent].name}:{other.label}"
+    assert g2[i["A"]].metadata["decorations"] == {"numeric": "n"}
+    assert g2[i["A"]].metadata["implicit_prior"] == 0.25              # merged, not replaced
+    assert g2.edge(g2[i["A"]], g2[i["H"]]).metadata["decorations"] == {"fuzzy": "f"}
+    assert not any("label" in v for v in _json.loads(out)["variables"]
+                   if "evidence_for" in v)
 
 
 def test_skeleton_shape():

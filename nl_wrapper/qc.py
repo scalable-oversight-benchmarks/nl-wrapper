@@ -478,7 +478,9 @@ def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
         if not all(k in glossary for k in key):
             continue
         ctx = (f'Established gate: "{glossary[key[0]]}" — the account '
-               f'below describes the link WHILE this gate holds.')
+               f'below describes the link WHILE this gate holds. It reads '
+               f'"While the gate holds, should X hold, …" for X turning out '
+               f'TRUE and "Should it not, …" for X turning out FALSE.')
         edge = {"source": g["source"], "target": g["target"]}
         jobs[key] = (lambda key=key, g=g, gt=gt, edge=edge, ctx=ctx: _guard(
             {"check": "gate_text_gate", "gate": key[0], "source": key[1],

@@ -76,42 +76,75 @@ def test_mock_run_end_to_end():
 
 
 def test_document_write_back_and_sidecar():
+    import json as _json
+
+    from probability_flow.evidence import Evidence
+
+    from nl_wrapper import describe
     g = build()
     i = ids(g)
     _, res = _run(g.to_json(), qc=False)
+    doc = _json.loads(res["document"])
     g2 = pf.CausalGraph.from_json(res["document"])
+    gold = res["gold"]
     assert {v.id for v in g2.variables} == {v.id for v in g.variables}
-    assert g2[i["H"]].name == res["glossary"][i["H"]]
-    assert g2[i["A"]].description.startswith(res["gold"]["nodes"][0]["fuzzy"][:10]) or True
-    ev = g2[i["A"]].evidence
-    assert ev.name == f"{g2[i['A']].name}:report"
-    assert "Given this," in ev.description
-    side = res["decorations"]
-    assert side["semantics"] == "factors"
-    assert set(side["edges"]) == {f"{e['source']}->{e['target']}" for e in res["gold"]["edges"]}
-    assert all(v["relation_reason"] for v in side["edges"].values())
-    assert side["gates"][0]["node"] == i["G"] and side["gates"][0]["gate_reason"]
-    assert side["constitutive"][0]["operator"] == "and"
-    assert set(side["evidence"]) == {g[k].evidence.id for k in i.values() if k != i["H"]}
-    # edge text in the document: every causal edge carries its composed
-    # relation and every constitutive part its text; gate-source and
-    # evidence edges carry none
-    from probability_flow.evidence import Evidence as _Ev
-    descs = {(e.source.id, e.target.id): e.description for e in g2.edges()}
-    for key, rec in side["edges"].items():
-        s, t = key.split("->")
-        assert descs[(s, t)] == rec["fuzzy"]
-    (grp,) = side["constitutive"]
-    for part, rec in grp["parts"].items():
-        assert descs[(part, grp["target"])] == rec["fuzzy"]
-    gate_edges = {(x["node"], x["target"]) for x in side["gates"]}
-    assert gate_edges and all(descs[k] is None for k in gate_edges)
-    assert all(e.description is None for e in g2.edges() if isinstance(e.target, _Ev))
+    assert "decorations" not in res                      # the sidecar is retired
+    assert res["semantics"] == "factors"
+    assert all(e["relation_reason"] for e in gold["edges"])
+    assert gold["gates"][0]["node"] == i["G"] and gold["gates"][0]["gate_reason"]
+    (grp,) = [c for c in gold["conjunctions"] if c.get("operator")]
+    assert grp["operator"] == "and"
+    assert {ev["id"] for ev in gold["evidence"].values()} == {
+        g[k].evidence.id for k in i.values() if k != i["H"]}
+
+    # claims: name = proposition; decorations; description = template + fuzzy;
+    # the template never restates the proposition; the blurb carries no frame
+    for v in doc["variables"]:
+        if "evidence_for" in v:
+            continue
+        dec = v["metadata"]["decorations"]
+        assert set(dec) == {"numeric", "template", "fuzzy"}
+        assert v["name"] == res["glossary"][v["id"]]
+        assert v["description"] == f"{dec['template']} {dec['fuzzy']}".strip()
+        assert describe.quote(v["name"]) not in dec["template"]
+        assert not dec["fuzzy"].startswith("“")
+        assert "probability of" in dec["numeric"]
+
+    # evidence nodes: named by their observation; nothing else decorated
+    for v in doc["variables"]:
+        if "evidence_for" not in v:
+            continue
+        assert v["name"] == gold["evidence"][v["evidence_for"]]["observation"]
+        assert "description" not in v and "label" not in v
+        assert "decorations" not in (v.get("metadata") or {})
+
+    # every edge decorated; description = template + fuzzy
+    edges = {(e["source"], e["target"]): e for e in doc["edges"]}
+    for e in doc["edges"]:
+        dec = e["metadata"]["decorations"]
+        assert e["description"] == f"{dec['template']} {dec['fuzzy']}".strip(), e
+    for e in gold["edges"]:                                   # causal
+        dec = edges[(e["source"], e["target"])]["metadata"]["decorations"]
+        assert dec["fuzzy"].startswith("Should the cause hold, ")
+        assert "multiplied by" in dec["numeric"]
+    for part, rec in grp["parts"].items():                    # constitutive
+        part_dec = edges[(part, grp["target"])]["metadata"]["decorations"]
+        assert part_dec["template"] == rec["template"]
+    for gt in gold["gates"]:                                  # gate: names its cause
+        dec = edges[(gt["node"], gt["target"])]["metadata"]["decorations"]
+        assert dec["fuzzy"].startswith("While the gate holds, should “")
+        assert dec["fuzzy"].startswith(
+            f"While the gate holds, should {describe.quote(res['glossary'][gt['source']])} hold, ")
+    for cid, ev in gold["evidence"].items():                  # evidence: LR+ and its bearing
+        dec = edges[(cid, ev["id"])]["metadata"]["decorations"]
+        assert dec["fuzzy"].startswith("Given this, ")
+        assert ev["observation"].rstrip(".") not in dec["fuzzy"]
+        assert "multiplied by" in dec["numeric"]
+
     # numbers untouched by the write-back — modulo the observation policy:
     # under "true" (the default) every report is written as observed
     # positive, the state the text describes, so compare against the input
     # graph with its reports pinned the same way
-    from probability_flow.evidence import Evidence
     for v in g.variables:
         if isinstance(v, Evidence):
             v.observe(True)

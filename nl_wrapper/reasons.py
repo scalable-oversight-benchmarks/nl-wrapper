@@ -139,6 +139,18 @@ def fill_blurb(blurb, proposition):
     return f"{describe.quote(proposition)}: {b}"
 
 
+def strip_blurb_frame(filled, proposition):
+    """The blurb without its claim frame (`fill_blurb`'s inverse): the
+    sourceless stance alone, which never restates the claim. A text that
+    does not carry this proposition's frame is returned unchanged."""
+    filled = " ".join(str(filled or "").split())
+    prefix = f"{describe.quote(proposition)}: "
+    core = filled[len(prefix):] if filled.startswith(prefix) else filled
+    if core.endswith(FRAME_SUFFIX):                  # old graphs
+        core = core[:-len(FRAME_SUFFIX)].rstrip()
+    return core
+
+
 def frame_ok(filled, proposition):
     """Does a filled blurb carry exactly the deterministic frame for this
     proposition? Verification-layer check: a proposition rewritten after
@@ -630,10 +642,24 @@ def assemble_evidence(observation, effect, effect_if_absent=None):
     game's rule: a claim's virtual evidence is observed positive on its
     reveal). With `effect_if_absent` (a report observed NEGATIVE, or one
     not yet observed) a second clause follows: 'Had it not been so, …'."""
+    return (f"{evidence_observation_sentence(observation)} "
+            f"{evidence_effect_sentence(effect, effect_if_absent)}")
+
+
+def evidence_observation_sentence(observation):
+    """The observation as one sentence: what the instrument registered. In
+    the decorated document it is the evidence node's NAME."""
     obs = _clause(observation)
     if obs:
         obs = obs[0].upper() + obs[1:]
-    text = f"{obs}. {EVIDENCE_FRAME_EFFECT}{_clause(effect)}."
+    return f"{obs}."
+
+
+def evidence_effect_sentence(effect, effect_if_absent=None):
+    """'Given this, {effect}.' (plus 'Had it not been so, …' when given):
+    how the report bears on its claim, without repeating the observation.
+    In the decorated document it is the claim -> evidence edge's fuzzy."""
+    text = f"{EVIDENCE_FRAME_EFFECT}{_clause(effect)}."
     if effect_if_absent:
         text += f" {EVIDENCE_FRAME_ABSENT}{_clause(effect_if_absent)}."
     return text
@@ -813,12 +839,17 @@ influence on the outcome; it argues neither for nor against either of
 them on its own.
 
 For each listed gate write TWO clauses describing the modulated link
-WHILE THE GATE HOLDS, one per truth state of the cause:
-  - if_true: what the cause turning out TRUE then does to the odds of the
-    outcome — completes "Should the cause hold, …"; land the stated band
-    (for a switched-off link: the odds are left where they stand).
-  - if_false: what the cause turning out FALSE then does — completes
+WHILE THE GATE HOLDS, one per truth state of the cause. They are joined
+mechanically as 'While the gate holds, should “<the cause's claim>” hold,
+{if_true}. Should it not, {if_false}.', so the cause is named for you:
+  - if_true: what the CAUSE turning out TRUE then does to the odds of the
+    outcome — completes "While the gate holds, should “<cause>” hold, …";
+    land the stated band (for a switched-off link: the odds are left where
+    they stand).
+  - if_false: what the CAUSE turning out FALSE then does — completes
     "Should it not, …"; land its band (switched off: unchanged).
+Each clause is about what the cause does to the outcome under the gate,
+not about the gate itself.
 
 Rules:
   - 8-16 words per clause, starting lowercase; no connectives, no digits.
@@ -829,6 +860,21 @@ Rules:
     either holds.
 Return an entry for every listed gate, keyed by the gate, source and
 target ids exactly as given."""
+
+
+#: A gate text names the cause it modulates (user, 2026-10-13): the generic
+#: "Should the cause hold" read as the GATE on the gate's own edge.
+GATE_FRAME_TRUE = "While the gate holds, should {cause} hold, "
+GATE_FRAME_FALSE = "Should it not, "
+
+
+def assemble_gate_relation(cause_q, if_true, if_false):
+    """'While the gate holds, should “cause” hold, {if_true}. Should it not,
+    {if_false}.' — `cause_q` is the QUOTED claim of the cause whose link the
+    gate modulates; the two clauses are indexed by that cause's truth while
+    the gate holds."""
+    return (f"{GATE_FRAME_TRUE.format(cause=cause_q)}{_clause(if_true)}. "
+            f"{GATE_FRAME_FALSE}{_clause(if_false)}.")
 
 
 def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
@@ -882,8 +928,9 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
             else:
                 result[key] = {"if_true": _clause(x.if_true),
                                "if_false": _clause(x.if_false),
-                               "text": assemble_factor_relation(x.if_true,
-                                                                x.if_false)}
+                               "text": assemble_gate_relation(
+                                   describe.quote(glossary[key[1]]),
+                                   x.if_true, x.if_false)}
         pending -= set(result)
         if not pending:
             break

@@ -48,9 +48,10 @@ def _polyline(pos, bends, u, v):
     return [pos[id(u)], *(bends.get((id(u), id(v))) or []), pos[id(v)]]
 
 
-def render_figure(gold, document, title=None):
-    """Draw the document with pf's renderer and overlay the hit areas.
-    Returns the matplotlib axes."""
+def render_figure(data, document, title=None):
+    """Draw the document with pf's renderer and overlay the hit areas named
+    by the viewer's DATA (`cg_viewer.prepare`: edge ids, evidence ids, gate
+    keys). Returns the matplotlib axes."""
     from matplotlib.patches import Rectangle
     from probability_flow import viz
 
@@ -59,11 +60,10 @@ def render_figure(gold, document, title=None):
     style = viz.Style()
     scene, box, pos, _rows, _top, bends = viz.layout(g, None, None, style)
 
-    eid_of = {(e["source"], e["target"]): e["id"] for e in gold["edges"]}
-    ev_of = {nid: ev["id"] for nid, ev in (gold.get("evidence") or {}).items()}
-    gate_key = {(gt["node"], gt["source"], gt["target"]):
-                f"{gt['node']}|{gt['source']}->{gt['target']}"
-                for gt in gold.get("gates") or []}
+    eid_of = {(e["source"], e["target"]): eid for eid, e in data["edges"].items()}
+    ev_of = {ev["claim"]: evid for evid, ev in data["evidence"].items()}
+    gate_key = {(gt["node"], gt["source"], gt["target"]): key
+                for key, gt in data["gates"].items()}
 
     def _hit_path(pts, gid):
         ax.plot([p[0] for p in pts], [p[1] for p in pts], lw=9, alpha=0.0,
@@ -123,10 +123,10 @@ def render_figure(gold, document, title=None):
     return ax
 
 
-def render_svg(gold, document, title=None):
+def render_svg(data, document, title=None):
     """The tree picture as responsive SVG text with hit-area ids."""
     import matplotlib.pyplot as plt
-    ax = render_figure(gold, document, title=title)
+    ax = render_figure(data, document, title=title)
     buf = io.StringIO()
     ax.figure.savefig(buf, format="svg", dpi=DPI)
     plt.close(ax.figure)

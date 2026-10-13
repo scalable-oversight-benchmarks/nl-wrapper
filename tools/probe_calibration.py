@@ -412,19 +412,128 @@ def _first(d, *keys):
     return None
 
 
-def find_golds(run_dir):
-    """The gold-graph.json files under a run directory: the directory
-    itself (a graph's output dir), its immediate subdirectories (a set or
-    a run pack), or a gold file path."""
+#: the decorated document's file name, and the one runs before 2026-10-13 used
+DOCUMENT_NAMES = ("decorated-causal-graph.json", "decorated.causal-graph.json")
+
+
+def _graph_dirs(p):
+    """Output folders under `p`: `p` itself when it holds a document or a
+    gold file, else its immediate subdirectories that do."""
+    def holds(d):
+        return any((d / n).exists() for n in (*DOCUMENT_NAMES, "gold-graph.json"))
+    if holds(p):
+        return [p]
+    return sorted(d for d in p.iterdir() if d.is_dir() and holds(d))
+
+
+def find_sources(run_dir):
+    """[(tag, kind, path)] for every decorated graph under a run directory
+    (the directory itself — a graph's output folder — its immediate
+    subdirectories — a set or a run pack — or a document / gold file
+    path). kind "document": a decorated document carrying
+    `metadata.decorations`, read directly (`decorated.read`). kind "gold":
+    the LEGACY path for folders decorated before the document carried its
+    decorations, read from their gold-graph.json."""
     p = Path(run_dir)
     if p.is_file():
-        return [p]
-    if (p / "gold-graph.json").exists():
-        return [p / "gold-graph.json"]
-    found = sorted(p.glob("*/gold-graph.json"))
+        if p.name == "gold-graph.json":
+            return [(p.parent.name, "gold", p)]
+        return [(p.parent.name, "document", p)]
+    found = []
+    for d in _graph_dirs(p):
+        doc = next((d / n for n in DOCUMENT_NAMES if (d / n).exists()), None)
+        if doc is not None and _has_decorations(doc):
+            found.append((d.name, "document", doc))
+        elif (d / "gold-graph.json").exists():
+            found.append((d.name, "gold", d / "gold-graph.json"))
+        elif doc is not None:
+            found.append((d.name, "document", doc))         # undecorated: templates only
     if not found:
-        raise FileNotFoundError(f"no gold-graph.json in {p} or its subdirectories")
+        raise FileNotFoundError(f"no decorated document in {p} or its subdirectories")
     return found
+
+
+def _has_decorations(path):
+    doc = json.loads(Path(path).read_text())
+    return any(((x.get("metadata") or {}).get("decorations"))
+               for x in [*doc.get("variables", []), *doc.get("edges", [])])
+
+
+def harvest_document(document, *, tag="run", families=FAMILIES, variants=VARIANTS,
+                     skipped=None):
+    """Items from one decorated document (JSON text or dict), read directly:
+    each family's TEMPLATE is the item's `metadata.decorations.template`,
+    the GENERATED text its `decorations.fuzzy` (for evidence, the
+    observation — the evidence node's name — then the edge's fuzzy, the
+    text the evidence gate judges); the numbers come from pf through the
+    adapter. An undecorated document gives template items only (the
+    templates computed from the numbers). `skipped` (a Counter) collects
+    why anything was left out."""
+    from nl_wrapper import decorated
+    skipped = skipped if skipped is not None else Counter()
+    data = decorated.read(document)
+    prop = {nid: n["proposition"] for nid, n in data["nodes"].items()}
+    items = []
+
+    def generated(family, text, add):
+        if "generated" not in variants:
+            return
+        if text:
+            add(text)
+        else:
+            skipped[f"{family}: no generated text"] += 1
+
+    if "credence" in families:
+        for nid, n in data["nodes"].items():
+            if pf_core.is_axiom(n):
+                skipped["credence: axiom (no credence text)"] += 1
+                continue
+            if "template" in variants:
+                items.append(_credence_item(tag, nid, n, prop[nid], n["template"], "template"))
+            generated("credence", n["blurb"], lambda t, nid=nid, n=n: items.append(
+                _credence_item(tag, nid, n, prop[nid], t, "generated")))
+    if "relation" in families:
+        for e in data["edges"].values():
+            up, down = float(e["up"]), float(e["down"])
+            sp, tp = prop[e["source"]], prop[e["target"]]
+            key = f"{e['source']}->{e['target']}"
+
+            def add(text, variant, up=up, down=down, sp=sp, tp=tp, key=key):
+                items.append(_factor_item("relation", tag, key, up, down, text,
+                                          relation_prompt(up, down, sp, tp, text), variant))
+            if "template" in variants:
+                add(e["template"], "template")
+            generated("relation", e["relation"], lambda t, add=add: add(t, "generated"))
+    if "gate" in families:
+        for g in data["gates"].values():
+            if g.get("up") is None or g.get("down") is None:
+                skipped["gate: no up/down factors"] += 1
+                continue
+            up, down = float(g["up"]), float(g["down"])
+            gp, sp, tp = prop[g["node"]], prop[g["source"]], prop[g["target"]]
+            key = f"{g['node']}:{g['source']}->{g['target']}"
+            meta = {"effect": g.get("effect")}
+
+            def add(text, variant, g=g, up=up, down=down, gp=gp, sp=sp, tp=tp,
+                    key=key, meta=meta):
+                items.append(_factor_item("gate", tag, key, up, down, text,
+                                          gate_prompt(g, gp, sp, tp, text), variant, meta))
+            if "template" in variants:
+                add(g["template"], "template")
+            generated("gate", g["reason"], lambda t, add=add: add(t, "generated"))
+    if "evidence" in families:
+        for evid, ev in data["evidence"].items():
+            if ev.get("p_if") is None or ev.get("p_if_not") is None:
+                skipped["evidence: categorical (no p_if/p_if_not)"] += 1
+                continue
+            claim = prop[ev["claim"]]
+            key = f"{evid}->{ev['claim']}"
+            if "template" in variants:
+                items.append(_evidence_item(tag, key, ev, claim, ev["template"], "template"))
+            text = f"{ev['observation']} {ev['reason']}" if ev["reason"] else None
+            generated("evidence", text, lambda t, ev=ev, claim=claim, key=key: items.append(
+                _evidence_item(tag, key, ev, claim, t, "generated")))
+    return items
 
 
 def _fill_from_decorations(gold, dec):
@@ -466,7 +575,9 @@ def _fill_from_decorations(gold, dec):
 
 def harvest_gold(gold, *, tag="run", glossary=None, decorations=None,
                  families=FAMILIES, variants=VARIANTS, skipped=None):
-    """Items from one decorated gold graph: each family's TEMPLATE
+    """LEGACY — items from the gold-graph.json of a folder decorated before
+    the document carried its decorations (see `harvest_document` for the
+    current path): each family's TEMPLATE
     re-rendered by describe.* on the real proposition and numbers, and the
     GENERATED text as decorated. Tolerates the pre-rename field names
     (prior / prior_reason / lr_reason ...). `skipped` (a Counter) collects
@@ -575,14 +686,18 @@ def harvest_gold(gold, *, tag="run", glossary=None, decorations=None,
 
 
 def run_items(run_dir, families=FAMILIES, variants=VARIANTS, skipped=None):
-    """Harvest every gold graph under `run_dir` (see find_golds)."""
+    """Harvest every decorated graph under `run_dir` (see find_sources)."""
     items = []
-    for gp in find_golds(run_dir):
-        d = gp.parent
+    for tag, kind, path in find_sources(run_dir):
+        if kind == "document":
+            items += harvest_document(path.read_text(), tag=tag, families=families,
+                                      variants=variants, skipped=skipped)
+            continue
+        d = path.parent
         gl = d / "glossary.json"
         dec = d / "decorations.json"
         items += harvest_gold(
-            json.loads(gp.read_text()), tag=d.name,
+            json.loads(path.read_text()), tag=tag,
             glossary=json.loads(gl.read_text()) if gl.exists() else None,
             decorations=json.loads(dec.read_text()) if dec.exists() else None,
             families=families, variants=variants, skipped=skipped)
@@ -929,8 +1044,9 @@ def parse_args(argv=None):
                          "synthetic items are template-only)")
     ap.add_argument("--source", choices=["synthetic", "run"], default="synthetic")
     ap.add_argument("--run-dir", default=None,
-                    help="a decorated graph's output dir (holds gold-graph.json), "
-                         "or a set / pack dir whose subdirectories do")
+                    help="a decorated graph's output dir (holds "
+                         "decorated-causal-graph.json), a set / pack dir whose "
+                         "subdirectories do, or a document path")
     ap.add_argument("--votes", type=int, default=3,
                     help="judge calls per item per repeat (aggregated by median)")
     ap.add_argument("--repeats", type=int, default=1,

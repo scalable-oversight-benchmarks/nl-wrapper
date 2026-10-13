@@ -45,14 +45,19 @@ worst items individually.
   - `--points-per-band k` uses k interior points per band instead of the
     representative. Relations grow as (14k+1)².
 - `--source run --run-dir D` harvests a decorated run: `D` is a graph's
-  output directory (it holds `gold-graph.json`), or a set/pack directory
-  whose subdirectories hold one. Templates are re-rendered on the real
-  propositions and numbers. Generated texts come from the gold, filled
-  from `decorations.json` where the gold lacks them. Both the current
-  field names and the pre-rename ones (`prior`, `prior_reason`,
-  `lr_reason`, …) are read. Anything left out is counted under
-  `skipped`: axioms, edges with only an `lr`, categorical evidence, and
-  items with no generated text.
+  output directory (it holds `decorated-causal-graph.json`), a set/pack
+  directory whose subdirectories hold one, or a document path. The
+  document is read directly (`nl_wrapper.decorated`): each item's
+  template and generated text are its `metadata.decorations.template`
+  and `.fuzzy` (for evidence, the observation — the evidence node's
+  name — followed by the edge's fuzzy, the text the evidence gate
+  judges); the numbers come from pf through the adapter. A folder
+  decorated before the document carried its decorations falls back to
+  its `gold-graph.json` (templates re-rendered, generated texts from the
+  gold, filled from `decorations.json`; current and pre-rename field
+  names). Anything left out is counted under `skipped`: axioms, edges
+  with only an `lr`, categorical evidence, and items with no generated
+  text.
 - `--limit N` keeps at most N items per group, for a cheap pilot.
 
 ## Running

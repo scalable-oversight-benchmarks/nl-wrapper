@@ -71,9 +71,12 @@ def test_checkpoint_resume_preserves_the_new_text_families(tmp_path):
     for kind in ("evidence", "gate_texts", "constituent_texts", "prior_blurbs",
                  "edge_reasons", "annotate_edges"):
         assert second.kinds.get(kind, 0) == 0, (kind, second.kinds)
-    assert res2["decorations"]["evidence"] == res1["decorations"]["evidence"]
-    assert res2["decorations"]["gates"] == res1["decorations"]["gates"]
-    assert res2["decorations"]["constitutive"] == res1["decorations"]["constitutive"]
+    # the resumed run's document carries the same text: every name,
+    # description and decoration of every variable and edge
+    d1, d2 = json.loads(res1["document"]), json.loads(res2["document"])
+    assert d2["variables"] == d1["variables"] and d2["edges"] == d1["edges"]
+    assert res2["gold"]["evidence"] == res1["gold"]["evidence"]
+    assert res2["gold"]["gates"] == res1["gold"]["gates"]
     assert res2["glossary"] == res1["glossary"]
 
 

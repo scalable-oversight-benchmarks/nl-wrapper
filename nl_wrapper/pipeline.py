@@ -23,7 +23,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from . import annotate, causal_graph, chunking, describe, pf_core, topic_select
+from . import annotate, causal_graph, chunking, describe, pf_core, reasons, topic_select
 from . import calibration as C
 from .client import DEFAULT_MODELS, LLMClient, ModelRouter
 from .decoration import build_glossary, decorate, dedup_glossary, structure_qc_report
@@ -34,6 +34,12 @@ from .util import trunc as _trunc
 # client.DEFAULT_MODELS): cheap open model everywhere, Sonnet on the
 # restatement gate.
 _DEF_PROVIDER = DEFAULT_MODELS["default"].partition("/")[0]
+
+#: the main output's file name; runs before 2026-10-13 wrote it as
+#: "decorated.causal-graph.json" (`LEGACY_DOCUMENT_FILE`), which readers of an
+#: output folder still accept
+DOCUMENT_FILE = "decorated-causal-graph.json"
+LEGACY_DOCUMENT_FILE = "decorated.causal-graph.json"
 _DEF_JUDGE_PROVIDER, _, _DEF_JUDGE_MODEL = \
     DEFAULT_MODELS["restatement_gate"].partition("/")
 
@@ -584,10 +590,15 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                            evidence_texts=extras.get("evidence_texts"),
                            gate_texts=extras.get("gate_texts"),
                            constituent_texts=extras.get("constituent_texts"))
-    document = decorations = None
+    document = None
     if loaded is not None:
-        document, decorations = _write_document(loaded, gold,
-                                                evidence_observed=evidence_observed)
+        document = _write_document(
+            loaded, gold, evidence_observed=evidence_observed,
+            compose={"credence_template": credence_template,
+                     "credence_reason": credence_reason,
+                     "relation_template": relation_template,
+                     "relation_reason": relation_reason},
+            log=log)
     p["rep"].stage(f"Stage 3 · decorate "
                    f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
     usage = client.usage_total()
@@ -600,7 +611,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     return {"topic": p["topic"], "hypothesis_negated": p["negate_hypothesis"],
             "semantics": C.SEMANTICS,
             "glossary": glossary, "gold": gold,
-            "document": document, "decorations": decorations,
+            "document": document,
             "qc": qc_report, "usage": usage}
 
 
@@ -622,59 +633,95 @@ def refuse_unsupported_definitions(defs):
         f"definitions (pf's generator default) to decorate it.")
 
 
-def _write_document(loaded, gold, evidence_observed=None):
-    """The decorated 1.x document (name/description written back through
-    pf's writer) and the decoration SIDECAR — every field the schema has no
-    slot for yet (docs/cpt-schema-mode-spec.md §2b), keyed by variable id,
-    "source->target" edge key, and gate key. Returns (json text, dict)."""
+def _write_document(loaded, gold, evidence_observed=None, compose=None,
+                    log=None):
+    """The decorated 1.x document, written through pf's writer in the
+    decoration format (docs/document-format.md). Returns the JSON text."""
+    return causal_graph.write_back(
+        loaded, evidence_observed=evidence_observed, drop_evidence_labels=True,
+        **_document_fields(gold, compose or {}, log=log))
+
+
+def _document_fields(gold, compose, log=None):
+    """write_back's keyword arguments for the decoration format: every
+    claim and every edge gets `metadata.decorations = {numeric, template,
+    fuzzy}` and `description` = template + fuzzy (per the composition
+    flags); a claim's `name` is its proposition; an evidence node is NAMED
+    by its observation and carries no decorations or description — its
+    bearing on the claim is decorated on the claim -> evidence edge."""
+    ct, cr = compose.get("credence_template", True), compose.get("credence_reason", True)
+    rt, rr = compose.get("relation_template", True), compose.get("relation_reason", True)
+    names, descs, meta, edescs, emeta = {}, {}, {}, {}, {}
+
+    def dec(numeric, template, fuzzy):
+        return {"decorations": {"numeric": numeric, "template": template,
+                                "fuzzy": fuzzy or ""}}
+
     nodes = {n["id"]: n for n in gold["nodes"]}
-    props = {nid: n["proposition"] for nid, n in nodes.items()}
-    descs = {nid: n["fuzzy"] for nid, n in nodes.items()}
-    side = {"schema": gold.get("schema"), "semantics": C.SEMANTICS,
-            "hypothesis": gold.get("hypothesis"),
-            "variables": {}, "evidence": {}, "edges": {}, "gates": [],
-            "constitutive": []}
+    prop = {nid: n["proposition"] for nid, n in nodes.items()}
+    # claims
     for nid, n in nodes.items():
-        side["variables"][nid] = {
-            k: n[k] for k in ("proposition", "fuzzy", "credence_template",
-                              "credence_reason", "credence")
-            if k in n}
-    for nid, ev in (gold.get("evidence") or {}).items():
-        descs[ev["id"]] = ev["fuzzy"]
-        side["evidence"][ev["id"]] = {
-            "claim": nid, "observation": ev.get("observation"),
-            "fuzzy": ev["fuzzy"],
-            "observation_template": ev.get("observation_template"),
-            "observation_reason": ev.get("observation_reason")}
+        tmpl = describe.claim_template(n)
+        fuzzy = reasons.strip_blurb_frame(n.get("credence_reason"), n["proposition"])
+        names[nid] = n["proposition"]
+        descs[nid] = describe.compose_description(tmpl, fuzzy, use_template=ct,
+                                                  use_fuzzy=cr)
+        meta[nid] = dec(describe.claim_numeric(n), tmpl, fuzzy)
+    # causal edges
     for e in gold["edges"]:
-        side["edges"][f"{e['source']}->{e['target']}"] = {
-            k: e[k] for k in ("proposition", "fuzzy", "relation_template",
-                              "relation_reason", "up", "down")
-            if k in e}
-    for g in gold.get("gates") or []:
-        side["gates"].append({k: g.get(k) for k in
-                              ("node", "source", "target", "effect",
-                               "gate_template", "gate_reason", "fuzzy")})
+        key = (e["source"], e["target"])
+        s, t = describe.quote(prop[e["source"]]), describe.quote(prop[e["target"]])
+        tmpl = describe.factor_template(e["up"], e["down"], s, t)
+        fuzzy = e.get("relation_reason") or ""
+        edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
+                                                   use_fuzzy=rr)
+        emeta[key] = dec(describe.factor_numeric(e["up"], e["down"], s, t), tmpl, fuzzy)
+    # constitutive edges (part -> whole)
     for c in gold.get("conjunctions") or []:
-        if c.get("operator"):
-            side["constitutive"].append(
-                {"target": c["target"], "operator": c["operator"],
-                 "leak": c.get("leak", 0.0), "parts": c.get("parts", {})})
-    # the edge text the document now has a slot for (pf 1.4's
-    # `edges[].description`): each causal edge's composed relation, and each
-    # constitutive part's text on its part -> whole edge. A gate source's
-    # edge and an evidence node's edge get none: gate text describes the
-    # edge it modulates, and a report's text already sits on its node.
-    edge_descs = {(e["source"], e["target"]): e["fuzzy"]
-                  for e in gold["edges"] if e.get("fuzzy")}
-    for c in gold.get("conjunctions") or []:
+        if not c.get("operator"):
+            continue
+        t = describe.quote(prop[c["target"]])
         for part, rec in (c.get("parts") or {}).items():
-            if rec.get("fuzzy"):
-                edge_descs[(part, c["target"])] = rec["fuzzy"]
-    text = causal_graph.write_back(loaded, props, descs,
-                                   evidence_observed=evidence_observed,
-                                   edge_descriptions=edge_descs)
-    return text, side
+            s = describe.quote(prop[part])
+            tmpl = rec.get("template") or describe.constituent_template(
+                c["operator"], s, t, c.get("leak") or 0.0)
+            fuzzy = rec.get("reason") or ""
+            key = (part, c["target"])
+            edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
+                                                       use_fuzzy=rr)
+            emeta[key] = dec(describe.constituent_numeric(
+                c["operator"], s, t, c.get("leak") or 0.0), tmpl, fuzzy)
+    # gate edges (the gate node -> the target of the edge it modulates)
+    for gt in gold.get("gates") or []:
+        g = describe.quote(prop[gt["node"]])
+        s, t = describe.quote(prop[gt["source"]]), describe.quote(prop[gt["target"]])
+        tmpl = gt.get("gate_template") or describe.gate_template(gt, g, s, t)
+        fuzzy = gt.get("gate_reason") or ""
+        key = (gt["node"], gt["target"])
+        edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
+                                                   use_fuzzy=rr)
+        emeta[key] = dec(describe.gate_numeric(gt, g, s, t), tmpl, fuzzy)
+    # evidence: the node is named by its observation; the claim -> evidence
+    # edge carries the report's bearing on its claim
+    taken = set(names.values())
+    for cid, ev in (gold.get("evidence") or {}).items():
+        cq = describe.quote(prop[cid])
+        obs = ev.get("observation") if ev.get("observation_reason") else None
+        if obs and obs not in taken:
+            names[ev["id"]] = obs
+            taken.add(obs)
+        elif obs and log:
+            log(f"evidence {ev['id']}: observation duplicates another name; "
+                f"kept the conventional name")
+        descs[ev["id"]] = None
+        tmpl = ev.get("observation_template") or describe.evidence_template(ev, cq)
+        fuzzy = ev.get("observation_effect") or ""
+        key = (cid, ev["id"])
+        edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
+                                                   use_fuzzy=rr)
+        emeta[key] = dec(describe.evidence_numeric(ev, cq), tmpl, fuzzy)
+    return {"propositions": names, "descriptions": descs, "metadata": meta,
+            "edge_descriptions": edescs, "edge_metadata": emeta}
 
 
 # ── offline oracle mock (no API) ───────────────────────────────────────────
@@ -1169,22 +1216,14 @@ def main():
               hypothesis=args.hypothesis,
               evidence_observed=args.evidence_observed)
 
-    (out / "glossary.json").write_text(json.dumps(res["glossary"], indent=2))
-    # enriched gold graph (built in run()): every node/edge carries `proposition`
-    # (NL description) + `fuzzy` (worded, numbers->phrases), from the canonical
-    # glossary wording.
-    (out / "gold-graph.json").write_text(json.dumps(res["gold"], indent=2))
     written_qc = []
     if res.get("qc") is not None:
         (out / "qc_report.json").write_text(json.dumps(res["qc"], indent=2))
         written_qc = ["qc_report.json"]
     if res.get("document") is not None:
-        # the decorated document (pf's writer) + the field sidecar
-        (out / "decorated.causal-graph.json").write_text(res["document"])
-        (out / "decorations.json").write_text(json.dumps(res["decorations"],
-                                                         indent=2))
-        written = ["glossary.json", "gold-graph.json", *written_qc,
-                   "decorated.causal-graph.json", "decorations.json"]
+        # the decorated document (pf's writer), the main output
+        (out / DOCUMENT_FILE).write_text(res["document"])
+        written = [DOCUMENT_FILE, *written_qc]
         try:
             causal_graph.render_png(res["document"], out / "causal-graph.png",
                                     title=out.name)
@@ -1193,8 +1232,7 @@ def main():
             print(f"(causal-graph.png skipped: {e})", flush=True)
         try:
             from . import cg_viewer
-            cg_viewer.write_viewer({"gold": res["gold"],
-                                    "document": res["document"]},
+            cg_viewer.write_viewer(res["document"],
                                    out / "viewer.html", title=out.name)
             written.append("viewer.html")
         except Exception as e:  # noqa: BLE001
@@ -1204,6 +1242,12 @@ def main():
               f"{u['calls']} calls, {u['in']:,}+{u['out']:,} tok, "
               f"${u['cost']:.4f} ===", flush=True)
         print(f"Wrote {out}/: {', '.join(written)}")
+        print(f"API log: {log_path}", flush=True)
+    else:
+        # a hand-built skeleton dict (no probability-flow document to
+        # decorate): the enriched gold is the run's only record
+        (out / "gold-graph.json").write_text(json.dumps(res["gold"], indent=2))
+        print(f"Wrote {out}/: {', '.join(['gold-graph.json', *written_qc])}")
         print(f"API log: {log_path}", flush=True)
 
 

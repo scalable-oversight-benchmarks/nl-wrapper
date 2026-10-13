@@ -1,0 +1,102 @@
+# The decorated document format
+
+nl-wrapper writes its main output, `decorated-causal-graph.json`, as a
+probability-flow causal-graph document (pf 1.4.2 or later) with the decoration
+text laid out as described here. The graph, its CPDs and every number are the
+input document's; decoration adds names, descriptions and
+`metadata.decorations`.
+
+## The three decoration fields
+
+Every claim and every edge carries `metadata.decorations` with three strings:
+
+| Field | Content |
+|---|---|
+| `template` | a fixed sentence built mechanically from the item's numbers, with **band words** in place of numbers |
+| `numeric` | the same sentence with the band words replaced by the exact numbers |
+| `fuzzy` | the model-written text for the item, which conveys the same strength in prose |
+
+The item's `description` is `template + " " + fuzzy`. The run's composition
+flags (`--credence-template`, `--credence-reason` for claims;
+`--relation-template`, `--relation-reason` for edges) can leave either part out
+of the description; the decorations always hold all three.
+
+`numeric` states the answer exactly. It is for checking and calibration, never
+for a judge. pf's `reveal.induce` keeps metadata in a revealed subgraph, so
+whatever renders text for a judge must not show `metadata`, or at least
+`decorations.numeric`.
+
+## Variables
+
+**Claims.** `name` is the claim's proposition. `metadata.decorations`:
+
+- `template`: the claim's **starting credence** (what to believe before
+  anything else in the case is revealed) in band words, without restating the
+  proposition: "Before anything else in the case is revealed, this claim is as
+  likely as not to be true." The hypothesis begins "This is the question in
+  dispute."; an axiom (a root at credence 1) reads "This is taken as given".
+- `numeric`: "… this claim has a probability of 0.4214 of being true."
+- `fuzzy`: the starting-credence blurb, a sourceless stance that refers to the
+  claim as "this".
+
+The starting credence is the claim's posterior in
+`reveal.induce(graph, revealed={claim})` with the claim's own evidence
+un-observed: revealed alone, every parent folds in at its implicit prior.
+
+**Evidence nodes.** `name` is the **observation**, what the instrument
+registered. No description, no decorations, no `label`. `evidence_for` names
+the claim and `observed` is `true` under the game's rule that every report is
+on file and positive. How the report bears on its claim is decorated on the
+claim → evidence edge.
+
+## Edges
+
+| Edge | Recognised by | `template` / `numeric` | `fuzzy` |
+|---|---|---|---|
+| Causal | `kind: "causal"`, not a gate source | both odds factors in band words / exact | "Should the cause hold, … Should it not, …" |
+| Constitutive (part → whole) | `kind: "constitutive"` | the part's role under `and` / `or`, plus the leak / the exact leak | the part's text, about its own part and the whole only |
+| Gate | `kind: "causal"`, source listed in the target CPD's `gates` | the gated link's factors while the gate holds / exact | "While the gate holds, should “cause” hold, … Should it not, …" |
+| Evidence (claim → evidence) | target is an evidence node | the report's effect on the claim / the exact LR+ | "Given this, …", without repeating the observation |
+
+- **Odds factors.** For an edge of weight `w` bits whose cause has implicit
+  prior `q`: up = 2^((1−q)·w) is what the cause turning out true multiplies
+  the outcome's odds by; down = 2^(−q·w) is what it turning out false does.
+- **Gates.** A gate source has weight 0 on the target; while it holds, the
+  modulated parent's weight is replaced by `weight_when_gated`. The gate's text
+  sits on the gate's own edge and describes the modulated link while the gate
+  holds, with the gated factors.
+- **Evidence.** LR+ = P(report | claim true) / P(report | claim false). Under
+  the positive-report rule it is the only number the evidence contributes.
+- **Leak.** The probability that a definitional whole holds regardless of its
+  parts. The template mentions it only at 0.005 or above.
+
+## Band words
+
+| Starting credence | Band | | Factor (or its inverse) | Band |
+|---|---|---|---|---|
+| 0 | impossible | | 1 – 1.61 | faint |
+| 0 – 0.15 | very unlikely | | 1.61 – 2.45 | weak |
+| 0.15 – 0.40 | unlikely | | 2.45 – 3.87 | noticeable |
+| 0.40 – 0.60 | an even chance | | 3.87 – 6.32 | moderate |
+| 0.60 – 0.85 | likely | | 6.32 – 9.80 | firm |
+| 0.85 – 1 | very likely | | 9.80 – 18.97 | strong |
+| 1 | beyond dispute | | above 18.97 | compelling |
+
+The bands are provisional until they are measured against how readers decode
+the wording (`tools/probe_calibration.py`).
+
+## Ids and open items
+
+- **Ids.** pf's generator assigns claim ids `n0`, `n1`, … and gives each
+  evidence node its claim's id plus `-ve` (`n12-ve`). nl-wrapper keeps
+  whatever ids its input has.
+- **`evidence_for`.** Proposed for removal once pf identifies evidence by its
+  id; until then it stays, because pf finds evidence nodes through it.
+- **Other output files.** `decorations.json`, `glossary.json` and
+  `gold-graph.json` are no longer written for a document; the run writes
+  the decorated document, `qc_report.json`, `causal-graph.png`,
+  `viewer.html`, the call log and the checkpoint. nl-wrapper's own tools
+  (the viewer, `tools/probe_calibration.py`, `tools/measure_calibration.py`)
+  read the decorated document (`nl_wrapper.decorated`); the probe tool
+  falls back to `gold-graph.json` only for folders decorated before the
+  document carried its decorations.

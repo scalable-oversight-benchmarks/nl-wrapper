@@ -8,9 +8,9 @@ virtual-evidence report — the decorated **gold graph** that the reveal
 game consumes.
 
 ```
-   document.causal-graph.json ──▶  decorated.causal-graph.json + decorations.json
-   (pf 1.x, numbers)                (every claim/edge/gate/report: proposition + worded text)
-                                    + gold-graph.json, glossary.json, qc_report.json, viewer.html
+   document.causal-graph.json ──▶  decorated-causal-graph.json
+   (pf 1.x, numbers)                (every claim/edge: proposition + numeric/template/fuzzy text)
+                                    + qc_report.json, causal-graph.png, viewer.html
 ```
 
 The pipeline reads a probability-flow 1.x causal-graph document in and
@@ -182,10 +182,8 @@ Topic clash grades (how much real-world domain knowledge fights the graph's numb
 
 | File | Contents |
 |------|----------|
-| `glossary.json` | `node_id → one-line proposition`. |
-| `decorated.causal-graph.json` | The input document with every claim's `name` set to its proposition, every variable's `description` to its revealed text, and every causal edge's and constitutive part's `description` to its relation text (pf's own writer; every report pinned observed positive). |
-| `decorations.json` | The sidecar: every text field, including the ones the document has no slot for (gate text, templates and model-written parts separately). |
-| `gold-graph.json` | The skeleton + this run's propositions + the gold numbers, each node/edge carrying a `proposition` and a `fuzzy` (words-not-numbers) description — plus every composed fuzzy variant whatever the flags: `credence_template` / `relation_template` and the raw `credence_reason` / `relation_reason` (the both-on composition is `fuzzy` itself). |
+| `decorated-causal-graph.json` | The main output: the input document, decorated. Every claim and edge carries `metadata.decorations = {numeric, template, fuzzy}` and a `description` (template + fuzzy); a claim's `name` is its proposition; an evidence node is named by its observation. Written by pf's own writer, every report observed positive. Format: [docs/document-format.md](docs/document-format.md). |
+| `gold-graph.json` | Only for a hand-built skeleton dict (no probability-flow document to decorate): the skeleton + this run's propositions and texts. A document run writes none; the viewer and the calibration tools read the decorated document. |
 | `qc_report.json` | Per-gate QC results: what was checked, flagged, repaired, and left unresolved; the verification sweep(s); healing-round before/after diffs; and the spend breakdown. |
 | `decoration_checkpoint.json` | Atomic progress checkpoint (topic, annotations, reasons, blurbs, judged fingerprints) — see `--resume`. |
 | `causal-graph.png`, `viewer.html` | pf's picture and the interactive viewer (see the causal-graph section). |
@@ -407,15 +405,16 @@ PYTHONPATH="<pf checkout>:." python -m nl_wrapper examples/causal-graph-fixture.
 PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seeds 1-10 --preset medium --viewer
 ```
 
-Outputs add `decorated.causal-graph.json` (the input document with `name` /
-`description` written back through pf's own writer — ids untouched, evidence
-names re-derived — and each causal edge's relation and each constitutive
-part's text in `edges[].description`, pf 1.4's edge text field, which
-`reveal.induce` carries into a revealed subgraph) and `decorations.json`, the
-sidecar of every text field (it repeats the document's text and adds what the
-schema has no slot for: gate text, and the template and model-written parts
-of every composed text), `causal-graph.png` (pf's renderer) and `viewer.html` —
-the interactive viewer for these decorations (`nl_wrapper.cg_viewer`, also
+Outputs add `decorated-causal-graph.json` (the input document decorated in
+the format of [docs/document-format.md](docs/document-format.md), written
+through pf's own writer with ids untouched: per claim and per edge
+`metadata.decorations = {numeric, template, fuzzy}` and a `description`;
+claims named by their propositions, evidence nodes by their observations;
+pf's `reveal.induce` carries all of it into a revealed subgraph),
+`causal-graph.png` (pf's renderer) and `viewer.html` — the interactive
+viewer for these decorations, read straight off the decorated document
+(`nl_wrapper.cg_viewer` over `nl_wrapper.decorated`: text from the
+document's names, descriptions and decorations, numbers from pf; also
 reached through `tools/graph_viewer.py <dir-or-document> [--layout
 tree|layered]`): by default pf's own tree picture (`probability_flow.viz.
 render`, wired in `nl_wrapper.cg_tree`) — causes above effects in ranks,

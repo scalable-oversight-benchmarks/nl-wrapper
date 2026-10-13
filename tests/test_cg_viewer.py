@@ -1,193 +1,174 @@
-# ruff: noqa: E501 — hand-made gold with long text fields
-"""The interactive viewer for probability-flow decorations. The hand-made
-gold below needs no pf at all (beliefs are a convenience that degrade to
-nothing); the last tests build a real decoration and need pf."""
+"""The interactive viewer, read straight off the decorated document: text from
+its names, descriptions and `metadata.decorations`, numbers from pf through
+the adapter. Needs the probability-flow 1.x package (skips otherwise)."""
 import json
+from pathlib import Path
 
 import pytest
 
-from nl_wrapper import cg_viewer
+pf = pytest.importorskip("probability_flow")
+if not hasattr(pf, "CausalGraph"):
+    pytest.skip("probability-flow 1.x (causal-graph) not on the path", allow_module_level=True)
 
-GOLD = {
-    "schema": "causal-graph", "semantics": "factors",
-    "hypothesis": "h",
-    "nodes": [
-        {"id": "a", "kind": "root", "credence": 0.3,
-         "proposition": "A holds", "fuzzy": "“A holds”: going in, likely.",
-         "credence_reason": "“A holds”: going in, this is unlikely.",
-         "credence_template": "Before anything else in the case is revealed, the claim “A holds” is unlikely to be true."},
-        {"id": "g", "kind": "root", "credence": 0.2,
-         "proposition": "G holds", "fuzzy": "g fuzzy"},
-        {"id": "c", "kind": "root", "credence": 0.6, "proposition": "C part"},
-        {"id": "d", "kind": "root", "credence": 0.4, "proposition": "D part"},
-        {"id": "b", "kind": "definitional", "operator": "and",
-         "credence": 0.24, "proposition": "B whole", "fuzzy": "b fuzzy"},
-        {"id": "h", "hypothesis": True, "kind": "additive", "credence": 0.42,
-         "proposition": "H is the question", "fuzzy": "“H is the question”: even. The question in dispute…"},
-        {"id": "e", "kind": "additive", "credence": 0.17,
-         "proposition": "E effect", "fuzzy": "e fuzzy"},
-    ],
-    "edges": [
-        {"id": "e1", "source": "a", "target": "h", "lr": 8.0,
-         "up": 4.7568, "down": 0.5946, "gate_id": "g",
-         "gate": {"node": "g", "up": 1.0, "down": 1.0, "effect": "removed"},
-         "proposition": "“A holds” makes “H is the question” more likely.",
-         "fuzzy": "Should the cause hold, odds climb. Should it not, odds sink. Overall, …",
-         "relation_reason": "Should the cause hold, odds climb. Should it not, odds sink.",
-         "relation_template": "Taking “A holds”: …"},
-        {"id": "e2", "source": "b", "target": "h", "lr": 4.0,
-         "up": 2.0, "down": 0.5, "proposition": "p", "fuzzy": "f", "relation_reason": "r",
-         "relation_template": "t"},
-        {"id": "e3", "source": "h", "target": "e", "lr": 16.0,
-         "up": 4.0, "down": 0.25, "proposition": "p", "fuzzy": "f", "relation_reason": "r",
-         "relation_template": "t"},
-    ],
-    "gates": [{"node": "g", "source": "a", "target": "h", "up": 1.0, "down": 1.0,
-               "effect": "removed", "weight_gated": 0.0,
-               "gate_template": "While g holds, …", "gate_reason": "Should the cause hold, nothing. Should it not, nothing.",
-               "fuzzy": "gate fuzzy"}],
-    "conjunctions": [{"target": "b", "sources": ["c", "d"], "operator": "and", "leak": 0.0,
-                      "parts": {"c": {"template": "ct", "reason": "cr", "fuzzy": "cf"},
-                                "d": {"template": "dt", "reason": "dr", "fuzzy": "df"}}}],
-    "evidence": {
-        "a": {"id": "a:report", "label": "report", "p_if": 0.9, "p_if_not": 0.3,
-              "lr_plus": 3.0, "observed": None, "states": [False, True],
-              "rows": [[0.7, 0.3], [0.1, 0.9]], "observation": "A ledger entry.",
-              "fuzzy": "A ledger entry. Were the claim true, …", "observation_reason": "A ledger entry. Were …",
-              "observation_template": "Were “A holds” true, such a report would be very likely; were it false, it would be unlikely."},
-        "e": {"id": "e:report", "label": "report", "p_if": 0.9, "p_if_not": 0.3,
-              "lr_plus": 3.0, "observed": True, "states": [False, True],
-              "rows": [[0.7, 0.3], [0.1, 0.9]], "observation": "E was logged.",
-              "fuzzy": "E was logged. Were …"},
-    },
-}
+from _cg_fixture import build, ids  # noqa: E402
+
+from nl_wrapper import cg_viewer, pipeline  # noqa: E402
+from nl_wrapper.client import LLMClient  # noqa: E402
+
+SHOWCASE = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.causal-graph.json"
 
 
-def test_hit_areas_for_every_item(tmp_path):
-    out = cg_viewer.write_viewer(GOLD, tmp_path / "v.html", title="t")
-    page = out.read_text()
-    assert page.count('id="hit:node:') == len(GOLD["nodes"])
-    assert page.count('id="hit:edge:') == len(GOLD["edges"])
-    assert page.count('id="badge:hit:edge:') == len(GOLD["edges"])
-    assert page.count('id="hit:gate:') == 1
-    assert page.count('id="hit:conj:') == 2
-    assert page.count('id="hit:ev:') == 2
-    assert "const DATA" in page and "<script" in page
-    data = json.loads(page.split("const DATA = ", 1)[1].split(";</script>", 1)[0])
-    assert data["edges"]["e1"]["gate"] == "g|a->h"
-    assert data["gates"]["g|a->h"]["edge"] == "e1" and data["gates"]["g|a->h"]["effect"] == "removed"
-    assert data["nodes"]["g"]["gates"] == ["g|a->h"] and data["nodes"]["a"]["gated"] == ["g|a->h"]
-    assert data["nodes"]["b"]["constituents"] == ["c", "d"] and data["nodes"]["c"]["parts_of"] == ["b"]
-    assert data["nodes"]["a"]["evidence"] == "a:report"
-    assert data["evidence"]["e:report"]["observed"] is True
-    assert "promotes h" in data["edges"]["e1"]["effect"]
-    assert data["beliefs"] == {}                  # no document: no beliefs, no crash
-
-
-def test_tree_is_the_default_and_layered_the_fallback(tmp_path):
-    """Without a document the tree picture (pf's renderer) cannot be drawn:
-    the viewer falls back to the plain layered SVG. The radial picture is
-    gone and is refused."""
-    out = cg_viewer.write_viewer(GOLD, tmp_path / "r.html", title="t")   # tree default
-    page = out.read_text()
-    assert 'class="wrap "' in page                            # layered fallback, not mpl
-    assert page.count('id="hit:node:') == len(GOLD["nodes"])
-    layered = cg_viewer.write_viewer(GOLD, tmp_path / "l.html", layout_name="layered")
-    assert layered.read_text().count('id="hit:node:') == len(GOLD["nodes"])
-    with pytest.raises(ValueError, match="radial"):
-        cg_viewer.write_viewer(GOLD, tmp_path / "x.html", layout_name="radial")
-    with pytest.raises(ValueError, match="layout"):
-        cg_viewer.write_viewer(GOLD, tmp_path / "x.html", layout_name="spiral")
-
-
-def test_tree_picture_carries_every_hit_area(tmp_path):
-    """With the document, pf's tree picture is the left panel: matplotlib
-    SVG (wrap.mpl) with one hit area per node, evidence chip, causal edge,
-    constitutive link and gate link, on the viewer's ids."""
-    pf = pytest.importorskip("probability_flow")
-    if not hasattr(pf, "CausalGraph"):
-        pytest.skip("needs probability-flow 1.x")
-    pytest.importorskip("matplotlib")
-    from _cg_fixture import build, ids
-
-    from nl_wrapper import pipeline
-    from nl_wrapper.client import LLMClient
+@pytest.fixture(scope="module")
+def decorated():
+    """(input graph ids, decorated document text) from a mock run."""
     g = build()
-    i = ids(g)
     doc = g.to_json()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
                        log=lambda *_: None)
-    out = cg_viewer.write_viewer({"gold": res["gold"], "document": res["document"]},
-                                 tmp_path / "t.html")
-    page = out.read_text()
+    return ids(g), res["document"]
+
+
+def _data(page):
+    return json.loads(page.split("const DATA = ", 1)[1].split(";</script>", 1)[0])
+
+
+def _counts(doc):
+    """(claims, causal edges, gates, constitutive links, evidence nodes)."""
+    v = doc["variables"]
+    evidence = [x for x in v if "evidence_for" in x]
+    gates = [(c["variable"], gt["source"]) for c in doc["cpds"]
+             for gt in c["cpd"].get("gates", [])]
+    gate_edges = {(s, t) for t, s in gates}
+    ev_ids = {x["id"] for x in evidence}
+    causal = [e for e in doc["edges"] if e.get("kind") != "constitutive"
+              and e["target"] not in ev_ids and (e["source"], e["target"]) not in gate_edges]
+    conj = [e for e in doc["edges"] if e.get("kind") == "constitutive"]
+    return len(v) - len(evidence), len(causal), len(gates), len(conj), len(evidence)
+
+
+def test_panel_text_comes_from_the_document(decorated):
+    i, text = decorated
+    doc = json.loads(text)
+    data = cg_viewer.prepare(text)
+    assert not data["skeleton_only"]
+    V = {v["id"]: v for v in doc["variables"]}
+    E = {(e["source"], e["target"]): e for e in doc["edges"]}
+    dec = lambda x: x["metadata"]["decorations"]                       # noqa: E731
+    for nid, n in data["nodes"].items():                             # claims
+        v = V[nid]
+        assert n["proposition"] == v["name"] and n["fuzzy"] == v["description"]
+        assert (n["template"], n["blurb"], n["numeric"]) == (
+            dec(v)["template"], dec(v)["fuzzy"], dec(v)["numeric"])
+    for e in data["edges"].values():                                 # causal
+        de = E[(e["source"], e["target"])]
+        assert e["relation"] == dec(de)["fuzzy"] and e["fuzzy"] == de["description"]
+        assert e["template"] == dec(de)["template"] and e["up"] > 1 > e["down"]
+    (key, gate), = data["gates"].items()                             # gate: its own edge
+    de = E[(i["G"], i["H"])]
+    assert key == f"{i['G']}|{i['A']}->{i['H']}" and gate["effect"] == "removed"
+    assert gate["reason"] == dec(de)["fuzzy"] and gate["template"] == dec(de)["template"]
+    assert data["edges"][gate["edge"]]["gate"] == key
+    assert data["nodes"][i["G"]]["gates"] == [key] and data["nodes"][i["A"]]["gated"] == [key]
+    for c in data["conj"].values():                                  # constitutive
+        de = E[(c["source"], c["target"])]
+        assert c["operator"] == "and" and c["reason"] == dec(de)["fuzzy"]
+    assert sorted(data["nodes"][i["B"]]["constituents"]) == sorted([i["C"], i["D"]])
+    for evid, ev in data["evidence"].items():                        # evidence
+        de = E[(ev["claim"], evid)]
+        assert ev["observation"] == V[evid]["name"]                  # the VE node's name
+        assert ev["reason"] == dec(de)["fuzzy"] and ev["numeric"] == dec(de)["numeric"]
+        assert ev["lr_plus"] == pytest.approx(3.0) and ev["observed"] is True
+        assert data["nodes"][ev["claim"]]["evidence"] == evid
+    assert len(data["evidence"]) == len(data["nodes"]) - 1           # H carries none
+
+
+def test_layered_picture_has_a_hit_area_per_item(decorated, tmp_path):
+    _, text = decorated
+    n_claims, n_causal, n_gates, n_conj, n_ev = _counts(json.loads(text))
+    page = cg_viewer.write_viewer(text, tmp_path / "v.html", layout_name="layered").read_text()
+    assert 'class="wrap "' in page
+    assert page.count('id="hit:node:') == n_claims
+    assert page.count('id="hit:edge:') == page.count('id="badge:hit:edge:') == n_causal
+    assert page.count('id="hit:gate:') == n_gates
+    assert page.count('id="hit:conj:') == n_conj
+    assert page.count('id="hit:ev:') == n_ev
+    assert "const DATA" in page and "<script" in page
+
+
+def test_tree_picture_carries_every_hit_area(decorated, tmp_path):
+    """pf's tree picture is the default left panel: matplotlib SVG
+    (wrap.mpl) with one hit area per item, on the viewer's ids."""
+    pytest.importorskip("matplotlib")
+    i, text = decorated
+    n_claims, n_causal, n_gates, n_conj, n_ev = _counts(json.loads(text))
+    page = cg_viewer.write_viewer(text, tmp_path / "t.html").read_text()
     assert 'class="wrap mpl"' in page
-    gold = res["gold"]
-    assert page.count('id="hit:node:') == len(gold["nodes"])
-    assert page.count('id="hit:edge:') == len(gold["edges"])
-    assert page.count('id="hit:ev:') == len(gold["evidence"])
-    assert page.count('id="hit:gate:') == len(gold["gates"])
-    n_conj = sum(len(c["sources"]) for c in gold["conjunctions"])
+    assert page.count('id="hit:node:') == n_claims
+    assert page.count('id="hit:edge:') == n_causal
+    assert page.count('id="hit:ev:') == n_ev
+    assert page.count('id="hit:gate:') == n_gates
     assert page.count('id="hit:conj:') == n_conj
     assert f'id="hit:node:{i["H"]}"' in page and f'id="hit:gate:{i["G"]}|' in page
-    # the boxes are labelled by id, not by the proposition
-    assert f">{i['A']}<" in page or f"{i['A']}</text>" in page or i["A"] in page
 
 
-def test_layout_is_layered_causes_above_effects():
-    pos, w, h = cg_viewer.layout(GOLD)
-    y = {n: pos[n][1] for n in ("a", "b", "h", "e", "c")}
-    assert y["a"] < y["h"] < y["e"]               # cause, hypothesis, effect
-    assert y["c"] < y["b"] < y["h"]               # part above its definitional whole
-    assert pos["a:report"][0] > pos["a"][0]       # evidence beside its claim
+def test_layout_is_layered_causes_above_effects(decorated):
+    i, text = decorated
+    data = cg_viewer.prepare(text)
+    pos, w, h = cg_viewer.layout(data)
+    y = {k: pos[i[k]][1] for k in ("A", "B", "H", "E", "C")}
+    assert y["A"] < y["H"] < y["E"]               # cause, hypothesis, effect
+    assert y["C"] < y["B"] < y["H"]               # part above its definitional whole
+    evid = data["nodes"][i["A"]]["evidence"]
+    assert pos[evid][0] > pos[i["A"]][0]          # evidence beside its claim
     assert w > 0 and h > 0
 
 
-def test_viewer_dispatches_on_schema(tmp_path):
-    out = cg_viewer.write_viewer(GOLD, tmp_path / "d.html", title="t")
-    assert 'id="hit:gate:' in out.read_text()
+def test_layouts_and_inputs_refused(decorated, tmp_path):
+    _, text = decorated
+    with pytest.raises(ValueError, match="radial"):
+        cg_viewer.write_viewer(text, tmp_path / "x.html", layout_name="radial")
+    with pytest.raises(ValueError, match="layout"):
+        cg_viewer.write_viewer(text, tmp_path / "x.html", layout_name="spiral")
     with pytest.raises(ValueError, match="causal-graph"):
         cg_viewer.write_viewer({"nodes": [], "edges": []}, tmp_path / "x.html")
 
 
+def test_reads_an_output_folder(decorated, tmp_path):
+    """A folder is read through its decorated document — the current name,
+    or the one earlier runs used."""
+    _, text = decorated
+    for name in ("decorated-causal-graph.json", "decorated.causal-graph.json"):
+        folder = tmp_path / name.split(".")[0].replace("-", "_")
+        folder.mkdir()
+        (folder / name).write_text(text)
+        page = cg_viewer.write_viewer(folder, folder / "viewer.html",
+                                      layout_name="layered").read_text()
+        assert not _data(page)["skeleton_only"]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(FileNotFoundError):
+        cg_viewer.write_viewer(empty, tmp_path / "x.html")
+
+
 def test_undecorated_document_renders_as_skeleton(tmp_path):
-    pf = pytest.importorskip("probability_flow")
-    if not hasattr(pf, "CausalGraph"):
-        pytest.skip("needs probability-flow 1.x")
-    from pathlib import Path
-    doc = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.causal-graph.json"
-    out = cg_viewer.write_viewer(str(doc), tmp_path / "s.html")      # dispatches by `format`
+    out = cg_viewer.write_viewer(str(SHOWCASE), tmp_path / "s.html")   # dispatches by `format`
     page = out.read_text()
     assert "SKELETON" in page and page.count('id="hit:node:') == 20
     assert page.count('id="hit:ev:') == 19 and page.count('id="hit:gate:') == 3   # H: none
     assert page.count('id="hit:conj:') == 4
-    data = json.loads(page.split("const DATA = ", 1)[1].split(";</script>", 1)[0])
+    data = _data(page)
     assert data["nodes"]["H"]["proposition"].startswith("H —")        # placeholder name
+    assert data["nodes"]["H"]["blurb"] is None
     assert "Taking" in data["edges"]["e1"]["template"]                # numbers → template
     assert 0 < data["beliefs_none"]["H"] < 1                            # pf posteriors
 
 
-def test_real_decoration_viewer_has_beliefs(tmp_path):
-    pf = pytest.importorskip("probability_flow")
-    if not hasattr(pf, "CausalGraph"):
-        pytest.skip("needs probability-flow 1.x")
-    from _cg_fixture import build
-
-    from nl_wrapper import pipeline
-    from nl_wrapper.client import LLMClient
-    doc = build().to_json()
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       log=lambda *_: None)
-    out = cg_viewer.write_viewer({"gold": res["gold"], "document": res["document"]},
-                                 tmp_path / "v.html")
-    data = json.loads(out.read_text().split("const DATA = ", 1)[1].split(";</script>", 1)[0])
-    hyp = res["gold"]["hypothesis"]
+def test_beliefs_follow_the_documents_observations(decorated, tmp_path):
+    i, text = decorated
+    data = _data(cg_viewer.write_viewer(text, tmp_path / "v.html").read_text())
+    hyp = i["H"]
+    assert data["hypothesis"] == hyp
     assert 0 < data["beliefs"][hyp] < 1 and 0 < data["beliefs_none"][hyp] < 1
-    # the fixture observes one evidence node positive: the two belief sets differ
-    assert data["beliefs"] != data["beliefs_none"]
-    assert len(data["evidence"]) == len(res["gold"]["nodes"]) - 1      # H carries none
-    # the gold's `observed` follows the game's rule (every report on file);
-    # the viewer's belief columns still come from the DOCUMENT's recorded
-    # observations (the fixture records one)
-    assert all(ev["observed"] is True for ev in res["gold"]["evidence"].values())
+    # every report on file is written observed positive: the two belief sets differ
     assert all(ev["observed"] is True for ev in data["evidence"].values())
     assert data["beliefs"] != data["beliefs_none"]

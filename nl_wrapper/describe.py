@@ -276,6 +276,109 @@ def constituent_template(operator, s, t, leak=0.0):
     return body
 
 
+# ── the decorated document: per-item {numeric, template, fuzzy} ─────────────
+# (user design, 2026-10-13; docs/document-format.md). `template` states an
+# item's numbers in band words, `numeric` is the same sentence with the band
+# words replaced by the exact numbers, `fuzzy` is the model-written text. A
+# claim's template never restates its proposition (the proposition is the
+# claim's `name`).
+
+def fmt_number(x):
+    """An exact number for a numeric sentence: up to four decimals, no
+    trailing zeros."""
+    s = f"{float(x):.4f}".rstrip("0").rstrip(".")
+    return s or "0"
+
+
+def claim_template(node):
+    """A claim's starting credence in band words, without its proposition."""
+    if pf_core.is_axiom(node):
+        return "This is taken as given — stipulated and beyond dispute by all parties."
+    pred = _predicate(node.get("credence", 0.5))
+    if node.get("hypothesis"):
+        return (f"This is the question in dispute. Before anything else is "
+                f"revealed, it {pred}.")
+    return f"Before anything else in the case is revealed, this claim {pred}."
+
+
+def claim_numeric(node):
+    """`claim_template` with the band phrase replaced by the exact
+    starting credence."""
+    pred = f"has a probability of {fmt_number(node.get('credence', 0.5))} of being true"
+    if pf_core.is_axiom(node):
+        return f"This is taken as given: it {pred}."
+    if node.get("hypothesis"):
+        return (f"This is the question in dispute. Before anything else is "
+                f"revealed, it {pred}.")
+    return f"Before anything else in the case is revealed, this claim {pred}."
+
+
+def _factor_half_numeric(factor, when, odds):
+    f = float(factor)
+    if f == 1.0:
+        return f"should it turn out {when}, {odds} would be unchanged, multiplied by 1"
+    verb = "rise" if f > 1.0 else "fall"
+    return f"should it turn out {when}, {odds} would {verb}, multiplied by {fmt_number(f)}"
+
+
+def factor_numeric(up, down, s, t):
+    """`factor_template` with the band words replaced by the exact factors."""
+    up, down = float(up), float(down)
+    if up == 1.0 and down == 1.0:
+        return f"Whether or not {s} holds, the odds of {t} would be unchanged, multiplied by 1."
+    return (f"Taking {s}: {_factor_half_numeric(up, 'true', f'the odds of {t}')}; "
+            f"{_factor_half_numeric(down, 'false', 'they')}.")
+
+
+def gate_numeric(gate, g, s, t):
+    """`gate_template` with the gated factors exact."""
+    if gate.get("effect") == "removed":
+        return (f"While {g} holds, the odds of {t} are unchanged, multiplied by 1, "
+                f"whether or not {s} holds.")
+    return (f"While {g} holds, the link is {gate.get('effect') or 'changed'}. "
+            f"{factor_numeric(gate['up'], gate['down'], s, t)}")
+
+
+def evidence_numeric(ev, claim_q):
+    """`evidence_template` with the band phrase replaced by the exact factor
+    of the report on file (LR+ under the game's rule), or — for a report
+    whose outcome is not known — the two exact likelihoods."""
+    fac = ev.get("factor")
+    if fac is not None:
+        f = float(fac)
+        if f == 1.0:
+            return (f"Given the report on file, the odds of {claim_q} are "
+                    f"unchanged, multiplied by 1.")
+        verb = "rise" if f > 1.0 else "fall"
+        return (f"Given the report on file, the odds of {claim_q} {verb}, "
+                f"multiplied by {fmt_number(f)}.")
+    p_if, p_if_not = ev.get("p_if"), ev.get("p_if_not")
+    if p_if is None or p_if_not is None:
+        return evidence_template(ev, claim_q)
+    return (f"Were {claim_q} true, such a report would be on file with probability "
+            f"{fmt_number(p_if)}; were it false, with probability {fmt_number(p_if_not)}.")
+
+
+def constituent_numeric(operator, s, t, leak=0.0):
+    """`constituent_template` with the leak sentence exact."""
+    text = constituent_template(operator, s, t, leak)
+    rarely = f" Rarely, {WHOLE_BACK_REF} holds regardless."
+    if rarely in text:
+        text = text.replace(rarely, f" With probability {fmt_number(leak)}, "
+                                    f"{WHOLE_BACK_REF} holds regardless.")
+    return text
+
+
+def compose_description(template, fuzzy, *, use_template=True, use_fuzzy=True):
+    """An item's document `description`: its template then its fuzzy text,
+    each kept per the composition flags; the template alone when there is no
+    fuzzy text."""
+    fuzzy = (fuzzy or "").strip()
+    parts = [template if (use_template or not fuzzy) else "",
+             fuzzy if use_fuzzy else ""]
+    return " ".join(p for p in parts if p).strip()
+
+
 def enrich(graph, glossary=None, *, blurbs=None, relations=None,
            credence_template=True, relation_template=True,
            credence_reason=True, relation_reason=True, evidence_texts=None,
@@ -380,6 +483,11 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
                        ev, prop_of.get(nid, nid))[1]}
             if texts:
                 rec["observation_reason"] = texts["text"]
+                # the report's bearing on its claim, without the observation
+                # (the claim -> evidence edge's fuzzy in the document)
+                from .reasons import evidence_effect_sentence
+                rec["observation_effect"] = evidence_effect_sentence(
+                    texts["effect"], texts.get("effect_if_absent") or None)
             ev_out[nid] = rec
         out["evidence"] = ev_out
     if graph.get("gates"):

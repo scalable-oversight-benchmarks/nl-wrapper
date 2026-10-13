@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Interactive graph viewer CLI — see nl_wrapper.cg_viewer.
 
-    python tools/graph_viewer.py <decorated-dir | gold-graph.json> \\
-        [-o viewer.html] [--title "..."]
+    python tools/graph_viewer.py <decorated-dir | decorated-causal-graph.json> \\
+        [-o viewer.html] [--title "..."] [--layout tree|layered]
 """
 import sys
 from pathlib import Path
