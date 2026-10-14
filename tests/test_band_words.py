@@ -157,3 +157,25 @@ def test_blurb_fallback_lands_the_claims_own_band():
     core = reasons.strip_blurb_frame(out["n6"], gl["n6"])
     assert "unlikely" in core and "as likely as not" not in core
     assert qc.band_word_screen(g, gl, blurbs=out) == []
+
+
+@pytest.mark.parametrize("assembled, want", [
+    (lambda R: R.evidence_effect_sentence("given this, the odds fall mildly"),
+     "Given this, the odds fall mildly."),
+    (lambda R: R.evidence_effect_sentence("the odds rise", "Had it not been so, they fall"),
+     "Given this, the odds rise. Had it not been so, they fall."),
+    (lambda R: R.assemble_factor_relation("Should the cause hold, x lifts them",
+                                          "should it not, y lowers them"),
+     "Should the cause hold, x lifts them. Should it not, y lowers them."),
+    (lambda R: R.assemble_gate_relation("“C”", "while the gate holds, should “C” hold, "
+                                        "it lifts them", "it eases them"),
+     "While the gate holds, should “C” hold, it lifts them. Should it not, it eases them."),
+    (lambda R: R.evidence_effect_sentence("given that the log is kept, odds rise"),
+     "Given this, given that the log is kept, odds rise."),      # not a frame
+])
+def test_a_frame_the_writer_repeats_is_not_doubled(assembled, want):
+    """Regression (r3 lighthouse run, 2026-10-15): six evidence texts read
+    "Given this, given this, …" — the writer opened its clause with the
+    frame the assembler adds."""
+    from nl_wrapper import reasons
+    assert assembled(reasons) == want

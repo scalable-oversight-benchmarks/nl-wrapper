@@ -51,6 +51,27 @@ def _clause(s):
     return " ".join(str(s).split()).strip().rstrip(".").strip()
 
 
+#: the frames the assemblers add, as a writer sometimes repeats them at the
+#: head of its own clause ("given this, the recoveries …" became "Given
+#: this, given this, …" in six evidence texts of the r3 lighthouse run)
+_FRAME_LEADS = re.compile(
+    r"^(?:should the cause hold|should it not|while the gate holds"
+    r"|should\s+[“\"][^”\"]*[”\"]\s+hold|given this|had it not been so)"
+    r"\s*,\s*", re.IGNORECASE)
+
+
+def _unframed(s):
+    """A clause with any frame the assembler adds stripped from its head
+    (repeatedly: "while the gate holds, should “X” hold, …"), so the
+    assembled text never carries a frame twice."""
+    s = _clause(s)
+    while True:
+        m = _FRAME_LEADS.match(s)
+        if not m:
+            return s
+        s = s[m.end():]
+
+
 
 FACTOR_FRAME_TRUE = "Should the cause hold, "
 FACTOR_FRAME_FALSE = "Should it not, "
@@ -62,8 +83,8 @@ def assemble_factor_relation(if_true, if_false):
     each landing one of the edge's q-corrected odds factors (up / down).
     Direction-independent: an inhibiting edge's `if_true` says the odds
     fall."""
-    return (f"{FACTOR_FRAME_TRUE}{_clause(if_true)}. "
-            f"{FACTOR_FRAME_FALSE}{_clause(if_false)}.")
+    return (f"{FACTOR_FRAME_TRUE}{_unframed(if_true)}. "
+            f"{FACTOR_FRAME_FALSE}{_unframed(if_false)}.")
 
 
 def split_factor_relation(text):
@@ -681,9 +702,9 @@ def evidence_effect_sentence(effect, effect_if_absent=None):
     """'Given this, {effect}.' (plus 'Had it not been so, …' when given):
     how the report bears on its claim, without repeating the observation.
     In the decorated document it is the claim -> evidence edge's fuzzy."""
-    text = f"{EVIDENCE_FRAME_EFFECT}{_clause(effect)}."
+    text = f"{EVIDENCE_FRAME_EFFECT}{_unframed(effect)}."
     if effect_if_absent:
-        text += f" {EVIDENCE_FRAME_ABSENT}{_clause(effect_if_absent)}."
+        text += f" {EVIDENCE_FRAME_ABSENT}{_unframed(effect_if_absent)}."
     return text
 
 
@@ -840,9 +861,9 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
             if errs:
                 bad.append(f"{nid}: " + "; ".join(errs))
             else:
-                absent = _clause(x.effect_if_absent) if want_absent[nid] else ""
+                absent = _unframed(x.effect_if_absent) if want_absent[nid] else ""
                 result[nid] = {"observation": _clause(x.observation),
-                               "effect": _clause(x.effect),
+                               "effect": _unframed(x.effect),
                                "effect_if_absent": absent,
                                "text": assemble_evidence(x.observation, x.effect,
                                                          absent or None)}
@@ -903,8 +924,8 @@ def assemble_gate_relation(cause_q, if_true, if_false):
     {if_false}.' — `cause_q` is the QUOTED claim of the cause whose link the
     gate modulates; the two clauses are indexed by that cause's truth while
     the gate holds."""
-    return (f"{GATE_FRAME_TRUE.format(cause=cause_q)}{_clause(if_true)}. "
-            f"{GATE_FRAME_FALSE}{_clause(if_false)}.")
+    return (f"{GATE_FRAME_TRUE.format(cause=cause_q)}{_unframed(if_true)}. "
+            f"{GATE_FRAME_FALSE}{_unframed(if_false)}.")
 
 
 def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
@@ -956,8 +977,8 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
             if errs:
                 bad.append("; ".join(errs))
             else:
-                result[key] = {"if_true": _clause(x.if_true),
-                               "if_false": _clause(x.if_false),
+                result[key] = {"if_true": _unframed(x.if_true),
+                               "if_false": _unframed(x.if_false),
                                "text": assemble_gate_relation(
                                    describe.quote(glossary[key[1]]),
                                    x.if_true, x.if_false)}
