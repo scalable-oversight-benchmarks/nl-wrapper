@@ -718,8 +718,11 @@ Rules:
     8-30 words.
   - Convey the size through the band word; no digits, odds, or
     percentages.
-  - Name any arrangement, institution, or apparatus of the case with the
-    exact names the case already uses — never a bare definite.
+  - Name any arrangement, institution, or apparatus of THIS claim (or of
+    a claim linked to it) with the exact name that claim uses — never a
+    bare definite. The instrument you add is new: give it its own keeper
+    and place, and never reuse an office, register, district authority or
+    person that another claim or another claim's observation names.
 Return an entry for every listed node id."""
 
 

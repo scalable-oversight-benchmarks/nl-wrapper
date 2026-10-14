@@ -60,10 +60,12 @@ _PHRASING_TAIL = (
     "must not by itself make the cause more or less likely to hold "
     "either; it speaks only to HOW the cause's influence on the outcome "
     "carries. Its grounding is a self-contained gate strand, disjoint "
-    "from the main case except for the link it gates. Name any of the "
-    "main case's arrangements, institutions, or apparatus you touch with "
-    "the exact names the case already uses — never a bare definite whose "
-    "referent lives in another claim")
+    "from the main case except for the link it gates. Name the gated "
+    "link's own arrangements, institutions, or apparatus with the exact "
+    "names its cause and outcome use — never a bare definite whose "
+    "referent lives in another claim; beyond those, invent your own and "
+    "never borrow a place, institution, register or person from any "
+    "other strand")
 
 ALL_EFFECTS_PHRASE = ("switches it off, weakens, strengthens or reverses "
                       "it")
@@ -135,11 +137,13 @@ def side_debate_line(effects):
             f"holds it {what} (the cause then acts differently on its "
             f"outcome; the gate node's own line says exactly how). It "
             f"meets the main case only at that link. When your claim "
-            f"touches the main case's arrangements, institutions, or "
-            f"apparatus, NAME them with the exact names the case has "
-            f"already used — never a bare definite ('the network's "
+            f"touches the gated link's own arrangements, institutions, or "
+            f"apparatus, NAME them with the exact names its cause and "
+            f"outcome use — never a bare definite ('the network's "
             f"digitisers', 'the certified recording chain') whose "
-            f"referent lives in another claim")
+            f"referent lives in another claim. Everything else your "
+            f"strand needs, invent: never borrow a place, institution, "
+            f"register or person from another strand")
 
 
 def mint_header(effects):

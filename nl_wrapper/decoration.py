@@ -258,6 +258,14 @@ def _route_verdict(d, f):
              f"outcome to the edge's relation")]
 
 
+#: the cross-strand repair line for a shared invented thing (a district,
+#: office, register, person): replace it, do not rename it
+SHARED_INVENTION = ("if the shared thing is an invented place, institution, "
+                    "register, instrument or person, replace it with one of "
+                    "this strand's own — a new one, not a synonym or a sister "
+                    "office of the same body")
+
+
 def _route_prop_variety(d, f):
     nid = d.repair_pick(f["nodes"])
     other = next(n for n in f["nodes"] if n != nid)
@@ -269,7 +277,8 @@ def _route_prop_variety(d, f):
              f"with an UNRELATED claim in another part of the case "
              f"({d.glossary.get(other, '')!r}) — the two strands must be "
              f"independent; ground this claim in different facts (a "
-             f"different entity, event, and wording).{d.terr(nid)}")]
+             f"different entity, event, and wording) — {SHARED_INVENTION}."
+             f"{d.terr(nid)}")]
 
 
 def _route_stale_frame(d, nid):
@@ -296,7 +305,9 @@ def _route_blurb_variety(d, f):
         return [(("evidence", nid), "variety",
                  f"- your observation for {nid} shares the instrument or "
                  f"wording {f['phrase']!r} with another entry ({other}) — "
-                 f"use a clearly DIFFERENT instrument and source")]
+                 f"use a clearly DIFFERENT instrument and source, with a "
+                 f"keeper and place of its own (never an office, register or "
+                 f"district another claim names)")]
     return [(("blurb", nid), "variety",
              f"- your blurb for {nid} shares the wording "
              f"{f['phrase']!r} with the blurb for {other} — write a "
@@ -337,7 +348,7 @@ def _route_coupling(d, f):
              f"{f.get('carrier', 'a shared factor')!r} ({f['note']}); "
              f"rewrite it so nothing but the case's central question "
              f"connects the two — a different fact, instrument, and "
-             f"mechanism.{d.terr(late)}")]
+             f"mechanism; {SHARED_INVENTION}.{d.terr(late)}")]
 
 
 def _route_cluster(d, f):
@@ -350,7 +361,7 @@ def _route_cluster(d, f):
              f"strand [{f['strands'][0]}] ({d.glossary.get(keep, '')!r}) "
              f"through {f.get('carrier', 'a shared factor')!r} "
              f"({f['note']}); rewrite it so nothing but the case's central "
-             f"question connects the two.{d.terr(late)}")]
+             f"question connects the two — {SHARED_INVENTION}.{d.terr(late)}")]
 
 
 def _route_restatement(d, f):

@@ -268,6 +268,23 @@ Rules for propositions:
     a metal's melting point) only if its commonly known force matches the
     stated strength of its edge; otherwise invent a mechanism and let its
     reliability be whatever the argument needs.
+  - STRAND-LOCAL INVENTIONS. The places, parties and institutions the
+    debate's WORLD names are the case's shared setting. Everything you
+    INVENT beyond them — a district or parish, a court, office or board, a
+    register, ledger or instrument, a firm, a named person — belongs to
+    the strand of the claim that introduces it. Never reuse an invented
+    name from a claim of ANOTHER strand (THE CASE SO FAR shows them), and
+    never route several strands through one invented authority: one
+    parish's court, surveyor and tax office are one record-keeper vouching
+    for every strand it appears in. Claims in the same strand, or joined
+    by an edge, may share their named things.
+      BAD:  "The Holm parish court entered the miller's debts in its
+            roll" in one strand and "The Holm parish surveyor rated the
+            mill race at half its value" in another  (one parish's
+            officers vouching for both strands)
+      GOOD: keep the court roll; give the other strand a record-keeper of
+            its own: "A surveyor engaged by the mill's underwriters rated
+            the mill race at half its value."
   - DISTINCT SUBSTANCE — the single most important rule. Every proposition
     must add genuinely NEW content: a different condition, act, mechanism,
     actor, or stage. When X is a cause of Y, X is a SEPARATE condition or
@@ -844,7 +861,10 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
                         "territory. Do NOT draw on the other "
                         "strands' territories or materials — in "
                         "particular: "
-                        + ", ".join(f"[{a}]" for a in ns["avoid"]))
+                        + ", ".join(f"[{a}]" for a in ns["avoid"])
+                        + ". Never reuse a place, institution, register, "
+                          "instrument or person that a claim of another "
+                          "strand invented (see STRAND-LOCAL INVENTIONS).")
         minted_now = [(f"{h.edge}/gate", h.gate_domain)
                       for h in getattr(topic, "gate_hints", [])
                       or []]

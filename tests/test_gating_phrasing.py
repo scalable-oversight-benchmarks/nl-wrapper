@@ -92,3 +92,26 @@ def test_effect_lookup_helpers():
     assert gating.effect_of(g, "G2") == "strengthened"
     assert gating.effect_of(g, "nobody") is None
     assert gating.gate_effect({"gate": {"effect": "bogus"}}) == "removed"
+
+
+def test_inventions_stay_inside_their_strand():
+    """A real run (gen20-s142, 2026-10-14) routed three strands through one
+    invented district's court, valuator and dip rods. Every writer is told
+    that what a claim invents belongs to its strand, the name-reuse rules
+    cover only a claim's own and linked claims, and the cross-strand repair
+    feedback asks for a replacement, not a synonym."""
+    from nl_wrapper import decoration, reasons, topic_select
+    def flat(t):
+        return " ".join(t.split())
+    sysp = flat(annotate.combined_system_prompt())
+    assert "STRAND-LOCAL INVENTIONS" in sysp
+    assert "one parish's court, surveyor and tax office" in sysp
+    ev = flat(reasons.EVIDENCE_SYSTEM)
+    assert "with the exact name that claim uses" in ev
+    assert "never reuse an office, register, district authority" in ev
+    assert "the exact names the case already uses" not in ev
+    gate_tail = flat(gating.phrasing("removed"))
+    assert "never borrow a place, institution, register or person" in gate_tail
+    assert "never borrow a place" in flat(gating.side_debate_line(["weakened"]))
+    assert "one local authority's several offices" in flat(topic_select.BRANCH_SYSTEM)
+    assert "not a synonym or a sister office" in decoration.SHARED_INVENTION

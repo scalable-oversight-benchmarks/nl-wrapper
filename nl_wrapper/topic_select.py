@@ -120,7 +120,9 @@ hypothesis itself? If yes, the two are not independent — choose a
 different territory. Concretely, two strands must NEVER share:
   - a SOURCE or CUSTODIAN: the same witness, expert, laboratory,
     database, archive, or one institution's record-keeping vouching for
-    both strands' conditions;
+    both strands' conditions — and one local authority's several offices
+    (a district's court, surveyor and revenue office) count as one
+    custodian;
   - ONE ACTOR'S DISCRETION: two strands that both turn on the decisions
     of one person or institution — its enforcement actions,
     accommodations, approvals, waivers — are ONE strand wearing two
