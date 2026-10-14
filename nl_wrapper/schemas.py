@@ -246,6 +246,13 @@ class CredenceEstimate(BaseModel):
     reasoning: str = ""
 
 
+class LinkRanking(BaseModel):
+    """The ranking judge's answer (ranking.RANKING_SYSTEM): one claim's
+    links, by label, strongest first."""
+    order: List[str]
+    reasoning: str = ""
+
+
 
 
 class RestatementVerdict(BaseModel):

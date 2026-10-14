@@ -180,3 +180,40 @@ What each measure means:
 floor that band quantisation sets. If the generated text is much worse
 than its template, the writer is drifting. If the template itself misses,
 the band words or the template frame are at fault.
+
+## Link ranking (`tools/measure_ranking.py`)
+
+A claim with two or more causes (or two or more outcomes) carries one
+number per link, but the claims suggest strengths of their own. The
+ranking judge (`nl_wrapper.ranking`) reads one claim and its linked
+claims and ranks the links strongest first. A link's strength is
+|log2(UP / DOWN)|. A pair of links is scored when their strengths
+differ by at least 0.5 b. Each set is read in three modes:
+
+| mode | the judge sees | measures |
+|---|---|---|
+| `claims` | the claims alone | the strength the pairings themselves imply |
+| `text` | the claims and each link's relation text (`decorations.fuzzy`) | what a reader of the document sees |
+| `template` | the claims and each link's template at the current band words | a control: what the band words alone carry |
+
+Votes show the links in a rotated order, so position does not decide the
+rank. The command takes `--document` (a document or a run directory),
+`--modes`, `--votes`, `--mock` and `--dry-run`. Calls = sets × modes ×
+votes.
+
+**Baseline (2026-10-14, gen20-s142 lighthouse, 5 sets, 6 scored pairs,
+3 votes; `runs/ranking/lighthouse-baseline-14-oct`):**
+
+| mode | inverted scored pair-votes |
+|---|---|
+| `claims` | 10 / 18 |
+| `text` | 2 / 18 |
+| `template` | 3 / 18 |
+
+The claims alone often imply the opposite order: all of H's causes
+reversed, and the shut oil cock read as the stronger cause of the
+leftover oil. The generated text overrides most of that. Its two
+inversions are on one claim, the coble, whose two outcome links were
+written in near-identical weak words. The template inversions are a
+within-band tie: 1.92 and 1.56 both read "weak", so the claims break
+the tie.
