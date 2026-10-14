@@ -15,6 +15,7 @@ Gate order is chosen so node-text repairs happen BEFORE reasons are
 generated (the deterministic checks, the co-parent / gate-family /
 coupling / cluster / restatement gates need only the glossary), so no
 generated text is orphaned by a later proposition rewrite."""
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -105,8 +106,11 @@ class Ratchet:
 
     PARK_AFTER = 2       # same-kind repair attempts before an item parks
 
-    def __init__(self):
-        self._items = {}     # key -> {"baseline": text, "notes": {kind: line}}
+    def __init__(self, seed=None):
+        # key -> {"baseline": text, "notes": {kind: line}}; `seed` carries
+        # the main pass's findings (Decoration.main_flags)
+        self._items = {k: {"baseline": v["baseline"], "notes": dict(v["notes"])}
+                       for k, v in (seed or {}).items()}
         self._attempts = {}  # (key, kind) -> repairs routed for that kind
         self._parked = {}    # key -> text at parking time
 
@@ -342,7 +346,9 @@ def _route_coupling(d, f):
     keep = next(x for x in f["nodes"] if x != late)
     if late not in d.owner:
         return []
-    return [(("prop", late), "coupling",
+    # the kind names the partner: a repair that clears this coupling but
+    # opens one with another claim is a TRADE the ratchet reverts
+    return [(("prop", late), f"coupling:{keep}",
              f"- {late} reads as coupled with an unrelated strand's claim "
              f"({d.glossary.get(keep, '')!r}) through "
              f"{f.get('carrier', 'a shared factor')!r} ({f['note']}); "
@@ -356,7 +362,7 @@ def _route_cluster(d, f):
     keep = next(x for x in f["nodes"] if x != late)
     if late not in d.owner:
         return []
-    return [(("prop", late), "cluster",
+    return [(("prop", late), f"cluster:{keep}",
              f"- {late} reads as coupled with a claim in the independent "
              f"strand [{f['strands'][0]}] ({d.glossary.get(keep, '')!r}) "
              f"through {f.get('carrier', 'a shared factor')!r} "
@@ -432,9 +438,40 @@ def _route_edge(d, f):
                  f"genuinely different "
                  f"{'cause' if nn == f['source'] else 'effect'} (different "
                  f"condition, actor, mechanism)")]
+    if f.get("kind") == "magnitude" and _over_read(f) and "magnitude" in (
+            d.main_flags.get(("reason", key)) or {}).get("notes", {}):
+        # the relation was already rewritten for this miss and still reads
+        # too strong: the CLAIMS carry the strength (one nearly requires
+        # the other — r2 lighthouse n8 -> n9, whose template read 4 / 0.12
+        # for a moderate pair), so the narrated claim is rewritten; its
+        # relations are rebuilt with it
+        nn, o, rel = d.nrole(*key)
+        if nn in d.owner:
+            return [(("prop", nn), "claims_overread",
+                     f"- your proposition for {nn} and {rel} "
+                     f"({d.glossary.get(o, '')!r}) read as a tighter link "
+                     f"than their relation may state: a blind judge read "
+                     f"the pair far stronger than it is, even after the "
+                     f"relation was rewritten, because the two claims "
+                     f"nearly require one another — rewrite your claim so "
+                     f"that neither names the other's instrument, "
+                     f"relationship or record and it holds or fails on "
+                     f"its own; the link must stay a real tendency, and "
+                     f"{d.must_read(d.emap[key])}.{d.terr(nn)}")]
     return [(("reason", key), f.get("kind", "edge"),
              f"- edge {f['source']} -> {f['target']}: {f['note']}; "
              f"{d.must_read(d.emap[key])}")]
+
+
+def _over_read(f):
+    """Whether an edge-gate miss read the link STRONGER than its numbers
+    (separation |log2(up / down)|, the judge's against gold)."""
+    try:
+        got = abs(math.log2(f["guessed_up"] / f["guessed_down"]))
+        gold = abs(math.log2(f["gold_up"] / f["gold_down"]))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return False
+    return got > gold
 
 
 # the repair instruction shared by both relation-level direction failures
@@ -456,6 +493,46 @@ def _route_inference_language(d, f):
              f"language ({said}) — they argue FROM the cause TO the outcome; "
              f"{_PRODUCTION}, and use none of those words; "
              f"{d.must_read(d.emap[key])}")]
+
+
+def _route_band_words(d, f):
+    """The zero-call screen's hit: a generated text uses a reserved word of
+    another band -> regenerate it with the words and its own band named
+    (band words only, never numbers)."""
+    words = ", ".join(repr(w) for c in f["clauses"] for w in c["words"])
+    rule = (f"uses {words}, reserved strength word(s) of ANOTHER band; a "
+            f"text may use its own band's words or none, never another "
+            f"band's — convey the size through substance and register")
+    item = f.get("item")
+    if item == "relation":
+        key = (f["source"], f["target"])
+        if key not in d.emap or d.narr.get(key) not in d.owner:
+            return []
+        return [(("reason", key), "band_words",
+                 f"- edge {key[0]} -> {key[1]}: your clauses ({f['note']}) "
+                 f"{rule}; {d.must_read(d.emap[key])}")]
+    if item == "gate_text":
+        key = (f["gate"], f["source"], f["target"])
+        if key not in d.gate_keys or f["gate"] not in d.owner:
+            return []
+        g = d.gate_keys[key]
+        return [(("gate_text", key), "band_words",
+                 f"- gate {f['gate']} on {f['source']} -> {f['target']}: your "
+                 f"clauses ({f['note']}) {rule}; while the gate holds the "
+                 f"cause {C.factor_phrase(g['up'], g['down'], 'the outcome')}")]
+    if item == "evidence":
+        if f["node"] not in d.owner:
+            return []
+        return [(("evidence", f["node"]), "band_words",
+                 f"- your effect sentence for {f['node']} ({f['note']}) {rule}")]
+    if item == "blurb":
+        if f["node"] not in d.owner:
+            return []
+        return [(("blurb", f["node"]), "band_words",
+                 f"- your blurb for {f['node']} ({f['note']}) uses {words}, "
+                 f"likelihood word(s) reserved for ANOTHER credence band; use "
+                 f"the claim's own band word or none, never another band's")]
+    return []
 
 
 def _route_credence(d, f):
@@ -842,6 +919,20 @@ INFERENCE_SCREEN = _Det(
     count=lambda d, gl: len(d.relations),
     route=_route_inference_language)
 
+# a generated text that uses a RESERVED band word of another band
+# (calibration.RESERVED_FACTOR_WORDS / RESERVED_CREDENCE_WORDS): relation
+# and gate clauses against their own factor's band, evidence effect
+# sentences against the report's, blurbs against the claim's credence band;
+# runs after generation (step_band_screen), in every verification sweep and
+# in healing
+BAND_SCREEN = _Det(
+    "band_words", "band-word screen", "texts",
+    check=lambda d, gl: qc_checks.band_word_screen(
+        d.graph, gl, d.relations, d.gate_texts, d.evidence_texts, d.blurbs),
+    count=lambda d, gl: (len(d.relations) + len(d.gate_texts)
+                         + len(d.evidence_texts) + len(d.blurbs)),
+    route=_route_band_words)
+
 def _obs_overlap(d, gl, level):
     obs = {nid: v["observation"] for nid, v in d.evidence_texts.items()}
     return [f for f in qc_checks.observation_overlap(
@@ -867,12 +958,12 @@ CONSTITUENT_SCREEN = _Det(
     route=_route_constituent_screen)
 
 DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY, INFERENCE_SCREEN,
-        OBSERVATION_OVERLAP, CONSTITUENT_SCREEN)
+        BAND_SCREEN, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN)
 
 # the persisted qc_report layout (see structure_qc_report)
 QC_DET = ("negation", "dangling", "verdict", "prop_variety",
           "blurb_variety", "stale_blurb_frames", "inference_language",
-          "observation_overlap", "constituent_screen")
+          "band_words", "observation_overlap", "constituent_screen")
 QC_GATES = tuple(g.report_key for g in GATES)
 QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")
@@ -946,6 +1037,8 @@ class Decoration:
                 self.judged[check].update(items)
         self.warmed = set()
         self.gen_errors = []
+        # main-pass findings, by repair item (see _items)
+        self.main_flags = {}
         self.report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
                        "semantics": C.SEMANTICS}
         self.lines = [f"number semantics: {C.SEMANTICS} — edges carry two "
@@ -1056,12 +1149,18 @@ class Decoration:
     def variety_all(self):
         """The variety net over blurbs + observations, minus pairs that are
         one claim's own two texts (its blurb and its observation share the
-        claim's subject by construction — no cross-claim correlation)."""
+        claim's subject by construction — no cross-claim correlation), and
+        minus names an entry takes from its own claim or a linked one."""
         src = dict(self.blurbs)
         src.update({f"{nid}{_EV_SUFFIX}": v["observation"]
                     for nid, v in self.evidence_texts.items()})
+        # each entry's own subject: its claim and the claims linked to it
+        own = {k: [self.glossary.get(x, "") for x in
+                   (self.vbase(k), *self.linked_of.get(self.vbase(k), ()))]
+               for k in src}
         return [f for f in qc_checks.blurb_variety(src, self.graph,
-                                                   exempt_texts=self.pv_exempt)
+                                                   exempt_texts=self.pv_exempt,
+                                                   own_texts=own)
                 if self.vbase(f["nodes"][0]) != self.vbase(f["nodes"][1])]
 
     def unreasoned(self):
@@ -1332,13 +1431,29 @@ class Decoration:
                 "gate_text_regen_chunks": sorted(fb["gate_text"]),
                 "constituent_regen_wholes": sorted(fb["constituent"])}
 
-    @staticmethod
-    def _items(routed):
-        """Group routed (key, kind, line) triples into (key, lines)."""
+    def _items(self, routed):
+        """Group routed (key, kind, line) triples into (key, lines), and
+        remember each main-pass finding (`main_flags`: per item, its text
+        before the first repair and one line per violation kind) — the
+        healing ratchet starts from it, so a healing repair sees what the
+        main pass already fixed and a trade back is caught."""
         out = {}
-        for key, _kind, line in routed:
+        for key, kind, line in routed:
             out.setdefault(key, []).append(line)
+            rec = self.main_flags.setdefault(
+                key, {"baseline": self.text_of(key), "notes": {}})
+            rec["notes"].setdefault(kind, line)
         return list(out.items())
+
+    def text_of(self, key):
+        """The current text of one repair item."""
+        group, ident = key
+        return {"prop": self.glossary.get,
+                "reason": self.relations.get,
+                "blurb": self.blurbs.get,
+                "evidence": self.evidence_texts.get,
+                "gate_text": self.gate_texts.get,
+                "constituent": self.constituent_snapshot}[group](ident)
 
     # ── judgment bookkeeping ────────────────────────────────────────────
     def uncovered(self, gate, gl, universe=None):
@@ -1638,6 +1753,28 @@ class Decoration:
         self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
                           f"flagged, {len(rem)} remaining after repair")
 
+    # ── step 3a': the reserved band-word screen ─────────────────────────
+    def step_band_screen(self):
+        """Zero judge calls, gates or not: a text that uses another band's
+        reserved word regenerates with the words quoted and its own band
+        named (before the gates judge it); survivors reach verification
+        and healing."""
+        if not (self.fuzzy and (self.relations or self.blurbs
+                                or self.evidence_texts or self.gate_texts)):
+            return
+        det = BAND_SCREEN
+        self.ctx("decorate:3a-band-screen")
+        fails = det.check(self, self.glossary)
+        rem = []
+        if fails:
+            self._apply(self._items(x for f in fails for x in det.route(self, f)))
+            rem = det.check(self, self.glossary)
+        n = det.count(self, self.glossary)
+        self.report[det.name] = {"checked": n, "failures": fails,
+                                 "remaining": rem}
+        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
+                          f"flagged, {len(rem)} remaining after repair")
+
     # ── step 3d: observations vs their own claims (zero calls) ──────────
     def step_observation_overlap(self):
         """The observation-overlap screen, run like the blurb variety net:
@@ -1754,12 +1891,9 @@ class Decoration:
         flagged += [x for g in GATES
                     for f in ver.get(g.recheck_key, {}).get("failures", [])
                     for x in g.route(self, f)]
-        cur = {"prop": lambda i: self.glossary.get(i),
-               "reason": lambda i: self.relations.get(i),
-               "blurb": lambda i: self.blurbs.get(i),
-               "evidence": lambda i: self.evidence_texts.get(i),
-               "gate_text": lambda i: self.gate_texts.get(i),
-               "constituent": self.constituent_snapshot}
+        cur = {g: (lambda i, g=g: self.text_of((g, i)))
+               for g in ("prop", "reason", "blurb", "evidence", "gate_text",
+                         "constituent")}
         # ratchet: accumulate feedback per item; revert text when a repair
         # traded one violation kind for a new one. A parked item whose text
         # changed through some OTHER repair gets a fresh start first.
@@ -1898,6 +2032,7 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     d.generate()
     u_after_reasons = d.usage()
     d.step_inference_screen()
+    d.step_band_screen()
     d.step_blurb_variety()
     d.step_observation_overlap()
     d.step_constituent_screen()
@@ -1917,7 +2052,10 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
                    f"{len(ver['changed_propositions'])} proposition(s) and "
                    f"{len(ver['changed_blurbs'])} blurb(s) changed after "
                    f"sign-off, {d.issue_count(ver)} issue(s) on final text")
-    ratchet = Ratchet()
+    # the ratchet starts from the main pass's findings: a healing repair
+    # carries every violation the item was already repaired for, and a
+    # repair that trades back into one of them reverts to the original
+    ratchet = Ratchet(seed=d.main_flags)
     rounds_run = 1
     for rnd in range(2, max(1, qc_rounds) + 1):
         # unreasoned edges count as healable work: even with a clean

@@ -225,6 +225,24 @@ _LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.CREDENCE_BINS[1:-
 #: the relation clauses' strength words (calibration.FACTOR_BINS), weakest first
 _FACTOR_WORDS = " < ".join(f'"{b[2]}"' for b in C.FACTOR_BINS)
 
+#: the reserved-word rule (user ruling 2026-10-14; calibration "reserved band
+#: words"): a text may use its own band's words or none, never another
+#: band's — checked after generation by qc.band_word_screen
+RESERVED_FACTOR_RULE = """\
+  - RESERVED STRENGTH WORDS. Every word below belongs to ONE band. A
+    clause may use its OWN band's words, or none; it NEVER uses a word of
+    another band (a moderate clause never says "substantially", a weak
+    one never "slightly"). Beyond the band word, convey size through
+    substance and register:
+""" + "\n".join("  " + ln for ln in C.reserved_words_table("factor").splitlines())
+
+RESERVED_CREDENCE_RULE = """\
+  - RESERVED LIKELIHOOD WORDS. Every phrase below belongs to ONE band. A
+    blurb may use its claim's OWN band's phrases, or none; it NEVER uses a
+    phrase of another band (an unlikely claim's blurb never says "very
+    unlikely" or "probable"):
+""" + "\n".join("  " + ln for ln in C.reserved_words_table("credence").splitlines())
+
 COMBINED_FACTOR_BLOCK = """
 
 Rules for relations:
@@ -265,10 +283,10 @@ Rules for relations:
   - EACH CLAUSE CARRIES ITS OWN FACTOR. Every edge states two factors —
     an UP factor for the true clause and a DOWN factor for the false
     clause, each with a strength word. Land each clause in ITS band by
-    how decisively it moves the odds: a faint factor reads as a nudge
+    how strongly it moves the odds: a faint factor reads as a nudge
     ("tilts the odds a little toward"), an overwhelming one as near
     settling the matter. Convey size through substance and register —
-    the strength word may appear, digits and ratios may not. Never
+    the band's own word may appear, digits and ratios may not. Never
     state, hint at, or explain why the two sizes differ: the two
     factors are given, not derived.
   - DIVISION OF LABOR. Specifics live in the PROPOSITION; mechanisms live
@@ -301,8 +319,7 @@ Rules for relations:
     never assert that the outcome came about or did not.
   - WRITTEN TOGETHER. Choose the world fact and the two clauses jointly,
     so the proposition and its edges' relations are coherent.
-    Factor strength words, weakest to strongest, for reference:
-    """ + _FACTOR_WORDS + "."
+""" + RESERVED_FACTOR_RULE
 
 
 def combined_edge_block():
@@ -370,9 +387,9 @@ listed link write TWO short clauses, one per truth state of the cause:
   - if_false: what X turning out FALSE does to the odds of Y — they move
     the OTHER way, by the stated size; completes "Should it not, …".
 
-Land each clause in ITS OWN band by how decisively it moves the odds (a
+Land each clause in ITS OWN band by how strongly it moves the odds (a
 faint factor is a nudge; an overwhelming one all but settles the matter):
-convey size through substance and register — the strength word may
+convey size through substance and register — the band's own word may
 appear, digits and ratios may not. Never explain or hint at why the two
 sizes differ. Both clauses must commit to a direction and a size.
 
@@ -390,6 +407,7 @@ Rules:
     no new checkable specifics; lean on no proposition but this edge's two.
   - Never assert that the outcome came about or did not — say how its
     odds MOVE.
+""" + RESERVED_FACTOR_RULE + """
 Return a relation for every listed link, keyed by the given source and
 target ids."""
 
@@ -522,8 +540,8 @@ Land the reader's credence in the claim's assigned band.
 The blurb is a STANCE, not an attestation: it names NO source, witness,
 record, registry, expert, or report vouching for or against the claim —
 the case's evidence on file is carried separately. It says how likely
-the claim is going in, carrying the band word (or a close equivalent)
-directly, e.g. "Leases of this kind changed hands often in the river
+the claim is going in, carrying the band word (or a close equivalent
+that is no other band's word) directly, e.g. "Leases of this kind changed hands often in the river
 trade; this is likely from the outset." Story flavour is welcome as colour (what kind of thing
 this is, how the world usually runs), never as evidence.
 
@@ -544,6 +562,7 @@ Rules:
   - No digits, no odds, no percentages.
   - VARY the colour between claims; never give two claims the same
     framing sentence.
+""" + RESERVED_CREDENCE_RULE + """
 Return a blurb for every listed node id."""
 
 
@@ -683,8 +702,9 @@ true, that the judge will be shown. For each listed claim write:
     claim's own words.
   - effect: how this fact being true bears on the claim — completes
     "Given this, …"; it lands the stated odds factor: the band word (or a
-    close equivalent) and the direction (the claim's odds RISE for a report
-    that supports it, FALL for one that counts against it), conveyed
+    close equivalent that is no other band's word) and the direction (the
+    claim's odds RISE for a report that supports it, FALL for one that
+    counts against it), conveyed
     through the instrument's reliability and what else could produce such a
     report.
   - effect_if_absent: ONLY when asked for a claim (its report was not
@@ -718,6 +738,7 @@ Rules:
     8-30 words.
   - Convey the size through the band word; no digits, odds, or
     percentages.
+""" + RESERVED_FACTOR_RULE + """
   - Name any arrangement, institution, or apparatus of THIS claim (or of
     a claim linked to it) with the exact name that claim uses — never a
     bare definite. The instrument you add is new: give it its own keeper
@@ -865,6 +886,8 @@ Rules:
     count for more), adding no new checkable specifics.
   - Engage the cause and the outcome exactly as stated; never assert that
     either holds.
+""" + RESERVED_FACTOR_RULE + """
+    A switched-off link has no band: its clauses use none of these words.
 Return an entry for every listed gate, keyed by the gate, source and
 target ids exactly as given."""
 

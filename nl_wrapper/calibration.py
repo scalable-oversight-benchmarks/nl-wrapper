@@ -19,6 +19,7 @@ likelihood-ratio modes of nl-wrapper's legacy graph dict — were removed on
 2026-10-12.)
 """
 import math
+import re
 
 #: the one reading of a document's numbers, recorded in the gold, the
 #: sidecar and the QC report for the record
@@ -183,3 +184,89 @@ def factor_phrase(up, down, target):
             f"{factor_half(down, 'false', target)}")
 
 
+
+
+# ── reserved band words ─────────────────────────────────────────────────────
+# Every band word and variant (with its adverb for factors) is RESERVED for
+# its band (user ruling 2026-10-14). A generated text MAY use its own band's
+# words and MUST NOT use another band's: a moderate clause saying
+# "substantially" or a weak one saying "slightly" pulls the reader a band
+# off. The r2 lighthouse run (runs/gen20-s142/opus-14-oct-r2) wrote 13 of 15
+# relations with a neighbouring band's adverb; the probe read its moderate
+# true halves +0.88 b strong. Checked by qc.band_word_screen (zero calls).
+
+FACTOR_ADVERBS = {
+    "faint": "faintly", "slight": "slightly", "very slight": "very slightly",
+    "weak": "weakly", "mild": "mildly", "moderate": "moderately",
+    "substantial": "substantially", "considerable": "considerably",
+    "powerful": "powerfully", "steep": "steeply", "dramatic": "dramatically",
+    "very strong": "very strongly", "overwhelming": "overwhelmingly",
+    "massive": "massively", "decisive": "decisively",
+}
+
+
+def _reserved(bins, adverbs=None):
+    out = {}
+    for i, (_lo, _hi, _canon, variants, _rep) in enumerate(bins):
+        for v in variants:
+            out[v.lower()] = i
+            if adverbs and v in adverbs:
+                out[adverbs[v]] = i
+    return out
+
+
+#: {reserved phrase: band index} for odds factors (FACTOR_BINS) and for
+#: starting credences (CREDENCE_BINS)
+RESERVED_FACTOR_WORDS = _reserved(FACTOR_BINS, FACTOR_ADVERBS)
+RESERVED_CREDENCE_WORDS = _reserved(CREDENCE_BINS)
+_RESERVED = {"factor": (RESERVED_FACTOR_WORDS, FACTOR_BINS),
+             "credence": (RESERVED_CREDENCE_WORDS, CREDENCE_BINS)}
+
+
+def band_words(text, family="factor"):
+    """Every reserved band word in `text`, in order, as (phrase, band
+    index): whole words only, case-insensitive, the longest phrase winning
+    an overlap ("very slightly" over "slightly", "very unlikely" over
+    "unlikely"; "unlikely" never matches "likely")."""
+    table = _RESERVED[family][0]
+    low = str(text or "").lower()
+    hits = []
+    for ph, i in table.items():
+        for m in re.finditer(r"(?<![\w-])" + re.escape(ph) + r"(?![\w-])", low):
+            hits.append((m.start(), m.end(), ph, i))
+    hits.sort(key=lambda h: (h[0], h[0] - h[1]))
+    out, end = [], -1
+    for s, e, ph, i in hits:
+        if s >= end:
+            out.append((ph, i))
+            end = e
+    return out
+
+
+def foreign_band_words(text, own, family="factor"):
+    """The reserved words in `text` that belong to a band other than `own`
+    (a band index, or None when the text carries no band: every reserved
+    word is foreign), each phrase once, in order."""
+    return list(dict.fromkeys(ph for ph, i in band_words(text, family) if i != own))
+
+
+def factor_band(factor):
+    """The band index of one odds factor, or None for exactly 1 (no
+    change: no band word belongs to it)."""
+    return None if float(factor) == 1.0 else factor_bin_index(factor)[1]
+
+
+def band_name(own, family="factor"):
+    return "no band" if own is None else _RESERVED[family][1][own][2]
+
+
+def reserved_words_table(family="factor"):
+    """One line per band, its reserved words — the prompts' RESERVED
+    STRENGTH WORDS list."""
+    table, bins = _RESERVED[family]
+    lines = []
+    for i, b in enumerate(bins):
+        words = [ph for ph, j in table.items() if j == i]
+        if words:
+            lines.append(f"  {b[2]}: " + ", ".join(words))
+    return "\n".join(lines)

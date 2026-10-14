@@ -744,8 +744,11 @@ def _issue_targets(check, f):
     ("edge", (source, target)) or ("evidence", claim id)."""
     if isinstance(f, str):                       # a bare id or "s->t"
         return [("edge", tuple(f.split("->", 1)))] if "->" in f else [("node", f)]
-    if check == "gate_text_gate":
+    if check == "gate_text_gate" or (check == "band_words"
+                                     and f.get("item") == "gate_text"):
         return [("edge", (f.get("gate"), f.get("target")))]
+    if check == "band_words" and f.get("item") == "evidence":
+        return [("evidence", f.get("node"))]
     if check == "constituent_gate":
         return [("edge", (p.get("part"), f.get("whole"))) for p in f.get("parts") or []]
     if check == "constituent_screen":

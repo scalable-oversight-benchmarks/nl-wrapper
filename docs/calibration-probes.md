@@ -176,6 +176,20 @@ What each measure means:
   point if it is revisited. The evaluation pipeline is expected to show
   how much the lean matters to the judges that read the documents.
 
+- **First generated-text probe** (`runs/probes/generated-r2-14-oct`, the
+  r2 lighthouse decoration `runs/gen20-s142/opus-14-oct-r2`):
+  - The relation writer shifted band words. 13 of 15 relations used a
+    neighbouring band's adverb: "substantially" for moderate, "slightly"
+    for weak, "powerfully" for substantial. Moderate true halves read
+    +0.88 b (their templates +0.48 b).
+  - Since then every band word is reserved for its band
+    (`qc.band_word_screen`; see the README's deterministic validators).
+  - Evidence text read better than its template (bias −0.17 b against
+    +0.44 b).
+  - "Unlikely" blurbs and templates read low (about −0.9 to −1.3 b): this
+    graph's unlikely claims sit at 0.30–0.39, and the word reads about
+    0.2. It stays within the credence gate's tolerance.
+
 **Comparing template and generated text.** The template's error is the
 floor that band quantisation sets. If the generated text is much worse
 than its template, the writer is drifting. If the template itself misses,

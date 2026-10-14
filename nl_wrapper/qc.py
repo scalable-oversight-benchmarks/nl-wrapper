@@ -286,6 +286,99 @@ def inference_language(relations):
     return fails
 
 
+# ── deterministic: reserved band words ─────────────────────────────────────
+
+def _band_clauses(text, up, down):
+    """A relation's two clauses with their factors: the text after "Should
+    it not," is the false clause; a text without that frame is checked
+    whole against both factors' bands."""
+    head, sep, tail = str(text or "").partition("Should it not,")
+    if not sep:
+        return [("relation", text, {C.factor_band(up), C.factor_band(down)})]
+    return [("if_true", head, {C.factor_band(up)}),
+            ("if_false", tail, {C.factor_band(down)})]
+
+
+def _band_fail(item, clauses, family="factor", **ids):
+    """One failure for an item whose clauses use another band's reserved
+    words, or None. `clauses`: [(name, text, allowed band indices)]."""
+    found = []
+    for name, text, own in clauses:
+        words = list(dict.fromkeys(ph for ph, i in C.band_words(text, family)
+                                   if i not in own))
+        if words:
+            found.append({"clause": name, "words": words,
+                          "band": " / ".join(sorted({C.band_name(o, family)
+                                                     for o in own}))})
+    if not found:
+        return None
+    return {"check": "band_words", "kind": "band_words", "item": item, **ids,
+            "clauses": found,
+            "note": "; ".join(f"{c['clause']} ({c['band']}) uses "
+                              + ", ".join(repr(w) for w in c["words"])
+                              for c in found)
+                    + " — reserved words of another band"}
+
+
+def band_word_screen(graph, glossary, relations=None, gate_texts=None,
+                     evidence_texts=None, blurbs=None):
+    """Generated texts that use a RESERVED band word of another band
+    (calibration.RESERVED_FACTOR_WORDS / RESERVED_CREDENCE_WORDS): a text
+    may use its own band's words or none, never another band's. Each
+    relation clause and gate-text clause is held to its own factor's band,
+    an evidence effect sentence to its report's band (LR+), a blurb (frame
+    stripped) to its claim's starting-credence band. Propositions,
+    observations and constituent texts state facts, not strengths, and are
+    not screened. Zero API calls. One failure per item."""
+    from .reasons import strip_blurb_frame
+    fails = []
+    E = {(e["source"], e["target"]): e for e in graph["edges"]}
+    for (s, t), text in sorted((relations or {}).items()):
+        e = E.get((s, t))
+        if e is not None:
+            f = _band_fail("relation", _band_clauses(text, e["up"], e["down"]),
+                           source=s, target=t)
+            if f:
+                fails.append(f)
+    G = {(g["node"], g["source"], g["target"]): g for g in graph.get("gates") or []}
+    for key, gt in sorted((gate_texts or {}).items()):
+        g = G.get(key)
+        if g is None or not gt:
+            continue
+        f = _band_fail("gate_text", [("if_true", gt.get("if_true", ""), {C.factor_band(g["up"])}),
+                                     ("if_false", gt.get("if_false", ""),
+                                      {C.factor_band(g["down"])})],
+                       gate=key[0], source=key[1], target=key[2])
+        if f:
+            fails.append(f)
+    ev = graph.get("evidence") or {}
+    for nid, et in sorted((evidence_texts or {}).items()):
+        x = ev.get(nid) or {}
+        # the factor the effect sentence lands: the report's factor under
+        # the observation policy, else its LR+
+        factor = x.get("factor") or (x["p_if"] / x["p_if_not"]
+                                     if x.get("p_if_not") and x.get("p_if") is not None
+                                     else None)
+        if not factor:
+            continue
+        own = {C.factor_band(factor)}
+        f = _band_fail("evidence", [("effect", et.get("effect", ""), own),
+                                    ("effect_if_absent", et.get("effect_if_absent", ""), own)],
+                       node=nid)
+        if f:
+            fails.append(f)
+    cred = {n["id"]: n.get("credence") for n in graph["nodes"]}
+    for nid, b in sorted((blurbs or {}).items()):
+        if not b or cred.get(nid) is None or nid not in glossary:
+            continue
+        f = _band_fail("blurb", [("blurb", strip_blurb_frame(b, glossary[nid]),
+                                  {C.credence_bin_index(cred[nid])})],
+                       family="credence", node=nid)
+        if f:
+            fails.append(f)
+    return fails
+
+
 # ── blind gate: the two odds factors (factors semantics, pf 1.x) ───────────
 
 FACTOR_GATE_SYSTEM = """\
@@ -873,7 +966,8 @@ def _norm_token(t):
     return t[:-1] if len(t) > 3 and t.endswith("s") else t
 
 
-def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=()):
+def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
+                  own_texts=None):
     """Deterministic source-variety check over FILLED blurbs. Returns
     collision dicts (`nodes` lists the pair, first-seen first) with
     level="failure" or level="warning". Pass `graph` so co-parent pairs
@@ -884,8 +978,21 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=()):
     one found there ("KIC-9" when the hypothesis names star KIC-9) — is
     the subject every entry naturally mentions, not a source vouching
     twice, so it never counts as a named_source collision (the same rule
-    `prop_variety` applies)."""
+    `prop_variety` applies). `own_texts` ({entry: [texts]}: the entry's
+    own claim and the claims linked to it) name each entry's OWN subject:
+    a proper-noun phrase whose every content word appears there is the
+    entry naming its claim's own arrangement (the evidence prompt asks for
+    the exact name), not a source, and does not count for that entry —
+    "Leith" in observations of "an account opened at Leith" and "a Leith
+    shipping office" (r2 lighthouse run, 2026-10-14) collides no more."""
     cores = {nid: blurb_core(b) for nid, b in blurbs.items()}
+    own_tok = {nid: {_norm_token(w) for t in texts for w in _tokens(t)
+                     if w not in _VARIETY_STOP}
+               for nid, texts in (own_texts or {}).items()}
+
+    def _own(nid, ph):
+        words = [_norm_token(w) for w in ph.split() if w not in _VARIETY_STOP]
+        return bool(words) and all(w in own_tok.get(nid, ()) for w in words)
     ex_phrases, ex_tokens = set(), set()
     for t in exempt_texts:
         for ph in _pn_phrases(str(t)):
@@ -912,7 +1019,7 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=()):
     out, seen_pn = [], {}
     for nid in sorted(cores):
         for ph in sorted(_pn_phrases(cores[nid])):
-            if _furniture(ph):
+            if _furniture(ph) or _own(nid, ph):
                 continue
             first = seen_pn.setdefault(ph, nid)
             if first != nid:

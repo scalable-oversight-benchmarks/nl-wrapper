@@ -321,8 +321,8 @@ def test_mock_pipeline_flag_combos():
     assert sorted(res["qc"]) == ["final", "mode", "pass-1", "qc_rounds",
                                  "semantics", "usage"]
     assert res["qc"]["qc_rounds"] == {"requested": 2, "run": 1}
-    assert sorted(res["qc"]["pass-1"]) == ["blurb_variety", "dangling",
-                                           "inference_language",
+    assert sorted(res["qc"]["pass-1"]) == ["band_words", "blurb_variety",
+                                           "dangling", "inference_language",
                                            "negation", "prop_variety",
                                            "verdict", "verification"]
     assert res["qc"]["final"]["unreasoned_edges"] == []
@@ -649,9 +649,11 @@ def test_call_log_contexts():
                      "decorate:4-edge-gate", "verify:1", "heal:2",
                      "verify:2"):
         assert expected in ctxs, (expected, sorted(ctxs))
-    # the healing round's reason regen and its re-judgment are attributable
-    assert any(r["kind"] == "edge_reasons" and r["context"] == "heal:2"
-               for r in rows)
+    # the healing round's repair and its re-judgment are attributable (the
+    # miss over-reads twice, so healing rewrites the narrated CLAIM:
+    # decoration._route_edge's escalation)
+    heal = {r["kind"] for r in rows if r["context"] == "heal:2"}
+    assert heal & {"edge_reasons", "annotate_repair", "annotate_edges"}, heal
     assert any(r["kind"] == "qc_factors" and r["context"] == "verify:2"
                for r in rows)
 

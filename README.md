@@ -490,13 +490,26 @@ states a condition, never a ruling on its outcome), and the **blurb
 source-variety net** — a zero-API post-hoc check that no named source
 vouches for two claims and that co-parent blurbs (causes of a common
 outcome) share no content wording; non-co-parent wording overlaps are
-reported as warnings. The **inference-language screen**
+reported as warnings. A name an entry takes from its own claim or a
+linked claim (an observation naming "a Leith shipping office" for a
+claim about one) is that claim's subject, not a source, and does not
+count. The **inference-language screen**
 (`qc.inference_language`) flags relation clauses that argue from the cause
 to the outcome ("suggests", "implies", "indicates", "is evidence",
 "points to", "means that", "it follows", "must be / must have", "rules
 out", "a sign of", "consistent with", "shows that", "hints at", "tells
 us") and regenerates that relation with the phrases quoted; it runs right
-after generation, in every verification sweep and in healing.
+after generation, in every verification sweep and in healing. The
+**band-word screen** (`qc.band_word_screen`) holds every generated text
+to its own band: each band word and variant, with its adverb
+(`calibration.RESERVED_FACTOR_WORDS` / `RESERVED_CREDENCE_WORDS`), is
+reserved for its band. A relation or gate clause may use its own factor's
+words or none, never another band's ("substantially" in a moderate
+clause, "slightly" in a weak one). The same holds for an evidence effect
+sentence against its report's factor and for a blurb against its claim's
+credence band. A hit regenerates the text with the words quoted; the
+screen runs like the inference-language screen. Propositions,
+observations and constituent texts are not screened.
 
 **Blind judge gates** (`--qc`, default on) ask one blind question per item,
 with the gold numbers hidden: edge-strength recovery (the judge estimates
@@ -531,7 +544,14 @@ verification findings feed targeted repair rounds until clean or N rounds.
 A per-item **ratchet** stops repair churn: feedback accumulates per
 violation kind, and a repair that trades one violation for a new one is
 reverted to the original text with both violations quoted on the next
-attempt. `qc_report.json` keeps the full per-round history
+attempt. The ratchet starts from the main pass's findings, so a healing
+repair also carries what the main pass already repaired. Coupling and
+cluster findings are kinds per partner claim (`cluster:n5`), so trading
+a coupling with one claim for a coupling with another counts as a trade.
+An edge whose relation was already rewritten for a magnitude miss and
+still reads too STRONG is repaired by rewriting its narrated claim
+instead: the two claims nearly require one another, and no relation can
+read them weaker. `qc_report.json` keeps the full per-round history
 (`verification_rounds`; round 1 = what `--qc-rounds 1` would have
 reported), before/after text of everything healing changed
 (`healing_rounds`, with per-round spend), and a `usage` section splitting

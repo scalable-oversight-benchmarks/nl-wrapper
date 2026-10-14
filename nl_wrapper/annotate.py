@@ -308,7 +308,7 @@ Rules for propositions:
             effect, not its cause)
       GOOD: "Builders working under a repair order refitted the Ostwick
             granary's roof with Selmark ironwood tie-beams."  (an earlier
-            act of its own; how decisively it bears on the collapse is
+            act of its own; how strongly it bears on the collapse is
             the relation's to say)
   - ATOMIC, with a SINGLE concrete anchor. Each proposition is ONE assertion
     that is true or false as a whole, carrying at most ONE concrete specific
