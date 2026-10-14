@@ -133,3 +133,27 @@ def test_writer_prompts_state_the_rule():
                    reasons.EVIDENCE_SYSTEM, reasons.combined_edge_block()):
         assert "RESERVED STRENGTH WORDS" in system and "substantially" in system
     assert "RESERVED LIKELIHOOD WORDS" in reasons.CREDENCE_SYSTEM
+
+
+def test_blurb_fallback_lands_the_claims_own_band():
+    """Regression (r3 lighthouse run, 2026-10-15): a blurb that fails
+    validation twice falls back to a template, which read the retired
+    `prior` field and so said "as likely as not" for every claim. It
+    reads the claim's starting credence."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import reasons
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import ChunkBlurbs, NodeBlurb
+    g = {"nodes": [{"id": "n6", "credence": 0.3}], "edges": []}
+    gl = {"n6": "The salary line was struck out of the estimates"}
+
+    def stub(kind, schema, system, user):        # never says "this"
+        return ChunkBlurbs(blurbs=[NodeBlurb(node_id="n6",
+                                             blurb="probably not, going in")])
+
+    out = reasons.blurbs_chunk(LLMClient(mock=stub), g, {"own": ["n6"]}, gl,
+                               SimpleNamespace(world="w", tone="t"), internal=set())
+    core = reasons.strip_blurb_frame(out["n6"], gl["n6"])
+    assert "unlikely" in core and "as likely as not" not in core
+    assert qc.band_word_screen(g, gl, blurbs=out) == []

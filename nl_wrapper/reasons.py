@@ -646,7 +646,7 @@ def blurbs_chunk(client, graph, chunk, glossary, topic, *,
         if not _blurb_ok(blurb, glossary[nid]):
             n = nmap[nid]
             # deterministic, band-correct, sourceless
-            blurb = f"Going in, this {describe._predicate(n.get('prior', 0.5))}."
+            blurb = f"Going in, this {describe._predicate(n.get('credence', 0.5))}."
         result[nid] = fill_blurb(blurb, glossary[nid])
     return result
 

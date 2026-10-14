@@ -190,6 +190,20 @@ What each measure means:
     graph's unlikely claims sit at 0.30–0.39, and the word reads about
     0.2. It stays within the credence gate's tolerance.
 
+- **After the reserved-word rule** (`runs/probes/generated-r3-15-oct`,
+  relation and gate only, on the r3 run `runs/gen20-s142/opus-14-oct-r3`):
+  - Every relation used its own band's words.
+  - Moderate true halves read +0.55 b, the same as their templates
+    (r2: +0.88 b against +0.48 b).
+  - False halves read +0.11 b against −0.06 b for their templates (r2:
+    +0.36 b against −0.07 b).
+  - Gate text read +0.04 b.
+  - The remaining true-half lean comes from the claims: real claim pairs
+    read moderate links about +0.5 b strong even in the template, which
+    the synthetic placeholder probe does not show.
+  - Link ranking (`runs/ranking/lighthouse-r3-15-oct`): 2/18 text-mode
+    inversions, both within-band ties between two weak causes.
+
 **Comparing template and generated text.** The template's error is the
 floor that band quantisation sets. If the generated text is much worse
 than its template, the writer is drifting. If the template itself misses,
