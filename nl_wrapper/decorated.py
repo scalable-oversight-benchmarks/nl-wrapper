@@ -46,7 +46,7 @@ def read(document, hypothesis=None):
         dec = _dec(v)
         tmpl = dec.get("template") or describe.claim_template(n)
         nodes[nid] = {
-            "proposition": name[nid], "fuzzy": v.get("description") or tmpl,
+            "proposition": name[nid], "description": v.get("description") or tmpl,
             "credence": n.get("credence"), "kind": n.get("kind"),
             "operator": n.get("operator"), "hypothesis": bool(n.get("hypothesis")),
             "blurb": dec.get("fuzzy") or None,
@@ -61,7 +61,7 @@ def read(document, hypothesis=None):
         edges[e["id"]] = {
             "source": s, "target": t, "up": e["up"], "down": e["down"],
             "proposition": describe.edge_text(e, name[s], name[t])[0],
-            "fuzzy": de.get("description") or tmpl, "relation": dec.get("fuzzy") or None,
+            "description": de.get("description") or tmpl, "relation": dec.get("fuzzy") or None,
             "template": tmpl,
             "numeric": (dec.get("numeric")
                         or describe.factor_numeric(e["up"], e["down"], q[s], q[t])),
@@ -79,7 +79,7 @@ def read(document, hypothesis=None):
         eid = eid_of.get((g["source"], g["target"]))
         gates[key] = {"node": g["node"], "source": g["source"], "target": g["target"],
                       "up": g.get("up"), "down": g.get("down"), "effect": g.get("effect"),
-                      "fuzzy": de.get("description") or tmpl,
+                      "description": de.get("description") or tmpl,
                       "reason": dec.get("fuzzy") or None, "template": tmpl,
                       "numeric": dec.get("numeric") or describe.gate_numeric(*args),
                       "edge": eid, "phrase": C.factor_phrase(g["up"], g["down"], g["target"])}
@@ -98,7 +98,7 @@ def read(document, hypothesis=None):
         obs = v["name"] if dec else (v.get("description") or v["name"])
         evidence[evid] = {
             "claim": cid, "label": v.get("label") or "evidence", "observation": obs,
-            "fuzzy": de.get("description") or tmpl, "reason": dec.get("fuzzy") or None,
+            "description": de.get("description") or tmpl, "reason": dec.get("fuzzy") or None,
             "template": tmpl,
             "numeric": dec.get("numeric") or describe.evidence_numeric(ev, q[cid]),
             "p_if": ev.get("p_if"), "p_if_not": ev.get("p_if_not"),
@@ -116,12 +116,21 @@ def read(document, hypothesis=None):
                     or describe.constituent_template(op, q[s], q[t], leak))
             conj[f"{s}->{t}"] = {
                 "source": s, "target": t, "operator": op, "leak": leak,
-                "fuzzy": de.get("description") or tmpl, "reason": dec.get("fuzzy") or None,
+                "description": de.get("description") or tmpl, "reason": dec.get("fuzzy") or None,
                 "template": tmpl,
                 "numeric": (dec.get("numeric")
                             or describe.constituent_numeric(op, q[s], q[t], leak))}
             nodes[s]["parts_of"].append(t)
             nodes[t]["constituents"].append(s)
+    # every item's `metadata.decorations` as one record: the generated
+    # text is the blurb (claims), the relation (causal edges) or the reason
+    # (gates, evidence, constitutive parts); `description` is the item's
+    # composed text (template + generated text)
+    for items in (nodes, edges, gates, evidence, conj):
+        for x in items.values():
+            x["decorations"] = {
+                "numeric": x["numeric"], "template": x["template"],
+                "fuzzy": x.get("blurb") or x.get("relation") or x.get("reason")}
     return {"nodes": nodes, "edges": edges, "gates": gates, "evidence": evidence,
             "conj": conj, "hypothesis": sk.get("hypothesis"),
             "skeleton_only": not decorated, "name": doc.get("name") or "",

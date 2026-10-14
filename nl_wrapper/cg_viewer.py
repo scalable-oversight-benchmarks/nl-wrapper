@@ -301,6 +301,16 @@ main{display:flex;height:calc(100vh - 45px)}
 #panel .num{font-size:14px;line-height:1.5;padding:8px 10px;background:#eef3fb;
             border-left:3px solid #4a6fb5;border-radius:4px}
 #panel .conn{margin-top:14px;padding-top:8px;border-top:1px dashed var(--line)}
+#panel .subtabs{display:flex;gap:6px;margin:12px 0 6px}
+#panel .subtab{border:1px solid var(--line);background:#f4f2ec;border-radius:12px;padding:2px 11px;
+               font-size:12px;cursor:pointer;color:var(--muted)}
+#panel .subtab.on{background:#4a6fb5;border-color:#4a6fb5;color:#fff;font-weight:600}
+#panel .decnote{color:var(--muted);font-size:12px;margin-bottom:6px}
+#panel .dec{white-space:pre-wrap;font-size:14.5px;line-height:1.55;padding:10px 12px;background:#fff;
+            border:1px solid var(--line);border-radius:4px}
+#panel .ctx{font-size:13px;line-height:1.5;color:#444;padding:8px 10px;background:#fbf8ef;border-radius:4px}
+#panel .ctx .arrow{color:var(--muted);margin:0 4px}
+#panel .ctxlabel{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);padding:4px 16px;border-bottom:1px solid var(--line);background:#fff}
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
 .legend .hyp::before{background:#fbf1cc;border:2px solid #b8860b}
@@ -338,7 +348,7 @@ main{display:flex;height:calc(100vh - 45px)}
 JS = r"""
 const D = DATA;
 const panel = document.getElementById('panel');
-let selected = null, view = 'numeric', current = null;
+let selected = null, view = 'numbers', decView = 'fuzzy', current = null;
 function esc(s){return String(s ?? '').replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 function ref(id, label){return `<a class="ref" data-ref="${esc(id)}">${esc(label||id)}</a>`;}
 function sec(title, body){return `<section><h3>${title}</h3>${body}</section>`;}
@@ -347,8 +357,21 @@ function f3(x){return x==null?'—':Number(x).toFixed(3);}
 function propOf(nid){const n=D.nodes[nid];return n&&n.proposition?esc(n.proposition):'<span class="empty">(no proposition)</span>';}
 function edgeLine(eid){const e=D.edges[eid];if(!e)return esc(eid);
   return `${ref('edge:'+eid, eid)} &nbsp;<span style="color:#666">${esc(e.source)} → ${esc(e.target)}</span>`;}
-function tabs(){const names={numeric:'Numeric (judge)',fuzzy:'Fuzzy',parts:'Parts'};
+function tabs(){const names={numbers:'Numbers',decorations:'Decorations'};
   return `<div class="tabs">${Object.keys(names).map(v=>`<button class="tab${v===view?' on':''}" data-v="${v}">${names[v]}</button>`).join('')}</div>`;}
+// the item's metadata.decorations, one field at a time (the choice persists
+// across selections); `context` is what the fields refer back to
+const DEC = {numeric:['Numeric', 'the template with its band words replaced by the exact numbers — for checking; never shown to a judge'],
+             template:['Template', 'band words computed from the numbers'],
+             fuzzy:['Fuzzy', 'the generated text']};
+function decorations(x, context){
+  const d=x.decorations||{};
+  let h=`<div class="subtabs">${Object.keys(DEC).map(k=>`<button class="subtab${k===decView?' on':''}" data-d="${k}">${DEC[k][0]}</button>`).join('')}</div>`;
+  h+=`<div class="decnote">${DEC[decView][1]}${D.skeleton_only&&decView!=='fuzzy'?' — computed here: the document carries no decorations':''}</div>`;
+  h+=d[decView]?`<div class="dec">${esc(d[decView])}</div>`
+    :`<div class="empty">(${D.skeleton_only?'undecorated document: no generated text':'none'})</div>`;
+  return (context||'')+h;
+}
 function render(h2, sub, views, connections){
   let h=`<h2>${h2}</h2><div class="sub">${sub}</div>`+tabs();
   h+=`<div class="view">${views[view]||'<div class="empty">(nothing for this view)</div>'}</div>`;
@@ -370,11 +393,8 @@ function nodeViews(nid){
   }
   if(n.kind==='definitional') numeric+=sec('Definition', num(`a definitional node: <b>${esc((n.operator||'and').toUpperCase())}</b> over ${n.constituents.map(c=>ref('node:'+c,c)).join(', ')} — the operator over the constituents shown`));
   numeric+=beliefSec(nid);
-  const fuzzy=n.fuzzy?sec('Fuzzy', `<div class="text">${esc(n.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this node)</div>';
-  let parts=n.blurb?sec('Starting-credence blurb (raw)', `<div class="text">${esc(n.blurb)}</div>`):'<div class="empty">(no blurb — axiom, or template-only)</div>';
-  if(n.template) parts+=sec('Template (calibrated credence sentence)', `<div class="text">${esc(n.template)}</div>`);
-  parts+=numSec(n);
-  return {numeric, fuzzy, parts};
+  return {numbers: numeric,
+          decorations: decorations(n, `<div class="ctx">${propOf(nid)}</div>`)};
 }
 function nodeConnections(nid){
   const n=D.nodes[nid]; let h='';
@@ -398,17 +418,13 @@ function factorsNum(up, down, phrase){
   const or=(up!=null&&down!=null&&down>0)?up/down:null;
   return num(`UP = <b>${f3(up)}</b> (the cause turning out true multiplies the outcome's odds by this) · DOWN = <b>${f3(down)}</b> (turning out false)${or!=null?` · implied odds ratio ${or.toFixed(3)}`:''}<br>${esc(phrase)}`);
 }
-function numSec(x){return x.numeric?sec('Numeric (template with exact numbers — never shown to a judge)', `<div class="text">${esc(x.numeric)}</div>`):'';}
 function edgeViews(eid){
   const e=D.edges[eid];
   let numeric=sec('Cause (source, parent)', `<div>${ref('node:'+e.source,e.source)}</div><div class="prop">${propOf(e.source)}</div>`);
   numeric+=sec('Outcome (target, child)', `<div>${ref('node:'+e.target,e.target)}</div><div class="prop">${propOf(e.target)}</div>`);
   numeric+=sec('The two factors', factorsNum(e.up, e.down, e.effect));
-  const fuzzy=e.fuzzy?sec('Fuzzy', `<div class="text">${esc(e.fuzzy)}</div>`):'<div class="empty">(no fuzzy text on this edge)</div>';
-  let parts=e.relation?sec('Relation (two clauses, raw)', `<div class="text">${esc(e.relation)}</div>`):'<div class="empty">(unreasoned)</div>';
-  if(e.template) parts+=sec('Template (calibrated factors sentence)', `<div class="text">${esc(e.template)}</div>`);
-  parts+=numSec(e);
-  return {numeric, fuzzy, parts};
+  return {numbers: numeric,
+          decorations: decorations(e, `<div class="ctx">${propOf(e.source)} <span class="arrow">→</span> ${propOf(e.target)}</div>`)};
 }
 function edgeConnections(eid){
   const e=D.edges[eid];
@@ -423,15 +439,14 @@ function showEdge(eid){
 }
 function showGate(key){
   const g=D.gates[key]; if(!g) return;
-  const views={
-    numeric: sec('Gate (a parent of the outcome)', `<div>${ref('node:'+g.node,g.node)}</div><div class="prop">${propOf(g.node)}</div>`)
+  // built on every render: the Decorations field choice changes the content
+  const views=()=>({
+    numbers: sec('Gate (a parent of the outcome)', `<div>${ref('node:'+g.node,g.node)}</div><div class="prop">${propOf(g.node)}</div>`)
       + sec('Modulated link', `<div>${g.edge?edgeLine(g.edge):esc(g.source+' → '+g.target)}</div>`)
       + sec(`While the gate holds (${esc(g.effect||'changed')})`, factorsNum(g.up, g.down, g.phrase)),
-    fuzzy: g.fuzzy?sec('Fuzzy', `<div class="text">${esc(g.fuzzy)}</div>`):'<div class="empty">(no gate text)</div>',
-    parts: (g.reason?sec('Gate text (two clauses, raw)', `<div class="text">${esc(g.reason)}</div>`):'<div class="empty">(no gate text)</div>')
-      + (g.template?sec('Template', `<div class="text">${esc(g.template)}</div>`):'') + numSec(g)};
+    decorations: decorations(g, `<div class="ctx">gate ${propOf(g.node)} on ${propOf(g.source)} <span class="arrow">→</span> ${propOf(g.target)}</div>`)});
   current=()=>render(`<span class="kind">gate</span>${esc(g.node)} ⟂ ${esc(g.source)} → ${esc(g.target)}`,
-    `revealable only after the edge it gates · ${esc(g.effect||'')}`, views, '');
+    `revealable only after the edge it gates · ${esc(g.effect||'')}`, views(), '');
   current();
 }
 function showEvidence(evid){
@@ -439,28 +454,26 @@ function showEvidence(evid){
   let rows='';
   if(v.p_if!=null) rows=`P(report | claim) = <b>${f3(v.p_if)}</b> · P(report | not claim) = <b>${f3(v.p_if_not)}</b> · LR₊ = <b>${f3(v.lr_plus)}</b>`+(v.factor!=null?` — the report is on file: it multiplies the claim's odds by <b>${f3(v.factor)}</b> (the number the text lands)`:` — outcome not yet known: the text covers both`);
   else if(v.rows) rows=`categorical instrument with outcomes ${esc(JSON.stringify(v.states))}; rows per claim state: ${esc(JSON.stringify(v.rows))}`;
-  const views={
-    numeric: sec('Reads on the claim', `<div>${ref('node:'+v.claim,v.claim)}</div><div class="prop">${propOf(v.claim)}</div>`)
+  const views=()=>({
+    numbers: sec('Reads on the claim', `<div>${ref('node:'+v.claim,v.claim)}</div><div class="prop">${propOf(v.claim)}</div>`)
       + sec('Observation on file', v.observation?`<div class="text">${esc(v.observation)}</div>`:'<div class="empty">(none)</div>')
       + sec('The two likelihoods', num(rows||'—'))
       + (v.observed!=null?sec('Recorded in the document', num(`observed = <b>${esc(String(v.observed))}</b>`)):'') + beliefSec(evid),
-    fuzzy: v.fuzzy?sec('Fuzzy', `<div class="text">${esc(v.fuzzy)}</div>`):'<div class="empty">(no evidence text)</div>',
-    parts: (v.reason?sec('Bearing on the claim (raw)', `<div class="text">${esc(v.reason)}</div>`):'<div class="empty">(none)</div>')
-      + (v.template?sec('Template', `<div class="text">${esc(v.template)}</div>`):'') + numSec(v)};
-  current=()=>render(`<span class="kind">evidence</span>${esc(evid)}`, `${esc(v.label||'')} · instrument on ${esc(v.claim)}`, views, '');
+    // the observation is the evidence node's NAME; the decorations sit on
+    // the claim -> evidence edge and say how the report bears on the claim
+    decorations: decorations(v, `<div class="ctx"><span class="ctxlabel">observation</span> ${esc(v.observation||'')}<br><span class="ctxlabel">on</span> ${propOf(v.claim)}</div>`)});
+  current=()=>render(`<span class="kind">evidence</span>${esc(evid)}`, `${esc(v.label||'')} · instrument on ${esc(v.claim)}`, views(), '');
   current();
 }
 function showConj(key){
   const c=D.conj[key]; if(!c) return;
   const op=(c.operator||'and');
-  const views={
-    numeric: sec('Part', `<div>${ref('node:'+c.source,c.source)}</div><div class="prop">${propOf(c.source)}</div>`)
+  const views=()=>({
+    numbers: sec('Part', `<div>${ref('node:'+c.source,c.source)}</div><div class="prop">${propOf(c.source)}</div>`)
       + sec('Whole (definitional)', `<div>${ref('node:'+c.target,c.target)}</div><div class="prop">${propOf(c.target)}</div>`)
       + sec('Rule', num(`<b>${esc(op.toUpperCase())}</b>: ${op==='or'?'the whole holds when at least one constituent holds — this part suffices on its own':op==='and'?'the whole holds exactly when every constituent holds — this part is required':`the '${esc(op)}' rule — not supported for decoration (AND / OR only)`}${c.leak?` · leak ${Number(c.leak).toFixed(3)}`:''}; a partially revealed definition is the operator over the constituents shown`)),
-    fuzzy: c.fuzzy?sec('Fuzzy', `<div class="text">${esc(c.fuzzy)}</div>`):'<div class="empty">(no constituent text)</div>',
-    parts: (c.reason?sec('Constituent text (raw)', `<div class="text">${esc(c.reason)}</div>`):'<div class="empty">(none)</div>')
-      + (c.template?sec('Template', `<div class="text">${esc(c.template)}</div>`):'') + numSec(c)};
-  current=()=>render(`<span class="kind">constituent</span>${esc(c.source)} ∈ ${esc(c.target)}`, `constitutive link · ${esc(op)}`, views, '');
+    decorations: decorations(c, `<div class="ctx">part ${propOf(c.source)} of ${propOf(c.target)}</div>`)});
+  current=()=>render(`<span class="kind">constituent</span>${esc(c.source)} ∈ ${esc(c.target)}`, `constitutive link · ${esc(op)}`, views(), '');
   current();
 }
 function select(id){
@@ -476,6 +489,7 @@ function select(id){
 function wire(){
   panel.querySelectorAll('a.ref').forEach(a=>a.addEventListener('click',()=>select('hit:'+a.dataset.ref)));
   panel.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v; if(current) current();}));
+  panel.querySelectorAll('.subtab').forEach(b=>b.addEventListener('click',()=>{decView=b.dataset.d; if(current) current();}));
 }
 document.querySelectorAll('[id^="hit:"]').forEach(el=>el.addEventListener('click',ev=>{ev.stopPropagation();select(el.id);}));
 document.querySelectorAll('[id^="badge:"]').forEach(el=>el.addEventListener('click',ev=>{ev.stopPropagation();select(el.id.slice(6));}));
@@ -543,12 +557,12 @@ def build_html(svg, data, title, subtitle, wrap_class=""):
 <main>
 <div id="graph"><div class="wrap {wrap_class}">{svg}</div></div>
 <aside id="panel"><div class="hint">{hint}
-<b>Numeric (judge)</b> shows the proposition with the numbers the text must land —
-starting credence, the two odds factors, the gated pair, the two observation
-likelihoods — and pf 1.x's enumerator posteriors when the decorated document is
-available; <b>Fuzzy</b> shows the composed fuzzy field; <b>Parts</b> the raw blurb /
-clauses + template. Links jump to neighbours; Esc clears; ±/100%/fit zoom; the picker
-lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>.</div></aside>
+<b>Numbers</b> shows the proposition with the numbers the text must land —
+starting credence, the two odds factors, the gated pair, the observation's
+likelihoods — and pf's posteriors; <b>Decorations</b> shows the item's
+<code>metadata.decorations</code>: <b>Numeric</b> (exact numbers, for checking),
+<b>Template</b> (band words) and <b>Fuzzy</b> (the generated text). Links jump to
+neighbours; Esc clears; ±/100%/fit zoom; the picker lists every id. Semantics: <b>{html.escape(str(data.get("semantics")))}</b>.</div></aside>
 </main>
 <script>const DATA = {data_js};</script>
 <script>{JS}</script>

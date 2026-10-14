@@ -56,17 +56,20 @@ def test_panel_text_comes_from_the_document(decorated):
     dec = lambda x: x["metadata"]["decorations"]                       # noqa: E731
     for nid, n in data["nodes"].items():                             # claims
         v = V[nid]
-        assert n["proposition"] == v["name"] and n["fuzzy"] == v["description"]
+        assert n["proposition"] == v["name"] and n["description"] == v["description"]
+        assert n["decorations"] == dec(v)               # numeric / template / fuzzy
         assert (n["template"], n["blurb"], n["numeric"]) == (
             dec(v)["template"], dec(v)["fuzzy"], dec(v)["numeric"])
     for e in data["edges"].values():                                 # causal
         de = E[(e["source"], e["target"])]
-        assert e["relation"] == dec(de)["fuzzy"] and e["fuzzy"] == de["description"]
+        assert e["relation"] == dec(de)["fuzzy"] and e["description"] == de["description"]
+        assert e["decorations"] == dec(de)
         assert e["template"] == dec(de)["template"] and e["up"] > 1 > e["down"]
     (key, gate), = data["gates"].items()                             # gate: its own edge
     de = E[(i["G"], i["H"])]
     assert key == f"{i['G']}|{i['A']}->{i['H']}" and gate["effect"] == "removed"
     assert gate["reason"] == dec(de)["fuzzy"] and gate["template"] == dec(de)["template"]
+    assert gate["decorations"] == dec(de)
     assert data["edges"][gate["edge"]]["gate"] == key
     assert data["nodes"][i["G"]]["gates"] == [key] and data["nodes"][i["A"]]["gated"] == [key]
     for c in data["conj"].values():                                  # constitutive
@@ -77,6 +80,7 @@ def test_panel_text_comes_from_the_document(decorated):
         de = E[(ev["claim"], evid)]
         assert ev["observation"] == V[evid]["name"]                  # the VE node's name
         assert ev["reason"] == dec(de)["fuzzy"] and ev["numeric"] == dec(de)["numeric"]
+        assert ev["decorations"] == dec(de)
         assert ev["lr_plus"] == pytest.approx(3.0) and ev["observed"] is True
         assert data["nodes"][ev["claim"]]["evidence"] == evid
     assert len(data["evidence"]) == len(data["nodes"]) - 1           # H carries none
@@ -172,3 +176,37 @@ def test_beliefs_follow_the_documents_observations(decorated, tmp_path):
     # every report on file is written observed positive: the two belief sets differ
     assert all(ev["observed"] is True for ev in data["evidence"].values())
     assert data["beliefs"] != data["beliefs_none"]
+
+
+def test_panel_has_numbers_and_decorations(decorated, tmp_path):
+    """Two tabs: Numbers (the numbers the text must land) and Decorations
+    (the item's metadata.decorations, one field at a time)."""
+    _, text = decorated
+    page = cg_viewer.write_viewer(text, tmp_path / "p.html", layout_name="layered").read_text()
+    assert "numbers:'Numbers',decorations:'Decorations'" in page
+    for field in ("numeric:['Numeric'", "template:['Template'", "fuzzy:['Fuzzy'"):
+        assert field in page
+    assert "parts:" not in page and "Numeric (judge)" not in page
+    data = _data(page)
+    assert all(set(x["decorations"]) == {"numeric", "template", "fuzzy"}
+               for items in ("nodes", "edges", "gates", "evidence", "conj")
+               for x in data[items].values())
+
+
+def test_skeleton_decorations_are_computed_and_fuzzy_is_empty(tmp_path):
+    data = _data(cg_viewer.write_viewer(str(SHOWCASE), tmp_path / "s.html").read_text())
+    d = data["edges"]["e1"]["decorations"]
+    assert d["template"].startswith("Taking") and "multiplied by" in d["numeric"]
+    assert d["fuzzy"] is None and data["skeleton_only"]
+
+
+def test_every_panel_is_rebuilt_on_each_render():
+    """Regression (2026-10-14): the evidence, gate and constituent panels
+    built their views once at selection, so the Decorations field buttons
+    (Numeric / Template / Fuzzy) re-rendered stale content. Every show*
+    function must hand render() views built at render time."""
+    js = cg_viewer.JS
+    assert "views, '')" not in js                 # a views object built once
+    assert js.count("views(), '')") == 3          # gate, evidence, constituent
+    assert "nodeViews(nid), nodeConnections(nid)" in js
+    assert "edgeViews(eid), edgeConnections(eid)" in js
