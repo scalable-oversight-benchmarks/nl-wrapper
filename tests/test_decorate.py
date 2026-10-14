@@ -316,11 +316,11 @@ def test_mock_pipeline_flag_combos():
     # qc off: deterministic checks only (spend breakdown and log-only
     # verification sweep always present)
     res = _run(qc=False)
-    # the default qc_rounds=2 records the requested / run rounds (no gates,
+    # the default qc_rounds=3 records the requested / run rounds (no gates,
     # so no healing round runs)
     assert sorted(res["qc"]) == ["final", "mode", "pass-1", "qc_rounds",
                                  "semantics", "usage"]
-    assert res["qc"]["qc_rounds"] == {"requested": 2, "run": 1}
+    assert res["qc"]["qc_rounds"] == {"requested": 3, "run": 1}
     assert sorted(res["qc"]["pass-1"]) == ["band_words", "blurb_variety",
                                            "dangling", "inference_language",
                                            "negation", "prop_variety",

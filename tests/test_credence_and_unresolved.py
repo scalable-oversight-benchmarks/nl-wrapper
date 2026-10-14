@@ -1,5 +1,5 @@
 """The credence gate (a blurb must convey its claim's starting credence),
-the qc_rounds default (2: one healing round) and `metadata.unresolved` on
+the qc_rounds default (3: two healing rounds) and `metadata.unresolved` on
 document items that ship with an open issue. Offline; the pipeline tests
 need the probability-flow 1.x package."""
 import json
@@ -74,13 +74,13 @@ def test_credence_gate_repairs_a_misread_blurb_in_band_words():
     assert res["qc"]["final"]["coverage"]["credence_gate"]["unjudged_final"] == []
 
 
-def test_default_qc_rounds_is_two():
+def test_default_qc_rounds_is_three():
     import inspect
-    assert inspect.signature(pipeline.run).parameters["qc_rounds"].default == 2
+    assert inspect.signature(pipeline.run).parameters["qc_rounds"].default == 3
     doc, _ = _fixture()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc,
                        log=lambda *_: None)
-    assert res["qc"]["qc_rounds"]["requested"] == 2
+    assert res["qc"]["qc_rounds"]["requested"] == 3
 
 
 def test_unresolved_issues_are_marked_on_their_document_items():

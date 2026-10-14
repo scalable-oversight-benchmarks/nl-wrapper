@@ -2003,7 +2003,7 @@ class Decoration:
 
 
 def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
-             workers, *, gates, qc_rounds=2, judge_client=None,
+             workers, *, gates, qc_rounds=3, judge_client=None,
              preload=None, ckpt=None, fuzzy=True, extras_out=None):
     """Stage 3 (see the module docstring): the deterministic validators,
     the blind QC gates, the generated text families and the single-retry

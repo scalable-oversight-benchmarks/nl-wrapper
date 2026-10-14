@@ -498,7 +498,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         relation_template=True, relation_reason=True,
         credence_template=True, credence_reason=True,
         min_node_words=None, max_node_words=None,
-        negate_hypothesis=None, qc=True, qc_rounds=2, judge_client=None,
+        negate_hypothesis=None, qc=True, qc_rounds=3, judge_client=None,
         models=None, checkpoint_path=None, resume=False, log=print,
         hypothesis=None, evidence_observed="true"):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
@@ -1257,9 +1257,10 @@ def main():
                          "'{\"coparent_gate\": \"anthropic/claude-sonnet-5\"}'"
                          ". Unlisted tasks use the main client. Ignored "
                          "under --mock and --batch.")
-    ap.add_argument("--qc-rounds", type=int, default=2, metavar="N",
-                    help="verify -> heal -> re-verify rounds (default 2: "
-                         "one healing round; 1 = single repair pass with "
+    ap.add_argument("--qc-rounds", type=int, default=3, metavar="N",
+                    help="verify -> heal -> re-verify rounds (default 3: "
+                         "two healing rounds, so a healing repair is itself "
+                         "checked and repaired once; 1 = single repair pass with "
                          "log-only "
                          "verification; N>1 feeds verification findings "
                          "back into targeted repairs until clean, all "

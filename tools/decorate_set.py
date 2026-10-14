@@ -120,7 +120,7 @@ def main():
                     default="fuzzy")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True)
-    ap.add_argument("--qc-rounds", type=int, default=2)
+    ap.add_argument("--qc-rounds", type=int, default=3)
     ap.add_argument("--min-node-text-length", type=int, default=8)
     ap.add_argument("--max-node-text-length", type=int, default=25)
     ap.add_argument("--concurrency", type=int, default=8,

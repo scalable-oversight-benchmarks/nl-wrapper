@@ -245,8 +245,8 @@ stage reads the graph this way:
   its own claim only and is a reading of it, not the claim re-asserted
   or denied; the credence gate checks that each blurb conveys its
   claim's starting credence (the claim's own band, or within 0.10 of the
-  number; a flag is confirmed by a second judgment). Healing runs one
-  extra round by default (`--qc-rounds 2`), and anything still flagged
+  number; a flag is confirmed by a second judgment). Healing runs two
+  extra rounds by default (`--qc-rounds 3`), and anything still flagged
   on the final text is written into that document item's
   `metadata.unresolved`.
 
@@ -538,8 +538,9 @@ fatal.
 re-sweeps plus scoped re-judgments of exactly what changed after each gate
 signed off, recorded under `verification` in `qc_report.json`.
 
-**Healing** (`--qc-rounds N`, default 2 = one healing round; 1 = log-only
-sweep): with N>1,
+**Healing** (`--qc-rounds N`, default 3 = two healing rounds, so a
+healing repair is itself checked and repaired once; 1 = log-only sweep):
+with N>1,
 verification findings feed targeted repair rounds until clean or N rounds.
 A per-item **ratchet** stops repair churn: feedback accumulates per
 violation kind, and a repair that trades one violation for a new one is
@@ -657,8 +658,8 @@ python -m nl_wrapper <graph.json> [options]
                         (defaults 8 / 25; enforced with silent slack,
                         4 / 30 at the defaults; 0 disables)
   --qc / --no-qc        blind QC gates + targeted repair (default on)
-  --qc-rounds N         verify -> heal -> re-verify rounds (default 2 =
-                        one healing round; 1 = one repair pass + log-only
+  --qc-rounds N         verify -> heal -> re-verify rounds (default 3 =
+                        two healing rounds; 1 = one repair pass + log-only
                         sweep)
   --judge-provider NAME / --judge-model NAME
                         separate judge client for the restatement gate
