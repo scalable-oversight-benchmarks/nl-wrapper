@@ -170,7 +170,7 @@ def evidence_template(ev, claim_q):
     field is what the game reveals, and a number in it would hand the
     reader the gold (ruling 2026-10-09). For a report ON FILE (the
     skeleton's `factor`, LR+ under the game's rule): 'Given the report on
-    file, the odds of “claim” rise by a noticeable factor.' — the same
+    file, the odds of “claim” rise by a moderate factor.' — the same
     wording as the edge template. For a report whose outcome is not known:
     the two row probabilities in prior bands."""
     fac = ev.get("factor")

@@ -341,8 +341,9 @@ def _factor_verdict(guess, gold):
     j_dir, j_word = C.factor_to_phrase(guess)
     if g_dir == "none":
         # a hard gate's factor: the judge must read "unchanged" — accept
-        # anything within one faint band of 1
-        return (None, None) if abs(math.log(guess)) <= math.log(1.61) else (
+        # anything within the faint band of 1
+        faint_top = C.FACTOR_BINS[0][1]
+        return (None, None) if abs(math.log(guess)) <= math.log(faint_top) else (
             "magnitude", f"judge read a {j_dir}ward move of {guess:g}x where "
                          f"the odds are unchanged")
     if j_dir != g_dir:
@@ -623,6 +624,106 @@ def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
                      f"(medians of {len(ests)}); the rows are {p_if:.2f} "
                      f"({C.credence_to_phrase(p_if)}) / {p_if_not:.2f} "
                      f"({C.credence_to_phrase(p_if_not)})")}
+
+
+# ── blind gate: a blurb's starting credence ───────────────────────────────
+# A blurb carries a claim's STARTING CREDENCE in words (reasons.CREDENCE_SYSTEM:
+# the band word or a close equivalent, as a sourceless stance). The judge
+# reads the claim and the blurb — no numbers — and states the one
+# probability it conveys. The credence bands are few and wide, so the pass
+# rule is the gold's own band, or within CREDENCE_TOL of the exact number
+# (slack at a band edge: 0.62 read as 0.58 passes). A flag is confirmed by
+# one independent re-judgment before any repair; unconfirmed, advisory.
+
+CREDENCE_GATE_SYSTEM = """\
+You will be given a claim (quoted) describing a fictional world, and the
+case file's account of how far the claim should be believed before
+anything else in the case is revealed. Assume this world operates under
+the same physical, causal, and statistical regularities as the real
+world; ignore narrative conventions.
+
+Estimate the ONE probability the account conveys: how likely the claim is
+to be true, before any other evidence in the case is revealed. Read the
+strength the account itself states — do not substitute your own view of
+the claim. 0 means it cannot be true, 1 that it is beyond dispute.
+
+You always have incomplete context; commit to your single best estimate.
+Fill EVERY field of the structured output: reasoning (brief), probability
+(a number between 0 and 1)."""
+
+#: a decoded credence passes within this distance of the exact number, even
+#: across a band edge
+CREDENCE_TOL = 0.10
+
+
+def credence_user(claim_prop, blurb):
+    from .describe import quote
+    return f'Claim: {quote(claim_prop)}\nAccount on file: "{blurb}"'
+
+
+def _credence_verdict(guess, gold):
+    """(kind, note) for one decoded credence against gold, or (None, None):
+    the gold's band, or within CREDENCE_TOL of it; reading the claim on the
+    wrong side of an even chance is a "direction" miss."""
+    if not 0.0 <= guess <= 1.0:
+        return "magnitude", f"judge returned {guess:g}, not a probability"
+    gb, jb = C.credence_to_phrase(gold), C.credence_to_phrase(guess)
+    if gb == jb or abs(guess - gold) <= CREDENCE_TOL:
+        return None, None
+    if (gold >= 0.6 and guess < 0.4) or (gold <= 0.4 and guess > 0.6):
+        return "direction", (f"judge read the claim as {jb} ({guess:.2f}); its "
+                             f"starting credence is {gb}")
+    return "magnitude", f"judge read the claim as {jb} ({guess:.2f}), not {gb}"
+
+
+def check_credence(client, node_id, claim_prop, blurb, credence):
+    """Blind-judge one starting-credence blurb: does (claim + blurb, no
+    numbers) convey the claim's starting credence? Returns None on pass,
+    else a failure dict; an unconfirmed flag is advisory."""
+    from .schemas import CredenceEstimate
+    user = credence_user(claim_prop, blurb)
+
+    def ask():
+        est = client.structured(kind="qc_credence", schema=CredenceEstimate,
+                                system=CREDENCE_GATE_SYSTEM, user=user)
+        return float(est.probability)
+
+    first = ask()
+    kind1, note1 = _credence_verdict(first, credence)
+    if kind1 is None:
+        return None
+    second = ask()
+    kind2, _note2 = _credence_verdict(second, credence)
+    base = {"check": "credence_gate", "node": node_id, "blurb": blurb,
+            "kind": kind1, "gold_credence": round(credence, 4),
+            "graded_credence": round(first, 4), "confirm_credence": round(second, 4)}
+    if kind2 is None:
+        return {**base, "advisory": True, "note":
+                f"single-judgment {kind1} flag NOT confirmed ({note1}; an "
+                f"independent second judgment read {second:.2f}) — advisory only"}
+    return {**base, "confirmed": True, "note":
+            f"{note1}; CONFIRMED by an independent second judgment ({second:.2f})"}
+
+
+def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
+                      prime=True):
+    """Gate every claim's starting-credence blurb (`blurbs`: {node id: the
+    framed blurb}); the judge sees the claim and the blurb without its
+    frame. Axioms carry no blurb. Returns (checked node ids, failures)."""
+    from .reasons import strip_blurb_frame
+    cred = {n["id"]: n.get("credence") for n in graph["nodes"]}
+    jobs = {}
+    for nid, filled in blurbs.items():
+        if nid not in glossary or cred.get(nid) is None or not filled:
+            continue
+        if only is not None and nid not in only:
+            continue
+        text = strip_blurb_frame(filled, glossary[nid])
+        jobs[nid] = (lambda nid=nid, text=text: _guard(
+            {"check": "credence_gate", "node": nid},
+            lambda: check_credence(client, nid, glossary[nid], text, cred[nid])))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
 
 
 def run_evidence_gate(client, graph, glossary, evidence_texts, workers,

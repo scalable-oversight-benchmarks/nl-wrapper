@@ -40,7 +40,7 @@ Supporting modules the stages call — not steps in the sequence:
 | `qc` | Decoration QC: deterministic validators (negation/restatement, dangling references, verdict-shaped claims, proposition and blurb/observation variety, observation-vs-claim word overlap) + blind judge gates (the two factors of every relation and gate text, the evidence factor, restatement, co-parent / gate-family / cross-strand independence, observation independence and observation-vs-claim restatement). |
 | `causal_graph` | The adapter over probability-flow 1.x: load a document, reduce it to the skeleton the stages consume, write the decoration back. |
 | `pf_core` | Graph-structure helpers over the skeleton (cones, d-separation groups, effect sides, gate clusters). |
-| `calibration` | Map node / edge numbers ↔ calibrated band words ("unlikely", "noticeable", …) — see [Number semantics](#number-semantics). |
+| `calibration` | Map node / edge numbers ↔ calibrated band words ("unlikely", "moderate", …) — see [Number semantics](#number-semantics). |
 | `schemas` | The Pydantic types exchanged with the model. |
 | `client` | The single LLM client (`LLMClient`), built on native **orchestral**. One class, two providers (`--provider anthropic\|groq`); structured output, provider-native reasoning, prompt caching, retries with backoff, running usage/cost, CSV logging, and an offline mock. See [Providers](#providers). |
 | `batch_client` | The same `structured()`/`text()` surface over the providers' batch APIs at 50% token price (`--batch`). |
@@ -242,7 +242,13 @@ stage reads the graph this way:
   of one outcome are independent with the outcome unsettled; the
   gate-family gate checks that a gate node is independent of the cause of
   the edge it gates; the observation gate checks that a report reads on
-  its own claim only and is a reading of it, not the claim re-asserted.
+  its own claim only and is a reading of it, not the claim re-asserted
+  or denied; the credence gate checks that each blurb conveys its
+  claim's starting credence (the claim's own band, or within 0.10 of the
+  number; a flag is confirmed by a second judgment). Healing runs one
+  extra round by default (`--qc-rounds 2`), and anything still flagged
+  on the final text is written into that document item's
+  `metadata.unresolved`.
 
 ### Effect cones below the hypothesis
 
@@ -519,7 +525,8 @@ fatal.
 re-sweeps plus scoped re-judgments of exactly what changed after each gate
 signed off, recorded under `verification` in `qc_report.json`.
 
-**Healing** (`--qc-rounds N`, default 1 = log-only sweep): with N>1,
+**Healing** (`--qc-rounds N`, default 2 = one healing round; 1 = log-only
+sweep): with N>1,
 verification findings feed targeted repair rounds until clean or N rounds.
 A per-item **ratchet** stops repair churn: feedback accumulates per
 violation kind, and a repair that trades one violation for a new one is
@@ -630,8 +637,9 @@ python -m nl_wrapper <graph.json> [options]
                         (defaults 8 / 25; enforced with silent slack,
                         4 / 30 at the defaults; 0 disables)
   --qc / --no-qc        blind QC gates + targeted repair (default on)
-  --qc-rounds N         verify -> heal -> re-verify rounds (default 1 =
-                        one repair pass + log-only sweep; N>1 heals)
+  --qc-rounds N         verify -> heal -> re-verify rounds (default 2 =
+                        one healing round; 1 = one repair pass + log-only
+                        sweep)
   --judge-provider NAME / --judge-model NAME
                         separate judge client for the restatement gate
                         (default: anthropic/claude-sonnet-5; "none" puts

@@ -10,18 +10,31 @@ and the model-GENERATED text of each family are measured separately.
 
 | family | number(s) probed | template | generated text (gold field) | judge |
 |---|---|---|---|---|
-| `credence` | the node's starting credence | `describe.node_fuzzy` | `credence_reason` (old: `prior_reason`) | new `CREDENCE_PROBE_SYSTEM` + `CredenceEstimate` (in the probe module) |
-| `relation` | UP (cause true) and DOWN (cause false) factors | `describe.factor_template` | `relation_reason` (old: `lr_reason`) | `qc.FACTOR_GATE_SYSTEM` + `FactorEstimate` |
-| `gate` | the GATED factor pair | `describe.gate_template` | `gate_reason` | the same, with the gate gate's "Established gate: …" context line |
-| `evidence` | the report's odds factor (LR+ = p_if / p_if_not on file) | `describe.evidence_template` | `observation_reason` | `qc.EVIDENCE_FACTOR_GATE_SYSTEM` + `EvidenceFactorEstimate` |
-| `evidence-rows` (group) | p_if and p_if_not (and their LR+) for a report whose outcome is not known | `describe.evidence_template` | `observation_reason` | `qc.EVIDENCE_GATE_SYSTEM` + `EvidenceEstimate` |
+| `credence` | the node's starting credence | the claim's `decorations.template` | the claim's `decorations.fuzzy` (the blurb) | `qc.CREDENCE_GATE_SYSTEM` + `CredenceEstimate` (the credence gate's own) |
+| `relation` | UP (cause true) and DOWN (cause false) factors | the edge's `decorations.template` | the edge's `decorations.fuzzy` (the two clauses) | `qc.FACTOR_GATE_SYSTEM` + `FactorEstimate` |
+| `gate` | the GATED factor pair | the gate edge's `decorations.template` | the gate edge's `decorations.fuzzy` | the same, with the gate-text gate's "Established gate: …" context line |
+| `evidence` | the report's odds factor (LR+ on file) | the claim → evidence edge's `decorations.template` | the observation (the evidence node's name) + the edge's `decorations.fuzzy` ("Given this, …") | `qc.EVIDENCE_FACTOR_GATE_SYSTEM` + `EvidenceFactorEstimate` |
 
-The relation, gate and evidence prompts are **captured** from the
-production gates themselves (`qc.run_edge_gate`, `run_gate_text_gate`,
+The credence prompt is the credence gate's own (`qc.CREDENCE_GATE_SYSTEM`,
+call kind `qc_credence`). The relation, gate and evidence prompts are
+**captured** from the production gates themselves (`qc.run_edge_gate`, `run_gate_text_gate`,
 `run_evidence_gate`, driven by a client that records the first call and
 aborts it). The probe asks exactly what the gate asks, and keeps asking it
 if the gates change. Templates are always rendered by the `describe.*`
 functions, so a template rewording is picked up automatically.
+
+**Template items carry one probe-only line** (`TEMPLATE_CONTEXT`),
+prefixed to their user message: the production prompts describe the
+generated text's frames ("Should the cause hold, … Should it not, …"),
+while a relation template reads "Taking X: should it turn out true, …".
+The line tells the judge which half is which, so a template decode
+measures the band words rather than the frame mismatch. Generated-text
+items get no such line, and the production prompts are unchanged.
+
+**The judge is the production one** by default: Opus through the harness
+(`claude_code_harness.nl_client:ClaudeCodeClient`, `claude-opus-5`, the
+checkout from `--harness`), at the production effort. `--client-class api`
+uses nl-wrapper's own API client instead (`--provider`, `--env-file`).
 
 Evidence is the urgent family. A reviewed item had p_if 0.50 / p_if_not
 0.20 (LR+ 2.5) but read like LR+ 8–9, and both the ±0.2 row gate and a
@@ -30,20 +43,23 @@ worst items individually.
 
 ## Items
 
-- `--source synthetic` (templates only) covers every band deterministically,
-  using neutral placeholder claims ("Factor K is present in the case"):
-  - credence: every `CREDENCE_BINS` band, in both the claim frame and the
-    hypothesis frame. A credence of 1 is placed on a node with causes,
-    because a root at 1 is an axiom with fixed framing.
-  - relation: the full cross product of UP × DOWN over {exactly 1} ∪
-    every factor band up ∪ every factor band down. That is (2·7+1)² = 225
-    items.
-  - gate: each effect (weakened / strengthened / reversed) × every band ×
-    promote/inhibit, plus one `removed` gate.
-  - evidence: a report on file at every signed factor band, plus the 5×5
-    grid of row bands for an unknown outcome.
-  - `--points-per-band k` uses k interior points per band instead of the
-    representative. Relations grow as (14k+1)².
+- `--source synthetic` (templates only) covers every band with ONE point
+  per band (the band's representative: a band's template text is the same
+  at every point inside it), using neutral placeholder claims ("Factor K
+  is present in the case"):
+  - credence: the five bands a starting credence can take, in both the
+    claim frame and the hypothesis frame (10 items). 0 and 1 are not
+    starting credences; an axiom carries no credence sentence.
+  - relation: the pairs a causal edge can carry — PROMOTE (up > 1 > down)
+    and INHIBIT (up < 1 < down), every up band against every down band,
+    plus the no-bearing pair (1, 1): 2·7·7 + 1 = 99 items.
+  - gate: each effect (weakened / strengthened / reversed) once per band,
+    promote and inhibit alternating so every band is probed both ways
+    across the effects, plus one `removed` gate (22 items). The gate
+    template is a one-line effect lead-in on the factor sentence the
+    relation grid already covers in full.
+  - evidence: a report on file at every signed factor band, plus the
+    unchanged report (15 items).
 - `--source run --run-dir D` harvests a decorated run: `D` is a graph's
   output directory (it holds `decorated-causal-graph.json`), a set/pack
   directory whose subdirectories hold one, or a document path. The
@@ -51,13 +67,10 @@ worst items individually.
   template and generated text are its `metadata.decorations.template`
   and `.fuzzy` (for evidence, the observation — the evidence node's
   name — followed by the edge's fuzzy, the text the evidence gate
-  judges); the numbers come from pf through the adapter. A folder
-  decorated before the document carried its decorations falls back to
-  its `gold-graph.json` (templates re-rendered, generated texts from the
-  gold, filled from `decorations.json`; current and pre-rename field
-  names). Anything left out is counted under `skipped`: axioms, edges
-  with only an `lr`, categorical evidence, and items with no generated
-  text.
+  judges); the numbers come from pf through the adapter. Only decorated
+  probability-flow 1.x documents are read. Anything left out is counted
+  under `skipped`: axioms, categorical evidence, and items with no
+  generated text.
 - `--limit N` keeps at most N items per group, for a cheap pilot.
 
 ## Running
@@ -69,11 +82,9 @@ python tools/probe_calibration.py --source synthetic --dry-run
 python tools/probe_calibration.py --source run --run-dir runs/<pack> --dry-run
 # 2. offline plumbing check (oracle stub, zero error expected)
 python tools/probe_calibration.py --source synthetic --mock -o /tmp/probe-mock
-# 3. the real probe (API key via --env-file; or a subscription client)
-python tools/probe_calibration.py --source run --run-dir runs/<pack> \
-    --votes 3 -o out/probe --env-file /path/.env [--provider anthropic --model ...]
-python tools/probe_calibration.py --source synthetic --families evidence -o out/probe-ve \
-    --client-class claude_code_harness.nl_client:ClaudeCodeClient --model claude-opus-5
+# 3. the real probe, with the production judge (Opus through the harness)
+python tools/probe_calibration.py --source synthetic --votes 3 -o out/probe
+python tools/probe_calibration.py --source run --run-dir runs/<pack> --votes 3 -o out/probe-run
 ```
 
 Other flags: `--families credence,relation,gate,evidence`,
@@ -86,8 +97,8 @@ Other flags: `--families credence,relation,gate,evidence`,
 it runs, and `--dry-run` prints only this. At the defaults (votes 3,
 repeats 1):
 
-- synthetic, all families: 322 items → 966 calls.
-- the gen20b-s17 pack: 112 items → 336 calls.
+- synthetic, all families: 146 items → 438 calls.
+- the gen20-s142 lighthouse run: 114 items → 342 calls.
 
 ## Reading the output
 
@@ -97,9 +108,9 @@ repeats 1):
   usage. Under `summary[group]` it has stats for each quantity and the
   worst items. Every item is listed with its text and judge prompt, and
   every result keeps each vote's decode and score.
-- `probe_summary.md`: one table row for each group × quantity, then the
-  worst items for each group (gold → decoded, bits, bands, text) and the
-  band confusion lists.
+- `probe_summary.md`: one table row for each group × quantity; the
+  per-band verdict table; then the worst items for each group (gold →
+  decoded, bits, bands, text) and the band confusion lists.
 - `llm_log.csv`: the client's call log.
 
 What each measure means:
@@ -117,8 +128,15 @@ What each measure means:
   gold band → decoded band.
 - **Wrong direction.**
   - Factor: the odds were read moving the other way.
-  - Probability: gold is below 0.4 and the decode is above 0.5, or gold
-    is at least 0.6 and the decode is below 0.5.
+  - Probability: the credence gate's own rule — gold at or above 0.6 read
+    below 0.4, or gold at or below 0.4 read above 0.6.
+- **Band verdict (the pass rule).** Per gold band, over every single vote
+  (one point per band leaves too few items for a rate): a band PASSES when
+  at least 80% of its decodes land within the matching production gate's
+  own tolerance (factors: one band, the right direction; credence: the
+  claim's band or within 0.10) and its median signed error is under 0.5
+  bits. The bands are provisional — a FAIL is the signal to re-cut a band
+  or re-word a template.
 - **Votes.** A result aggregates its votes: the median, or the geometric
   median for factors. The `vote band hit` and `vote p90` columns score
   every single vote, so a bad minority that the median hides still
@@ -129,6 +147,34 @@ What each measure means:
 - **Flags.** The factor judge also answers `restatement` and
   `addresses_cause`. The probe counts the results where any vote raised
   one.
+
+## Known results (2026-10-14, Opus through the harness)
+
+- **First template probe** (`runs/probes/templates-14-oct`): credence
+  templates calibrated; factor words read on a compressed scale
+  ("moderate" ≈ "noticeable" ≈ 2.5, "compelling" ≈ 6).
+- **Word probe** (`runs/probes/words-14-oct`): 17 candidate words in six
+  template positions. The factor bands were re-cut from it
+  (`calibration.FACTOR_BINS`: faint, weak, moderate, substantial,
+  powerful, dramatic, overwhelming).
+- **Validation probe** (`runs/probes/templates-recut-14-oct`): bands
+  passing went from 35 to 65 of 80; relation true halves 97% in band.
+- **Accepted positional lean** (user, 2026-10-14), one word per band in
+  every position:
+  - a relation's or gate's FALSE half reads weaker than its band for
+    strong links (relation false halves: 50% in band, bias −0.29 b;
+    "powerful" / "dramatic" down factors about −0.7 b) — the same word
+    reads about 0.7× as strong in a false half;
+  - a report on file reads stronger from "substantial" up (+0.5 to
+    +1.3 b) — the report's present-tense frame amplifies;
+  - both stay within the gates' one-band tolerance, so templates do not
+    trigger repairs.
+
+  Choosing the word per position (for example "massive" for a false half
+  that must convey ~10×, "powerful" for a report of ~10×) was measured and
+  set aside; the word probe's per-position readings are the starting
+  point if it is revisited. The evaluation pipeline is expected to show
+  how much the lean matters to the judges that read the documents.
 
 **Comparing template and generated text.** The template's error is the
 floor that band quantisation sets. If the generated text is much worse

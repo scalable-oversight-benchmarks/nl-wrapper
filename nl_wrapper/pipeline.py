@@ -26,7 +26,14 @@ from pathlib import Path
 from . import annotate, causal_graph, chunking, describe, pf_core, reasons, topic_select
 from . import calibration as C
 from .client import DEFAULT_MODELS, LLMClient, ModelRouter
-from .decoration import build_glossary, decorate, dedup_glossary, structure_qc_report
+from .decoration import (
+    QC_DET,
+    QC_GATES,
+    build_glossary,
+    decorate,
+    dedup_glossary,
+    structure_qc_report,
+)
 from .strands import gate_domain_maps, node_strands_for, strand_map
 from .util import trunc as _trunc
 
@@ -491,7 +498,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         relation_template=True, relation_reason=True,
         credence_template=True, credence_reason=True,
         min_node_words=None, max_node_words=None,
-        negate_hypothesis=None, qc=True, qc_rounds=1, judge_client=None,
+        negate_hypothesis=None, qc=True, qc_rounds=2, judge_client=None,
         models=None, checkpoint_path=None, resume=False, log=print,
         hypothesis=None, evidence_observed="true"):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
@@ -593,7 +600,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                      "credence_reason": credence_reason,
                      "relation_template": relation_template,
                      "relation_reason": relation_reason},
-            log=log)
+            log=log, qc_final=(qc_report or {}).get("final"))
     p["rep"].stage(f"Stage 3 · decorate "
                    f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
     usage = client.usage_total()
@@ -716,21 +723,90 @@ def preflight_report(bad):
 
 
 def _write_document(loaded, gold, evidence_observed=None, compose=None,
-                    log=None):
+                    log=None, qc_final=None):
     """The decorated 1.x document, written through pf's writer in the
-    decoration format (docs/document-format.md). Returns the JSON text."""
+    decoration format (docs/document-format.md). `qc_final` (the QC
+    report's `final` section) marks every item whose text shipped with an
+    unresolved issue. Returns the JSON text."""
     return causal_graph.write_back(
         loaded, evidence_observed=evidence_observed, drop_evidence_labels=True,
-        **_document_fields(gold, compose or {}, log=log))
+        **_document_fields(gold, compose or {}, log=log,
+                           unresolved=unresolved_items(qc_final or {})))
 
 
-def _document_fields(gold, compose, log=None):
+#: checks whose node-level findings concern a claim's OBSERVATION: they mark
+#: the claim -> evidence edge, which carries the report's decorations
+_EVIDENCE_CHECKS = ("evidence_gate", "observation_gate", "observation_overlap")
+
+
+def _issue_targets(check, f):
+    """The document items one final-text issue concerns: ("node", id),
+    ("edge", (source, target)) or ("evidence", claim id)."""
+    if isinstance(f, str):                       # a bare id or "s->t"
+        return [("edge", tuple(f.split("->", 1)))] if "->" in f else [("node", f)]
+    if check == "gate_text_gate":
+        return [("edge", (f.get("gate"), f.get("target")))]
+    if check == "constituent_gate":
+        return [("edge", (p.get("part"), f.get("whole"))) for p in f.get("parts") or []]
+    if check == "constituent_screen":
+        return [("edge", (f.get("part"), f.get("whole")))]
+    if check in _EVIDENCE_CHECKS and f.get("node"):
+        return [("evidence", f["node"])]
+    if f.get("source") and f.get("target"):
+        return [("edge", (f["source"], f["target"]))]
+    if f.get("node"):
+        return [("node", f["node"])]
+    out = []
+    for x in [*(f.get("nodes") or []), *(f.get("offending") or [])]:
+        x = str(x)
+        out.append(("evidence", x[:-len("/evidence")]) if x.endswith("/evidence")
+                   else ("node", x))
+    return out
+
+
+def unresolved_items(final):
+    """{item: [one line per issue]} for every issue on the final text (the
+    QC report's `final` section: the deterministic nets, every gate's
+    remaining failures, edges left without relation text). Advisory flags
+    and judge errors are not issues."""
+    out = {}
+
+    def add(check, f):
+        if isinstance(f, dict):
+            kind = f.get("kind")
+            note = (f.get("note") or f.get("carrier") or f.get("phrase")
+                    or "flagged")
+        else:
+            kind, note = None, {"stale_blurb_frames": "the blurb frame quotes "
+                                                      "an outdated claim text",
+                                "unreasoned_edges": "no relation text was "
+                                                    "generated"}.get(check, "flagged")
+        label = check + (f" ({kind})" if kind and kind != check else "")
+        line = " ".join(f"{label}: {note}".split())
+        for item in _issue_targets(check, f):
+            lines = out.setdefault(item, [])
+            if line not in lines:
+                lines.append(line)
+
+    for k in (*QC_DET, "unreasoned_edges"):
+        for f in final.get(k) or []:
+            add(k, f)
+    for k in QC_GATES:
+        for f in (final.get(k) or {}).get("remaining") or []:
+            add(k, f)
+    return out
+
+
+def _document_fields(gold, compose, log=None, unresolved=None):
     """write_back's keyword arguments for the decoration format: every
     claim and every edge gets `metadata.decorations = {numeric, template,
     fuzzy}` and `description` = template + fuzzy (per the composition
     flags); a claim's `name` is its proposition; an evidence node is NAMED
     by its observation and carries no decorations or description — its
-    bearing on the claim is decorated on the claim -> evidence edge."""
+    bearing on the claim is decorated on the claim -> evidence edge. An
+    item that shipped with unresolved QC issues (`unresolved`, from
+    `unresolved_items`) also gets `metadata.unresolved`: one line per
+    issue."""
     ct, cr = compose.get("credence_template", True), compose.get("credence_reason", True)
     rt, rr = compose.get("relation_template", True), compose.get("relation_reason", True)
     names, descs, meta, edescs, emeta = {}, {}, {}, {}, {}
@@ -802,6 +878,17 @@ def _document_fields(gold, compose, log=None):
         edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
                                                    use_fuzzy=rr)
         emeta[key] = dec(describe.evidence_numeric(ev, cq), tmpl, fuzzy)
+    evidence_edge = {cid: (cid, ev["id"]) for cid, ev in (gold.get("evidence") or {}).items()}
+    for (kind, ref), lines in (unresolved or {}).items():
+        target = (meta.get(ref) if kind == "node" else
+                  emeta.get(evidence_edge.get(ref)) if kind == "evidence" else
+                  emeta.get(ref))
+        if target is None:
+            if log:
+                log(f"unresolved issue on {kind} {ref} has no document item: "
+                    f"{lines[0]}")
+            continue
+        target["unresolved"] = lines
     return {"propositions": names, "descriptions": descs, "metadata": meta,
             "edge_descriptions": edescs, "edge_metadata": emeta}
 
@@ -945,6 +1032,10 @@ def oracle_mock(graph):
             p1, p0 = (float(nums[0]) / 100, float(nums[1]) / 100) \
                 if len(nums) >= 2 else (0.5, 0.5)
             return EvidenceEstimate(p_if=p1, p_if_not=p0)
+        if kind == "qc_credence":
+            from .schemas import CredenceEstimate
+            p = re.search(r"near ([0-9.]+)%", user)
+            return CredenceEstimate(probability=float(p.group(1)) / 100 if p else 0.5)
         if kind == "prior_blurbs":
             ids = re.findall(r"- (\S+) \((?:INTERNAL|ROOT)", user)
             return ChunkBlurbs(blurbs=[NodeBlurb(
@@ -1163,9 +1254,10 @@ def main():
                          "'{\"coparent_gate\": \"anthropic/claude-sonnet-5\"}'"
                          ". Unlisted tasks use the main client. Ignored "
                          "under --mock and --batch.")
-    ap.add_argument("--qc-rounds", type=int, default=1, metavar="N",
-                    help="verify -> heal -> re-verify rounds (default 1; "
-                         "1 = single repair pass with log-only "
+    ap.add_argument("--qc-rounds", type=int, default=2, metavar="N",
+                    help="verify -> heal -> re-verify rounds (default 2: "
+                         "one healing round; 1 = single repair pass with "
+                         "log-only "
                          "verification; N>1 feeds verification findings "
                          "back into targeted repairs until clean, all "
                          "residuals parked, or N rounds)")

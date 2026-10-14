@@ -122,6 +122,21 @@ def read(document, hypothesis=None):
                             or describe.constituent_numeric(op, q[s], q[t], leak))}
             nodes[s]["parts_of"].append(t)
             nodes[t]["constituents"].append(s)
+    # the QC issues an item shipped with (`metadata.unresolved`; claims on
+    # the variable, every other item on its edge — a gate's on the gate
+    # node's edge, a report's on the claim -> evidence edge)
+    def _unres(x):
+        return list(((x or {}).get("metadata") or {}).get("unresolved") or [])
+    for nid, n in nodes.items():
+        n["unresolved"] = _unres(V.get(nid))
+    for e in edges.values():
+        e["unresolved"] = _unres(E.get((e["source"], e["target"])))
+    for g in gates.values():
+        g["unresolved"] = _unres(E.get((g["node"], g["target"])))
+    for evid, ev in evidence.items():
+        ev["unresolved"] = _unres(E.get((ev["claim"], evid)))
+    for c in conj.values():
+        c["unresolved"] = _unres(E.get((c["source"], c["target"])))
     # every item's `metadata.decorations` as one record: the generated
     # text is the blurb (claims), the relation (causal edges) or the reason
     # (gates, evidence, constitutive parts); `description` is the item's

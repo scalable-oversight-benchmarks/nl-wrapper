@@ -206,7 +206,29 @@ def test_every_panel_is_rebuilt_on_each_render():
     (Numeric / Template / Fuzzy) re-rendered stale content. Every show*
     function must hand render() views built at render time."""
     js = cg_viewer.JS
-    assert "views, '')" not in js                 # a views object built once
-    assert js.count("views(), '')") == 3          # gate, evidence, constituent
+    assert "views, ''" not in js                  # a views object built once
+    for item in ("g", "v", "c"):                  # gate, evidence, constituent
+        assert f"views(), '', {item})" in js
     assert "nodeViews(nid), nodeConnections(nid)" in js
     assert "edgeViews(eid), edgeConnections(eid)" in js
+
+
+def test_unresolved_issues_show_in_the_viewer(decorated, tmp_path):
+    """An item's metadata.unresolved reaches the panel data, the picker is
+    flagged and the header counts flagged items; clean items carry an empty
+    list."""
+    i, text = decorated
+    doc = json.loads(text)
+    claim = next(v for v in doc["variables"] if v["id"] == i["A"])
+    claim["metadata"]["unresolved"] = ["credence_gate (magnitude): reads as likely"]
+    edge = next(e for e in doc["edges"] if (e["source"], e["target"]) == (i["B"], i["H"]))
+    edge["metadata"]["unresolved"] = ["edge_gate (magnitude): far", "inference_language: x"]
+    page = cg_viewer.write_viewer(doc, tmp_path / "u.html", layout_name="layered").read_text()
+    data = _data(page)
+    assert data["nodes"][i["A"]]["unresolved"] == ["credence_gate (magnitude): reads as likely"]
+    eid = next(k for k, e in data["edges"].items()
+               if (e["source"], e["target"]) == (i["B"], i["H"]))
+    assert len(data["edges"][eid]["unresolved"]) == 2
+    assert data["nodes"][i["H"]]["unresolved"] == []
+    assert "⚠ 2 item(s) with unresolved QC issues" in page
+    assert "function unresolvedBox(x)" in cg_viewer.JS

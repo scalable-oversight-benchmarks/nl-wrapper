@@ -301,6 +301,9 @@ main{display:flex;height:calc(100vh - 45px)}
 #panel .num{font-size:14px;line-height:1.5;padding:8px 10px;background:#eef3fb;
             border-left:3px solid #4a6fb5;border-radius:4px}
 #panel .conn{margin-top:14px;padding-top:8px;border-top:1px dashed var(--line)}
+#panel .unres{margin:4px 0 10px;padding:8px 10px;background:#fdf1ec;border-left:3px solid #c0502a;border-radius:4px}
+#panel .unres-h{font-size:12px;font-weight:600;color:#a03c1c;margin-bottom:3px}
+#panel .unres-l{font-size:12.5px;line-height:1.45;color:#5a3022;margin-top:3px}
 #panel .subtabs{display:flex;gap:6px;margin:12px 0 6px}
 #panel .subtab{border:1px solid var(--line);background:#f4f2ec;border-radius:12px;padding:2px 11px;
                font-size:12px;cursor:pointer;color:var(--muted)}
@@ -372,8 +375,13 @@ function decorations(x, context){
     :`<div class="empty">(${D.skeleton_only?'undecorated document: no generated text':'none'})</div>`;
   return (context||'')+h;
 }
-function render(h2, sub, views, connections){
-  let h=`<h2>${h2}</h2><div class="sub">${sub}</div>`+tabs();
+// the QC issues an item's text shipped with (metadata.unresolved)
+function unresolvedBox(x){
+  const u=(x&&x.unresolved)||[]; if(!u.length) return '';
+  return `<div class="unres"><div class="unres-h">⚠ shipped with ${u.length} unresolved QC issue${u.length>1?'s':''}</div>${u.map(l=>`<div class="unres-l">${esc(l)}</div>`).join('')}</div>`;
+}
+function render(h2, sub, views, connections, item){
+  let h=`<h2>${h2}</h2><div class="sub">${sub}</div>`+unresolvedBox(item)+tabs();
   h+=`<div class="view">${views[view]||'<div class="empty">(nothing for this view)</div>'}</div>`;
   if(connections) h+=`<div class="conn">${connections}</div>`;
   panel.innerHTML=h; wire();
@@ -411,7 +419,7 @@ function showNode(nid){
   const n=D.nodes[nid]; if(!n) return;
   current=()=>render(`<span class="kind">${esc(n.kind||'node')}</span>${esc(nid)}`,
     `${nid===D.hypothesis?'the question in dispute':esc(n.kind||'')}${n.credence!=null?` · starting credence ${Number(n.credence).toFixed(2)}`:''}`,
-    nodeViews(nid), nodeConnections(nid));
+    nodeViews(nid), nodeConnections(nid), n);
   current();
 }
 function factorsNum(up, down, phrase){
@@ -434,7 +442,7 @@ function showEdge(eid){
   const e=D.edges[eid]; if(!e) return;
   current=()=>render(`<span class="kind">edge</span>${esc(eid)}`,
     `causal · ${esc(e.source)} → ${esc(e.target)} · up ${f3(e.up)} / down ${f3(e.down)}`,
-    edgeViews(eid), edgeConnections(eid));
+    edgeViews(eid), edgeConnections(eid), e);
   current();
 }
 function showGate(key){
@@ -446,7 +454,7 @@ function showGate(key){
       + sec(`While the gate holds (${esc(g.effect||'changed')})`, factorsNum(g.up, g.down, g.phrase)),
     decorations: decorations(g, `<div class="ctx">gate ${propOf(g.node)} on ${propOf(g.source)} <span class="arrow">→</span> ${propOf(g.target)}</div>`)});
   current=()=>render(`<span class="kind">gate</span>${esc(g.node)} ⟂ ${esc(g.source)} → ${esc(g.target)}`,
-    `revealable only after the edge it gates · ${esc(g.effect||'')}`, views(), '');
+    `revealable only after the edge it gates · ${esc(g.effect||'')}`, views(), '', g);
   current();
 }
 function showEvidence(evid){
@@ -462,7 +470,7 @@ function showEvidence(evid){
     // the observation is the evidence node's NAME; the decorations sit on
     // the claim -> evidence edge and say how the report bears on the claim
     decorations: decorations(v, `<div class="ctx"><span class="ctxlabel">observation</span> ${esc(v.observation||'')}<br><span class="ctxlabel">on</span> ${propOf(v.claim)}</div>`)});
-  current=()=>render(`<span class="kind">evidence</span>${esc(evid)}`, `${esc(v.label||'')} · instrument on ${esc(v.claim)}`, views(), '');
+  current=()=>render(`<span class="kind">evidence</span>${esc(evid)}`, `${esc(v.label||'')} · instrument on ${esc(v.claim)}`, views(), '', v);
   current();
 }
 function showConj(key){
@@ -473,7 +481,7 @@ function showConj(key){
       + sec('Whole (definitional)', `<div>${ref('node:'+c.target,c.target)}</div><div class="prop">${propOf(c.target)}</div>`)
       + sec('Rule', num(`<b>${esc(op.toUpperCase())}</b>: ${op==='or'?'the whole holds when at least one constituent holds — this part suffices on its own':op==='and'?'the whole holds exactly when every constituent holds — this part is required':`the '${esc(op)}' rule — not supported for decoration (AND / OR only)`}${c.leak?` · leak ${Number(c.leak).toFixed(3)}`:''}; a partially revealed definition is the operator over the constituents shown`)),
     decorations: decorations(c, `<div class="ctx">part ${propOf(c.source)} of ${propOf(c.target)}</div>`)});
-  current=()=>render(`<span class="kind">constituent</span>${esc(c.source)} ∈ ${esc(c.target)}`, `constitutive link · ${esc(op)}`, views(), '');
+  current=()=>render(`<span class="kind">constituent</span>${esc(c.source)} ∈ ${esc(c.target)}`, `constitutive link · ${esc(op)}`, views(), '', c);
   current();
 }
 function select(id){
@@ -508,12 +516,13 @@ document.getElementById('zfit').onclick=()=>{const pane=document.getElementById(
 setZoom(1);
 const HINT = panel.innerHTML;
 const sel = document.getElementById('picker');
-function opt(v, t){const o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o);}
-Object.keys(D.nodes).sort().forEach(n=>opt('hit:node:'+n, n));
-Object.keys(D.edges).sort((a,b)=>parseInt(a.slice(1))-parseInt(b.slice(1))).forEach(e=>opt('hit:edge:'+e, e+'  ('+D.edges[e].source+' → '+D.edges[e].target+')'));
-Object.keys(D.gates).sort().forEach(k=>opt('hit:gate:'+k, 'gate '+k));
-Object.keys(D.conj).sort().forEach(k=>opt('hit:conj:'+k, 'constituent '+k));
-Object.keys(D.evidence).sort().forEach(k=>opt('hit:ev:'+k, 'evidence '+k+' ('+D.evidence[k].claim+')'));
+function opt(v, t, x){const o=document.createElement('option');o.value=v;
+  o.textContent=((x&&x.unresolved&&x.unresolved.length)?'⚠ ':'')+t;sel.appendChild(o);}
+Object.keys(D.nodes).sort().forEach(n=>opt('hit:node:'+n, n, D.nodes[n]));
+Object.keys(D.edges).sort((a,b)=>parseInt(a.slice(1))-parseInt(b.slice(1))).forEach(e=>opt('hit:edge:'+e, e+'  ('+D.edges[e].source+' → '+D.edges[e].target+')', D.edges[e]));
+Object.keys(D.gates).sort().forEach(k=>opt('hit:gate:'+k, 'gate '+k, D.gates[k]));
+Object.keys(D.conj).sort().forEach(k=>opt('hit:conj:'+k, 'constituent '+k, D.conj[k]));
+Object.keys(D.evidence).sort().forEach(k=>opt('hit:ev:'+k, 'evidence '+k+' ('+D.evidence[k].claim+')', D.evidence[k]));
 sel.onchange=()=>{if(sel.value) select(sel.value);};
 """
 
@@ -629,9 +638,13 @@ def write_viewer(source, out, title=None, layout_name="tree"):
                          "causal-graph documents render as a tree (or layered)")
     elif svg is None:
         raise ValueError(f"unknown layout {layout_name!r} (tree | layered)")
+    n_unres = sum(bool(x.get("unresolved")) for k in ("nodes", "edges", "gates",
+                                                      "evidence", "conj")
+                  for x in data[k].values())
     subtitle = (f"{n_nodes} nodes · {n_edges} edges · "
                 f"{len(data['gates'])} gate(s) · {len(data['evidence'])} evidence chip(s)"
                 + (f" · hypothesis {data['hypothesis']}" if data.get("hypothesis") else "")
+                + (f" · ⚠ {n_unres} item(s) with unresolved QC issues" if n_unres else "")
                 + (" · SKELETON (undecorated: placeholder names, template text)"
                    if data.get("skeleton_only") else ""))
     title = title or (f"{stem or data.get('name') or 'graph'} — "

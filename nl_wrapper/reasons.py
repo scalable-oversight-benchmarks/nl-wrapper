@@ -266,7 +266,7 @@ Rules for relations:
     an UP factor for the true clause and a DOWN factor for the false
     clause, each with a strength word. Land each clause in ITS band by
     how decisively it moves the odds: a faint factor reads as a nudge
-    ("tilts the odds a little toward"), a compelling one as near
+    ("tilts the odds a little toward"), an overwhelming one as near
     settling the matter. Convey size through substance and register —
     the strength word may appear, digits and ratios may not. Never
     state, hint at, or explain why the two sizes differ: the two
@@ -278,9 +278,9 @@ Rules for relations:
     name, figure, date, or test.
   - WORKED SPLIT. FIXED outcome Y: "The fire that destroyed Harrow Mill
     was started deliberately." Cause X: "Owner Halvard insured Harrow Mill
-    for triple its market value." (UP strong, DOWN moderate)
+    for triple its market value." (UP dramatic, DOWN moderate)
       GOOD if_true: "a payout of triple the mill's worth makes burning it
-          pay, lifting arson's odds strongly"
+          pay, lifting arson's odds dramatically"
       GOOD if_false: "without an inflated policy burning the mill brings
           no gain, lowering arson's odds moderately"
       BAD if_true: "the fire inquiry found Halvard had bought paraffin"
@@ -371,7 +371,7 @@ listed link write TWO short clauses, one per truth state of the cause:
     the OTHER way, by the stated size; completes "Should it not, …".
 
 Land each clause in ITS OWN band by how decisively it moves the odds (a
-faint factor is a nudge; a compelling one all but settles the matter):
+faint factor is a nudge; an overwhelming one all but settles the matter):
 convey size through substance and register — the strength word may
 appear, digits and ratios may not. Never explain or hint at why the two
 sizes differ. Both clauses must commit to a direction and a size.

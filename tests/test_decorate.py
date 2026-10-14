@@ -316,8 +316,11 @@ def test_mock_pipeline_flag_combos():
     # qc off: deterministic checks only (spend breakdown and log-only
     # verification sweep always present)
     res = _run(qc=False)
-    assert sorted(res["qc"]) == ["final", "mode", "pass-1", "semantics",
-                                 "usage"]
+    # the default qc_rounds=2 records the requested / run rounds (no gates,
+    # so no healing round runs)
+    assert sorted(res["qc"]) == ["final", "mode", "pass-1", "qc_rounds",
+                                 "semantics", "usage"]
+    assert res["qc"]["qc_rounds"] == {"requested": 2, "run": 1}
     assert sorted(res["qc"]["pass-1"]) == ["blurb_variety", "dangling",
                                            "inference_language",
                                            "negation", "prop_variety",
@@ -542,7 +545,8 @@ def test_verification_catches_stale_blurb_frame():
         "a dockside witness reported seeing crates of silver unloaded at "
         "night", extra=extra)
     client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, log=lambda *a, **k: None)
+    # one round: the sweep only measures, so the stale frame ships flagged
+    res = pipeline.run(client, g, qc_rounds=1, log=lambda *a, **k: None)
     assert len(blurb_calls) == 3            # regen was attempted and failed
     ver = res["qc"]["final"]
     assert ver["changed_propositions"] == ["node-1"], ver

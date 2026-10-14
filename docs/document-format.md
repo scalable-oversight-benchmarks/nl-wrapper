@@ -26,6 +26,16 @@ for a judge. pf's `reveal.induce` keeps metadata in a revealed subgraph, so
 whatever renders text for a judge must not show `metadata`, or at least
 `decorations.numeric`.
 
+An item whose text shipped with an issue the QC could not resolve also
+carries `metadata.unresolved`: a list of one-line notes, one per issue
+(for example `"edge_gate (magnitude): judge landed 3 bands from gold
+(dramatic vs weak); CONFIRMED by an independent second judgment …"`). Claims
+carry their proposition, blurb and independence findings; edges their
+relation, gate or constituent findings; the claim → evidence edge the
+observation and evidence findings (the evidence node has no metadata).
+Items with no open issue have no `unresolved` field; the full record is
+`qc_report.json`.
+
 ## Variables
 
 **Claims.** `name` is the claim's proposition. `metadata.decorations`:
@@ -74,16 +84,19 @@ claim → evidence edge.
 
 | Starting credence | Band | | Factor (or its inverse) | Band |
 |---|---|---|---|---|
-| 0 | impossible | | 1 – 1.61 | faint |
-| 0 – 0.15 | very unlikely | | 1.61 – 2.45 | weak |
-| 0.15 – 0.40 | unlikely | | 2.45 – 3.87 | noticeable |
-| 0.40 – 0.60 | an even chance | | 3.87 – 6.32 | moderate |
-| 0.60 – 0.85 | likely | | 6.32 – 9.80 | firm |
-| 0.85 – 1 | very likely | | 9.80 – 18.97 | strong |
-| 1 | beyond dispute | | above 18.97 | compelling |
+| 0 | impossible | | 1 – 1.37 | faint |
+| 0 – 0.15 | very unlikely | | 1.37 – 2.12 | weak |
+| 0.15 – 0.40 | unlikely | | 2.12 – 3.46 | moderate |
+| 0.40 – 0.60 | an even chance | | 3.46 – 5.02 | substantial |
+| 0.60 – 0.85 | likely | | 5.02 – 7.94 | powerful |
+| 0.85 – 1 | very likely | | 7.94 – 15.81 | dramatic |
+| 1 | beyond dispute | | above 15.81 | overwhelming |
 
-The bands are provisional until they are measured against how readers decode
-the wording (`tools/probe_calibration.py`).
+The factor bands were re-cut on 2026-10-14 from how the production judge
+decodes each word (`tools/probe_calibration.py`, the template and word
+probes): a band's representative is its word's median reading in a
+relation's "true" half. The same word reads about 0.7× as strong in a
+relation's "false" half, and stronger at the top in a report on file.
 
 ## Ids and open items
 

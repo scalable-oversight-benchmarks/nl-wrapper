@@ -458,6 +458,20 @@ def _route_inference_language(d, f):
              f"{d.must_read(d.emap[key])}")]
 
 
+def _route_credence(d, f):
+    """A blurb whose stance a blind judge read in the wrong credence band:
+    regenerate it with the miss named — band words only, never numbers."""
+    nid = f["node"]
+    if nid not in d.owner:
+        return []
+    got = C.credence_to_phrase(f.get("graded_credence", 0.5))
+    want = C.credence_to_phrase(f.get("gold_credence", 0.5))
+    return [(("blurb", nid), "credence",
+             f"- your blurb for {nid} reads as {got!r}, but the claim's "
+             f"starting credence is {want!r}: state that stance plainly, "
+             f"carrying the band word {want!r} (or a close equivalent)")]
+
+
 def _route_evidence(d, f):
     if f["node"] not in d.owner:
         return []
@@ -682,6 +696,16 @@ TEXT_GATES = (
                                d.relations.get(k)),
           route=_route_edge, advisory=True,
           enabled=lambda d: bool(d.relations)),
+    # claim + blurb -> the starting credence it conveys
+    _Gate("credence", "credence gate", "blurbs", "decorate:4d-credence-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_credence_gate(
+              cl, d.graph, gl, d.blurbs, d.workers, only=only, prime=prime),
+          universe=lambda d, gl: {nid for nid, b in d.blurbs.items()
+                                  if b and nid in gl},
+          fkey=lambda f: f.get("node"),
+          fp=lambda d, k, gl: (gl.get(k), d.blurbs.get(k)),
+          route=_route_credence, advisory=True,
+          enabled=lambda d: bool(d.blurbs)),
     # observation + two likelihoods -> rows
     _Gate("evidence", "evidence gate", "observations",
           "decorate:5b-evidence-gate",
@@ -1845,7 +1869,7 @@ class Decoration:
 
 
 def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
-             workers, *, gates, qc_rounds=1, judge_client=None,
+             workers, *, gates, qc_rounds=2, judge_client=None,
              preload=None, ckpt=None, fuzzy=True, extras_out=None):
     """Stage 3 (see the module docstring): the deterministic validators,
     the blind QC gates, the generated text families and the single-retry

@@ -294,14 +294,14 @@ Rules for propositions:
     two nodes would say nearly the same thing in different words, that is
     a FAILURE — give them different substance instead. Do NOT pad a chain
     by paraphrasing one idea at each step.
-    This holds with FULL FORCE across the STRONGEST links: a compelling
+    This holds with FULL FORCE across the STRONGEST links: an overwhelming
     cause all but settles its outcome, and that strength licenses a tight
     causal connection, NOT paraphrase. The cause is still an earlier,
     separate condition, act, or event that PRODUCES the outcome through a
     process in the world — never the outcome described a second time, and
     never a record or trace of it (those are its effects).
       BAD:  "The Ostwick granary's roof gave way and fell in" as a
-            compelling cause of "The Ostwick granary's roof collapsed."
+            overwhelming cause of "The Ostwick granary's roof collapsed."
             (one fact, two wordings)
       BAD:  "The town surveyor's report describes the fallen granary roof"
             as a cause of the same outcome  (a record OF the outcome — its

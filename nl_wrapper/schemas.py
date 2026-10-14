@@ -239,6 +239,13 @@ class EvidenceFactorEstimate(BaseModel):
     reasoning: str = ""
 
 
+class CredenceEstimate(BaseModel):
+    """The credence gate's answer (qc.CREDENCE_GATE_SYSTEM): the one
+    probability a starting-credence blurb conveys for its claim."""
+    probability: float      # P(claim) before anything else is revealed
+    reasoning: str = ""
+
+
 
 
 class RestatementVerdict(BaseModel):

@@ -64,10 +64,12 @@ def test_clean_run_reports_full_coverage():
     cov = res["qc"]["final"]["coverage"]
     assert set(cov) == {"edge_gate", "restatement_gate", "coparent_gate",
                         "gate_family_gate", "coupling_gate", "cluster_gate",
+                        "credence_gate",
                         # document-only families: empty on a bare skeleton
                         "evidence_gate", "observation_gate", "gate_text_gate",
                         "constituent_gate"}
     assert cov["evidence_gate"]["items"] == 0
     assert cov["gate_text_gate"]["items"] == 0
     assert cov["constituent_gate"]["items"] == 0
+    assert cov["credence_gate"]["items"] > 0           # every blurb judged
     assert all(c["unjudged_final"] == [] for c in cov.values())

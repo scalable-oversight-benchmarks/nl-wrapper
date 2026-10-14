@@ -34,7 +34,9 @@ CREDENCE_BINS = [
     (0.40, 0.60, "an even chance",
      ["an even chance", "as likely as not", "a roughly even chance"], 0.50),
     (0.60, 0.85, "likely", ["likely", "probable"], 0.72),
-    (0.85, 1.00, "very likely", ["very likely", "highly probable"], 0.93),
+    # representative 0.87: the template probe (2026-10-14) decodes "very
+    # likely" at 0.85-0.87, in band, and 0.93 sat far up its log-odds range
+    (0.85, 1.00, "very likely", ["very likely", "highly probable"], 0.87),
     (1.00, 1.00, "beyond dispute",
      ["beyond dispute", "not in dispute", "an undisputed fact",
       "undisputed by either side", "stipulated by all parties",
@@ -44,34 +46,38 @@ CREDENCE_BINS = [
 # Factor strength bins on the magnitude max(f, 1/f) of one odds factor;
 # direction (the odds rise or fall) is carried by the sentence, not the word.
 #
-# EMPIRICALLY CALIBRATED (2026-08-25, ~215 probe calls; replaced the 4-band
-# Jeffreys scale, which collapsed to an effective 2 bands on real skeletons —
-# 74% of pool edges fell in one "moderate" 3-10 bin). Method: each word
-# decoded in ISOLATION in both template frames ("lend X support" / "X
-# grounds to doubt") by opus/sonnet/haiku, plus shuffled-list RANKINGS with
-# interval assignment. The 7 canonical titles below were unanimous in
-# ordering across every ranking sample on two tiers and strictly monotone
-# on the third; representatives are the opus-decoded medians; cuts are
-# geometric midpoints of adjacent representatives. Variants are accepted
-# ONLY for decoding (generation always emits the canonical title) and each
-# passed BOTH tests: 5 cross-frame decodes in-band AND between-neighbors in
-# 6/6 rankings — boundary-unstable words (substantial, considerable, solid,
-# sizable, marked, pronounced, material, appreciable, modest, marginal)
-# were measured and deliberately excluded. Known measured properties: the
-# attack frame decodes ~0.8x the support frame (uniform, sub-half-band);
-# top-band synonyms (decisive/overwhelming/conclusive) decode at 100-200
-# but the band is open-ended, so they bin correctly.
+# RE-CUT 2026-10-14 from two probes with the production judge (Opus through
+# the harness; runs/probes/templates-14-oct, runs/probes/words-14-oct). The
+# template probe showed the old scale (faint / weak / noticeable / moderate /
+# firm / strong / compelling at 1.3 / 2 / 3 / 5 / 8 / 12 / 30) read
+# compressed: "moderate" ~2.5 like "noticeable", "compelling" ~6. A word
+# probe then decoded 17 candidates in six template positions. Representatives
+# are each word's median decode in the relation template's TRUE half (the
+# commonest position; faint / weak / moderate agree with the template probe);
+# cuts are geometric midpoints of adjacent representatives. Words were chosen
+# for non-overlapping spreads: "dramatic" over "very strong" (closer to 10 in
+# the false half), "substantial" over "considerable" (tighter). Retired:
+# noticeable (reads like moderate), firm, strong, compelling (read below their
+# bands). Variants decode to their band only (generation always emits the
+# canonical word); each was measured in-band in the true half.
+#
+# KNOWN POSITIONAL LEAN — accepted (user, 2026-10-14), one word per band in
+# every position. Validation probe (runs/probes/templates-recut-14-oct):
+# relation TRUE halves 97% in band, bias -0.04 b; FALSE halves 50% in band,
+# bias -0.29 b — a down factor of "powerful" / "dramatic" reads ~0.7 b weak
+# (the same word reads ~0.7x in a false half); reports on file read strong
+# from "substantial" up (+0.5 to +1.3 b), every decode still within the
+# gates' one-band tolerance. Choosing the word per position was measured
+# and set aside; see docs/calibration-probes.md "Known results".
 FACTOR_BINS = [
-    (1.0, 1.61, "faint", ["faint", "slight", "very slight"], 1.3),
-    (1.61, 2.45, "weak", ["weak", "mild"], 2.0),
-    (2.45, 3.87, "noticeable", ["noticeable"], 3.0),
-    (3.87, 6.32, "moderate",
-     ["moderate", "notable", "meaningful", "respectable"], 5.0),
-    (6.32, 9.80, "firm", ["firm"], 8.0),
-    (9.80, 18.97, "strong", ["strong", "robust"], 12.0),
-    (18.97, math.inf, "compelling",
-     ["compelling", "powerful", "decisive", "overwhelming", "conclusive"],
-     30.0),
+    (1.0, 1.37, "faint", ["faint", "slight", "very slight"], 1.25),
+    (1.37, 2.12, "weak", ["weak", "mild"], 1.5),
+    (2.12, 3.46, "moderate", ["moderate"], 3.0),
+    (3.46, 5.02, "substantial", ["substantial", "considerable"], 4.0),
+    (5.02, 7.94, "powerful", ["powerful", "large", "steep"], 6.3),
+    (7.94, 15.81, "dramatic", ["dramatic", "very strong"], 10.0),
+    (15.81, math.inf, "overwhelming",
+     ["overwhelming", "massive", "very large", "decisive"], 25.0),
 ]
 
 # Precise frequency phrases: one more-precise, still-verbal phrase per credence

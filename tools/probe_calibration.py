@@ -5,36 +5,37 @@ makes decode back to its number's band?
 A blind judge reads ONE text (no gold anywhere in the prompt) and returns
 the number(s) it conveys; the probe scores the decode against gold in BITS
 and in BANDS. Every family is measured separately for the deterministic
-TEMPLATE and for the model-GENERATED text:
+TEMPLATE and for the model-GENERATED text (an item's
+`metadata.decorations.template` / `.fuzzy` in a decorated document):
 
-  credence  node starting credence   describe.node_fuzzy / credence_reason
-  relation  edge UP + DOWN factors   describe.factor_template / relation_reason
-  gate      the GATED factor pair    describe.gate_template / gate_reason
-  evidence  the report's odds factor describe.evidence_template /
-            (LR+ = p_if / p_if_not)  observation_reason ("evidence-rows":
-                                     the two row probabilities, for a
-                                     report whose outcome is not known)
+  credence  a claim's starting credence   its template / its blurb
+  relation  a causal edge's UP + DOWN     its template / its two clauses
+  gate      the GATED factor pair         its template / the gate text
+  evidence  the report's odds factor      its template / observation +
+            (LR+ on file)                 "Given this, …"
 
-Items are synthesized across every band (`--source synthetic`, neutral
-placeholder claims; template families only) or harvested from a decorated
-run (`--source run --run-dir D`: templates re-rendered with describe.* on
-the run's real propositions and numbers, plus the generated texts).
+Items are synthesized one point per band (`--source synthetic`, neutral
+placeholder claims, template families only; relations are the promote and
+inhibit pairs an edge can carry) or harvested from decorated documents
+(`--source run --run-dir D`). The judge is the production one by default:
+Opus through the harness (`--client-class`, `--model`), at the production
+effort. A band passes when >= 80% of its decodes (every vote) land within the matching
+gate's own tolerance and its median signed error is under 0.5 bits.
 
     # ALWAYS dry-run first: item counts and the number of model calls
     python tools/probe_calibration.py --source synthetic --dry-run
     python tools/probe_calibration.py --source run --run-dir runs/X --dry-run
     # offline plumbing check: an oracle stub that decodes perfectly
     python tools/probe_calibration.py --source synthetic --mock -o /tmp/probe
-    # a real probe (calls = items x votes x repeats)
-    python tools/probe_calibration.py --source run --run-dir runs/X \\
-        --votes 3 -o out/probe --env-file /path/.env
+    # a real probe with the production judge (calls = items x votes x repeats)
+    python tools/probe_calibration.py --source synthetic --votes 3 -o out/probe
 
 The judge prompts are the production gates' own: the prompt for every
 relation, gate and evidence item is CAPTURED from qc.run_edge_gate /
 run_gate_text_gate / run_evidence_gate (a capturing client records the
 first call and aborts it), so the probe asks exactly what the gate asks.
-Credence has no production gate (the prior gate was removed), so its
-minimal blind prompt and schema live here (CREDENCE_PROBE_SYSTEM).
+Credence uses the production credence gate's prompt, schema and call
+kind (qc.CREDENCE_GATE_SYSTEM, schemas.CredenceEstimate, "qc_credence").
 
 Outputs in -o: probe_results.json (config, per-group stats, every item and
 every vote), probe_summary.md (tables, bias, band confusion, the WORST
@@ -46,6 +47,7 @@ import importlib
 import json
 import math
 import os
+import statistics
 import sys
 import threading
 from collections import Counter, defaultdict
@@ -53,11 +55,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pydantic import BaseModel  # noqa: E402
 
 from nl_wrapper import calibration as C  # noqa: E402
 from nl_wrapper import describe, pf_core, qc  # noqa: E402
 from nl_wrapper.schemas import (  # noqa: E402
+    CredenceEstimate,
     EvidenceEstimate,
     EvidenceFactorEstimate,
     FactorEstimate,
@@ -65,13 +67,18 @@ from nl_wrapper.schemas import (  # noqa: E402
 from nl_wrapper.util import pmap, trunc  # noqa: E402
 
 FAMILIES = ("credence", "relation", "gate", "evidence")
+
+#: the production judge: Opus through the harness, at the client's default
+#: (production) effort
+PRODUCTION_CLIENT = "claude_code_harness.nl_client:ClaudeCodeClient"
+PRODUCTION_MODEL = "claude-opus-5"
 VARIANTS = ("template", "generated")
 
 #: probabilities are clamped to [EPS, 1 - EPS] before taking log-odds, so a
 #: decode of 0 or 1 (or a gold at the impossible / beyond-dispute bands)
 #: scores a finite error; band hits are computed on the unclamped values
 EPS = 0.01
-#: the open-ended top factor band ("compelling") is sampled up to this
+#: the open-ended top factor band ("overwhelming") is sampled up to this
 FACTOR_CAP = 100.0
 #: the gold "none" factor (exactly 1, a hard gate / no bearing) counts as a
 #: band hit when the decode lands inside the faint band either way — the
@@ -89,32 +96,10 @@ CLAIM_EVIDENCE = "Condition R holds in the case"
 
 # ── the credence decoder (new: there is no production credence gate) ──────
 
-CREDENCE_PROBE_SYSTEM = """\
-You will be given a claim (quoted) describing a fictional world, and the
-case file's account of how far the claim should be believed before
-anything else in the case is revealed. Assume this world operates under
-the same physical, causal, and statistical regularities as the real
-world; ignore narrative conventions.
-
-Estimate the ONE probability the account conveys: how likely the claim is
-to be true, before any other evidence in the case is revealed. Read the
-strength the account itself states — do not substitute your own view of
-the claim. 0 means it cannot be true, 1 that it is beyond dispute.
-
-You always have incomplete context; commit to your single best estimate.
-Fill EVERY field of the structured output: reasoning (brief), probability
-(a number between 0 and 1)."""
-
-
-class CredenceEstimate(BaseModel):
-    """The credence probe's answer: the one probability the account
-    conveys (answer field first, as in schemas.FactorEstimate)."""
-    probability: float      # P(claim) before anything else is revealed
-    reasoning: str = ""
-
-
-def credence_user(prop, text):
-    return f'Claim: {describe.quote(prop)}\nAccount on file: "{text}"'
+# the production credence gate's own prompt, schema and user message
+# (qc.run_credence_gate), so the probe decodes blurbs exactly as it does
+CREDENCE_PROBE_SYSTEM = qc.CREDENCE_GATE_SYSTEM
+credence_user = qc.credence_user
 
 
 #: decoder -> (schema, the quantities it scores, (name, kind) pairs)
@@ -223,7 +208,9 @@ def score_one(kind, gold, dec):
         gb, db = prob_label(gold), prob_label(dec)
         hit = gb == db
         steps = prob_steps(dec) - prob_steps(gold)
-        wrong = ((gold >= 0.6 and dec < 0.5) or (gold < 0.4 and dec > 0.5))
+        # the credence gate's own direction rule (opposite sides of an
+        # even chance)
+        wrong = qc._credence_verdict(dec, gold)[0] == "direction"
     else:
         bits = math.log2(dec / gold)
         if gold == 1.0:
@@ -236,55 +223,74 @@ def score_one(kind, gold, dec):
             hit = factor_label(gold) == factor_label(dec)
         gb, db = factor_label(gold), factor_label(dec)
         steps = factor_steps(dec) - factor_steps(gold)
+    # the production gate's own pass rule for this number
+    within = (qc._credence_verdict(dec, gold)[0] is None if kind == "prob"
+              else qc._factor_verdict(dec, gold) == (None, None))
     return {"gold": round(gold, 4), "decoded": round(dec, 4),
             "err_bits": round(err, 3), "abs_bits": round(abs(err), 3),
+            "within_tol": bool(within),
             "gold_band": gb, "decoded_band": db, "band_hit": bool(hit),
             "band_steps": steps, "wrong_direction": wrong}
 
 
 # ── synthetic items ────────────────────────────────────────────────────────
 
-def _interior(lo, hi, k, to, frm):
-    """k evenly spaced points strictly inside (lo, hi) in the `to` space."""
-    a, b = to(lo), to(hi)
-    return [frm(a + (j + 0.5) / k * (b - a)) for j in range(k)]
+#: probe-only context for a TEMPLATE item: the production judges' prompts
+#: describe the generated text's frames ("Should the cause hold, …"), while a
+#: template sentence reads differently ("Taking X: should it turn out true,
+#: …"); this line, prefixed to the template item's user message only, tells
+#: the judge which half is which, so a template decode measures the band
+#: words rather than the frame mismatch. Production prompts are unchanged.
+TEMPLATE_CONTEXT = {
+    "relation": ('This account is a fixed TEMPLATE sentence, not the case\'s own '
+                 'clauses: its "should it turn out true" half says what X turning '
+                 'out TRUE does to the odds of Y, its "should it turn out false" '
+                 'half what X turning out FALSE does to them.'),
+    "gate": ('This account is a fixed TEMPLATE sentence: after naming the gate, '
+             'its "should it turn out true" half says what X turning out TRUE '
+             'does to the odds of Y while the gate holds, its "should it turn '
+             'out false" half what X turning out FALSE does to them.'),
+    "evidence": ('This account is a fixed TEMPLATE sentence: it states the '
+                 'effect of the report on file on the claim, without describing '
+                 'the report itself.'),
+}
 
 
-def credence_points(k=1):
-    """[(band index, credence)] covering EVERY CREDENCE_BINS band: the
-    degenerate bands (impossible, beyond dispute) once, the others at the
-    representative (k=1) or k interior points in log-odds."""
-    out = []
-    for i, (lo, hi, _, _, rep) in enumerate(C.CREDENCE_BINS):
-        if lo == hi:
-            out.append((i, lo))
-        elif k <= 1:
-            out.append((i, rep))
-        else:
-            pts = _interior(max(lo, EPS), min(hi, 1 - EPS), k,
-                            lambda p: math.log(p / (1 - p)),
-                            lambda x: 1 / (1 + math.exp(-x)))
-            out += [(i, round(p, 4)) for p in pts]
-    return out
+def _as_template(family, prompt):
+    line = TEMPLATE_CONTEXT.get(family)
+    return {**prompt, "user": f"{line}\n{prompt['user']}"} if line else prompt
 
 
-def factor_magnitudes(k=1):
-    """[(band index, magnitude > 1)] covering every FACTOR_BINS band."""
-    out = []
-    for i, (lo, hi, _, _, rep) in enumerate(C.FACTOR_BINS):
-        if k <= 1:
-            out.append((i, rep))
-        else:
-            pts = _interior(lo, min(hi, FACTOR_CAP), k, math.log, math.exp)
-            out += [(i, round(m, 4)) for m in pts]
-    return out
+def credence_points():
+    """[(band index, credence)]: one representative point per band a
+    starting credence can take — the five interior bands (0 and 1 are not
+    starting credences: an axiom carries no credence sentence)."""
+    return [(i, rep) for i, (lo, hi, _, _, rep) in enumerate(C.CREDENCE_BINS)
+            if lo < hi]
 
 
-def factor_options(k=1):
-    """Every signed factor option: exactly 1 ("none"), then each band
-    upward and downward."""
-    mags = [m for _, m in factor_magnitudes(k)]
+def factor_magnitudes():
+    """[(band index, magnitude > 1)]: each FACTOR_BINS band's representative."""
+    return [(i, rep) for i, (_, _, _, _, rep) in enumerate(C.FACTOR_BINS)]
+
+
+def factor_options():
+    """Every factor a band can take, both directions, plus 1 (no change)."""
+    mags = [m for _, m in factor_magnitudes()]
     return [1.0] + mags + [round(1 / m, 4) for m in mags]
+
+
+def factor_pairs():
+    """The (up, down) pairs a causal edge can carry: a PROMOTING edge (up > 1
+    > down) or an INHIBITING one (up < 1 < down), every band against every
+    band, plus the no-bearing pair (1, 1)."""
+    mags = [m for _, m in factor_magnitudes()]
+    pairs = [(1.0, 1.0)]
+    for u in mags:
+        for d in mags:
+            pairs.append((u, round(1 / d, 4)))          # promote
+            pairs.append((round(1 / u, 4), d))          # inhibit
+    return pairs
 
 
 def _item(*, family, variant, source, key, decoder, gold, text, prompt,
@@ -303,7 +309,7 @@ def _item(*, family, variant, source, key, decoder, gold, text, prompt,
 def _credence_item(source, key, node, prop, text, variant, meta=None):
     return _item(family="credence", variant=variant, source=source, key=key,
                  decoder="credence", gold={"credence": node["credence"]},
-                 text=text, prompt={"kind": "probe_credence",
+                 text=text, prompt={"kind": "qc_credence",
                                     "schema": "CredenceEstimate",
                                     "system": CREDENCE_PROBE_SYSTEM,
                                     "user": credence_user(prop, text)},
@@ -311,6 +317,8 @@ def _credence_item(source, key, node, prop, text, variant, meta=None):
 
 
 def _factor_item(family, source, key, up, down, text, prompt, variant, meta=None):
+    if variant == "template":
+        prompt = _as_template(family, prompt)
     return _item(family=family, variant=variant, source=source, key=key,
                  decoder="factors", gold={"up": up, "down": down}, text=text,
                  prompt=prompt, meta=meta)
@@ -318,6 +326,8 @@ def _factor_item(family, source, key, up, down, text, prompt, variant, meta=None
 
 def _evidence_item(source, key, ev, claim, text, variant, meta=None):
     prompt = evidence_prompt(ev, claim, text)
+    if variant == "template":
+        prompt = _as_template("evidence", prompt)
     p_if, p_if_not = float(ev["p_if"]), float(ev["p_if_not"])
     on_file = ev.get("observed") is not None and ev.get("factor") is not None
     meta = {**(meta or {}), "p_if": round(p_if, 4), "p_if_not": round(p_if_not, 4),
@@ -333,43 +343,44 @@ def _evidence_item(source, key, ev, claim, text, variant, meta=None):
                  text=text, prompt=prompt, meta=meta)
 
 
-def synthetic_items(families=FAMILIES, k=1):
-    """Deterministic TEMPLATE items across every band, rendered by the
-    describe.* functions on neutral placeholder claims."""
+def synthetic_items(families=FAMILIES):
+    """Deterministic TEMPLATE items, one point per band (a band's template
+    text is the same at every point inside it), rendered by the describe.*
+    functions on neutral placeholder claims: credence in both framings
+    (an ordinary claim, the hypothesis), the promote / inhibit factor pairs,
+    every gate effect once per band (promote / inhibit alternating), and a
+    report on file at every factor."""
     items = []
     src = "syn"
     if "credence" in families:
         for frame in ("claim", "hypothesis"):
-            for j, (i, p) in enumerate(credence_points(k)):
-                # a root at credence 1 is an axiom (fixed framing, no
-                # credence sentence): the beyond-dispute band is probed on
-                # a node with causes, as the template renders it there
-                node = {"id": "q", "credence": p,
-                        "kind": "root" if p < pf_core.AXIOM_AT else "additive",
+            for i, p in credence_points():
+                node = {"id": "q", "credence": p, "kind": "additive",
                         "hypothesis": frame == "hypothesis"}
-                text = describe.node_fuzzy(node, CLAIM_CREDENCE)
-                items.append(_credence_item(src, f"{frame}:b{i}:{j}:{p:g}", node,
+                text = describe.claim_template(node)
+                items.append(_credence_item(src, f"{frame}:b{i}:{p:g}", node,
                                             CLAIM_CREDENCE, text, "template",
                                             {"frame": frame}))
     s, t = describe.quote(CLAIM_CAUSE), describe.quote(CLAIM_OUTCOME)
     if "relation" in families:
-        opts = factor_options(k)
-        for up in opts:
-            for down in opts:
-                text = describe.factor_template(up, down, s, t)
-                items.append(_factor_item(
-                    "relation", src, f"up{up:g}:down{down:g}", up, down, text,
-                    relation_prompt(up, down, CLAIM_CAUSE, CLAIM_OUTCOME, text),
-                    "template"))
+        for up, down in factor_pairs():
+            text = describe.factor_template(up, down, s, t)
+            items.append(_factor_item(
+                "relation", src, f"up{up:g}:down{down:g}", up, down, text,
+                relation_prompt(up, down, CLAIM_CAUSE, CLAIM_OUTCOME, text),
+                "template"))
     if "gate" in families:
         gq = describe.quote(CLAIM_GATE)
+        # the gate template is a one-line effect lead-in on the same factor
+        # sentence the relation grid covers: each effect once per band, the
+        # orientation alternating (by band and effect) so every band is
+        # probed promoting and inhibiting across the three effects
         gates = [{"node": "G", "up": 1.0, "down": 1.0, "effect": "removed"}]
-        for eff in ("weakened", "strengthened", "reversed"):
-            for _, m in factor_magnitudes(k):
-                for orient in ("promote", "inhibit"):
-                    up, down = (m, 1 / m) if orient == "promote" else (1 / m, m)
-                    gates.append({"node": "G", "up": round(up, 4),
-                                  "down": round(down, 4), "effect": eff})
+        for e, eff in enumerate(("weakened", "strengthened", "reversed")):
+            for i, m in factor_magnitudes():
+                up, down = (m, 1 / m) if (i + e) % 2 == 0 else (1 / m, m)
+                gates.append({"node": "G", "up": round(up, 4),
+                              "down": round(down, 4), "effect": eff})
         for g in gates:
             text = describe.gate_template(g, gq, s, t)
             items.append(_factor_item(
@@ -381,73 +392,152 @@ def synthetic_items(families=FAMILIES, k=1):
         cq = describe.quote(CLAIM_EVIDENCE)
         # a report ON FILE (the game's rule): the template renders the one
         # odds factor; rows chosen with that ratio, inside (0, 1)
-        for f in factor_options(k):
+        for f in factor_options():
             c = min(0.5, 0.95 / f)
             ev = {"p_if": round(f * c, 6), "p_if_not": round(c, 6),
                   "observed": True, "factor": f}
             text = describe.evidence_template(ev, cq)
             items.append(_evidence_item(src, f"on_file:lr{f:g}", ev,
                                         CLAIM_EVIDENCE, text, "template"))
-        # a report whose outcome is not known: the two rows in credence
-        # bands (the non-degenerate bands; a likelihood of 0 or 1 is not
-        # an instrument)
-        rows = [(i, p) for i, p in credence_points(k)
-                if 0 < i < len(C.CREDENCE_BINS) - 1]
-        for _, a in rows:
-            for _, b in rows:
-                ev = {"p_if": a, "p_if_not": b, "observed": None, "factor": None}
-                text = describe.evidence_template(ev, cq)
-                items.append(_evidence_item(src, f"rows:{a:g}/{b:g}", ev,
-                                            CLAIM_EVIDENCE, text, "template"))
     return items
 
 
+# ── word probes: what magnitude does a candidate band word convey? ─────────
+# Each candidate replaces the band word in the template frames, in six slots:
+# a promoting relation's TRUE and FALSE halves, an inhibiting relation's TRUE
+# and FALSE halves (the other half fixed at "faint"), and a report on file
+# raising and lowering its claim. The decoded magnitude of the slot is the
+# measurement; there is no gold to score against (gold is a placeholder).
+
+#: the words probed when --words is not given: the current upper band words
+#: (controls) and candidates for stronger ones
+DEFAULT_WORDS = ("moderate", "firm", "strong", "compelling", "large",
+                 "considerable", "substantial", "major", "sharp", "steep",
+                 "very large", "very strong", "powerful", "overwhelming",
+                 "decisive", "massive", "dramatic")
+
+#: (slot, family, template up, template down) — the slot holding the word is
+#: rendered at the second-strongest band's representative and re-worded
+_SLOT_WORD, _STRONG = C.FACTOR_BINS[-2][2], C.FACTOR_BINS[-2][4]
+_FAINT = C.FACTOR_BINS[0][4]
+_WORD_SLOTS = (
+    ("promote/true", "relation", _STRONG, round(1 / _FAINT, 4)),
+    ("promote/false", "relation", _FAINT, round(1 / _STRONG, 4)),
+    ("inhibit/true", "relation", round(1 / _STRONG, 4), _FAINT),
+    ("inhibit/false", "relation", round(1 / _FAINT, 4), _STRONG),
+    ("report/raises", "evidence", _STRONG, None),
+    ("report/lowers", "evidence", round(1 / _STRONG, 4), None),
+)
+
+
+def _with_word(text, word):
+    """`text` with the slot band's word replaced by `word` (article fixed)."""
+    art = "an" if word[0].lower() in "aeiou" else "a"
+    slot = f"by a {_SLOT_WORD} factor"
+    assert slot in text, text
+    return text.replace(slot, f"by {art} {word} factor", 1)
+
+
+def word_magnitude(slot, decoded):
+    """The magnitude (> 1 reads as stronger) a slot's decode conveys."""
+    if slot in ("promote/true", "report/raises"):
+        v = decoded.get("up", decoded.get("lr"))
+    elif slot == "promote/false":
+        v = 1 / decoded["down"]
+    elif slot == "inhibit/true":
+        v = 1 / decoded["up"]
+    elif slot == "inhibit/false":
+        v = decoded["down"]
+    else:                                   # report/lowers
+        v = 1 / decoded["lr"]
+    return v
+
+
+def word_items(words=DEFAULT_WORDS):
+    """Six template items per candidate word (see `_WORD_SLOTS`)."""
+    s, t = describe.quote(CLAIM_CAUSE), describe.quote(CLAIM_OUTCOME)
+    cq = describe.quote(CLAIM_EVIDENCE)
+    items = []
+    for w in words:
+        for slot, fam, up, down in _WORD_SLOTS:
+            if fam == "relation":
+                text = _with_word(describe.factor_template(up, down, s, t), w)
+                prompt = _as_template("relation", relation_prompt(
+                    up, down, CLAIM_CAUSE, CLAIM_OUTCOME, text))
+                decoder, gold = "factors", {"up": up, "down": down}
+            else:
+                c = min(0.5, 0.95 / up)
+                ev = {"p_if": round(up * c, 6), "p_if_not": round(c, 6),
+                      "observed": True, "factor": up}
+                text = _with_word(describe.evidence_template(ev, cq), w)
+                prompt = _as_template("evidence", evidence_prompt(ev, CLAIM_EVIDENCE, text))
+                decoder, gold = "ev_factor", {"lr": up}
+            items.append(_item(family="word", variant="template", source="words",
+                               key=f"{w}:{slot}", decoder=decoder, gold=gold, text=text,
+                               prompt=prompt, group=f"word/{slot}",
+                               meta={"word": w, "slot": slot}))
+    return items
+
+
+def word_summary(results):
+    """{word: {slot: median magnitude, ..., "true_halves", "false_halves",
+    "reports", "pooled": median, "iqr": [q1, q3], "n": votes}} over every
+    vote."""
+    by = defaultdict(lambda: defaultdict(list))
+    for r in results:
+        if r.get("family") != "word" or not r.get("votes"):
+            continue
+        for v in r["votes"]:
+            if "_error" in v:
+                continue
+            dec = {k: v[k] for k in ("up", "down", "lr") if k in v}
+            try:
+                by[r["meta"]["word"]][r["meta"]["slot"]].append(
+                    word_magnitude(r["meta"]["slot"], dec))
+            except (KeyError, ZeroDivisionError):
+                continue
+    out = {}
+    for w, slots in by.items():
+        allv = [x for xs in slots.values() for x in xs]
+        q = statistics.quantiles(allv, n=4) if len(allv) >= 2 else [allv[0]] * 3
+        rec = {sl: round(statistics.median(xs), 3) for sl, xs in slots.items()}
+        for name, keys in (("true_halves", ("promote/true", "inhibit/true")),
+                           ("false_halves", ("promote/false", "inhibit/false")),
+                           ("reports", ("report/raises", "report/lowers"))):
+            xs = [x for k in keys for x in slots.get(k, [])]
+            rec[name] = round(statistics.median(xs), 3) if xs else None
+        rec.update(pooled=round(statistics.median(allv), 3),
+                   iqr=[round(q[0], 3), round(q[2], 3)], n=len(allv))
+        out[w] = rec
+    return dict(sorted(out.items(), key=lambda kv: kv[1]["pooled"]))
+
+
 # ── run harvesting ─────────────────────────────────────────────────────────
-
-def _first(d, *keys):
-    for k in keys:
-        v = (d or {}).get(k)
-        if v is not None and v != "":
-            return v
-    return None
-
 
 #: the decorated document's file name, and the one runs before 2026-10-13 used
 DOCUMENT_NAMES = ("decorated-causal-graph.json", "decorated.causal-graph.json")
 
 
 def _graph_dirs(p):
-    """Output folders under `p`: `p` itself when it holds a document or a
-    gold file, else its immediate subdirectories that do."""
+    """Output folders under `p`: `p` itself when it holds a decorated
+    document, else its immediate subdirectories that do."""
     def holds(d):
-        return any((d / n).exists() for n in (*DOCUMENT_NAMES, "gold-graph.json"))
+        return any((d / n).exists() for n in DOCUMENT_NAMES)
     if holds(p):
         return [p]
     return sorted(d for d in p.iterdir() if d.is_dir() and holds(d))
 
 
 def find_sources(run_dir):
-    """[(tag, kind, path)] for every decorated graph under a run directory
-    (the directory itself — a graph's output folder — its immediate
-    subdirectories — a set or a run pack — or a document / gold file
-    path). kind "document": a decorated document carrying
-    `metadata.decorations`, read directly (`decorated.read`). kind "gold":
-    the LEGACY path for folders decorated before the document carried its
-    decorations, read from their gold-graph.json."""
+    """[(tag, path)] for every decorated document under a run directory:
+    the directory itself (a graph's output folder), its immediate
+    subdirectories (a set or a run pack), or a document path. An
+    undecorated document gives template items only."""
     p = Path(run_dir)
     if p.is_file():
-        if p.name == "gold-graph.json":
-            return [(p.parent.name, "gold", p)]
-        return [(p.parent.name, "document", p)]
-    found = []
-    for d in _graph_dirs(p):
-        doc = next((d / n for n in DOCUMENT_NAMES if (d / n).exists()), None)
-        if doc is not None and _has_decorations(doc):
-            found.append((d.name, "document", doc))
-        elif (d / "gold-graph.json").exists():
-            found.append((d.name, "gold", d / "gold-graph.json"))
-        elif doc is not None:
-            found.append((d.name, "document", doc))         # undecorated: templates only
+        return [(p.parent.name, p)]
+    found = [(d.name, next(d / n for n in DOCUMENT_NAMES if (d / n).exists()))
+             for d in _graph_dirs(p)]
     if not found:
         raise FileNotFoundError(f"no decorated document in {p} or its subdirectories")
     return found
@@ -536,171 +626,12 @@ def harvest_document(document, *, tag="run", families=FAMILIES, variants=VARIANT
     return items
 
 
-def _fill_from_decorations(gold, dec):
-    """Copy generated texts the gold lacks from the decorations.json
-    sidecar (same keys as the gold; old or current field names)."""
-    if not dec:
-        return gold
-    gold = json.loads(json.dumps(gold))
-    vs = dec.get("variables") or {}
-    for n in gold.get("nodes", []):
-        if not _first(n, "credence_reason", "prior_reason"):
-            r = _first(vs.get(n["id"]), "credence_reason", "prior_reason")
-            if r:
-                n["credence_reason"] = r
-    des = dec.get("edges") or {}
-    for e in gold.get("edges", []):
-        if not _first(e, "relation_reason", "lr_reason"):
-            r = _first(des.get(f"{e['source']}->{e['target']}"),
-                       "relation_reason", "lr_reason")
-            if r:
-                e["relation_reason"] = r
-    by_claim = {v.get("claim"): v for v in (dec.get("evidence") or {}).values()
-                if isinstance(v, dict)}
-    for cid, ev in (gold.get("evidence") or {}).items():
-        if not ev.get("observation_reason"):
-            r = (by_claim.get(cid) or {}).get("observation_reason")
-            if r:
-                ev["observation_reason"] = r
-    dg = {(g.get("node"), g.get("source"), g.get("target")): g
-          for g in dec.get("gates") or []}
-    for g in gold.get("gates") or []:
-        if not g.get("gate_reason"):
-            r = (dg.get((g.get("node"), g.get("source"), g.get("target"))) or {}
-                 ).get("gate_reason")
-            if r:
-                g["gate_reason"] = r
-    return gold
-
-
-def harvest_gold(gold, *, tag="run", glossary=None, decorations=None,
-                 families=FAMILIES, variants=VARIANTS, skipped=None):
-    """LEGACY — items from the gold-graph.json of a folder decorated before
-    the document carried its decorations (see `harvest_document` for the
-    current path): each family's TEMPLATE
-    re-rendered by describe.* on the real proposition and numbers, and the
-    GENERATED text as decorated. Tolerates the pre-rename field names
-    (prior / prior_reason / lr_reason ...). `skipped` (a Counter) collects
-    why anything was left out."""
-    skipped = skipped if skipped is not None else Counter()
-    gold = _fill_from_decorations(gold, decorations)
-    glossary = glossary or {}
-    hyp = gold.get("hypothesis")
-    prop = {n["id"]: (n.get("proposition") or glossary.get(n["id"])
-                      or n.get("label") or n["id"]) for n in gold.get("nodes", [])}
-    prop.update({k: v for k, v in glossary.items() if k not in prop})
-    internal = {e["target"] for e in gold.get("edges", [])}
-    internal |= {c["target"] for c in gold.get("conjunctions") or []}
-    items = []
-    if "credence" in families:
-        for n in gold.get("nodes", []):
-            cred = _first(n, "credence", "prior")
-            if cred is None:
-                skipped["credence: no credence/prior"] += 1
-                continue
-            node = {**n, "credence": float(cred),
-                    "hypothesis": bool(n.get("hypothesis") or n["id"] == hyp)}
-            if pf_core.is_axiom(node):
-                skipped["credence: axiom (no credence text)"] += 1
-                continue
-            if "template" in variants:
-                text = describe.node_fuzzy(node, prop[n["id"]],
-                                           internal=n["id"] in internal)
-                items.append(_credence_item(tag, n["id"], node, prop[n["id"]],
-                                            text, "template"))
-            reason = _first(n, "credence_reason", "prior_reason")
-            if "generated" in variants:
-                if reason:
-                    items.append(_credence_item(tag, n["id"], node, prop[n["id"]],
-                                                reason, "generated"))
-                else:
-                    skipped["credence: no generated blurb"] += 1
-    if "relation" in families:
-        for e in gold.get("edges", []):
-            if e.get("etype", "causal") != "causal":
-                skipped[f"relation: etype {e.get('etype')}"] += 1
-                continue
-            if e.get("up") is None or e.get("down") is None:
-                skipped["relation: no up/down factors (lr only)"] += 1
-                continue
-            up, down = float(e["up"]), float(e["down"])
-            sp, tp = prop.get(e["source"], e["source"]), prop.get(e["target"], e["target"])
-            key = f"{e['source']}->{e['target']}"
-            if "template" in variants:
-                text = describe.factor_template(up, down, describe.quote(sp),
-                                                describe.quote(tp))
-                items.append(_factor_item("relation", tag, key, up, down, text,
-                                          relation_prompt(up, down, sp, tp, text),
-                                          "template"))
-            reason = _first(e, "relation_reason", "lr_reason")
-            if "generated" in variants:
-                if reason:
-                    items.append(_factor_item("relation", tag, key, up, down, reason,
-                                              relation_prompt(up, down, sp, tp, reason),
-                                              "generated"))
-                else:
-                    skipped["relation: no generated relation"] += 1
-    if "gate" in families:
-        for g in gold.get("gates") or []:
-            if g.get("up") is None or g.get("down") is None:
-                skipped["gate: no up/down factors"] += 1
-                continue
-            up, down = float(g["up"]), float(g["down"])
-            gp = prop.get(g["node"], g["node"])
-            sp, tp = prop.get(g["source"], g["source"]), prop.get(g["target"], g["target"])
-            key = f"{g['node']}:{g['source']}->{g['target']}"
-            meta = {"effect": g.get("effect")}
-            if "template" in variants:
-                # rendered exactly as describe.enrich renders the stored
-                # template: the gate named by its quoted claim
-                text = describe.gate_template(g, describe.quote(gp), describe.quote(sp),
-                                              describe.quote(tp))
-                items.append(_factor_item("gate", tag, key, up, down, text,
-                                          gate_prompt(g, gp, sp, tp, text),
-                                          "template", meta))
-            if "generated" in variants:
-                if g.get("gate_reason"):
-                    items.append(_factor_item("gate", tag, key, up, down,
-                                              g["gate_reason"],
-                                              gate_prompt(g, gp, sp, tp, g["gate_reason"]),
-                                              "generated", meta))
-                else:
-                    skipped["gate: no generated gate text"] += 1
-    if "evidence" in families:
-        for cid, ev in (gold.get("evidence") or {}).items():
-            if ev.get("p_if") is None or ev.get("p_if_not") is None:
-                skipped["evidence: categorical (no p_if/p_if_not)"] += 1
-                continue
-            claim = prop.get(cid, cid)
-            key = f"{ev.get('id', '?')}->{cid}"
-            if "template" in variants:
-                text = describe.evidence_template(ev, describe.quote(claim))
-                items.append(_evidence_item(tag, key, ev, claim, text, "template"))
-            if "generated" in variants:
-                if ev.get("observation_reason"):
-                    items.append(_evidence_item(tag, key, ev, claim,
-                                                ev["observation_reason"], "generated"))
-                else:
-                    skipped["evidence: no generated report"] += 1
-    return items
-
-
 def run_items(run_dir, families=FAMILIES, variants=VARIANTS, skipped=None):
-    """Harvest every decorated graph under `run_dir` (see find_sources)."""
+    """Harvest every decorated document under `run_dir` (see find_sources)."""
     items = []
-    for tag, kind, path in find_sources(run_dir):
-        if kind == "document":
-            items += harvest_document(path.read_text(), tag=tag, families=families,
-                                      variants=variants, skipped=skipped)
-            continue
-        d = path.parent
-        gl = d / "glossary.json"
-        dec = d / "decorations.json"
-        items += harvest_gold(
-            json.loads(path.read_text()), tag=tag,
-            glossary=json.loads(gl.read_text()) if gl.exists() else None,
-            decorations=json.loads(dec.read_text()) if dec.exists() else None,
-            families=families, variants=variants, skipped=skipped)
+    for tag, path in find_sources(run_dir):
+        items += harvest_document(path.read_text(), tag=tag, families=families,
+                                  variants=variants, skipped=skipped)
     return items
 
 
@@ -843,7 +774,34 @@ def _stats(scores, vote_scores):
         "vote_p90_abs_bits": round(_pct(vab, 0.9), 3) if vab else None,
         "vote_max_abs_bits": round(max(vab), 3) if vab else None,
         "confusion": {g: dict(c) for g, c in sorted(conf.items())},
+        # every single vote is one decode: with one point per band the
+        # items alone are too few for a rate (2 per credence band, 1 per
+        # evidence band)
+        "bands": _band_verdicts(vote_scores or scores),
     }
+
+
+#: a band passes when at least this share of its decodes (votes) land within the
+#: production gate's tolerance ...
+PASS_WITHIN = 0.80
+#: ... and its median signed error is below this many bits
+PASS_BIAS_BITS = 0.5
+
+
+def _band_verdicts(scores):
+    """{gold band: {n, within_rate, median_signed_bits, pass}} over the
+    given decodes (the summary passes every vote)."""
+    by = defaultdict(list)
+    for s in scores:
+        by[s["gold_band"]].append(s)
+    out = {}
+    for b, ss in sorted(by.items()):
+        within = sum(s["within_tol"] for s in ss) / len(ss)
+        med = _median(sorted(s["err_bits"] for s in ss))
+        out[b] = {"n": len(ss), "within_rate": round(within, 3),
+                  "median_signed_bits": round(med, 3),
+                  "pass": within >= PASS_WITHIN and abs(med) < PASS_BIAS_BITS}
+    return out
 
 
 def _worst_row(r):
@@ -886,6 +844,20 @@ def _fmt(v, f="{:+.2f}"):
     return "-" if v is None else f.format(v)
 
 
+def _words_markdown(words):
+    L = ["", "## Candidate band words — the magnitude each conveys", "",
+         "Median decoded magnitude over every vote (> 1 = how strongly the word "
+         "moves the odds, either way), weakest first. True / false halves are "
+         "the relation template's two halves; reports the evidence template.", "",
+         "| word | pooled | IQR | true halves | false halves | reports | n |",
+         "|---|---|---|---|---|---|---|"]
+    for w, r in words.items():
+        L.append(f"| {w} | {r['pooled']:.2f} | {r['iqr'][0]:.2f}–{r['iqr'][1]:.2f} "
+                 f"| {_fmt(r['true_halves'], '{:.2f}')} | {_fmt(r['false_halves'], '{:.2f}')} "
+                 f"| {_fmt(r['reports'], '{:.2f}')} | {r['n']} |")
+    return L
+
+
 def markdown(report):
     cfg, summ = report["config"], report["summary"]
     L = ["# Calibration probe", "",
@@ -911,6 +883,17 @@ def markdown(report):
                      f"| {st['bias_bits']:+.2f} | {st['wrong_direction']} "
                      f"| {_fmt(st['vote_band_hit_rate'], '{:.0%}')} "
                      f"| {_fmt(st['vote_p90_abs_bits'], '{:.2f}')} |")
+    L += ["", f"Per gold band, over every vote — PASS when >= {PASS_WITHIN:.0%} of its decodes land "
+              f"within the production gate's tolerance and the median signed "
+              f"error is under {PASS_BIAS_BITS} b:", "",
+          "| group | qty | gold band | decodes | within | median signed | verdict |",
+          "|---|---|---|---|---|---|---|"]
+    for g, s in summ.items():
+        for q, st in s["quantities"].items():
+            for b, v in (st.get("bands") or {}).items():
+                L.append(f"| {g} | {q} | {b} | {v['n']} | {v['within_rate']:.0%} "
+                         f"| {v['median_signed_bits']:+.2f} "
+                         f"| {'PASS' if v['pass'] else '**FAIL**'} |")
     fails = {g: s for g, s in summ.items() if s["failed"] or s["vote_errors"] or s["flagged"]}
     if fails:
         L += ["", "Failed judge calls / judge flags:"]
@@ -933,6 +916,8 @@ def markdown(report):
                 cells = ", ".join(f"{db} {c}" for db, c in
                                   sorted(row.items(), key=lambda x: -x[1]))
                 L.append(f"- {gb}: {cells}")
+    if report.get("words"):
+        L += _words_markdown(report["words"])
     return "\n".join(L) + "\n"
 
 
@@ -998,8 +983,9 @@ def build_items(args, skipped):
     fams = args.families
     variants = args.variants
     if args.source == "synthetic":
-        items = synthetic_items(fams, k=args.points_per_band) \
-            if "template" in variants else []
+        items = synthetic_items(fams) if "template" in variants else []
+    elif args.source == "words":
+        items = word_items(args.words)
     else:
         if not args.run_dir:
             raise SystemExit("--source run needs --run-dir")
@@ -1021,7 +1007,9 @@ def make_client(args, items, log_path):
     if args.env_file:
         from nl_wrapper import pipeline
         pipeline._load_env_file(args.env_file)
-    if args.client_class:
+    if args.client_class and args.client_class != "api":
+        if args.client_class.startswith("claude_code_harness") and args.harness:
+            sys.path.insert(0, args.harness)
         mod, _, cls = args.client_class.partition(":")
         klass = getattr(importlib.import_module(mod), cls)
         kw = {"log_path": log_path}
@@ -1042,7 +1030,11 @@ def parse_args(argv=None):
     ap.add_argument("--variants", default=",".join(VARIANTS),
                     help="comma list from template,generated (default both; "
                          "synthetic items are template-only)")
-    ap.add_argument("--source", choices=["synthetic", "run"], default="synthetic")
+    ap.add_argument("--source", choices=["synthetic", "run", "words"], default="synthetic",
+                    help="synthetic template items, a decorated run, or a WORD probe "
+                         "(candidate band words in the template frames; --words)")
+    ap.add_argument("--words", default=",".join(DEFAULT_WORDS),
+                    help="--source words: comma list of candidate band words")
     ap.add_argument("--run-dir", default=None,
                     help="a decorated graph's output dir (holds "
                          "decorated-causal-graph.json), a set / pack dir whose "
@@ -1051,10 +1043,6 @@ def parse_args(argv=None):
                     help="judge calls per item per repeat (aggregated by median)")
     ap.add_argument("--repeats", type=int, default=1,
                     help="independent scored repeats of every item")
-    ap.add_argument("--points-per-band", type=int, default=1,
-                    help="synthetic: points per band (1 = the band's representative; "
-                         "k > 1 = k interior points). Relations take the cross "
-                         "product, so their count grows as (14k + 1)^2")
     ap.add_argument("--limit", type=int, default=0,
                     help="keep at most N items per group (a cheap pilot; 0 = all)")
     ap.add_argument("--worst", type=int, default=10, help="worst items listed per group")
@@ -1064,18 +1052,23 @@ def parse_args(argv=None):
                     help="print the item counts and the planned call count, then exit")
     ap.add_argument("-o", "--out", default=None, help="output directory")
     ap.add_argument("--provider", choices=["anthropic", "groq"], default="anthropic")
-    ap.add_argument("--model", default=None,
-                    help="judge model id (default: the provider's / client class's)")
+    ap.add_argument("--model", default=PRODUCTION_MODEL,
+                    help=f"judge model id (default {PRODUCTION_MODEL}, the "
+                         f"production judge)")
     ap.add_argument("--effort", choices=["low", "medium", "high"], default="medium")
-    ap.add_argument("--client-class", default=None,
+    ap.add_argument("--client-class", default=PRODUCTION_CLIENT,
                     help="module:Class of an LLMClient-compatible client, built "
-                         "as Class(model=--model, log_path=...), e.g. "
-                         "claude_code_harness.nl_client:ClaudeCodeClient (put "
-                         "its checkout on PYTHONPATH)")
+                         "as Class(model=--model, log_path=...); default the "
+                         "production judge's harness client "
+                         f"({PRODUCTION_CLIENT}, its checkout from --harness); "
+                         "'api' uses nl_wrapper's own API client (--provider)")
+    ap.add_argument("--harness", default=str(Path.home() / "Claude" / "claude-code-harness"),
+                    help="the claude-code-harness checkout (for the default client)")
     ap.add_argument("--env-file", default=None, help="load API keys from this file")
     ap.add_argument("--concurrency", type=int, default=8, help="calls in flight")
     args = ap.parse_args(argv)
     args.families = [f for f in args.families.split(",") if f]
+    args.words = [w.strip() for w in args.words.split(",") if w.strip()]
     args.variants = [v for v in args.variants.split(",") if v]
     bad = (set(args.families) - set(FAMILIES)) | (set(args.variants) - set(VARIANTS))
     if bad:
@@ -1116,12 +1109,13 @@ def main(argv=None):
         "config": {"source": args.source, "run_dir": args.run_dir,
                    "families": args.families, "variants": args.variants,
                    "votes": args.votes, "repeats": args.repeats,
-                   "points_per_band": args.points_per_band, "limit": args.limit,
+                   "limit": args.limit,
                    "judge": judge, "mock": args.mock, "eps": EPS},
         "counts": dict(counts), "skipped": dict(skipped),
         "planned_calls": calls, "calls_made": usage.get("calls", calls),
         "usage": usage,
         "summary": summarize(results, worst=args.worst),
+        **({"words": word_summary(results)} if args.source == "words" else {}),
         "items": [{k: v for k, v in it.items() if k != "system"} for it in items],
         "results": results,
     }
