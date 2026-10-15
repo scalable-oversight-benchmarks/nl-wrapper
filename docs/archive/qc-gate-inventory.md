@@ -1,5 +1,9 @@
 # QC gate inventory — what each gate checks and which nodes it selects
 
+> **Historical (2026-10-08).** The gate set has changed since (the `_Det` /
+> `_Gate` tables in `nl_wrapper/decoration.py` and the README's Quality
+> control section are current); kept for its non-radial-graph audit.
+
 Written 2026-10-08 against `nl_wrapper/qc.py` and the orchestration in
 `nl_wrapper/decoration.py` (stage 3, `decorate:*` contexts; the gate table `GATES`). Purpose: the
 gates were designed for RADIAL graphs (every cause→effect chain passes

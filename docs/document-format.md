@@ -54,7 +54,10 @@ The starting credence is the claim's posterior in
 un-observed: revealed alone, every parent folds in at its implicit prior.
 
 **Evidence nodes.** `name` is the **observation**, what the instrument
-registered. No description, no decorations, no `label`. `evidence_for` names
+registered. No `description`, no `metadata.decorations`, no `label`. The
+report's text lives on the claim → evidence edge (below). The report's
+`source` (who or what produced it), which the QC compares across reports,
+is kept in the run's checkpoint, not in the document. `evidence_for` names
 the claim and `observed` is `true` under the game's rule that every report is
 on file and positive. How the report bears on its claim is decorated on the
 claim → evidence edge.
@@ -97,6 +100,18 @@ decodes each word (`tools/probe_calibration.py`, the template and word
 probes): a band's representative is its word's median reading in a
 relation's "true" half. The same word reads about 0.7× as strong in a
 relation's "false" half, and stronger at the top in a report on file.
+
+## Definitions
+
+A definitional whole is a different fact from each of its parts, tied to
+them by conditions (user ruling 2026-10-15): under `and` every part is a
+necessary condition and together they guarantee the whole; under `or`
+each part on its own guarantees it. A constitutive edge's `fuzzy` says
+what its part is a condition for, about that part and the whole only.
+Generated graphs whose definitions cannot be written as separate facts —
+the hypothesis among the parts (a provisional rule), or two parts linked
+by a path — are skipped by `tools/generate_cg.py` and warned about at
+decoration (`input_warnings` in `qc_report.json`).
 
 ## Ids and open items
 

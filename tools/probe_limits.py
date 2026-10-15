@@ -30,7 +30,7 @@ _SAFETY = 0.5
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--env-file", default=None)
-    ap.add_argument("--model", default="claude-sonnet-5")
+    ap.add_argument("--model", default="claude-opus-5")
     args = ap.parse_args()
     if args.env_file:
         _load_env_file(args.env_file)

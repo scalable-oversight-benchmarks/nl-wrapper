@@ -37,10 +37,10 @@ from .decoration import (
 from .strands import gate_domain_maps, node_strands_for, strand_map
 from .util import trunc as _trunc
 
-# CLI defaults derive from the validated model distribution (see
-# client.DEFAULT_MODELS): cheap open model everywhere, Sonnet on the
-# restatement gate.
-_DEF_PROVIDER = DEFAULT_MODELS["default"].partition("/")[0]
+# CLI defaults derive from the model distribution (see
+# client.DEFAULT_MODELS): its "default" entry is the main client's
+# provider/model, its "restatement_gate" entry the separate judge's.
+_DEF_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
 
 #: the main output's file name; runs before 2026-10-13 wrote it as
 #: "decorated.causal-graph.json" (`LEGACY_DOCUMENT_FILE`), which readers of an
@@ -1273,9 +1273,9 @@ def main():
                                       "as STATED to the model (default 8; "
                                       "enforcement allows slack below; "
                                       "0 disables)")
-    ap.add_argument("--max-node-text-length", type=int, default=25,
+    ap.add_argument("--max-node-text-length", type=int, default=30,
                     metavar="N", help="maximum proposition length in words, "
-                                      "as STATED to the model (default 25; "
+                                      "as STATED to the model (default 30; "
                                       "enforcement allows slack above; "
                                       "0 disables)")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
@@ -1328,7 +1328,7 @@ def main():
     ap.add_argument("--provider", choices=["anthropic", "groq"],
                     default=_DEF_PROVIDER,
                     help="LLM provider (native orchestral). anthropic → "
-                         "claude-sonnet-4-6 (adaptive thinking); groq → "
+                         f"{_DEF_MODEL} (adaptive thinking); groq → "
                          "openai/gpt-oss-120b (cheap/fast open models). "
                          f"Default: {_DEF_PROVIDER} (generation and all "
                          "gates except restatement — see --judge-provider). "
@@ -1336,7 +1336,9 @@ def main():
                          "(ANTHROPIC_API_KEY / GROQ_API_KEY); errors "
                          "clearly if it's missing.")
     ap.add_argument("--model", default=None,
-                    help="override the provider's default model id (e.g. "
+                    help=f"model id (default: {_DEF_MODEL} when the "
+                         f"provider is {_DEF_PROVIDER}, else that provider's "
+                         "default model; e.g. "
                          "claude-haiku-4-5-20251001). Models without adaptive "
                          "thinking are called plainly.")
     ap.add_argument("--batch", action="store_true",
@@ -1387,6 +1389,8 @@ def main():
             seed_topic = topics.pick(args.seed)
             print(f"[seed {args.seed}] debate: "
                   f"{seed_topic['hypothesis']}", flush=True)
+    if args.model is None and args.provider == _DEF_PROVIDER:
+        args.model = _DEF_MODEL
     run_ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     log_path = args.log_path or str(Path(args.out) / f"api_log_{run_ts}.csv")
     if args.mock:

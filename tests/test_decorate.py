@@ -99,7 +99,7 @@ def test_validate_should_ban_and_bounds():
         except ValueError as e:
             assert "should" in str(e) or "'should'/'ought'" in str(e)
     # bounds are STATED targets with silent enforcement slack (reason-clause
-    # asymmetry: 8-25 stated -> 4-30 enforced at the defaults)
+    # asymmetry: 8-30 stated -> 4-40 enforced at the defaults)
     try:
         annotate._validate(_props("Too short."), min_words=8)
         raise AssertionError("min_words not enforced")
@@ -107,7 +107,8 @@ def test_validate_should_ban_and_bounds():
         assert "want 8" in str(e)
     try:
         annotate._validate(
-            _props("one two three four five six seven eight nine ten"),
+            _props("one two three four five six seven eight nine ten "
+                   "eleven twelve thirteen fourteen fifteen"),
             max_words=4)
         raise AssertionError("max_words not enforced")
     except ValueError as e:
@@ -322,9 +323,11 @@ def test_mock_pipeline_flag_combos():
                                  "semantics", "usage"]
     assert res["qc"]["qc_rounds"] == {"requested": 3, "run": 1}
     assert sorted(res["qc"]["pass-1"]) == ["band_words", "blurb_variety",
+                                           "claim_inference",
                                            "dangling", "inference_language",
                                            "necessity_words",
                                            "negation", "prop_variety",
+                                           "prose_warnings",
                                            "verdict", "verification"]
     assert res["qc"]["final"]["unreasoned_edges"] == []
     assert res["qc"]["usage"]["reason_gates"]["calls"] == 0

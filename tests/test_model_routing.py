@@ -38,10 +38,12 @@ def _tracking(base, seen):
 
 
 def test_default_distribution():
-    """The production default (2026-08-26): Opus everywhere, stage-1 kinds
+    """The production default (2026-10-15): Opus 5 everywhere, stage-1 kinds
     at high effort, everything else at the client default (medium)."""
     assert DEFAULT_MODELS["default"] == "anthropic/claude-opus-5"
     assert DEFAULT_MODELS["restatement_gate"] == "anthropic/claude-opus-5"
+    from nl_wrapper.client import PROVIDERS
+    assert PROVIDERS["anthropic"]["default_model"] == "claude-opus-5"
     assert set(DEFAULT_MODELS) == {"default", "restatement_gate"}
     from nl_wrapper.client import KIND_EFFORT, effort_for
     assert KIND_EFFORT == {"topic": "high", "branches": "high",
@@ -152,3 +154,13 @@ def test_task_kinds_cover_all_decoration_kinds():
 def test_cli_models_json_parses():
     spec = json.loads('{"coparent_gate": "anthropic/claude-sonnet-5"}')
     assert spec["coparent_gate"].partition("/")[2] == "claude-sonnet-5"
+
+
+def test_cli_defaults_follow_default_models():
+    """The CLI's --provider/--model defaults are DEFAULT_MODELS["default"]
+    (not just its provider) and the judge's is "restatement_gate"."""
+    assert (pipeline._DEF_PROVIDER, pipeline._DEF_MODEL) == \
+        ("anthropic", "claude-opus-5")
+    assert (pipeline._DEF_JUDGE_PROVIDER, pipeline._DEF_JUDGE_MODEL) == \
+        ("anthropic", "claude-opus-5")
+

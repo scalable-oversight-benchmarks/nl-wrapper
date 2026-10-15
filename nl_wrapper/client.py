@@ -6,7 +6,7 @@ ONE client, two providers, selected by ``provider=`` (CLI ``--provider
 ``orchestral.llm`` class is instantiated and the provider-native reasoning
 knob:
 
-    anthropic → orchestral.llm.Claude(model="claude-sonnet-4-6")
+    anthropic → orchestral.llm.Claude(model="claude-opus-5")
                 reasoning via  thinking={"type":"adaptive"} + output_config effort
     groq      → orchestral.llm.Groq(model="openai/gpt-oss-120b")
                 reasoning via  reasoning_effort=<effort>
@@ -65,7 +65,7 @@ from .util import _global_limit, _provider_limit, call_with_retries
 # llm class itself is resolved lazily in _resolve_llm_cls (keeps `import
 # nl_wrapper` cheap and avoids importing orchestral in mock/offline runs).
 PROVIDERS = {
-    "anthropic": {"default_model": "claude-sonnet-4-6", "env_key": "ANTHROPIC_API_KEY"},
+    "anthropic": {"default_model": "claude-opus-5", "env_key": "ANTHROPIC_API_KEY"},
     "groq": {"default_model": "openai/gpt-oss-120b", "env_key": "GROQ_API_KEY"},
 }
 DEFAULT_PROVIDER = "anthropic"
@@ -221,7 +221,7 @@ class LLMClient:
         provider: ``"anthropic"`` (default) or ``"groq"``. Selects which
             ``orchestral.llm`` class backs every call.
         model: provider-hosted model id; defaults to the provider's sweet-spot
-            model (``claude-sonnet-4-6`` / ``openai/gpt-oss-120b``).
+            model (``claude-opus-5`` / ``openai/gpt-oss-120b``).
         effort: reasoning effort, mapped to the provider-native knob (Anthropic
             adaptive-thinking ``output_config`` effort; Groq ``reasoning_effort``).
         mock: offline stub ``fn(kind, schema, system, user)``; when set, no API
@@ -512,12 +512,13 @@ def _to_text(out):
 
 
 # ── per-task model routing ─────────────────────────────────────────────────
-# The DEFAULT distribution (2026-08-26): Opus everywhere — the production
-# decoration standard (the subscription-backed harness path already runs
-# it; the API path now matches). The earlier cheap-model split (gpt-oss
-# default + Sonnet restatement gate, validated by the 2026-08-11
-# blind-judge audit in judgement_test/) remains available by passing
-# `models=` explicitly.
+# The DEFAULT distribution (2026-10-15): Opus 5 everywhere — the production
+# decoration standard (the subscription-backed harness path runs the same
+# model). The pipeline CLI takes its --provider/--model defaults from
+# "default" and its restatement judge from "restatement_gate". The earlier
+# cheap-model split (gpt-oss default + Sonnet restatement gate, validated by
+# the 2026-08-11 blind-judge audit in judgement_test/) remains available by
+# passing `models=` explicitly.
 DEFAULT_MODELS = {
     "default": "anthropic/claude-opus-5",
     "restatement_gate": "anthropic/claude-opus-5",

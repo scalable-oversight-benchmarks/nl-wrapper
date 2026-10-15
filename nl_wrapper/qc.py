@@ -112,6 +112,38 @@ _VERDICT_RE = re.compile(
     re.IGNORECASE)
 
 
+#: inference built into a CLAIM (r3 review: n17's "the worked crab shell
+#: that marks rocks where drowned men have lodged" announces its bearing):
+#: a proposition states a fact, never what that fact is a sign of
+_CLAIM_INFERENCE_RE = re.compile(
+    r"\b(?:(?:that|which|and)\s+(?:marks|signals|betrays|reveals|indicates|"
+    r"suggests|proves|shows|points\s+to)|(?:a|the|an?\s+\w+)\s+(?:sure\s+|"
+    r"telltale\s+|clear\s+)?(?:sign|mark|signal|token|proof|evidence)\s+"
+    r"(?:of|that)|signs?\s+that|tell-?tale|indicat(?:es|ing|ed)\s+that|"
+    r"suggest(?:s|ing)\s+that|proves?\s+that|shows?\s+that|"
+    r"evidence\s+(?:of|that))\b",
+    re.IGNORECASE)
+
+
+def claim_inference(glossary, skip=()):
+    """Propositions with an inference built in — what the stated fact is a
+    sign of, marks, proves or points to — instead of the fact alone. Zero
+    API calls; `skip` lists exempt ids (the hypothesis is fixed input)."""
+    fails = []
+    for nid, prop in glossary.items():
+        if nid in skip:
+            continue
+        m = _CLAIM_INFERENCE_RE.search(str(prop))
+        if m:
+            phrase = " ".join(m.group(0).split())
+            fails.append({"check": "claim_inference", "node": nid,
+                          "text": str(prop), "phrase": phrase,
+                          "note": f"the claim builds in an inference "
+                                  f"({phrase!r}) — what its fact is a sign "
+                                  f"of — instead of stating the fact alone"})
+    return fails
+
+
 def verdict_shaped(glossary, skip=()):
     """Propositions built on a causal-denial construction — a ruling on an
     outcome's question rather than a statement of a condition, act, or
@@ -3764,3 +3796,70 @@ def entity_cluster_hints(warnings):
                         f"whether it ties their claims together")
                 hints[key] = f"{hints[key]}; {line}" if key in hints else line
     return hints
+
+
+# ── deterministic warnings: model vocabulary, repeated endings ───────────
+# r3 review (user, 2026-10-15): "prior" in a report; most relation clauses
+# ending "…, mildly raising those odds" and most blurbs "this is unlikely
+# going in". Both are WARNINGS (reported, never repaired).
+
+_MODEL_VOCAB_RE = re.compile(
+    r"\b(?:nodes?|edges?|factors?|bits?|priors?|weights?|posteriors?|"
+    r"likelihood ratios?)\b", re.IGNORECASE)
+
+
+def model_vocabulary(texts):
+    """One warning per text ({tag: text}) that uses the model's vocabulary
+    (node, edge, factor, bits, prior, weight, posterior, likelihood ratio)
+    — often in an ordinary sense ("a prior gathering"), so never more than
+    a warning."""
+    out = []
+    for tag, text in sorted(texts.items()):
+        words = list(dict.fromkeys(" ".join(m.group(0).lower().split())
+                                   for m in _MODEL_VOCAB_RE.finditer(str(text or ""))))
+        if words:
+            out.append({"check": "prose_warnings", "kind": "model_vocabulary",
+                        "item": tag, "words": words,
+                        "note": f"{tag} uses " + ", ".join(repr(w) for w in words)})
+    return out
+
+
+#: an ending is "repeated" when this share of the texts (and at least
+#: `REPEAT_MIN` of them) end in the same last words (on r3: 15 of 30
+#: relation clauses end "…those odds")
+REPEAT_SHARE, REPEAT_MIN, REPEAT_WORDS = 0.3, 4, 2
+
+
+def repeated_endings(texts, family):
+    """A warning per ending shared by many texts of one family ({tag:
+    text}): the last REPEAT_WORDS words, punctuation stripped."""
+    tails = {}
+    for tag, text in texts.items():
+        words = re.findall(r"[\w'’-]+", str(text or "").lower())
+        if len(words) >= REPEAT_WORDS:
+            tails.setdefault(" ".join(words[-REPEAT_WORDS:]), []).append(tag)
+    n = len(texts)
+    return [{"check": "prose_warnings", "kind": "repeated_ending",
+             "family": family, "ending": tail, "items": sorted(tags),
+             "note": f"{len(tags)} of {n} {family} end '…{tail}'"}
+            for tail, tags in sorted(tails.items())
+            if len(tags) >= REPEAT_MIN and len(tags) >= REPEAT_SHARE * n]
+
+
+def repeated_closings(texts, family):
+    """A warning when many texts of one family close on a clause of the
+    same shape: the first word of the last ";"-separated clause (on r3: 19
+    of 20 blurbs close "…; this is unlikely from the outset")."""
+    opens = {}
+    for tag, text in texts.items():
+        head, sep, last = str(text or "").rpartition(";")
+        words = re.findall(r"[\w'’-]+", last.lower()) if sep else []
+        if words:
+            opens.setdefault(words[0], []).append(tag)
+    n = len(texts)
+    return [{"check": "prose_warnings", "kind": "repeated_closing",
+             "family": family, "opening": w, "items": sorted(tags),
+             "note": f"{len(tags)} of {n} {family} close on a clause "
+                     f"opening '{w} …'"}
+            for w, tags in sorted(opens.items())
+            if len(tags) >= REPEAT_MIN and len(tags) >= REPEAT_SHARE * n]

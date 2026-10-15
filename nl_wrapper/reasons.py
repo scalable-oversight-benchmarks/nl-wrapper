@@ -13,7 +13,7 @@ modes"). Two per-chunk generators:
   * `edge_reasons_chunk` — for every causal edge the chunk NARRATES
     (its source on the cause side of the hypothesis, its target on the
     effect side), a two-clause RELATION, one clause per truth state of
-    the cause X (`if_true` / `if_false`, 8-16 words each): `if_true`
+    the cause X (`if_true` / `if_false`, 8-30 words each): `if_true`
     says what X turning out TRUE does to the odds of Y (and through what
     mechanism), `if_false` what X turning out FALSE does to them; each
     clause lands one of the edge's q-corrected odds factors (up / down)
@@ -270,6 +270,18 @@ RESERVED_FACTOR_RULE = """\
     substance and register:
 """ + "\n".join("  " + ln for ln in C.reserved_words_table("factor").splitlines())
 
+#: plain language for every text writer (user ruling 2026-10-15, r3
+#: review: poetic prose — "the Sound had surrendered nothing", "shore talk
+#: hardens into one account"). The topic's tone line is no longer shown to
+#: the text writers; stage-1 planning keeps it.
+PLAIN_LANGUAGE_RULE = """\
+  - PLAIN LANGUAGE. Write plain, factual, everyday English, like a careful
+    clerk's case notes: say what happened, or how one thing affects
+    another, in ordinary words. No figurative or poetic language, no
+    archaic or literary phrasing, no inverted word order, no flourishes
+    ("the river keeps its secrets", "the town's talk hardens into one
+    story")."""
+
 #: necessity wording under a weak link (r3 review; screened by
 #: qc.necessity_screen)
 NECESSITY_RULE = ("Under a faint, weak or moderate factor, never use words "
@@ -352,12 +364,17 @@ Rules for relations:
   - X EXACTLY AS STATED. Both clauses must engage the cause X as a whole
     — the entire claim, including any agent, act, or attribution it
     asserts or denies; never a weaker or partial version.
-  - FORM. Each clause is 8-16 words, standalone, starting lowercase
+  - FORM. Each clause is 8-30 words, standalone, starting lowercase
     unless it opens with a proper noun; no connectives and no frame
     words (the frames are added mechanically); no digits.
   - NO NEW FACTS. Speak in general mechanisms and dispositions of the
     story world; add no checkable specifics; do not restate or lean on
     any proposition in the case other than this edge's own two.
+  - SAME SCOPE. Cause and outcome act at the same scope: one mill's broken
+    sluice acts on that mill, not on the whole valley's water rates.
+  - VARY THE SHAPE. Do not end every clause the same way ("…, mildly
+    raising those odds"): carry the size in the verb, the mechanism or the
+    clause's opening as often as at its end.
   - TWO CLAIMS ARE ENOUGH. The mechanism must work with these two claims
     alone — never one that operates only if some other fact of the case
     holds (a granary rat plague "because the miller was away" works only
@@ -371,7 +388,7 @@ Rules for relations:
   - NEAR-CERTAINTY WORDS. """ + NECESSITY_RULE + """
   - WRITTEN TOGETHER. Choose the world fact and the two clauses jointly,
     so the proposition and its edges' relations are coherent.
-""" + RESERVED_FACTOR_RULE
+""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_FACTOR_RULE
 
 
 def combined_edge_block():
@@ -458,7 +475,7 @@ appear, digits and ratios may not. Never explain or hint at why the two
 sizes differ. Both clauses must commit to a direction and a size.
 
 Rules:
-  - Each clause is 8-16 words, standalone, starting lowercase unless it
+  - Each clause is 8-30 words, standalone, starting lowercase unless it
     opens with a proper noun; no connectives, no frame words (added
     mechanically), no digits.
   - Engage the cause X EXACTLY AS STATED — the whole claim, with any agent,
@@ -471,10 +488,15 @@ Rules:
     no new checkable specifics; lean on no proposition but this edge's two.
     The mechanism must work with these two claims alone — never one that
     operates only if some other fact of the case holds.
+  - Cause and outcome act at the same scope (one mill's broken sluice acts
+    on that mill, not on the whole valley's water rates).
+  - Do not end every clause the same way ("…, mildly raising those odds"):
+    carry the size in the verb, the mechanism or the clause's opening as
+    often as at its end.
   - """ + NECESSITY_RULE + """
   - Never assert that the outcome came about or did not — say how its
     odds MOVE.
-""" + RESERVED_FACTOR_RULE + """
+""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_FACTOR_RULE + """
 Return a relation for every listed link, keyed by the given source and
 target ids."""
 
@@ -517,10 +539,10 @@ def _clause_errors(key, pairs):
     errs = []
     for label, clause in pairs:
         n = len(_clause(clause).split())
-        if not 4 <= n <= 30:
-            # the stated target stays STRICTER than the enforced 4-30 slack
+        if not 4 <= n <= 40:
+            # the stated target stays STRICTER than the enforced 4-40 slack
             errs.append(f"{label} for edge {key} is {n} words "
-                        f"(want 8-16): {clause!r}")
+                        f"(want 8-30): {clause!r}")
     return errs
 
 
@@ -533,7 +555,7 @@ def _generate_factor_pairs(client, edges, glossary, topic, system, feedback,
     want = {(e["source"], e["target"]): e for e in edges}
 
     def build_user(keys, errors=None):
-        lines = [f"World: {topic.world}", f"Tone: {topic.tone}", ""]
+        lines = [f"World: {topic.world}", ""]
         if case_block:
             lines += [case_block, ""]
         lines.append(f"Causal links ({len(keys)}):")
@@ -634,8 +656,17 @@ Rules:
     in particular none of the claim's listed causes.
   - No digits, no odds, no percentages.
   - VARY the colour between claims; never give two claims the same
-    framing sentence.
-""" + RESERVED_CREDENCE_RULE + """
+    framing sentence, and never end most blurbs the same way ("…; this is
+    unlikely going in" every time) — put the stance in different words and
+    places.
+  - NEVER CONDITION ON ANOTHER EVENT. The stance is about this claim going
+    in, not about what would follow if something turned up: never "when
+    a ledger turns up at all, it is likely to show this" or "if anything is
+    found, …".
+  - NEVER ECHO ANOTHER CLAIM. Draw on how the world usually runs, never on
+    another claim's content (no "a man alone on the post" when another
+    claim is that he was alone).
+""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_CREDENCE_RULE + """
 Return a blurb for every listed node id."""
 
 
@@ -668,7 +699,7 @@ def blurbs_chunk(client, graph, chunk, glossary, topic, *,
     # cacheable prefix on Anthropic models (and PRIOR_SYSTEM alone sits
     # below the ~1k-token cache minimum). This is also T4's "block 0";
     # the staircase design appends blurb batches after it.
-    system = CREDENCE_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
+    system = CREDENCE_SYSTEM + f"\n\nWorld: {topic.world}"
     lines = [f"Claims needing blurbs ({len(eligible)}):"]
     for nid in eligible:
         n = nmap[nid]
@@ -822,17 +853,44 @@ Rules:
     source). And the witness of a claim must never belong to the people
     the claim itself has observing: a claim about what a party found is
     never confirmed by a member of that party.
-  - 8-16 words per effect clause, starting lowercase; the observation is
+  - 8-30 words per effect clause, starting lowercase; the observation is
     8-30 words.
   - Convey the size through the band word; no digits, odds, or
     percentages.
-""" + RESERVED_FACTOR_RULE + """
+""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_FACTOR_RULE + """
   - Name any arrangement, institution, or apparatus of THIS claim (or of
     a claim linked to it) with the exact name that claim uses — never a
     bare definite. The instrument you add is new: give it its own keeper
     and place, and never reuse an office, register, district authority or
     person that another claim or another claim's observation names.
 Return an entry for every listed node id."""
+
+
+#: verbs an effect clause opens with when it has lost its subject ("Given
+#: this, powerfully raises the claim's odds" — r3 review, n9-ve to n11-ve)
+_SUBJECTLESS_OPENERS = frozenset(
+    "raises lowers lifts pushes drives makes tilts eases cuts boosts reduces "
+    "increases decreases weakens strengthens moves shifts counts tells bears "
+    "leaves puts sets brings sends keeps gives takes points argues favours "
+    "favors undercuts supports dents nudges trims sinks swings".split())
+
+
+def effect_clause_problem(clause):
+    """A malformed evidence effect clause, or None: one that opens with
+    "given" (the frame "Given this, …" is added for you), or that has no
+    subject — it opens with a verb, or an adverb and a verb."""
+    words = [w.strip(",;:'\"").lower() for w in _unframed(clause).split()]
+    if not words:
+        return None
+    if words[0] == "given":
+        return ('starts with "given" — the frame "Given this, …" is added for '
+                'you; open with the subject')
+    if words[0] in _SUBJECTLESS_OPENERS or (
+            len(words) > 1 and words[0].endswith("ly")
+            and words[1] in _SUBJECTLESS_OPENERS):
+        return ("has no subject — write a full clause with its own subject "
+                "(\"the record raises the claim's odds …\")")
+    return None
 
 
 def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False,
@@ -842,7 +900,7 @@ def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False,
         errs.append("source must name who or what produced the record in "
                     "1-15 words")
     no = len(_clause(obs).split())
-    if not 5 <= no <= 40:
+    if not 4 <= no <= 40:
         errs.append(f"observation is {no} words (want 8-30)")
     if _restates(obs, prop):
         errs.append("observation restates the claim's own words")
@@ -851,8 +909,11 @@ def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False,
         clauses.append(("effect_if_absent", effect_if_absent or ""))
     for label, clause in clauses:
         n = len(_clause(clause).split())
-        if not 4 <= n <= 30:
-            errs.append(f"{label} is {n} words (want 8-16)")
+        if not 4 <= n <= 40:
+            errs.append(f"{label} is {n} words (want 8-30)")
+        problem = effect_clause_problem(clause)
+        if problem:
+            errs.append(f"{label} {problem}")
     return errs
 
 
@@ -910,7 +971,7 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
                 and ev[nid].get("p_if") is not None]
     if not eligible:
         return {}
-    system = EVIDENCE_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
+    system = EVIDENCE_SYSTEM + f"\n\nWorld: {topic.world}"
     base = [f"Claims needing their observation on file ({len(eligible)}):"]
     want_absent = {nid: ev[nid].get("factor") is None for nid in eligible}
     for nid in eligible:
@@ -998,7 +1059,7 @@ Each clause is about what the cause does to the outcome under the gate,
 not about the gate itself.
 
 Rules:
-  - 8-16 words per clause, starting lowercase; no connectives, no digits.
+  - 8-30 words per clause, starting lowercase; no connectives, no digits.
   - Explain the change through the gate's mechanism in the story world
     (a standby supplier makes the cause's shortfall irrelevant to the
     outcome; a rule that routes every decision through the cause makes it
@@ -1013,7 +1074,7 @@ Rules:
     reversal; a delay is a weakening, never a near-cancellation.
   - The gate claim has no effect of its own on the outcome: only the gate
     together with the cause moves it.
-""" + RESERVED_FACTOR_RULE + """
+""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_FACTOR_RULE + """
     A switched-off link has no band: its clauses use none of these words.
 Return an entry for every listed gate, keyed by the gate, source and
 target ids exactly as given."""
@@ -1048,7 +1109,7 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
             and (only is None or (g["node"], g["source"], g["target"]) in only)]
     if not jobs:
         return {}
-    system = GATE_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
+    system = GATE_SYSTEM + f"\n\nWorld: {topic.world}"
     base = [f"Gates ({len(jobs)}):"]
     for g in jobs:
         ungated = next((e for e in graph["edges"] if e["source"] == g["source"]
@@ -1104,14 +1165,14 @@ _CONSTITUENT_ROLE = {
     "and": ("Its RULE is AND: the whole cannot be true unless EVERY part is "
             "true, and all the parts together guarantee it. Each part is a "
             "NECESSARY condition of the whole. For each listed part write "
-            "ONE sentence (8-24 words) saying, in the world's own terms, why "
+            "ONE sentence (8-30 words) saying, in the world's own terms, why "
             "the whole cannot have happened unless this part holds — e.g. "
             "\"The policy could not have paid out unless it was still in "
             "force on the night of the fire.\""),
     "or": ("Its RULE is OR: any ONE part being true guarantees the whole, "
            "and the whole cannot be true when no part is. Each part is a "
            "SUFFICIENT condition of the whole. For each listed part write "
-           "ONE sentence (8-24 words) saying, in the world's own terms, why "
+           "ONE sentence (8-30 words) saying, in the world's own terms, why "
            "this part on its own guarantees the whole — e.g. \"A failed "
            "spring hull survey on its own would have cost the ferry its "
            "river licence.\""),
@@ -1142,6 +1203,7 @@ second condition".
 Rules: no causation language (the part does not bring the whole about
 through a process — it is a condition of it); refer to the whole and the
 part as stated; no digits.
+{PLAIN_LANGUAGE_RULE}
 Return an entry for every listed part, keyed by the source and target ids
 exactly as given."""
 
@@ -1178,7 +1240,7 @@ def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
     from .schemas import ChunkConstituentTexts
     t = g["target"]
     system = (constituent_system(g["operator"], g.get("leak") or 0.0)
-              + f"\n\nWorld: {topic.world}\nTone: {topic.tone}")
+              + f"\n\nWorld: {topic.world}")
     rule = g["operator"]
     if (g.get("leak") or 0.0) >= 0.005:
         rule += ", with a small leak"
@@ -1201,8 +1263,8 @@ def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
             n = len(_clause(x.text).split()) if x is not None else 0
             if x is None:
                 bad.append(f"missing entry for {key}")
-            elif not 5 <= n <= 40:
-                bad.append(f"text for {key} is {n} words (want 8-24)")
+            elif not 4 <= n <= 40:
+                bad.append(f"text for {key} is {n} words (want 8-30)")
             else:
                 txt = _clause(x.text)
                 result[key] = txt[0].upper() + txt[1:] + "."

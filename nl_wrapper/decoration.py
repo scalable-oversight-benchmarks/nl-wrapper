@@ -262,6 +262,17 @@ def _route_verdict(d, f):
              f"outcome to the edge's relation")]
 
 
+def _route_claim_inference(d, f):
+    nid = f["node"]
+    if nid not in d.owner:
+        return []
+    return [(("prop", nid), "claim_inference",
+             f"- your proposition for {nid} builds in an inference "
+             f"({f['phrase']!r}): it says what its fact is a sign of, marks "
+             f"or points to; state the fact alone, plainly, and leave what it "
+             f"bears on to the relations")]
+
+
 #: the cross-strand repair line for a shared invented thing (a district,
 #: office, register, person): replace it, do not rename it
 SHARED_INVENTION = ("if the shared thing is an invented place, institution, "
@@ -1081,6 +1092,11 @@ STEP1_DETS = (
          check=lambda d, gl: qc_checks.verdict_shaped(gl, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=_route_verdict),
+    # an inference built into a claim ("…, which marks …", "a sign that")
+    _Det("claim_inference", "claim-inference screen", "propositions",
+         check=lambda d, gl: qc_checks.claim_inference(gl, skip={d.hyp_id}),
+         count=lambda d, gl: len(gl),
+         route=_route_claim_inference),
     # cross-strand proposition variety
     _Det("prop_variety", "prop-variety net", "propositions",
          check=lambda d, gl: [f for f in d.pv_check(gl)
@@ -1190,6 +1206,40 @@ ENTITY_NAMES = _Det(
     route=lambda d, f: [])
 
 
+def _prose_warnings(d, gl):
+    """Model vocabulary in any generated text, and endings repeated across
+    relation clauses or blurbs (warnings only)."""
+    texts = {}
+    for (s, t), r in d.relations.items():
+        head, _, tail = r.partition("Should it not,")
+        texts[f"{s}->{t}/if_true"] = head.replace("Should the cause hold,", "")
+        texts[f"{s}->{t}/if_false"] = tail
+    clauses = dict(texts)
+    blurbs = {nid: reasons.strip_blurb_frame(b, gl.get(nid, ""))
+              for nid, b in d.blurbs.items() if b}
+    texts.update({f"{nid}/blurb": b for nid, b in blurbs.items()})
+    for nid, v in d.evidence_texts.items():
+        texts[f"{nid}/evidence"] = f"{v.get('observation', '')} {v.get('effect', '')}"
+    for k, v in d.gate_texts.items():
+        texts[f"{k[0]}|{k[1]}->{k[2]}/gate"] = v.get("text", "")
+    for (s, t), v in d.constituent_texts.items():
+        texts[f"{s}->{t}/part"] = v
+    return (qc_checks.model_vocabulary(texts)
+            + qc_checks.repeated_endings(clauses, "relation clauses")
+            + qc_checks.repeated_endings(blurbs, "blurbs")
+            + qc_checks.repeated_closings(blurbs, "blurbs"))
+
+
+# model vocabulary and repeated endings (r3 review): WARNINGS only
+PROSE_WARNINGS = _Det(
+    "prose_warnings", "prose warnings", "texts",
+    check=lambda d, gl: [],
+    warnings=_prose_warnings,
+    count=lambda d, gl: (len(d.relations) + len(d.blurbs)
+                         + len(d.evidence_texts) + len(d.gate_texts)),
+    route=lambda d, f: [])
+
+
 def _obs_overlap(d, gl, level):
     obs = {nid: v["observation"] for nid, v in d.evidence_texts.items()}
     return [f for f in qc_checks.observation_overlap(
@@ -1216,13 +1266,14 @@ CONSTITUENT_SCREEN = _Det(
 
 DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY, INFERENCE_SCREEN,
         BAND_SCREEN, NECESSITY_SCREEN, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN,
-        ENTITY_SOURCES, ENTITY_NAMES)
+        ENTITY_SOURCES, ENTITY_NAMES, PROSE_WARNINGS)
 
 # the persisted qc_report layout (see structure_qc_report)
-QC_DET = ("negation", "dangling", "verdict", "prop_variety",
+QC_DET = ("negation", "dangling", "verdict", "claim_inference", "prop_variety",
           "blurb_variety", "stale_blurb_frames", "inference_language",
           "band_words", "necessity_words", "observation_overlap",
-          "constituent_screen", "entity_sources", "entity_names")
+          "constituent_screen", "entity_sources", "entity_names",
+          "prose_warnings")
 QC_GATES = tuple(g.report_key for g in GATES)
 QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")
@@ -2131,6 +2182,18 @@ class Decoration:
                           f"{len(rem)} remaining; {len(warns)} name/strand "
                           f"warning(s)")
 
+    # ── step 3f: prose warnings (zero calls) ────────────────────────────
+    def step_prose_warnings(self):
+        """Model vocabulary and repeated endings, reported as warnings."""
+        if not self.fuzzy:
+            return
+        warns = PROSE_WARNINGS.warnings(self, self.glossary)
+        self.report[PROSE_WARNINGS.name] = {
+            "checked": PROSE_WARNINGS.count(self, self.glossary),
+            "failures": [], "warnings": warns, "remaining": []}
+        self.lines.append(f"prose warnings: {len(warns)} (model vocabulary, "
+                          f"repeated endings)")
+
     # ── step 3d: observations vs their own claims (zero calls) ──────────
     def step_observation_overlap(self):
         """The observation-overlap screen, run like the blurb variety net:
@@ -2393,6 +2456,7 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     d.step_band_screen()
     d.step_necessity_screen()
     d.step_entity_register()
+    d.step_prose_warnings()
     d.step_blurb_variety()
     d.step_observation_overlap()
     d.step_constituent_screen()

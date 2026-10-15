@@ -122,7 +122,7 @@ def main():
                     default=True)
     ap.add_argument("--qc-rounds", type=int, default=3)
     ap.add_argument("--min-node-text-length", type=int, default=8)
-    ap.add_argument("--max-node-text-length", type=int, default=25)
+    ap.add_argument("--max-node-text-length", type=int, default=30)
     ap.add_argument("--concurrency", type=int, default=8,
                     help="per-graph fan-out width (capped by --budget)")
     ap.add_argument("--no-resume", action="store_true",

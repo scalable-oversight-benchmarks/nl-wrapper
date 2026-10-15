@@ -132,8 +132,8 @@ class EdgeFactors(BaseModel):
     implicit prior or the raw odds ratio."""
     source: str             # the cause's node id
     target: str             # the outcome's node id
-    if_true: str            # 8-16 words; completes "Should the cause hold, …"
-    if_false: str           # 8-16 words; completes "Should it not, …"
+    if_true: str            # 8-30 words; completes "Should the cause hold, …"
+    if_false: str           # 8-30 words; completes "Should it not, …"
 
 
 class ChunkEdgeFactors(BaseModel):
@@ -178,8 +178,8 @@ class NodeEvidence(BaseModel):
     #                         words ("Crann's lobster fishermen", "the
     #                         relief boat's crew") — compared across reports
     observation: str        # one sentence: the fact on file, by what instrument
-    effect: str             # 8-16 words; completes "Given this, …"
-    effect_if_absent: str = ""   # 8-16 words; completes "Had it not been so, …"
+    effect: str             # 8-30 words; completes "Given this, …"
+    effect_if_absent: str = ""   # 8-30 words; completes "Had it not been so, …"
 
 
 class ChunkEvidence(BaseModel):
@@ -193,8 +193,8 @@ class GateText(BaseModel):
     gate: str               # the gate node's id
     source: str             # the modulated cause's id
     target: str             # the outcome's id
-    if_true: str            # 8-16 words
-    if_false: str           # 8-16 words
+    if_true: str            # 8-30 words
+    if_false: str           # 8-30 words
 
 
 class ChunkGateTexts(BaseModel):
@@ -206,7 +206,7 @@ class ConstituentText(BaseModel):
     means (required under `and`, sufficient under `or`)."""
     source: str
     target: str
-    text: str               # one sentence, 8-24 words
+    text: str               # one sentence, 8-30 words
 
 
 class ChunkConstituentTexts(BaseModel):

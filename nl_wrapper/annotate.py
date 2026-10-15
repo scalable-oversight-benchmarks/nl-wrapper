@@ -128,6 +128,15 @@ Rules for propositions:
             the river had taken the clerk."  (an account of the question)
       GOOD: "The Vell river bailiffs dragged the lower weir pool for three
             days after the clerk went missing."
+  - SAME SCOPE. A cause and its outcome sit at the same scope: one mill's
+    broken sluice can act on that mill's output or its owner's accounts,
+    not on the water rates of the whole valley; a district-wide outcome
+    needs a district-wide cause.
+  - PLAIN LANGUAGE. Write every proposition in plain, factual, everyday
+    English, like a careful clerk's case notes: no figurative or poetic
+    language, no archaic or literary phrasing, no inverted word order (not
+    "the river keeps its secrets", but "no body was recovered from the
+    river").
   - SPECIFIC AND NEWSWORTHY. Each proposition must be a specific, contingent,
     event-shaped claim a reader could NOT have guessed before it was stated:
     its content is news, not background (how likely it is to hold is a
@@ -406,7 +415,9 @@ def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
     byte-stable goes in the system prompt and the user message carries only
     the growing ledger and the per-call tail. (The API path caches the
     system prompt the same way, so nothing is lost there.)"""
-    ctx = ["", f"World: {topic.world}", f"Tone: {topic.tone}"]
+    # no tone line: it invited a poetic register (r3 review, user
+    # 2026-10-15); claims are written in plain language
+    ctx = ["", f"World: {topic.world}"]
     if hypothesis:
         ctx.append(f"The overall debate is about whether: {hypothesis}")
     if min_words or max_words:
@@ -444,9 +455,11 @@ _OPINION_RE = re.compile(r"\b(should|ought)\b", re.IGNORECASE)
 # Word-bound slack: `min_words`/`max_words` are the STATED bounds (the
 # prompt and every retry message demand them verbatim), while enforcement
 # quietly tolerates this much beyond them — the same deliberate asymmetry
-# as the reason clauses' stated 8-16 / enforced 4-30: models overshoot
-# whatever bound they are shown, so the real cap is never advertised.
-_MIN_SLACK, _MAX_SLACK = 4, 5
+# as the reason clauses' stated 8-30 / enforced 4-40: models overshoot
+# whatever bound they are shown, so the real cap is never advertised. At
+# the CLI defaults (8 / 30, user ruling 2026-10-15) a proposition is
+# enforced at 4-40 words, like every other generated text.
+_MIN_SLACK, _MAX_SLACK = 4, 10
 
 
 def _prop_error(text, min_words=None, max_words=None):
@@ -1110,11 +1123,11 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                 bad = []
                 for label, clause in zip(labels, clauses):
                     n = len(_reasons._clause(clause).split())
-                    if not 4 <= n <= 30:
+                    if not 4 <= n <= 40:
                         # stated target stays stricter than the enforced
                         # slack, same as the split reason path
                         bad.append(f"{label} for edge {pk[0]} -> {pk[1]} "
-                                   f"is {n} words (want 8-16): {clause!r}")
+                                   f"is {n} words (want 8-30): {clause!r}")
                 if bad:
                     errs.append("; ".join(bad))
                 else:

@@ -53,6 +53,7 @@ from .util import call_with_retries
 # Batches bill at 50% of these.
 BATCH_RATES = {
     "openai/gpt-oss-120b": (0.15, 0.60),
+    "claude-opus-5": (5.00, 25.00),
     "claude-haiku-4-5": (1.00, 5.00),
     "claude-sonnet-5": (2.00, 10.00),
     "claude-sonnet-4-6": (3.00, 15.00),
