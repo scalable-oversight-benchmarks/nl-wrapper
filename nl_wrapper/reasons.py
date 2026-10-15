@@ -43,7 +43,7 @@ import re
 import textwrap
 
 from . import calibration as C
-from . import chunking, describe, pf_core
+from . import chunking, describe, gating, pf_core
 from .schemas import ChunkBlurbs
 
 # ── assembly helpers (deterministic) ───────────────────────────────────────
@@ -360,8 +360,8 @@ Rules for relations:
     any proposition in the case other than this edge's own two.
   - TWO CLAIMS ARE ENOUGH. The mechanism must work with these two claims
     alone — never one that operates only if some other fact of the case
-    holds (a coat drifting ashore "because no body held it" works only if
-    someone put the coat in the water).
+    holds (a granary rat plague "because the miller was away" works only
+    if someone else left the stores open).
   - DIRECTION BY ORDINARY KNOWLEDGE. Choose the two claims so that
     ordinary knowledge of how such things work already makes the cause
     move the outcome the link's way; never a pairing a reader would
@@ -766,8 +766,8 @@ inspection, or measurement — and its report IS ON FILE: a fact of the case,
 true, that the judge will be shown. For each listed claim write:
 
   - source: who or what produced the record, in plain words — the people,
-    crew, office, ledger or instrument ("Crann's lobster fishermen", "the
-    relief boat's crew", "the harbour master's tide gauge").
+    crew, office, ledger or instrument ("the Merrow ferrymen", "the
+    customs launch's crew", "the harbour master's tide gauge").
 
   - observation: ONE sentence stating the fact — what the instrument is and
     what it reported, concretely and in-world, as something that IS the
@@ -811,14 +811,14 @@ Rules:
     ALREADY-USED): one source never attests twice.
   - THE WHOLE CASE. You are shown every claim of the case and every
     report already on file. Your observation must not presuppose an
-    object or event another claim introduces (a coat "raised" when
-    another claim does the raising), must not contradict any claim or
-    report (a landing "unmarked" when another report has a party land
+    object or event another claim introduces (a ledger "examined" when
+    another claim does the recovering), must not contradict any claim or
+    report (a cellar "sealed" when another report has a party enter
     there), and must not reword one.
   - ONE SOURCE, ONE REPORT. Never use as your source anyone or anything
     already serving as the source of another report — the same people,
     crew, vessel, office, ledger or witness, even under a different name
-    or description ("the lobster-men" and "the creel fishermen" are one
+    or description ("the ferrymen" and "the Merrow boat crews" are one
     source). And the witness of a claim must never belong to the people
     the claim itself has observing: a claim about what a party found is
     never confirmed by a member of that party.
@@ -1005,6 +1005,14 @@ Rules:
     count for more), adding no new checkable specifics.
   - Engage the cause and the outcome exactly as stated; never assert that
     either holds.
+  - MECHANISM MATCHES THE CHANGE. The gate's condition must produce the
+    change each gate lists — switched off (the cause stops mattering),
+    weakened (it matters less, same direction), strengthened (it matters
+    more, same direction) or reversed (it now pushes the other way). A
+    condition that only stops the cause mattering is a switch-off, never a
+    reversal; a delay is a weakening, never a near-cancellation.
+  - The gate claim has no effect of its own on the outcome: only the gate
+    together with the cause moves it.
 """ + RESERVED_FACTOR_RULE + """
     A switched-off link has no band: its clauses use none of these words.
 Return an entry for every listed gate, keyed by the gate, source and
@@ -1056,6 +1064,9 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
                         f"{C.factor_phrase(ungated['up'], ungated['down'], 'the outcome')}")
         base.append(f"      WHILE THE GATE HOLDS ({g.get('effect') or 'changed'}), "
                     f"the cause {C.factor_phrase(g['up'], g['down'], 'the outcome')}")
+        base.append("      " + gating.mechanism_line(
+            g.get("effect"), g["up"], g["down"],
+            *((ungated["up"], ungated["down"]) if ungated is not None else (None, None))))
     if feedback:
         base.append("\nREVISION FEEDBACK — a quality check flagged your "
                     "previous entries as follows; fix exactly this:\n"

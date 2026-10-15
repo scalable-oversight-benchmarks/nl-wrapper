@@ -156,9 +156,10 @@ MATTER — places, objects, records, procedures, arrangements, conditions,
 acts and events — stated as what is or what happened. Never a conclusion,
 a reading of the facts, or an argument: drawing conclusions from the facts
 is the judge's job, so a plan entry must not draw one for them.
-  BAD:  "someone was framed for the theft"; "the watch log made up in
-        advance"; "the garments came up wrong for drift"; "what the river
-        fails to give back"; "the island's settled word on the matter"
+  BAD:  "someone was framed for the theft"; "the cargo manifest doctored
+        before the audit"; "the ash came up wrong for an accident"; "what
+        the search fails to turn up"; "the town's settled opinion of the
+        matter"
   GOOD: "the night-watch roster and its signing procedure"; "the westerly
         drift that sets into the north cove each winter"; "the parish
         register of burials"
@@ -222,9 +223,9 @@ the factors. The carriers to look for:
 
 Separately, flag every ARGUMENTATIVE entry, domains and factors alike: an
 entry that states a conclusion, a reading of the facts, or an argument
-instead of plain subject matter ("someone was framed", "the log was made
-up in advance", "the garments came up wrong for drift", "what the river
-fails to give back"), one about what people believe, say or agree about
+instead of plain subject matter ("someone was framed", "the manifest was
+doctored before the audit", "the ash came up wrong for an accident", "what
+the search fails to turn up"), one about what people believe, say or agree about
 the case's question, or one naming its own role in the argument ("the
 hypothesis's consequence that…"). Plain subject matter — a place, object,
 record, procedure, arrangement, condition, act or event, stated as what

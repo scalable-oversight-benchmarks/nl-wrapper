@@ -253,6 +253,19 @@ class EvidenceFactorEstimate(BaseModel):
     reasoning: str = ""
 
 
+class GateEffectVerdict(BaseModel):
+    """The gate-text gate's change question (qc.GATE_EFFECT_SYSTEM): which
+    change the gate text describes, and whether the gate's condition can
+    produce it."""
+    change: str = ""        # "switched off" / "weakened" / "strengthened" /
+    #                         "reversed" / "unchanged"
+    mechanism_fits: bool = True   # does the gate claim's condition, as
+    #                               described, produce that change, with
+    #                               both clauses consistent with the claim?
+    note: str = ""
+    reasoning: str = ""
+
+
 class ClaimsFactorEstimate(BaseModel):
     """The claims-only strength judge's answer (qc.CLAIMS_STRENGTH_SYSTEM):
     the two odds factors two claims imply on their own, with no relation
@@ -295,6 +308,8 @@ class RestatementVerdict(BaseModel):
 class IndependenceVerdict(BaseModel):
     independent: bool       # the causes stay independent (outcome unsettled)?
     offending: List[str] = []   # ids of a correlated pair/set (when not)
+    moving: List[str] = []  # (gate families) gate ids that, ALONE, make the
+    #                         outcome likelier or less likely
     note: str = ""          # one line: the shared factor found
     reasoning: str = ""
 

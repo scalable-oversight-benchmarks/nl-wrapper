@@ -334,11 +334,24 @@ def _route_gate_family(d, f):
     s, t = f["edge"]
     # the most-bound member of the family keeps its text (in practice the
     # source, which the main chain is written against)
-    return [(("prop", nid), "gate_family",
-             gating.repair_line(nid, s, t, f["note"],
-                                gating.effect_of(d.graph, nid, s, t))
-             + d.terr(nid))
-            for nid in d.repair_rest(f["offending"]) if nid in d.owner]
+    out = [(("prop", nid), "gate_family",
+            gating.repair_line(nid, s, t, f["note"],
+                               gating.effect_of(d.graph, nid, s, t))
+            + d.terr(nid))
+           for nid in (d.repair_rest(f["offending"]) if f.get("offending") else [])
+           if nid in d.owner]
+    # a gate that moves the outcome on its own (r3's n4, n16): rewrite it
+    # so it bears on the outcome only through the link
+    for g in f.get("moving") or []:
+        if g in d.owner:
+            out.append((("prop", g), "gate_moves_outcome",
+                        f"- your gate claim {g} by itself makes the outcome "
+                        f"{t} ({d.glossary.get(t, '')!r}) likelier or less "
+                        f"likely ({f['note']}); a gate has no effect of its "
+                        f"own on the outcome — rewrite it as a condition that "
+                        f"changes only how {s} acts on {t}, and says nothing "
+                        f"about {t} itself.{d.terr(g)}"))
+    return out
 
 
 def _route_coupling(d, f):
@@ -450,6 +463,23 @@ def _route_claims_strength(d, f):
              f"relationship or record, each holding or failing on its own, "
              f"by a mechanism that needs only these two claims; "
              f"{d.must_read(d.emap[key])}.{d.terr(nn)}")]
+
+
+def _route_bearing(d, f):
+    """A claim that, read alone, bears on the hypothesis far more than the
+    case's links carry (or the other way): rewrite it so it states its own
+    fact, bearing on the hypothesis only through its links."""
+    nid = f.get("node")
+    if nid not in d.owner or nid == d.hyp_id:
+        return []
+    return [(("prop", nid), "hypothesis_bearing",
+             f"- your proposition for {nid}, read on its own, bears on the "
+             f"question in dispute far more than the case's links carry "
+             f"({f.get('note', '')}): it implies, insinuates or lets a reader "
+             f"conclude something about the question directly (a collusion, "
+             f"a forgery, a prepared escape). Rewrite it to state its own "
+             f"plain fact, bearing on the question only through the claims it "
+             f"is linked to.{d.terr(nid)}")]
 
 
 def _route_edge(d, f):
@@ -920,6 +950,19 @@ NODE_GATES = (
           fkey=_pair,
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
           route=_route_claims_strength, advisory=True),
+    # each claim's bearing on the hypothesis, read ALONE, against the
+    # claim's lever in the reveal game (`causal_graph.hypothesis_bearing`)
+    _Gate("bearing", "hypothesis-bearing gate", "claims",
+          "decorate:2d-bearing-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_bearing_gate(
+              cl, d.graph, gl, d.hyp_id, d.workers, only=only, prime=prime,
+              world=getattr(d.topic, "world", "")),
+          universe=lambda d, gl: {n for n in (d.graph.get("bearing") or {})
+                                  if n in gl and n != d.hyp_id},
+          fkey=lambda f: f.get("node"),
+          fp=lambda d, k, gl: (gl.get(k), gl.get(d.hyp_id)),
+          route=_route_bearing, advisory=True,
+          enabled=lambda d: bool(d.graph.get("bearing"))),
 )
 
 TEXT_GATES = (

@@ -32,6 +32,9 @@ def _seq(kind, seq):
     want = kind
 
     def stub(kind, schema, system, user):
+        if kind == "qc_gate_effect":        # the gate-text gate's change
+            from nl_wrapper.schemas import GateEffectVerdict  # question: a pass
+            return GateEffectVerdict(change="", mechanism_fits=True)
         assert kind == want
         calls.append(user)
         return seq[min(len(calls), len(seq)) - 1]

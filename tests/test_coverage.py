@@ -67,7 +67,7 @@ def test_clean_run_reports_full_coverage():
                         "credence_gate", "claims_strength_gate",
                         # document-only families: empty on a bare skeleton
                         "evidence_gate", "observation_gate", "gate_text_gate",
-                        "constituent_gate"}
+                        "constituent_gate", "bearing_gate"}
     assert cov["evidence_gate"]["items"] == 0
     assert cov["gate_text_gate"]["items"] == 0
     assert cov["constituent_gate"]["items"] == 0

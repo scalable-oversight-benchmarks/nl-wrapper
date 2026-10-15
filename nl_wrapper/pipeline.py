@@ -562,6 +562,13 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         refuse_undecoratable(loaded)
         graph = causal_graph.skeleton(loaded,
                                              evidence_observed=evidence_observed)
+        # each claim's lever on the hypothesis in the reveal game, and the
+        # pushes of revealing it (the hypothesis-bearing gate's reference)
+        try:
+            graph["bearing"] = causal_graph.hypothesis_bearing(loaded)
+        except Exception as e:  # noqa: BLE001 — the gate is then skipped
+            log(f"WARNING: hypothesis bearing not computed ({e!r}); the "
+                f"hypothesis-bearing gate is skipped")
     else:
         graph = causal_graph.coerce_skeleton(graph)
         refuse_unsupported_definitions(
@@ -595,6 +602,10 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     qc_report = structure_qc_report(qc_report)
     if input_warnings:
         qc_report["input_warnings"] = input_warnings
+    if graph.get("bearing"):
+        # each claim's lever and reveal pushes on the hypothesis (the
+        # hypothesis-bearing gate's reference; the pushes are diagnostics)
+        qc_report["hypothesis_bearing"] = graph["bearing"]
     gold = describe.enrich(graph, glossary,
                            blurbs=blurbs,
                            relations=relations,
@@ -1069,6 +1080,12 @@ def oracle_mock(graph):
                 for i in ids])
         if kind == "qc_restatement":
             return RestatementVerdict(restatement=False, brings_about=True)
+        if kind == "qc_bearing":
+            from .schemas import ClaimsFactorEstimate
+            return ClaimsFactorEstimate(up=1.0, down=1.0)   # never stronger
+        if kind == "qc_gate_effect":
+            from .schemas import GateEffectVerdict
+            return GateEffectVerdict(change="", mechanism_fits=True)
         if kind == "entity_register":
             from .schemas import EntityRegister
             return EntityRegister()

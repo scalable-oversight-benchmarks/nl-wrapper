@@ -553,6 +553,8 @@ TASK_KINDS = {
     "credence_gate": ("qc_credence",),
     "claims_strength_gate": ("qc_claims_strength",),
     "entity_register": ("entity_register",),
+    "gate_effect_gate": ("qc_gate_effect",),
+    "bearing_gate": ("qc_bearing",),
 }
 
 

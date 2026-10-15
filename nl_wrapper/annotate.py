@@ -256,7 +256,7 @@ Rules for propositions:
     State the act as its own named act — or name the earlier act inside
     the same sentence.
     Never PRESUPPOSE an object or event that another claim introduces
-    ("the coat raised at the cove", "the sale of the Fairlie ground",
+    ("the ledger recovered from the cellar", "the sale of the Vell mill",
     "the letter he forged"): every claim must make sense whether every
     other claim is true or false, so ANY combination of the case's claims
     being true and false describes a coherent world.

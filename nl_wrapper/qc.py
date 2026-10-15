@@ -665,18 +665,115 @@ def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
                f'"While the gate holds, should X hold, …" for X turning out '
                f'TRUE and "Should it not, …" for X turning out FALSE.')
         edge = {"source": g["source"], "target": g["target"]}
-        jobs[key] = (lambda key=key, g=g, gt=gt, edge=edge, ctx=ctx: _guard(
-            {"check": "gate_text_gate", "gate": key[0], "source": key[1],
-             "target": key[2]},
-            lambda: _with_gate(check_factors(
+        ungated = next((e for e in graph.get("edges") or []
+                        if e["source"] == g["source"] and e["target"] == g["target"]),
+                       None)
+        normal = (C.factor_phrase(ungated["up"], ungated["down"], "the outcome")
+                  if ungated is not None and ungated.get("up") is not None
+                  else "acts on the outcome")
+
+        def job(key=key, g=g, gt=gt, edge=edge, ctx=ctx, normal=normal):
+            out = [_with_gate(check_factors(
                 client, edge, glossary[key[1]], glossary[key[2]], gt["text"],
                 g["up"], g["down"], label="gate_text_gate", context=ctx,
                 # a switched-off link: the text says the cause has no
                 # bearing, so there is no production to describe
-                judge_production=g.get("effect") != "removed"),
-                key[0])))
+                judge_production=g.get("effect") != "removed"), key[0])]
+            # the change the text describes must be the gate's effect, by a
+            # mechanism the gate claim produces (r3's n4: a switch-off
+            # mechanism for a REVERSED link)
+            eff = check_gate_effect(client, glossary[key[0]], glossary[key[1]],
+                                    glossary[key[2]], normal, gt["text"],
+                                    g.get("effect"))
+            if eff is not None:
+                out.append({**eff, "gate": key[0], "source": key[1],
+                            "target": key[2]})
+            return [f for f in out if f]
+
+        jobs[key] = (lambda key=key, job=job: _guard(
+            {"check": "gate_text_gate", "gate": key[0], "source": key[1],
+             "target": key[2]}, job))
     res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+    fails = []
+    for r in res.values():          # a list of failures, or a gate_error dict
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
+
+
+GATE_EFFECT_SYSTEM = """\
+You will be given one causal link from a fictional case file — a cause X
+acting on an outcome Y — how the link works normally, a GATE claim, and
+the case's account of the link WHILE THE GATE HOLDS ("While the gate
+holds, should X hold, … Should it not, …"). Assume this world runs on the
+same physical, causal and social regularities as the real world.
+
+Answer two questions.
+
+1. CHANGE: compared with the link's normal working, which change does the
+account describe while the gate holds?
+  - "switched off": X no longer makes any difference to Y;
+  - "weakened": X still pushes Y the same way, but less;
+  - "strengthened": X pushes Y the same way, but more;
+  - "reversed": X now pushes Y the OTHER way;
+  - "unchanged": no change at all.
+
+2. MECHANISM: does the gate claim's condition, as the account describes
+it, actually produce that change — and are both clauses consistent with
+the gate claim itself (neither one contradicting what the gate says)? A
+condition that only stops X mattering produces a switch-off, not a
+reversal; a delay produces a weakening, not a cancellation.
+
+Fill EVERY field of the structured output: reasoning (brief), change (one
+of the five, as written above), mechanism_fits (true or false), and note
+(one line)."""
+
+#: the gate effects pf records, in the change question's words
+_CHANGE_OF = {"removed": "switched off", "weakened": "weakened",
+              "strengthened": "strengthened", "reversed": "reversed"}
+
+
+def _norm_change(text):
+    t = " ".join(str(text or "").lower().replace("_", " ").replace("-", " ").split())
+    for word in ("switched off", "weakened", "strengthened", "reversed", "unchanged"):
+        if t.startswith(word.split()[0]):
+            return word
+    return ""
+
+
+def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effect):
+    """Judge whether a gate text describes its gate's effect, through a
+    mechanism the gate claim produces. A mismatch (or a mechanism that does
+    not fit) is confirmed by an independent second judgment; unconfirmed,
+    advisory. Returns None on pass, else one failure (kind
+    "effect_mismatch")."""
+    from .schemas import GateEffectVerdict
+    want = _CHANGE_OF.get(effect or "removed", "switched off")
+    user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
+            f"Normally, the cause {normal}.\n"
+            f'Gate: "{gate_prop}"\nAccount while the gate holds: "{text}"')
+
+    def ask():
+        v = client.structured(kind="qc_gate_effect", schema=GateEffectVerdict,
+                              system=GATE_EFFECT_SYSTEM, user=user)
+        got = _norm_change(v.change)
+        bad = (got and got != want) or not v.mechanism_fits
+        return bad, got, v.note
+
+    bad, got, note = ask()
+    if not bad:
+        return None
+    what = (f"the text describes the link as {got}, but the gate leaves it "
+            f"{want}" if got and got != want else
+            f"the gate's condition does not produce a link {want}")
+    bad2, _got2, _ = ask()
+    base = {"check": "gate_text_gate", "kind": "effect_mismatch",
+            "effect": effect, "described": got,
+            "note": f"{what}" + (f" — {note}" if note else "")}
+    if not bad2:
+        return {**base, "advisory": True,
+                "note": f"single-judgment flag NOT confirmed ({base['note']}) — "
+                        f"advisory only"}
+    return {**base, "confirmed": True}
 
 
 def _with_gate(fail, gate):
@@ -1590,8 +1687,8 @@ THIRD (direction): with ordinary knowledge of how such things work in a
 world like ours, does X holding make Y LIKELIER, LESS LIKELY, or NEITHER?
 Judge from the two claims alone and the most natural process between
 them — not from any story that would need some further fact to be true
-(a coat drifting ashore "because no body held it" needs someone to have
-put the coat in the water). Answer direction = "likelier", "less likely"
+(a granary rat plague "because the miller was away" needs someone else
+to have left the stores open). Answer direction = "likelier", "less likely"
 or "neither".
 
 Fill EVERY field of the structured output: reasoning (brief), restatement
@@ -1833,6 +1930,112 @@ def run_claims_strength_gate(client, graph, glossary, workers, only=None,
              "target": key[1]},
             lambda: check_claims_strength(client, e, glossary[key[0]],
                                           glossary[key[1]], world)))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
+
+
+# ── blind gate: a claim's bearing on the hypothesis, read alone ─────────
+# r3 review (user, 2026-10-15): claims that bear on the hypothesis outside
+# the graph — n19's "one agreed account" (collusion), n3's second-hand
+# initials (forgery). The judge reads the hypothesis and ONE claim and says
+# how far learning the claim would move the hypothesis; the model's figure
+# is that claim's LEVER in the reveal game — everything else revealed with
+# its report, except the claims that reach the hypothesis only through it,
+# then the claim settled true / false (`causal_graph.hypothesis_bearing`;
+# no reveal of the claim can move the hypothesis further). Two or more
+# bands STRONGER than the lever, or against its direction, is a hidden
+# link: the claim is rewritten. Weaker is fine.
+
+BEARING_SYSTEM = """\
+You will be given the QUESTION a fictional case file is about (the
+hypothesis H) and ONE claim X from the case. Assume this world runs on
+the same physical, causal and social regularities as the real world.
+
+Judge from these two statements alone, with nothing else in the case
+known: how far would learning X move the odds that H is true? Consider
+everything a careful reader would take from X about H — what X directly
+makes likelier or less likely, and anything X implies, insinuates or lets
+a reader conclude about H.
+
+Estimate the TWO odds multipliers:
+- UP: the factor the odds of H would be multiplied by on learning that X
+  is TRUE (above 1: H likelier; below 1: less likely);
+- DOWN: the factor on learning that X is FALSE.
+1 means X tells you nothing about H.
+
+You always have incomplete context; commit to your single best positive
+numbers. Fill EVERY field of the structured output: reasoning (brief), up
+(a positive number), down (a positive number)."""
+
+
+def bearing_verdict(model_up, model_down, up, down):
+    """(kind, note) for one claim's read-alone bearing against the model's:
+    "bearing_stronger" (either half two or more bands stronger), or
+    "bearing_direction" (against the model's direction, beyond faint),
+    else (None, None) — a weaker reading is fine."""
+    if model_up == model_down:                     # no path to the hypothesis
+        jb = max(_band(up)[1], _band(down)[1])
+        if jb >= CLAIMS_STRENGTH_BANDS:
+            return "bearing_stronger", (
+                f"read alone it moves the hypothesis "
+                f"({C.factor_phrase(up, down, 'the hypothesis')}); in the case "
+                f"it has no bearing on it")
+        return None, None
+    kind, note = claims_strength_verdict(model_up, model_down, up, down)
+    if kind == "claims_weaker" or kind is None:
+        return None, None
+    note = note.replace("the claims alone read as", "read alone, the claim").replace(
+        "the link ", "in the case it ")
+    return ("bearing_direction" if kind == "claims_direction"
+            else "bearing_stronger"), note
+
+
+def check_bearing(client, node_id, claim_prop, hyp_prop, model, world=""):
+    """Blind-judge how far one claim, read alone with the hypothesis, moves
+    it; compare with the claim's lever in the reveal game (`model`: {"up",
+    "down"}, `causal_graph.hypothesis_bearing`).
+    A finding is confirmed by an independent second judgment (unconfirmed:
+    advisory). Returns None on pass, else one failure."""
+    from .schemas import ClaimsFactorEstimate
+    user = ((f"World: {world}\n" if world else "")
+            + f'H (the question): "{hyp_prop}"\nX (a claim): "{claim_prop}"')
+
+    def ask():
+        est = client.structured(kind="qc_bearing", schema=ClaimsFactorEstimate,
+                                system=BEARING_SYSTEM, user=user)
+        return float(est.up), float(est.down)
+
+    up, down = ask()
+    kind, note = bearing_verdict(model["up"], model["down"], up, down)
+    if kind is None:
+        return None
+    up2, down2 = ask()
+    kind2, _ = bearing_verdict(model["up"], model["down"], up2, down2)
+    base = {"check": "bearing_gate", "node": node_id, "kind": kind,
+            "claim": claim_prop, "model_up": model["up"],
+            "model_down": model["down"], "guessed_up": up, "guessed_down": down,
+            "confirm_up": up2, "confirm_down": down2}
+    if kind2 != kind:
+        return {**base, "advisory": True,
+                "note": f"single-judgment flag NOT confirmed ({note}) — advisory only"}
+    return {**base, "confirmed": True, "note": note}
+
+
+def run_bearing_gate(client, graph, glossary, hyp_id, workers, only=None,
+                     prime=True, world=""):
+    """Judge every claim's read-alone bearing on the hypothesis against the
+    model's (`graph["bearing"]`). Returns (checked node ids, failures)."""
+    bearing = graph.get("bearing") or {}
+    jobs = {}
+    for nid, model in bearing.items():
+        if nid not in glossary or hyp_id not in glossary or nid == hyp_id:
+            continue
+        if only is not None and nid not in only:
+            continue
+        jobs[nid] = (lambda nid=nid, model=model: _guard(
+            {"check": "bearing_gate", "node": nid},
+            lambda: check_bearing(client, nid, glossary[nid], glossary[hyp_id],
+                                  model, world)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -2235,10 +2438,28 @@ event IS the shared subject by design. If you cannot name a carrier
 other than the link's operation, the family passes.
 
 A failure is a relationship BETWEEN the listed claims: `offending` must
-name at least TWO of the listed claim ids. Fill EVERY field of the
-structured output: reasoning (brief), independent (true or false),
-offending (a list of ids, empty when independent), and note (one line
-naming the carrier)."""
+name at least TWO of the listed claim ids.
+
+SEPARATELY — THE GATE ALONE AND THE OUTCOME. A gate changes how the cause
+acts on the outcome; it has no effect of its own on the outcome. Taken
+alone — with the cause left unsettled — a gate claim must not make the
+outcome likelier or less likely. Only the gate TOGETHER WITH the cause
+moves it, through the link. List in `moving` every gate id that fails
+this.
+  BAD:  outcome "a second signature stands on every page of the mill's
+        grain ledger"; a gate "the guild's printed ledger form reserves a
+        column for the clerk's countersignature" — a column reserved for a
+        second signer already makes a second signature likelier, whatever
+        the cause. Moves the outcome.
+  BAD:  outcome "a ferryman's cap was found on the Merrow shore"; a gate
+        "passing grain barges lose caps of the same pattern on most winter
+        trips" — more caps in the water make a find likelier by itself.
+        Moves the outcome.
+
+Fill EVERY field of the structured output: reasoning (brief), independent
+(true or false), offending (a list of ids, empty when independent),
+moving (a list of gate ids, empty when no gate moves the outcome alone),
+and note (one line naming the carrier)."""
 
 
 def gate_family_system(effects=None):
@@ -2270,24 +2491,42 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
            for nid, p in sources.items()])
     system = gate_family_system(effects)
 
+    gates = [i for i in sources if i != s_id]
+
     def _vote(_i):
         v = client.structured(kind="qc_gate_family",
                               schema=IndependenceVerdict,
                               system=system, user=user)
+        moving = [i for i in (getattr(v, "moving", None) or []) if i in gates]
         off = [i for i in v.offending if i in sources]
         if v.independent or len(off) < 2:
-            return None
-        return (off, v.note)
+            return None, moving, v.note
+        return (off, v.note), moving, v.note
 
     if votes <= 1:
-        results = [_vote(0)]
+        raw = [_vote(0)]
     else:
         with ThreadPoolExecutor(max_workers=votes) as ex:
-            results = list(ex.map(_vote, range(votes)))
+            raw = list(ex.map(_vote, range(votes)))
+    results = [r for r, _m, _n in raw]
+    # gate inertness: a gate moving the outcome alone, by majority
+    mcount = {}
+    for _r, moving, _n in raw:
+        for i in set(moving):
+            mcount[i] = mcount.get(i, 0) + 1
+    moving = sorted(i for i, n in mcount.items() if n >= votes // 2 + 1)
+    mnote = next((n for _r, m, n in raw if m and n), "") or (
+        "the gate alone makes the outcome likelier or less likely")
     dep = [r for r in results if r is not None]
     ind = len(results) - len(dep)
     if len(dep) < votes // 2 + 1:
-        return None
+        if not moving:
+            return None
+        return {"check": "gate_family_gate", "kind": "gate_moves_outcome",
+                "edge": list(edge), "offending": [], "moving": moving,
+                "votes": {"moving": max(mcount[i] for i in moving),
+                          "of": len(raw)},
+                "note": mnote}
     counts = {}
     for off, _ in dep:
         for i in off:
@@ -2296,7 +2535,7 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
     common = [i for i in sorted(counts) if counts[i] >= thresh]
     offending = common if len(common) >= 2 else sorted(counts)
     return {"check": "gate_family_gate", "edge": list(edge),
-            "offending": offending,
+            "offending": offending, "moving": moving,
             "offending_texts": {i: sources[i] for i in offending},
             "votes": {"dependent": len(dep), "independent": ind},
             "note": dep[0][1] or "judge found the gate node correlated "
@@ -2897,15 +3136,15 @@ each with its source (who or what produced it).
 
 4. Does the observation PRESUPPOSE or CONTRADICT another claim of the case
 (linked or not)? It presupposes one when it takes for granted an object or
-event that claim introduces (a coat "examined" when another claim has the
-coat found); it contradicts one when both cannot be true as written (a
-landing "unmarked along every approach" when another claim or report has
-a party landing there). Sharing the setting is neither.
+event that claim introduces (a ledger "examined" when another claim has the
+ledger recovered); it contradicts one when both cannot be true as written (a
+cellar "sealed and undisturbed" when another claim or report has a
+party entering it). Sharing the setting is neither.
 
 5. Is the observation's SOURCE, in substance, the source of another report
 on file — the same people, crew, vessel, office, ledger or witness, even
-under a different name or description ("the lobster-men" and "the creel
-fishermen")? A different office of the same large institution is a
+under a different name or description ("the ferrymen" and "the Merrow
+boat crews")? A different office of the same large institution is a
 different source only when nothing ties the two reports together.
 
 Fill EVERY field of the structured output: reasoning (brief),
@@ -3430,8 +3669,8 @@ List every PERSON, GROUP of people, VESSEL, INSTITUTION or OFFICE, PLACE
 and RECORD or DOCUMENT that is mentioned in TWO OR MORE items, by name or
 by a specific description. MERGE ALIASES: one thing mentioned under
 different names or descriptions is ONE entry with one canonical name —
-"the creel-men", "the lobster-men" and "the fisher households" when they
-are the same people; a boat called a tender in one item and a cutter in
+"the ferrymen", "the boat crews" and "the river families" when they are
+the same people; a boat called a barge in one item and a lighter in
 another when it is the same boat. Never merge two different things that
 merely share a kind (two different ledgers stay two). Mark `setting`
 true for things of the shared scene: named in the WORLD or HYPOTHESIS

@@ -97,6 +97,42 @@ def effect_of(graph, uc, source=None, target=None):
     return None
 
 
+#: what a gate's mechanism must do, per effect (r3 review: n4's rubric
+#: explained a switch-off for a REVERSED link; n11's term-day delay
+#: explained a slowdown for a link weakened almost to nothing)
+_MECHANISM = {
+    "removed": ("a condition under which the cause stops mattering to the "
+                "outcome at all"),
+    "weakened": ("a condition that blunts the cause's effect — it still "
+                 "pushes the same way, only less"),
+    "strengthened": ("a condition that amplifies the cause's effect — the "
+                     "same direction, more"),
+    "reversed": ("a condition under which the cause now pushes the outcome "
+                 "the OTHER way"),
+}
+
+
+def mechanism_line(effect, gated_up=None, gated_down=None, up=None, down=None):
+    """The gate writer's MECHANISM line for one gate: what its condition
+    must do to the link, with the faint cases spelled out (a faint reversal
+    is a small tip the other way; a link weakened to faint keeps only a
+    trace)."""
+    from . import calibration as C
+    effect = effect if effect in _MECHANISM else "removed"
+    line = f"MECHANISM — {_MECHANISM[effect]}"
+    gband = (max(C.factor_band(gated_up) or 0, C.factor_band(gated_down) or 0)
+             if gated_up is not None and gated_down is not None else None)
+    if effect == "reversed" and gband is not None and gband <= 1:
+        line += (", and only SLIGHTLY: a small tip the other way, not a "
+                 "dramatic flip. A condition that merely stops the cause "
+                 "mattering describes a switch-off, not a reversal")
+    elif effect == "weakened" and gband == 0 and up is not None and down is not None \
+            and max(C.factor_band(up) or 0, C.factor_band(down) or 0) >= 1:
+        line += (" — here almost to nothing: a condition that leaves only a "
+                 "trace of the cause's effect, not one that merely delays it")
+    return line + ". Both clauses must stay consistent with the gate claim."
+
+
 def verb(effect):
     """'switches off' / 'weakens' / 'strengthens' / 'reverses'."""
     return _VERB.get(effect, _VERB["removed"])
