@@ -10,6 +10,7 @@ from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import (
     NodeAnnotationWithFactors,
     NodeProp,
+    RestatementVerdict,
 )
 
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
@@ -384,9 +385,10 @@ def test_repair_paths_and_strength_neutral_prompt():
 
 def test_restatement_routing():
     """A semantic restatement that ducks the lexical negation check must be
-    caught by the edge gate's restatement question and repaired by
-    RE-ANNOTATION (not reason regeneration), with the reasons rebuilt for the
-    changed node afterwards."""
+    caught by the restatement gate and repaired by RE-ANNOTATION. The gate
+    judges claims before any blurb or report is written, so the rewrite
+    lands before sign-off: nothing changes afterwards and no frame goes
+    stale."""
     g = {"nodes": [
             {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
             {"id": "node-1", "credence": 0.4,
@@ -394,14 +396,13 @@ def test_restatement_routing():
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "lr": 0.2}]}
     base = pipeline.oracle_mock(g)
-    from nl_wrapper.schemas import FactorEstimate
     lr_calls = []
 
     def extra(kind, schema, system, user):
-        if kind == "qc_factors":
+        if kind == "qc_restatement":
             lr_calls.append(user)
             if len(lr_calls) == 1:      # first judgment: semantic restatement
-                return FactorEstimate(up=8, down=0.125, restatement=True)
+                return RestatementVerdict(restatement=True, note="rewords it")
             return base(kind=kind, schema=schema, system=system, user=user)
         return None
 
@@ -411,17 +412,15 @@ def test_restatement_routing():
         "night", extra=extra)
     client = LLMClient(mock=stub)
     res = pipeline.run(client, g, log=lambda *a, **k: None)
-    eg = res["qc"]["pass-1"]["edge_gate"]
-    assert len(eg["failures"]) == 1 and eg["failures"][0]["kind"] == "restatement"
-    assert eg["remaining"] == [], eg
+    rg = res["qc"]["pass-1"]["restatement_gate"]
+    assert len(rg["failures"]) == 1 and rg["failures"][0]["kind"] == "restatement"
+    assert rg["remaining"] == [], rg
     n1 = next(n for n in res["gold"]["nodes"] if n["id"] == "node-1")
     assert n1["proposition"].startswith("a dockside witness"), n1["proposition"]
     # the negation check did NOT fire (lexically distinct restatement)
     assert res["qc"]["pass-1"]["negation"]["failures"] == []
-    # the repair regenerated the chunk's blurbs, so the verification sweep
-    # sees the rewrite but no stale frame quoting the old proposition
     ver = res["qc"]["final"]
-    assert ver["changed_propositions"] == ["node-1"], ver
+    assert ver["changed_propositions"] == [], ver
     assert ver["stale_blurb_frames"] == [], ver
 
 
@@ -518,9 +517,11 @@ def test_edge_gate_mismatch_routing():
 
 
 def test_verification_catches_stale_blurb_frame():
-    """The verification sweep's reason to exist: when the step-4 blurb
-    regeneration fails, the surviving blurb's frame quotes the OLD
-    proposition — no gate re-checks that, but the sweep flags it."""
+    """The verification sweep's reason to exist: a claim rewritten in a
+    HEALING round (a restatement the main pass could not clear, re-flagged
+    by verify:1) gets a fresh blurb — and when that regeneration fails, the
+    surviving blurb's frame quotes the OLD proposition. No gate re-checks
+    that; the last sweep flags it."""
     g = {"nodes": [
             {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
             {"id": "node-1", "credence": 0.4,
@@ -528,30 +529,36 @@ def test_verification_catches_stale_blurb_frame():
          "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
                     "lr": 0.2}]}
     base = pipeline.oracle_mock(g)
-    from nl_wrapper.schemas import FactorEstimate
-    lr_calls, blurb_calls = [], []
+    fixes = iter(["a dockside witness reported crates of silver unloaded at "
+                  "night",
+                  "a harbour clerk logged an unscheduled night berth for the "
+                  "guild's lighter"])
+    n = {"restatement": 0, "repairs": 0, "dead_blurbs": 0}
 
-    def extra(kind, schema, system, user):
-        if kind == "prior_blurbs":
-            blurb_calls.append(user)
-            if len(blurb_calls) > 2:        # the regen after repair dies
-                raise RuntimeError("blurb regen down")
-            return base(kind=kind, schema=schema, system=system, user=user)
-        if kind == "qc_factors":
-            lr_calls.append(user)
-            if len(lr_calls) == 1:
-                return FactorEstimate(up=8, down=0.125, restatement=True)
-            return base(kind=kind, schema=schema, system=system, user=user)
-        return None
+    def stub(kind, schema, system, user):
+        if kind == "qc_restatement":
+            n["restatement"] += 1
+            if n["restatement"] <= 3:     # main judge, recheck, verify:1
+                return RestatementVerdict(restatement=True, note="rewords it")
+        if kind == "annotate_edges":
+            out = base(kind=kind, schema=schema, system=system, user=user)
+            return out.model_copy(update={"propositions": [NodeProp(
+                node_id="node-1",
+                proposition="the guild acted openly and within its rights")]})
+        if kind == "annotate_repair":
+            n["repairs"] += 1
+            return NodeAnnotationWithFactors(
+                propositions=[NodeProp(node_id="node-1", proposition=next(fixes))],
+                reasons=[])
+        if kind == "prior_blurbs" and n["repairs"] >= 2:
+            n["dead_blurbs"] += 1          # the regen after the heal dies
+            raise RuntimeError("blurb regen down")
+        return base(kind=kind, schema=schema, system=system, user=user)
 
-    stub = _single_node_stub(
-        base, "the guild acted openly and within its rights",
-        "a dockside witness reported seeing crates of silver unloaded at "
-        "night", extra=extra)
-    client = LLMClient(mock=stub)
-    # one round: the sweep only measures, so the stale frame ships flagged
-    res = pipeline.run(client, g, qc_rounds=1, log=lambda *a, **k: None)
-    assert len(blurb_calls) == 3            # regen was attempted and failed
+    res = pipeline.run(LLMClient(mock=stub), g, qc_rounds=2,
+                       log=lambda *a, **k: None)
+    assert n["repairs"] == 2 and n["dead_blurbs"] >= 1
+    assert res["qc"]["qc_rounds"]["run"] == 2
     ver = res["qc"]["final"]
     assert ver["changed_propositions"] == ["node-1"], ver
     assert ver["stale_blurb_frames"] == ["node-1"], ver
@@ -581,12 +588,11 @@ def test_regen_reasons_are_rejudged_in_healing():
     def extra(kind, schema, system, user):
         if kind == "qc_factors":
             lr_calls.append(user)
-            if len(lr_calls) == 1:      # step 4: restatement → re-annotate
-                return FactorEstimate(up=8, down=0.125, restatement=True)
-            if len(lr_calls) in (2, 3, 4, 5):
-                # step-4 recheck (judgment + magnitude CONFIRM) and
-                # verify:1 (judgment + confirm) — the rebuilt pair still
-                # reads way off, confirmed both times
+            if len(lr_calls) <= 6:
+                # the edge gate (judgment + magnitude CONFIRM), its recheck
+                # after regenerating the pair (judgment + confirm) and
+                # verify:1 (judgment + confirm) — the pair keeps reading way
+                # off, confirmed every time
                 return FactorEstimate(up=1000, down=0.001)
             return base(kind=kind, schema=schema, system=system, user=user)
         return None
@@ -598,10 +604,10 @@ def test_regen_reasons_are_rejudged_in_healing():
     client = LLMClient(mock=stub)
     res = pipeline.run(client, g, qc_rounds=2,
                        log=lambda *a, **k: None)
-    # verify:1 caught (and confirmed) the magnitude miss on the rebuilt
-    # pair; heal:2 regenerated it, and verify:2 RE-JUDGED the regenerated
-    # pair (call 6)
-    assert len(lr_calls) == 6, len(lr_calls)
+    # verify:1 caught (and confirmed) the magnitude miss; heal:2
+    # regenerated the pair, and verify:2 RE-JUDGED the regenerated pair
+    # (call 7)
+    assert len(lr_calls) == 7, len(lr_calls)
     final = res["qc"]["final"]
     er = final["edge_gate"]
     assert er["remaining"] == [] and er["gate_errors"] == [], final

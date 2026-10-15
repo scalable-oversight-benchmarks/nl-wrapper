@@ -1,13 +1,13 @@
-"""Gates (phase D of the r3 review plan, 2026-10-15): a gate claim alone
-must not move its outcome; a gate's mechanism must produce its effect (a
-faint reversal is a small tip, not a switch-off)."""
+"""Gates (phase D of the r3 review plan, 2026-10-15; revised 2026-10-16): a
+gate and the cause it gates stay independent; a gate's mechanism must
+produce its effect (a faint reversal is a small tip, not a switch-off)."""
 
 from nl_wrapper import gating, qc, reasons
 from nl_wrapper.client import LLMClient
 from nl_wrapper.decoration import _route_gate_family
 from nl_wrapper.schemas import GateEffectVerdict, IndependenceVerdict
 
-# ── gate inertness (the gate-family gate) ──────────────────────────────────
+# ── the gate-family gate: independence only ────────────────────────────────
 
 SOURCES = {"s": "The berth stood vacant", "u": "The rubric reserves the column"}
 
@@ -16,37 +16,30 @@ def _family(*votes):
     seq = iter(votes)
 
     def stub(kind, schema, system, user):
-        ind, off, moving = next(seq)
-        return IndependenceVerdict(independent=ind, offending=off, moving=moving,
+        ind, off = next(seq)
+        return IndependenceVerdict(independent=ind, offending=off,
                                    note="a reserved column")
     return LLMClient(mock=stub)
 
 
-def test_a_gate_that_moves_its_outcome_alone_is_flagged_by_majority():
-    f = qc.check_gate_family(_family((True, [], ["u"]), (True, [], ["u"]), (True, [], [])),
-                             ("s", "t"), SOURCES["s"], "Initials stand in the column",
-                             SOURCES, votes=3)
-    assert f["kind"] == "gate_moves_outcome" and f["moving"] == ["u"]
-    assert f["offending"] == []
-    assert qc.check_gate_family(_family((True, [], ["u"]), (True, [], []), (True, [], [])),
-                                ("s", "t"), SOURCES["s"], "t", SOURCES, votes=3) is None
-    # the source is never a "moving gate"
-    assert qc.check_gate_family(_family(*[(True, [], ["s"])] * 3), ("s", "t"),
-                                SOURCES["s"], "t", SOURCES, votes=3) is None
-    assert "THE GATE ALONE AND THE OUTCOME" in qc.GATE_FAMILY_SYSTEM
-
-
-def test_dependence_and_moving_ride_on_one_failure():
-    f = qc.check_gate_family(_family(*[(False, ["s", "u"], ["u"])] * 3), ("s", "t"),
+def test_gate_family_judges_independence_by_majority_and_nothing_else():
+    """The gate vs its cause (either way: the gate alone must make the
+    cause neither likelier nor less likely); never the gate vs the
+    outcome read alone — a face-value reading, removed 2026-10-16."""
+    f = qc.check_gate_family(_family(*[(False, ["s", "u"])] * 3), ("s", "t"),
                              SOURCES["s"], "t", SOURCES, votes=3)
-    assert f["offending"] == ["s", "u"] and f["moving"] == ["u"]
+    assert f["offending"] == ["s", "u"] and "moving" not in f
+    assert qc.check_gate_family(_family((False, ["s", "u"]), (True, []), (True, [])),
+                                ("s", "t"), SOURCES["s"], "t", SOURCES, votes=3) is None
+    flat = " ".join(qc.GATE_FAMILY_SYSTEM.split())
+    assert "make the cause itself more or less likely" in flat
+    assert "THE GATE ALONE AND THE OUTCOME" not in flat and "moving" not in flat
 
 
 class _D:
     owner = {"u": "c4", "s": "c1"}
-    glossary = {"t": "Initials stand in the column", "n19": "x"}
+    glossary = {"t": "Initials stand in the column"}
     graph = {"edges": []}
-    hyp_id = "H"
 
     @staticmethod
     def repair_rest(nodes):
@@ -57,11 +50,10 @@ class _D:
         return ""
 
 
-def test_moving_gate_is_rewritten_to_act_through_the_link():
-    f = {"edge": ["s", "t"], "offending": [], "moving": ["u"], "note": "n"}
-    ((key, kind, line),) = _route_gate_family(_D, f)
-    assert key == ("prop", "u") and kind == "gate_moves_outcome"
-    assert "no effect of its own on the outcome" in line
+def test_dependent_gate_is_rewritten_never_the_source():
+    f = {"edge": ["s", "t"], "offending": ["s", "u"], "note": "n"}
+    ((key, kind, _line),) = _route_gate_family(_D, f)
+    assert key == ("prop", "u") and kind == "gate_family"
 
 
 # ── the mechanism matches the effect ───────────────────────────────────────

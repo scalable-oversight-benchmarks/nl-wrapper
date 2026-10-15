@@ -226,10 +226,11 @@ unconfirmed findings are recorded as advisory.
 | Check | Question |
 |---|---|
 | restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Near-entailment: is there an ordinary circumstance in which the link fails — the cause holding without its effect, the effect coming about without the cause? None for a half of a link below "dramatic": rewrite the claim, keeping its facts. Never asks which way the cause pushes the outcome read alone — context can reverse that legitimately |
-| co-parent, coupling, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? |
-| gate family | Is a gate independent of the cause it modulates, and inert on the outcome by itself? |
-| constituent | Does each part fit the rule (necessary / sufficient)? Does any contradict the whole? Does any part text leak the others? |
-| edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? |
+| co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands, each flag confirmed best-of-3) |
+| gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
+| definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design |
+| constituent | Does any part text leak the others? |
+| edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Repairs only the relation text, never a claim |
 | gate text | Which factors does it convey while the gate holds? Which change does it describe, and does the gate's condition produce it? |
 | credence | Which probability does the starting-credence text convey? |
 | evidence | Which factor does the report convey for its claim? |

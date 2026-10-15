@@ -13,12 +13,13 @@ import pytest
 
 from nl_wrapper import annotate, pf_core, qc, reasons, topic_select
 from nl_wrapper.client import LLMClient
-from nl_wrapper.decoration import _route_constituent
+from nl_wrapper.decoration import _route_definition
 from nl_wrapper.schemas import (
     ArgumentativeEntry,
     BranchPlan,
-    ConstituentLeakVerdict,
     ConstituentMisfit,
+    DefinitionVerdict,
+    PartOverlap,
     SubtopicAudit,
 )
 
@@ -131,48 +132,90 @@ def test_writer_and_gate_prompts_carry_only_their_operator():
                            ("or", "SUFFICIENT", "NECESSARY")):
         w = reasons.constituent_system(op)
         assert own in w and other not in w and "CONDITION LANGUAGE" in w
-        g = qc.constituent_gate_system(op)
+        g = qc.definition_gate_system(op)
         assert own in g and other not in g
         assert ("not_necessary" in g) == (op == "and")
         assert ("not_sufficient" in g) == (op == "or")
+        c = qc.constituent_gate_system(op)       # the texts' gate: leaks only
+        assert "ATOMIC" in c and "not_necessary" not in c and "OVERLAPS" not in c
     assert "LEAK" in reasons.constituent_system("and", 0.01)
     assert "LEAK" not in reasons.constituent_system("and", 0.0)
 
 
-PARTS = [("b", "The waiver was signed", "The claim could not stand unless the waiver was signed."),
-         ("c", "The levee held", "The claim could not stand unless the levee held.")]
+PARTS = {"b": "The waiver was signed", "c": "The levee held"}
 
 
-def _verdicts(*misfits_per_call):
-    seq = iter(misfits_per_call)
+def _verdicts(*calls, seen=None):
+    """Each call: (misfits, overlaps)."""
+    seq = iter(calls)
 
     def stub(kind, schema, system, user):
-        return ConstituentLeakVerdict(leaks=[], misfits=next(seq))
+        assert kind == "qc_definition"
+        if seen is not None:
+            seen.append(user)
+        m, o = next(seq)
+        return DefinitionVerdict(misfits=m, overlaps=o)
     return stub
 
 
 def test_confirmed_misfit_blocks_and_unconfirmed_is_advisory():
     m = ConstituentMisfit(part="b", kind="not_necessary", note="loose")
-    (f,) = qc.check_constituents(LLMClient(mock=_verdicts([m], [m])), "w",
-                                 "The claim", PARTS, op="and")
+    (f,) = qc.check_definition(LLMClient(mock=_verdicts(([m], []), ([m], []))), "w",
+                               "The claim", PARTS, op="and")
     assert f["kind"] == "definition_misfit" and f["confirmed"]
     assert not f.get("advisory") and f["misfits"][0]["part"] == "b"
-    (f,) = qc.check_constituents(LLMClient(mock=_verdicts([m], [])), "w",
-                                 "The claim", PARTS, op="and")
+    (f,) = qc.check_definition(LLMClient(mock=_verdicts(([m], []), ([], []))), "w",
+                               "The claim", PARTS, op="and")
     assert f.get("advisory") is True
     bad = ConstituentMisfit(part="zz", kind="not_necessary")
     odd = ConstituentMisfit(part="b", kind="vague")
-    assert qc.check_constituents(LLMClient(mock=_verdicts([bad, odd])), "w",
-                                 "The claim", PARTS) == []
+    assert qc.check_definition(LLMClient(mock=_verdicts(([bad, odd], []))), "w",
+                               "The claim", PARTS) == []
+
+
+def test_overlapping_parts_are_confirmed_and_need_a_named_carrier():
+    o = PartOverlap(a="c", b="b", carrier="one cargo shortfall", note="two readouts")
+    (f,) = qc.check_definition(LLMClient(mock=_verdicts(([], [o]), ([], [o]))), "w",
+                               "The claim", PARTS)
+    assert f["kind"] == "part_overlap" and f["confirmed"]
+    assert f["overlaps"][0]["parts"] == ["b", "c"]
+    assert f["overlaps"][0]["carrier"] == "one cargo shortfall"
+    blank = PartOverlap(a="b", b="c", carrier=" ")
+    assert qc.check_definition(LLMClient(mock=_verdicts(([], [blank]))), "w",
+                               "The claim", PARTS) == []
+
+
+def test_designed_overlap_is_named_to_the_judge():
+    """Two parts that stem from one upstream claim may share it: the judge
+    is told so, and flags only a carrier beyond it."""
+    graph = {"nodes": [{"id": i} for i in ("u", "b", "c", "w")],
+             "edges": [{"source": "u", "target": "b"}, {"source": "u", "target": "c"}],
+             "conjunctions": [{"target": "w", "sources": ["b", "c"], "operator": "and"}]}
+    shared, linked = qc.part_geometry(graph, ["b", "c"])
+    assert shared == {("b", "c"): ["u"]} and linked == []
+    seen = []
+    gl = {"u": "A storm struck the coast", **PARTS, "w": "The claim"}
+    qc.run_definition_gate(LLMClient(mock=_verdicts(([], []), seen=seen)), graph, gl,
+                           workers=1, prime=False)
+    assert 'Parts b and c both stem from u ("A storm struck the coast")' in seen[0]
+    flat = " ".join(qc.definition_gate_system("and").split())
+    assert "flag such a pair only for a carrier other than that claim" in flat
+    # parts with no shared ancestor get no allowance
+    bare = {**graph, "edges": []}
+    assert qc.part_geometry(bare, ["b", "c"]) == ({}, [])
 
 
 class _D:
-    owner = {"b": "c1", "w": "c1"}
-    glossary = {"b": "The waiver was signed", "w": "The claim stood"}
+    owner = {"b": "c1", "c": "c1", "w": "c1"}
+    glossary = {"b": "The waiver was signed", "c": "The levee held", "w": "The claim stood"}
 
     @staticmethod
     def nrole(s, t):
         return (s, t, "the whole it is a part of")
+
+    @staticmethod
+    def repair_pick(nodes):
+        return sorted(nodes)[-1]
 
     @staticmethod
     def terr(nid):
@@ -183,9 +226,18 @@ def test_misfit_routes_to_a_claim_rewrite_per_part():
     f = {"kind": "definition_misfit", "whole": "w", "operator": "or",
          "misfits": [{"part": "b", "kind": "not_sufficient", "note": "loose",
                       "claim": "The waiver was signed"}]}
-    ((key, kind, line),) = _route_constituent(_D, f)
+    ((key, kind, line),) = _route_definition(_D, f)
     assert key == ("prop", "b") and kind == "definition:b:not_sufficient"
     assert "sufficient condition" in line and "two different facts" in line
+
+
+def test_overlap_rewrites_the_later_part_keeping_the_designed_share():
+    f = {"kind": "part_overlap", "whole": "w", "operator": "and",
+         "overlaps": [{"parts": ["b", "c"], "carrier": "one shortfall", "note": "n",
+                       "shared_upstream": ["u"]}]}
+    ((key, kind, line),) = _route_definition(_D, f)
+    assert key == ("prop", "c") and kind == "overlap:b"
+    assert "change only that shared thing" in line and "through u is by design" in line
 
 
 def test_identity_wording_is_screened():

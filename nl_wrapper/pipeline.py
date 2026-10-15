@@ -1030,6 +1030,9 @@ def oracle_mock(graph):
                       if conj_op.get(t) == "or" else
                       f"the whole {t} cannot hold unless part {s} holds here"))
                 for s in parts])
+        if kind == "qc_definition":
+            from .schemas import DefinitionVerdict
+            return DefinitionVerdict()
         if kind == "qc_constituent":
             # the oracle judge flags exactly what the deterministic screen
             # would: a part text with a cross-part leak phrase
@@ -1078,9 +1081,6 @@ def oracle_mock(graph):
             return IndependenceVerdict(independent=True)
         if kind == "qc_coupling":
             return CouplingVerdict(coupled=False)
-        if kind == "qc_dated":
-            from .schemas import TemporalScreen
-            return TemporalScreen(reasoning="", coupled=[])
         if kind == "qc_cluster":
             from .schemas import StrandScreen
             return StrandScreen(reasoning="", coupled=[])

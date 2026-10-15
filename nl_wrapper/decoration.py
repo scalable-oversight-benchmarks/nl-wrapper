@@ -15,7 +15,6 @@ Gate order is chosen so node-text repairs happen BEFORE reasons are
 generated (the deterministic checks, the co-parent / gate-family /
 coupling / cluster / restatement gates need only the glossary), so no
 generated text is orphaned by a later proposition rewrite."""
-import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -351,34 +350,7 @@ def _route_gate_family(d, f):
             + d.terr(nid))
            for nid in (d.repair_rest(f["offending"]) if f.get("offending") else [])
            if nid in d.owner]
-    # a gate that moves the outcome on its own (r3's n4, n16): rewrite it
-    # so it bears on the outcome only through the link
-    for g in f.get("moving") or []:
-        if g in d.owner:
-            out.append((("prop", g), "gate_moves_outcome",
-                        f"- your gate claim {g} by itself makes the outcome "
-                        f"{t} ({d.glossary.get(t, '')!r}) likelier or less "
-                        f"likely ({f['note']}); a gate has no effect of its "
-                        f"own on the outcome — rewrite it as a condition that "
-                        f"changes only how {s} acts on {t}, and says nothing "
-                        f"about {t} itself.{d.terr(g)}"))
     return out
-
-
-def _route_coupling(d, f):
-    late = d.repair_pick(f["nodes"])
-    keep = next(x for x in f["nodes"] if x != late)
-    if late not in d.owner:
-        return []
-    # the kind names the partner: a repair that clears this coupling but
-    # opens one with another claim is a TRADE the ratchet reverts
-    return [(("prop", late), f"coupling:{keep}",
-             f"- {late} reads as coupled with an unrelated strand's claim "
-             f"({d.glossary.get(keep, '')!r}) through "
-             f"{f.get('carrier', 'a shared factor')!r} ({f['note']}); "
-             f"rewrite it so nothing but the case's central question "
-             f"connects the two — a different fact, instrument, and "
-             f"mechanism; {SHARED_INVENTION}.{d.terr(late)}")]
 
 
 def _route_cluster(d, f):
@@ -467,13 +439,13 @@ def _route_restatement(d, f):
 
 
 def _route_edge(d, f):
-    """"restatement" means the SOURCE PROPOSITION is the problem (a
-    semantic paraphrase/negation the lexical negation check can't catch)
-    -> rewrite it (its reasons are then rebuilt); "direction" /
+    """Every edge-gate finding is the RELATION's: "direction" /
     "magnitude" / "mismatch" (the relation answers a weakened version of
     the cause) / "inference" (the clauses argue from the cause to the
-    outcome instead of describing production) mean the RELATION misled
-    the judge -> regenerate it with the miss quoted."""
+    outcome instead of describing production) -> regenerate it with the
+    miss quoted. The claims are never rewritten here: a restatement is the
+    restatement gate's question, a near-certain pairing its near-entailment
+    question."""
     key = (f["source"], f["target"])
     if f.get("kind") == "inference":
         text = f.get("reason_text") or d.relations.get(key, "")
@@ -482,50 +454,9 @@ def _route_edge(d, f):
                  f"clauses ({text!r}) as an INFERENCE from the cause to the "
                  f"outcome, or the cause as evidence of it — {_PRODUCTION}; "
                  f"{d.must_read(d.emap[key])}")]
-    if f.get("kind") == "restatement":
-        nn, o, rel = d.nrole(*key)
-        if nn not in d.owner:
-            return []
-        return [(("prop", nn), "restatement",
-                 f"- your proposition for {nn} is essentially a restatement "
-                 f"or negation of {rel} ({d.glossary[o]!r}) — write a "
-                 f"genuinely different "
-                 f"{'cause' if nn == f['source'] else 'effect'} (different "
-                 f"condition, actor, mechanism)")]
-    if f.get("kind") == "magnitude" and _over_read(f) and "magnitude" in (
-            d.main_flags.get(("reason", key)) or {}).get("notes", {}):
-        # the relation was already rewritten for this miss and still reads
-        # too strong: the CLAIMS carry the strength (one nearly requires
-        # the other — r2 lighthouse n8 -> n9, whose template read 4 / 0.12
-        # for a moderate pair), so the narrated claim is rewritten; its
-        # relations are rebuilt with it
-        nn, o, rel = d.nrole(*key)
-        if nn in d.owner:
-            return [(("prop", nn), "claims_overread",
-                     f"- your proposition for {nn} and {rel} "
-                     f"({d.glossary.get(o, '')!r}) read as a tighter link "
-                     f"than their relation may state: a blind judge read "
-                     f"the pair far stronger than it is, even after the "
-                     f"relation was rewritten, because the two claims "
-                     f"nearly require one another — rewrite your claim so "
-                     f"that neither names the other's instrument, "
-                     f"relationship or record and it holds or fails on "
-                     f"its own; the link must stay a real tendency, and "
-                     f"{d.must_read(d.emap[key])}.{d.terr(nn)}")]
     return [(("reason", key), f.get("kind", "edge"),
              f"- edge {f['source']} -> {f['target']}: {f['note']}; "
              f"{d.must_read(d.emap[key])}")]
-
-
-def _over_read(f):
-    """Whether an edge-gate miss read the link STRONGER than its numbers
-    (separation |log2(up / down)|, the judge's against gold)."""
-    try:
-        got = abs(math.log2(f["guessed_up"] / f["guessed_down"]))
-        gold = abs(math.log2(f["gold_up"] / f["gold_down"]))
-    except (KeyError, TypeError, ValueError, ZeroDivisionError):
-        return False
-    return got > gold
 
 
 # the repair instruction shared by both relation-level direction failures
@@ -794,10 +725,40 @@ def _route_misfit(d, f):
     return out
 
 
+def _route_overlap(d, f):
+    """Two parts of one whole that are not separate facts: rewrite the
+    later-written part, changing only the named shared thing. The kind
+    names the partner, so trading one overlap for another is a trade."""
+    t, out = f["whole"], []
+    for o in f.get("overlaps") or []:
+        late = d.repair_pick(o["parts"])
+        keep = next(x for x in o["parts"] if x != late)
+        if late not in d.owner:
+            continue
+        designed = (f" (what both share through "
+                    f"{', '.join(o['shared_upstream'])} is by design and may "
+                    f"stay)" if o.get("shared_upstream") else "")
+        out.append((("prop", late), f"overlap:{keep}",
+                    f"- your proposition for {late} and the other part {keep} "
+                    f"of the definition {t} ({d.glossary.get(keep, '')!r}) are "
+                    f"not separate facts: they share {o.get('carrier')!r} "
+                    f"({o.get('note', '')}){designed}. The parts of a "
+                    f"definition hold or fail independently; change only that "
+                    f"shared thing — keep your claim's other facts, actors and "
+                    f"records, and keep it a genuine "
+                    f"{'necessary' if f.get('operator', 'and') == 'and' else 'sufficient'} "
+                    f"condition of the whole.{d.terr(late)}"))
+    return out
+
+
+def _route_definition(d, f):
+    if f.get("kind") == "part_overlap":
+        return _route_overlap(d, f)
+    return _route_misfit(d, f)
+
+
 def _route_constituent(d, f):
     t = f["whole"]
-    if f.get("kind") == "definition_misfit":
-        return _route_misfit(d, f)
     if t not in d.owner:
         return []
     return [(("constituent", t), f"structure_leak:{p['part']}",
@@ -877,17 +838,6 @@ NODE_GATES = (
     # cross-strand pairs the anchor pre-filter surfaces; candidates are
     # recomputed on the current text (a repair that removes the shared
     # anchor removes the pair)
-    _Gate("coupling", "coupling gate", "cross-strand candidate pairs",
-          "decorate:2c-coupling-gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_coupling_gate(
-              cl, d.graph, gl, d.workers, hyp_id=d.hyp_id,
-              exempt_texts=d.pv_exempt, only=only, prime=prime),
-          universe=lambda d, gl: {
-              (c["a"], c["b"]) for c in qc_checks.coupling_candidates(
-                  gl, d.graph, d.hyp_id, exempt_texts=d.pv_exempt)},
-          fkey=lambda f: tuple(f.get("nodes") or ("?", "?")),
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
-          route=_route_coupling),
     # strand-pair screens, anchor-free — the general latent-coupling case;
     # screen-flagged node pairs confirmed by check_coupling
     _Gate("cluster", "cluster gate", "strand pairs screened",
@@ -919,6 +869,20 @@ NODE_GATES = (
           fkey=_pair,
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
           route=_route_restatement, judge=True, advisory=True),
+    # a definition's CLAIMS: each part fits the whole's rule, and no two
+    # parts are one fact beyond what they share upstream — judged with the
+    # other claim checks, before any part text exists
+    _Gate("definition", "definition gate", "definitions",
+          "decorate:2e-definition-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_definition_gate(
+              cl, d.graph, gl, d.workers, only=only, prime=prime),
+          universe=lambda d, gl: {t for t, ps in d.parts_of.items()
+                                  if t in gl and any(s in gl for s in ps)},
+          fkey=lambda f: f.get("whole"),
+          fp=lambda d, k, gl: (gl.get(k), tuple(
+              (s, gl.get(s)) for s in d.parts_of.get(k, ()))),
+          route=_route_definition, advisory=True,
+          enabled=lambda d: bool(d.parts_of)),
 )
 
 TEXT_GATES = (

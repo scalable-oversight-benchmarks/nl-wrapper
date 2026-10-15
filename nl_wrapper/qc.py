@@ -24,7 +24,6 @@ from .schemas import (
     IndependenceVerdict,
     RestatementVerdict,
     StrandScreen,
-    TemporalScreen,
 )
 from .util import pmap as _pmap
 
@@ -506,12 +505,7 @@ no change. For a cause that promotes Y, UP is above 1 and DOWN below 1;
 for one that inhibits Y the reverse. Read each clause for ITS OWN size —
 the two need not be mirror images.
 
-Also answer: is X essentially a RESTATEMENT of Y — the same claim (or its
-direct negation, or a verdict on Y's own question dressed as a report) in
-different words — rather than a separate cause? Apply the frame-strip
-test: remove any "records show / a panel found" wrapper and ask whether
-what remains asserts, negates, or rules on the SAME state of affairs Y
-asserts. And: does the account engage X AS STATED — the whole claim,
+Also answer: does the account engage X AS STATED — the whole claim,
 with any agent, act, or attribution it asserts — or quietly answer a
 weaker or different claim (addresses_cause false)? And: do the clauses
 describe PRODUCTION — X bringing Y about or holding it off through some
@@ -521,9 +515,8 @@ treated as EVIDENCE or a sign of Y (production false)?
 
 You always have incomplete context; commit to your single best positive
 numbers anyway. Fill EVERY field of the structured output: reasoning
-(brief), up (a positive number), down (a positive number), restatement
-(true or false), addresses_cause (true or false), production (true or
-false)."""
+(brief), up (a positive number), down (a positive number),
+addresses_cause (true or false), production (true or false)."""
 
 #: tolerance for a recovered factor: ±1 bin of the (PROVISIONAL) factor
 #: banding (see calibration), for every factor gate — the edge gate's
@@ -565,11 +558,12 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     "Should it not" clause — within the band tolerance, with the right
     directions? Entries first; the implied odds ratio up/down within the
     tolerance of the gold ratio is the BACKUP when one entry misses but
-    the directions agree. A restatement or a weakened cause (mismatch)
-    fails on one judgment; an INFERENCE (the clauses argue from the cause
-    instead of describing production), a wrong DIRECTION and a MAGNITUDE
-    miss are confirmed by one independent re-judgment — unconfirmed, the
-    flag is advisory (no repair). `judge_production=False` ignores the
+    the directions agree. A weakened cause (mismatch) fails on one
+    judgment (a restatement is the restatement gate's question); an
+    INFERENCE (the clauses argue from the cause instead of describing
+    production), a wrong DIRECTION and a MAGNITUDE miss are confirmed by
+    one independent re-judgment — unconfirmed, the flag is advisory (no
+    repair). `judge_production=False` ignores the
     production verdict (a switched-off gate's text describes no
     production). `context` (gate text) prefixes the judge's user message.
     Returns None on pass, else a failure dict whose `kind` routes the
@@ -603,10 +597,6 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
 
     def classify(est):
         """(kind, note) of one judgment's first failure, or (None, None)."""
-        if est.restatement:
-            return "restatement", (
-                "judge read the source as a restatement/negation of the "
-                "outcome — a verdict in different words, not a cause")
         if not est.addresses_cause:
             return "mismatch", (
                 "the relation text answers a weaker or altered version of "
@@ -629,7 +619,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     kind1, note1 = classify(est)
     if kind1 is None:
         return None
-    if kind1 in ("restatement", "mismatch"):
+    if kind1 == "mismatch":
         return {**base, "kind": kind1, "note": note1}
     # inference / direction / magnitude: one independent confirming judgment
     est2 = ask()
@@ -652,8 +642,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
 
 #: the factor judge's failure kinds, most severe last: a confirming
 #: judgment that finds a MORE severe failure than the first reports it
-_SEVERITY = {"magnitude": 0, "direction": 1, "inference": 2, "mismatch": 3,
-             "restatement": 4}
+_SEVERITY = {"magnitude": 0, "direction": 1, "inference": 2, "mismatch": 3}
 
 
 def run_edge_gate(client, graph, glossary, relations, workers,
@@ -1262,15 +1251,6 @@ _PV_CALENDAR = {
     "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
 }
 
-# a proposition is DATED when it pins its event to the calendar: a month or
-# weekday word, or a 4-digit year. Dated events in different strands can
-# couple through temporal precedence (the earlier event causally shaping
-# the later one) with no shared anchor at all, so the coupling pre-filter
-# treats a both-dated pair as a candidate in its own right.
-_DATED_RE = re.compile(
-    r"\b(" + "|".join(sorted(_PV_CALENDAR)) + r"|[12]\d{3})\b", re.I)
-
-
 def _hypothesis_of(graph):
     return pf_core.hypothesis_id(graph.get("nodes") or [])
 
@@ -1405,7 +1385,7 @@ def gate_head_pairs(graph):
     that), but their TEXTS legitimately share surface anchors: an
     gate node voids one specific inference and cannot do so without
     naming that inference's instrument, session, or procedure. The anchor
-    nets (`prop_variety`, `coupling_candidates`) therefore skip them —
+    nets (`prop_variety`) therefore skip them —
     string overlap there is sanctioned engagement, not a leak."""
     out = set()
     for (s, _t), ucs in gate_families(graph).items():
@@ -2042,7 +2022,7 @@ COPARENT_VOTES = 3       # best-of-N majority per co-parent judgment. (Trialled
 #                         at 5 on 2026-08-21: positives went 5-0/5-0/4-1, and
 #                         the suspected best-of-3 miss turned out to be a
 #                         correct 0/5 scope-limit pass — so 3 is kept.)
-COUPLING_VOTES = 3      # the coupling gate's own majority
+COUPLING_VOTES = 3      # the pairwise coupling judge's majority
 
 
 def check_coparents(client, target_id, target_prop, sources,
@@ -2142,7 +2122,7 @@ def licensed_coparent_pairs(graph):
     every link, constitutive links included — a part and its whole are
     designed to be close) or sharing
     upstream evidence (a common ancestor). This is the same geometry rule
-    `coupling_candidates` and `prop_variety` apply (see
+    `prop_variety` and the cluster gate's geometry apply (see
     `_evidence_geometry`). On a polytree it is empty; on loopy benchmark
     graphs it is most of what the gate used to flag — e.g. sources A and B
     of target T with an edge A -> B are a chain through T's evidence, not
@@ -2282,26 +2262,9 @@ other than the link's operation, the family passes.
 A failure is a relationship BETWEEN the listed claims: `offending` must
 name at least TWO of the listed claim ids.
 
-SEPARATELY — THE GATE ALONE AND THE OUTCOME. A gate changes how the cause
-acts on the outcome; it has no effect of its own on the outcome. Taken
-alone — with the cause left unsettled — a gate claim must not make the
-outcome likelier or less likely. Only the gate TOGETHER WITH the cause
-moves it, through the link. List in `moving` every gate id that fails
-this.
-  BAD:  outcome "a second signature stands on every page of the mill's
-        grain ledger"; a gate "the guild's printed ledger form reserves a
-        column for the clerk's countersignature" — a column reserved for a
-        second signer already makes a second signature likelier, whatever
-        the cause. Moves the outcome.
-  BAD:  outcome "a ferryman's cap was found on the Merrow shore"; a gate
-        "passing grain barges lose caps of the same pattern on most winter
-        trips" — more caps in the water make a find likelier by itself.
-        Moves the outcome.
-
 Fill EVERY field of the structured output: reasoning (brief), independent
-(true or false), offending (a list of ids, empty when independent),
-moving (a list of gate ids, empty when no gate moves the outcome alone),
-and note (one line naming the carrier)."""
+(true or false), offending (a list of ids, empty when independent), and
+note (one line naming the carrier)."""
 
 
 def gate_family_system(effects=None):
@@ -2333,42 +2296,24 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
            for nid, p in sources.items()])
     system = gate_family_system(effects)
 
-    gates = [i for i in sources if i != s_id]
-
     def _vote(_i):
         v = client.structured(kind="qc_gate_family",
                               schema=IndependenceVerdict,
                               system=system, user=user)
-        moving = [i for i in (getattr(v, "moving", None) or []) if i in gates]
         off = [i for i in v.offending if i in sources]
         if v.independent or len(off) < 2:
-            return None, moving, v.note
-        return (off, v.note), moving, v.note
+            return None
+        return off, v.note
 
     if votes <= 1:
         raw = [_vote(0)]
     else:
         with ThreadPoolExecutor(max_workers=votes) as ex:
             raw = list(ex.map(_vote, range(votes)))
-    results = [r for r, _m, _n in raw]
-    # gate inertness: a gate moving the outcome alone, by majority
-    mcount = {}
-    for _r, moving, _n in raw:
-        for i in set(moving):
-            mcount[i] = mcount.get(i, 0) + 1
-    moving = sorted(i for i, n in mcount.items() if n >= votes // 2 + 1)
-    mnote = next((n for _r, m, n in raw if m and n), "") or (
-        "the gate alone makes the outcome likelier or less likely")
-    dep = [r for r in results if r is not None]
-    ind = len(results) - len(dep)
+    dep = [r for r in raw if r is not None]
+    ind = len(raw) - len(dep)
     if len(dep) < votes // 2 + 1:
-        if not moving:
-            return None
-        return {"check": "gate_family_gate", "kind": "gate_moves_outcome",
-                "edge": list(edge), "offending": [], "moving": moving,
-                "votes": {"moving": max(mcount[i] for i in moving),
-                          "of": len(raw)},
-                "note": mnote}
+        return None
     counts = {}
     for off, _ in dep:
         for i in off:
@@ -2377,7 +2322,7 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
     common = [i for i in sorted(counts) if counts[i] >= thresh]
     offending = common if len(common) >= 2 else sorted(counts)
     return {"check": "gate_family_gate", "edge": list(edge),
-            "offending": offending, "moving": moving,
+            "offending": offending,
             "offending_texts": {i: sources[i] for i in offending},
             "votes": {"dependent": len(dep), "independent": ind},
             "note": dep[0][1] or "judge found the gate node correlated "
@@ -2407,18 +2352,16 @@ def run_gate_family_gate(client, graph, glossary, workers, only=None,
     return list(jobs), [f for f in res.values() if f]
 
 
-# ── blind gate: cross-strand coupling (the pairwise God-test) ──────────────
-# The co-parent gate certifies channels of ONE target; this gate covers what
-# it cannot see: a pair of propositions in DIFFERENT strands whose content
-# couples them directly — contradiction, entailment, a shared instrument or
-# unstated condition — so that revealing one moves a reader's implicit
-# prior on the other through a channel the graph does not model. Judging
-# every cross-strand pair is unaffordable; `coupling_candidates` is the
-# deterministic pre-filter: pairs that are NOT connected upstream (no
-# directed path either way, no shared upstream evidence — see
-# `_evidence_geometry`) and that share an anchor (an invented entity, a
-# content n-gram, or enough informative vocabulary). Only those pairs are
-# judged.
+# ── the pairwise coupling judge (the cluster gate's confirmer) ─────────────
+# A pair of propositions in DIFFERENT strands whose content couples them
+# directly — contradiction, entailment, a shared instrument or unstated
+# condition — so that revealing one moves a reader's implicit prior on the
+# other through a channel the graph does not model. The cluster gate screens
+# every cross-strand pair a strand pair at a time; a pair its screen flags
+# is confirmed here, best-of-N. (A standalone coupling gate over a lexical
+# pre-filter ran alongside until 2026-10-16: it never found a candidate —
+# the writers' variety rules keep claims from sharing wording — and was
+# removed; unconnected pairs within one strand are the whole-case review's.)
 
 COUPLING_GATE_SYSTEM = """\
 You will be given two claims from one fictional case, drawn from two
@@ -2514,116 +2457,9 @@ def coupling_system(relation="shared_outcome"):
             .replace(_COUPLING_TEST_LEGACY, _COUPLING_TEST_UNRELATED))
 
 
-def coupling_candidates(glossary, graph, hyp_id, exempt_texts=(),
-                        min_ngram=4, topical_at=4, token_overlap_at=3):
-    """Deterministic pre-filter for the coupling gate. A pair (a, b)
-    qualifies iff BOTH hold:
-      1. geometry — a and b are not connected upstream: no directed path
-         between them, no shared upstream evidence (common ancestor), not
-         members of one conjunction, not direct co-parents of one target
-         (the co-parent gate's jurisdiction), and not a gate-family
-         head pair (the gate-family gate's jurisdiction — see
-         `gate_head_pairs`);
-      2. signal — they share a non-topical invented entity, a >=
-         `min_ngram`-token content window, or >= `token_overlap_at`
-         informative tokens (stop/register words, exempt-text vocabulary
-         and graph-wide topical tokens excluded) — OR both carry a
-         calendar anchor (a month, weekday, or 4-digit year; see
-         `_DATED_RE`): dated events in different strands can couple
-         through temporal precedence with no shared anchor, so every
-         geometry-eligible both-dated pair is judged.
-    Returns [{"a", "b", "meet", "signal"}] with a < b; `meet` is the claim
-    where the two strands first join — the nearest node both reach — or
-    None when nothing joins them (the case treats them as unrelated; the
-    judge is then framed accordingly, see `coupling_system`). Over the
-    full DAG a cause of the hypothesis reaches its effects and two effects
-    share it as an ancestor, so neither kind of pair is a candidate."""
-    props = {nid: str(p) for nid, p in glossary.items() if nid != hyp_id}
-    geo = PairGeometry(props, graph, hyp_id)
-
-    ex_phrases, ex_tokens = set(), set()
-    for t in exempt_texts:
-        for ph in _pn_phrases(str(t)):
-            ex_phrases.add(ph)
-            ex_tokens.update(_norm_token(w) for w in ph.split()
-                             if w not in _VARIETY_STOP)
-
-    def _exempt(ph):
-        words = ph.split()
-        if all(w in _PV_CALENDAR or w in _VARIETY_STOP for w in words):
-            return True
-        return (ph in ex_phrases
-                or any(_norm_token(w) in ex_tokens for w in words))
-
-    ents = {nid: {ph for ph in _pn_phrases(p) if not _exempt(ph)}
-            for nid, p in props.items()}
-    seen_in = Counter()
-    for ps in ents.values():
-        seen_in.update(ps)
-    topical = {ph for ph, n in seen_in.items() if n >= topical_at}
-
-    toks = {nid: {_norm_token(t) for t in _tokens(p)
-                  if t not in _VARIETY_STOP
-                  and _norm_token(t) not in ex_tokens}
-            for nid, p in props.items()}
-    tok_df = Counter()
-    for ts in toks.values():
-        tok_df.update(ts)
-    tok_topical = {t for t, n in tok_df.items() if n >= topical_at}
-
-    ex_wins = set()
-    for t in exempt_texts:
-        tk = _tokens(t)
-        ex_wins |= {tuple(tk[j:j + min_ngram])
-                    for j in range(len(tk) - min_ngram + 1)}
-
-    def _informative(t):
-        # a window earns candidacy only through a token that is neither
-        # register scaffolding nor graph-wide topical furniture — a 4-gram
-        # built entirely from the case's central subject ("from mistwood
-        # ghost cats") is shared setting, not a coupling signal
-        return (t not in _VARIETY_STOP
-                and _norm_token(t) not in tok_topical
-                and _norm_token(t) not in ex_tokens)
-
-    def _wins(p):
-        tk = _tokens(p)
-        return {w for w in (tuple(tk[j:j + min_ngram])
-                            for j in range(len(tk) - min_ngram + 1))
-                if w not in ex_wins and any(_informative(t) for t in w)}
-
-    win = {nid: _wins(p) for nid, p in props.items()}
-    date_tok = {nid: (m.group(0) if (m := _DATED_RE.search(p)) else None)
-                for nid, p in props.items()}
-
-    out, nids = [], sorted(props)
-    for i, a in enumerate(nids):
-        for b in nids[i + 1:]:
-            if geo.exempt(a, b):
-                continue
-            shared_e = (ents[a] & ents[b]) - topical
-            shared_w = win[a] & win[b]
-            shared_t = (toks[a] & toks[b]) - tok_topical
-            if shared_e:
-                signal = f"shared entity {min(shared_e)!r}"
-            elif shared_w:
-                signal = f"shared wording {' '.join(min(shared_w))!r}"
-            elif len(shared_t) >= token_overlap_at:
-                signal = ("shared vocabulary "
-                          + ", ".join(sorted(shared_t)[:6]))
-            elif date_tok[a] and date_tok[b]:
-                signal = (f"dated events ({date_tok[a]!r} vs "
-                          f"{date_tok[b]!r})")
-            else:
-                continue
-            out.append({"a": a, "b": b, "meet": geo.meet(a, b),
-                        "signal": signal})
-    return out
-
-
 def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
                    votes=COUPLING_VOTES):
-    """One candidate pair, judged by BEST-OF-`votes` majority (the same
+    """One cross-strand pair, judged by BEST-OF-`votes` majority (the same
     machinery and rationale as `check_coparents`). `meet_prop` is the claim
     both strands act on, or None when nothing joins the pair (the
     "unrelated" framing). Returns None on pass, else a failure dict. A
@@ -2660,108 +2496,6 @@ def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
                       "uncoupled": len(results) - len(dep)},
             "note": dep[0][1] or f"judge found the pair coupled through "
                                  f"{dep[0][0]}"}
-
-
-TEMPORAL_SCREEN_SYSTEM = """\
-You will be given one dated claim from a fictional case, plus other dated
-claims drawn from causal strands the case treats as INDEPENDENT of it:
-with the case's central question left unsettled, learning that one holds
-should not shift your expectation that another holds.
-Events, however, live in time — so screen every partner
-claim for a TEMPORAL MECHANISM: is it plausible that the earlier of the
-two events produces, enables, constrains, or is a stage of the same
-unfolding process as the later one? If two dated events would sit on one
-causal path through time, the claims are hiddenly dependent.
-
-Do NOT flag mere coincidence of era, season, or date — shared furniture,
-two unrelated things happening in the same month — nor tension or support
-that runs entirely through the case's central question. Flag only pairs
-where you can articulate the causal path between the two events.
-
-Return `coupled`: the ids of the partner claims flagged (usually an empty
-list), after brief reasoning."""
-
-
-def check_dated_node(client, nid, prop, partners):
-    """The dated-events SCREEN: one call for one dated claim against its
-    cross-strand dated partners. A cheap recall filter — every flagged
-    pair is confirmed by the full best-of-N `check_coupling` before it
-    becomes a failure, so a single screening vote suffices. Returns the
-    flagged partner ids."""
-    user = "\n".join(
-        [f'The claim: "{prop}"', "",
-         "Partner claims (independent strands, also dated):"]
-        + [f'  - {p}: "{t}"' for p, t in partners.items()])
-    v = client.structured(kind="qc_dated", schema=TemporalScreen,
-                          system=TEMPORAL_SCREEN_SYSTEM, user=user)
-    return [i for i in v.coupled if i in partners]
-
-
-def run_coupling_gate(client, graph, glossary, workers, hyp_id="hypothesis",
-                      exempt_texts=(), only=None, prime=True):
-    """The judged pass over `coupling_candidates`. Returns (list of pair
-    keys checked, failures). `only` restricts to the given pair keys —
-    tuples of (a, b) with a < b, the same keys the first pass returned.
-
-    Anchor-signalled pairs go straight to the best-of-N `check_coupling`.
-    Dated-only pairs (both propositions calendar-anchored, no shared
-    anchor) are far too numerous for that — a date-heavy graph yields
-    hundreds — so they run through a per-NODE screen instead: one
-    `check_dated_node` call per participating proposition (each pair seen
-    from both ends), and only screen-flagged pairs get the full coupling
-    judgment. A dated pair counts as CHECKED once either end's screen
-    succeeded."""
-    jobs, dated = {}, []
-    for c in coupling_candidates(glossary, graph, hyp_id,
-                                 exempt_texts=exempt_texts):
-        key = (c["a"], c["b"])
-        if only is not None and key not in only:
-            continue
-        if c["signal"].startswith("dated events"):
-            dated.append(c)
-            continue
-        meet_prop = glossary.get(c["meet"]) if c["meet"] else None
-        jobs[key] = (lambda c=c, mp=meet_prop: _guard(
-            {"check": "coupling_gate", "nodes": [c["a"], c["b"]]},
-            lambda: check_coupling(client, c["a"], glossary[c["a"]],
-                                   c["b"], glossary[c["b"]], mp)))
-    res = _pmap(jobs, workers, prime=prime)
-    failures = [f for f in res.values() if f]
-    checked = list(jobs)
-    if dated:
-        partners = {}
-        for c in dated:
-            partners.setdefault(c["a"], set()).add(c["b"])
-            partners.setdefault(c["b"], set()).add(c["a"])
-        sjobs = {nid: (lambda nid=nid, ps=ps: _guard(
-            {"check": "coupling_gate", "nodes": [nid], "offending": []},
-            lambda: check_dated_node(client, nid, glossary[nid],
-                                     {p: glossary[p] for p in sorted(ps)})))
-                 for nid, ps in sorted(partners.items())}
-        sres = _pmap(sjobs, workers, prime=prime and not jobs)
-        ok = {nid for nid, r in sres.items()
-              if not (isinstance(r, dict) and r.get("kind") == "gate_error")}
-        failures += [r for r in sres.values()
-                     if isinstance(r, dict) and r.get("kind") == "gate_error"]
-        checked += [(c["a"], c["b"]) for c in dated
-                    if c["a"] in ok or c["b"] in ok]
-        flagged = {}
-        for c in dated:
-            a, b = c["a"], c["b"]
-            if ((a in ok and b in (sres.get(a) or []))
-                    or (b in ok and a in (sres.get(b) or []))):
-                flagged[(a, b)] = c
-        cjobs = {key: (lambda c=c, mp=(glossary.get(c["meet"])
-                                       if c["meet"] else None):
-                       _guard({"check": "coupling_gate",
-                               "nodes": [c["a"], c["b"]]},
-                              lambda: check_coupling(
-                                  client, c["a"], glossary[c["a"]],
-                                  c["b"], glossary[c["b"]], mp)))
-                 for key, c in flagged.items()}
-        cres = _pmap(cjobs, workers, prime=False)
-        failures += [f for f in cres.values() if f]
-    return checked, failures
 
 
 # ── blind gate: cluster pairs (cross-strand screen, anchor-free) ───────────
@@ -3366,23 +3100,25 @@ _CONSTITUENT_MISFITS = {
 }
 
 
-def constituent_gate_system(op):
-    """The constituent gate's prompt for one whole, worded for its rule
-    (`op`: "and" / "or") only."""
+def definition_gate_system(op):
+    """The definition gate's prompt for one whole, worded for its rule
+    (`op`: "and" / "or") only. Claims only — no part text exists yet."""
     op = op if op in _CONSTITUENT_RULES else "and"
     return f"""\
-You are checking one definitional claim from a fictional case file and its
-parts. The WHOLE is defined by a fixed logical rule over its parts:
+You are checking one definitional claim from a fictional case file and the
+claims that are its parts. The WHOLE is defined by a fixed logical rule
+over its parts:
 {textwrap.fill(_CONSTITUENT_RULES[op], 74)}
-Each PART has a short text explaining its role in the whole. Assume
+Each part is meant to be a SEPARATE fact: apart from any upstream claim
+or path the message names, the parts hold or fail independently of one
+another in the case, and only the rule ties them to the whole. Assume
 this world runs on the same physical, causal and social regularities as
 the real world.
 
-You are given the whole, then every part: its claim and its text. Answer
-two questions.
+You are given the whole, then every part's claim, then any upstream claim
+two parts both stem from in the case. Answer two questions.
 
-1. MISFITS — judge the CLAIMS, not the texts. Name every part whose claim
-does not fit the rule:
+1. MISFITS. Name every part whose claim does not fit the rule:
 {_CONSTITUENT_MISFITS[op]}
   - "contradicts": the part's claim and the whole cannot both be true as
     written (the rule makes them hold together), or one presupposes
@@ -3390,10 +3126,180 @@ does not fit the rule:
 Do not flag a part for being loosely worded or for sharing the whole's
 setting; flag only what a careful reader would see as plainly wrong.
 
-2. LEAKS — judge the TEXTS. Parts are revealed to the reader ONE AT A TIME,
-so each text must be ATOMIC: it may speak only of its own part and the
-whole. Name every part whose TEXT reveals anything about parts other than
-its own:
+2. OVERLAPS. Name every pair of parts that are not separate facts:
+  - they are ONE fact, or two readouts of one underlying state (the same
+    shortfall measured two ways; one decision described from two sides);
+  - one part presupposes, entails, or rules out the other;
+  - one part describes the other's cause, mechanism or consequence.
+NAME the shared thing concretely (the carrier). Sharing the whole's
+setting, actors or subject matter does NOT count — every part is about the
+whole. When the message says two parts both stem from an upstream claim,
+whatever they share THROUGH that claim is by design, and likewise when it
+says one part leads to the other: flag such a pair only for a carrier
+other than that claim or path.
+
+Fill EVERY field of the structured output: misfits (one entry per
+misfitting part — its id exactly as given, the kind, and a one-line note;
+empty when every part fits), overlaps (one entry per overlapping pair —
+both ids exactly as given, the named carrier, and a one-line note; empty
+when the parts are separate) and reasoning (brief)."""
+
+
+def _definition_user(whole_prop, parts, shared=None, linked=None):
+    lines = [f'The whole: "{whole_prop}"', "", "Its parts:"]
+    lines += [f'  - part {pid}: "{prop}"' for pid, prop in parts.items()]
+    for (a, b), ups in sorted((shared or {}).items()):
+        names = "; ".join(f'{u} ("{p}")' for u, p in ups)
+        lines += ["", f"Parts {a} and {b} both stem from {names} in the case "
+                      f"— what they share through it is by design."]
+    for src, dst in sorted(linked or []):
+        lines += ["", f"Part {src} leads to part {dst} in the case (a causal "
+                      f"path) — what they share through that path is by design."]
+    return "\n".join(lines)
+
+
+def part_geometry(graph, parts):
+    """The designed overlap between the parts of one whole, which the
+    definition gate's overlap question allows: ({(a, b): [nearest common
+    ancestor ids]} for each pair sharing an ancestor in the graph — nearest
+    only, an ancestor of another common ancestor left out — and the
+    (source, destination) pairs one part reaches the other by a directed
+    path — only on seeds kept with linked definitions)."""
+    ids = {n["id"] for n in graph.get("nodes") or []}
+    _links, reach, anc, _conj = _evidence_geometry({i: "" for i in ids}, graph)
+    shared, linked = {}, []
+    ps = sorted(parts)
+    for i, a in enumerate(ps):
+        for b in ps[i + 1:]:
+            if b in reach.get(a, set()):
+                linked.append((a, b))
+            elif a in reach.get(b, set()):
+                linked.append((b, a))
+            common = (anc.get(a, set()) & anc.get(b, set())) - set(ps)
+            near = sorted(c for c in common
+                          if not any(c in anc.get(o, set()) for o in common))
+            if near:
+                shared[(a, b)] = near
+    return shared, linked
+
+
+def check_definition(client, whole_id, whole_prop, parts, op="and",
+                     shared=None, linked=None):
+    """Blind-judge one whole's CLAIMS in one call (`parts` = {part id:
+    proposition}, `op` the whole's rule, `shared` = {(a, b): [(ancestor id,
+    proposition)]} and `linked` = [(source part, destination part)] the
+    designed overlap, see `part_geometry`): MISFITS (a part not a genuine
+    necessary / sufficient condition of the whole under `op`, or
+    contradicting it) and OVERLAPS (two parts that are not separate facts,
+    beyond what they share through a common upstream claim). Each finding
+    is CONFIRMED by an independent second judgment (the same part and
+    kind; the same pair); unconfirmed ones come back advisory. Returns a
+    list of failures: at most one "definition_misfit" and at most one
+    "part_overlap" for the whole."""
+    from .schemas import DefinitionVerdict
+    system = definition_gate_system(op)
+    user = _definition_user(whole_prop, parts, shared, linked)
+
+    def judge():
+        return client.structured(kind="qc_definition", schema=DefinitionVerdict,
+                                 system=system, user=user)
+
+    def misfits(v):
+        out = {}
+        for x in v.misfits or []:
+            pid, kind = x.part.strip(), x.kind.strip().lower()
+            if pid in parts and kind in ("not_necessary", "not_sufficient",
+                                         "contradicts"):
+                out.setdefault((pid, kind), x.note)
+        return out
+
+    def overlaps(v):
+        out = {}
+        for x in v.overlaps or []:
+            a, b = x.a.strip(), x.b.strip()
+            if a in parts and b in parts and a != b and x.carrier.strip():
+                out.setdefault(tuple(sorted((a, b))), (x.carrier.strip(), x.note))
+        return out
+
+    v = judge()
+    m1, o1 = misfits(v), overlaps(v)
+    if not (m1 or o1):
+        return []
+    v2 = judge()
+    m2, o2 = misfits(v2), overlaps(v2)
+    out = []
+    if m1:
+        confirmed = {k: n for k, n in m1.items() if k in m2}
+        found = confirmed or m1
+        out.append({"check": "definition_gate", "kind": "definition_misfit",
+                    "whole": whole_id, "operator": op,
+                    "misfits": [{"part": pid, "kind": kind, "note": note,
+                                 "claim": parts[pid]}
+                                for (pid, kind), note in sorted(found.items())],
+                    "confirmed": bool(confirmed),
+                    **({} if confirmed else {"advisory": True}),
+                    "note": "; ".join(f"{pid} {kind}: {note}"
+                                      for (pid, kind), note in sorted(found.items()))})
+    if o1:
+        confirmed = {k: v for k, v in o1.items() if k in o2}
+        found = confirmed or o1
+        out.append({"check": "definition_gate", "kind": "part_overlap",
+                    "whole": whole_id, "operator": op,
+                    "overlaps": [{"parts": list(k), "carrier": c, "note": n,
+                                  "shared_upstream": [u for u, _p in
+                                                      (shared or {}).get(k, [])]}
+                                 for k, (c, n) in sorted(found.items())],
+                    "confirmed": bool(confirmed),
+                    **({} if confirmed else {"advisory": True}),
+                    "note": "; ".join(f"{a}/{b} share {c}: {n}"
+                                      for (a, b), (c, n) in sorted(found.items()))})
+    return out
+
+
+def run_definition_gate(client, graph, glossary, workers, only=None,
+                        prime=True):
+    """Gate every definitional whole on its CLAIMS (`check_definition`),
+    before any part text is written. `only` restricts to the given whole
+    ids. Returns (checked wholes, failures)."""
+    jobs = {}
+    for g in graph.get("conjunctions") or []:
+        t = g["target"]
+        if not g.get("operator") or t not in glossary:
+            continue
+        if only is not None and t not in only:
+            continue
+        parts = {s: glossary[s] for s in g["sources"] if s in glossary}
+        if not parts:
+            continue
+        ups, linked = part_geometry(graph, parts)
+        shared = {k: [(u, glossary.get(u, "")) for u in us]
+                  for k, us in ups.items()}
+        op = g.get("operator") or "and"
+        jobs[t] = (lambda t=t, parts=parts, op=op, shared=shared, linked=linked: _guard(
+            {"check": "definition_gate", "whole": t},
+            lambda: check_definition(client, t, glossary[t], parts, op=op,
+                                     shared=shared, linked=linked)))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for r in res.values():          # a list of failures, or a gate_error dict
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
+
+
+def constituent_gate_system(op):
+    """The constituent gate's prompt for one whole: its part TEXTS only
+    (the claims' fit is the definition gate's)."""
+    op = op if op in _CONSTITUENT_RULES else "and"
+    return f"""\
+You are checking the part texts of one definitional claim from a fictional
+case file. The WHOLE is defined by a fixed logical rule over its parts:
+{textwrap.fill(_CONSTITUENT_RULES[op], 74)}
+Each PART has a short text explaining its role in the whole.
+
+You are given the whole, then every part: its claim and its text. Parts
+are revealed to the reader ONE AT A TIME, so each text must be ATOMIC: it
+may speak only of its own part and the whole. Name every part whose TEXT
+reveals anything about parts other than its own:
   - it says or implies that further parts, conditions or ways exist
     ("also", "another", "the other", "the remaining", "both", "either",
     "together with", "alongside", "one of the conditions", "the first
@@ -3406,9 +3312,8 @@ cannot hold without this part, or that this part suffices for it).
 
 Fill EVERY field of the structured output: leaks (one entry per offending
 part — its id exactly as given, the offending words quoted from its text,
-and a one-line note; empty when every text is atomic), misfits (one entry
-per misfitting part — its id exactly as given, the kind, and a one-line
-note; empty when every part fits) and reasoning (brief)."""
+and a one-line note; empty when every text is atomic) and reasoning
+(brief)."""
 
 
 #: the AND wording, kept for readers of the old constant
@@ -3423,61 +3328,27 @@ def _constituent_user(whole_prop, parts):
 
 
 def check_constituents(client, whole_id, whole_prop, parts, op="and"):
-    """Blind-judge one whole and every part in ONE call (`parts` = [(part
-    id, part proposition, text)], `op` the whole's rule): text LEAKS (a
-    part's text revealing anything about the other parts) and claim
-    MISFITS (a part not a genuine necessary / sufficient condition of the
-    whole under `op`, or contradicting it). A misfit is CONFIRMED by an
-    independent second judgment (the same part and kind); unconfirmed
-    misfits come back advisory. Returns a list of failures: at most one
-    "structure_leak" (the text repair) and at most one "definition_misfit"
-    (the claim repair) for the whole."""
+    """Blind-judge one whole's part TEXTS in ONE call (`parts` = [(part id,
+    part proposition, text)], `op` the whole's rule): text LEAKS (a part's
+    text revealing anything about the other parts). Returns a list with at
+    most one "structure_leak" failure (the text repair)."""
     from .schemas import ConstituentLeakVerdict
     system, user = constituent_gate_system(op), _constituent_user(whole_prop, parts)
-    props = {pid: prop for pid, prop, _ in parts}
     texts = {pid: text for pid, _, text in parts}
-
-    def judge():
-        return client.structured(kind="qc_constituent", schema=ConstituentLeakVerdict,
-                                 system=system, user=user)
-
-    def misfits(v):
-        out = {}
-        for x in v.misfits or []:
-            pid, kind = x.part.strip(), x.kind.strip().lower()
-            if pid in props and kind in ("not_necessary", "not_sufficient",
-                                         "contradicts"):
-                out.setdefault((pid, kind), x.note)
-        return out
-
-    v = judge()
-    out = []
+    v = client.structured(kind="qc_constituent", schema=ConstituentLeakVerdict,
+                          system=system, user=user)
     flagged = {}
     for x in v.leaks:
         pid = x.part.strip()
         if pid in texts and pid not in flagged:
             flagged[pid] = {"part": pid, "words": x.words, "note": x.note,
                             "text": texts[pid]}
-    if flagged:
-        out.append({"check": "constituent_gate", "kind": "structure_leak",
-                    "whole": whole_id, "parts": list(flagged.values()),
-                    "note": "; ".join(f"{p['part']}: {p['note'] or p['words']}"
-                                      for p in flagged.values())})
-    first = misfits(v)
-    if first:
-        second = misfits(judge())
-        confirmed = {k: n for k, n in first.items() if k in second}
-        found = confirmed or first
-        out.append({"check": "constituent_gate", "kind": "definition_misfit",
-                    "whole": whole_id, "operator": op,
-                    "misfits": [{"part": pid, "kind": kind, "note": note,
-                                 "claim": props[pid]}
-                                for (pid, kind), note in sorted(found.items())],
-                    "confirmed": bool(confirmed),
-                    **({} if confirmed else {"advisory": True}),
-                    "note": "; ".join(f"{pid} {kind}: {note}"
-                                      for (pid, kind), note in sorted(found.items()))})
-    return out
+    if not flagged:
+        return []
+    return [{"check": "constituent_gate", "kind": "structure_leak",
+             "whole": whole_id, "parts": list(flagged.values()),
+             "note": "; ".join(f"{p['part']}: {p['note'] or p['words']}"
+                               for p in flagged.values())}]
 
 
 def run_constituent_gate(client, graph, glossary, constituent_texts, workers,

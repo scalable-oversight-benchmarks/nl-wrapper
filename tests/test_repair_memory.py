@@ -7,12 +7,8 @@
   one coupling for another is reverted and repaired against both;
 - an edge whose relation was already rewritten for a magnitude miss and
   still reads too strong escalates to a rewrite of the narrated claim."""
-import csv
-import os
-import tempfile
 
-from nl_wrapper import decoration, pipeline, qc
-from nl_wrapper.client import LLMClient
+from nl_wrapper import decoration, qc
 
 # ── 1. own-claim names are not sources ─────────────────────────────────────
 
@@ -54,12 +50,10 @@ class _D:
         return ""
 
 
-def test_cluster_and_coupling_kinds_name_the_partner():
+def test_cluster_kinds_name_the_partner():
     f = {"nodes": ["n5", "n4"], "strands": ["n1", "g"], "note": "x", "carrier": "c"}
     (key, kind, _), = decoration._route_cluster(_D, f)
     assert key == ("prop", "n4") and kind == "cluster:n5"
-    (_, kind, _), = decoration._route_coupling(_D, {**f, "nodes": ["n2", "n4"]})
-    assert kind == "coupling:n2"
 
 
 def test_seeded_ratchet_reverts_a_trade_back_and_carries_both_notes():
@@ -79,33 +73,3 @@ def test_seeded_ratchet_reverts_a_trade_back_and_carries_both_notes():
     assert r2._items == {}
 
 
-# ── 3. a repeated over-read rewrites the claim ─────────────────────────────
-
-def test_over_read():
-    f = {"gold_up": 2.66, "gold_down": 0.376, "guessed_up": 7.0, "guessed_down": 0.07}
-    assert decoration._over_read(f)
-    assert not decoration._over_read({**f, "guessed_up": 1.3, "guessed_down": 0.8})
-    assert not decoration._over_read({"gold_up": 2.0})
-
-
-def test_a_repeated_over_read_escalates_to_the_narrated_claim():
-    from nl_wrapper.schemas import FactorEstimate
-    g = {"nodes": [{"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
-                   {"id": "node-1", "credence": 0.4, "desc": ""}],
-         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis", "lr": 3.0}]}
-    base = pipeline.oracle_mock(g)
-
-    def stub(kind, schema, system, user):
-        if kind == "qc_factors":                  # always reads it far too strong
-            return FactorEstimate(up=1000, down=0.001)
-        return base(kind=kind, schema=schema, system=system, user=user)
-
-    path = os.path.join(tempfile.mkdtemp(), "llm_log.csv")
-    res = pipeline.run(LLMClient(mock=stub, log_path=path), g, qc_rounds=2,
-                       log=lambda *a, **k: None)
-    heal = res["qc"]["pass-2"]["healing"]
-    assert heal["reannotated_chunks"], heal      # the claim's chunk was rewritten
-    with open(path, newline="", encoding="utf-8") as fh:
-        rows = [r for r in csv.DictReader(fh) if r["context"] == "heal:2"]
-    assert any("nearly require one another" in r["user"] for r in rows)
-    assert not any(r["kind"] == "edge_reasons" for r in rows)

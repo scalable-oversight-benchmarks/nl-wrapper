@@ -49,14 +49,6 @@ class BranchPlan(BaseModel):
     branch_hints: List[BranchHint]
 
 
-class TemporalScreen(BaseModel):
-    """Per-node dated-events screen (coupling gate): the partner ids whose
-    dated event plausibly shares a causal path through time with the given
-    claim's event."""
-    reasoning: str
-    coupled: List[str]
-
-
 class CoupledPair(BaseModel):
     """One suspected cross-cluster dependence from the strand screen."""
     a: str                  # claim id from the first cluster
@@ -230,7 +222,6 @@ class FactorEstimate(BaseModel):
     multipliers the account conveys (answer fields first, see above)."""
     up: float               # odds multiplier on Y when X turns out TRUE
     down: float             # odds multiplier on Y when X turns out FALSE
-    restatement: bool = False
     addresses_cause: bool = True
     production: bool = True     # the clauses describe X bringing Y about
     #                             (or holding it off), not an inference
@@ -304,8 +295,6 @@ class RestatementVerdict(BaseModel):
 class IndependenceVerdict(BaseModel):
     independent: bool       # the causes stay independent (outcome unsettled)?
     offending: List[str] = []   # ids of a correlated pair/set (when not)
-    moving: List[str] = []  # (gate families) gate ids that, ALONE, make the
-    #                         outcome likelier or less likely
     note: str = ""          # one line: the shared factor found
     reasoning: str = ""
 
@@ -361,11 +350,25 @@ class ConstituentMisfit(BaseModel):
 
 class ConstituentLeakVerdict(BaseModel):
     """The constituent gate's verdict (qc.constituent_gate_system): every
-    part of one whole whose text reveals anything about the other parts,
-    and every part whose claim does not fit the whole's rule (answer
-    fields first, see above)."""
+    part of one whole whose text reveals anything about the other parts."""
     leaks: List[ConstituentLeak]
+    reasoning: str = ""
+
+
+class PartOverlap(BaseModel):
+    """Two parts of one whole that are not separate facts."""
+    a: str                  # a part id exactly as given
+    b: str                  # the other part id
+    carrier: str = ""       # the named shared thing
+    note: str = ""          # one line
+
+
+class DefinitionVerdict(BaseModel):
+    """The definition gate's verdict (qc.definition_gate_system), on the
+    CLAIMS of one whole and its parts: every part that does not fit the
+    whole's rule, and every pair of parts that are not separate facts."""
     misfits: List[ConstituentMisfit] = []
+    overlaps: List[PartOverlap] = []
     reasoning: str = ""
 
 

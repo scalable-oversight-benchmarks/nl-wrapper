@@ -64,24 +64,10 @@ def test_geometry_gate_node_upstream_of_target_only():
 
 def test_head_pair_exempt_from_anchor_nets():
     # the head must engage the gated inference's machinery: sharing the
-    # source's anchor is sanctioned — no variety flag, no coupling pair
+    # source's anchor is sanctioned — no variety flag
     gl = _gl(b1="the Ostrel Assay reported tin in the north seam",
              u1="the Ostrel Assay was run on a contaminated sample")
     assert qc.prop_variety(gl, G, "hypothesis") == []
-    cands = {(c["a"], c["b"]) for c in qc.coupling_candidates(gl, G, "hypothesis")}
-    assert ("b1", "u1") not in cands
-
-
-def test_uc_evidence_vs_source_evidence_is_candidate():
-    # u2 (gate node evidence) and b2 (source evidence) are BN-independent
-    # — the old (uc, source) link wrongly chain-exempted them; now a shared
-    # anchor makes the pair a coupling candidate meeting at hypothesis
-    gl = _gl(b2="the Karvel Ledger lists a forty-mark payment for March",
-             u2="an audit of the Karvel Ledger found three missing pages")
-    got = {(c["a"], c["b"]): c for c in
-           qc.coupling_candidates(gl, G, "hypothesis")}
-    assert ("b2", "u2") in got
-    assert got[("b2", "u2")]["meet"] == "hypothesis"
 
 
 def test_uc_target_pair_stays_chain_exempt():
