@@ -266,15 +266,6 @@ class GateEffectVerdict(BaseModel):
     reasoning: str = ""
 
 
-class ClaimsFactorEstimate(BaseModel):
-    """The claims-only strength judge's answer (qc.CLAIMS_STRENGTH_SYSTEM):
-    the two odds factors two claims imply on their own, with no relation
-    text."""
-    up: float               # what X turning out TRUE does to the odds of Y
-    down: float             # what X turning out FALSE does to them
-    reasoning: str = ""
-
-
 class CredenceEstimate(BaseModel):
     """The credence gate's answer (qc.CREDENCE_GATE_SYSTEM): the one
     probability a starting-credence blurb conveys for its claim."""
@@ -298,8 +289,13 @@ class RestatementVerdict(BaseModel):
     brings_about: bool = True   # (causal pairs) Y is something X can bring
     #                             about or hold off — not a standing fact,
     #                             a sign of X, or independent of X
-    direction: str = ""     # (causal pairs) with ordinary knowledge, X
-    #                         makes Y "likelier" / "less likely" / "neither"
+    # (causal pairs) can each listed COMBINATION of X and Y happen —
+    # "ordinary" / "far-fetched" / "impossible" — and one concrete
+    # circumstance for it (qc.entailed_halves)
+    combination_a: str = "ordinary"
+    circumstance_a: str = ""
+    combination_b: str = "ordinary"
+    circumstance_b: str = ""
     note: str = ""          # one line naming the shared state of affairs
     #                         (or, when brings_about is false, why not)
     reasoning: str = ""

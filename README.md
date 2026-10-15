@@ -122,7 +122,7 @@ could not fix carries `metadata.unresolved`, one line per issue.
 | File | Contents |
 |---|---|
 | `decorated-causal-graph.json` | the decorated document |
-| `qc_report.json` | every check: what it looked at, flagged, repaired and left open; the verification sweeps and healing rounds; each claim's modelled bearing on the hypothesis (`hypothesis_bearing`); input warnings; spend |
+| `qc_report.json` | every check: what it looked at, flagged, repaired and left open; the verification sweeps and healing rounds; input warnings; spend |
 | `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations) |
 | `decoration_checkpoint.json` | progress checkpoint (`--resume`) |
 | `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to |
@@ -225,9 +225,7 @@ unconfirmed findings are recorded as advisory.
 
 | Check | Question |
 |---|---|
-| restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Which way does ordinary knowledge say it moves the outcome? |
-| claims strength | From the two claims alone, how strong is the link? (two or more bands stronger than the numbers, or the other way: rewrite the claim) |
-| hypothesis bearing | Read alone, how far does a claim move the hypothesis? Compared against the claim's lever in the reveal game — everything else revealed with its report, the claim settled true / false |
+| restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Near-entailment: is there an ordinary circumstance in which the link fails — the cause holding without its effect, the effect coming about without the cause? None for a half of a link below "dramatic": rewrite the claim, keeping its facts. Never asks which way the cause pushes the outcome read alone — context can reverse that legitimately |
 | co-parent, coupling, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? |
 | gate family | Is a gate independent of the cause it modulates, and inert on the outcome by itself? |
 | constituent | Does each part fit the rule (necessary / sufficient)? Does any contradict the whole? Does any part text leak the others? |
@@ -338,7 +336,7 @@ healing round.
 | Module | Role |
 |---|---|
 | `pipeline` | `run()` (stages 1–3, returns data) and the CLI; the oracle mock; the input checks; writing the document |
-| `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, hypothesis bearing, write-back |
+| `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back |
 | `topic_select`, `topics`, `strands` | stage 1: debate, strand plan, audit; the topic bank |
 | `chunking`, `pf_core` | graph structure: chunks, strands, narrators, cones, gate clusters, the definition filter |
 | `annotate` | stage 2: one claim per call with its relations; claim repair |

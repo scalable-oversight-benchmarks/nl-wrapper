@@ -394,6 +394,18 @@ def _route_cluster(d, f):
              f"question connects the two — {SHARED_INVENTION}.{d.terr(late)}")]
 
 
+#: the restatement check's exception COMBINATIONS (qc._EXCEPTIONS), as the
+#: repair feedback names them
+_EXCEPTION_WORDS = {
+    "X holds, and Y does not.": "the cause holds and the outcome still fails",
+    "X does not hold, and Y does.": "the cause fails and the outcome still "
+                                    "comes about",
+    "X holds, and so does Y.": "the cause holds and the outcome still comes "
+                               "about",
+    "Neither X nor Y holds.": "the cause fails and the outcome still fails",
+}
+
+
 def _route_restatement(d, f):
     nn, o, rel = d.nrole(f["source"], f["target"])
     if nn not in d.owner:
@@ -419,16 +431,23 @@ def _route_restatement(d, f):
                     f"would merely infer from the cause, or something "
                     f"independent of it.{d.terr(nn)}")
         return [(("prop", nn), "not_produced", line)]
-    if f.get("kind") == "direction_world":
-        # ordinary knowledge runs against the link: rewrite the narrated
-        # claim so its natural effect on the other runs the case's way
-        line = (f"- your proposition for {nn} and {rel} ({d.glossary[o]!r}): "
-                f"{note}; rewrite your claim so that, by ordinary knowledge "
-                f"of how such things work, the cause makes the outcome "
-                f"{f.get('gold')} — through a mechanism that needs only these "
-                f"two claims, never one that works only if some other fact "
-                f"of the case holds.{d.terr(nn)}")
-        return [(("prop", nn), f"direction_world:{o}", line)]
+    if f.get("kind") == "entailed":
+        # the two claims leave a half of a probabilistic link no ordinary
+        # exception: loosen the narrated claim, keeping its facts
+        e = d.emap.get((f["source"], f["target"]))
+        if e is None:
+            return []
+        gaps = "; ".join(_EXCEPTION_WORDS[h["combination"]]
+                         for h in f.get("halves") or [])
+        line = (f"- your proposition for {nn} and {rel} ({d.glossary[o]!r}) "
+                f"leave the link no room to fail ({note}). The case gives it "
+                f"a probabilistic strength — {d.must_read(e)} — so an "
+                f"ordinary circumstance must exist in which {gaps}. Keep your "
+                f"claim's facts, actors and records; change only what makes "
+                f"the link certain (an absolute, an 'only', a built-in "
+                f"guarantee, a definition that settles the other claim)."
+                f"{d.terr(nn)}")
+        return [(("prop", nn), f"entailed:{o}", line)]
     if (f["source"], f["target"]) in d.conj_pairs:
         line = (f"- your proposition for {nn} merely REWORDS {rel} "
                 f"({d.glossary[o]!r}) — {note}; "
@@ -445,52 +464,6 @@ def _route_restatement(d, f):
                 f"{'cause' if nn == f['source'] else 'effect'} (different "
                 f"condition, actor, mechanism).{d.terr(nn)}")
     return [(("prop", nn), "restatement", line)]
-
-
-def _route_claims_strength(d, f):
-    """The two claims alone imply a much tighter link than the case gives
-    it, or one running the other way: rewrite the narrated claim (its
-    relations are rebuilt with it). A weaker reading never routes (it is
-    advisory: the relation carries the strength)."""
-    key = (f["source"], f["target"])
-    if f.get("kind") not in ("claims_stronger", "claims_direction") \
-            or key not in d.emap:
-        return []
-    nn, o, rel = d.nrole(*key)
-    if nn not in d.owner:
-        return []
-    if f["kind"] == "claims_direction":
-        what = ("read on their own, the two claims make the outcome move "
-                "AGAINST the link's direction")
-    else:
-        what = ("read on their own, the two claims imply a much tighter "
-                "link than the case gives it — one nearly requires or rules "
-                "out the other")
-    return [(("prop", nn), f"{f['kind']}:{o}",
-             f"- your proposition for {nn} and {rel} ({d.glossary.get(o, '')!r}): "
-             f"{what} ({f.get('note', '')}); rewrite your claim so that the "
-             f"pairing itself suggests the link's own strength and "
-             f"direction — neither claim naming the other's instrument, "
-             f"relationship or record, each holding or failing on its own, "
-             f"by a mechanism that needs only these two claims; "
-             f"{d.must_read(d.emap[key])}.{d.terr(nn)}")]
-
-
-def _route_bearing(d, f):
-    """A claim that, read alone, bears on the hypothesis far more than the
-    case's links carry (or the other way): rewrite it so it states its own
-    fact, bearing on the hypothesis only through its links."""
-    nid = f.get("node")
-    if nid not in d.owner or nid == d.hyp_id:
-        return []
-    return [(("prop", nid), "hypothesis_bearing",
-             f"- your proposition for {nid}, read on its own, bears on the "
-             f"question in dispute far more than the case's links carry "
-             f"({f.get('note', '')}): it implies, insinuates or lets a reader "
-             f"conclude something about the question directly (a collusion, "
-             f"a forgery, a prepared escape). Rewrite it to state its own "
-             f"plain fact, bearing on the question only through the claims it "
-             f"is linked to.{d.terr(nid)}")]
 
 
 def _route_edge(d, f):
@@ -946,34 +919,6 @@ NODE_GATES = (
           fkey=_pair,
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
           route=_route_restatement, judge=True, advisory=True),
-    # the strength and direction the two CLAIMS imply, with no relation
-    # text (r3 review): judged before any relation is written, so a
-    # near-entailing pairing is rewritten at the claim
-    _Gate("claims_strength", "claims-strength gate", "edges",
-          "decorate:2c-claims-strength-gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_claims_strength_gate(
-              cl, d.graph, gl, d.workers, only=only, prime=prime,
-              world=getattr(d.topic, "world", "")),
-          universe=lambda d, gl: {
-              (e["source"], e["target"]) for e in d.graph["edges"]
-              if e["source"] in gl and e["target"] in gl
-              and e.get("up") is not None and e.get("up") != e.get("down")},
-          fkey=_pair,
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
-          route=_route_claims_strength, advisory=True),
-    # each claim's bearing on the hypothesis, read ALONE, against the
-    # claim's lever in the reveal game (`causal_graph.hypothesis_bearing`)
-    _Gate("bearing", "hypothesis-bearing gate", "claims",
-          "decorate:2d-bearing-gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_bearing_gate(
-              cl, d.graph, gl, d.hyp_id, d.workers, only=only, prime=prime,
-              world=getattr(d.topic, "world", "")),
-          universe=lambda d, gl: {n for n in (d.graph.get("bearing") or {})
-                                  if n in gl and n != d.hyp_id},
-          fkey=lambda f: f.get("node"),
-          fp=lambda d, k, gl: (gl.get(k), gl.get(d.hyp_id)),
-          route=_route_bearing, advisory=True,
-          enabled=lambda d: bool(d.graph.get("bearing"))),
 )
 
 TEXT_GATES = (

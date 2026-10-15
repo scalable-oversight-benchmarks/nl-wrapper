@@ -379,10 +379,6 @@ Rules for relations:
     alone — never one that operates only if some other fact of the case
     holds (a granary rat plague "because the miller was away" works only
     if someone else left the stores open).
-  - DIRECTION BY ORDINARY KNOWLEDGE. Choose the two claims so that
-    ordinary knowledge of how such things work already makes the cause
-    move the outcome the link's way; never a pairing a reader would
-    expect to run the other way.
   - NEVER SETTLE THE OUTCOME. The clauses say how the odds MOVE; they
     never assert that the outcome came about or did not.
   - NEAR-CERTAINTY WORDS. """ + NECESSITY_RULE + """

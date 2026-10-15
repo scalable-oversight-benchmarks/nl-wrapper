@@ -1584,7 +1584,7 @@ from cause to effect: X is a condition, act, or event acting on Y). Assume
 the world operates under the same physical, causal, and statistical
 regularities as the real world.
 
-Answer TWO questions. FIRST (restatement): is X a RESTATEMENT of Y
+Answer THREE questions. FIRST (restatement): is X a RESTATEMENT of Y
 rather than a separate cause
 — the same claim (or its direct negation) in different words, or a
 verdict on Y's own question in disguise? The species to catch:
@@ -1715,19 +1715,29 @@ traces, measurements, and later events X would leave behind. This
 question asks only which way the world runs, not how strongly, and is
 separate from the first.
 
-THIRD (direction): with ordinary knowledge of how such things work in a
-world like ours, does X holding make Y LIKELIER, LESS LIKELY, or NEITHER?
-Judge from the two claims alone and the most natural process between
-them — not from any story that would need some further fact to be true
-(a granary rat plague "because the miller was away" needs someone else
-to have left the stores open). Answer direction = "likelier", "less likely"
-or "neither".
+THIRD (exceptions): the message lists two COMBINATIONS of X and Y. For
+each, say whether it can happen in a world like ours, with both claims
+meaning exactly what they say:
+  - "ordinary" — some everyday circumstance consistent with both claims
+    brings it about; name one, concretely, in a line;
+  - "far-fetched" — only an extraordinary coincidence, a contrivance, or a
+    further fact the claims themselves rule out would bring it about;
+  - "impossible" — the claims' own words exclude it (X, as stated,
+    guarantees or forbids the other half of the combination).
+Judge only whether the combination CAN happen — not how likely it is, and
+not which way X pushes Y. An unusual but everyday exception is
+"ordinary": a cause that usually works failing for a mundane reason, an
+outcome that has other routes to coming about, a process that runs
+against first intuition but is how such things work (a star that loses
+energy and grows hotter). Name the circumstance either way; for
+"far-fetched" or "impossible", the best you can find.
 
 Fill EVERY field of the structured output: reasoning (brief), restatement
-(true or false), brings_about (true or false), direction ("likelier",
-"less likely" or "neither"), and note (one line naming the shared state
-of affairs when restatement is true, or why X cannot bring Y about when
-brings_about is false; empty otherwise)."""
+(true or false), brings_about (true or false), combination_a and
+combination_b ("ordinary", "far-fetched" or "impossible"),
+circumstance_a and circumstance_b (one line each), and note (one line
+naming the shared state of affairs when restatement is true, or why X
+cannot bring Y about when brings_about is false; empty otherwise)."""
 
 
 CONSTITUTIVE_PAIR_SYSTEM = """\
@@ -1758,16 +1768,6 @@ a paraphrase. Fill EVERY field of the structured output: reasoning
 shared same-level fact when true; empty otherwise)."""
 
 
-def _norm_direction(text):
-    """"likelier" / "less likely" / "neither" from a judge's answer."""
-    t = " ".join(str(text or "").lower().replace("_", " ").split())
-    if t.startswith("less") or "unlikel" in t or "lower" in t:
-        return "less likely"
-    if t.startswith("likel") or t.startswith("more") or "higher" in t:
-        return "likelier"
-    return "neither"
-
-
 def _gold_direction(edge):
     """The link's direction from its factors: "likelier" (promotes),
     "less likely" (inhibits), or None (no factors, or no bearing)."""
@@ -1777,23 +1777,67 @@ def _gold_direction(edge):
     return "likelier" if up > down else "less likely"
 
 
-def _against(judged, gold):
-    """A judged direction that runs AGAINST the link ("neither" never does:
-    a weak pairing is the strength checks' business)."""
-    j = _norm_direction(judged)
-    return j != "neither" and j != gold
+#: the two COMBINATIONS whose possibility keeps a link from being certain:
+#: (half of the link, wording) for a link that makes its outcome likelier
+#: and for one that makes it less likely
+_EXCEPTIONS = {
+    "likelier": (("true", "X holds, and Y does not."),
+                 ("false", "X does not hold, and Y does.")),
+    "less likely": (("true", "X holds, and so does Y."),
+                    ("false", "Neither X nor Y holds.")),
+}
+
+#: an entailed half is a finding unless the link's own factor for that half
+#: is already at least this band (FACTOR_BINS index 5 = "dramatic")
+ENTAILMENT_OK_BAND = 5
+
+
+def entailed_halves(edge, verdict):
+    """[{"half", "combination", "verdict", "circumstance"}] for each half of
+    a causal link that the two claims leave no ordinary room to fail — the
+    judge found its exception combination far-fetched or impossible — while
+    the link's factor for that half is below ENTAILMENT_OK_BAND. Empty for
+    a link with no direction."""
+    gold = _gold_direction(edge)
+    if gold is None:
+        return []
+    out = []
+    for (half, combo), slot in zip(_EXCEPTIONS[gold], ("a", "b")):
+        said = " ".join(str(getattr(verdict, f"combination_{slot}", "") or "")
+                        .lower().replace("_", "-").split())
+        if not (said.startswith("far") or said.startswith("impossib")):
+            continue
+        band = C.factor_band(edge["up"] if half == "true" else edge["down"])
+        if band is not None and band >= ENTAILMENT_OK_BAND:
+            continue
+        out.append({"half": half, "combination": combo,
+                    "verdict": "impossible" if said.startswith("impossib")
+                    else "far-fetched",
+                    "circumstance": str(getattr(verdict, f"circumstance_{slot}",
+                                                "") or "")})
+    return out
 
 
 def check_restatement(client, edge, src_prop, tgt_prop):
-    """Blind-judge one edge's PROPOSITIONS for restatement and for causal
-    direction. Returns None on pass, else a failure dict: kind=
-    "restatement" (same routing key the edge gate uses: a proposition is
-    the problem), or kind="not_produced" when the target is not something
-    the source can bring about (a standing fact, a sign of it, or
-    independent of it). Restatement takes precedence. A not_produced
-    verdict is confirmed by one independent re-judgment before it
-    rewrites a proposition — unconfirmed, it is advisory (no repair)."""
-    user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
+    """Blind-judge one edge's PROPOSITIONS for restatement, for causal
+    direction, and for near-entailment. Returns None on pass, else a
+    failure dict: kind="restatement" (same routing key the edge gate uses:
+    a proposition is the problem); kind="not_produced" when the target is
+    not something the source can bring about (a standing fact, a sign of
+    it, or independent of it); kind="entailed" when the two claims leave a
+    half of the link no ordinary exception (`entailed_halves`): the cause
+    holding without its effect (or the effect coming about without the
+    cause, for the false half) is far-fetched or impossible, while the
+    link is a probabilistic one. The judge is never asked which way X
+    pushes Y — only whether the exception can happen, which context can
+    explain but cannot remove. Restatement takes precedence, then
+    not_produced. not_produced and entailed verdicts are confirmed by one
+    independent re-judgment before they rewrite a proposition —
+    unconfirmed, they are advisory (no repair)."""
+    gold = _gold_direction(edge)
+    combos = _EXCEPTIONS[gold or "likelier"]
+    user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n\n'
+            f"COMBINATION A: {combos[0][1]}\nCOMBINATION B: {combos[1][1]}")
 
     def ask():
         return client.structured(kind="qc_restatement", schema=RestatementVerdict,
@@ -1807,22 +1851,6 @@ def check_restatement(client, edge, src_prop, tgt_prop):
         return {**base, "kind": "restatement",
                 "note": v.note or "source is the target (or its negation/"
                                   "verdict) in different words"}
-    gold = _gold_direction(edge)
-    if v.brings_about and gold and _against(v.direction, gold):
-        # ordinary knowledge runs the other way (r3 n15 -> n13: no body in
-        # the sea made a keeper's coat ashore LIKELIER) — confirmed by one
-        # independent re-judgment before a proposition is rewritten
-        v2 = ask()
-        note = (f"read alone, X makes Y {_norm_direction(v.direction)}, but "
-                f"the case has X making Y {gold}")
-        if not (v2.brings_about and _against(v2.direction, gold)):
-            return {**base, "kind": "direction_world", "advisory": True,
-                    "judged": _norm_direction(v.direction), "gold": gold,
-                    "note": f"single-judgment direction flag NOT confirmed "
-                            f"({note}) — advisory only"}
-        return {**base, "kind": "direction_world", "confirmed": True,
-                "judged": _norm_direction(v.direction), "gold": gold,
-                "note": note}
     if not v.brings_about:
         note = v.note or ("the outcome is not something the cause can bring "
                           "about — a standing fact, a sign of it, or "
@@ -1835,244 +1863,23 @@ def check_restatement(client, edge, src_prop, tgt_prop):
                             f"the outcome producible) — advisory only"}
         return {**base, "kind": "not_produced", "confirmed": True,
                 "note": note}
-    return None
-
-
-# ── blind gate: the strength the CLAIMS imply (no relation text) ─────────
-# r3 review (user, 2026-10-15): the edge gate reads what the relation SAYS,
-# so n0 -> n15 ("if Finch staged it, no body entered the sea") passed with
-# "moderately" while the two claims nearly entail each other. This judge
-# sees only the two claims and the world and estimates the link the
-# pairing implies; a confirmed reading two or more bands stronger than the
-# link (or against its direction) rewrites the narrated claim.
-
-CLAIMS_STRENGTH_SYSTEM = """\
-You will be given two claims from a fictional case file: a claim X and an
-outcome claim Y that the case puts forward as acted on by X (arrows run
-from cause to effect). You are NOT given any account of how X acts on Y:
-judge from the two claims alone, with ordinary knowledge of how such
-things work in a world like ours, and from the most natural process
-between them — not from a story that would need some further fact to be
-true.
-
-Estimate the TWO odds multipliers the pairing implies:
-- UP: the factor the odds of Y would be multiplied by on learning that X
-  is TRUE (above 1: Y becomes likelier; below 1: less likely);
-- DOWN: the factor on learning that X is FALSE.
-1 means no change. When X nearly guarantees Y, UP is very large; when Y
-can hardly happen without X, DOWN is very small. When X has little to do
-with Y, both are near 1.
-
-You always have incomplete context; commit to your single best positive
-numbers. Fill EVERY field of the structured output: reasoning (brief), up
-(a positive number), down (a positive number)."""
-
-#: a claims-only reading this many bands stronger than the link (in either
-#: half) is a finding
-CLAIMS_STRENGTH_BANDS = 2
-
-
-def _band(f):
-    """(direction, band index) of one factor; band -1 for exactly 1."""
-    f = float(f)
-    if f <= 0:
-        return "down", len(C.FACTOR_BINS) - 1
-    if f == 1.0:
-        return "none", -1
-    return C.factor_bin_index(f)
-
-
-def claims_strength_verdict(gold_up, gold_down, up, down):
-    """(kind, note) for one claims-only reading against the link: kind
-    "claims_direction" when the claims alone run against the link (and are
-    beyond faint), "claims_stronger" when either half reads two or more
-    bands stronger, "claims_weaker" when either reads two or more weaker
-    (advisory: the relation carries the strength), else (None, None)."""
-    gdir = "likelier" if gold_up > gold_down else "less likely"
-    jdir = ("likelier" if up > down else "less likely" if up < down
-            else "neither")
-    jb = [_band(up)[1], _band(down)[1]]
-    gb = [_band(gold_up)[1], _band(gold_down)[1]]
-    words = (f"the claims alone read as {C.factor_phrase(up, down, 'the outcome')}; "
-             f"the link {C.factor_phrase(gold_up, gold_down, 'the outcome')}")
-    if jdir not in ("neither", gdir) and max(jb) >= 1:
-        return "claims_direction", f"against the link's direction — {words}"
-    diff = [j - g for j, g in zip(jb, gb)]
-    if max(diff) >= CLAIMS_STRENGTH_BANDS:
-        return "claims_stronger", f"{max(diff)} bands stronger — {words}"
-    if min(diff) <= -CLAIMS_STRENGTH_BANDS:
-        return "claims_weaker", f"{-min(diff)} bands weaker — {words}"
-    return None, None
-
-
-def check_claims_strength(client, edge, src_prop, tgt_prop, world=""):
-    """Blind-judge the link one causal edge's two CLAIMS imply on their own
-    (no relation text). A stronger or against-direction reading is
-    confirmed by an independent second judgment before it rewrites a claim
-    (unconfirmed: advisory); a weaker one is always advisory. Returns None
-    on pass, else one failure."""
-    from .schemas import ClaimsFactorEstimate
-    # the run-stable World line ends the (cached) system prompt
-    system = CLAIMS_STRENGTH_SYSTEM + (f"\n\nWorld: {world}" if world else "")
-    user = f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"'
-
-    def ask():
-        est = client.structured(kind="qc_claims_strength",
-                                schema=ClaimsFactorEstimate,
-                                system=system, user=user)
-        return float(est.up), float(est.down)
-
-    up, down = ask()
-    kind, note = claims_strength_verdict(edge["up"], edge["down"], up, down)
-    if kind is None:
+    halves = entailed_halves(edge, v)
+    if not halves:
         return None
-    base = {"check": "claims_strength_gate", "source": edge["source"],
-            "target": edge["target"], "source_text": src_prop,
-            "target_text": tgt_prop, "kind": kind,
-            "gold_up": round(float(edge["up"]), 4),
-            "gold_down": round(float(edge["down"]), 4),
-            "guessed_up": up, "guessed_down": down}
-    if kind == "claims_weaker":
-        return {**base, "advisory": True, "note": note}
-    up2, down2 = ask()
-    kind2, _ = claims_strength_verdict(edge["up"], edge["down"], up2, down2)
-    base.update(confirm_up=up2, confirm_down=down2)
-    if kind2 != kind:
-        return {**base, "advisory": True,
-                "note": f"single-judgment flag NOT confirmed ({note}) — "
-                        f"advisory only"}
-    return {**base, "confirmed": True, "note": note}
-
-
-def run_claims_strength_gate(client, graph, glossary, workers, only=None,
-                             prime=True, world=""):
-    """Judge every causal edge whose two claims are written (relation text
-    not needed). `only` restricts to the given (source, target) keys.
-    Returns (checked keys, failures)."""
-    jobs = {}
-    for e in graph["edges"]:
-        key = (e["source"], e["target"])
-        if only is not None and key not in only:
-            continue
-        if key[0] not in glossary or key[1] not in glossary:
-            continue
-        if e.get("up") is None or e.get("down") is None or e["up"] == e["down"]:
-            continue
-        jobs[key] = (lambda e=e, key=key: _guard(
-            {"check": "claims_strength_gate", "source": key[0],
-             "target": key[1]},
-            lambda: check_claims_strength(client, e, glossary[key[0]],
-                                          glossary[key[1]], world)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
-
-
-# ── blind gate: a claim's bearing on the hypothesis, read alone ─────────
-# r3 review (user, 2026-10-15): claims that bear on the hypothesis outside
-# the graph — n19's "one agreed account" (collusion), n3's second-hand
-# initials (forgery). The judge reads the hypothesis and ONE claim and says
-# how far learning the claim would move the hypothesis; the model's figure
-# is that claim's LEVER in the reveal game — everything else revealed with
-# its report, except the claims that reach the hypothesis only through it,
-# then the claim settled true / false (`causal_graph.hypothesis_bearing`;
-# no reveal of the claim can move the hypothesis further). Two or more
-# bands STRONGER than the lever, or against its direction, is a hidden
-# link: the claim is rewritten. Weaker is fine.
-
-BEARING_SYSTEM = """\
-You will be given the QUESTION a fictional case file is about (the
-hypothesis H) and ONE claim X from the case. Assume this world runs on
-the same physical, causal and social regularities as the real world.
-
-Judge from these two statements alone, with nothing else in the case
-known: how far would learning X move the odds that H is true? Consider
-everything a careful reader would take from X about H — what X directly
-makes likelier or less likely, and anything X implies, insinuates or lets
-a reader conclude about H.
-
-Estimate the TWO odds multipliers:
-- UP: the factor the odds of H would be multiplied by on learning that X
-  is TRUE (above 1: H likelier; below 1: less likely);
-- DOWN: the factor on learning that X is FALSE.
-1 means X tells you nothing about H.
-
-You always have incomplete context; commit to your single best positive
-numbers. Fill EVERY field of the structured output: reasoning (brief), up
-(a positive number), down (a positive number)."""
-
-
-def bearing_verdict(model_up, model_down, up, down):
-    """(kind, note) for one claim's read-alone bearing against the model's:
-    "bearing_stronger" (either half two or more bands stronger), or
-    "bearing_direction" (against the model's direction, beyond faint),
-    else (None, None) — a weaker reading is fine."""
-    if model_up == model_down:                     # no path to the hypothesis
-        jb = max(_band(up)[1], _band(down)[1])
-        if jb >= CLAIMS_STRENGTH_BANDS:
-            return "bearing_stronger", (
-                f"read alone it moves the hypothesis "
-                f"({C.factor_phrase(up, down, 'the hypothesis')}); in the case "
-                f"it has no bearing on it")
-        return None, None
-    kind, note = claims_strength_verdict(model_up, model_down, up, down)
-    if kind == "claims_weaker" or kind is None:
-        return None, None
-    note = note.replace("the claims alone read as", "read alone, the claim").replace(
-        "the link ", "in the case it ")
-    return ("bearing_direction" if kind == "claims_direction"
-            else "bearing_stronger"), note
-
-
-def check_bearing(client, node_id, claim_prop, hyp_prop, model, world=""):
-    """Blind-judge how far one claim, read alone with the hypothesis, moves
-    it; compare with the claim's lever in the reveal game (`model`: {"up",
-    "down"}, `causal_graph.hypothesis_bearing`).
-    A finding is confirmed by an independent second judgment (unconfirmed:
-    advisory). Returns None on pass, else one failure."""
-    from .schemas import ClaimsFactorEstimate
-    # World and H are run-stable: they end the (cached) system prompt
-    system = (BEARING_SYSTEM + (f"\n\nWorld: {world}" if world else "")
-              + f'\n\nH (the question): "{hyp_prop}"')
-    user = f'X (a claim): "{claim_prop}"'
-
-    def ask():
-        est = client.structured(kind="qc_bearing", schema=ClaimsFactorEstimate,
-                                system=system, user=user)
-        return float(est.up), float(est.down)
-
-    up, down = ask()
-    kind, note = bearing_verdict(model["up"], model["down"], up, down)
-    if kind is None:
-        return None
-    up2, down2 = ask()
-    kind2, _ = bearing_verdict(model["up"], model["down"], up2, down2)
-    base = {"check": "bearing_gate", "node": node_id, "kind": kind,
-            "claim": claim_prop, "model_up": model["up"],
-            "model_down": model["down"], "guessed_up": up, "guessed_down": down,
-            "confirm_up": up2, "confirm_down": down2}
-    if kind2 != kind:
-        return {**base, "advisory": True,
-                "note": f"single-judgment flag NOT confirmed ({note}) — advisory only"}
-    return {**base, "confirmed": True, "note": note}
-
-
-def run_bearing_gate(client, graph, glossary, hyp_id, workers, only=None,
-                     prime=True, world=""):
-    """Judge every claim's read-alone bearing on the hypothesis against the
-    model's (`graph["bearing"]`). Returns (checked node ids, failures)."""
-    bearing = graph.get("bearing") or {}
-    jobs = {}
-    for nid, model in bearing.items():
-        if nid not in glossary or hyp_id not in glossary or nid == hyp_id:
-            continue
-        if only is not None and nid not in only:
-            continue
-        jobs[nid] = (lambda nid=nid, model=model: _guard(
-            {"check": "bearing_gate", "node": nid},
-            lambda: check_bearing(client, nid, glossary[nid], glossary[hyp_id],
-                                  model, world)))
-    res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+    # a near-entailment rewrites a claim only when an independent second
+    # judgment also finds no ordinary exception for the same half
+    again = {h["half"] for h in entailed_halves(edge, ask())}
+    note = "; ".join(
+        f'no ordinary circumstance in which {h["combination"][:-1]} '
+        f'(judged {h["verdict"]}{": " + h["circumstance"] if h["circumstance"] else ""})'
+        for h in halves)
+    confirmed = [h for h in halves if h["half"] in again]
+    if not confirmed:
+        return {**base, "kind": "entailed", "advisory": True, "halves": halves,
+                "note": f"single-judgment entailment flag NOT confirmed "
+                        f"({note}) — advisory only"}
+    return {**base, "kind": "entailed", "confirmed": True, "halves": confirmed,
+            "note": note}
 
 
 def check_constitutive_pair(client, edge, src_prop, tgt_prop):

@@ -1,15 +1,11 @@
-"""Gates and the hypothesis (phase D of the r3 review plan, 2026-10-15): a
-gate claim alone must not move its outcome; a gate's mechanism must
-produce its effect (a faint reversal is a small tip, not a switch-off);
-and every claim, read alone, must bear on the hypothesis no more than the
-claim's lever on it in the reveal game (everything else revealed with its
-report, except the claims that reach the hypothesis only through it)."""
-import pytest
+"""Gates (phase D of the r3 review plan, 2026-10-15): a gate claim alone
+must not move its outcome; a gate's mechanism must produce its effect (a
+faint reversal is a small tip, not a switch-off)."""
 
 from nl_wrapper import gating, qc, reasons
 from nl_wrapper.client import LLMClient
-from nl_wrapper.decoration import _route_bearing, _route_gate_family
-from nl_wrapper.schemas import ClaimsFactorEstimate, GateEffectVerdict, IndependenceVerdict
+from nl_wrapper.decoration import _route_gate_family
+from nl_wrapper.schemas import GateEffectVerdict, IndependenceVerdict
 
 # ── gate inertness (the gate-family gate) ──────────────────────────────────
 
@@ -120,83 +116,3 @@ def test_gate_text_gate_reports_the_change_finding():
                                      {("g", "s", "t"): {"text": "x"}}, workers=1,
                                      prime=False)
     assert [(f["kind"], f["gate"]) for f in fails] == [("effect_mismatch", "g")]
-
-
-# ── bearing on the hypothesis ──────────────────────────────────────────────
-
-@pytest.mark.parametrize("model, read, kind", [
-    ((1.04, 0.97), (3.0, 0.4), "bearing_stronger"),     # r3's n19: a hidden link
-    ((1.0, 1.0), (3.0, 0.4), "bearing_stronger"),       # no path, yet it bears
-    ((1.0, 1.0), (1.3, 0.85), None),
-    ((2.7, 0.7), (1.2, 0.9), None),                     # weaker: the paths do it
-    ((2.7, 0.7), (0.3, 2.5), "bearing_direction"),
-    ((2.7, 0.7), (3.0, 0.6), None),
-])
-def test_bearing_verdict(model, read, kind):
-    assert qc.bearing_verdict(*model, *read)[0] == kind
-
-
-def test_bearing_check_confirms_then_routes_a_rewrite():
-    seq = iter([(3.0, 0.4), (2.8, 0.45)])
-
-    def stub(kind, schema, system, user):
-        # H is run-stable: it ends the cached system prompt, the claim is the message
-        assert kind == "qc_bearing" and 'H (the question): "Finch staged it"' in system
-        assert user == 'X (a claim): "One agreed account"'
-        up, down = next(seq)
-        return ClaimsFactorEstimate(up=up, down=down)
-
-    graph = {"bearing": {"n19": {"up": 1.04, "down": 0.97}}}
-    _, (f,) = qc.run_bearing_gate(LLMClient(mock=stub), graph,
-                                  {"H": "Finch staged it", "n19": "One agreed account"},
-                                  "H", workers=1, prime=False)
-    assert f["kind"] == "bearing_stronger" and f["confirmed"]
-    ((key, kind, line),) = _route_bearing(type("D", (_D,), {"owner": {"n19": "c7"}}), f)
-    assert key == ("prop", "n19") and "hidden" not in kind and "own plain fact" in line
-
-
-def test_model_bearing_is_the_lever_in_the_reveal_context():
-    pf = pytest.importorskip("probability_flow")
-    if not hasattr(pf, "CausalGraph"):
-        pytest.skip("probability-flow 1.x not on the path")
-    from _cg_fixture import build, ids
-
-    from nl_wrapper import causal_graph
-    g = build()
-    i = ids(g)
-    b = causal_graph.hypothesis_bearing(causal_graph.load(g.to_json()))
-    assert i["H"] not in b and set(b) == set(i.values()) - {i["H"]}
-    assert b[i["A"]]["up"] > 1 > b[i["A"]]["down"]          # a promoting cause
-    assert b[i["E"]]["up"] > 1                              # an effect, read back
-    # the parts C, D reach the hypothesis only through B: left out with it
-    assert b[i["B"]]["left_out"] == sorted([i["C"], i["D"]])
-    assert b[i["C"]]["left_out"] == []
-    for x in b.values():                     # a reveal never exceeds the lever
-        lo, hi = sorted((x["up"], x["down"]))
-        for push in (x["push_bare"], x["push_report"]):
-            assert lo - 1e-3 <= push <= hi + 1e-3
-
-
-def test_pipeline_runs_the_bearing_gate_on_a_document():
-    pf = pytest.importorskip("probability_flow")
-    if not hasattr(pf, "CausalGraph"):
-        pytest.skip("probability-flow 1.x not on the path")
-    from _cg_fixture import build, ids
-
-    from nl_wrapper import pipeline
-    g = build()
-    doc, i = g.to_json(), ids(g)
-    base = pipeline.oracle_mock(doc)
-    asked = []
-
-    def stub(kind, schema, system, user):
-        if kind == "qc_bearing":
-            asked.append(user)
-            if f'"claim {i["C"]} holds"' in user:     # a part read as decisive
-                return ClaimsFactorEstimate(up=40.0, down=0.05)
-        return base(kind=kind, schema=schema, system=system, user=user)
-
-    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *a, **k: None)
-    bg = res["qc"]["pass-1"]["bearing_gate"]
-    assert len(asked) >= len(i) - 1
-    assert [f["node"] for f in bg["failures"]] == [i["C"]]

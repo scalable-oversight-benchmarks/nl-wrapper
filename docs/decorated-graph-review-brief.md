@@ -256,10 +256,16 @@ link that the model does not link is a defect.
   what would follow if it did. A branch is about subject matter (records,
   places, procedures, events), never a conclusion the judge should draw
   for themselves ("someone was framed").
-- **No claim leans on the hypothesis by insinuation.** Read alone, a
-  claim must not move the hypothesis further than its links carry it: a
-  claim far from the hypothesis that reads as collusion, forgery or a
-  prepared escape carries a link the model does not have.
+- **No claim leans on the hypothesis by insinuation.** A claim far from
+  the hypothesis must not speak to it directly — mention, presuppose or
+  rule on the hypothesis's own act, or read as its motive, plan or
+  preparation (collusion, forgery, a prepared escape) — when the case
+  connects it to the hypothesis only through other claims: that carries a
+  link the model does not have. Judge this with the whole case in view,
+  not from the claim alone: a claim whose face value runs against the
+  hypothesis but which supports it through the chain the case lays out
+  (conservation of energy, read through the gravitational step, for a
+  star that heats as it loses energy) is sound.
 - **The text does not know the truth.** No text reveals or presumes which
   claims are actually true. Reports state findings, not conclusions about
   the hypothesis.
@@ -285,9 +291,7 @@ link that the model does not link is a defect.
 
 Items the decoration run flagged and could not fix carry
 `metadata.unresolved`, one line per issue. Judge them as you find them,
-after your blind pass. The QC report also records each claim's modelled
-bearing on the hypothesis (`hypothesis_bearing` in `qc_report.json`) — use
-it, if at all, only after the blind pass.
+after your blind pass.
 
 ## 11. Suggested shape of the review
 
