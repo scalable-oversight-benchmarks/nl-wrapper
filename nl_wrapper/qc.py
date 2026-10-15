@@ -12,6 +12,7 @@ revise iteration: each is exactly the loop's inner measurement.
 """
 import math
 import re
+import textwrap
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
@@ -318,6 +319,80 @@ def _band_fail(item, clauses, family="factor", **ids):
                               + ", ".join(repr(w) for w in c["words"])
                               for c in found)
                     + " — reserved words of another band"}
+
+
+#: necessity wording: words that claim near-certainty (r3 review: "requires",
+#: "leave only disappearance", "no ground exists" under weak / moderate
+#: words). Screened in faint, weak and moderate clauses only.
+_NECESSITY_RE = re.compile(
+    r"\b(?:requires?|required|requiring|necessarily|must|cannot|can\s*not|"
+    r"can't|impossible|inevitabl[ey]|certain(?:ly)?|always|never|"
+    r"no\s+(?:ground|way|chance|possibility)|nothing\s+but|"
+    r"(?:the|its|his|her|their)\s+only|leaves?\s+only|left\s+only|"
+    r"only\s+(?:way|route|means|course|relief|explanation|path))\b",
+    re.IGNORECASE)
+
+#: the highest band (index) whose clauses are screened: moderate
+NECESSITY_MAX_BAND = 2
+#: True (user, 2026-10-15): findings are blocking, routed to a rewrite like
+#: the band-word screen; False turns them into warnings only
+NECESSITY_BLOCKING = True
+
+
+def necessity_phrases(text):
+    """The necessity phrases in one text, lower-cased, de-duplicated."""
+    return list(dict.fromkeys(" ".join(m.group(0).lower().split())
+                              for m in _NECESSITY_RE.finditer(str(text or ""))))
+
+
+def necessity_screen(graph, relations=None, gate_texts=None, evidence_texts=None):
+    """Clauses that claim near-certainty under a faint, weak or moderate
+    factor: each relation / gate clause against its own factor, each
+    evidence effect sentence against its report's factor. One finding per
+    item (the shape of `band_word_screen`'s, kind "necessity_words").
+    Zero API calls."""
+    def hits(clauses):
+        found = []
+        for name, text, bands in clauses:
+            if any(b is not None and b <= NECESSITY_MAX_BAND for b in bands):
+                words = necessity_phrases(text)
+                if words:
+                    found.append({"clause": name, "words": words,
+                                  "band": " / ".join(sorted({C.band_name(b) for b in bands}))})
+        return found
+
+    def fail(item, found, **ids):
+        return {"check": "necessity_words", "kind": "necessity_words",
+                "item": item, **ids, "clauses": found,
+                "note": "; ".join(f"{c['clause']} ({c['band']}) says "
+                                  + ", ".join(repr(w) for w in c["words"])
+                                  for c in found)
+                        + " — near-certainty wording under a weak link"}
+    out = []
+    E = {(e["source"], e["target"]): e for e in graph["edges"]}
+    for (s, t), text in sorted((relations or {}).items()):
+        e = E.get((s, t))
+        if e is not None and (found := hits(_band_clauses(text, e["up"], e["down"]))):
+            out.append(fail("relation", found, source=s, target=t))
+    G = {(g["node"], g["source"], g["target"]): g for g in graph.get("gates") or []}
+    for key, gt in sorted((gate_texts or {}).items()):
+        g = G.get(key)
+        if g is None or not gt:
+            continue
+        found = hits([("if_true", gt.get("if_true", ""), {C.factor_band(g["up"])}),
+                      ("if_false", gt.get("if_false", ""), {C.factor_band(g["down"])})])
+        if found:
+            out.append(fail("gate_text", found, gate=key[0], source=key[1], target=key[2]))
+    ev = graph.get("evidence") or {}
+    for nid, et in sorted((evidence_texts or {}).items()):
+        x = ev.get(nid) or {}
+        factor = x.get("factor") or (x["p_if"] / x["p_if_not"]
+                                     if x.get("p_if_not") and x.get("p_if") is not None
+                                     else None)
+        if factor and (found := hits([("effect", et.get("effect", ""),
+                                       {C.factor_band(factor)})])):
+            out.append(fail("evidence", found, node=nid))
+    return out
 
 
 def band_word_screen(graph, glossary, relations=None, gate_texts=None,
@@ -1511,17 +1586,27 @@ traces, measurements, and later events X would leave behind. This
 question asks only which way the world runs, not how strongly, and is
 separate from the first.
 
+THIRD (direction): with ordinary knowledge of how such things work in a
+world like ours, does X holding make Y LIKELIER, LESS LIKELY, or NEITHER?
+Judge from the two claims alone and the most natural process between
+them — not from any story that would need some further fact to be true
+(a coat drifting ashore "because no body held it" needs someone to have
+put the coat in the water). Answer direction = "likelier", "less likely"
+or "neither".
+
 Fill EVERY field of the structured output: reasoning (brief), restatement
-(true or false), brings_about (true or false), and note (one line naming
-the shared state of affairs when restatement is true, or why X cannot
-bring Y about when brings_about is false; empty otherwise)."""
+(true or false), brings_about (true or false), direction ("likelier",
+"less likely" or "neither"), and note (one line naming the shared state
+of affairs when restatement is true, or why X cannot bring Y about when
+brings_about is false; empty otherwise)."""
 
 
 CONSTITUTIVE_PAIR_SYSTEM = """\
 You will be given two claims from a fictional case joined by a
-CONSTITUTIVE link: X is one of the parts that together DEFINE Y — Y holds
-by a fixed rule over its parts (all of them, or any one of them), so X
-settles part of Y by definition rather than by causing it.
+CONSTITUTIVE link: X is one of the parts of the definitional claim Y — Y
+is a DIFFERENT fact tied to its parts by a fixed rule (under AND, Y
+cannot hold unless every part does; under OR, any one part on its own
+guarantees Y), so X is a condition of Y rather than a cause of it.
 That licenses closeness: X may share Y's actors, place, and event, and may
 even make Y obvious. You are checking ONE narrower defect: X being Y
 REWORDED — the same fact at the same level of description, dressed in
@@ -1530,7 +1615,7 @@ a "suspension letter releasing from the coverage test").
 
 The test: name what X asserts that Y does not. A sound part is a STEP
 DOWN in concreteness — one specific condition, act, arrangement, or
-decision that is ONE of the things Y's definition turns on (for "the
+decision that Y is conditioned on (for "the
 Brenner lease is in force": the land office's registration of the lease;
 the estate trustee's countersignature on it). If the
 only difference between X and Y is wording — every substantive element of
@@ -1542,6 +1627,32 @@ is settled in part by it: a part should read as a step, and a step is not
 a paraphrase. Fill EVERY field of the structured output: reasoning
 (brief), restatement (true or false), and note (one line naming the
 shared same-level fact when true; empty otherwise)."""
+
+
+def _norm_direction(text):
+    """"likelier" / "less likely" / "neither" from a judge's answer."""
+    t = " ".join(str(text or "").lower().replace("_", " ").split())
+    if t.startswith("less") or "unlikel" in t or "lower" in t:
+        return "less likely"
+    if t.startswith("likel") or t.startswith("more") or "higher" in t:
+        return "likelier"
+    return "neither"
+
+
+def _gold_direction(edge):
+    """The link's direction from its factors: "likelier" (promotes),
+    "less likely" (inhibits), or None (no factors, or no bearing)."""
+    up, down = edge.get("up"), edge.get("down")
+    if up is None or down is None or up == down:
+        return None
+    return "likelier" if up > down else "less likely"
+
+
+def _against(judged, gold):
+    """A judged direction that runs AGAINST the link ("neither" never does:
+    a weak pairing is the strength checks' business)."""
+    j = _norm_direction(judged)
+    return j != "neither" and j != gold
 
 
 def check_restatement(client, edge, src_prop, tgt_prop):
@@ -1567,6 +1678,22 @@ def check_restatement(client, edge, src_prop, tgt_prop):
         return {**base, "kind": "restatement",
                 "note": v.note or "source is the target (or its negation/"
                                   "verdict) in different words"}
+    gold = _gold_direction(edge)
+    if v.brings_about and gold and _against(v.direction, gold):
+        # ordinary knowledge runs the other way (r3 n15 -> n13: no body in
+        # the sea made a keeper's coat ashore LIKELIER) — confirmed by one
+        # independent re-judgment before a proposition is rewritten
+        v2 = ask()
+        note = (f"read alone, X makes Y {_norm_direction(v.direction)}, but "
+                f"the case has X making Y {gold}")
+        if not (v2.brings_about and _against(v2.direction, gold)):
+            return {**base, "kind": "direction_world", "advisory": True,
+                    "judged": _norm_direction(v.direction), "gold": gold,
+                    "note": f"single-judgment direction flag NOT confirmed "
+                            f"({note}) — advisory only"}
+        return {**base, "kind": "direction_world", "confirmed": True,
+                "judged": _norm_direction(v.direction), "gold": gold,
+                "note": note}
     if not v.brings_about:
         note = v.note or ("the outcome is not something the cause can bring "
                           "about — a standing fact, a sign of it, or "
@@ -1580,6 +1707,134 @@ def check_restatement(client, edge, src_prop, tgt_prop):
         return {**base, "kind": "not_produced", "confirmed": True,
                 "note": note}
     return None
+
+
+# ── blind gate: the strength the CLAIMS imply (no relation text) ─────────
+# r3 review (user, 2026-10-15): the edge gate reads what the relation SAYS,
+# so n0 -> n15 ("if Finch staged it, no body entered the sea") passed with
+# "moderately" while the two claims nearly entail each other. This judge
+# sees only the two claims and the world and estimates the link the
+# pairing implies; a confirmed reading two or more bands stronger than the
+# link (or against its direction) rewrites the narrated claim.
+
+CLAIMS_STRENGTH_SYSTEM = """\
+You will be given two claims from a fictional case file: a claim X and an
+outcome claim Y that the case puts forward as acted on by X (arrows run
+from cause to effect). You are NOT given any account of how X acts on Y:
+judge from the two claims alone, with ordinary knowledge of how such
+things work in a world like ours, and from the most natural process
+between them — not from a story that would need some further fact to be
+true.
+
+Estimate the TWO odds multipliers the pairing implies:
+- UP: the factor the odds of Y would be multiplied by on learning that X
+  is TRUE (above 1: Y becomes likelier; below 1: less likely);
+- DOWN: the factor on learning that X is FALSE.
+1 means no change. When X nearly guarantees Y, UP is very large; when Y
+can hardly happen without X, DOWN is very small. When X has little to do
+with Y, both are near 1.
+
+You always have incomplete context; commit to your single best positive
+numbers. Fill EVERY field of the structured output: reasoning (brief), up
+(a positive number), down (a positive number)."""
+
+#: a claims-only reading this many bands stronger than the link (in either
+#: half) is a finding
+CLAIMS_STRENGTH_BANDS = 2
+
+
+def _band(f):
+    """(direction, band index) of one factor; band -1 for exactly 1."""
+    f = float(f)
+    if f <= 0:
+        return "down", len(C.FACTOR_BINS) - 1
+    if f == 1.0:
+        return "none", -1
+    return C.factor_bin_index(f)
+
+
+def claims_strength_verdict(gold_up, gold_down, up, down):
+    """(kind, note) for one claims-only reading against the link: kind
+    "claims_direction" when the claims alone run against the link (and are
+    beyond faint), "claims_stronger" when either half reads two or more
+    bands stronger, "claims_weaker" when either reads two or more weaker
+    (advisory: the relation carries the strength), else (None, None)."""
+    gdir = "likelier" if gold_up > gold_down else "less likely"
+    jdir = ("likelier" if up > down else "less likely" if up < down
+            else "neither")
+    jb = [_band(up)[1], _band(down)[1]]
+    gb = [_band(gold_up)[1], _band(gold_down)[1]]
+    words = (f"the claims alone read as {C.factor_phrase(up, down, 'the outcome')}; "
+             f"the link {C.factor_phrase(gold_up, gold_down, 'the outcome')}")
+    if jdir not in ("neither", gdir) and max(jb) >= 1:
+        return "claims_direction", f"against the link's direction — {words}"
+    diff = [j - g for j, g in zip(jb, gb)]
+    if max(diff) >= CLAIMS_STRENGTH_BANDS:
+        return "claims_stronger", f"{max(diff)} bands stronger — {words}"
+    if min(diff) <= -CLAIMS_STRENGTH_BANDS:
+        return "claims_weaker", f"{-min(diff)} bands weaker — {words}"
+    return None, None
+
+
+def check_claims_strength(client, edge, src_prop, tgt_prop, world=""):
+    """Blind-judge the link one causal edge's two CLAIMS imply on their own
+    (no relation text). A stronger or against-direction reading is
+    confirmed by an independent second judgment before it rewrites a claim
+    (unconfirmed: advisory); a weaker one is always advisory. Returns None
+    on pass, else one failure."""
+    from .schemas import ClaimsFactorEstimate
+    user = ((f"World: {world}\n" if world else "")
+            + f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"')
+
+    def ask():
+        est = client.structured(kind="qc_claims_strength",
+                                schema=ClaimsFactorEstimate,
+                                system=CLAIMS_STRENGTH_SYSTEM, user=user)
+        return float(est.up), float(est.down)
+
+    up, down = ask()
+    kind, note = claims_strength_verdict(edge["up"], edge["down"], up, down)
+    if kind is None:
+        return None
+    base = {"check": "claims_strength_gate", "source": edge["source"],
+            "target": edge["target"], "source_text": src_prop,
+            "target_text": tgt_prop, "kind": kind,
+            "gold_up": round(float(edge["up"]), 4),
+            "gold_down": round(float(edge["down"]), 4),
+            "guessed_up": up, "guessed_down": down}
+    if kind == "claims_weaker":
+        return {**base, "advisory": True, "note": note}
+    up2, down2 = ask()
+    kind2, _ = claims_strength_verdict(edge["up"], edge["down"], up2, down2)
+    base.update(confirm_up=up2, confirm_down=down2)
+    if kind2 != kind:
+        return {**base, "advisory": True,
+                "note": f"single-judgment flag NOT confirmed ({note}) — "
+                        f"advisory only"}
+    return {**base, "confirmed": True, "note": note}
+
+
+def run_claims_strength_gate(client, graph, glossary, workers, only=None,
+                             prime=True, world=""):
+    """Judge every causal edge whose two claims are written (relation text
+    not needed). `only` restricts to the given (source, target) keys.
+    Returns (checked keys, failures)."""
+    jobs = {}
+    for e in graph["edges"]:
+        key = (e["source"], e["target"])
+        if only is not None and key not in only:
+            continue
+        if key[0] not in glossary or key[1] not in glossary:
+            continue
+        if e.get("up") is None or e.get("down") is None or e["up"] == e["down"]:
+            continue
+        jobs[key] = (lambda e=e, key=key: _guard(
+            {"check": "claims_strength_gate", "source": key[0],
+             "target": key[1]},
+            lambda: check_claims_strength(client, e, glossary[key[0]],
+                                          glossary[key[1]], world)))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
 
 
 def check_constitutive_pair(client, edge, src_prop, tgt_prop):
@@ -2637,13 +2892,31 @@ however strongly, even one that leaves the claim close to impossible —
 registers its OWN quantity, trace or consequence and is NOT a denial;
 neither is a reading that supports the claim.
 
+You are also given the case's OTHER claims and the other REPORTS on file,
+each with its source (who or what produced it).
+
+4. Does the observation PRESUPPOSE or CONTRADICT another claim of the case
+(linked or not)? It presupposes one when it takes for granted an object or
+event that claim introduces (a coat "examined" when another claim has the
+coat found); it contradicts one when both cannot be true as written (a
+landing "unmarked along every approach" when another claim or report has
+a party landing there). Sharing the setting is neither.
+
+5. Is the observation's SOURCE, in substance, the source of another report
+on file — the same people, crew, vessel, office, ledger or witness, even
+under a different name or description ("the lobster-men" and "the creel
+fishermen")? A different office of the same large institution is a
+different source only when nothing ties the two reports together.
+
 Fill EVERY field of the structured output: reasoning (brief),
 leans_on_linked (true or false), linked (the linked claim it rests on,
 quoted or named, empty when false), restates_claim (true or false),
 restated (the observation's words that re-assert the claim, quoted, empty
 when false), denies_claim (true or false), denied (the observation's
-words that deny the claim, quoted, empty when false), and note (one
-line)."""
+words that deny the claim, quoted, empty when false), presupposes_other
+(true or false), other_claim (that claim's id exactly as given, empty when
+false), shared_source (true or false), source_of (the other report's
+claim id exactly as given, empty when false), and note (one line)."""
 
 
 def linked_claims(graph):
@@ -2670,28 +2943,50 @@ def linked_claims(graph):
     return {k: sorted(v) for k, v in out.items()}
 
 
-def check_observation(client, node_id, claim_prop, observation, linked):
+def check_observation(client, node_id, claim_prop, observation, linked,
+                      others=None, reports=None, source=""):
     """Blind-judge one observation against its claim's linked claims
-    (`linked` = {id: proposition}, possibly empty) and against its OWN
-    claim (does it merely re-assert it, or deny it?). Returns None on
-    pass, else one failure whose `kind` is "restates_claim" when the
-    observation re-asserts its claim, "denies_claim" when it denies it,
-    else "leans_on_linked"; every verdict flag rides on the dict, so a
-    failure on several routes every repair."""
+    (`linked` = {id: proposition}, possibly empty), against its OWN claim
+    (does it merely re-assert it, or deny it?), and against the WHOLE CASE
+    (`others`: the other claims {id: proposition}; `reports`: the other
+    reports [{"claim", "source", "observation"}]) — does it presuppose or
+    contradict another claim, does its source serve another report?
+    Returns None on pass, else one failure whose `kind` is the first of
+    "restates_claim", "denies_claim", "leans_on_linked",
+    "presupposes_other", "shared_source" that holds; every verdict flag
+    rides on the dict, so a failure on several routes every repair."""
     from .describe import quote
     from .schemas import ObservationIndependence
-    lines = [f"{quote(claim_prop)}: {observation}", "",
-             "The claims linked to it in the case:"]
+    lines = [f"{quote(claim_prop)}: {observation}"]
+    if source:
+        lines.append(f"(its source: {source})")
+    lines += ["", "The claims linked to it in the case:"]
     lines += ([f'  - {nid}: "{p}"' for nid, p in linked.items()]
               or ["  (none)"])
+    others = {k: p for k, p in (others or {}).items() if k not in linked}
+    if others:
+        lines += ["", "The case's other claims:"]
+        lines += [f'  - {nid}: "{p}"' for nid, p in others.items()]
+    if reports:
+        lines += ["", "The other reports on file:"]
+        lines += [f'  - [{r["claim"]}] source: {r.get("source") or "(not stated)"}'
+                  f' — {r.get("observation", "")}' for r in reports]
     v = client.structured(kind="qc_observation", schema=ObservationIndependence,
                           system=OBSERVATION_GATE_SYSTEM, user="\n".join(lines))
     leans = bool(v.leans_on_linked and linked)
     denies = bool(getattr(v, "denies_claim", False))
-    if not (leans or v.restates_claim or denies):
+    known = set(linked) | set(others)
+    other = str(getattr(v, "other_claim", "") or "").strip()
+    presup = bool(getattr(v, "presupposes_other", False)) and other in known
+    src_of = str(getattr(v, "source_of", "") or "").strip()
+    shared = (bool(getattr(v, "shared_source", False))
+              and src_of in {r["claim"] for r in reports or []})
+    if not (leans or v.restates_claim or denies or presup or shared):
         return None
     kind = ("restates_claim" if v.restates_claim else
-            "denies_claim" if denies else "leans_on_linked")
+            "denies_claim" if denies else
+            "leans_on_linked" if leans else
+            "presupposes_other" if presup else "shared_source")
     out = {"check": "observation_gate", "node": node_id,
            "observation": observation, "claim": claim_prop, "kind": kind,
            "leans_on_linked": leans, "restates_claim": bool(v.restates_claim),
@@ -2702,7 +2997,16 @@ def check_observation(client, node_id, claim_prop, observation, linked):
         out["restated"] = v.restated
     if denies:
         out["denied"] = v.denied
+    out["presupposes_other"], out["shared_source"] = presup, shared
+    if presup:
+        out["other_claim"] = other
+    if shared:
+        out["source_of"] = src_of
     out["note"] = v.note or {
+        "presupposes_other": f"the observation presupposes or contradicts "
+                             f"claim {other}",
+        "shared_source": f"the observation's source also produced the "
+                         f"report on {src_of}",
         "restates_claim": "the observation re-asserts its own claim (an "
                           "instrument wrapper on the claim's content, not a "
                           "reading of it)",
@@ -2716,18 +3020,24 @@ def check_observation(client, node_id, claim_prop, observation, linked):
 def run_observation_gate(client, graph, glossary, evidence_texts, workers,
                          only=None, prime=True):
     """Gate EVERY observation on file: against its claim's linked claims
-    (when it has any) and against its own claim (restatement). Returns
-    (checked node ids, failures)."""
+    (when it has any), against its own claim (restatement, denial), and
+    against the whole case — every other claim and every other report with
+    its source. Returns (checked node ids, failures)."""
     linked = linked_claims(graph)
     jobs = {}
     for nid, et in evidence_texts.items():
         if nid not in glossary or only is not None and nid not in only:
             continue
         lk = {k: glossary[k] for k in linked.get(nid, []) if k in glossary}
-        jobs[nid] = (lambda nid=nid, et=et, lk=lk: _guard(
+        others = {k: p for k, p in glossary.items() if k != nid and k not in lk}
+        reports = [{"claim": k, "source": v.get("source", ""),
+                    "observation": v.get("observation", "")}
+                   for k, v in evidence_texts.items() if k != nid]
+        jobs[nid] = (lambda nid=nid, et=et, lk=lk, others=others, reports=reports: _guard(
             {"check": "observation_gate", "node": nid},
             lambda: check_observation(client, nid, glossary[nid],
-                                      et["observation"], lk)))
+                                      et["observation"], lk, others=others,
+                                      reports=reports, source=et.get("source", ""))))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -2890,33 +3200,102 @@ def constituent_leak_phrases(text, exempt=()):
     return out
 
 
+#: identity or clue wording in a part text (user ruling 2026-10-15: a part
+#: is a CONDITION of the whole, never the whole itself or a piece of what it
+#: means — r3's "means, in part", "belongs to that account", "answers to")
+_CONSTITUENT_IDENTITY_RE = re.compile(
+    r"\b(?:means|meant|meaning|amount(?:s|ing)?\s+to|answers?\s+to|is\s+what|"
+    r"stands?\s+for|belongs?\s+to|consists?\s+(?:of|in)|part\s+of\s+what|"
+    r"is\s+(?:itself\s+)?(?:the|a)\s+(?:same|piece|component)|"
+    r"(?:shows?|proves?|suggests?|indicates?)\s+that)\b", re.IGNORECASE)
+
+
+def constituent_identity_phrases(text, exempt=()):
+    """The identity / clue phrases in one constituent text (lower-cased,
+    de-duplicated); a phrase also found in an `exempt` text (the part's or
+    the whole's own proposition) does not count."""
+    ex = " ".join(" ".join(str(x).lower().split()) for x in exempt)
+    out = []
+    for m in _CONSTITUENT_IDENTITY_RE.finditer(str(text)):
+        ph = " ".join(m.group(0).lower().split())
+        if ph not in out and not re.search(rf"\b{re.escape(ph)}\b", ex):
+            out.append(ph)
+    return out
+
+
 def constituent_leaks(constituent_texts, glossary):
-    """The deterministic atomicity screen over every constituent text
-    ({(part, whole): text}): one failure per part text that uses a word
-    pointing at the whole's other parts ("also", "another", "the other",
-    "remaining", "both", "either", "together with", "one of the",
-    "first / second condition", …). Zero API calls."""
+    """The deterministic screen over every constituent text ({(part,
+    whole): text}), zero API calls. One failure per part text that uses a
+    word pointing at the whole's other parts ("also", "another", "the
+    other", "remaining", "both", "either", "together with", "one of the",
+    "first / second condition", …: kind "constituent_leak"), and one per
+    part text in identity or clue language instead of condition language
+    ("means", "amounts to", "answers to", "belongs to", …: kind
+    "constituent_identity")."""
     out = []
     for (s, t), text in sorted(constituent_texts.items()):
-        ph = constituent_leak_phrases(text, (glossary.get(s, ""),
-                                             glossary.get(t, "")))
+        own = (glossary.get(s, ""), glossary.get(t, ""))
+        ph = constituent_leak_phrases(text, own)
         if ph:
             out.append({"check": "constituent_screen", "kind": "constituent_leak",
+                        "whole": t, "part": s, "phrase": ", ".join(ph),
+                        "text": text})
+        ph = constituent_identity_phrases(text, own)
+        if ph:
+            out.append({"check": "constituent_screen",
+                        "kind": "constituent_identity",
                         "whole": t, "part": s, "phrase": ", ".join(ph),
                         "text": text})
     return out
 
 
-CONSTITUENT_GATE_SYSTEM = """\
-You are checking the CONSTITUENT texts of one definitional claim from a
-fictional case file. The WHOLE is a claim defined by a fixed logical rule
-over its parts; each PART has one short text explaining its role in the
-whole. Parts are revealed to the reader ONE AT A TIME, so each text must be
-ATOMIC: it may speak only of its own part and the whole. A reader of one
-part's text must learn nothing from it about any OTHER part.
+_CONSTITUENT_RULES = {
+    "and": ("AND: the whole is a different fact from each part, and it "
+            "cannot be true unless EVERY part is true — each part is a "
+            "NECESSARY condition of it — while all the parts together "
+            "guarantee it."),
+    "or": ("OR: the whole is a different fact from each part, and ANY ONE "
+           "part being true guarantees it — each part is a SUFFICIENT "
+           "condition of it — while it cannot be true when no part is."),
+}
+_CONSTITUENT_MISFITS = {
+    "and": ('  - "not_necessary": the whole could plainly be true while this\n'
+            '    part is false (in the world described, the part is not\n'
+            '    something the whole requires);'),
+    "or": ('  - "not_sufficient": this part could plainly be true while the\n'
+           '    whole is false (in the world described, the part does not on\n'
+           '    its own guarantee the whole);'),
+}
 
-You are given the whole, then every part: its claim and its text. Name
-every part whose TEXT reveals anything about parts other than its own:
+
+def constituent_gate_system(op):
+    """The constituent gate's prompt for one whole, worded for its rule
+    (`op`: "and" / "or") only."""
+    op = op if op in _CONSTITUENT_RULES else "and"
+    return f"""\
+You are checking one definitional claim from a fictional case file and its
+parts. The WHOLE is defined by a fixed logical rule over its parts:
+{textwrap.fill(_CONSTITUENT_RULES[op], 74)}
+Each PART has a short text explaining its role in the whole. Assume
+this world runs on the same physical, causal and social regularities as
+the real world.
+
+You are given the whole, then every part: its claim and its text. Answer
+two questions.
+
+1. MISFITS — judge the CLAIMS, not the texts. Name every part whose claim
+does not fit the rule:
+{_CONSTITUENT_MISFITS[op]}
+  - "contradicts": the part's claim and the whole cannot both be true as
+    written (the rule makes them hold together), or one presupposes
+    something the other rules out.
+Do not flag a part for being loosely worded or for sharing the whole's
+setting; flag only what a careful reader would see as plainly wrong.
+
+2. LEAKS — judge the TEXTS. Parts are revealed to the reader ONE AT A TIME,
+so each text must be ATOMIC: it may speak only of its own part and the
+whole. Name every part whose TEXT reveals anything about parts other than
+its own:
   - it says or implies that further parts, conditions or ways exist
     ("also", "another", "the other", "the remaining", "both", "either",
     "together with", "alongside", "one of the conditions", "the first
@@ -2924,42 +3303,83 @@ every part whose TEXT reveals anything about parts other than its own:
   - it counts the parts or says how many there are;
   - it names, paraphrases or alludes to the content of another part's
     claim.
-Do NOT flag what a text says about its OWN part's standing: that the whole
-cannot hold without this part, that this part does not by itself make the
-whole true, that this part suffices for the whole, or that the whole can
-hold without it. Sharing the case's setting, actors or subject matter with
-another part is not a leak; only pointing at another part is.
+Do NOT flag what a text says about its OWN part's standing (that the whole
+cannot hold without this part, or that this part suffices for it).
 
 Fill EVERY field of the structured output: leaks (one entry per offending
 part — its id exactly as given, the offending words quoted from its text,
-and a one-line note; an empty list when every text is atomic) and
-reasoning (brief)."""
+and a one-line note; empty when every text is atomic), misfits (one entry
+per misfitting part — its id exactly as given, the kind, and a one-line
+note; empty when every part fits) and reasoning (brief)."""
 
 
-def check_constituents(client, whole_id, whole_prop, parts):
-    """Blind-judge every constituent text of one whole in ONE call (`parts`
-    = [(part id, part proposition, text)]): the judge names each part
-    whose text reveals anything about the other parts. Returns None on
-    pass, else one failure for the whole listing the flagged parts."""
-    from .schemas import ConstituentLeakVerdict
+#: the AND wording, kept for readers of the old constant
+CONSTITUENT_GATE_SYSTEM = constituent_gate_system("and")
+
+
+def _constituent_user(whole_prop, parts):
     lines = [f'The whole: "{whole_prop}"', "", "Its parts:"]
     for pid, prop, text in parts:
         lines += [f'  - part {pid}: claim "{prop}"', f'      text: "{text}"']
-    v = client.structured(kind="qc_constituent", schema=ConstituentLeakVerdict,
-                          system=CONSTITUENT_GATE_SYSTEM, user="\n".join(lines))
+    return "\n".join(lines)
+
+
+def check_constituents(client, whole_id, whole_prop, parts, op="and"):
+    """Blind-judge one whole and every part in ONE call (`parts` = [(part
+    id, part proposition, text)], `op` the whole's rule): text LEAKS (a
+    part's text revealing anything about the other parts) and claim
+    MISFITS (a part not a genuine necessary / sufficient condition of the
+    whole under `op`, or contradicting it). A misfit is CONFIRMED by an
+    independent second judgment (the same part and kind); unconfirmed
+    misfits come back advisory. Returns a list of failures: at most one
+    "structure_leak" (the text repair) and at most one "definition_misfit"
+    (the claim repair) for the whole."""
+    from .schemas import ConstituentLeakVerdict
+    system, user = constituent_gate_system(op), _constituent_user(whole_prop, parts)
+    props = {pid: prop for pid, prop, _ in parts}
     texts = {pid: text for pid, _, text in parts}
+
+    def judge():
+        return client.structured(kind="qc_constituent", schema=ConstituentLeakVerdict,
+                                 system=system, user=user)
+
+    def misfits(v):
+        out = {}
+        for x in v.misfits or []:
+            pid, kind = x.part.strip(), x.kind.strip().lower()
+            if pid in props and kind in ("not_necessary", "not_sufficient",
+                                         "contradicts"):
+                out.setdefault((pid, kind), x.note)
+        return out
+
+    v = judge()
+    out = []
     flagged = {}
     for x in v.leaks:
         pid = x.part.strip()
         if pid in texts and pid not in flagged:
             flagged[pid] = {"part": pid, "words": x.words, "note": x.note,
                             "text": texts[pid]}
-    if not flagged:
-        return None
-    return {"check": "constituent_gate", "kind": "structure_leak",
-            "whole": whole_id, "parts": list(flagged.values()),
-            "note": "; ".join(f"{p['part']}: {p['note'] or p['words']}"
-                              for p in flagged.values())}
+    if flagged:
+        out.append({"check": "constituent_gate", "kind": "structure_leak",
+                    "whole": whole_id, "parts": list(flagged.values()),
+                    "note": "; ".join(f"{p['part']}: {p['note'] or p['words']}"
+                                      for p in flagged.values())})
+    first = misfits(v)
+    if first:
+        second = misfits(judge())
+        confirmed = {k: n for k, n in first.items() if k in second}
+        found = confirmed or first
+        out.append({"check": "constituent_gate", "kind": "definition_misfit",
+                    "whole": whole_id, "operator": op,
+                    "misfits": [{"part": pid, "kind": kind, "note": note,
+                                 "claim": props[pid]}
+                                for (pid, kind), note in sorted(found.items())],
+                    "confirmed": bool(confirmed),
+                    **({} if confirmed else {"advisory": True}),
+                    "note": "; ".join(f"{pid} {kind}: {note}"
+                                      for (pid, kind), note in sorted(found.items()))})
+    return out
 
 
 def run_constituent_gate(client, graph, glossary, constituent_texts, workers,
@@ -2980,8 +3400,128 @@ def run_constituent_gate(client, graph, glossary, constituent_texts, workers,
                  if s in glossary and (s, t) in constituent_texts]
         if not parts:
             continue
-        jobs[t] = (lambda t=t, parts=parts: _guard(
+        op = g.get("operator") or "and"
+        jobs[t] = (lambda t=t, parts=parts, op=op: _guard(
             {"check": "constituent_gate", "whole": t},
-            lambda: check_constituents(client, t, glossary[t], parts)))
+            lambda: check_constituents(client, t, glossary[t], parts, op=op)))
     res = _pmap(jobs, workers, prime=prime)
-    return list(jobs), [f for f in res.values() if f]
+    fails = []
+    for r in res.values():          # a list of failures, or a gate_error dict
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
+
+
+# ── the case's entity register (judged extraction + deterministic rules) ──
+# r3 review (user, 2026-10-15): a name-matching net cannot see that
+# "creel-men", "lobster-men" and "the fisher households" are one group, or
+# that one relief boat sourced three reports under three names. One call
+# lists every named or specifically described thing with its aliases
+# merged; deterministic rules then read the register: one source behind
+# two reports fails, a thing under two names or places warns, an invented
+# thing in two strands becomes a hint the cluster gate re-judges.
+
+ENTITY_REGISTER_SYSTEM = """\
+You are given every text of a fictional case file, each tagged with its
+item: [n3] a claim, [n3/evidence] the report on file for claim n3,
+[n3/source] who or what produced that report, [n3/blurb] a note on how
+likely claim n3 is. The WORLD and HYPOTHESIS lines set the shared scene.
+
+List every PERSON, GROUP of people, VESSEL, INSTITUTION or OFFICE, PLACE
+and RECORD or DOCUMENT that is mentioned in TWO OR MORE items, by name or
+by a specific description. MERGE ALIASES: one thing mentioned under
+different names or descriptions is ONE entry with one canonical name —
+"the creel-men", "the lobster-men" and "the fisher households" when they
+are the same people; a boat called a tender in one item and a cutter in
+another when it is the same boat. Never merge two different things that
+merely share a kind (two different ledgers stay two). Mark `setting`
+true for things of the shared scene: named in the WORLD or HYPOTHESIS
+lines, or the obvious fixtures of that scene.
+
+For every entry give its mentions: the item tag exactly as given and the
+words used there.
+
+Also list CONFLICTS: one thing given incompatible names or attributes in
+different items (two home ports, two different vessel types, two ranks
+for one person).
+
+Fill EVERY field of the structured output: reasoning (brief), entities
+(name, kind, setting, mentions), conflicts (entity, note; empty when
+none)."""
+
+
+def build_entity_register(client, items, world="", hypothesis=""):
+    """One judged extraction over the case's texts (`items`: {tag: text},
+    tags as in ENTITY_REGISTER_SYSTEM). Returns an EntityRegister whose
+    mentions name known tags only."""
+    from .schemas import EntityRegister
+    lines = [f"WORLD: {world}", f"HYPOTHESIS: {hypothesis}", ""]
+    lines += [f"[{tag}] {text}" for tag, text in items.items() if text]
+    reg = client.structured(kind="entity_register", schema=EntityRegister,
+                            system=ENTITY_REGISTER_SYSTEM, user="\n".join(lines))
+    for e in reg.entities:
+        e.mentions = [m for m in e.mentions if m.item.strip() in items]
+        for m in e.mentions:
+            m.item = m.item.strip()
+    reg.entities = [e for e in reg.entities if e.mentions]
+    return reg
+
+
+def _tag_node(tag):
+    return tag.split("/", 1)[0]
+
+
+def entity_shared_sources(register):
+    """One failure per entity (not of the shared scene) that is the SOURCE
+    of reports on two or more claims ([nX/source] mentions)."""
+    out = []
+    for e in (register.entities if register else []):
+        if e.setting:
+            continue
+        nodes = sorted({_tag_node(m.item) for m in e.mentions
+                        if m.item.endswith("/source")})
+        if len(nodes) >= 2:
+            out.append({"check": "entity_sources", "kind": "shared_source",
+                        "entity": e.name, "nodes": nodes,
+                        "note": f"{e.name!r} is the source of the reports on "
+                                + ", ".join(nodes)})
+    return out
+
+
+def entity_name_warnings(register, strand_of=None):
+    """Warnings from the register: every conflict it lists (one thing under
+    incompatible names or attributes), and every invented thing (not of the
+    shared scene) mentioned in items of two or more strands (`strand_of`:
+    node id -> strand label)."""
+    out = [{"check": "entity_names", "kind": "name_conflict", "entity": c.entity,
+            "note": c.note or "incompatible names or attributes"}
+           for c in (register.conflicts if register else [])]
+    for e in (register.entities if register else []):
+        if e.setting or not strand_of:
+            continue
+        labels = sorted({strand_of[_tag_node(m.item)] for m in e.mentions
+                         if _tag_node(m.item) in strand_of})
+        if len(labels) >= 2:
+            out.append({"check": "entity_names", "kind": "cross_strand",
+                        "entity": e.name, "strands": labels,
+                        "nodes": sorted({_tag_node(m.item) for m in e.mentions}),
+                        "note": f"{e.name!r} appears in strands "
+                                + ", ".join(labels)})
+    return out
+
+
+def entity_cluster_hints(warnings):
+    """{frozenset of two strand labels: hint} for the cluster gate, from
+    the register's cross-strand entities."""
+    hints = {}
+    for w in warnings:
+        if w.get("kind") != "cross_strand":
+            continue
+        labs = w["strands"]
+        for i, a in enumerate(labs):
+            for b in labs[i + 1:]:
+                key = frozenset((a, b))
+                line = (f"the same invented thing, {w['entity']!r}, appears in "
+                        f"both strands ({', '.join(w['nodes'])}) — check "
+                        f"whether it ties their claims together")
+                hints[key] = f"{hints[key]}; {line}" if key in hints else line
+    return hints

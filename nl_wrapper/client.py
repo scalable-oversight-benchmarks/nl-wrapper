@@ -551,6 +551,8 @@ TASK_KINDS = {
     "restatement_gate": ("qc_restatement",),
     "constituent_gate": ("qc_constituent",),
     "credence_gate": ("qc_credence",),
+    "claims_strength_gate": ("qc_claims_strength",),
+    "entity_register": ("entity_register",),
 }
 
 

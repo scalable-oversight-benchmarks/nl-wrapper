@@ -179,3 +179,15 @@ def test_a_frame_the_writer_repeats_is_not_doubled(assembled, want):
     frame the assembler adds."""
     from nl_wrapper import reasons
     assert assembled(reasons) == want
+
+
+def test_blurb_problems_name_the_broken_rule():
+    from nl_wrapper import reasons
+    assert reasons.blurb_problems("Keepers rarely do; this is unlikely going in.",
+                                  "The salary line was struck") == []
+    (p,) = reasons.blurb_problems("probably not, going in", "The salary line was struck")
+    assert '"this"' in p and "band word" in p
+    assert reasons.blurb_problems("", "x") == ["no blurb was returned"]
+    claim = "The relief tender filled the station oil cask to its gauged mark"
+    assert any("copies" in p for p in reasons.blurb_problems(
+        "this — the relief tender filled the station oil cask to its gauged mark", claim))

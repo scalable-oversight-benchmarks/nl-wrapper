@@ -184,6 +184,34 @@ def factor_phrase(up, down, target):
             f"{factor_half(down, 'false', target)}")
 
 
+#: a starting-credence band as a predicate after "the outcome is then …"
+_CONDITIONAL_WORDS = {"an even chance": "as likely as not",
+                      "impossible": "impossible", "beyond dispute": "certain"}
+
+
+def implied_conditionals(credence, up, down):
+    """(P(outcome | cause true), P(outcome | cause false)) for one causal
+    link: the outcome's starting credence (its other causes at their
+    background chance) with the odds multiplied by `up` / `down`."""
+    p = min(max(float(credence), 1e-9), 1 - 1e-9)
+    odds = p / (1 - p)
+    return tuple(odds * f / (1 + odds * f) for f in (float(up), float(down)))
+
+
+def conditional_phrase(credence, up, down):
+    """The implied conditionals in likelihood words (r3 review, user
+    2026-10-15: a factor alone hides that a moderate link onto an unlikely
+    outcome leaves it unlikely): 'with its other causes unknown, the
+    outcome is then likely when the cause turns out true and unlikely when
+    it turns out false'. BAND WORDS ONLY, never a number."""
+    pt, pf = implied_conditionals(credence, up, down)
+    w = [_CONDITIONAL_WORDS.get(credence_to_phrase(x), credence_to_phrase(x))
+         for x in (pt, pf)]
+    return (f"with its other causes unknown, the outcome is then {w[0]} "
+            f"when the cause turns out true and {w[1]} when it turns out "
+            f"false")
+
+
 
 
 # ── reserved band words ─────────────────────────────────────────────────────

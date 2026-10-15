@@ -395,14 +395,25 @@ def _route_restatement(d, f):
                     f"would merely infer from the cause, or something "
                     f"independent of it.{d.terr(nn)}")
         return [(("prop", nn), "not_produced", line)]
+    if f.get("kind") == "direction_world":
+        # ordinary knowledge runs against the link: rewrite the narrated
+        # claim so its natural effect on the other runs the case's way
+        line = (f"- your proposition for {nn} and {rel} ({d.glossary[o]!r}): "
+                f"{note}; rewrite your claim so that, by ordinary knowledge "
+                f"of how such things work, the cause makes the outcome "
+                f"{f.get('gold')} — through a mechanism that needs only these "
+                f"two claims, never one that works only if some other fact "
+                f"of the case holds.{d.terr(nn)}")
+        return [(("prop", nn), f"direction_world:{o}", line)]
     if (f["source"], f["target"]) in d.conj_pairs:
         line = (f"- your proposition for {nn} merely REWORDS {rel} "
                 f"({d.glossary[o]!r}) — {note}; "
-                + ("write a PART of what that whole MEANS: one concrete "
-                   "condition or way, more specific than the whole and "
-                   "never a rewording of it" if nn == f["source"] else
-                   "write the whole as ONE claim settled by its parts "
-                   "together, without restating any part"))
+                + ("write the part as a DIFFERENT fact that is one concrete "
+                   "condition of the whole (necessary under AND, sufficient "
+                   "under OR), more specific than the whole and never a "
+                   "rewording of it" if nn == f["source"] else
+                   "write the whole as ONE fact of its own, tied to its "
+                   "parts as conditions, without restating any part"))
     else:
         line = (f"- your proposition for {nn} is essentially a restatement, "
                 f"negation, or verdict on {rel} ({d.glossary[o]!r}) — "
@@ -410,6 +421,35 @@ def _route_restatement(d, f):
                 f"{'cause' if nn == f['source'] else 'effect'} (different "
                 f"condition, actor, mechanism).{d.terr(nn)}")
     return [(("prop", nn), "restatement", line)]
+
+
+def _route_claims_strength(d, f):
+    """The two claims alone imply a much tighter link than the case gives
+    it, or one running the other way: rewrite the narrated claim (its
+    relations are rebuilt with it). A weaker reading never routes (it is
+    advisory: the relation carries the strength)."""
+    key = (f["source"], f["target"])
+    if f.get("kind") not in ("claims_stronger", "claims_direction") \
+            or key not in d.emap:
+        return []
+    nn, o, rel = d.nrole(*key)
+    if nn not in d.owner:
+        return []
+    if f["kind"] == "claims_direction":
+        what = ("read on their own, the two claims make the outcome move "
+                "AGAINST the link's direction")
+    else:
+        what = ("read on their own, the two claims imply a much tighter "
+                "link than the case gives it — one nearly requires or rules "
+                "out the other")
+    return [(("prop", nn), f"{f['kind']}:{o}",
+             f"- your proposition for {nn} and {rel} ({d.glossary.get(o, '')!r}): "
+             f"{what} ({f.get('note', '')}); rewrite your claim so that the "
+             f"pairing itself suggests the link's own strength and "
+             f"direction — neither claim naming the other's instrument, "
+             f"relationship or record, each holding or failing on its own, "
+             f"by a mechanism that needs only these two claims; "
+             f"{d.must_read(d.emap[key])}.{d.terr(nn)}")]
 
 
 def _route_edge(d, f):
@@ -535,6 +575,33 @@ def _route_band_words(d, f):
     return []
 
 
+def _route_necessity_words(d, f):
+    """Near-certainty wording under a faint-to-moderate factor: regenerate
+    the text with the words quoted (`qc.NECESSITY_BLOCKING`)."""
+    words = ", ".join(repr(w) for c in f["clauses"] for w in c["words"])
+    rule = (f"uses {words}, wording that claims near-certainty, under a "
+            f"weak link; say how much the odds move without claiming the "
+            f"outcome is required, ruled out or the only possibility")
+    if f.get("item") == "relation":
+        key = (f["source"], f["target"])
+        if key not in d.emap or d.narr.get(key) not in d.owner:
+            return []
+        return [(("reason", key), "necessity_words",
+                 f"- edge {key[0]} -> {key[1]}: your clauses ({f['note']}) "
+                 f"{rule}; {d.must_read(d.emap[key])}")]
+    if f.get("item") == "gate_text":
+        key = (f["gate"], f["source"], f["target"])
+        if key not in d.gate_keys or f["gate"] not in d.owner:
+            return []
+        return [(("gate_text", key), "necessity_words",
+                 f"- gate {f['gate']} on {f['source']} -> {f['target']}: "
+                 f"your clauses ({f['note']}) {rule}")]
+    if f.get("item") == "evidence" and f["node"] in d.owner:
+        return [(("evidence", f["node"]), "necessity_words",
+                 f"- your effect sentence for {f['node']} ({f['note']}) {rule}")]
+    return []
+
+
 def _route_credence(d, f):
     """A blurb whose stance a blind judge read in the wrong credence band:
     regenerate it with the miss named — band words only, never numbers."""
@@ -587,14 +654,45 @@ def _route_observation(d, f):
                     f"either way: name a procedure, record or measurement "
                     f"and what it registered, whose bearing on the claim "
                     f"the effect sentence states"))
-    if f.get("leans_on_linked", "restates_claim" not in f):
+    if f.get("leans_on_linked", not ({"restates_claim", "presupposes_other",
+                                     "shared_source"} & set(f))):
         out.append((("evidence", nid), "observation_gate",
                     f"- your observation for {nid} rests on a LINKED claim "
                     f"({f['note']}); the instrument must read on this claim's "
                     f"own condition through its own record — cite, presuppose "
                     f"or report nothing of its causes, effects, fellow parts "
                     f"or gates"))
+    if f.get("presupposes_other"):
+        other = f.get("other_claim", "")
+        out.append((("evidence", nid), f"observation_presupposes:{other}",
+                    f"- your observation for {nid} presupposes or contradicts "
+                    f"claim {other} ({d.glossary.get(other, '')!r} — "
+                    f"{f['note']}); it must read on this claim through its "
+                    f"own record and stay true whether that claim is true or "
+                    f"false — take nothing it introduces for granted and say "
+                    f"nothing it rules out"))
+    if f.get("shared_source"):
+        out += _shared_source_items(d, nid, f.get("source_of", ""), f["note"])
     return out
+
+
+def _shared_source_items(d, a, b, note):
+    """One source behind the reports of two claims: regenerate the report
+    of the less-bound claim (`d.repair_pick`), naming the other report."""
+    if not b:
+        return []
+    pick = d.repair_pick([a, b])
+    other = b if pick == a else a
+    if pick not in d.owner:
+        return []
+    src = (d.evidence_texts.get(other) or {}).get("source", "")
+    return [(("evidence", pick), f"shared_source:{other}",
+             f"- your observation for {pick} draws on the same source as the "
+             f"report on {other}"
+             + (f" ({src!r})" if src else "")
+             + f" — {note}; one source never reports on two claims: use a "
+               f"different record, witness or office of this claim's own, "
+               f"under its own name")]
 
 
 def _route_observation_overlap(d, f):
@@ -634,14 +732,58 @@ def _route_constituent_screen(d, f):
     t = f["whole"]
     if t not in d.owner:
         return []
+    if f.get("kind") == "constituent_identity":
+        return [(("constituent", t), f"constituent_identity:{f['part']}",
+                 f"- your text for part {f['part']} of the whole {t} "
+                 f"({f['text']!r}) uses {f['phrase']!r}: it says the part IS "
+                 f"the whole, or is a clue to it; say what the part is a "
+                 f"CONDITION for (\"could not have happened unless …\", \"on "
+                 f"its own guarantees …\")")]
     return [(("constituent", t), f"constituent_leak:{f['part']}",
              f"- your text for part {f['part']} of the whole {t} "
              f"({f['text']!r}) uses {f['phrase']!r}, which points at the "
              f"whole's other parts; {_ATOMIC}")]
 
 
+_MISFIT = {
+    "not_necessary": ("the whole could be true without it — under AND every "
+                      "part must be a condition the whole cannot happen "
+                      "without"),
+    "not_sufficient": ("it could be true while the whole is false — under OR "
+                       "every part must on its own guarantee the whole"),
+    "contradicts": ("the part and the whole cannot both be true as written, "
+                    "yet the definition makes them hold together"),
+}
+
+
+def _route_misfit(d, f):
+    """A part whose CLAIM does not fit the whole's rule: rewrite the
+    later-written member of the (part, whole) pair (`d.nrole`), with the
+    rule stated as conditions between two different facts. The kind names
+    the part, so trading one misfit for another is a trade."""
+    t, out = f["whole"], []
+    for m in f.get("misfits") or []:
+        p = m["part"]
+        nn, o, _rel = d.nrole(p, t)
+        if nn not in d.owner:
+            continue
+        role = (f"the definitional claim {t}" if o == t
+                else f"its part {p}")
+        out.append((("prop", nn), f"definition:{p}:{m['kind']}",
+                    f"- your proposition for {nn} and {role} "
+                    f"({d.glossary.get(o, '')!r}) do not fit the definition: "
+                    f"{_MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}); "
+                    f"rewrite it so that the part is a genuine "
+                    f"{'necessary' if f.get('operator', 'and') == 'and' else 'sufficient'} "
+                    f"condition of the whole — two different facts, neither "
+                    f"presupposing nor contradicting the other.{d.terr(nn)}"))
+    return out
+
+
 def _route_constituent(d, f):
     t = f["whole"]
+    if f.get("kind") == "definition_misfit":
+        return _route_misfit(d, f)
     if t not in d.owner:
         return []
     return [(("constituent", t), f"structure_leak:{p['part']}",
@@ -737,13 +879,17 @@ NODE_GATES = (
     _Gate("cluster", "cluster gate", "strand pairs screened",
           "decorate:2c-cluster-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cluster_gate(
-              cl, strands.cluster_pairs(d.graph, d.topic, gl, d.hyp_id),
+              cl, strands.cluster_pairs(d.graph, d.topic, gl, d.hyp_id,
+                                        entity_hints=d.entity_hints),
               gl, d.workers, only=only, prime=prime,
               geometry=qc_checks.pair_geometry(gl, d.graph, d.hyp_id)),
           universe=lambda d, gl: {k for k, ids in d.cl_ids.items()
                                   if all(n in gl for n in ids)},
           fkey=lambda f: tuple(f.get("strands") or ("?", "?")),
-          fp=lambda d, k, gl: tuple(gl.get(n) for n in d.cl_ids.get(k, ())),
+          # an entity-register hint is part of what the judgment saw: a new
+          # hint re-judges the pair in the next sweep
+          fp=lambda d, k, gl: (tuple(gl.get(n) for n in d.cl_ids.get(k, ())),
+                               d.entity_hints.get(frozenset(k))),
           route=_route_cluster,
           enabled=lambda d: bool(d.cl_ids)),
     # propositions only, on the judge client — the one sub-check the cheap
@@ -759,6 +905,21 @@ NODE_GATES = (
           fkey=_pair,
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
           route=_route_restatement, judge=True, advisory=True),
+    # the strength and direction the two CLAIMS imply, with no relation
+    # text (r3 review): judged before any relation is written, so a
+    # near-entailing pairing is rewritten at the claim
+    _Gate("claims_strength", "claims-strength gate", "edges",
+          "decorate:2c-claims-strength-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_claims_strength_gate(
+              cl, d.graph, gl, d.workers, only=only, prime=prime,
+              world=getattr(d.topic, "world", "")),
+          universe=lambda d, gl: {
+              (e["source"], e["target"]) for e in d.graph["edges"]
+              if e["source"] in gl and e["target"] in gl
+              and e.get("up") is not None and e.get("up") != e.get("down")},
+          fkey=_pair,
+          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
+          route=_route_claims_strength, advisory=True),
 )
 
 TEXT_GATES = (
@@ -834,7 +995,7 @@ TEXT_GATES = (
           fp=lambda d, k, gl: (gl.get(k), tuple(
               (s, gl.get(s), d.constituent_texts.get((s, k)))
               for s in d.parts_of.get(k, ()))),
-          route=_route_constituent,
+          route=_route_constituent, advisory=True,
           enabled=lambda d: bool(d.constituent_texts)),
 )
 
@@ -933,6 +1094,59 @@ BAND_SCREEN = _Det(
                          + len(d.evidence_texts) + len(d.blurbs)),
     route=_route_band_words)
 
+def _necessity(d, level):
+    found = qc_checks.necessity_screen(d.graph, d.relations, d.gate_texts,
+                                       d.evidence_texts)
+    blocking = qc_checks.NECESSITY_BLOCKING
+    return found if (level == "failure") == blocking else []
+
+
+# near-certainty wording ("requires", "only", "no ground exists") in a
+# faint-to-moderate clause; blocking (qc.NECESSITY_BLOCKING; off = warnings)
+NECESSITY_SCREEN = _Det(
+    "necessity_words", "necessity-word screen", "texts",
+    check=lambda d, gl: _necessity(d, "failure"),
+    warnings=lambda d, gl: _necessity(d, "warning"),
+    count=lambda d, gl: (len(d.relations) + len(d.gate_texts)
+                         + len(d.evidence_texts)),
+    route=_route_necessity_words)
+
+
+def _route_entity_sources(d, f):
+    """One source behind the reports of several claims: every report but
+    the most-bound one is regenerated, each told which report keeps the
+    source."""
+    nodes = [n for n in f["nodes"] if n in d.evidence_texts]
+    if len(nodes) < 2:
+        return []
+    keep = max(nodes, key=lambda n: (d.repair_cost(n), d._rank(n), n))
+    out = []
+    for n in nodes:
+        if n == keep or n not in d.owner:
+            continue
+        out += [(("evidence", n), f"shared_source:{keep}",
+                 f"- your observation for {n} draws on {f['entity']!r}, the "
+                 f"same source as the report on {keep}; one source never "
+                 f"reports on two claims: use a different record, witness "
+                 f"or office of this claim's own, under its own name")]
+    return out
+
+
+# the entity register's rules (one judged extraction, then zero calls): one
+# source behind two reports FAILS; names / places / strands WARN
+ENTITY_SOURCES = _Det(
+    "entity_sources", "entity-source check", "reports",
+    check=lambda d, gl: qc_checks.entity_shared_sources(d.entity_register),
+    count=lambda d, gl: len(d.evidence_texts),
+    route=_route_entity_sources)
+ENTITY_NAMES = _Det(
+    "entity_names", "entity-name check", "entities",
+    check=lambda d, gl: [],
+    warnings=lambda d, gl: qc_checks.entity_name_warnings(d.entity_register, d.n2s),
+    count=lambda d, gl: len(d.entity_register.entities) if d.entity_register else 0,
+    route=lambda d, f: [])
+
+
 def _obs_overlap(d, gl, level):
     obs = {nid: v["observation"] for nid, v in d.evidence_texts.items()}
     return [f for f in qc_checks.observation_overlap(
@@ -958,12 +1172,14 @@ CONSTITUENT_SCREEN = _Det(
     route=_route_constituent_screen)
 
 DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY, INFERENCE_SCREEN,
-        BAND_SCREEN, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN)
+        BAND_SCREEN, NECESSITY_SCREEN, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN,
+        ENTITY_SOURCES, ENTITY_NAMES)
 
 # the persisted qc_report layout (see structure_qc_report)
 QC_DET = ("negation", "dangling", "verdict", "prop_variety",
           "blurb_variety", "stale_blurb_frames", "inference_language",
-          "band_words", "observation_overlap", "constituent_screen")
+          "band_words", "necessity_words", "observation_overlap",
+          "constituent_screen", "entity_sources", "entity_names")
 QC_GATES = tuple(g.report_key for g in GATES)
 QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")
@@ -1039,6 +1255,10 @@ class Decoration:
         self.gen_errors = []
         # main-pass findings, by repair item (see _items)
         self.main_flags = {}
+        # the case's entity register (built after text writing, refreshed at
+        # every verification sweep) and the cluster-gate hints it yields
+        self.entity_register = None
+        self.entity_hints = {}
         self.report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
                        "semantics": C.SEMANTICS}
         self.lines = [f"number semantics: {C.SEMANTICS} — edges carry two "
@@ -1303,20 +1523,65 @@ class Decoration:
                     self.topic, internal=internal, used=other,
                     feedback="\n".join(dict.fromkeys(fb)), only=only), {}))
 
+    def used_reports(self, exclude=()):
+        """Every written report as the evidence writer's ALREADY-USED
+        context: {"claim", "observation", "source"}."""
+        return [{"claim": nid, "observation": v.get("observation", ""),
+                 "source": v.get("source", "")}
+                for nid, v in self.evidence_texts.items() if nid not in exclude]
+
+    def register_items(self, gl=None):
+        """The texts the entity register reads, by tag: claims [n3],
+        blurbs [n3/blurb] (frame stripped), reports [n3/evidence] and
+        their sources [n3/source]."""
+        gl = gl if gl is not None else self.glossary
+        items = {nid: p for nid, p in gl.items()}
+        for nid, b in self.blurbs.items():
+            if b and nid in gl:
+                items[f"{nid}/blurb"] = reasons.strip_blurb_frame(b, gl[nid])
+        for nid, v in self.evidence_texts.items():
+            items[f"{nid}/evidence"] = v.get("observation", "")
+            if v.get("source"):
+                items[f"{nid}/source"] = v["source"]
+        return items
+
+    def refresh_register(self, gl=None):
+        """Rebuild the entity register over the current texts (one call)
+        and the cluster-gate hints it yields; a failed call keeps the last
+        register."""
+        if not (self.fuzzy and self.evidence_texts):
+            return
+        reg = self.try_("entity register",
+                        lambda: qc_checks.build_entity_register(
+                            self.client, self.register_items(gl),
+                            world=getattr(self.topic, "world", ""),
+                            hypothesis=getattr(self.topic, "hypothesis", "")),
+                        None)
+        if reg is not None:
+            self.entity_register = reg
+            self.entity_hints = qc_checks.entity_cluster_hints(
+                qc_checks.entity_name_warnings(reg, self.n2s))
+
+    def register_names(self):
+        """The case's named things under their canonical names (the entity
+        register; empty before it is first built)."""
+        reg = getattr(self, "entity_register", None)
+        return [e.name for e in (reg.entities if reg else [])
+                if len(e.mentions) >= 1]
+
     def regen_evidence(self, fb_by_chunk, only_by_chunk):
         """Regenerate the evidence text of the flagged nodes (cid -> node
-        ids), with every other observation as used-instrument context."""
+        ids), with every other report (and its source) as context."""
         for cid, fb in fb_by_chunk.items():
             only = only_by_chunk.get(cid) or set()
-            other = [v["observation"] for nid, v in self.evidence_texts.items()
-                     if nid not in only]
+            other = self.used_reports(exclude=only)
             self.evidence_texts.update(self.try_(
                 f"evidence regen for {cid}",
                 lambda cid=cid, fb=fb, only=only, other=other:
                 reasons.evidence_chunk(self.client, self.graph, self.by_id[cid],
                                        self.glossary, self.topic, used=other,
                                        feedback="\n".join(dict.fromkeys(fb)),
-                                       only=only), {}))
+                                       only=only, names=self.register_names()), {}))
 
     def regen_gate_texts(self, fb_by_chunk, only_by_chunk):
         for cid, fb in fb_by_chunk.items():
@@ -1664,9 +1929,8 @@ class Decoration:
         self.constituent_texts.update({k: v for k, v in (pl.get("constituent_texts") or {}).items()
                                        if k in conj_keys})
         n_pre = len(self.evidence_texts) + len(self.gate_texts) + len(self.constituent_texts)
-        # observations only: blurbs are sourceless stances, so they name
-        # no instrument an observation could repeat
-        used_obs = [v["observation"] for v in self.evidence_texts.values()]
+        # reports only: blurbs are sourceless stances, so they name no
+        # instrument an observation could repeat
         for c in self.chunks:
             miss = {nid for nid in c["own"]
                     if nid in ev_ids and nid not in self.evidence_texts}
@@ -1675,9 +1939,8 @@ class Decoration:
             d = self.try_(f"evidence text for {c['id']}",
                           lambda c=c, m=miss: reasons.evidence_chunk(
                               self.client, graph, c, gl, self.topic,
-                              used=used_obs, only=m), {})
+                              used=self.used_reports(), only=m), {})
             self.evidence_texts.update(d)
-            used_obs.extend(v["observation"] for v in d.values())
         self.lines.append(f"evidence text: {len(self.evidence_texts)} of "
                           f"{len(ev_ids)} evidence nodes"
                           + (f" ({n_pre} text(s) preloaded)" if n_pre else ""))
@@ -1775,6 +2038,56 @@ class Decoration:
         self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
                           f"flagged, {len(rem)} remaining after repair")
 
+    # ── step 3a'': the necessity-word screen ────────────────────────────
+    def step_necessity_screen(self):
+        """Zero calls: near-certainty wording under a faint-to-moderate
+        factor; failures regenerate their text like the band-word screen
+        (warnings only when `qc.NECESSITY_BLOCKING` is turned off)."""
+        if not (self.fuzzy and (self.relations or self.gate_texts
+                                or self.evidence_texts)):
+            return
+        det = NECESSITY_SCREEN
+        self.ctx("decorate:3a-necessity-screen")
+        fails, warns = det.check(self, self.glossary), det.warnings(self, self.glossary)
+        rem = []
+        if fails:
+            self._apply(self._items(x for f in fails for x in det.route(self, f)))
+            rem = det.check(self, self.glossary)
+        n = det.count(self, self.glossary)
+        self.report[det.name] = {"checked": n, "failures": fails,
+                                 "warnings": warns, "remaining": rem}
+        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
+                          f"flagged, {len(warns)} warning(s), {len(rem)} "
+                          f"remaining")
+
+    # ── step 3e: the entity register ────────────────────────────────────
+    def step_entity_register(self):
+        """One extraction call over the written texts; a source behind two
+        reports regenerates the less-bound report(s), then the register is
+        rebuilt to re-check. Name, place and strand findings are reported
+        as warnings; cross-strand things become cluster-gate hints."""
+        if not (self.fuzzy and self.evidence_texts):
+            return
+        self.ctx("decorate:3e-entity-register")
+        self.refresh_register()
+        det = ENTITY_SOURCES
+        fails = det.check(self, self.glossary)
+        rem = []
+        if fails:
+            self._apply(self._items(x for f in fails for x in det.route(self, f)))
+            self.refresh_register()
+            rem = det.check(self, self.glossary)
+        warns = ENTITY_NAMES.warnings(self, self.glossary)
+        n = len(self.entity_register.entities) if self.entity_register else 0
+        self.report[det.name] = {"checked": len(self.evidence_texts),
+                                 "failures": fails, "remaining": rem}
+        self.report[ENTITY_NAMES.name] = {"checked": n, "failures": [],
+                                          "warnings": warns, "remaining": []}
+        self.lines.append(f"entity register: {n} shared thing(s); "
+                          f"{len(fails)} source(s) behind several reports, "
+                          f"{len(rem)} remaining; {len(warns)} name/strand "
+                          f"warning(s)")
+
     # ── step 3d: observations vs their own claims (zero calls) ──────────
     def step_observation_overlap(self):
         """The observation-overlap screen, run like the blurb variety net:
@@ -1834,6 +2147,8 @@ class Decoration:
         self.ctx(label)
         prev = prev or {}
         gl = self.glossary_now()
+        # the register is re-read from the CURRENT text before its rules run
+        self.refresh_register(gl)
         ver = {det.name: det.check(self, gl) for det in DETS}
         ver["changed_propositions"] = sorted(
             nid for nid, p in gl.items() if g_seen.get(nid) != p)
@@ -2033,6 +2348,8 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     u_after_reasons = d.usage()
     d.step_inference_screen()
     d.step_band_screen()
+    d.step_necessity_screen()
+    d.step_entity_register()
     d.step_blurb_variety()
     d.step_observation_overlap()
     d.step_constituent_screen()

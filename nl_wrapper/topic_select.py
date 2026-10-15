@@ -151,6 +151,22 @@ strand genuinely needs its dates, keep its dated events causally sealed
 inside it — nothing another strand reports should plausibly sit upstream
 or downstream of them in time.
 
+LITERAL, NEVER ARGUMENTATIVE. A domain and every factor name SUBJECT
+MATTER — places, objects, records, procedures, arrangements, conditions,
+acts and events — stated as what is or what happened. Never a conclusion,
+a reading of the facts, or an argument: drawing conclusions from the facts
+is the judge's job, so a plan entry must not draw one for them.
+  BAD:  "someone was framed for the theft"; "the watch log made up in
+        advance"; "the garments came up wrong for drift"; "what the river
+        fails to give back"; "the island's settled word on the matter"
+  GOOD: "the night-watch roster and its signing procedure"; "the westerly
+        drift that sets into the north cove each winter"; "the parish
+        register of burials"
+Nor may a domain or factor be about what people believe, say, agree or
+suspect about the case's question (testimony, rumour, a shared account),
+or name its own role in the argument ("the hypothesis's consequence
+that…").
+
 Every strand must also be:
   - GENUINELY CAUSAL: a line of causation that could push the hypothesis's
     odds up OR down — factors the participants would actually weigh, not
@@ -204,6 +220,16 @@ the factors. The carriers to look for:
   - RESTATEMENT: one strand's factor entailing, rephrasing, or strongly
     predicting another's.
 
+Separately, flag every ARGUMENTATIVE entry, domains and factors alike: an
+entry that states a conclusion, a reading of the facts, or an argument
+instead of plain subject matter ("someone was framed", "the log was made
+up in advance", "the garments came up wrong for drift", "what the river
+fails to give back"), one about what people believe, say or agree about
+the case's question, or one naming its own role in the argument ("the
+hypothesis's consequence that…"). Plain subject matter — a place, object,
+record, procedure, arrangement, condition, act or event, stated as what
+is or what happened — is never argumentative.
+
 Name the carrier concretely. A vague "both concern the same company or
 event" does NOT count — every strand shares the case's central subject by
 design; the carrier must be something narrower: a named custodian, one
@@ -212,15 +238,24 @@ pair, do not flag it.
 
 Return `overlaps`: one entry per flagged pair, with the two strand labels
 exactly as given and a one-line note naming the carrier — an empty list
-when the plan is clean. Fill the reasoning field briefly first."""
+when the plan is clean; and `argumentative`: one entry per argumentative
+domain or factor, with its strand label exactly as given, the entry's
+words quoted, and a one-line note — an empty list when every entry is
+literal. Fill the reasoning field briefly first."""
 
 
 def audit_strands(client, graph, hypothesis, plan):
+    """The flagged cross-strand overlaps of `audit_plan` (compatibility)."""
+    return audit_plan(client, graph, hypothesis, plan)[0]
+
+
+def audit_plan(client, graph, hypothesis, plan):
     """One judged pass over the stage-1 plan: every branch domain +
-    sub-finding ladder, checked pairwise for independence (see
-    STRAND_AUDIT_SYSTEM). Undercutter strands do not exist yet — they are
-    minted during annotation, constrained there against this plan.
-    Returns the flagged overlaps."""
+    sub-finding ladder, checked pairwise for independence and entry by
+    entry for argumentative wording (see STRAND_AUDIT_SYSTEM). Gate
+    strands do not exist yet — they are minted during annotation,
+    constrained there against this plan. Returns (overlaps,
+    argumentative entries)."""
     side = {b["branch_id"]: b.get("side", "up")
             for b in chunking.top_level_branches(graph)}
     lines = [f"HYPOTHESIS under debate: {hypothesis}", "", "STRANDS:"]
@@ -234,15 +269,18 @@ def audit_strands(client, graph, hypothesis, plan):
     audit = client.structured(kind="subtopic_audit", schema=SubtopicAudit,
                               system=STRAND_AUDIT_SYSTEM,
                               user="\n".join(lines))
-    return [o for o in audit.overlaps if o.a != o.b]
+    labels = {h.branch_id for h in plan.branch_hints}
+    return ([o for o in audit.overlaps if o.a != o.b],
+            [a for a in audit.argumentative or [] if a.strand in labels])
 
 
 def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                             extra_hint=None):
-    """Returns (BranchPlan, residual overlaps): branch_hints (domain +
-    depth-many subtopics each) and whatever the independence audit still
-    flags after one repair re-ask (an empty list on the common clean
-    path). Gate strands are minted later, during annotation."""
+    """Returns (BranchPlan, residual overlaps, residual argumentative
+    entries): branch_hints (domain + depth-many subtopics each) and
+    whatever the audit still flags after one repair re-ask (empty lists on
+    the common clean path). Gate strands are minted later, during
+    annotation."""
     branches = chunking.top_level_branches(graph)
     depth = {b["branch_id"]: b["depth"] for b in branches}
 
@@ -268,21 +306,29 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                                  user="\n".join(parts))
 
     plan = _ask()
-    overlaps = audit_strands(client, graph, hypothesis, plan)
-    if overlaps:
-        fb = "\n".join(
-            ["YOUR PREVIOUS PLAN FAILED AN INDEPENDENCE AUDIT. The pairs "
-             "below were found to overlap; keep every strand that is not "
-             "named, and move the flagged strands to genuinely different "
-             "territory (different custodian, actor, mechanism, and "
-             "kind of factor):"]
-            + [f"  - [{o.a}] vs [{o.b}]: {o.note}" for o in overlaps]
-            + ["", "Previous plan, for reference:"]
-            + [f"  [{h.branch_id}] {h.domain}" for h in plan.branch_hints]
-            )
-        plan = _ask(feedback=fb)
-        overlaps = audit_strands(client, graph, hypothesis, plan)
-    return plan, overlaps
+    overlaps, argued = audit_plan(client, graph, hypothesis, plan)
+    if overlaps or argued:
+        fb = []
+        if overlaps:
+            fb += ["YOUR PREVIOUS PLAN FAILED AN INDEPENDENCE AUDIT. The pairs "
+                   "below were found to overlap; keep every strand that is "
+                   "not named, and move the flagged strands to genuinely "
+                   "different territory (different custodian, actor, "
+                   "mechanism, and kind of factor):"]
+            fb += [f"  - [{o.a}] vs [{o.b}]: {o.note}" for o in overlaps]
+        if argued:
+            fb += ["YOUR PREVIOUS PLAN FAILED THE LITERAL-ENTRY AUDIT. The "
+                   "entries below are ARGUMENTATIVE — a conclusion, a "
+                   "reading of the facts, an argument, or what people say "
+                   "about the case; restate each as plain subject matter "
+                   "(a place, object, record, procedure, arrangement, "
+                   "condition, act or event):"]
+            fb += [f"  - [{a.strand}] {a.entry!r}: {a.note}" for a in argued]
+        fb += ["", "Previous plan, for reference:"]
+        fb += [f"  [{h.branch_id}] {h.domain}" for h in plan.branch_hints]
+        plan = _ask(feedback="\n".join(fb))
+        overlaps, argued = audit_plan(client, graph, hypothesis, plan)
+    return plan, overlaps, argued
 
 
 def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
@@ -315,8 +361,9 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
                                  user=user)
         hypothesis, world, tone = core.hypothesis, core.world, core.tone
 
-    plan, overlaps = select_branch_subtopics(
+    plan, overlaps, argued = select_branch_subtopics(
         client, graph, hypothesis, world, tone, extra_hint=domain_hint)
     return Topic(hypothesis=hypothesis, world=world, tone=tone,
                  branch_hints=plan.branch_hints,
-                 subtopic_overlaps=overlaps)
+                 subtopic_overlaps=overlaps,
+                 subtopic_argumentative=argued)

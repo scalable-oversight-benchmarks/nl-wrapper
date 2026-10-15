@@ -45,7 +45,7 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
             return RestatementVerdict(restatement=bool(hit),
                                       note="the part just restates the whole"
                                       if hit else "")
-        if kind == "annotate_repair" and "PART of what that whole MEANS" in user:
+        if kind == "annotate_repair" and "one concrete condition of the whole" in user:
             repair_fb.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 

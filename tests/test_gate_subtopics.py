@@ -49,7 +49,7 @@ def test_branch_call_is_branches_only_and_audited():
         seen["system"], seen["user"] = system, user
         return _clean_plan()
 
-    plan, overlaps = topic_select.select_branch_subtopics(
+    plan, overlaps, _argued = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t")
     assert overlaps == []
     assert "`subtopics` ladder" in seen["user"]
@@ -78,7 +78,7 @@ def test_audit_overlap_triggers_one_repair_reask():
         calls["branches"].append(user)
         return _clean_plan()
 
-    plan, overlaps = topic_select.select_branch_subtopics(
+    plan, overlaps, _argued = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t")
     assert overlaps == [] and calls["audits"] == 2
     assert len(calls["branches"]) == 2
@@ -98,7 +98,7 @@ def test_audit_self_pair_is_filtered():
                 SubtopicOverlap(a="b1", b="b1", note="itself")])
         return _clean_plan()
 
-    plan, overlaps = topic_select.select_branch_subtopics(
+    plan, overlaps, _argued = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t")
     assert overlaps == []
 

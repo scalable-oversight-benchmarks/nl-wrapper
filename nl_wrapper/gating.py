@@ -167,7 +167,10 @@ def mint_header(effects):
             "actor or institution whose conduct any strand reads (one "
             "actor's decisions all flow from one underlying assessment "
             "and would rise and fall together); prefer definitional, "
-            "procedural, technical, or third-party conditions.")
+            "procedural, technical, or third-party conditions. Name "
+            "SUBJECT MATTER (a procedure, record, arrangement, "
+            "condition), never a conclusion, a reading of the facts, "
+            "or what people say about the case.")
 
 
 def mint_item(mkey, ucs, effect):

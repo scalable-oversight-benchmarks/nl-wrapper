@@ -396,6 +396,11 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
              for o in topic.subtopic_overlaps]
           if getattr(topic, "subtopic_overlaps", None) else
           ["subtopic audit: clean"]),
+        *([f"subtopic audit: {len(topic.subtopic_argumentative)} "
+           f"argumentative entr(ies) left after repair:"]
+          + [f"  {a.strand}: {_trunc(a.entry, 60)} — {_trunc(a.note, 50)}"
+             for a in topic.subtopic_argumentative]
+          if getattr(topic, "subtopic_argumentative", None) else []),
     ])
 
     # ── Stage 2: annotate (one node per call, hypothesis outward) + dedup ──
@@ -562,6 +567,12 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         refuse_unsupported_definitions(
             (c["target"], c["operator"]) for c in graph.get("conjunctions") or []
             if c.get("operator"))
+    # definitions no claim can be written for (the hypothesis as a part,
+    # or linked parts): decorated anyway, but warned and recorded
+    input_warnings = [w["note"] for w in pf_core.definition_problems(graph)]
+    for w in input_warnings:
+        log(f"WARNING (input): {w} — this definition cannot be written as a "
+            f"separate fact; tools/generate_cg.py skips such seeds")
     p = _prepare(client, graph, seed_topic=seed_topic,
                  domain_hint=domain_hint, tone_hint=tone_hint,
                  concurrency=concurrency,
@@ -582,6 +593,8 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         ckpt=p["save_ckpt"], fuzzy=fuzzy,
         extras_out=extras)
     qc_report = structure_qc_report(qc_report)
+    if input_warnings:
+        qc_report["input_warnings"] = input_warnings
     gold = describe.enrich(graph, glossary,
                            blurbs=blurbs,
                            relations=relations,
@@ -747,10 +760,15 @@ def _issue_targets(check, f):
     if check == "gate_text_gate" or (check == "band_words"
                                      and f.get("item") == "gate_text"):
         return [("edge", (f.get("gate"), f.get("target")))]
-    if check == "band_words" and f.get("item") == "evidence":
+    if check in ("band_words", "necessity_words") and f.get("item") == "evidence":
         return [("evidence", f.get("node"))]
+    if check in ("band_words", "necessity_words") and f.get("item") == "gate_text":
+        return [("edge", (f.get("gate"), f.get("target")))]
+    if check == "entity_sources":
+        return [("evidence", n) for n in f.get("nodes") or []]
     if check == "constituent_gate":
-        return [("edge", (p.get("part"), f.get("whole"))) for p in f.get("parts") or []]
+        return [("edge", (p.get("part"), f.get("whole")))
+                for p in (f.get("parts") or f.get("misfits") or [])]
     if check == "constituent_screen":
         return [("edge", (f.get("part"), f.get("whole")))]
     if check in _EVIDENCE_CHECKS and f.get("node"):
@@ -957,6 +975,9 @@ def oracle_mock(graph):
     def prop(nid):
         return f"claim {nid} holds"
 
+    # the mock topic names the hypothesis "claim hypothesis holds"
+    hyp_ids = {"hypothesis": pf_core.hypothesis_id(graph["nodes"]) or "hypothesis"}
+
     def _factor_reasons(pairs):
         return [EdgeFactors(source=s, target=t,
                             if_true=_mock_factor_clause(efac[(s, t)][0], True),
@@ -972,17 +993,19 @@ def oracle_mock(graph):
                              re.findall(r"target (\S+)", user)))
             return ChunkEdgeFactors(reasons=_factor_reasons(pairs))
         if kind == "evidence":
-            ids = re.findall(r"^\s+- (\S+): \"", user, flags=re.M)
+            # the claims to write come first; the case's other claims and
+            # the reports already on file follow in their own sections
+            ids = re.findall(r"^\s+- (\S+): \"", user.split("\n\n")[0], flags=re.M)
             def _ev(i):
                 e = eev[i]
                 if e.get("factor") is not None:
                     return NodeEvidence(
-                        node_id=i,
+                        node_id=i, source=f"the {i} archive",
                         observation=f"{i} archive logs {i} report {i} filed",
                         effect=f"the odds of the claim move by a factor "
                                f"{e['factor']:.3f} given this report")
                 return NodeEvidence(
-                    node_id=i,
+                    node_id=i, source=f"the {i} archive",
                     observation=f"{i} archive logs {i} report {i} filed",
                     effect=f"such a report is near {e['p_if'] * 100:.0f}% "
                            f"likely to appear if the claim holds",
@@ -1046,6 +1069,17 @@ def oracle_mock(graph):
                 for i in ids])
         if kind == "qc_restatement":
             return RestatementVerdict(restatement=False, brings_about=True)
+        if kind == "entity_register":
+            from .schemas import EntityRegister
+            return EntityRegister()
+        if kind == "qc_claims_strength":
+            # the oracle reads the link straight off the graph: the mock
+            # names every claim "claim <id> holds"
+            from .schemas import ClaimsFactorEstimate
+            ids = re.findall(r'"claim (\S+) holds"', user)
+            key = tuple(hyp_ids.get(i, i) for i in ids[:2])
+            up, down = efac.get(key, (1.0, 1.0))
+            return ClaimsFactorEstimate(up=up or 1.0, down=down or 1.0)
         if kind == "qc_coparents":
             return IndependenceVerdict(independent=True)
         if kind == "qc_gate_family":

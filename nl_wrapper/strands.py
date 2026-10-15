@@ -87,7 +87,7 @@ def node_strands_for(graph, topic, chunk, branch_labels):
     return out
 
 
-def cluster_pairs(graph, topic, glossary, hyp_id):
+def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
     """Strand-pair jobs for the cluster gate: every pair of strands from
     the strand map (branches + minted gate node strands) whose members
     are annotated. Cross-branch (and uc x other-strand) pairs meet only
@@ -117,6 +117,9 @@ def cluster_pairs(graph, topic, glossary, hyp_id):
                 attacked_tgt[lab] = e["target"]
     hints = {frozenset((o.a, o.b)): o.note
              for o in getattr(topic, "subtopic_overlaps", []) or []}
+    # the entity register's cross-strand things (`entity_hints`)
+    for key, note in (entity_hints or {}).items():
+        hints[key] = f"{hints[key]}; {note}" if key in hints else note
     labs = [st["label"] for st in strands if members.get(st["label"])]
     out = []
     for i, la in enumerate(labs):

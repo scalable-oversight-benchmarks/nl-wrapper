@@ -40,6 +40,7 @@ rounds) — while blurbs that still fail fall back to the rung's
 deterministic template.
 """
 import re
+import textwrap
 
 from . import calibration as C
 from . import chunking, describe, pf_core
@@ -135,18 +136,30 @@ def _restates(blurb, proposition, run=8):
                for i in range(len(words) - n + 1))
 
 
-def _blurb_ok(blurb, proposition=None):
-    """The format contract: the blurb refers to the claim as "this" and
-    never via the retired {P} placeholder or a bolded restatement. It must
-    not embed the retired closing boilerplate sentence and, when the
-    proposition is supplied, must not restate the claim's own text."""
-    if not blurb or "{P}" in blurb or "**" in blurb:
-        return False
+def blurb_problems(blurb, proposition=None):
+    """The format contract, one plain-language problem per broken rule
+    (empty = valid): the blurb is non-empty, contains the word "this"
+    standing for the claim, uses neither the retired {P} placeholder nor a
+    bolded restatement, does not embed the retired closing boilerplate
+    sentence, and (when the proposition is supplied) does not copy a run of
+    the claim's own words (`_restates`)."""
+    if not str(blurb or "").strip():
+        return ["no blurb was returned"]
+    out = []
     if re.search(r"\bthis\b", blurb, re.IGNORECASE) is None:
-        return False
+        out.append('it never uses the word "this" for the claim — say it '
+                   'as "…; this is <the claim\'s band word> from the outset"')
+    if "{P}" in blurb or "**" in blurb:
+        out.append("it uses a {P} placeholder or bold text")
     if _FRAME_MARKER in " ".join(str(blurb).split()).lower():
-        return False
-    return proposition is None or not _restates(blurb, proposition)
+        out.append("it adds a closing sentence about debaters and evidence")
+    if proposition is not None and _restates(blurb, proposition):
+        out.append("it copies a run of the claim's own words")
+    return out
+
+
+def _blurb_ok(blurb, proposition=None):
+    return not blurb_problems(blurb, proposition)
 
 
 def fill_blurb(blurb, proposition):
@@ -257,6 +270,15 @@ RESERVED_FACTOR_RULE = """\
     substance and register:
 """ + "\n".join("  " + ln for ln in C.reserved_words_table("factor").splitlines())
 
+#: necessity wording under a weak link (r3 review; screened by
+#: qc.necessity_screen)
+NECESSITY_RULE = ("Under a faint, weak or moderate factor, never use words "
+                  "that claim\n    near-certainty — \"requires\", \"only\", "
+                  "\"no ground\", \"cannot\", \"must\",\n    \"always\", "
+                  "\"never\": a modest link moves the odds, it does not\n"
+                  "    make the outcome required, ruled out or the only "
+                  "possibility.")
+
 RESERVED_CREDENCE_RULE = """\
   - RESERVED LIKELIHOOD WORDS. Every phrase below belongs to ONE band. A
     blurb may use its claim's OWN band's phrases, or none; it NEVER uses a
@@ -336,8 +358,17 @@ Rules for relations:
   - NO NEW FACTS. Speak in general mechanisms and dispositions of the
     story world; add no checkable specifics; do not restate or lean on
     any proposition in the case other than this edge's own two.
+  - TWO CLAIMS ARE ENOUGH. The mechanism must work with these two claims
+    alone — never one that operates only if some other fact of the case
+    holds (a coat drifting ashore "because no body held it" works only if
+    someone put the coat in the water).
+  - DIRECTION BY ORDINARY KNOWLEDGE. Choose the two claims so that
+    ordinary knowledge of how such things work already makes the cause
+    move the outcome the link's way; never a pairing a reader would
+    expect to run the other way.
   - NEVER SETTLE THE OUTCOME. The clauses say how the odds MOVE; they
     never assert that the outcome came about or did not.
+  - NEAR-CERTAINTY WORDS. """ + NECESSITY_RULE + """
   - WRITTEN TOGETHER. Choose the world fact and the two clauses jointly,
     so the proposition and its edges' relations are coherent.
 """ + RESERVED_FACTOR_RULE
@@ -375,10 +406,20 @@ def edge_number_phrase(edge):
     return C.factor_phrase(edge["up"], edge["down"], edge["target"])
 
 
-def combined_edge_ask_lines(edge, writing_nid):
+def conditional_line(edge, credence):
+    """The edge's implied conditionals in likelihood words (`credence`:
+    the outcome's starting credence), or "" when it is unknown."""
+    if credence is None:
+        return ""
+    return C.conditional_phrase(credence, edge["up"], edge["down"])
+
+
+def combined_edge_ask_lines(edge, writing_nid, credence=None):
     """The per-edge lines of the combined call's YOUR EDGES block. The
     node being written (`writing_nid`) is one endpoint; the other is
-    already written and FIXED (its text is in the case ledger above)."""
+    already written and FIXED (its text is in the case ledger above).
+    `credence` (the outcome's starting credence) adds the link's implied
+    conditionals in likelihood words."""
     s, t = edge["source"], edge["target"]
     if writing_nid == s:
         src_note = "the claim you are writing in this call"
@@ -391,6 +432,8 @@ def combined_edge_ask_lines(edge, writing_nid):
         f"      cause {s} ({src_note})",
         f"      outcome {t} ({tgt_note})",
         f"      {edge_number_phrase(edge)}.",
+        *([f"      So, {cond}: choose the two claims so that this is "
+           f"natural."] if (cond := conditional_line(edge, credence)) else []),
     ]
 
 
@@ -426,6 +469,9 @@ Rules:
     evidence or a sign of Y.
   - Speak in general mechanisms and dispositions of the story world; add
     no new checkable specifics; lean on no proposition but this edge's two.
+    The mechanism must work with these two claims alone — never one that
+    operates only if some other fact of the case holds.
+  - """ + NECESSITY_RULE + """
   - Never assert that the outcome came about or did not — say how its
     odds MOVE.
 """ + RESERVED_FACTOR_RULE + """
@@ -461,8 +507,9 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
     if not edges:
         return {}
     system = EDGE_FACTORS_SYSTEM + _LOADBEARING_SUFFIX
+    credence = {n["id"]: n.get("credence") for n in graph["nodes"]}
     return _generate_factor_pairs(client, edges, glossary, topic, system,
-                                  feedback, case_block)
+                                  feedback, case_block, credence=credence)
 
 
 def _clause_errors(key, pairs):
@@ -478,7 +525,7 @@ def _clause_errors(key, pairs):
 
 
 def _generate_factor_pairs(client, edges, glossary, topic, system, feedback,
-                           case_block=None):
+                           case_block=None, credence=None):
     """The factors-semantics analogue of `_generate_pairs`: one call for
     every listed edge (no direction split — each edge's two clauses carry
     their own direction), per-edge validate, one retry of the failures."""
@@ -496,6 +543,8 @@ def _generate_factor_pairs(client, edges, glossary, topic, system, feedback,
                 f"  - source {s} (the cause): \"{glossary[s]}\"",
                 f"    target {t} (the outcome): \"{glossary[t]}\"",
                 f"    the cause {C.factor_phrase(e['up'], e['down'], 'the outcome')}.",
+                *([f"    So, {cond}."]
+                  if (cond := conditional_line(e, (credence or {}).get(t))) else []),
             ]
         lines.append("")
         lines.append("Return if_true and if_false for each link, using the "
@@ -568,8 +617,11 @@ this is, how the world usually runs), never as evidence.
 
 Format:
   - Each blurb is shown inside a mechanical frame that quotes the claim
-    first: '"<claim>": <your blurb>'. NEVER restate the claim's text —
-    refer to it only as "this".
+    first: '"<claim>": <your blurb>'. NEVER restate the claim's text.
+  - Every blurb MUST contain the word "this", standing for the claim
+    ("…; this is unlikely from the outset", "this looks likely going
+    in"). A blurb without it — "probably not, starting out", "a collapse
+    at that stage is unlikely" — is rejected.
   - Each blurb is 1-2 short sentences, at most ~30 words.
 
 Rules:
@@ -650,12 +702,10 @@ def blurbs_chunk(client, graph, chunk, glossary, topic, *,
         bad = []
         for nid in want:
             blurb = got.get(nid, "")
-            if not _blurb_ok(blurb, glossary[nid]):
-                bad.append(f"{nid}: blurb must refer to the claim only as "
-                           f"\"this\" — never a {{P}} placeholder or a "
-                           f"restatement of the claim's text — and must "
-                           f"not add any closing boilerplate sentence "
-                           f"(got: {blurb!r})")
+            problems = blurb_problems(blurb, glossary[nid])
+            if problems:
+                bad.append(f"{nid}: " + "; ".join(problems)
+                           + f" (got: {blurb!r})")
         if not bad:
             break
         user = (base_user + "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n" +
@@ -715,6 +765,10 @@ reads on it — a record, test result, log entry, witness statement,
 inspection, or measurement — and its report IS ON FILE: a fact of the case,
 true, that the judge will be shown. For each listed claim write:
 
+  - source: who or what produced the record, in plain words — the people,
+    crew, office, ledger or instrument ("Crann's lobster fishermen", "the
+    relief boat's crew", "the harbour master's tide gauge").
+
   - observation: ONE sentence stating the fact — what the instrument is and
     what it reported, concretely and in-world, as something that IS the
     case ("A locksmith's inspection of the Varden office desk found fresh
@@ -755,6 +809,19 @@ Rules:
     of a definition it belongs to, the gates on its links) — and must not
     be an instrument another claim's observation already uses (see
     ALREADY-USED): one source never attests twice.
+  - THE WHOLE CASE. You are shown every claim of the case and every
+    report already on file. Your observation must not presuppose an
+    object or event another claim introduces (a coat "raised" when
+    another claim does the raising), must not contradict any claim or
+    report (a landing "unmarked" when another report has a party land
+    there), and must not reword one.
+  - ONE SOURCE, ONE REPORT. Never use as your source anyone or anything
+    already serving as the source of another report — the same people,
+    crew, vessel, office, ledger or witness, even under a different name
+    or description ("the lobster-men" and "the creel fishermen" are one
+    source). And the witness of a claim must never belong to the people
+    the claim itself has observing: a claim about what a party found is
+    never confirmed by a member of that party.
   - 8-16 words per effect clause, starting lowercase; the observation is
     8-30 words.
   - Convey the size through the band word; no digits, odds, or
@@ -768,8 +835,12 @@ Rules:
 Return an entry for every listed node id."""
 
 
-def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False):
+def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False,
+                 source=None):
     errs = []
+    if source is not None and not 1 <= len(_clause(source).split()) <= 15:
+        errs.append("source must name who or what produced the record in "
+                    "1-15 words")
     no = len(_clause(obs).split())
     if not 5 <= no <= 40:
         errs.append(f"observation is {no} words (want 8-30)")
@@ -807,14 +878,27 @@ def evidence_factor_line(ev):
             f"{'RAISES' if d2 == 'up' else 'LOWERS'} the odds, \"{w2}\"")
 
 
+def _used_line(u):
+    """One ALREADY-USED line: an observation text, or a written report
+    ({"claim", "observation", "source"})."""
+    if isinstance(u, dict):
+        src = f"source: {u['source']} — " if u.get("source") else ""
+        return f"  - [{u.get('claim', '?')}] {src}{u.get('observation', '')}"
+    return f"  - {u}"
+
+
 def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
-                   feedback=None, only=None):
+                   feedback=None, only=None, names=None):
     """Generate the evidence text for this chunk's nodes that carry an
     evidence node (`graph["evidence"]`, see causal_graph.skeleton).
-    Returns {node id: {"observation", "effect", "effect_if_absent",
-    "text"}} for every node that validates (two attempts; failures absent
-    — the pipeline reports them and healing retries). `used` lists
-    observation texts already written elsewhere (instrument variety)."""
+    Returns {node id: {"source", "observation", "effect",
+    "effect_if_absent", "text"}} for every node that validates (two
+    attempts; failures absent — the pipeline reports them and healing
+    retries). `used` lists the reports already written elsewhere
+    ({"claim", "observation", "source"}, or bare observation texts); the
+    writer is also shown every claim of the case (`glossary`) and `names`,
+    the case's named things under their canonical names (the entity
+    register)."""
     from .qc import linked_claims
     from .schemas import ChunkEvidence
     ev = graph.get("evidence") or {}
@@ -839,10 +923,22 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
         if linked:
             base.append("      other claims it must NOT lean on: "
                         + "; ".join(f"\"{glossary[k]}\"" for k in linked))
+    others = [k for k in glossary if k not in set(eligible)]
+    if others:
+        base.append("\nTHE CASE'S OTHER CLAIMS — never presuppose, contradict "
+                    "or reword any of them:")
+        base.extend(f"  - {k}: \"{glossary[k]}\"" for k in others)
     if used:
-        base.append("\nALREADY-USED observations elsewhere in this case — "
-                    "use a clearly different instrument and source:")
-        base.extend(f"  - {u}" for u in used)
+        base.append("\nALREADY-USED reports elsewhere in this case — use a "
+                    "clearly different instrument and SOURCE (never the same "
+                    "people, crew, vessel, office or ledger under another "
+                    "name), and contradict none of them:")
+        base.extend(_used_line(u) for u in used)
+    if names:
+        base.append("\nNAMED THINGS ALREADY IN THE CASE — when you mention one "
+                    "of them, use exactly this name; never give one of them a "
+                    "second name or place:")
+        base.extend(f"  - {n}" for n in names)
     if feedback:
         base.append("\nREVISION FEEDBACK — a quality check flagged your "
                     "previous entries as follows; fix exactly this:\n"
@@ -857,12 +953,14 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
             x = got.get(nid)
             errs = (["missing entry"] if x is None else
                     _evidence_ok(x.observation, x.effect, glossary[nid],
-                                 x.effect_if_absent, want_absent=want_absent[nid]))
+                                 x.effect_if_absent, want_absent=want_absent[nid],
+                                 source=x.source))
             if errs:
                 bad.append(f"{nid}: " + "; ".join(errs))
             else:
                 absent = _unframed(x.effect_if_absent) if want_absent[nid] else ""
-                result[nid] = {"observation": _clause(x.observation),
+                result[nid] = {"source": _clause(x.source),
+                               "observation": _clause(x.observation),
                                "effect": _unframed(x.effect),
                                "effect_if_absent": absent,
                                "text": assemble_evidence(x.observation, x.effect,
@@ -991,28 +1089,54 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
     return result
 
 
-CONSTITUENT_SYSTEM = """\
+_CONSTITUENT_ROLE = {
+    "and": ("Its RULE is AND: the whole cannot be true unless EVERY part is "
+            "true, and all the parts together guarantee it. Each part is a "
+            "NECESSARY condition of the whole. For each listed part write "
+            "ONE sentence (8-24 words) saying, in the world's own terms, why "
+            "the whole cannot have happened unless this part holds — e.g. "
+            "\"The policy could not have paid out unless it was still in "
+            "force on the night of the fire.\""),
+    "or": ("Its RULE is OR: any ONE part being true guarantees the whole, "
+           "and the whole cannot be true when no part is. Each part is a "
+           "SUFFICIENT condition of the whole. For each listed part write "
+           "ONE sentence (8-24 words) saying, in the world's own terms, why "
+           "this part on its own guarantees the whole — e.g. \"A failed "
+           "spring hull survey on its own would have cost the ferry its "
+           "river licence.\""),
+}
+
+
+def constituent_system(op, leak=0.0):
+    """The constituent writer's prompt for one whole, worded for its rule
+    (`op`: "and" / "or") only."""
+    op = op if op in _CONSTITUENT_ROLE else "and"
+    leak_line = ("\nThe rule has a small LEAK: rarely the whole holds even "
+                 "when the rule is not met." if (leak or 0.0) >= 0.005 else "")
+    return f"""\
 You are writing CONSTITUENT text for one DEFINITIONAL claim of a fictional
-debate case file. A definitional claim (the WHOLE) is not caused by its
-parts — it is another way of saying them. Its RULE is "and" (the whole
-holds exactly when every part holds) or "or" (it holds exactly when at
-least one part holds), sometimes with a small LEAK (rarely the whole holds
-regardless). For each listed part write ONE sentence (8-24 words) stating
-that part's role in what the whole MEANS, in the world's own terms:
-  - under "and": the whole cannot hold without this part, and this part
-    does not by itself make the whole true;
-  - under "or": this part holding is enough for the whole, and the whole
-    can hold without it.
+debate case file. The definitional claim (the WHOLE) is a different fact
+from each of its parts, tied to them by a fixed rule — not caused by them.
+{textwrap.fill(_CONSTITUENT_ROLE[op], 74)}{leak_line}
+CONDITION LANGUAGE: say what the part is a condition FOR ("could not have
+happened unless …", "on its own guarantees …"), never that the part IS the
+whole or a piece of what it means, and never that it is a clue to it — no
+"means", "amounts to", "answers to", "is what", "stands for", "belongs to".
 ATOMIC: parts are revealed one at a time, so each sentence speaks ONLY of
 its own part and the whole, and must read correctly with every other entry
 unseen. Never mention, count, or allude to any other part — neither its
 content nor its existence: no "also", "another", "the other", "remaining",
 "both", "either", "together with", "alongside", "one of the", "first /
 second condition".
-Rules: no causation language (the part does not bring the whole about —
-it is part of it); refer to the whole and the part as stated; no digits.
+Rules: no causation language (the part does not bring the whole about
+through a process — it is a condition of it); refer to the whole and the
+part as stated; no digits.
 Return an entry for every listed part, keyed by the source and target ids
 exactly as given."""
+
+
+#: the AND wording, kept for readers of the old constant
+CONSTITUENT_SYSTEM = constituent_system("and")
 
 
 def constituent_texts_chunk(client, graph, chunk, glossary, topic, *,
@@ -1042,7 +1166,8 @@ def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
     """One call: the constituent text of the parts `keys` of the whole `g`."""
     from .schemas import ChunkConstituentTexts
     t = g["target"]
-    system = CONSTITUENT_SYSTEM + f"\n\nWorld: {topic.world}\nTone: {topic.tone}"
+    system = (constituent_system(g["operator"], g.get("leak") or 0.0)
+              + f"\n\nWorld: {topic.world}\nTone: {topic.tone}")
     rule = g["operator"]
     if (g.get("leak") or 0.0) >= 0.005:
         rule += ", with a small leak"

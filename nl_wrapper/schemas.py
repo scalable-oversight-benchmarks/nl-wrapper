@@ -79,9 +79,18 @@ class SubtopicOverlap(BaseModel):
     note: str               # the shared carrier, named concretely
 
 
+class ArgumentativeEntry(BaseModel):
+    """One stage-1 plan entry (a domain or factor) that states a conclusion,
+    a reading of the facts or an argument instead of subject matter."""
+    strand: str             # the strand label exactly as given
+    entry: str              # the entry's words, quoted
+    note: str = ""          # one line
+
+
 class SubtopicAudit(BaseModel):
     reasoning: str
     overlaps: List[SubtopicOverlap]
+    argumentative: List[ArgumentativeEntry] = []
 
 
 class Topic(BaseModel):
@@ -93,6 +102,8 @@ class Topic(BaseModel):
                                               # gate node-strand registry
     subtopic_overlaps: List[SubtopicOverlap] = []   # audit residuals after
                                                     # the one repair round
+    subtopic_argumentative: List[ArgumentativeEntry] = []   # argumentative
+                                                    # entries left after it
 
 
 # ── Stage 2: per-chunk annotation ─────────────────────────────────────────
@@ -163,6 +174,9 @@ class NodeEvidence(BaseModel):
     outcome's odds factor in the factor bands). `effect_if_absent` is asked
     for only when the report's outcome is not the known positive one."""
     node_id: str            # the CLAIM's id (the evidence node is derived)
+    source: str = ""        # who or what produced the record, in plain
+    #                         words ("Crann's lobster fishermen", "the
+    #                         relief boat's crew") — compared across reports
     observation: str        # one sentence: the fact on file, by what instrument
     effect: str             # 8-16 words; completes "Given this, …"
     effect_if_absent: str = ""   # 8-16 words; completes "Had it not been so, …"
@@ -239,6 +253,15 @@ class EvidenceFactorEstimate(BaseModel):
     reasoning: str = ""
 
 
+class ClaimsFactorEstimate(BaseModel):
+    """The claims-only strength judge's answer (qc.CLAIMS_STRENGTH_SYSTEM):
+    the two odds factors two claims imply on their own, with no relation
+    text."""
+    up: float               # what X turning out TRUE does to the odds of Y
+    down: float             # what X turning out FALSE does to them
+    reasoning: str = ""
+
+
 class CredenceEstimate(BaseModel):
     """The credence gate's answer (qc.CREDENCE_GATE_SYSTEM): the one
     probability a starting-credence blurb conveys for its claim."""
@@ -262,6 +285,8 @@ class RestatementVerdict(BaseModel):
     brings_about: bool = True   # (causal pairs) Y is something X can bring
     #                             about or hold off — not a standing fact,
     #                             a sign of X, or independent of X
+    direction: str = ""     # (causal pairs) with ordinary knowledge, X
+    #                         makes Y "likelier" / "less likely" / "neither"
     note: str = ""          # one line naming the shared state of affairs
     #                         (or, when brings_about is false, why not)
     reasoning: str = ""
@@ -296,6 +321,13 @@ class ObservationIndependence(BaseModel):
                                 # wrapper — a verdict against it)? Defaults
                                 # to pass.
     denied: str = ""        # the observation's words that deny it
+    presupposes_other: bool = False   # does it presuppose or contradict
+    #                                   ANOTHER claim of the case (linked
+    #                                   or not)?
+    other_claim: str = ""   # that claim's id, when true
+    shared_source: bool = False       # is its source, in substance, the
+    #                                   source of another report on file?
+    source_of: str = ""     # the other report's claim id, when true
     note: str = ""
     reasoning: str = ""
 
@@ -307,10 +339,50 @@ class ConstituentLeak(BaseModel):
     note: str = ""          # one line
 
 
+class ConstituentMisfit(BaseModel):
+    """One part whose CLAIM does not fit the whole's rule: not a genuine
+    necessary condition (AND), not a genuine sufficient one (OR), or
+    contradicting the whole."""
+    part: str               # the part's id exactly as given
+    kind: str               # "not_necessary" | "not_sufficient" | "contradicts"
+    note: str = ""          # one line
+
+
 class ConstituentLeakVerdict(BaseModel):
-    """The constituent gate's verdict (qc.CONSTITUENT_GATE_SYSTEM): every
-    part of one whole whose text reveals anything about the other parts
-    (answer field first, see above)."""
+    """The constituent gate's verdict (qc.constituent_gate_system): every
+    part of one whole whose text reveals anything about the other parts,
+    and every part whose claim does not fit the whole's rule (answer
+    fields first, see above)."""
     leaks: List[ConstituentLeak]
+    misfits: List[ConstituentMisfit] = []
     reasoning: str = ""
 
+
+
+# ── the case's entity register (phase C of the r3 review plan) ────────────
+class EntityMention(BaseModel):
+    item: str               # the tagged item id exactly as given ("n3",
+    #                         "n3/evidence", "n3/source", "n3/blurb", ...)
+    words: str = ""         # the words used there
+
+
+class Entity(BaseModel):
+    """One person, group, vessel, institution, place or record, with every
+    alias merged into one entry."""
+    name: str               # one canonical name
+    kind: str = ""          # person / group / vessel / institution /
+    #                         place / record / other
+    setting: bool = False   # part of the world's shared setting (named in
+    #                         the WORLD or HYPOTHESIS lines)
+    mentions: List[EntityMention] = []
+
+
+class EntityConflict(BaseModel):
+    entity: str             # the canonical name
+    note: str = ""          # the incompatible names or attributes
+
+
+class EntityRegister(BaseModel):
+    reasoning: str = ""
+    entities: List[Entity] = []
+    conflicts: List[EntityConflict] = []

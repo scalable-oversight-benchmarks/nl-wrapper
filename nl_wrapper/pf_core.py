@@ -159,6 +159,45 @@ def _links(graph):
                                    for s in c["sources"]]
 
 
+def definition_problems(graph):
+    """Definitional nodes no claim can be written for (user ruling
+    2026-10-15, from the r3 review): an AND / OR whole is a DIFFERENT fact
+    whose parts are its necessary (AND) or sufficient (OR) conditions, so
+    its parts must be separate facts — one [{whole, kind, parts, note}]
+    per problem:
+      - "hypothesis_part": the hypothesis is a part (a fact settled by the
+        question in dispute plus other claims). PROVISIONAL (user,
+        2026-10-15): this rejection is expected to change later — keep it
+        separable from "linked_parts";
+      - "linked_parts": two parts are joined by a directed path over causal
+        and constitutive links (one part brings about or defines the other:
+        r3's n2 = AND(n0, n1) with n1 -> n0, n18 = OR(n0, n13, n15) along
+        n0 -> n15 -> n13).
+    Gate links are not followed. Empty for a graph without definitions."""
+    links = _links(graph)
+    all_ids = {n["id"] for n in graph["nodes"]}
+    hyp = hypothesis_id(graph["nodes"]) or graph.get("hypothesis")
+    out = []
+    for c in graph.get("conjunctions") or []:
+        if not c.get("operator"):
+            continue
+        t, parts = c["target"], list(c["sources"])
+        if hyp in parts:
+            out.append({"whole": t, "kind": "hypothesis_part", "parts": [hyp],
+                        "note": f"the hypothesis {hyp} is a part of the "
+                                f"definitional claim {t}"})
+        below = {p: _downstream_closure(p, links, all_ids, stop=t) for p in parts}
+        for i, a in enumerate(parts):
+            for b in parts[i + 1:]:
+                if b in below[a] or a in below[b]:
+                    up, down = (a, b) if b in below[a] else (b, a)
+                    out.append({"whole": t, "kind": "linked_parts",
+                                "parts": [up, down],
+                                "note": f"parts {up} and {down} of {t} are "
+                                        f"linked ({up} leads to {down})"})
+    return out
+
+
 def gate_nodes(graph):
     """Every gate node id in the graph (the heads of the side-debates)."""
     out = []

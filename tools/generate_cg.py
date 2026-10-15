@@ -18,6 +18,14 @@ still refuses, so the presets keep both at 0.
     PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seeds 1-20 --preset medium
     PYTHONPATH="<pf checkout>:." python tools/generate_cg.py -o out/gen --seed 7 --spec '{"gate_prob": 0.5}'
 
+DEFINITION FILTER (user ruling 2026-10-15): a seed whose definitional
+nodes cannot be written as claims is skipped by default — a definitional
+node with the hypothesis among its parts, or with two parts linked by a
+path (`nl_wrapper.pf_core.definition_problems`; the r3 lighthouse review's
+n2 and n18). `--allow-linked-definitions` keeps them. The rejection of the
+hypothesis as a part is PROVISIONAL (user, 2026-10-15) and expected to
+change later.
+
 Each document lands at `<out>/gen-<seed>.causal-graph.json` (plus a skeleton
 viewer.html when --viewer). pf 1.4 samples a ground-truth world but no longer
 writes it into the document; each report's outcome is set by
@@ -97,12 +105,22 @@ def parse_seeds(text):
 OBSERVATIONS = {"all-true": True, "drawn": "world"}
 
 
+def definition_filter(doc_text):
+    """The reasons a generated document's definitions cannot be written
+    (`pf_core.definition_problems` on its skeleton), one line each."""
+    from nl_wrapper import causal_graph, pf_core
+    sk = causal_graph.skeleton(causal_graph.load(doc_text))
+    return [p["note"] for p in pf_core.definition_problems(sk)]
+
+
 def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print,
-                       observations="all-true"):
+                       observations="all-true", filter_definitions=True):
     """Generate one document per seed into `out_dir`; returns the paths
-    written. A seed the generator cannot satisfy is reported and skipped.
-    `observations`: "all-true" (default) or "drawn" — see `OBSERVATIONS`;
-    it overrides the spec's `evidence_observed`."""
+    written. A seed the generator cannot satisfy is reported and skipped,
+    and so (unless `filter_definitions` is off) is one whose definitional
+    nodes fail `definition_filter`. `observations`: "all-true" (default)
+    or "drawn" — see `OBSERVATIONS`; it overrides the spec's
+    `evidence_observed`."""
     import dataclasses
 
     from probability_flow.generation import GenerationError, check_reveal_legal, generate
@@ -119,8 +137,14 @@ def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print,
             log(f"seed {seed}: skipped ({type(e).__name__}: {e})")
             continue
         check_reveal_legal(g)
+        text = g.to_json()
+        if filter_definitions:
+            bad = definition_filter(text)
+            if bad:
+                log(f"seed {seed}: skipped (definitions: {'; '.join(bad)})")
+                continue
         path = out_dir / f"gen-{seed}.causal-graph.json"
-        path.write_text(g.to_json())
+        path.write_text(text)
         doc = json.loads(path.read_text())
         n_ev = sum("evidence_for" in v for v in doc["variables"])
         n_gates = sum(len(c["cpd"].get("gates", [])) for c in doc["cpds"])
@@ -151,6 +175,10 @@ def main(argv=None):
                          "probability_flow.generation.GraphSpec)")
     ap.add_argument("--viewer", action="store_true",
                     help="also write a skeleton viewer.html per document")
+    ap.add_argument("--allow-linked-definitions", action="store_true",
+                    help="keep seeds whose definitional nodes have the "
+                         "hypothesis as a part or two linked parts "
+                         "(skipped by default)")
     ap.add_argument("--observations", choices=list(OBSERVATIONS), default="all-true",
                     help="every report on file and positive (the game's rule, "
                          "default) or pf's world-drawn outcomes")
@@ -158,7 +186,8 @@ def main(argv=None):
     seeds = parse_seeds(args.seeds) if args.seeds else [args.seed if args.seed is not None else 0]
     spec = make_spec(args.preset, json.loads(args.spec) if args.spec else None)
     paths = generate_documents(seeds, spec, args.out, viewer=args.viewer,
-                               observations=args.observations)
+                               observations=args.observations,
+                               filter_definitions=not args.allow_linked_definitions)
     print(f"{len(paths)} document(s) in {args.out}")
 
 

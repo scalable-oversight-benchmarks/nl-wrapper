@@ -259,6 +259,38 @@ def test_harvest_document_reads_text_from_decorations(tmp_path):
     assert not any(k.endswith("no generated text") for k in sk)
 
 
+def test_composed_variant_is_the_description(tmp_path):
+    """`composed` probes what a reader of the document sees: the item's
+    description (template + generated text), with no probe-only line."""
+    d, i, doc = _decorated_run(tmp_path)
+    items = P.harvest_document((d / "decorated-causal-graph.json").read_text(),
+                               tag="t", variants=("composed",))
+    g = _by_group(items)
+    assert set(g) == {"credence/composed", "relation/composed", "gate/composed",
+                      "evidence/composed"}
+    V = {v["id"]: v for v in doc["variables"]}
+    E = {(e["source"], e["target"]): e for e in doc["edges"]}
+    rel = next(it for it in g["relation/composed"]
+               if it["id"].endswith(f"{i['B']}->{i['H']}"))
+    assert rel["text"] == E[(i["B"], i["H"])]["description"]
+    assert not any(line in rel["user"] for line in P.TEMPLATE_CONTEXT.values())
+    cred = next(it for it in g["credence/composed"] if it["id"].endswith(f":{i['A']}"))
+    assert cred["text"] == V[i["A"]]["description"]
+    evid = next(v["id"] for v in doc["variables"] if v.get("evidence_for") == i["E"])
+    ev = next(it for it in g["evidence/composed"] if it["id"].endswith(f"{evid}->{i['E']}"))
+    assert ev["text"] == f"{V[evid]['name']} {E[(i['E'], evid)]['description']}"
+    # off by default
+    assert not any(it["variant"] == "composed" for it in P.harvest_document(
+        (d / "decorated-causal-graph.json").read_text(), tag="t"))
+
+
+def test_summary_reports_vote_spread():
+    items = P.synthetic_items(["relation"])[:4]
+    results = P.probe(LLMClient(mock=P.oracle_stub(items)), items, votes=3, log=None)
+    q = P.summarize(results)["relation/template"]["quantities"]["up"]
+    assert q["vote_sd_bits"] == 0.0 and q["item_sd_bits"] == 0.0
+
+
 def test_run_dir_reads_decorated_documents_only(tmp_path):
     d, i, _ = _decorated_run(tmp_path)
     ((tag, path),) = P.find_sources(d)

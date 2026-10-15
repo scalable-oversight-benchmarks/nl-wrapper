@@ -163,7 +163,7 @@ def test_judged_check_names_parts_in_one_call():
 
     parts = [("b", "The waiver is signed", "The claim needs the waiver."),
              ("c", "The levee holds", "The claim needs the levee.")]
-    f = qc.check_constituents(LLMClient(mock=stub), "w", "The claim", parts)
+    (f,) = qc.check_constituents(LLMClient(mock=stub), "w", "The claim", parts)
     assert len(seen) == 1
     assert "The claim needs the waiver." in seen[0]
     assert "The claim needs the levee." in seen[0]

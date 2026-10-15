@@ -119,6 +119,15 @@ Rules for propositions:
             a single vote."
       GOOD: "Public ticket sales at the Velnor station passed two million
             marks in its first year open."
+    A claim is never about what people BELIEVE, SAY, AGREE, SUSPECT or
+    REPORT about the case's own question or its events — testimony,
+    rumour, a shared account, a settled local opinion. Those are readings
+    of the facts, and drawing them is the judge's job; state the fact
+    itself.
+      BAD:  "The Vell dock families told the inquiry with one voice that
+            the river had taken the clerk."  (an account of the question)
+      GOOD: "The Vell river bailiffs dragged the lower weir pool for three
+            days after the clerk went missing."
   - SPECIFIC AND NEWSWORTHY. Each proposition must be a specific, contingent,
     event-shaped claim a reader could NOT have guessed before it was stated:
     its content is news, not background (how likely it is to hold is a
@@ -246,6 +255,15 @@ Rules for propositions:
     "a second series" tell the reader an earlier, unshown claim exists.
     State the act as its own named act — or name the earlier act inside
     the same sentence.
+    Never PRESUPPOSE an object or event that another claim introduces
+    ("the coat raised at the cove", "the sale of the Fairlie ground",
+    "the letter he forged"): every claim must make sense whether every
+    other claim is true or false, so ANY combination of the case's claims
+    being true and false describes a coherent world.
+      BAD:  "The ledger recovered from the Vell cellar was written in two
+            hands."  (presupposes a recovery another claim reports)
+      GOOD: "The Vell harbour ledger for the spring quarter was written in
+            two hands."
     Never state a COUNT, TOTALITY, or UNIQUENESS over the case's own
     records, exhibits, or events — "the only surviving text", "the sole
     archived capture", "the original message" (implying a copy exists
@@ -635,12 +653,40 @@ def _conj_rule(op, leak=0.0):
 
 
 def _part_role(op):
-    """What ONE part does for the whole, per operator (AND / OR)."""
+    """What ONE part is for the whole, per operator (AND / OR): a condition
+    between two different facts (user ruling 2026-10-15), never a piece of
+    what the whole means."""
     if op == "and":
-        return "one of the conditions it requires — it cannot hold without this"
+        return ("a NECESSARY condition of it — it cannot be true unless "
+                "this claim is true, though this claim alone does not make "
+                "it true")
     if op == "or":
-        return "one of the ways it can hold — this alone suffices"
+        return ("a SUFFICIENT condition of it — if this claim is true it is "
+                "true, though it can be true without this claim")
     return f"one of its parts under the rule '{op}'"
+
+
+#: the definitional whole's line, per operator: ONE fact of its own, tied
+#: to its parts as necessary (AND) or sufficient (OR) conditions, with one
+#: worked example each
+_WHOLE_RULE = {
+    "and": ("Write it as ONE fact of its own — a DIFFERENT fact from each of "
+            "them, never a list, summary or rewording of them — that cannot "
+            "be true unless every one of them is true, and that all of them "
+            "together guarantee: each is a NECESSARY condition of it, and it "
+            "contradicts none of them. (E.g. whole \"Halvard's Harrow Mill "
+            "policy paid out in full\" over \"The policy was in force on the "
+            "night of the fire\" and \"The loss adjuster ruled the fire "
+            "accidental\".)"),
+    "or": ("Write it as ONE fact of its own — a DIFFERENT fact from each of "
+           "them, never a list, summary or rewording of them — that ANY ONE "
+           "of them guarantees on its own, and that cannot be true when none "
+           "of them is: each is a SUFFICIENT condition of it, and it "
+           "contradicts none of them. (E.g. whole \"The Merrow ferry lost "
+           "its river licence\" over \"The ferry failed its spring hull "
+           "survey\" and \"The ferry's master was convicted of carrying "
+           "passengers drunk\".)"),
+}
 
 
 def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
@@ -744,8 +790,12 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                 nb.append(gating.notice(eid, s, nid, uc, status,
                                         gating.gate_effect(e)))
     # a conjunctive effect: the joint effect of its members, all of which
-    # are written before it; conjunction links carry no relation text
-    if nid in geo.down and nid in geo.conj_sources:
+    # are written before it; conjunction links carry no relation text. A
+    # DEFINITIONAL whole (one with an operator) on either side takes the
+    # definition wording below — r3's effect-side n18 (OR) was told here
+    # that ALL its parts hold
+    if (nid in geo.down and nid in geo.conj_sources
+            and not geo.conj_meta.get(nid, {}).get("operator")):
         members = geo.conj_sources[nid]
         lab = ", ".join(_fellow_label(m) for m in members)
         nb.append(f"  - it is the JOINT effect of {lab}: it comes about only "
@@ -753,17 +803,16 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                   f"joint outcome, no relation text for its links); "
                   f"write an OUTCOME that requires each of them")
     elif nid in geo.conj_sources:
-        # a DEFINITIONAL whole on the cause side: written before its parts
-        # (target first), which are then written AS PARTS OF IT
+        # a DEFINITIONAL whole: written before its parts on the cause side,
+        # after them on the effect side; its parts are conditions of it
         members = geo.conj_sources[nid]
         meta = geo.conj_meta.get(nid, {})
-        rule = _conj_rule(geo.conj_ops.get(nid, "and"), meta.get("leak") or 0.0)
-        nb.append(f"  - it is DEFINED by its constituents "
+        op = geo.conj_ops.get(nid, "and")
+        rule = _conj_rule(op, meta.get("leak") or 0.0)
+        nb.append(f"  - it is a DEFINITIONAL claim over "
                   f"{', '.join(_fellow_label(m) for m in members)}: {rule} "
-                  f"(a definition, not a causal link — its parts are "
-                  f"written after it, each as a part of what this claim "
-                  f"MEANS). Write it as ONE claim whose truth is settled "
-                  f"by those parts together, without listing them")
+                  f"(a definition, not a causal link). "
+                  f"{_WHOLE_RULE.get(op, _WHOLE_RULE['and'])}")
     for t, members in geo.conj_sources.items():
         if nid not in members:
             continue
@@ -781,11 +830,13 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         else:
             op = geo.conj_ops.get(t, "and")
             part = _part_role(op)
-            nb.append(f"  - it is a CONSTITUENT of {t} ({_fellow_label(t)}"
-                      f"{', FIXED' if t in case else ''}), alongside {lab}: "
-                      f"{rule}; this node is {part}. Write a PART of what {t} "
-                      f"means — more concrete than {t}, never a cause of it "
-                      f"and never a rewording of it")
+            nb.append(f"  - it is a CONSTITUENT of the definitional claim "
+                      f"{_fellow_label(t)}{', FIXED' if t in case else ''}, "
+                      f"alongside {lab}: {rule}; this node is {part}. Write a "
+                      f"DIFFERENT fact from {t} that is genuinely such a "
+                      f"condition of it in this world — never a cause of "
+                      f"it, never a rewording of it, never contradicting "
+                      f"or presupposing it")
     if len(as_effect_of) > 1:
         nb.append(f"    it is ONE outcome with "
                   f"{len(as_effect_of)} causes above: each must be able "
@@ -969,7 +1020,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             tail.append("YOUR EDGES — write the RELATION (two clauses) "
                         "for each of these edges in this call:")
             for e in pairs:
-                tail += _reasons.combined_edge_ask_lines(e, nid)
+                tail += _reasons.combined_edge_ask_lines(
+                    e, nid, credence=geo.nmap.get(e["target"], {}).get("credence"))
             ask = (f"Return the proposition for {nid} ONLY (one entry, "
                    f"keyed to exactly {nid}) and the two clauses for EACH "
                    f"edge under YOUR EDGES, keyed by the exact source "

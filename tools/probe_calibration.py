@@ -72,7 +72,10 @@ FAMILIES = ("credence", "relation", "gate", "evidence")
 #: (production) effort
 PRODUCTION_CLIENT = "claude_code_harness.nl_client:ClaudeCodeClient"
 PRODUCTION_MODEL = "claude-opus-5"
-VARIANTS = ("template", "generated")
+VARIANTS = ("template", "generated", "composed")
+#: the default variants; `composed` (template + generated text, the item's
+#: `description` as a reader of the document sees it) on request
+DEFAULT_VARIANTS = ("template", "generated")
 
 #: probabilities are clamped to [EPS, 1 - EPS] before taking log-odds, so a
 #: decode of 0 or 1 (or a gold at the impossible / beyond-dispute bands)
@@ -549,13 +552,16 @@ def _has_decorations(path):
                for x in [*doc.get("variables", []), *doc.get("edges", [])])
 
 
-def harvest_document(document, *, tag="run", families=FAMILIES, variants=VARIANTS,
+def harvest_document(document, *, tag="run", families=FAMILIES, variants=DEFAULT_VARIANTS,
                      skipped=None):
     """Items from one decorated document (JSON text or dict), read directly:
     each family's TEMPLATE is the item's `metadata.decorations.template`,
     the GENERATED text its `decorations.fuzzy` (for evidence, the
     observation — the evidence node's name — then the edge's fuzzy, the
-    text the evidence gate judges); the numbers come from pf through the
+    text the evidence gate judges); the COMPOSED text (variant
+    `composed`) the item's `description`, template + generated text as a
+    reader of the document sees it (for evidence, the observation then
+    the edge's description); the numbers come from pf through the
     adapter. An undecorated document gives template items only (the
     templates computed from the numbers). `skipped` (a Counter) collects
     why anything was left out."""
@@ -573,6 +579,16 @@ def harvest_document(document, *, tag="run", families=FAMILIES, variants=VARIANT
         else:
             skipped[f"{family}: no generated text"] += 1
 
+    def composed(family, has_generated, text, add):
+        """The composed text: only for an item whose generated text exists
+        (otherwise the description is the template alone)."""
+        if "composed" not in variants:
+            return
+        if has_generated and text:
+            add(text)
+        else:
+            skipped[f"{family}: no composed text"] += 1
+
     if "credence" in families:
         for nid, n in data["nodes"].items():
             if pf_core.is_axiom(n):
@@ -582,6 +598,9 @@ def harvest_document(document, *, tag="run", families=FAMILIES, variants=VARIANT
                 items.append(_credence_item(tag, nid, n, prop[nid], n["template"], "template"))
             generated("credence", n["blurb"], lambda t, nid=nid, n=n: items.append(
                 _credence_item(tag, nid, n, prop[nid], t, "generated")))
+            composed("credence", n["blurb"], n["description"],
+                     lambda t, nid=nid, n=n: items.append(
+                         _credence_item(tag, nid, n, prop[nid], t, "composed")))
     if "relation" in families:
         for e in data["edges"].values():
             up, down = float(e["up"]), float(e["down"])
@@ -594,6 +613,8 @@ def harvest_document(document, *, tag="run", families=FAMILIES, variants=VARIANT
             if "template" in variants:
                 add(e["template"], "template")
             generated("relation", e["relation"], lambda t, add=add: add(t, "generated"))
+            composed("relation", e["relation"], e["description"],
+                     lambda t, add=add: add(t, "composed"))
     if "gate" in families:
         for g in data["gates"].values():
             if g.get("up") is None or g.get("down") is None:
@@ -611,6 +632,8 @@ def harvest_document(document, *, tag="run", families=FAMILIES, variants=VARIANT
             if "template" in variants:
                 add(g["template"], "template")
             generated("gate", g["reason"], lambda t, add=add: add(t, "generated"))
+            composed("gate", g["reason"], g["description"],
+                     lambda t, add=add: add(t, "composed"))
     if "evidence" in families:
         for evid, ev in data["evidence"].items():
             if ev.get("p_if") is None or ev.get("p_if_not") is None:
@@ -623,10 +646,13 @@ def harvest_document(document, *, tag="run", families=FAMILIES, variants=VARIANT
             text = f"{ev['observation']} {ev['reason']}" if ev["reason"] else None
             generated("evidence", text, lambda t, ev=ev, claim=claim, key=key: items.append(
                 _evidence_item(tag, key, ev, claim, t, "generated")))
+            composed("evidence", ev["reason"], f"{ev['observation']} {ev['description']}",
+                     lambda t, ev=ev, claim=claim, key=key: items.append(
+                         _evidence_item(tag, key, ev, claim, t, "composed")))
     return items
 
 
-def run_items(run_dir, families=FAMILIES, variants=VARIANTS, skipped=None):
+def run_items(run_dir, families=FAMILIES, variants=DEFAULT_VARIANTS, skipped=None):
     """Harvest every decorated document under `run_dir` (see find_sources)."""
     items = []
     for tag, path in find_sources(run_dir):
@@ -826,6 +852,16 @@ def summarize(results, worst=10):
         qs = list(ok[0]["score"]) if ok else []
         quant = {q: _stats([r["score"][q] for r in ok],
                            [s for r in ok for s in r["vote_scores"][q]]) for q in qs}
+        for q in qs:
+            # spread: within an item across its votes (how repeatable one
+            # reading is), and across items (how much the error varies)
+            sds = [statistics.pstdev([s["err_bits"] for s in r["vote_scores"][q]])
+                   for r in ok if len(r["vote_scores"][q]) >= 2]
+            errs = [r["score"][q]["err_bits"] for r in ok]
+            quant[q]["vote_sd_bits"] = round(_median(sorted(sds)), 3) if sds else None
+            quant[q]["vote_sd_max_bits"] = round(max(sds), 3) if sds else None
+            quant[q]["item_sd_bits"] = (round(statistics.pstdev(errs), 3)
+                                        if len(errs) >= 2 else None)
         ranked = sorted(ok, key=lambda r: (-r["max_abs_bits"],
                                            all(s["band_hit"] for s in r["score"].values())))
         flags = Counter()
@@ -871,8 +907,8 @@ def markdown(report):
          "(median; geometric for factors); the `vote` columns score every "
          "single vote, so a bad minority the median hides still shows.", "",
          "| group | qty | n | band hit | mean abs | median abs | p90 abs | max abs "
-         "| bias | wrong dir | vote band hit | vote p90 |",
-         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+         "| bias | wrong dir | vote band hit | vote p90 | vote sd | item sd |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for g, s in summ.items():
         for q, st in s["quantities"].items():
             if not st.get("n"):
@@ -882,7 +918,9 @@ def markdown(report):
                      f"| {st['p90_abs_bits']:.2f} | {st['max_abs_bits']:.2f} "
                      f"| {st['bias_bits']:+.2f} | {st['wrong_direction']} "
                      f"| {_fmt(st['vote_band_hit_rate'], '{:.0%}')} "
-                     f"| {_fmt(st['vote_p90_abs_bits'], '{:.2f}')} |")
+                     f"| {_fmt(st['vote_p90_abs_bits'], '{:.2f}')} "
+                     f"| {_fmt(st.get('vote_sd_bits'), '{:.2f}')} "
+                     f"| {_fmt(st.get('item_sd_bits'), '{:.2f}')} |")
     L += ["", f"Per gold band, over every vote — PASS when >= {PASS_WITHIN:.0%} of its decodes land "
               f"within the production gate's tolerance and the median signed "
               f"error is under {PASS_BIAS_BITS} b:", "",
@@ -1027,7 +1065,7 @@ def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--families", default=",".join(FAMILIES),
                     help=f"comma list from {','.join(FAMILIES)} (default all)")
-    ap.add_argument("--variants", default=",".join(VARIANTS),
+    ap.add_argument("--variants", default=",".join(DEFAULT_VARIANTS),
                     help="comma list from template,generated (default both; "
                          "synthetic items are template-only)")
     ap.add_argument("--source", choices=["synthetic", "run", "words"], default="synthetic",
