@@ -32,9 +32,10 @@ TEXT = "Should the cause hold, r. Should it not, r2."
 
 
 def test_unconfirmed_magnitude_is_advisory():
-    c, calls = _judge([(1.2, 0.9), (8.0, 0.12)])      # flag (far too weak), then confirm passes
+    # flag (far too weak), the second passes, the third decides: passes
+    c, calls = _judge([(1.2, 0.9), (8.0, 0.12), (7.5, 0.13)])
     f = qc.check_factors(c, EDGE, "X prop", "Y prop", TEXT, EDGE["up"], EDGE["down"])
-    assert len(calls) == 2
+    assert len(calls) == 3
     assert f["kind"] == "magnitude" and f["advisory"] is True
     assert f["confirm_up"] == 8.0 and "NOT confirmed" in f["note"]
 
@@ -50,7 +51,8 @@ def test_confirmed_magnitude_is_a_failure():
 def test_confirm_direction_flip_escalates():
     c, calls = _judge([(1.2, 0.9), (0.2, 5.0)])       # confirm reads it as inhibiting
     f = qc.check_factors(c, EDGE, "X", "Y", TEXT, EDGE["up"], EDGE["down"])
-    assert f["kind"] == "direction" and "confirming judgment" in f["note"]
+    # the most severe failure any flagging judgment found
+    assert f["kind"] == "direction" and f["confirmed"] and "2 of 2" in f["note"]
 
 
 def test_passing_judgment_needs_no_confirm_call():
@@ -60,9 +62,9 @@ def test_passing_judgment_needs_no_confirm_call():
 
 
 def test_pipeline_advisory_no_repair_no_healing():
-    """An unconfirmed magnitude flag must not regenerate the reason, must
-    not seed rechecks, and must not trigger healing rounds — it lands in
-    qc_report.edge_gate.advisory only."""
+    """An unconfirmed magnitude flag must not regenerate the reason and
+    must not trigger a repair round — it lands in qc_report.edge_gate.advisory
+    only."""
     base = pipeline.oracle_mock(GRAPH)
     calls, gen_calls = [], []
 
@@ -82,5 +84,5 @@ def test_pipeline_advisory_no_repair_no_healing():
     assert len(eg["advisory"]) == 1
     assert eg["advisory"][0]["advisory"] is True
     assert len(gen_calls) == 0               # seeds kept — no regen
-    assert res["qc"]["qc_rounds"]["run"] == 1
+    assert res["qc"]["qc_rounds"]["run"]["texts"] == 0
     assert res["qc"]["final"]["issues"] == 0

@@ -14,7 +14,6 @@ import math
 import re
 import textwrap
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 
 from . import calibration as C
 from . import gating, pf_core
@@ -487,6 +486,40 @@ def band_word_screen(graph, glossary, relations=None, gate_texts=None,
 
 # ── blind gate: the two odds factors (factors semantics, pf 1.x) ───────────
 
+# ── the judgment rule every check follows (user, 2026-10-16) ─────────────
+# One judgment; if it flags, a second; if both flag, the finding is
+# CONFIRMED (2 calls); if they split, a third decides. A pass costs one
+# call, and no single judgment ever repairs anything: an unconfirmed
+# finding is reported as advisory.
+
+def majority(judge, flags):
+    """`judge(i)` -> one verdict; `flags(verdict)` -> the findings it raises
+    (hashable keys: a kind, a part id, a pair). Only the FIRST judgment's
+    findings are in play: each is confirmed when the second judgment raises
+    it too; one the second does not raise goes to a third judgment, which
+    decides. Returns (confirmed, unconfirmed, verdicts): two sets of
+    findings and every verdict taken, in order."""
+    v1 = judge(0)
+    f1 = set(flags(v1))
+    if not f1:
+        return set(), set(), [v1]
+    v2 = judge(1)
+    verdicts = [v1, v2]
+    confirmed = f1 & set(flags(v2))
+    split = f1 - confirmed
+    if split:
+        v3 = judge(2)
+        verdicts.append(v3)
+        confirmed |= split & set(flags(v3))
+    return confirmed, f1 - confirmed, verdicts
+
+
+def _tally(confirmed, verdicts, flagged):
+    """"k of n" for a report note: how many judgments raised the finding."""
+    k = sum(1 for v in verdicts if flagged(v))
+    return f"{k} of {len(verdicts)} judgments"
+
+
 FACTOR_GATE_SYSTEM = """\
 You will be given two claims, X and Y, describing a fictional world, and
 the case file's account of how X acts on Y. Arrows run from CAUSE to
@@ -558,12 +591,11 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     "Should it not" clause — within the band tolerance, with the right
     directions? Entries first; the implied odds ratio up/down within the
     tolerance of the gold ratio is the BACKUP when one entry misses but
-    the directions agree. A weakened cause (mismatch) fails on one
-    judgment (a restatement is the restatement gate's question); an
-    INFERENCE (the clauses argue from the cause instead of describing
-    production), a wrong DIRECTION and a MAGNITUDE miss are confirmed by
-    one independent re-judgment — unconfirmed, the flag is advisory (no
-    repair). `judge_production=False` ignores the
+    the directions agree. A weakened cause (MISMATCH), an INFERENCE (the
+    clauses argue from the cause instead of describing production), a wrong
+    DIRECTION and a MAGNITUDE miss are all decided by `majority` (a
+    restatement is the restatement gate's question) — unconfirmed, the
+    flag is advisory (no repair). `judge_production=False` ignores the
     production verdict (a switched-off gate's text describes no
     production). `context` (gate text) prefixes the judge's user message.
     Returns None on pass, else a failure dict whose `kind` routes the
@@ -609,35 +641,33 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
                 "cause producing or holding off the outcome")
         return verdict(float(est.up), float(est.down))
 
-    est = ask()
-    gu, gd = float(est.up), float(est.down)
-    base = {"check": label, "source": edge["source"], "target": edge["target"],
-            "source_text": src_prop, "target_text": tgt_prop,
-            "reason_text": reason_text, "gold_up": round(up, 4),
-            "gold_down": round(down, 4), "guessed_up": round(gu, 4),
-            "guessed_down": round(gd, 4)}
+    confirmed, _u, ests = majority(
+        lambda _i: ask(), lambda est: {"fail"} if classify(est)[0] else set())
+    est = ests[0]
     kind1, note1 = classify(est)
     if kind1 is None:
         return None
-    if kind1 == "mismatch":
-        return {**base, "kind": kind1, "note": note1}
-    # inference / direction / magnitude: one independent confirming judgment
-    est2 = ask()
-    gu2, gd2 = float(est2.up), float(est2.down)
-    base = {**base, "confirm_up": round(gu2, 4), "confirm_down": round(gd2, 4)}
-    kind2, note2 = classify(est2)
-    if kind2 is None:
+    base = {"check": label, "source": edge["source"], "target": edge["target"],
+            "source_text": src_prop, "target_text": tgt_prop,
+            "reason_text": reason_text, "gold_up": round(up, 4),
+            "gold_down": round(down, 4),
+            "guessed_up": round(float(est.up), 4),
+            "guessed_down": round(float(est.down), 4),
+            "judgments": [[round(float(e.up), 4), round(float(e.down), 4)]
+                          for e in ests]}
+    if len(ests) > 1:
+        base["confirm_up"] = round(float(ests[1].up), 4)
+        base["confirm_down"] = round(float(ests[1].down), 4)
+    tally = _tally(confirmed, ests, lambda e: classify(e)[0])
+    if not confirmed:
         return {**base, "kind": kind1, "advisory": True, "note":
-                f"single-judgment {kind1} flag NOT confirmed ({note1}; an "
-                f"independent second judgment passed at {gu2:g}/{gd2:g}) — "
+                f"{kind1} flag NOT confirmed ({note1}; flagged by {tally}) — "
                 f"advisory only"}
-    if kind2 != kind1 and _SEVERITY[kind2] > _SEVERITY[kind1]:
-        return {**base, "kind": kind2, "confirmed": True, "note":
-                f"the confirming judgment found a {kind2} failure — {note2} "
-                f"(first judgment: {note1})"}
-    return {**base, "kind": kind1, "confirmed": True, "note":
-            f"{note1}; CONFIRMED by an independent second judgment "
-            f"(landed {gu2:g}/{gd2:g})"}
+    # the most severe failure any flagging judgment found
+    kind, note = max((classify(e) for e in ests if classify(e)[0]),
+                     key=lambda kn: _SEVERITY[kn[0]])
+    return {**base, "kind": kind, "confirmed": True,
+            "note": f"{note}; CONFIRMED ({tally})"}
 
 
 #: the factor judge's failure kinds, most severe last: a confirming
@@ -764,9 +794,8 @@ def _norm_change(text):
 def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effect):
     """Judge whether a gate text describes its gate's effect, through a
     mechanism the gate claim produces. A mismatch (or a mechanism that does
-    not fit) is confirmed by an independent second judgment; unconfirmed,
-    advisory. Returns None on pass, else one failure (kind
-    "effect_mismatch")."""
+    not fit) is decided by `majority`; unconfirmed, advisory. Returns None
+    on pass, else one failure (kind "effect_mismatch")."""
     from .schemas import GateEffectVerdict
     want = _CHANGE_OF.get(effect or "removed", "switched off")
     user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
@@ -780,17 +809,18 @@ def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effec
         bad = (got and got != want) or not v.mechanism_fits
         return bad, got, v.note
 
-    bad, got, note = ask()
+    confirmed, _u, vs = majority(lambda _i: ask(),
+                                 lambda r: {"bad"} if r[0] else set())
+    bad, got, note = vs[0]
     if not bad:
         return None
     what = (f"the text describes the link as {got}, but the gate leaves it "
             f"{want}" if got and got != want else
             f"the gate's condition does not produce a link {want}")
-    bad2, _got2, _ = ask()
     base = {"check": "gate_text_gate", "kind": "effect_mismatch",
             "effect": effect, "described": got,
             "note": f"{what}" + (f" — {note}" if note else "")}
-    if not bad2:
+    if not confirmed:
         return {**base, "advisory": True,
                 "note": f"single-judgment flag NOT confirmed ({base['note']}) — "
                         f"advisory only"}
@@ -820,8 +850,6 @@ Estimate the two probabilities the entry conveys:
 Commit to your best estimates. Fill EVERY field of the structured
 output: reasoning (brief), p_if and p_if_not (numbers between 0 and 1)."""
 
-EVIDENCE_VOTES = 3
-
 EVIDENCE_FACTOR_GATE_SYSTEM = """\
 You will be given an entry from a fictional case file: a claim (quoted),
 then a FACT on file about it — what some record, test, witness, log, or
@@ -838,15 +866,16 @@ output: reasoning (brief), factor (a positive number)."""
 
 
 def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
-                   tol=0.2, votes=EVIDENCE_VOTES, observed=True, factor=None):
+                   tol=0.2, observed=True, factor=None):
     """Blind-grade one evidence text. For a report ON FILE (`observed` not
     None — the game's rule is True) the judge recovers the ONE odds factor
     the text conveys (`factor`: LR+ for a positive report, LR- for a
     negative one) and it must land within the factor bands' tolerance in
     the right direction, as the edge gate's factors must. For a report
     whose outcome is not known the two row probabilities are recovered
-    instead, within `tol`. A failing first judgment escalates to `votes - 1`
-    more; the medians decide. Returns None on pass, else a failure dict."""
+    instead, within `tol`. Decided by `majority` (a pass costs one call);
+    the graded value is the median of the judgments that missed. Returns
+    None on pass, else a failure dict (advisory when not confirmed)."""
     from .describe import quote
     from .schemas import EvidenceEstimate, EvidenceFactorEstimate
     user = f"{quote(claim_prop)}: {text}"
@@ -860,27 +889,26 @@ def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
         def ok(f):
             return f > 0 and _factor_verdict(f, factor) == (None, None)
 
-        first = _ask()
-        if ok(first):
+        confirmed, _u, ests = majority(_ask,
+                                       lambda f: set() if ok(f) else {"miss"})
+        if ok(ests[0]):
             return None
-        ests = [first]
-        if votes > 1:
-            with ThreadPoolExecutor(max_workers=votes - 1) as ex:
-                ests += list(ex.map(_ask, range(votes - 1)))
-        positive = sorted(e for e in ests if e > 0) or [first]
-        med = positive[len(positive) // 2]
-        if ok(med):
-            return None
+        misses = sorted(e for e in ests if not ok(e) and e > 0) or [ests[0]]
+        med = misses[len(misses) // 2]
         kind, note = _factor_verdict(med, factor)
         g_dir, g_word = C.factor_to_phrase(factor)
-        return {"check": "evidence_gate", "node": node_id, "text": text,
-                "kind": kind or "magnitude", "observed": observed,
-                "gold_factor": round(factor, 4), "graded_factor": round(med, 4),
-                "estimates": [round(e, 4) for e in ests],
-                "note": (f"evidence text graded at {med:g}x (median of {len(ests)}); "
-                         f"the report {'raises' if g_dir == 'up' else 'lowers'} the "
-                         f"odds by a {g_word} factor"
-                         + (f" — {note}" if note else ""))}
+        out = {"check": "evidence_gate", "node": node_id, "text": text,
+               "kind": kind or "magnitude", "observed": observed,
+               "gold_factor": round(factor, 4), "graded_factor": round(med, 4),
+               "estimates": [round(e, 4) for e in ests],
+               "note": (f"evidence text graded at {med:g}x ({len(misses)} of "
+                        f"{len(ests)} judgments off); the report "
+                        f"{'raises' if g_dir == 'up' else 'lowers'} the odds by "
+                        f"a {g_word} factor" + (f" — {note}" if note else ""))}
+        if not confirmed:
+            return {**out, "advisory": True,
+                    "note": f"NOT confirmed ({out['note']}) — advisory only"}
+        return {**out, "confirmed": True}
 
     def _ask_rows(_i=0):
         est = client.structured(kind="qc_evidence", schema=EvidenceEstimate,
@@ -891,18 +919,15 @@ def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
         return (abs(pair[0] - p_if) <= tol and abs(pair[1] - p_if_not) <= tol
                 and all(0.0 <= x <= 1.0 for x in pair))
 
-    first = _ask_rows()
-    if ok_rows(first):
+    confirmed, _u, ests = majority(_ask_rows,
+                                   lambda pr: set() if ok_rows(pr) else {"miss"})
+    if ok_rows(ests[0]):
         return None
-    ests = [first]
-    if votes > 1:
-        with ThreadPoolExecutor(max_workers=votes - 1) as ex:
-            ests += list(ex.map(_ask_rows, range(votes - 1)))
-    med = (sorted(e[0] for e in ests)[len(ests) // 2],
-           sorted(e[1] for e in ests)[len(ests) // 2])
-    if ok_rows(med):
-        return None
-    return {"check": "evidence_gate", "node": node_id, "text": text,
+    misses = [e for e in ests if not ok_rows(e)]
+    med = (sorted(e[0] for e in misses)[len(misses) // 2],
+           sorted(e[1] for e in misses)[len(misses) // 2])
+    extra = ({} if confirmed else {"advisory": True})
+    return {**extra, "check": "evidence_gate", "node": node_id, "text": text,
             "gold_p_if": round(p_if, 3), "gold_p_if_not": round(p_if_not, 3),
             "graded_p_if": round(med[0], 3), "graded_p_if_not": round(med[1], 3),
             "estimates": [[round(a, 3), round(b, 3)] for a, b in ests],
@@ -974,21 +999,28 @@ def check_credence(client, node_id, claim_prop, blurb, credence):
                                 system=CREDENCE_GATE_SYSTEM, user=user)
         return float(est.probability)
 
-    first = ask()
+    def miss(g):
+        return _credence_verdict(g, credence)[0] is not None
+
+    confirmed, _u, gs = majority(lambda _i: ask(),
+                                 lambda g: {"miss"} if miss(g) else set())
+    first = gs[0]
     kind1, note1 = _credence_verdict(first, credence)
     if kind1 is None:
         return None
-    second = ask()
-    kind2, _note2 = _credence_verdict(second, credence)
+    reads = ", ".join(f"{g:.2f}" for g in gs)
     base = {"check": "credence_gate", "node": node_id, "blurb": blurb,
             "kind": kind1, "gold_credence": round(credence, 4),
-            "graded_credence": round(first, 4), "confirm_credence": round(second, 4)}
-    if kind2 is None:
+            "graded_credence": round(first, 4),
+            "confirm_credence": round(gs[1], 4),
+            "judgments": [round(g, 4) for g in gs]}
+    tally = _tally(confirmed, gs, miss)
+    if not confirmed:
         return {**base, "advisory": True, "note":
-                f"single-judgment {kind1} flag NOT confirmed ({note1}; an "
-                f"independent second judgment read {second:.2f}) — advisory only"}
+                f"{kind1} flag NOT confirmed ({note1}; judgments read {reads}, "
+                f"{tally} off) — advisory only"}
     return {**base, "confirmed": True, "note":
-            f"{note1}; CONFIRMED by an independent second judgment ({second:.2f})"}
+            f"{note1}; CONFIRMED ({tally} off; judgments read {reads})"}
 
 
 def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
@@ -1550,12 +1582,13 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
 
 
 # ── blind gate: restatement (propositions only — the split-out check) ──────
-# Runs on `judge_client` when the pipeline has one: the audit showed the
+# (Until 2026-10-16 this ran on a separate judge client: the audit showed the
 # cheap judge NEVER fires this sub-check inside the edge gate (0 of 37, vs
 # 5 real cases), and rubric tightening alone recovered only 1 of 5. The
 # check needs only the two propositions — no reason text — so a stronger
-# judge costs ~300 tokens per causal edge. It also covers edges the
-# edge gate cannot see (unreasoned ones).
+# judge costs ~300 tokens per causal edge; one model judges everything now,
+# and per-task routing can still send it elsewhere.) It also covers edges
+# the edge gate cannot see (unreasoned ones).
 
 RESTATEMENT_SYSTEM = """\
 You will be given two claims from a fictional debate case file: a claim X
@@ -1811,9 +1844,8 @@ def check_restatement(client, edge, src_prop, tgt_prop):
     link is a probabilistic one. The judge is never asked which way X
     pushes Y — only whether the exception can happen, which context can
     explain but cannot remove. Restatement takes precedence, then
-    not_produced. not_produced and entailed verdicts are confirmed by one
-    independent re-judgment before they rewrite a proposition —
-    unconfirmed, they are advisory (no repair)."""
+    not_produced. Every finding is decided by `majority` before it rewrites
+    a proposition — unconfirmed, it is advisory (no repair)."""
     gold = _gold_direction(edge)
     combos = _EXCEPTIONS[gold or "likelier"]
     user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n\n'
@@ -1823,42 +1855,50 @@ def check_restatement(client, edge, src_prop, tgt_prop):
         return client.structured(kind="qc_restatement", schema=RestatementVerdict,
                                  system=RESTATEMENT_SYSTEM, user=user)
 
-    v = ask()
+    def findings(v):
+        if v.restatement:
+            return {("restatement",)}
+        if not v.brings_about:
+            return {("not_produced",)}
+        return {("entailed", h["half"]) for h in entailed_halves(edge, v)}
+
+    confirmed, _u, vs = majority(lambda _i: ask(), findings)
+    v = vs[0]
+    first = findings(v)
+    if not first:
+        return None
     base = {"check": "restatement_gate", "source": edge["source"],
             "target": edge["target"], "source_text": src_prop,
             "target_text": tgt_prop}
-    if v.restatement:
-        return {**base, "kind": "restatement",
-                "note": v.note or "source is the target (or its negation/"
-                                  "verdict) in different words"}
-    if not v.brings_about:
-        note = v.note or ("the outcome is not something the cause can bring "
-                          "about — a standing fact, a sign of it, or "
-                          "independent of it")
-        v2 = ask()
-        if v2.brings_about and not v2.restatement:
-            return {**base, "kind": "not_produced", "advisory": True,
-                    "note": f"single-judgment not_produced flag NOT confirmed "
-                            f"({note}; an independent second judgment found "
-                            f"the outcome producible) — advisory only"}
-        return {**base, "kind": "not_produced", "confirmed": True,
-                "note": note}
+
+    def decided(out, key):
+        tally = _tally(confirmed, vs, lambda x: key in findings(x))
+        if key in confirmed:
+            return {**out, "confirmed": True, "tally": tally}
+        return {**out, "advisory": True, "tally": tally,
+                "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
+
+    if ("restatement",) in first:
+        return decided({**base, "kind": "restatement",
+                        "note": v.note or "source is the target (or its "
+                                          "negation/verdict) in different words"},
+                       ("restatement",))
+    if ("not_produced",) in first:
+        return decided({**base, "kind": "not_produced",
+                        "note": v.note or ("the outcome is not something the "
+                                           "cause can bring about — a standing "
+                                           "fact, a sign of it, or independent "
+                                           "of it")}, ("not_produced",))
     halves = entailed_halves(edge, v)
-    if not halves:
-        return None
-    # a near-entailment rewrites a claim only when an independent second
-    # judgment also finds no ordinary exception for the same half
-    again = {h["half"] for h in entailed_halves(edge, ask())}
     note = "; ".join(
         f'no ordinary circumstance in which {h["combination"][:-1]} '
         f'(judged {h["verdict"]}{": " + h["circumstance"] if h["circumstance"] else ""})'
         for h in halves)
-    confirmed = [h for h in halves if h["half"] in again]
-    if not confirmed:
+    keep = [h for h in halves if ("entailed", h["half"]) in confirmed]
+    if not keep:
         return {**base, "kind": "entailed", "advisory": True, "halves": halves,
-                "note": f"single-judgment entailment flag NOT confirmed "
-                        f"({note}) — advisory only"}
-    return {**base, "kind": "entailed", "confirmed": True, "halves": confirmed,
+                "note": f"entailment flag NOT confirmed ({note}) — advisory only"}
+    return {**base, "kind": "entailed", "confirmed": True, "halves": keep,
             "note": note}
 
 
@@ -1868,17 +1908,25 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop):
     licenses closeness, not rewording). Returns None on pass, else a
     failure dict with kind="rewording" (same routing as restatement)."""
     user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
-    v = client.structured(kind="qc_restatement", schema=RestatementVerdict,
-                          system=CONSTITUTIVE_PAIR_SYSTEM, user=user)
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_restatement",
+                                     schema=RestatementVerdict,
+                                     system=CONSTITUTIVE_PAIR_SYSTEM, user=user),
+        lambda v: {"rewording"} if v.restatement else set())
+    v = vs[0]
     if not v.restatement:
         return None
-    return {"check": "restatement_gate", "kind": "rewording",
-            "source": edge["source"], "target": edge["target"],
-            "source_text": src_prop, "target_text": tgt_prop,
-            "note": v.note or "the part rewords the whole at "
-                              "the same level of description — a part "
-                              "should read as one concrete step, not a "
-                              "paraphrase"}
+    out = {"check": "restatement_gate", "kind": "rewording",
+           "source": edge["source"], "target": edge["target"],
+           "source_text": src_prop, "target_text": tgt_prop,
+           "note": v.note or "the part rewords the whole at "
+                             "the same level of description — a part "
+                             "should read as one concrete step, not a "
+                             "paraphrase"}
+    if not confirmed:
+        return {**out, "advisory": True,
+                "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
+    return {**out, "confirmed": True}
 
 
 def run_restatement_gate(client, graph, glossary, workers, only=None,
@@ -2018,33 +2066,18 @@ field of the structured output: reasoning (brief), independent (true or
 false), offending (a list of ids, empty when independent), and note."""
 
 
-COPARENT_VOTES = 3       # best-of-N majority per co-parent judgment. (Trialled
-#                         at 5 on 2026-08-21: positives went 5-0/5-0/4-1, and
-#                         the suspected best-of-3 miss turned out to be a
-#                         correct 0/5 scope-limit pass — so 3 is kept.)
-COUPLING_VOTES = 3      # the pairwise coupling judge's majority
-
-
 def check_coparents(client, target_id, target_prop, sources,
-                   votes=COPARENT_VOTES, exempt_pairs=frozenset()):
-    """One multi-parent target, judged by BEST-OF-`votes` majority.
-    `sources` is {node_id: proposition}. Returns None on pass, else a
-    failure dict. `exempt_pairs` (frozensets of two source ids) are pairs
-    whose correlation the graph itself encodes (see
-    `licensed_coparent_pairs`): the judge is told about them, and a
-    dependent vote is counted only for the UNLICENSED pairs it names — a
-    vote naming nothing but licensed pairs counts as independent.
-
-    The judge audit measured ~60% self-consistency on single co-parent
-    judgments (repeats of identical input flipped verdicts, on both
-    audited models), so one vote must never trigger a repair. The votes
-    are independent samples and run CONCURRENTLY — on a plain bounded
-    thread pool, not pmap, whose global-cap semaphore is held for a whole
-    thunk and would deadlock when nested. Latency is one call instead of
-    up to three; the trade is losing the sequential early-stop's ~1/3
-    call saving. A dependent vote that cannot NAME >= 2 valid co-parent ids
-    is a misapplication (e.g. flagging the target itself) and counts as
-    an independent vote."""
+                   exempt_pairs=frozenset()):
+    """One multi-parent target, decided by `majority`. `sources` is
+    {node_id: proposition}. Returns None on pass, else a failure dict —
+    advisory when the majority did not confirm the flag. `exempt_pairs`
+    (frozensets of two source ids) are pairs whose correlation the graph
+    itself encodes (see `licensed_coparent_pairs`): the judge is told
+    about them, and a dependent vote is counted only for the UNLICENSED
+    pairs it names — a vote naming nothing but licensed pairs counts as
+    independent. A dependent vote that cannot NAME >= 2
+    valid co-parent ids is a misapplication (e.g. flagging the target
+    itself) and counts as an independent vote."""
     exempt = {frozenset(p) for p in exempt_pairs}
     lines = ([f'Outcome claim: "{target_prop}"', "",
               "Cause claims (each acts on the outcome):"]
@@ -2077,31 +2110,35 @@ def check_coparents(client, target_id, target_prop, sources,
             return None
         return (off, v.note)
 
-    if votes <= 1:
-        results = [_vote(0)]
-    else:
-        with ThreadPoolExecutor(max_workers=votes) as ex:
-            results = list(ex.map(_vote, range(votes)))
-    dep = [r for r in results if r is not None]
-    ind = len(results) - len(dep)
-    if len(dep) < votes // 2 + 1:
+    confirmed, _u, raw = majority(_vote, lambda r: {"dependent"} if r else set())
+    if raw[0] is None:
         return None
-    # offending ids named by a majority of the dependent votes; when the
-    # votes cannot agree on a pair, every named suspect is reported
-    # (deterministic under concurrent vote ordering)
+    dep = [r for r in raw if r is not None]
+    offending = _agreed_ids([off for off, _ in dep])
+    out = {"check": "coparent_gate", "target": target_id,
+           "offending": offending,
+           "offending_texts": {i: sources[i] for i in offending},
+           "votes": {"dependent": len(dep), "independent": len(raw) - len(dep)},
+           "note": raw[0][1] or
+           "judge found a shared factor between co-parent channels"}
+    if not confirmed:
+        return {**out, "advisory": True,
+                "note": f"single-judgment flag NOT confirmed ({out['note']}) "
+                        f"— advisory only"}
+    return {**out, "confirmed": True}
+
+
+def _agreed_ids(named):
+    """`named`: the id lists of the dependent judgments. The ids at least
+    two of them named (when they make a pair), else every id any named."""
+    if len(named) == 1:
+        return sorted(set(named[0]))
     counts = {}
-    for off, _ in dep:
-        for i in off:
+    for ids in named:
+        for i in set(ids):
             counts[i] = counts.get(i, 0) + 1
-    thresh = len(dep) // 2 + 1
-    common = [i for i in sorted(counts) if counts[i] >= thresh]
-    offending = common if len(common) >= 2 else sorted(counts)
-    return {"check": "coparent_gate", "target": target_id,
-            "offending": offending,
-            "offending_texts": {i: sources[i] for i in offending},
-            "votes": {"dependent": len(dep), "independent": ind},
-            "note": dep[0][1] or
-            "judge found a shared factor between co-parent channels"}
+    agreed = sorted(i for i, n in counts.items() if n >= 2)
+    return agreed if len(agreed) >= 2 else sorted(counts)
 
 
 def multi_parent_targets(graph):
@@ -2275,10 +2312,9 @@ def gate_family_system(effects=None):
 
 
 def check_gate_family(client, edge, src_prop, tgt_prop, sources,
-                          votes=COPARENT_VOTES, effects=None):
-    """One gate family — the gated edge's source plus its
-    gate node(s) — judged by BEST-OF-`votes` majority (the same voting
-    machinery and rationale as `check_coparents`). `edge` is the (source,
+                      effects=None):
+    """One gate family — the gated edge's source plus its gate node(s) —
+    decided by `majority` (unconfirmed: advisory), as `check_coparents`. `edge` is the (source,
     target) key; `sources` is {node_id: proposition} for the source and
     every gate node; `effects` {gate id: effect} labels 1.x gates by
     what they do (gate_family_system). Returns None on pass, else a
@@ -2305,28 +2341,22 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
             return None
         return off, v.note
 
-    if votes <= 1:
-        raw = [_vote(0)]
-    else:
-        with ThreadPoolExecutor(max_workers=votes) as ex:
-            raw = list(ex.map(_vote, range(votes)))
-    dep = [r for r in raw if r is not None]
-    ind = len(raw) - len(dep)
-    if len(dep) < votes // 2 + 1:
+    confirmed, _u, raw = majority(_vote, lambda r: {"dependent"} if r else set())
+    if raw[0] is None:
         return None
-    counts = {}
-    for off, _ in dep:
-        for i in off:
-            counts[i] = counts.get(i, 0) + 1
-    thresh = len(dep) // 2 + 1
-    common = [i for i in sorted(counts) if counts[i] >= thresh]
-    offending = common if len(common) >= 2 else sorted(counts)
-    return {"check": "gate_family_gate", "edge": list(edge),
-            "offending": offending,
-            "offending_texts": {i: sources[i] for i in offending},
-            "votes": {"dependent": len(dep), "independent": ind},
-            "note": dep[0][1] or "judge found the gate node correlated "
-                                 "with the gated edge's source"}
+    dep = [r for r in raw if r is not None]
+    offending = _agreed_ids([off for off, _ in dep])
+    out = {"check": "gate_family_gate", "edge": list(edge),
+           "offending": offending,
+           "offending_texts": {i: sources[i] for i in offending},
+           "votes": {"dependent": len(dep), "independent": len(raw) - len(dep)},
+           "note": raw[0][1] or "judge found the gate node correlated with "
+                                "the gated edge's source"}
+    if not confirmed:
+        return {**out, "advisory": True,
+                "note": f"single-judgment flag NOT confirmed ({out['note']}) "
+                        f"— advisory only"}
+    return {**out, "confirmed": True}
 
 
 def run_gate_family_gate(client, graph, glossary, workers, only=None,
@@ -2457,10 +2487,10 @@ def coupling_system(relation="shared_outcome"):
             .replace(_COUPLING_TEST_LEGACY, _COUPLING_TEST_UNRELATED))
 
 
-def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
-                   votes=COUPLING_VOTES):
-    """One cross-strand pair, judged by BEST-OF-`votes` majority (the same
-    machinery and rationale as `check_coparents`). `meet_prop` is the claim
+def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop):
+    """One cross-strand pair the cluster screen flagged, judged ONCE — the
+    screen's flag is the first judgment, this the confirmation (as
+    `_then_confirm`). `meet_prop` is the claim
     both strands act on, or None when nothing joins the pair (the
     "unrelated" framing). Returns None on pass, else a failure dict. A
     coupled vote that cannot name a carrier is a misapplication and counts
@@ -2481,21 +2511,14 @@ def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop,
             return None
         return (v.carrier.strip(), v.note)
 
-    if votes <= 1:
-        results = [_vote(0)]
-    else:
-        with ThreadPoolExecutor(max_workers=votes) as ex:
-            results = list(ex.map(_vote, range(votes)))
-    dep = [r for r in results if r is not None]
-    if len(dep) < votes // 2 + 1:
+    found = _vote(0)
+    if found is None:
         return None
     return {"check": "coupling_gate", "nodes": [a_id, b_id],
             "texts": {a_id: a_prop, b_id: b_prop},
-            "carrier": dep[0][0],
-            "votes": {"coupled": len(dep),
-                      "uncoupled": len(results) - len(dep)},
-            "note": dep[0][1] or f"judge found the pair coupled through "
-                                 f"{dep[0][0]}"}
+            "carrier": found[0],
+            "note": found[1] or f"judge found the pair coupled through "
+                                f"{found[0]}"}
 
 
 # ── blind gate: cluster pairs (cross-strand screen, anchor-free) ───────────
@@ -2588,15 +2611,32 @@ def check_strand_pair(client, key, a_props, b_props, meet_prop, hint=None,
             if c.a in a_props and c.b in b_props and c.carrier.strip()]
 
 
+def _confirm_screen_flag(client, a, a_prop, b, b_prop, meet_prop):
+    """The cluster screen's flag on (a, b) is judgment 1 of `majority`;
+    `check_coupling` is judgment 2 and, on a split, 3. Unconfirmed: an
+    advisory finding."""
+    for i in (1, 2):
+        f = check_coupling(client, a, a_prop, b, b_prop, meet_prop)
+        if f:
+            return {**f, "confirmed": True,
+                    "votes": {"coupled": 2, "uncoupled": i - 1}}
+    return {"check": "coupling_gate", "nodes": [a, b],
+            "texts": {a: a_prop, b: b_prop}, "advisory": True,
+            "votes": {"coupled": 1, "uncoupled": 2},
+            "note": "the screen's flag was NOT confirmed (two further "
+                    "judgments named no carrier) — advisory only"}
+
+
 def run_cluster_gate(client, pairs, glossary, workers, only=None,
                      prime=True, geometry=None):
     """The judged pass over prepared strand pairs. `pairs` is a list of
     {"key": (label_a, label_b), "a": {nid: prop}, "b": {nid: prop},
     "meet": prop, "hint": str|None, "sides": {nid: side}} (built by the
     pipeline from the strand map). Screens run one call per strand pair;
-    screen-flagged node pairs are then confirmed by the best-of-N
-    `check_coupling` — unless `geometry` (a `PairGeometry`) says the
-    pair's dependence is already modelled (a cross-strand edge, a shared
+    screen-flagged node pairs are then decided by `majority`, the screen's
+    flag being the first judgment (`_confirm_screen_flag`) — unless
+    `geometry` (a `PairGeometry`) says the pair's dependence is already
+    modelled (a cross-strand edge, a shared
     ancestor such as the hypothesis, co-parents of one target), in which
     case the flag is dropped: the screen saw a designed connection. The
     confirmation is framed by the pair's own meet (the nearest node both
@@ -2637,8 +2677,8 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
         cjobs[(a, b)] = (lambda a=a, b=b, key=key, meet=meet: _guard(
             {"check": "cluster_gate", "strands": list(key),
              "nodes": [a, b]},
-            lambda: check_coupling(client, a, glossary[a], b, glossary[b],
-                                   meet)))
+            lambda: _confirm_screen_flag(client, a, glossary[a], b,
+                                         glossary[b], meet)))
     cres = _pmap(cjobs, workers, prime=False)
     for (a, b), f in cres.items():
         if f:
@@ -2789,7 +2829,9 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     Returns None on pass, else one failure whose `kind` is the first of
     "restates_claim", "denies_claim", "leans_on_linked",
     "presupposes_other", "shared_source" that holds; every verdict flag
-    rides on the dict, so a failure on several routes every repair."""
+    rides on the dict, so a failure on several routes every repair. Each
+    flag is decided by `majority`; only confirmed flags ride on a repaired
+    failure — unconfirmed, the failure is advisory."""
     from .describe import quote
     from .schemas import ObservationIndependence
     case = case or {}
@@ -2800,30 +2842,52 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     lines += ["", "The claims linked to it in the case:"]
     lines += ([f'  - {nid}: "{p}"' for nid, p in linked.items()]
               or ["  (none)"])
-    v = client.structured(kind="qc_observation", schema=ObservationIndependence,
-                          system=observation_case_system(case),
-                          user="\n".join(lines))
-    leans = bool(v.leans_on_linked and linked)
-    denies = bool(getattr(v, "denies_claim", False))
+    system, user = observation_case_system(case), "\n".join(lines)
     known = (set(linked) | set(case.get("claims") or {})) - {node_id}
-    other = str(getattr(v, "other_claim", "") or "").strip()
-    presup = bool(getattr(v, "presupposes_other", False)) and other in known
-    src_of = str(getattr(v, "source_of", "") or "").strip()
-    shared = (bool(getattr(v, "shared_source", False))
-              and src_of in {r["claim"] for r in case.get("reports") or []} - {node_id})
-    if not (leans or v.restates_claim or denies or presup or shared):
+    other_reports = {r["claim"] for r in case.get("reports") or []} - {node_id}
+
+    def flags(v):
+        out = set()
+        if v.restates_claim:
+            out.add("restates")
+        if getattr(v, "denies_claim", False):
+            out.add("denies")
+        if v.leans_on_linked and linked:
+            out.add("leans")
+        other = str(getattr(v, "other_claim", "") or "").strip()
+        if getattr(v, "presupposes_other", False) and other in known:
+            out.add(("presup", other))
+        src_of = str(getattr(v, "source_of", "") or "").strip()
+        if getattr(v, "shared_source", False) and src_of in other_reports:
+            out.add(("shared", src_of))
+        return out
+
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_observation",
+                                     schema=ObservationIndependence,
+                                     system=system, user=user), flags)
+    v = vs[0]
+    first = flags(v)
+    if not first:
         return None
-    kind = ("restates_claim" if v.restates_claim else
+    on = confirmed or first          # what the finding reports
+    restates = "restates" in on
+    denies = "denies" in on
+    leans = "leans" in on
+    other = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "presup"), "")
+    src_of = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "shared"), "")
+    presup, shared = bool(other), bool(src_of)
+    kind = ("restates_claim" if restates else
             "denies_claim" if denies else
             "leans_on_linked" if leans else
             "presupposes_other" if presup else "shared_source")
     out = {"check": "observation_gate", "node": node_id,
            "observation": observation, "claim": claim_prop, "kind": kind,
-           "leans_on_linked": leans, "restates_claim": bool(v.restates_claim),
+           "leans_on_linked": leans, "restates_claim": restates,
            "denies_claim": denies}
     if leans:
         out["linked"] = v.linked
-    if v.restates_claim:
+    if restates:
         out["restated"] = v.restated
     if denies:
         out["denied"] = v.denied
@@ -2844,7 +2908,10 @@ def check_observation(client, node_id, claim_prop, observation, linked,
                         "against the claim, not a reading of it)",
         "leans_on_linked": "the observation rests on a linked claim (the "
                            "instrument reads past its own claim)"}[kind]
-    return out
+    if not confirmed:
+        return {**out, "advisory": True,
+                "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
+    return {**out, "confirmed": True}
 
 
 def run_observation_gate(client, graph, glossary, evidence_texts, workers,
@@ -3192,10 +3259,10 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     necessary / sufficient condition of the whole under `op`, or
     contradicting it) and OVERLAPS (two parts that are not separate facts,
     beyond what they share through a common upstream claim). Each finding
-    is CONFIRMED by an independent second judgment (the same part and
-    kind; the same pair); unconfirmed ones come back advisory. Returns a
+    (a part and kind; a pair) is decided by `majority`. Returns a
     list of failures: at most one "definition_misfit" and at most one
-    "part_overlap" for the whole."""
+    "part_overlap" for the whole, confirmed findings and unconfirmed
+    (advisory) ones in separate entries."""
     from .schemas import DefinitionVerdict
     system = definition_gate_system(op)
     user = _definition_user(whole_prop, parts, shared, linked)
@@ -3221,38 +3288,37 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
                 out.setdefault(tuple(sorted((a, b))), (x.carrier.strip(), x.note))
         return out
 
-    v = judge()
-    m1, o1 = misfits(v), overlaps(v)
+    def keys(v):
+        return ({("m", *k) for k in misfits(v)}
+                | {("o", *k) for k in overlaps(v)})
+
+    confirmed, _u, vs = majority(lambda _i: judge(), keys)
+    m1, o1 = misfits(vs[0]), overlaps(vs[0])
     if not (m1 or o1):
         return []
-    v2 = judge()
-    m2, o2 = misfits(v2), overlaps(v2)
     out = []
-    if m1:
-        confirmed = {k: n for k, n in m1.items() if k in m2}
-        found = confirmed or m1
-        out.append({"check": "definition_gate", "kind": "definition_misfit",
-                    "whole": whole_id, "operator": op,
-                    "misfits": [{"part": pid, "kind": kind, "note": note,
-                                 "claim": parts[pid]}
-                                for (pid, kind), note in sorted(found.items())],
-                    "confirmed": bool(confirmed),
-                    **({} if confirmed else {"advisory": True}),
-                    "note": "; ".join(f"{pid} {kind}: {note}"
-                                      for (pid, kind), note in sorted(found.items()))})
-    if o1:
-        confirmed = {k: v for k, v in o1.items() if k in o2}
-        found = confirmed or o1
-        out.append({"check": "definition_gate", "kind": "part_overlap",
-                    "whole": whole_id, "operator": op,
-                    "overlaps": [{"parts": list(k), "carrier": c, "note": n,
-                                  "shared_upstream": [u for u, _p in
-                                                      (shared or {}).get(k, [])]}
-                                 for k, (c, n) in sorted(found.items())],
-                    "confirmed": bool(confirmed),
-                    **({} if confirmed else {"advisory": True}),
-                    "note": "; ".join(f"{a}/{b} share {c}: {n}"
-                                      for (a, b), (c, n) in sorted(found.items()))})
+    for done, part in ((True, "confirmed"), (False, "advisory")):
+        mf = {k: n for k, n in m1.items() if (("m", *k) in confirmed) == done}
+        ov = {k: v for k, v in o1.items() if (("o", *k) in confirmed) == done}
+        flag = {"confirmed": True} if done else {"advisory": True}
+        tag = "" if done else "NOT confirmed — advisory only: "
+        if mf:
+            out.append({"check": "definition_gate", "kind": "definition_misfit",
+                        "whole": whole_id, "operator": op, **flag,
+                        "misfits": [{"part": pid, "kind": kind, "note": note,
+                                     "claim": parts[pid]}
+                                    for (pid, kind), note in sorted(mf.items())],
+                        "note": tag + "; ".join(f"{pid} {kind}: {note}"
+                                                for (pid, kind), note in sorted(mf.items()))})
+        if ov:
+            out.append({"check": "definition_gate", "kind": "part_overlap",
+                        "whole": whole_id, "operator": op, **flag,
+                        "overlaps": [{"parts": list(k), "carrier": c, "note": n,
+                                      "shared_upstream": [u for u, _p in
+                                                          (shared or {}).get(k, [])]}
+                                     for k, (c, n) in sorted(ov.items())],
+                        "note": tag + "; ".join(f"{a}/{b} share {c}: {n}"
+                                                for (a, b), (c, n) in sorted(ov.items()))})
     return out
 
 
@@ -3330,25 +3396,37 @@ def _constituent_user(whole_prop, parts):
 def check_constituents(client, whole_id, whole_prop, parts, op="and"):
     """Blind-judge one whole's part TEXTS in ONE call (`parts` = [(part id,
     part proposition, text)], `op` the whole's rule): text LEAKS (a part's
-    text revealing anything about the other parts). Returns a list with at
-    most one "structure_leak" failure (the text repair)."""
+    text revealing anything about the other parts), each part's leak
+    decided by `majority`. Returns a list with at most one confirmed
+    "structure_leak" failure (the text repair) and one advisory one."""
     from .schemas import ConstituentLeakVerdict
     system, user = constituent_gate_system(op), _constituent_user(whole_prop, parts)
     texts = {pid: text for pid, _, text in parts}
-    v = client.structured(kind="qc_constituent", schema=ConstituentLeakVerdict,
-                          system=system, user=user)
+
+    def leaks(v):
+        return {x.part.strip() for x in v.leaks if x.part.strip() in texts}
+
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_constituent",
+                                     schema=ConstituentLeakVerdict,
+                                     system=system, user=user), leaks)
     flagged = {}
-    for x in v.leaks:
+    for x in vs[0].leaks:
         pid = x.part.strip()
         if pid in texts and pid not in flagged:
             flagged[pid] = {"part": pid, "words": x.words, "note": x.note,
                             "text": texts[pid]}
-    if not flagged:
-        return []
-    return [{"check": "constituent_gate", "kind": "structure_leak",
-             "whole": whole_id, "parts": list(flagged.values()),
-             "note": "; ".join(f"{p['part']}: {p['note'] or p['words']}"
-                               for p in flagged.values())}]
+    out = []
+    for done in (True, False):
+        ps = [p for pid, p in flagged.items() if (pid in confirmed) == done]
+        if ps:
+            out.append({"check": "constituent_gate", "kind": "structure_leak",
+                        "whole": whole_id, "parts": ps,
+                        **({"confirmed": True} if done else {"advisory": True}),
+                        "note": ("" if done else "NOT confirmed — advisory only: ")
+                        + "; ".join(f"{p['part']}: {p['note'] or p['words']}"
+                                    for p in ps)})
+    return out
 
 
 def run_constituent_gate(client, graph, glossary, constituent_texts, workers,

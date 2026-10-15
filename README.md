@@ -122,7 +122,7 @@ could not fix carries `metadata.unresolved`, one line per issue.
 | File | Contents |
 |---|---|
 | `decorated-causal-graph.json` | the decorated document |
-| `qc_report.json` | every check: what it looked at, flagged, repaired and left open; the verification sweeps and healing rounds; input warnings; spend |
+| `qc_report.json` | `final` (what ships still flagged), `pass-1` (every check's first judgment and its residual), `planning` / `claims` / `texts` (each QC phase's passes: findings, repairs, reverts, changes, residuals), input warnings, spend |
 | `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations) |
 | `decoration_checkpoint.json` | progress checkpoint (`--resume`) |
 | `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to |
@@ -174,8 +174,9 @@ false"), so they can pick claims that fit the link.
 plan one **strand** per independent branch of the graph: a subject-matter
 domain and a ladder of sub-topics. An audit checks every pair of strands
 for hidden overlap, and every entry for argumentative wording (a
-conclusion like "someone was framed" instead of subject matter), and
-repairs both once.
+conclusion like "someone was framed" instead of subject matter); findings
+are repaired, with the feedback accumulating across rounds, up to the
+first `--qc-rounds` cap (default 2), each round logged as it lands.
 
 **Stage 2 — annotate.** One claim per call, from the hypothesis outward:
 the causes above it first (each outcome before its causes), then the
@@ -183,22 +184,33 @@ effects below it (each cause before its effects). Each call sees the case
 so far, the claim's neighbourhood and strand, and writes the proposition
 together with the relations of the edges it narrates. Definitional wholes
 and parts get wording for their own rule only (AND: necessary conditions;
-OR: sufficient ones). Gate strands are named as their gated link is
-written.
+OR: sufficient ones). A gate claim is written after both ends of the link
+it gates, and names its own gate strand in that call.
 
-**Stage 3 — write and check.** Relations, starting-credence texts, reports
-(each with a named `source`, written with every other claim and report in
-view), gate texts and part texts are written, then every check below runs.
-A failing item is repaired in place: only the flagged text regenerates,
-with the finding quoted back.
+**Stage 3 — claim QC.** The claim screens and the claim checks (below)
+judge every claim; the checks run concurrently, within `--concurrency`.
+Every finding is then repaired at once, merged per claim — one rewrite
+carrying all of a claim's findings, claims rewritten one at a time so each
+sees the current case — and everything the changed claims touch is judged
+again. Up to the second `--qc-rounds` cap (default 2) repair rounds; then
+the claims are **frozen**.
 
-**Verification and healing.** A verification sweep re-measures the final
-text: every screen, plus a fresh judgment of anything changed since it was
-last judged. With `--qc-rounds 3` (the default), up to two healing rounds
-repair what the sweep finds, each followed by another sweep. A per-item
-memory carries every finding forward from the main pass, so a repair
-that trades one problem for another is reverted and repaired against
-both. Whatever is still open at the end goes into `metadata.unresolved`.
+**Stage 4 — write.** The link texts of rewritten claims are regenerated
+once; starting-credence texts, reports (each with a named `source`,
+written with every other claim and report in view), gate texts and part
+texts are written against the frozen claims.
+
+**Stage 5 — text QC.** The same shape for the texts: the text screens,
+the entity register (re-read only when a text it reads changed) and the
+text checks judge concurrently; repairs merged per text item — link, gate
+and part texts in parallel, starting-credence texts and reports in order;
+judged again; up to the third cap (default 2). A text check never
+rewrites a claim.
+
+In both QC phases a per-item memory carries every finding across rounds,
+so a repair that trades one problem for another is reverted and repaired
+against both. What a phase's last judgment still flags is its residual:
+recorded in `qc_report.json` and as `metadata.unresolved` on the item.
 
 ---
 
@@ -208,6 +220,7 @@ both. Whatever is still open at the end goes into `metadata.unresolved`.
 
 | Screen | Catches | On a hit |
 |---|---|---|
+| duplicate | a claim word for word the same as another | rewrite the later claim |
 | negation, dangling reference, verdict | a claim that negates a linked claim, leans on another claim's wording, or rules on a causal question | rewrite the claim |
 | claim inference | a claim that says what its fact is a sign of ("…, that marks …") | rewrite the claim |
 | claim variety | an invented name shared across strands | rewrite the claim |
@@ -219,14 +232,20 @@ both. Whatever is still open at the end goes into `metadata.unresolved`.
 | entity register (one extraction call) | one source — under any name — behind several reports | rewrite the reports |
 | warnings only | names given two forms or places, an invented thing in two strands, model vocabulary, endings repeated across texts | reported |
 
-**Judged checks** — blind: the judge sees the text, never the numbers. A
-finding that would rewrite a claim needs a confirming second judgment;
-unconfirmed findings are recorded as advisory.
+**Judged checks** — blind: the judge sees the text, never the numbers.
+Every judged check uses the same rule: one judgment; if it flags, one
+more; two flags confirm it (two calls), and a split is settled by a third.
+Only a confirmed flag repairs anything; an unconfirmed one is recorded as
+advisory. A passing item costs one call. Claim checks run
+in the claim phase, text checks in the text phase. Every claim repair
+keeps the claim's other facts, actors and records and changes only what
+the finding names (a restatement, or a claim that cannot bring its
+outcome about, needs a different claim).
 
 | Check | Question |
 |---|---|
 | restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Near-entailment: is there an ordinary circumstance in which the link fails — the cause holding without its effect, the effect coming about without the cause? None for a half of a link below "dramatic": rewrite the claim, keeping its facts. Never asks which way the cause pushes the outcome read alone — context can reverse that legitimately |
-| co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands, each flag confirmed best-of-3) |
+| co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands reads the entity register's cross-strand hints; the screen is the first judgment, a closer pair check the second and third) |
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
 | definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design |
 | constituent | Does any part text leak the others? |
@@ -237,9 +256,7 @@ unconfirmed findings are recorded as advisory.
 | observation | Does the report read on its own claim only — not resting on, presupposing or contradicting any other claim, not sharing another report's source, not re-asserting or denying its own claim? |
 
 A factor check passes within one band of the numbers, in the right
-direction. The **claim rewrite escalation**: when an edge reads too strong
-even after its relation was rewritten, the narrated claim is rewritten
-instead.
+direction; a confirmed miss reports the median of its missing judgments.
 
 ---
 
@@ -256,7 +273,9 @@ python -m nl_wrapper <document.json> [options]
                             frame the hypothesis as a negation or not
   --hypothesis ID           the debated variable, for a document that names none
   --qc / --no-qc            judged checks and repair (default on; screens always run)
-  --qc-rounds N             verification + healing rounds (default 3)
+  --qc-rounds R1,R2,R3      repair-round caps: strand-topic audit, claims,
+                            texts (default 2,2,2; 0 = judge and report only;
+                            N = N,N,N)
   --mode fuzzy|nonfuzzy     full decoration (default), or propositions only
   --evidence-observed true|document|none
                             which report outcome the text is written for
@@ -267,8 +286,6 @@ python -m nl_wrapper <document.json> [options]
   --relation-template, --relation-reason, --credence-template, --credence-reason
                             which parts make up `description` (all on)
   --provider anthropic|groq, --model ID
-  --judge-provider NAME, --judge-model ID
-                            the restatement check's model ("none": main client)
   --models JSON             per-task model routing
   --effort low|medium|high  reasoning effort (default medium)
   --concurrency N           parallel calls per wave (default 8)
@@ -288,10 +305,9 @@ enforced (starting-credence texts: about 30).
 
 One client, `nl_wrapper.client.LLMClient`, built on **orchestral**, with
 two providers: `anthropic` (the default; Opus 5, `claude-opus-5`,
-unless `--model` says otherwise) and `groq` (`openai/gpt-oss-120b`). The
-restatement check runs on a separate judge client, also `claude-opus-5`
-by default (`--judge-provider` / `--judge-model`). Both defaults come from
-`client.DEFAULT_MODELS`. It handles
+unless `--model` says otherwise, from `client.DEFAULT_MODELS`) and `groq`
+(`openai/gpt-oss-120b`). One client answers every call; per-task routing
+(below) sends a task elsewhere. It handles
 structured output, reasoning effort, prompt caching, retries with backoff,
 usage and cost, and the CSV log. `run(..., models={...})` or `--models`
 routes any task (`client.TASK_KINDS`) to another model; per-model spend
@@ -312,8 +328,7 @@ summary table and `set_summary.json`. Do not run large sets as one process
 per graph: the concurrency caps would not coordinate.
 
 `NL_WRAPPER_MAX_CONCURRENCY` caps in-flight calls process-wide. Every call
-retries with backoff, and progress is checkpointed after each stage and
-healing round.
+retries with backoff, and progress is checkpointed after every QC pass.
 
 ---
 
@@ -343,7 +358,7 @@ healing round.
 | `annotate` | stage 2: one claim per call with its relations; claim repair |
 | `reasons` | relation, starting-credence, report, gate and part-text writers |
 | `gating` | gate effects and their wording |
-| `decoration` | stage 3: every screen and check as a table row, repair routing, verification, healing |
+| `decoration` | stages 3–5: every screen and check as a table row, the two QC phases (judge, merged repair, re-judge), generation, repair routing |
 | `qc` | the screens and judged checks |
 | `calibration` | bands, reserved words, implied conditionals |
 | `describe` | templates and numeric sentences |

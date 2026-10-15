@@ -1,21 +1,26 @@
-"""Stage 3 of the pipeline — DECORATION: the deterministic validators, the
-blind QC gates, the LLM-written relations / blurbs / evidence / gate /
-constituent text, the verification sweep and the healing rounds.
+"""Stages 3-5 of the pipeline — DECORATION, in two QC phases around the
+writing of the generated texts (user plan, 2026-10-16):
 
-Every judged QC family is one `_Gate` row in `GATES` (how to run it, the
-items it covers, how a failure is keyed, fingerprinted and routed to a
-repair) and every zero-call validator is one `_Det` row in `DETS`. The
-`Decoration` object holds the run's state and the handful of operations
-the rows share — one main-pass flow (judge, repair, re-judge, report), one
-repair router (`_apply`: feedback to its channel, then the dependents of
-every rewritten proposition rebuilt), one verification sweep, one healing
-round — so adding a gate is adding a row, not a block.
+  CLAIMS — the zero-call claim screens (`STEP1_DETS`) and the claim gates
+  (`NODE_GATES`) judge every claim, the gates concurrently; every finding
+  is repaired at once, merged per claim; what the changed claims touch is
+  judged again; up to the claim round cap. The claims are then FROZEN.
+  GENERATION — the relations of rewritten claims are regenerated once;
+  blurbs, evidence, gate and constituent texts are written against the
+  frozen claims.
+  TEXTS — the zero-call text screens (`TEXT_DETS`), the entity register and
+  the text gates (`TEXT_GATES`) the same way; a text repair never touches a
+  claim.
 
-Gate order is chosen so node-text repairs happen BEFORE reasons are
-generated (the deterministic checks, the co-parent / gate-family /
-coupling / cluster / restatement gates need only the glossary), so no
-generated text is orphaned by a later proposition rewrite."""
+Every judged QC family is one `_Gate` row (how to run it, the items it
+covers, how a failure is keyed, fingerprinted and routed to a repair) and
+every zero-call validator is one `_Det` row. The `Decoration` object holds
+the run's state and the operations the rows share — one phase engine
+(`run_phase`: judge, merged repair, re-judge), the repair routers
+(`_apply` for claims, `_apply_texts` for texts) and a per-phase repair
+memory (`Ratchet`) — so adding a check is adding a row, not a block."""
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from . import annotate, causal_graph, chunking, gating, reasons, strands
@@ -39,125 +44,53 @@ def build_glossary(chunks, annotations, topic, hyp_id):
     return g
 
 
-def dedup_glossary(chunks, annotations, reannotate, workers, max_passes=2,
-                   case_reasons=None):
-    """Global node-prose uniqueness across chunks: identical prose is
-    unrecoverable for a reader. First chunk (in order) keeps a proposition;
-    a later chunk's colliding node is rewritten via
-    `reannotate(cid, only, feedback, case_props, case_reasons)` with the
-    collision quoted, against the current case ledger (every proposition,
-    plus `case_reasons` — the written relations — so the rewrite keeps the
-    same whole-graph view every annotation call and repair gets). Raises
-    if still colliding. Returns (annotations, n_chunks_reannotated)."""
-    repaired = 0
-    for _ in range(max_passes + 1):
-        seen, colliding = {}, {}      # colliding: cid -> node ids to redo
-        for c in chunks:                          # chunk order -> first wins
-            for p in annotations[c["id"]].propositions:
-                k = _norm(p.proposition)
-                if k in seen and seen[k] != c["id"]:
-                    colliding.setdefault(c["id"], set()).add(p.node_id)
-                else:
-                    seen.setdefault(k, c["id"])
-        if not colliding:
-            return annotations, repaired
-        repaired += len(colliding)
-        props = {p.node_id: p.proposition for c in chunks
-                 for p in annotations[c["id"]].propositions}
-        redo = _parallel({cid: (lambda cid=cid, ns=ns: reannotate(
-            cid, ns,
-            "\n".join(f"- your proposition for {n} duplicates a proposition "
-                      f"already used elsewhere in the case "
-                      f"({props[n]!r}) — write genuinely different "
-                      f"substance (different wording AND meaning)"
-                      for n in sorted(ns)),
-            props, case_reasons or {}))
-            for cid, ns in colliding.items()}, workers)
-        annotations.update(redo)
-    raise RuntimeError("could not make all node propositions unique after "
-                       "re-annotation; tighten the dedup prompt or graph")
+def duplicate_claims(glossary, order, skip=()):
+    """Claims whose prose is identical (whitespace and case aside) to an
+    EARLIER claim in `order` (the annotation order): identical prose is
+    unrecoverable for a reader. Zero calls — annotation and repair already
+    refuse an exact duplicate at write time, so this is the backstop the
+    claim screens run every round. Returns failure dicts naming the later
+    claim and the earlier one it repeats."""
+    seen, out = {}, []
+    for nid in order:
+        if nid in skip or nid not in glossary:
+            continue
+        k = _norm(str(glossary[nid]))
+        if k in seen:
+            out.append({"check": "duplicate", "node": nid, "same_as": seen[k],
+                        "text": glossary[nid]})
+        else:
+            seen[k] = nid
+    return out
 
 
 # ── cross-round repair memory ───────────────────────────────────────────────
 
 class Ratchet:
-    """Cross-round repair memory for the healing loop.
+    """Repair memory within one QC phase (claims, or texts).
 
     Per flagged item — a proposition ("prop", node_id), a reason pair
     ("reason", (source, target)), a blurb ("blurb", node_id), an
     observation ("evidence", node_id), a gate text ("gate_text", key) or a
     whole's constituent texts ("constituent", whole_id; its text is the
-    {part: text} snapshot) — it remembers the ORIGINAL failing text and
-    accumulates one crafted feedback line per DISTINCT violation kind. Feedback is never replaced
-    round to round, only extended: a repair that trades one violation for
-    a NEW kind gets the standing text REVERTED to the original, and the
-    next repair prompt carries EVERY violation seen so far, so the
-    generator must fix them all at once instead of oscillating. An item a
-    verification pass stops flagging is considered healed and its ledger
-    entry cleared.
+    {part: text} snapshot) — it remembers the text before its first repair
+    and accumulates one crafted feedback line per DISTINCT violation kind.
+    Feedback is never replaced round to round, only extended: a repair that
+    trades one violation for a NEW kind gets the standing text REVERTED to
+    the original, and the next repair carries EVERY violation seen so far,
+    so the writer must fix them all at once instead of oscillating. An item
+    a later judgment stops flagging is healed and forgotten. A phase's
+    round cap (--qc-rounds) is the parking rule: what is still flagged
+    after its last round ships as a residual."""
 
-    PARKING: an item that keeps failing the SAME violation kind after
-    PARK_AFTER routed repairs is parked — no further repairs are attempted,
-    it ships as a named residual (`parked_residuals` in the QC report)
-    rather than burning rounds on judge-resistant text. A parked item whose
-    text later changes INDEPENDENTLY (a collateral rewrite — its own
-    repairs have stopped) is unparked with a clean ledger."""
-
-    PARK_AFTER = 2       # same-kind repair attempts before an item parks
-
-    def __init__(self, seed=None):
-        # key -> {"baseline": text, "notes": {kind: line}}; `seed` carries
-        # the main pass's findings (Decoration.main_flags)
-        self._items = {k: {"baseline": v["baseline"], "notes": dict(v["notes"])}
-                       for k, v in (seed or {}).items()}
-        self._attempts = {}  # (key, kind) -> repairs routed for that kind
-        self._parked = {}    # key -> text at parking time
+    def __init__(self):
+        # key -> {"baseline": text, "notes": {kind: line}}
+        self._items = {}
 
     def begin_round(self, flagged_keys):
-        """Drop items the latest verification no longer flags (healed) —
-        including parked items a later pass stopped flagging (fixed
-        collaterally, or the flag was judge noise)."""
+        """Forget items the latest judgment no longer flags (healed)."""
         self._items = {k: v for k, v in self._items.items()
                        if k in flagged_keys}
-        self._attempts = {kk: n for kk, n in self._attempts.items()
-                          if kk[0] in flagged_keys}
-        self._parked = {k: t for k, t in self._parked.items()
-                        if k in flagged_keys}
-
-    def maybe_unpark(self, key, current_text):
-        """Fresh start for a parked item whose text changed independently."""
-        if key in self._parked and current_text != self._parked[key]:
-            del self._parked[key]
-            self._items.pop(key, None)
-            self._attempts = {kk: n for kk, n in self._attempts.items()
-                              if kk[0] != key}
-            return True
-        return False
-
-    def is_parked(self, key):
-        return key in self._parked
-
-    def route_or_park(self, key, kinds, current_text):
-        """Decide this round's action for an item flagged with `kinds`.
-        Returns True to route a repair (counting one attempt per flagged
-        kind); False when the item is parked — every flagged kind has
-        already burned PARK_AFTER repairs, or it was parked earlier."""
-        if key in self._parked:
-            return False
-        if kinds and all(self._attempts.get((key, k), 0) >= self.PARK_AFTER
-                         for k in kinds):
-            self._parked[key] = current_text
-            return False
-        for k in kinds:
-            self._attempts[(key, k)] = self._attempts.get((key, k), 0) + 1
-        return True
-
-    def parked_summary(self):
-        return [{"item": key, "text": text,
-                 "attempts": {k: n for (kk, k), n in
-                              sorted(self._attempts.items())
-                              if kk == key}}
-                for key, text in sorted(self._parked.items())]
 
     def observe(self, key, kind, line, current_text):
         """Record one finding. Returns True when the standing text should be
@@ -192,6 +125,29 @@ class Ratchet:
                 + ["  " + n for n in notes])
 
 
+class _Slots:
+    """A client view whose calls share one bound of `n` in flight: the
+    checks of a QC pass judge CONCURRENTLY, each fanning out on its own,
+    and this keeps the whole pass within the run's concurrency (the harness
+    backend bypasses nl_wrapper's own caps). Everything else delegates."""
+
+    def __init__(self, client, n):
+        import threading
+        self._client = client
+        self._sem = threading.BoundedSemaphore(max(1, n))
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+    def structured(self, **kw):
+        with self._sem:
+            return self._client.structured(**kw)
+
+    def text(self, **kw):
+        with self._sem:
+            return self._client.text(**kw)
+
+
 def pkey(key):
     """Render a repair item key (group, ident) for reports."""
     g, i = key
@@ -220,8 +176,16 @@ def _split_advisory(fails):
 # An item key is (group, ident): ("prop", node id), ("reason", (s, t)),
 # ("blurb", node id), ("evidence", node id), ("gate_text", (g, s, t)) or
 # ("constituent", whole id).
-# The same routes serve the main pass (feedback applied directly) and the
-# healing rounds (feedback accumulated by the ratchet).
+# Every QC pass routes its findings through these; the phase's repair
+# memory (Ratchet) accumulates each item's feedback across its rounds.
+
+#: the smallest-change instruction every claim repair carries — except a
+#: restatement or a claim that cannot bring its outcome about, which need a
+#: genuinely different claim (user, 2026-10-16: repairs must not rewrite a
+#: claim wholesale to chase a finding)
+KEEP = (" Change only what this finding names — keep your claim's other "
+        "facts, actors and records.")
+
 
 def _route_negation(d, f):
     nn, o, rel = d.nrole(f["source"], f["target"])
@@ -238,6 +202,17 @@ def _route_negation(d, f):
              + d.terr(nn))]
 
 
+def _route_duplicate(d, f):
+    nid = f["node"]
+    if nid not in d.owner:
+        return []
+    return [(("prop", nid), "duplicate",
+             f"- your proposition for {nid} repeats another claim of the "
+             f"case word for word ({d.glossary.get(f['same_as'], '')!r}) — "
+             f"write genuinely different substance for this node (different "
+             f"wording AND meaning){d.terr(nid)}")]
+
+
 def _route_dangling(d, f):
     nid = f["node"]
     if nid not in d.owner:
@@ -247,7 +222,7 @@ def _route_dangling(d, f):
              f"reference a reader cannot resolve from this claim alone "
              f"(claims are revealed in isolation); name the referent inside "
              f"the proposition itself (a named event, place, record, or "
-             f"actor) instead of pointing at it")]
+             f"actor) instead of pointing at it.{KEEP}")]
 
 
 def _route_verdict(d, f):
@@ -258,7 +233,7 @@ def _route_verdict(d, f):
              f"- your proposition for {nid} rules on a causal question "
              f"({f['phrase']!r}) — a verdict, not a cause; state the "
              f"condition, act, or event itself and leave what it does to the "
-             f"outcome to the edge's relation")]
+             f"outcome to the edge's relation.{KEEP}")]
 
 
 def _route_claim_inference(d, f):
@@ -269,7 +244,7 @@ def _route_claim_inference(d, f):
              f"- your proposition for {nid} builds in an inference "
              f"({f['phrase']!r}): it says what its fact is a sign of, marks "
              f"or points to; state the fact alone, plainly, and leave what it "
-             f"bears on to the relations")]
+             f"bears on to the relations.{KEEP}")]
 
 
 #: the cross-strand repair line for a shared invented thing (a district,
@@ -290,9 +265,8 @@ def _route_prop_variety(d, f):
              f"- your proposition for {nid} shares {what} {f['phrase']!r} "
              f"with an UNRELATED claim in another part of the case "
              f"({d.glossary.get(other, '')!r}) — the two strands must be "
-             f"independent; ground this claim in different facts (a "
-             f"different entity, event, and wording) — {SHARED_INVENTION}."
-             f"{d.terr(nid)}")]
+             f"independent; replace that shared {what[4:]} with this claim's "
+             f"own — {SHARED_INVENTION}.{KEEP}{d.terr(nid)}")]
 
 
 def _route_stale_frame(d, nid):
@@ -334,9 +308,9 @@ def _route_coparent(d, f):
     # replaced; the hypothesis is never rewritten
     return [(("prop", nid), "coparent",
              f"- {nid} reads as correlated with a co-parent cause of the "
-             f"same outcome ({f['note']}); replace it with a genuinely "
-             f"different KIND of causal factor — different actor, "
-             f"mechanism, condition.{d.terr(nid)}")
+             f"same outcome ({f['note']}); remove what ties it to that "
+             f"cause — the shared thing named — so the two causes hold or "
+             f"fail independently.{KEEP}{d.terr(nid)}")
             for nid in d.repair_rest(f["offending"]) if nid in d.owner]
 
 
@@ -347,7 +321,7 @@ def _route_gate_family(d, f):
     out = [(("prop", nid), "gate_family",
             gating.repair_line(nid, s, t, f["note"],
                                gating.effect_of(d.graph, nid, s, t))
-            + d.terr(nid))
+            + KEEP + d.terr(nid))
            for nid in (d.repair_rest(f["offending"]) if f.get("offending") else [])
            if nid in d.owner]
     return out
@@ -362,8 +336,9 @@ def _route_cluster(d, f):
              f"- {late} reads as coupled with a claim in the independent "
              f"strand [{f['strands'][0]}] ({d.glossary.get(keep, '')!r}) "
              f"through {f.get('carrier', 'a shared factor')!r} "
-             f"({f['note']}); rewrite it so nothing but the case's central "
-             f"question connects the two — {SHARED_INVENTION}.{d.terr(late)}")]
+             f"({f['note']}); remove that shared thing so nothing but the "
+             f"case's central question connects the two — "
+             f"{SHARED_INVENTION}.{KEEP}{d.terr(late)}")]
 
 
 #: the restatement check's exception COMBINATIONS (qc._EXCEPTIONS), as the
@@ -721,7 +696,8 @@ def _route_misfit(d, f):
                     f"rewrite it so that the part is a genuine "
                     f"{'necessary' if f.get('operator', 'and') == 'and' else 'sufficient'} "
                     f"condition of the whole — two different facts, neither "
-                    f"presupposing nor contradicting the other.{d.terr(nn)}"))
+                    f"presupposing nor contradicting the other.{KEEP}"
+                    f"{d.terr(nn)}"))
     return out
 
 
@@ -777,12 +753,13 @@ class _Gate:
 
     `run(d, client, gl, only, prime)` -> (keys judged, failures);
     `universe(d, gl)` -> the item keys the gate covers on glossary `gl`
-    (the main pass's resume scope, the verification sweep's coverage);
+    (a phase's first-pass scope, and the final coverage report);
     `fkey(f)` -> a failure's item key; `fp(d, key, gl)` -> the fingerprint
     of every text the judgment of `key` depends on (an item is covered
-    iff its CURRENT fingerprint carries a successful judgment);
-    `route(d, f)` -> repair items. `enabled(d)` gates the main pass;
-    `judge` runs the family on the separate judge client; `advisory`
+    iff its CURRENT fingerprint carries a successful judgment — a phase's
+    next pass re-judges exactly the uncovered items);
+    `route(d, f)` -> repair items. `enabled(d)` gates the family;
+    `advisory`
     families split unconfirmed flags out of their failures."""
     name: str
     title: str
@@ -794,7 +771,6 @@ class _Gate:
     fp: object
     route: object
     enabled: object = field(default=lambda d: True)
-    judge: bool = False
     advisory: bool = False
 
     @property
@@ -820,24 +796,7 @@ NODE_GATES = (
           fkey=lambda f: f.get("target"),
           fp=lambda d, k, gl: (gl.get(k), tuple(
               gl.get(s) for s in sorted(d.mpt.get(k, [])))),
-          route=_route_coparent),
-    # the collider family the co-parent gate cannot see and the anchor
-    # nets deliberately exempt (see qc.gate_families)
-    _Gate("gate_family", "gate-family gate", "gate families",
-          "decorate:2a-gate-gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_gate(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
-          universe=lambda d, gl: {k for k, us in d.ufam.items()
-                                  if k[0] in gl and k[1] in gl
-                                  and all(u in gl for u in us)},
-          fkey=lambda f: tuple(f.get("edge") or ("?", "?")),
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]), tuple(
-              gl.get(u) for u in d.ufam.get(k, []))),
-          route=_route_gate_family,
-          enabled=lambda d: bool(d.ufam)),
-    # cross-strand pairs the anchor pre-filter surfaces; candidates are
-    # recomputed on the current text (a repair that removes the shared
-    # anchor removes the pair)
+          route=_route_coparent, advisory=True),
     # strand-pair screens, anchor-free — the general latent-coupling case;
     # screen-flagged node pairs confirmed by check_coupling
     _Gate("cluster", "cluster gate", "strand pairs screened",
@@ -854,10 +813,9 @@ NODE_GATES = (
           # hint re-judges the pair in the next sweep
           fp=lambda d, k, gl: (tuple(gl.get(n) for n in d.cl_ids.get(k, ())),
                                d.entity_hints.get(frozenset(k))),
-          route=_route_cluster,
+          route=_route_cluster, advisory=True,
           enabled=lambda d: bool(d.cl_ids)),
-    # propositions only, on the judge client — the one sub-check the cheap
-    # judge demonstrably cannot do
+    # propositions only: restatement, causal direction, near-entailment
     _Gate("restatement", "restatement gate", "edges",
           "decorate:2b-restatement-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_gate(
@@ -868,7 +826,21 @@ NODE_GATES = (
           | {k for k in d.conj_pairs if k[0] in gl and k[1] in gl},
           fkey=_pair,
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
-          route=_route_restatement, judge=True, advisory=True),
+          route=_route_restatement, advisory=True),
+    # the collider family the co-parent gate cannot see and the anchor
+    # nets deliberately exempt (see qc.gate_families)
+    _Gate("gate_family", "gate-family gate", "gate families",
+          "decorate:2a-gate-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_gate(
+              cl, d.graph, gl, d.workers, only=only, prime=prime),
+          universe=lambda d, gl: {k for k, us in d.ufam.items()
+                                  if k[0] in gl and k[1] in gl
+                                  and all(u in gl for u in us)},
+          fkey=lambda f: tuple(f.get("edge") or ("?", "?")),
+          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]), tuple(
+              gl.get(u) for u in d.ufam.get(k, []))),
+          route=_route_gate_family, advisory=True,
+          enabled=lambda d: bool(d.ufam)),
     # a definition's CLAIMS: each part fits the whole's rule, and no two
     # parts are one fact beyond what they share upstream — judged with the
     # other claim checks, before any part text exists
@@ -917,7 +889,7 @@ TEXT_GATES = (
           fkey=lambda f: f.get("node"),
           fp=lambda d, k, gl: (gl.get(k),
                                (d.evidence_texts.get(k) or {}).get("text")),
-          route=_route_evidence,
+          route=_route_evidence, advisory=True,
           enabled=lambda d: bool(d.evidence_texts)),
     # the fact on file vs the claim's linked claims — the instrument must
     # read on its own claim only — and vs the claim itself (no mere
@@ -933,7 +905,7 @@ TEXT_GATES = (
           fp=lambda d, k, gl: (
               gl.get(k), (d.evidence_texts.get(k) or {}).get("observation"),
               tuple(gl.get(x) for x in d.linked_of.get(k, []))),
-          route=_route_observation,
+          route=_route_observation, advisory=True,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair
     _Gate("gate_text", "gate-text gate", "gates", "decorate:4b-gate-text-gate",
@@ -985,6 +957,11 @@ class _Det:
 _EV_SUFFIX = "/evidence"
 
 STEP1_DETS = (
+    # identical claim prose (the annotation-order later one is rewritten)
+    _Det("duplicate", "duplicate-claim screen", "propositions",
+         check=lambda d, gl: duplicate_claims(gl, d.claim_order, skip={d.hyp_id}),
+         count=lambda d, gl: len(gl),
+         route=_route_duplicate),
     # negation/restatement across causal edges (the hypothesis is fixed
     # input, exempt)
     _Det("negation", "negation check", "edges",
@@ -1040,8 +1017,7 @@ STALE_FRAMES = _Det(
 
 # relation clauses that argue from the cause to the outcome ("suggests",
 # "implies", "must be", …) instead of describing production; runs after
-# generation (step_inference_screen), in every verification sweep and in
-# healing
+# generation, in every pass of the text phase
 INFERENCE_SCREEN = _Det(
     "inference_language", "inference-language screen", "relations",
     check=lambda d, gl: qc_checks.inference_language(d.relations),
@@ -1052,8 +1028,7 @@ INFERENCE_SCREEN = _Det(
 # (calibration.RESERVED_FACTOR_WORDS / RESERVED_CREDENCE_WORDS): relation
 # and gate clauses against their own factor's band, evidence effect
 # sentences against the report's, blurbs against the claim's credence band;
-# runs after generation (step_band_screen), in every verification sweep and
-# in healing
+# runs after generation, in every pass of the text phase
 BAND_SCREEN = _Det(
     "band_words", "band-word screen", "texts",
     check=lambda d, gl: qc_checks.band_word_screen(
@@ -1173,12 +1148,19 @@ CONSTITUENT_SCREEN = _Det(
     count=lambda d, gl: len(d.constituent_texts),
     route=_route_constituent_screen)
 
-DETS = (*STEP1_DETS, STALE_FRAMES, BLURB_VARIETY, INFERENCE_SCREEN,
-        BAND_SCREEN, NECESSITY_SCREEN, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN,
-        ENTITY_SOURCES, ENTITY_NAMES, PROSE_WARNINGS)
+#: the text phase's zero-call checks, in the order their findings are
+#: listed (and merged into repairs); the entity checks read the register
+TEXT_DETS = (STALE_FRAMES, INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
+             BLURB_VARIETY, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN,
+             ENTITY_SOURCES, ENTITY_NAMES, PROSE_WARNINGS)
+_REGISTER_DETS = {"entity_sources", "entity_names"}
+#: gates whose judgment reads the register (its cross-strand hints): in a
+#: pass they start once the register read is done, the rest alongside it
+_REGISTER_GATES = {"cluster"}
+DETS = (*STEP1_DETS, *TEXT_DETS)
 
 # the persisted qc_report layout (see structure_qc_report)
-QC_DET = ("negation", "dangling", "verdict", "claim_inference", "prop_variety",
+QC_DET = ("duplicate", "negation", "dangling", "verdict", "claim_inference", "prop_variety",
           "blurb_variety", "stale_blurb_frames", "inference_language",
           "band_words", "necessity_words", "observation_overlap",
           "constituent_screen", "entity_sources", "entity_names",
@@ -1200,13 +1182,16 @@ class Decoration:
     one."""
 
     def __init__(self, client, graph, chunks, topic, hyp_id, annotations,
-                 reannotate, workers, *, gates, judge_client=None,
-                 preload=None, ckpt=None, fuzzy=True):
-        self.client, self.jc = client, judge_client or client
+                 reannotate, workers, *, gates,
+                 preload=None, ckpt=None, fuzzy=True, log=None):
+        self.client = client
+        self._log = log or (lambda *_a, **_k: None)
         self.graph, self.chunks, self.topic, self.hyp_id = graph, chunks, topic, hyp_id
         self.annotations, self.reannotate, self.workers = annotations, reannotate, workers
         self.gates, self.preload, self.ckpt, self.fuzzy = gates, preload or {}, ckpt, fuzzy
         self.owner = {nid: c["id"] for c in chunks for nid in c["own"]}
+        # the annotation order (chunk order, then each chunk's own order)
+        self.claim_order = [nid for c in chunks for nid in c["own"]]
         self.by_id = {c["id"]: c for c in chunks}
         self.cidx = {c["id"]: i for i, c in enumerate(chunks)}
         self.emap = {(e["source"], e["target"]): e for e in graph["edges"]}
@@ -1254,14 +1239,12 @@ class Decoration:
         for check, items in (self.preload.get("judged") or {}).items():
             if check in self.judged:
                 self.judged[check].update(items)
-        self.warmed = set()
         self.gen_errors = []
-        # main-pass findings, by repair item (see _items)
-        self.main_flags = {}
-        # the case's entity register (built after text writing, refreshed at
-        # every verification sweep) and the cluster-gate hints it yields
+        # the case's entity register (read in the text phase, re-read only
+        # when a text it reads changed) and the cluster-gate hints it yields
         self.entity_register = None
         self.entity_hints = {}
+        self._register_fp = None
         self.report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
                        "semantics": C.SEMANTICS}
         self.lines = [f"number semantics: {C.SEMANTICS} — edges carry two "
@@ -1275,7 +1258,6 @@ class Decoration:
                 "previous_report": self.preload.get("report") or {}}
         # stamp every logged LLM call with the stage/round it belongs to
         self._setctx = getattr(client, "set_context", lambda *_: None)
-        self._setctx_judge = getattr(self.jc, "set_context", lambda *_: None)
         self.glossary = self.glossary_now()
 
     # ── small shared helpers ────────────────────────────────────────────
@@ -1337,15 +1319,6 @@ class Decoration:
             self.ckpt(stage, self.relations, self.blurbs,
                       extras=self.extras())
 
-    def prime_once(self, family):
-        """Prime ONCE per prompt family per run: a fan-out's first call
-        warms the prompt cache, but rechecks and verification sweeps reuse
-        already-warm families — re-priming there is pure serial latency."""
-        if family in self.warmed:
-            return False
-        self.warmed.add(family)
-        return True
-
     def must_read(self, e):
         """The strength an edge's relation must land, in BAND WORDS only
         (no writer-facing text names a magnitude)."""
@@ -1389,7 +1362,8 @@ class Decoration:
     def unreasoned(self):
         """Causal edges with no relation text at all — generation failed
         per-edge (or a whole chunk's call errored). These skip the edge
-        gate, get template-only fuzzy, and are retried by healing rounds.
+        gate, get template-only fuzzy, and are retried by the text phase's
+        repair rounds.
         In the NON-FUZZY mode nothing generates relations, so nothing
         counts."""
         if not self.fuzzy:
@@ -1482,12 +1456,6 @@ class Decoration:
                                             dict(self.relations)))
             if new is not None:
                 self.annotations[cid] = new
-        fixed = self.try_("dedup after repair",
-                          lambda: dedup_glossary(
-                              self.chunks, self.annotations, self.reannotate,
-                              self.workers, case_reasons=dict(self.relations)))
-        if fixed is not None:
-            self.annotations.update(fixed[0])
         self.glossary = self.glossary_now()
 
     def regen_reasons(self, fb_by_chunk, keys_by_chunk, desc="edge-reason regen"):
@@ -1550,17 +1518,26 @@ class Decoration:
 
     def refresh_register(self, gl=None):
         """Rebuild the entity register over the current texts (one call)
-        and the cluster-gate hints it yields; a failed call keeps the last
-        register."""
-        if not (self.fuzzy and self.evidence_texts):
+        and the cluster-gate hints it yields — only when a text it reads
+        changed since the last read; a failed call keeps the last
+        register. In the claim phase it reads the claims alone (no other
+        text exists yet), so its cross-strand things reach the cluster gate
+        as hints; the text phase re-reads it with every report and
+        source."""
+        if not (self.fuzzy and (self.is_cg or self.evidence_texts)):
+            return
+        items = self.register_items(gl)
+        fp = tuple(sorted(items.items()))
+        if fp == self._register_fp and self.entity_register is not None:
             return
         reg = self.try_("entity register",
                         lambda: qc_checks.build_entity_register(
-                            self.client, self.register_items(gl),
+                            self.client, items,
                             world=getattr(self.topic, "world", ""),
                             hypothesis=getattr(self.topic, "hypothesis", "")),
                         None)
         if reg is not None:
+            self._register_fp = fp
             self.entity_register = reg
             self.entity_hints = qc_checks.entity_cluster_hints(
                 qc_checks.entity_name_warnings(reg, self.n2s))
@@ -1626,7 +1603,7 @@ class Decoration:
         snapshot the "rewritten" diff is taken against (default: now —
         pass the round's opening snapshot when reverts preceded the call).
 
-        Propositions are rewritten first (targeted re-annotation + dedup).
+        Propositions are rewritten first (targeted re-annotation).
         Then, for every proposition that changed: the relation of each of
         its edges is regenerated (the flagged relations join that wave
         with their feedback), its blurb and observation are rewritten for
@@ -1700,17 +1677,10 @@ class Decoration:
                 "constituent_regen_wholes": sorted(fb["constituent"])}
 
     def _items(self, routed):
-        """Group routed (key, kind, line) triples into (key, lines), and
-        remember each main-pass finding (`main_flags`: per item, its text
-        before the first repair and one line per violation kind) — the
-        healing ratchet starts from it, so a healing repair sees what the
-        main pass already fixed and a trade back is caught."""
+        """Group routed (key, kind, line) triples into (key, lines)."""
         out = {}
-        for key, kind, line in routed:
+        for key, _kind, line in routed:
             out.setdefault(key, []).append(line)
-            rec = self.main_flags.setdefault(
-                key, {"baseline": self.text_of(key), "notes": {}})
-            rec["notes"].setdefault(kind, line)
         return list(out.items())
 
     def text_of(self, key):
@@ -1734,91 +1704,281 @@ class Decoration:
 
     def mark_judged(self, gate, keys, fails, gl, passed_only=False):
         """Record the text each judged item was judged against. A gate
-        error marks nothing. `passed_only` (a main pass's FIRST judgment)
-        leaves failed items unmarked, so a crash between a failure and its
-        repair cannot resume past it; the recheck after the repair marks
-        them. Every call persists the checkpoint: a resume then re-judges
-        only what is not signed off against its current text."""
+        error marks nothing. `passed_only` leaves failed items unmarked, so
+        they are re-judged next pass (and a crash between a failure and its
+        repair cannot resume past it); an advisory flag counts as judged.
+        The phase checkpoints after every pass: a resume then re-judges only
+        what is not signed off against its current text."""
         skip = {gate.fkey(f) for f in fails if f.get("kind") == "gate_error"}
         if passed_only:        # an advisory flag counts as judged
             skip |= {gate.fkey(f) for f in fails if not f.get("advisory")}
         for k in keys:
             if k not in skip:
                 self.judged[gate.name][k] = gate.fp(self, k, gl)
-        self.checkpoint(f"judged:{gate.name}")
 
-    # ── the main-pass flow: judge, repair, re-judge, report ─────────────
-    def run_gate(self, gate):
-        if not self.gates or not gate.enabled(self):
-            return
-        self.ctx(gate.ctx)
-        # None on a fresh run (the gate decides its own universe); on a
-        # resume, the items not yet judged against their current text
-        only = (self.uncovered(gate, self.glossary)
-                if self.judged[gate.name] else None)
-        cl = self.jc if gate.judge else self.client
-        if gate.judge:
-            self._setctx_judge(gate.ctx)
-        ks, fails = gate.run(self, cl, self.glossary, only,
-                             self.prime_once(gate.name))
-        n = len(ks)
-        self.mark_judged(gate, ks, fails, self.glossary, passed_only=True)
-        fails, errs = _split_gate_errors(fails)
-        fails, adv = _split_advisory(fails) if gate.advisory else (fails, [])
-        rem = []
-        if fails:
-            self._apply(self._items(x for f in fails for x in gate.route(self, f)))
-            # re-judge the failed items and whatever the repair touched
-            retry = ({gate.fkey(f) for f in fails}
-                     | self.uncovered(gate, self.glossary))
-            ks2, rem = gate.run(self, cl, self.glossary, retry,
-                                self.prime_once(gate.name))
-            self.mark_judged(gate, ks2, rem, self.glossary)
-            rem, errs2 = _split_gate_errors(rem)
-            errs += errs2
-            if gate.advisory:
-                rem, adv2 = _split_advisory(rem)
-                adv += adv2
-        entry = {"checked": n, "failures": fails, "remaining": rem,
-                 "gate_errors": errs}
-        if gate.advisory:
-            entry["advisory"] = adv
-        self.report[gate.report_key] = entry
-        self.lines.append(
-            f"{gate.title}: {n} {gate.noun}, {len(fails)} flagged, "
-            + (f"{len(adv)} advisory, " if gate.advisory else "")
-            + f"{len(rem)} remaining, {len(errs)} judge-errors"
-            + (" (separate judge)" if gate.judge and self.jc is not self.client
-               else ""))
+    # ── the QC phases (the two-phase plan, user, 2026-10-16) ────────────
+    # Two phases, each closed before the next starts: CLAIMS (the zero-call
+    # claim screens and the claim gates) runs before any generated text
+    # exists; the claims are then frozen and the texts generated; then TEXTS
+    # (the zero-call text screens, the entity register and the text gates).
+    # A pass JUDGES everything not yet signed off against its current text
+    # — every gate CONCURRENTLY, under one bound on calls in flight — then
+    # REPAIRS every finding at once, merged per item (one rewrite carrying
+    # all of an item's findings), and the next pass re-judges what changed.
+    # At most `max_rounds` repair rounds; what the last judgment still flags
+    # is the phase's residual.
 
-    # ── step 1: the deterministic validators ────────────────────────────
-    def step_deterministic(self):
-        self.ctx("decorate:1-deterministic")
-        gl0 = dict(self.glossary)
-        found = {det.name: det.check(self, gl0) for det in STEP1_DETS}
-        warns = {det.name: det.warnings(self, gl0)
-                 for det in STEP1_DETS if det.warnings}
-        rem = {name: [] for name in found}
-        if any(found.values()):
-            self._apply(self._items(x for det in STEP1_DETS
-                                    for f in found[det.name]
-                                    for x in det.route(self, f)))
-            rem = {det.name: det.check(self, self.glossary) for det in STEP1_DETS}
-        for det in STEP1_DETS:
-            n, fails = det.count(self, gl0), found[det.name]
-            entry = {"checked": n, "failures": fails, "remaining": rem[det.name]}
-            if det.name in warns:
-                entry["warnings"] = warns[det.name]
-            self.report[det.name] = entry
-            self.lines.append(
-                f"{det.title}: {n} {det.noun}, {len(fails)} flagged"
-                + (f" ({len(warns[det.name])} warning(s))"
-                   if det.name in warns else "")
-                + f", {len(rem[det.name])} remaining after repair")
+    def say(self, line):
+        """A report line, streamed live as well."""
+        self.lines.append(line)
+        self._log(f"    {line}")
+
+    def _judge_pass(self, dets, gates, gl, first, register=False):
+        """One judgment of a phase's checks on `gl`: the zero-call checks,
+        then every enabled gate concurrently (the entity register re-read
+        alongside when `register`; the register-reading checks after it).
+        Returns {report key: {"checked", "failures", "advisory",
+        "gate_errors", "warnings"}} in table order."""
+        def det_entry(det):
+            return {"checked": det.count(self, gl),
+                    "failures": det.check(self, gl),
+                    "warnings": det.warnings(self, gl) if det.warnings else []}
+
+        out = {det.name: det_entry(det) for det in dets
+               if det.name not in _REGISTER_DETS}
+        live = [g for g in gates if g.enabled(self)]
+        slots = _Slots(self.client, self.workers)
+
+        def run(g):
+            only = (None if first and not self.judged[g.name]
+                    else self.uncovered(g, gl))
+            if only is not None and not only:
+                return [], []
+            return self.try_(g.title, lambda: g.run(self, slots, gl, only,
+                                                    False), ([], []))
+
+        with ThreadPoolExecutor(max_workers=len(live) + 1) as ex:
+            reg = ex.submit(self.refresh_register, gl) if register else None
+            futs = {g.name: ex.submit(run, g) for g in live
+                    if reg is None or g.name not in _REGISTER_GATES}
+            if reg is not None:
+                reg.result()
+                for g in live:
+                    if g.name in _REGISTER_GATES:
+                        futs[g.name] = ex.submit(run, g)
+            results = [(g, futs[g.name].result()) for g in live]
+        for g, (ks, fails) in results:
+            self.mark_judged(g, ks, fails, gl, passed_only=True)
+            fails, errs = _split_gate_errors(fails)
+            fails, adv = _split_advisory(fails) if g.advisory else (fails, [])
+            out[g.report_key] = {"checked": len(ks), "failures": fails,
+                                 "advisory": adv, "gate_errors": errs}
+        for det in dets:
+            if det.name in _REGISTER_DETS:
+                out[det.name] = det_entry(det)
+        return out
+
+    def _repair_round(self, phase, res, dets, gates, ratchet):
+        """Repair every finding of one judgment, merged per item: the
+        repair memory accumulates each item's feedback across the phase and
+        reverts a rewrite that traded one violation for another. A text
+        phase never touches a claim (a claim item is dropped and
+        recorded)."""
+        flagged = []
+        for det in dets:
+            for f in res.get(det.name, {}).get("failures", []):
+                flagged += det.route(self, f)
+        for g in gates:
+            for f in res.get(g.report_key, {}).get("failures", []):
+                flagged += g.route(self, f)
+        dropped = []
+        if phase == "texts":
+            dropped = sorted({pkey(k) for k, _, _ in flagged if k[0] == "prop"})
+            flagged = [x for x in flagged if x[0][0] != "prop"]
+        ratchet.begin_round({k for k, _, _ in flagged})
+        reverted = []
+        for key, kind, line in flagged:
+            if ratchet.observe(key, kind, line, self.text_of(key)):
+                reverted.append(key)
+                self._set_text(key, ratchet.baseline(key))
+        if any(k[0] == "prop" for k in reverted):
+            self.glossary = self.glossary_now()
+        routed = [(key, ratchet.feedback(key))
+                  for key in dict.fromkeys(k for k, _, _ in flagged)]
+        before = {"propositions": dict(self.glossary),
+                  "reasons": dict(self.relations),
+                  "blurbs": dict(self.blurbs),
+                  "evidence": {k: v.get("text") for k, v in self.evidence_texts.items()},
+                  "gate_texts": {k: v.get("text") for k, v in self.gate_texts.items()},
+                  "constituents": dict(self.constituent_texts)}
+        rec = (self._apply(routed) if phase == "claims"
+               else self._apply_texts(routed))
+        rec.pop("changed", None)
+        after = {"propositions": self.glossary, "reasons": self.relations,
+                 "blurbs": self.blurbs,
+                 "evidence": {k: v.get("text") for k, v in self.evidence_texts.items()},
+                 "gate_texts": {k: v.get("text") for k, v in self.gate_texts.items()},
+                 "constituents": self.constituent_texts}
+
+        def label(k):
+            if isinstance(k, tuple) and len(k) == 3:      # a gate text
+                return f"{k[0]}|{k[1]}->{k[2]}"
+            if isinstance(k, tuple):
+                return f"{k[0]}->{k[1]}"
+            return k
+        changes = {fam: {label(k): {"before": before[fam].get(k), "after": v}
+                         for k, v in sorted(after[fam].items(), key=lambda kv: str(kv[0]))
+                         if before[fam].get(k) != v}
+                   for fam in before}
+        out = {"repaired": rec, "items": len(routed),
+               "reverted": sorted(pkey(k) for k in reverted),
+               "changes": {fam: c for fam, c in changes.items() if c}}
+        if dropped:
+            out["claim_items_dropped"] = dropped
+        return out
+
+    def run_phase(self, phase, dets, gates, max_rounds, register=False):
+        """One QC phase: judge → repair → judge … up to `max_rounds` repair
+        rounds. Records every pass under report["phases"][phase], each
+        check's first judgment and phase-end residual under its report key
+        (the `pass-1` view), and returns the residuals."""
+        gates = gates if self.gates else ()
+        ratchet, rounds, first, last = Ratchet(), [], None, None
+        for k in range(1, max_rounds + 2):
+            self.ctx(f"{phase}:{k}")
+            u = self.usage()
+            res = self._judge_pass(dets, gates, self.glossary, first is None,
+                                   register=register)
+            first = first or res
+            last = res
+            found = {n: len(v["failures"]) for n, v in res.items() if v["failures"]}
+            adv = sum(len(v.get("advisory") or []) for v in res.values())
+            rec = {"pass": k, "findings": found,
+                   "advisory": {n: len(v["advisory"]) for n, v in res.items()
+                                if v.get("advisory")}}
+            errs = sum(len(v.get("gate_errors") or []) for v in res.values())
+            # an errored judgment is no verdict: it is re-judged next pass
+            todo = (bool(found) or bool(errs)
+                    or (phase == "texts" and bool(self.unreasoned())))
+            summary = ", ".join(f"{n} {c}" for n, c in found.items())
+            if not todo or k > max_rounds:
+                rec["usage"] = self.delta(u, self.usage())
+                rounds.append(rec)
+                self.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
+                         + (f" [{summary}]" if summary else "")
+                         + f", {adv} advisory"
+                         + (" — clean" if not todo else " — left as residuals"))
+                break
+            self.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
+                     + (f" [{summary}]" if summary else "")
+                     + f", {adv} advisory"
+                     + (f", {errs} judge error(s)" if errs else "")
+                     + (" — repairing" if found or self.unreasoned()
+                        else " — re-judging"))
+            if found or (phase == "texts" and self.unreasoned()):
+                self.ctx(f"{phase}:repair-{k}")
+                rec.update(self._repair_round(phase, res, dets, gates, ratchet))
+            rec["usage"] = self.delta(u, self.usage())
+            rounds.append(rec)
+            self.checkpoint(f"{phase}:{k}")
+        residuals = {n: v["failures"] for n, v in last.items() if v["failures"]}
+        for n, v in first.items():
+            entry = {"checked": v["checked"], "failures": v["failures"],
+                     "remaining": last.get(n, {}).get("failures", [])}
+            if "gate_errors" in v:
+                entry["gate_errors"] = v["gate_errors"]
+                entry["final_gate_errors"] = last.get(n, v)["gate_errors"]
+                entry["advisory"] = v["advisory"]
+            if "warnings" in v:          # a zero-call check's first reading
+                entry["warnings"] = v["warnings"]
+            self.report[n] = entry
+        self.report.setdefault("phases", {})[phase] = {
+            "repair_rounds": sum(1 for r in rounds if "repaired" in r),
+            "rounds": rounds, "residuals": residuals}
+        self.checkpoint(f"{phase}:done")
+        return residuals
+
+    def _apply_texts(self, items):
+        """Text-phase repairs — never a claim. Link, gate and constituent
+        texts depend only on the frozen claims, so their regenerations run
+        IN PARALLEL; starting-credence texts and reports keep their serial
+        order (each sees what the others already wrote). Edges with no
+        relation text at all are (re)generated in the same wave."""
+        fb = {g: defaultdict(list) for g in _ITEM_GROUPS}
+        only = {g: defaultdict(set) for g in _ITEM_GROUPS}
+        for (group, ident), fb_lines in items:
+            if group == "prop":
+                continue
+            if group == "reason":
+                cid = self.owner[self.narr[ident]]
+            elif group == "gate_text":
+                cid = self.owner[ident[0]]
+            elif group == "constituent":
+                cid = ident
+            else:
+                cid = self.owner[ident]
+            only[group][cid].add(ident)
+            fb[group][cid].extend(fb_lines)
+        gen_missing = 0
+        for s, t in self.unreasoned():
+            cid = self.owner[self.narr[(s, t)]]
+            only["reason"][cid].add((s, t))
+            fb["reason"].setdefault(cid, [])
+            gen_missing += 1
+        jobs = {}
+        for cid, v in fb["reason"].items():
+            ks = only["reason"][cid]
+            jobs[("reason", cid)] = (lambda cid=cid, v=v, ks=ks: self.try_(
+                f"relation regen for {cid}",
+                lambda: reasons.edge_reasons_chunk(
+                    self.client, self.graph, self.by_id[cid], self.glossary,
+                    self.topic, only=ks,
+                    feedback="\n".join(dict.fromkeys(v)) or None,
+                    case_block=self.case_block(exclude_edges=ks)), {}))
+        for cid, v in fb["gate_text"].items():
+            ks = only["gate_text"][cid]
+            jobs[("gate_text", cid)] = (lambda cid=cid, v=v, ks=ks: self.try_(
+                f"gate text regen for {cid}",
+                lambda: reasons.gate_texts_chunk(
+                    self.client, self.graph, self.by_id[cid], self.glossary,
+                    self.topic, feedback="\n".join(dict.fromkeys(v)) or None,
+                    only=ks), {}))
+        for t, v in fb["constituent"].items():
+            if t not in self.owner:
+                continue
+            keys = {(s, t) for s in self.parts_of.get(t, ())}
+            jobs[("constituent", t)] = (lambda t=t, v=v, keys=keys: self.try_(
+                f"constituent text regen for {t}",
+                lambda: reasons.constituent_texts_chunk(
+                    self.client, self.graph, self.by_id[self.owner[t]],
+                    self.glossary, self.topic,
+                    feedback="\n".join(dict.fromkeys(v)) or None,
+                    only=keys), {}))
+        done = _parallel(jobs, self.workers) if jobs else {}
+        for (group, ident), got in sorted(done.items(), key=lambda kv: str(kv[0])):
+            if group == "reason":
+                ok = self.framed(got, f"relation regen for {ident}")
+                for k in set(got) - set(ok):   # unframed: a failed generation
+                    self.relations.pop(k, None)
+                self.relations.update(ok)
+            elif group == "gate_text":
+                self.gate_texts.update(got)
+            else:
+                self.constituent_texts.update(got)
+        if fb["blurb"]:
+            self.regen_blurbs(fb["blurb"], only["blurb"])
+        if fb["evidence"]:
+            self.regen_evidence(fb["evidence"], only["evidence"])
+        return {"reason_regen_chunks": sorted(fb["reason"]),
+                "reason_generated": gen_missing,
+                "blurb_regen_chunks": sorted(fb["blurb"]),
+                "evidence_regen_chunks": sorted(fb["evidence"]),
+                "gate_text_regen_chunks": sorted(fb["gate_text"]),
+                "constituent_regen_wholes": sorted(fb["constituent"])}
 
     # ── step 3: generate relations, blurbs, evidence / gate / part text ──
     def generate(self):
-        self.ctx("decorate:3-reasons")
+        self.ctx("generation")
         if not self.fuzzy:
             self.lines.append("mode: NON-FUZZY — reasons/blurbs and their gates "
                               "skipped (gold ships template-only fuzzy)")
@@ -1862,7 +2022,7 @@ class Decoration:
                 self.client, self.graph, self.by_id[cid], gl, self.topic,
                 only=ks, case_block=cb3),
             {})) for cid, ks in todo.items()}, self.workers,
-            prime=self.prime_once("reasons"))
+            prime=False)
         for cid, d in res.items():
             self.relations.update(self.framed(d, f"edge reasons for {cid}"))
         unre = self.unreasoned()
@@ -1919,7 +2079,7 @@ class Decoration:
         """Evidence text (serial: observations join the used list), gate
         text, constituent text — a resume preloads the checkpointed texts
         and generates only what is missing."""
-        self.ctx("decorate:3c-evidence")
+        self.ctx("generation")
         pl, gl, graph = self.preload, self.glossary, self.graph
         ev_ids = {nid for nid in graph.get("evidence") or {}
                   if nid in gl and graph["evidence"][nid].get("p_if") is not None}
@@ -1976,340 +2136,6 @@ class Decoration:
             self.lines.append(f"constituent text: {len(self.constituent_texts)} "
                               f"of {len(conj_keys)} parts")
 
-    # ── step 3b: the blurb source-variety net ───────────────────────────
-    def step_blurb_variety(self):
-        """Runs like the other deterministic checks: always (gates or
-        not), zero judge calls. On a collision the less-bound entry
-        regenerates with the collision quoted; the other keeps its text."""
-        if not (self.fuzzy and (self.blurbs or self.evidence_texts)):
-            return
-        det = BLURB_VARIETY
-        self.ctx("decorate:3b-blurb-variety")
-        fails, warns = det.check(self, self.glossary), det.warnings(self, self.glossary)
-        rem = []
-        if fails:
-            self._apply(self._items(x for f in fails for x in det.route(self, f)))
-            rem = det.check(self, self.glossary)
-        n = det.count(self, self.glossary)
-        self.report[det.name] = {"checked": n, "failures": fails,
-                                 "warnings": warns, "remaining": rem}
-        self.lines.append(f"{det.title}: {len(self.blurbs)} blurbs"
-                          + (f" + {len(self.evidence_texts)} observations"
-                             if self.evidence_texts else "")
-                          + f", {len(fails)} collision(s), {len(warns)} "
-                          f"warning(s), {len(rem)} remaining")
-
-    # ── step 3a: the inference-language screen ──────────────────────────
-    def step_inference_screen(self):
-        """Zero judge calls, runs whether or not gates are on: relations
-        whose clauses argue from the cause to the outcome regenerate with
-        the phrases quoted (before the edge gate judges them)."""
-        if not (self.fuzzy and self.relations):
-            return
-        det = INFERENCE_SCREEN
-        self.ctx("decorate:3a-inference-screen")
-        fails = det.check(self, self.glossary)
-        rem = []
-        if fails:
-            self._apply(self._items(x for f in fails for x in det.route(self, f)))
-            rem = det.check(self, self.glossary)
-        n = det.count(self, self.glossary)
-        self.report[det.name] = {"checked": n, "failures": fails,
-                                 "remaining": rem}
-        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
-                          f"flagged, {len(rem)} remaining after repair")
-
-    # ── step 3a': the reserved band-word screen ─────────────────────────
-    def step_band_screen(self):
-        """Zero judge calls, gates or not: a text that uses another band's
-        reserved word regenerates with the words quoted and its own band
-        named (before the gates judge it); survivors reach verification
-        and healing."""
-        if not (self.fuzzy and (self.relations or self.blurbs
-                                or self.evidence_texts or self.gate_texts)):
-            return
-        det = BAND_SCREEN
-        self.ctx("decorate:3a-band-screen")
-        fails = det.check(self, self.glossary)
-        rem = []
-        if fails:
-            self._apply(self._items(x for f in fails for x in det.route(self, f)))
-            rem = det.check(self, self.glossary)
-        n = det.count(self, self.glossary)
-        self.report[det.name] = {"checked": n, "failures": fails,
-                                 "remaining": rem}
-        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
-                          f"flagged, {len(rem)} remaining after repair")
-
-    # ── step 3a'': the necessity-word screen ────────────────────────────
-    def step_necessity_screen(self):
-        """Zero calls: near-certainty wording under a faint-to-moderate
-        factor; failures regenerate their text like the band-word screen
-        (warnings only when `qc.NECESSITY_BLOCKING` is turned off)."""
-        if not (self.fuzzy and (self.relations or self.gate_texts
-                                or self.evidence_texts)):
-            return
-        det = NECESSITY_SCREEN
-        self.ctx("decorate:3a-necessity-screen")
-        fails, warns = det.check(self, self.glossary), det.warnings(self, self.glossary)
-        rem = []
-        if fails:
-            self._apply(self._items(x for f in fails for x in det.route(self, f)))
-            rem = det.check(self, self.glossary)
-        n = det.count(self, self.glossary)
-        self.report[det.name] = {"checked": n, "failures": fails,
-                                 "warnings": warns, "remaining": rem}
-        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
-                          f"flagged, {len(warns)} warning(s), {len(rem)} "
-                          f"remaining")
-
-    # ── step 3e: the entity register ────────────────────────────────────
-    def step_entity_register(self):
-        """One extraction call over the written texts; a source behind two
-        reports regenerates the less-bound report(s), then the register is
-        rebuilt to re-check. Name, place and strand findings are reported
-        as warnings; cross-strand things become cluster-gate hints."""
-        if not (self.fuzzy and self.evidence_texts):
-            return
-        self.ctx("decorate:3e-entity-register")
-        self.refresh_register()
-        det = ENTITY_SOURCES
-        fails = det.check(self, self.glossary)
-        rem = []
-        if fails:
-            self._apply(self._items(x for f in fails for x in det.route(self, f)))
-            self.refresh_register()
-            rem = det.check(self, self.glossary)
-        warns = ENTITY_NAMES.warnings(self, self.glossary)
-        n = len(self.entity_register.entities) if self.entity_register else 0
-        self.report[det.name] = {"checked": len(self.evidence_texts),
-                                 "failures": fails, "remaining": rem}
-        self.report[ENTITY_NAMES.name] = {"checked": n, "failures": [],
-                                          "warnings": warns, "remaining": []}
-        self.lines.append(f"entity register: {n} shared thing(s); "
-                          f"{len(fails)} source(s) behind several reports, "
-                          f"{len(rem)} remaining; {len(warns)} name/strand "
-                          f"warning(s)")
-
-    # ── step 3f: prose warnings (zero calls) ────────────────────────────
-    def step_prose_warnings(self):
-        """Model vocabulary and repeated endings, reported as warnings."""
-        if not self.fuzzy:
-            return
-        warns = PROSE_WARNINGS.warnings(self, self.glossary)
-        self.report[PROSE_WARNINGS.name] = {
-            "checked": PROSE_WARNINGS.count(self, self.glossary),
-            "failures": [], "warnings": warns, "remaining": []}
-        self.lines.append(f"prose warnings: {len(warns)} (model vocabulary, "
-                          f"repeated endings)")
-
-    # ── step 3d: observations vs their own claims (zero calls) ──────────
-    def step_observation_overlap(self):
-        """The observation-overlap screen, run like the blurb variety net:
-        a failing observation regenerates with the shared wording quoted,
-        then the screen re-checks; warnings are reported only."""
-        if not (self.fuzzy and self.evidence_texts):
-            return
-        det = OBSERVATION_OVERLAP
-        self.ctx("decorate:3d-observation-overlap")
-        fails, warns = det.check(self, self.glossary), det.warnings(self, self.glossary)
-        rem = []
-        if fails:
-            self._apply(self._items(x for f in fails for x in det.route(self, f)))
-            rem = det.check(self, self.glossary)
-        n = det.count(self, self.glossary)
-        self.report[det.name] = {"checked": n, "failures": fails,
-                                 "warnings": warns, "remaining": rem}
-        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
-                          f"flagged, {len(warns)} warning(s), {len(rem)} "
-                          f"remaining")
-
-    # ── step 3c: the constituent atomicity screen ───────────────────────
-    def step_constituent_screen(self):
-        """Zero calls, gates or not: a part text that points at its whole's
-        other parts regenerates that whole's texts once with the leak
-        quoted; survivors reach verification and healing."""
-        if not (self.fuzzy and self.constituent_texts):
-            return
-        det = CONSTITUENT_SCREEN
-        self.ctx("decorate:3c-constituent-screen")
-        fails, rem = det.check(self, self.glossary), []
-        if fails:
-            self._apply(self._items(x for f in fails for x in det.route(self, f)))
-            rem = det.check(self, self.glossary)
-        n = det.count(self, self.glossary)
-        self.report[det.name] = {"checked": n, "failures": fails,
-                                 "remaining": rem}
-        self.lines.append(f"{det.title}: {n} {det.noun}, {len(fails)} "
-                          f"flagged, {len(rem)} remaining after repair")
-
-    # ── verification: measure the final text ────────────────────────────
-    def verification(self, g_seen, b_seen, label, prev=None):
-        """One measurement pass: re-judge anything not currently known-good.
-        Same-gate re-checks only prove a repair satisfied the gate that
-        demanded it; a repair made after a check has run is otherwise never
-        re-examined by that check. This sweep re-measures: the free
-        deterministic validators over the full final text, plus for every
-        gate a scoped re-judgment of each item whose CURRENT text carries no
-        successful judgment (its fingerprint covers every text the judgment
-        depends on, so a changed endpoint, a regenerated relation or an
-        errored call all surface here) and of every item the previous pass
-        left flagged (`prev`: gate residuals, or the prior sweep's
-        failures) — a claim of health must rest on a judgment of the
-        current text. `g_seen` / `b_seen` are the glossary / blurb states
-        the gates last signed off on (reported as what changed). Returns
-        (ver dict, current glossary)."""
-        self.ctx(label)
-        prev = prev or {}
-        gl = self.glossary_now()
-        # the register is re-read from the CURRENT text before its rules run
-        self.refresh_register(gl)
-        ver = {det.name: det.check(self, gl) for det in DETS}
-        ver["changed_propositions"] = sorted(
-            nid for nid, p in gl.items() if g_seen.get(nid) != p)
-        ver["changed_blurbs"] = sorted(
-            nid for nid, b in self.blurbs.items() if b_seen.get(nid) != b)
-        if self.gates:
-            coverage = {}
-            for gate in GATES:
-                universe = gate.universe(self, gl)
-                prev_keys = {gate.fkey(f) for f in
-                             prev.get(gate.recheck_key, {}).get("failures", [])}
-                keys = (prev_keys & universe) | self.uncovered(gate, gl, universe)
-                if keys:
-                    cl = self.jc if gate.judge else self.client
-                    if gate.judge:
-                        self._setctx_judge(label)
-                    ks, fails = gate.run(self, cl, gl, keys,
-                                         self.prime_once(gate.name))
-                    self.mark_judged(gate, ks, fails, gl)
-                    fails, errs = _split_gate_errors(fails)
-                    entry = {"checked": len(ks), "failures": fails,
-                             "gate_errors": errs}
-                    if gate.advisory:
-                        entry["failures"], entry["advisory"] = _split_advisory(fails)
-                    ver[gate.recheck_key] = entry
-                # final-text coverage: an item is covered iff its CURRENT
-                # text carries a successful judgment
-                coverage[gate.report_key] = {
-                    "items": len(universe),
-                    "unjudged_final": sorted(
-                        f"{k[0]}->{k[1]}" if isinstance(k, tuple) else k
-                        for k in self.uncovered(gate, gl, universe))}
-            ver["coverage"] = coverage
-        return ver, gl
-
-    @staticmethod
-    def issue_count(ver):
-        return (sum(len(ver[det.name]) for det in DETS)
-                + sum(len(ver.get(g.recheck_key, {}).get("failures", []))
-                      for g in GATES))
-
-    # ── healing rounds: repair what verification found ──────────────────
-    def heal(self, rnd, ver, ratchet):
-        """One healing round over the findings of `ver`. Returns the new
-        verification (or None when the round halted: every remaining
-        finding is parked, nothing reverted, nothing left to generate)."""
-        self.ctx(f"heal:{rnd}")
-        u_round = self.usage()
-        g_seen, b_seen = dict(self.glossary), dict(self.blurbs)
-        rel_seen = dict(self.relations)
-        con_seen = dict(self.constituent_texts)
-        # this round's findings as (item key, kind, crafted line)
-        flagged = [x for det in DETS for f in ver[det.name]
-                   for x in det.route(self, f)]
-        flagged += [x for g in GATES
-                    for f in ver.get(g.recheck_key, {}).get("failures", [])
-                    for x in g.route(self, f)]
-        cur = {g: (lambda i, g=g: self.text_of((g, i)))
-               for g in ("prop", "reason", "blurb", "evidence", "gate_text",
-                         "constituent")}
-        # ratchet: accumulate feedback per item; revert text when a repair
-        # traded one violation kind for a new one. A parked item whose text
-        # changed through some OTHER repair gets a fresh start first.
-        keys = {k for k, _, _ in flagged}
-        for key in keys:
-            ratchet.maybe_unpark(key, cur[key[0]](key[1]))
-        ratchet.begin_round(keys)
-        reverted = []
-        for key, kind, line in flagged:
-            if ratchet.observe(key, kind, line, cur[key[0]](key[1])):
-                base = ratchet.baseline(key)
-                if base is None:
-                    continue
-                reverted.append(key)
-                self._set_text(key, base)
-        if any(k[0] == "prop" for k in reverted):
-            self.glossary = self.glossary_now()
-        # route each item's ACCUMULATED feedback — unless the item PARKS:
-        # every kind it is flagged with this round has already burned
-        # PARK_AFTER repairs without clearing
-        kinds_by_key = defaultdict(set)
-        for key, kind, _ in flagged:
-            kinds_by_key[key].add(kind)
-        routed, parked_now = [], []
-        for key in dict.fromkeys(k for k, _, _ in flagged):
-            was_parked = ratchet.is_parked(key)
-            if ratchet.route_or_park(key, kinds_by_key[key], cur[key[0]](key[1])):
-                routed.append((key, ratchet.feedback(key)))
-            elif not was_parked:
-                parked_now.append(key)
-        if not routed and not reverted and not self.unreasoned():
-            # nothing left to do: stop burning verify rounds on frozen text
-            self.report.setdefault("healing_rounds", []).append({
-                "round": rnd, "halted": "all remaining findings parked",
-                "parked": sorted(pkey(k) for k in parked_now)})
-            return None
-        rec = self._apply(routed, since=g_seen)
-        # retry GENERATION for edges that still have no relation at all (a
-        # failed initial chunk call, or pairs the per-edge retry dropped) —
-        # fresh relations are re-judged by this round's verification like
-        # any other regenerated pair
-        gen_missing = defaultdict(set)
-        for s, t in self.unreasoned():
-            gen_missing[self.owner[self.narr[(s, t)]]].add((s, t))
-        self.regen_reasons({cid: [] for cid in gen_missing}, gen_missing,
-                           desc=f"edge-reason gen (round {rnd})")
-        changed = rec.pop("changed")
-        # full before/after diff of everything this round touched — enough
-        # to reconstruct exactly what a lower --qc-rounds run would have
-        # shipped, and to study whether healing helped
-        self.report.setdefault("healing_rounds", []).append({
-            "round": rnd, **rec,
-            "reason_gen_chunks": sorted(gen_missing),
-            "reverted": sorted(pkey(k) for k in reverted),
-            "parked": sorted(pkey(k) for k in parked_now),
-            "propositions": {nid: {"before": g_seen.get(nid),
-                                   "after": self.glossary[nid]}
-                             for nid in sorted(changed)},
-            "reasons": {f"{s}->{t}": {"before": rel_seen.get((s, t)), "after": r}
-                        for (s, t), r in sorted(self.relations.items())
-                        if rel_seen.get((s, t)) != r},
-            "blurbs": {nid: {"before": b_seen.get(nid), "after": b}
-                       for nid, b in sorted(self.blurbs.items())
-                       if b_seen.get(nid) != b},
-            "constituents": {f"{s}->{t}": {"before": con_seen.get((s, t)),
-                                           "after": c}
-                             for (s, t), c in sorted(self.constituent_texts.items())
-                             if con_seen.get((s, t)) != c}})
-        ver, self.glossary = self.verification(g_seen, b_seen, f"verify:{rnd}",
-                                               prev=ver)
-        self.checkpoint(f"post-heal-{rnd}")
-        d_round = self.delta(u_round, self.usage())
-        self.report["healing_rounds"][-1]["usage"] = d_round
-        self.lines.append(
-            f"qc round {rnd}: repaired {len(rec['reannotated_chunks'])} "
-            f"chunk(s), regenerated reasons in {len(rec['reason_regen_chunks'])} "
-            f"and blurbs in {len(rec['blurb_regen_chunks'])}"
-            + (f", evidence in {len(rec['evidence_regen_chunks'])}, gate text "
-               f"in {len(rec['gate_text_regen_chunks'])}, constituent text "
-               f"for {len(rec['constituent_regen_wholes'])} whole(s)"
-               if self.is_cg else "")
-            + (f", reverted {len(reverted)} traded rewrite(s)" if reverted else "")
-            + f" — {self.issue_count(ver)} issue(s) remain "
-            f"(${d_round['cost']:.4f}, {d_round['calls']} calls)")
-        return ver
-
     def _set_text(self, key, text):
         group, ident = key
         if group == "prop":
@@ -2333,116 +2159,71 @@ class Decoration:
 
 
 def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
-             workers, *, gates, qc_rounds=3, judge_client=None,
-             preload=None, ckpt=None, fuzzy=True, extras_out=None):
-    """Stage 3 (see the module docstring): the deterministic validators,
-    the blind QC gates, the generated text families and the single-retry
-    repair loop, then the verification sweep and `qc_rounds - 1` healing
-    rounds (verify -> heal -> re-verify, each round re-checking only what
-    its repairs touched — cost scales with defect count, not graph size).
+             workers, *, gates, qc_rounds=(2, 2), preload=None, ckpt=None,
+             fuzzy=True, extras_out=None, log=None):
+    """Stage 3 (see the module docstring), in two QC phases:
 
-    `judge_client` (optional) is a SEPARATE, typically stronger client for
-    the restatement gate only. `fuzzy=False` runs the NON-FUZZY pipeline:
-    the proposition core only (deterministic checks, the node gates, their
-    repairs and healing), with no generated text and none of its gates.
+      1. CLAIMS — the zero-call claim screens and the claim gates judge
+         (the entity register read over the claims alongside; the cluster
+         gate, which reads its cross-strand hints, after it);
+         every finding is repaired, merged per claim; everything the
+         changed claims touch is re-judged; up to `qc_rounds[0]` repair
+         rounds. The claims are then FROZEN.
+      2. GENERATION — the link texts of rewritten claims are regenerated
+         once; the starting-credence texts, reports, gate texts and
+         constituent texts are written against the frozen claims.
+      3. TEXTS — the zero-call text screens, the entity register and the
+         text gates judge, repairs merged per text item (never a claim),
+         re-judge; up to `qc_rounds[1]` repair rounds.
+
+    Each phase's last judgment is its measurement: what it still flags is
+    recorded as the phase's residuals. `gates=False` runs the zero-call
+    checks only. `fuzzy=False` runs the NON-FUZZY pipeline: the claim
+    phase only, with no generated text and none of its checks. `log`
+    streams one line per pass as it lands.
 
     Mutates `annotations` in place when repairs re-annotate chunks. Returns
     (glossary, blurbs, relations, report, reporter_lines)."""
+    claim_rounds, text_rounds = qc_rounds
     d = Decoration(client, graph, chunks, topic, hyp_id, annotations,
-                   reannotate, workers, gates=gates, judge_client=judge_client,
-                   preload=preload, ckpt=ckpt, fuzzy=fuzzy)
+                   reannotate, workers, gates=gates,
+                   preload=preload, ckpt=ckpt, fuzzy=fuzzy, log=log)
     u0 = d.usage()
-    d.step_deterministic()
-    for gate in NODE_GATES:
-        d.run_gate(gate)
-    u_after_node_qc = d.usage()
-    # the glossary state every node-text check has now signed off on — the
-    # verification sweep reports the final text's changes against it
-    g_signed = dict(d.glossary)
+    d.run_phase("claims", STEP1_DETS, NODE_GATES, claim_rounds, register=True)
+    u1 = d.usage()
     d.generate()
-    u_after_reasons = d.usage()
-    d.step_inference_screen()
-    d.step_band_screen()
-    d.step_necessity_screen()
-    d.step_entity_register()
-    d.step_prose_warnings()
-    d.step_blurb_variety()
-    d.step_observation_overlap()
-    d.step_constituent_screen()
-    for gate in TEXT_GATES:
-        d.run_gate(gate)
-    d.checkpoint("post-gates")
-
-    # the main gates' RESIDUALS seed the sweep: every still-flagged item
-    # gets one independent re-judgment, and healing rounds can target it
-    prev0 = {g.recheck_key: {"failures":
-                             d.report.get(g.report_key, {}).get("remaining", [])}
-             for g in GATES}
-    ver, d.glossary = d.verification(g_signed, dict(d.blurbs),
-                                     "verify:1", prev=prev0)
-    ver_history = [{"round": 1, **ver}]
-    d.lines.append(f"verification sweep: "
-                   f"{len(ver['changed_propositions'])} proposition(s) and "
-                   f"{len(ver['changed_blurbs'])} blurb(s) changed after "
-                   f"sign-off, {d.issue_count(ver)} issue(s) on final text")
-    # the ratchet starts from the main pass's findings: a healing repair
-    # carries every violation the item was already repaired for, and a
-    # repair that trades back into one of them reverts to the original
-    ratchet = Ratchet(seed=d.main_flags)
-    rounds_run = 1
-    for rnd in range(2, max(1, qc_rounds) + 1):
-        # unreasoned edges count as healable work: even with a clean
-        # verification, a round runs to retry their generation
-        if not gates or (d.issue_count(ver) == 0 and not d.unreasoned()):
-            break
-        nxt = d.heal(rnd, ver, ratchet)
-        if nxt is None:
-            break
-        rounds_run, ver = rnd, nxt
-        ver_history.append({"round": rnd, **ver})
+    u2 = d.usage()
+    if fuzzy:
+        d.run_phase("texts", TEXT_DETS, TEXT_GATES, text_rounds, register=True)
+    u3 = d.usage()
 
     report, lines = d.report, d.lines
-    if fuzzy:   # healing rounds may have filled some in
+    if fuzzy:
         report["unreasoned_edges"] = [f"{s}->{t}" for s, t in d.unreasoned()]
-    parked = ratchet.parked_summary()
-    if parked:
-        report["parked_residuals"] = [{**p, "item": pkey(p["item"])}
-                                      for p in parked]
-        lines.append(f"parked residuals: {len(parked)} item(s) shipped after "
-                     f"{Ratchet.PARK_AFTER} failed same-kind repair(s): "
-                     + ", ".join(pkey(p["item"]) for p in parked))
-    report["verification"] = ver
-    if len(ver_history) > 1:
-        # per-round history: ver_history[0] is exactly what a --qc-rounds 1
-        # run would have reported as its final verification
-        report["verification_rounds"] = ver_history
-    if qc_rounds > 1:
-        report["qc_rounds"] = {"requested": qc_rounds, "run": rounds_run}
-
-    # decoration spend, by phase (persisted in qc_report.json)
-    u_end = d.usage()
-    d_node = d.delta(u0, u_after_node_qc)          # validators + node gates
-    d_gen = d.delta(u_after_node_qc, u_after_reasons)
-    d_gate = d.delta(u_after_reasons, u_end)       # text gates + repairs + healing
+    if gates:
+        report["coverage"] = {
+            g.report_key: {"items": len(g.universe(d, d.glossary)),
+                           "unjudged_final": sorted(
+                               f"{k[0]}->{k[1]}" if isinstance(k, tuple) else k
+                               for k in d.uncovered(g, d.glossary))}
+            for g in GATES}
+    phases = report.get("phases", {})
+    report["qc_rounds"] = {
+        "requested": {"claims": claim_rounds, "texts": text_rounds},
+        "run": {p: v["repair_rounds"] for p, v in phases.items()}}
     if d.gen_errors:
         report["generation_errors"] = d.gen_errors
-    report["usage"] = {"node_text_qc": d_node, "reasons": d_gen,
-                       "reason_gates": d_gate,
-                       "decoration_total": d.delta(u0, u_end)}
-    if d.jc is not client:
-        # the separate restatement judge's spend (not in the deltas above,
-        # which track the main client only)
-        ju = d.jc.usage_total()
-        report["usage"]["restatement_judge"] = {
-            **{k: ju.get(k, 0) for k in _USAGE_KEYS},
-            "cost": round(ju["cost"], 4)}
-        lines.append(f"restatement judge (separate client): "
-                     f"${ju['cost']:.4f} ({ju['calls']} calls)")
+    d_claims, d_gen, d_texts = d.delta(u0, u1), d.delta(u1, u2), d.delta(u2, u3)
+    report["usage"] = {"claims": d_claims, "generation": d_gen,
+                       "texts": d_texts, "decoration_total": d.delta(u0, u3)}
+    residual = {p: sum(len(v) for v in ph["residuals"].values())
+                for p, ph in phases.items()}
+    lines.append("residuals: " + ", ".join(f"{p} {n}" for p, n in residual.items()))
     lines.append(
-        f"spend: node-text QC ${d_node['cost']:.4f} ({d_node['calls']} "
-        f"calls), reasons ${d_gen['cost']:.4f} ({d_gen['calls']}), reason "
-        f"gates ${d_gate['cost']:.4f} ({d_gate['calls']}) — decoration "
-        f"total ${d_node['cost'] + d_gen['cost'] + d_gate['cost']:.4f}")
+        f"spend: claims ${d_claims['cost']:.4f} ({d_claims['calls']} calls), "
+        f"generation ${d_gen['cost']:.4f} ({d_gen['calls']}), texts "
+        f"${d_texts['cost']:.4f} ({d_texts['calls']}) — decoration total "
+        f"${d_claims['cost'] + d_gen['cost'] + d_texts['cost']:.4f}")
     d.checkpoint("decorated")
     if extras_out is not None:
         extras_out.update({"evidence_texts": dict(d.evidence_texts),
@@ -2453,49 +2234,38 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
 def structure_qc_report(report):
     """Reshape the flat decoration report into the persisted qc_report
-    layout: `final` carries ONLY shipped-text state — the last sweep's
-    deterministic re-checks (lists of live issues), each judged gate's
-    live residuals, coverage, and the run-final unreasoned/parked lists —
-    while `pass-1` (the main decoration pass verbatim, plus its
-    verification sweep) and `pass-K` (healing round K-1 plus its sweep)
-    hold the history, and run metadata stays top-level.
+    layout:
 
-    `final` gate residuals come from the LAST sweep's recheck sections:
-    every still-flagged item is re-queued every round, so absence there
-    means resolved, and a family with no recheck entry had nothing
-    flagged to carry forward."""
-    vers = report.get("verification_rounds") or (
-        [report["verification"]] if report.get("verification") else [])
-    last = vers[-1] if vers else {}
-    final = {k: last.get(k, []) for k in QC_DET}
+      - `final` — shipped-text state only: each zero-call check's live
+        failures, each gate's residuals ({"remaining", "gate_errors",
+        "advisory"}), coverage, edges left without relation text, and the
+        issue count;
+      - `pass-1` — every check's FIRST judgment (`failures`, `advisory`,
+        `gate_errors`, `checked`) with its phase-end residual
+        (`remaining`);
+      - `claims` / `texts` — each phase's passes (findings per check, what
+        was repaired, reverted and changed) and its residuals;
+      - run metadata top-level."""
+    final = {}
+    for k in QC_DET:
+        e = report.get(k)
+        final[k] = list(e.get("remaining", [])) if isinstance(e, dict) else []
     for g in GATES:
-        rc = last.get(g.recheck_key) or {}
-        final[g.report_key] = {"remaining": rc.get("failures", []),
-                               "gate_errors": rc.get("gate_errors", [])}
-        if "advisory" in rc:
-            final[g.report_key]["advisory"] = rc["advisory"]
-    for k in ("coverage", "changed_propositions", "changed_blurbs"):
-        if k in last:
-            final[k] = last[k]
-    for k in ("unreasoned_edges", "parked_residuals"):
+        e = report.get(g.report_key) or {}
+        final[g.report_key] = {"remaining": e.get("remaining", []),
+                               "gate_errors": e.get("final_gate_errors",
+                                                    e.get("gate_errors", []))}
+        if g.advisory:
+            final[g.report_key]["advisory"] = e.get("advisory", [])
+    for k in ("coverage", "unreasoned_edges"):
         if k in report:
             final[k] = report[k]
     final["issues"] = (sum(len(final[k]) for k in QC_DET)
                        + sum(len(final[g]["remaining"]) for g in QC_GATES))
-    out = {"final": final}
-    p1 = {k: report[k] for k in (*QC_DET, *QC_GATES) if k in report}
-    if vers:
-        p1["verification"] = vers[0]
-    out["pass-1"] = p1
-    healing = report.get("healing_rounds") or []
-    # a HALTED healing round (everything parked) has no verification sweep
-    # after it, so healing can be one longer than vers[1:] — keep every
-    # healing record its own pass rather than dropping the orphan
-    n_extra = max(len(vers) - 1, len(healing))
-    for i in range(2, n_extra + 2):
-        out[f"pass-{i}"] = {
-            "healing": healing[i - 2] if i - 2 < len(healing) else None,
-            "verification": vers[i - 1] if i - 1 < len(vers) else None}
+    out = {"final": final,
+           "pass-1": {k: report[k] for k in (*QC_DET, *QC_GATES) if k in report}}
+    for ph, rec in (report.get("phases") or {}).items():
+        out[ph] = rec
     for k in QC_META:
         if k in report:
             out[k] = report[k]

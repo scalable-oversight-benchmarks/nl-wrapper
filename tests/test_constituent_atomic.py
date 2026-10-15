@@ -164,7 +164,8 @@ def test_judged_check_names_parts_in_one_call():
     parts = [("b", "The waiver is signed", "The claim needs the waiver."),
              ("c", "The levee holds", "The claim needs the levee.")]
     (f,) = qc.check_constituents(LLMClient(mock=stub), "w", "The claim", parts)
-    assert len(seen) == 1
+    assert len(seen) == 2 and seen[0] == seen[1]   # the flag, then its confirmation
+    assert f["confirmed"]
     assert "The claim needs the waiver." in seen[0]
     assert "The claim needs the levee." in seen[0]
     assert f["kind"] == "structure_leak" and f["whole"] == "w"
@@ -223,10 +224,11 @@ def test_judged_gate_routes_to_constituent_regeneration():
     n = {"judge": 0}
 
     def override(kind, user):
-        # the judge reads a leak the screen cannot see, once
+        # the judge reads a leak the screen cannot see, on the first two
+        # judgments (confirmed)
         if kind == "qc_constituent":
             n["judge"] += 1
-            if n["judge"] == 1:
+            if n["judge"] <= 2:
                 return ConstituentLeakVerdict(leaks=[ConstituentLeak(
                     part=i["D"], words="the part", note="alludes to the C part")])
         return None
@@ -243,29 +245,25 @@ def test_judged_gate_routes_to_constituent_regeneration():
         "items": 1, "unjudged_final": []}
 
 
-def test_healing_routes_a_constituent_residual():
+def test_text_rounds_repair_a_constituent_leak_until_clean():
     doc, i = _fixture()
-    n = {"judge": 0}
+    stub = None
 
     def override(kind, user):
-        # main gate, its recheck and verify:1 all flag the whole: the
-        # residual must reach a healing round, which regenerates it
-        if kind == "qc_constituent":
-            n["judge"] += 1
-            if n["judge"] <= 3:
-                return ConstituentLeakVerdict(leaks=[ConstituentLeak(
-                    part=i["C"], words="as well", note="points at a sibling")])
+        # the judge flags the whole until its part texts are regenerated
+        # twice (the first writing counts one call)
+        if kind == "qc_constituent" and len(stub.users.get("constituent_texts", [])) < 3:
+            return ConstituentLeakVerdict(leaks=[ConstituentLeak(
+                part=i["C"], words="as well", note="points at a sibling")])
         return None
 
     stub = _Counting(pipeline.oracle_mock(doc), override)
-    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=3, **NOLOG)
+    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG)
     q = res["qc"]
-    assert q["pass-1"]["constituent_gate"]["remaining"]
-    heal = q["pass-2"]["healing"]
-    assert heal["constituent_regen_wholes"] == [i["B"]], heal
+    assert q["pass-1"]["constituent_gate"]["failures"]
+    assert q["texts"]["rounds"][0]["repaired"]["constituent_regen_wholes"] == [i["B"]]
     assert q["final"]["constituent_gate"]["remaining"] == []
     assert q["final"]["issues"] == 0
-
 
 # ── the refusal: AND / OR definitions only, at decoration ──────────────────
 

@@ -39,7 +39,7 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
     def stub(kind, schema, system, user):
         if kind == "qc_restatement":
             hit = (f'X: "claim {part} holds"' in user
-                   and f'Y: "claim {whole} holds"' in user and not flagged_once)
+                   and f'Y: "claim {whole} holds"' in user and len(flagged_once) < 2)
             if hit:
                 flagged_once.append(user)
             return RestatementVerdict(restatement=bool(hit),

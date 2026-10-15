@@ -214,17 +214,26 @@ def test_pipeline_regenerates_a_report_whose_source_serves_another():
     def stub(kind, schema, system, user):
         if kind == "entity_register":
             regs.append(user)
-            if len(regs) == 1:                 # first build: A and C share a source
+            # the first read WITH the reports: A and C share a source
+            if "/source]" in user and len([u for u in regs if "/source]" in u]) == 1:
                 return EntityRegister(entities=[Entity(name="the mill crew", mentions=[
                     EntityMention(item=f"{i['A']}/source"),
                     EntityMention(item=f"{i['C']}/source")])])
             return EntityRegister()
+        out = base(kind=kind, schema=schema, system=system, user=user)
         if kind == "evidence" and "the same source as the report" in user:
             regen.append(user)
-        return base(kind=kind, schema=schema, system=system, user=user)
+            # a real repair changes the report, so the register re-reads it
+            out = out.model_copy(update={"evidence": [
+                e.model_copy(update={"observation": e.observation + " on a second survey"})
+                for e in out.evidence]})
+        return out
 
     res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *a, **k: None)
     es = res["qc"]["pass-1"]["entity_sources"]
     assert [f["entity"] for f in es["failures"]] == ["the mill crew"]
     assert es["remaining"] == [] and len(regen) == 1
+    # the claims-only read, the first read with the reports, and a re-read
+    # once the report changed
+    assert len(regs) == 3 and "/source]" not in regs[0]
     assert "entity_names" in res["qc"]["pass-1"]

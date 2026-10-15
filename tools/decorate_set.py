@@ -40,23 +40,14 @@ def decorate_one(gpath, outdir, args, say):
     if args.mock:
         client = LLMClient(mock=pipeline.oracle_mock(graph),
                            log_path=log_path)
-        judge = None
     else:
         client = LLMClient(**common)
-        judge = None
-        if args.judge_provider != "none":
-            jm = args.judge_model or (
-                pipeline._DEF_JUDGE_MODEL
-                if args.judge_provider == pipeline._DEF_JUDGE_PROVIDER
-                else None)
-            judge = LLMClient(provider=args.judge_provider, model=jm,
-                              effort=args.effort, log_path=log_path)
     res = pipeline.run(
         client, graph, concurrency=args.concurrency,
         fuzzy=(args.mode == "fuzzy"),
         min_node_words=args.min_node_text_length or None,
         max_node_words=args.max_node_text_length or None,
-        qc=args.qc, qc_rounds=args.qc_rounds, judge_client=judge,
+        qc=args.qc, qc_rounds=args.qc_rounds,
         checkpoint_path=str(outdir / "decoration_checkpoint.json"),
         resume=not args.no_resume, log=say)
     if res.get("document") is not None:
@@ -81,7 +72,9 @@ def decorate_one(gpath, outdir, args, say):
         "final_issues": fin.get("issues"),
         "unjudged_final": sum(len(v["unjudged_final"])
                               for v in cov.values()) if cov else None,
-        "parked": [p["item"] for p in fin.get("parked_residuals", [])],
+        "residuals": {p: sum(len(v) for v in (res["qc"].get(p) or {})
+                             .get("residuals", {}).values())
+                      for p in ("claims", "texts")},
         "unreasoned": fin.get("unreasoned_edges", []) or [],
     }
 
@@ -110,17 +103,16 @@ def main():
     ap.add_argument("--provider", choices=["anthropic", "groq"],
                     default=pipeline._DEF_PROVIDER)
     ap.add_argument("--model", default=None)
-    ap.add_argument("--judge-provider",
-                    choices=["anthropic", "groq", "none"],
-                    default=pipeline._DEF_JUDGE_PROVIDER)
-    ap.add_argument("--judge-model", default=None)
     ap.add_argument("--effort", choices=["low", "medium", "high"],
                     default="medium")
     ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"],
                     default="fuzzy")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True)
-    ap.add_argument("--qc-rounds", type=int, default=3)
+    ap.add_argument("--qc-rounds", type=pipeline.qc_round_limits,
+                    default=pipeline.QC_ROUNDS_DEFAULT, metavar="R1,R2,R3",
+                    help="repair-round caps: strand-topic audit, claims, "
+                         "texts (default 2,2,2)")
     ap.add_argument("--min-node-text-length", type=int, default=8)
     ap.add_argument("--max-node-text-length", type=int, default=30)
     ap.add_argument("--concurrency", type=int, default=8,
@@ -187,19 +179,20 @@ def main():
         "groq_budget": args.groq_budget,
         "anthropic_budget": args.anthropic_budget,
         "config": {k: getattr(args, k) for k in
-                   ("provider", "model", "judge_provider", "judge_model",
+                   ("provider", "model",
                     "effort", "mode", "qc", "qc_rounds",
                     "min_node_text_length",
                     "max_node_text_length", "concurrency", "workers")},
     }
     (out / "set_summary.json").write_text(json.dumps(summary, indent=2))
     print(f"\n{'graph':22s} {'status':7s} {'cost':>8s} {'issues':>6s} "
-          f"{'unjudged':>8s} {'parked':>6s} {'wall':>7s}")
+          f"{'unjudged':>8s} {'resid c/t':>9s} {'wall':>7s}")
     for r in rows:
         print(f"{r['graph']:22s} {r['status']:7s} "
               f"{r.get('cost', 0):8.3f} {r.get('final_issues', '-'):>6} "
               f"{str(r.get('unjudged_final', '-')):>8} "
-              f"{len(r.get('parked', [])):>6} {r['wall_s']:>6.0f}s")
+              f"{'/'.join(str(v) for v in (r.get('residuals') or {}).values()) or '-':>9} "
+              f"{r['wall_s']:>6.0f}s")
     print(f"\n{len(rows)} graph(s), {len(summary['failed'])} failed, "
           f"${summary['total_cost']:.2f}, "
           f"{summary['wall_s'] / 60:.1f} min "

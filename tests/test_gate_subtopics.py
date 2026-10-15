@@ -49,7 +49,7 @@ def test_branch_call_is_branches_only_and_audited():
         seen["system"], seen["user"] = system, user
         return _clean_plan()
 
-    plan, overlaps, _argued = topic_select.select_branch_subtopics(
+    plan, overlaps, _argued, _rounds = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t")
     assert overlaps == []
     assert "`subtopics` ladder" in seen["user"]
@@ -69,7 +69,7 @@ def test_audit_overlap_triggers_one_repair_reask():
     def stub(kind, schema, system, user):
         if kind == "subtopic_audit":
             calls["audits"] += 1
-            if calls["audits"] == 1:      # first plan fails the audit
+            if calls["audits"] <= 2:      # first plan fails the audit (confirmed)
                 return SubtopicAudit(reasoning="", overlaps=[
                     SubtopicOverlap(a="a1", b="b1->hypothesis/gate",
                                     note="both read the harbormaster's "
@@ -78,9 +78,9 @@ def test_audit_overlap_triggers_one_repair_reask():
         calls["branches"].append(user)
         return _clean_plan()
 
-    plan, overlaps, _argued = topic_select.select_branch_subtopics(
+    plan, overlaps, _argued, _rounds = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t")
-    assert overlaps == [] and calls["audits"] == 2
+    assert overlaps == [] and calls["audits"] == 3
     assert len(calls["branches"]) == 2
     fb = calls["branches"][1]
     assert "FAILED AN INDEPENDENCE AUDIT" in fb
@@ -98,7 +98,7 @@ def test_audit_self_pair_is_filtered():
                 SubtopicOverlap(a="b1", b="b1", note="itself")])
         return _clean_plan()
 
-    plan, overlaps, _argued = topic_select.select_branch_subtopics(
+    plan, overlaps, _argued, _rounds = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t")
     assert overlaps == []
 
@@ -142,32 +142,68 @@ def test_pipeline_per_node_avoid_lists():
     def tail(u):
         return u.split("YOUR STRAND", 1)[1]
 
-    # node-1's call (source of the gate node-1 -> hypothesis edge) MINTS
-    # the gate node strand's domain, at the high-effort kind
+    # node-1 (the source of the gated node-1 -> hypothesis edge) no longer
+    # names the gate strand; the GATE CLAIM node-5 does, in its own call,
+    # at the high-effort kind (user, 2026-10-16)
     k1, s1, p1 = prompts["node-1"]
-    assert k1 == "annotate_edges_uc"
-    assert "NAME THE GATE STRAND" in p1
-    assert 'return key "node-1->hypothesis"' in p1
-    assert "discretionary" in p1           # the seed130 lesson rides along
-    # the cached SYSTEM map holds BRANCHES only (rungs included) — minted
-    # gate node strands must never enter it (cache stability), and the
-    # user message carries no static map at all
+    assert k1 == "annotate_edges" and "NAME THE GATE STRAND" not in p1
+    k5, s5, u5 = prompts["node-5"]
+    assert k5 == "annotate_edges_uc"
+    assert "NAME THE GATE STRAND" in u5
+    assert 'return key "node-1->hypothesis"' in u5
+    assert "discretionary" in u5           # the seed130 lesson rides along
+    # the cached SYSTEM map holds BRANCHES only (rungs included) — named
+    # gate strands must never enter it (cache stability), and the user
+    # message carries no static map at all
     assert "STRAND MAP — the plan behind the case" in s1
     assert "* sub node-1 0" in s1
-    assert "/gate" not in s1
+    assert "/gate" not in s1 and "/gate" not in s5
     assert "STRAND MAP — the plan behind the case" not in p1
-    # node-2 (annotated after node-1, same branch) sees the minted strand
-    # inline in its tail avoid block
-    k2, s2, u2 = prompts["node-2"]
-    p2 = tail(u2)
-    assert p2.startswith(": [node-1] — domain node-1")
-    assert "named during annotation" in p2
-    assert "[node-1->hypothesis/gate] uc domain node-1->hypothesis" in p2
-    assert "/gate" not in s2
-    # node-5 (the gate node, annotated after the mint) anchors to the
-    # minted strand and is steered out of every branch, the host included
-    _, _, u5 = prompts["node-5"]
+    # the gate claim takes its strand's label on its own turn and is
+    # steered out of every branch, the host included
     p5 = tail(u5)
-    assert p5.startswith(": [node-1->hypothesis/gate] — "
-                         "uc domain node-1->hypothesis")
+    assert p5.startswith(": [node-1->hypothesis/gate] — named by you")
     assert "[node-1]" in p5
+    # a claim written after the gate claim sees the named strand inline in
+    # its avoid block
+    _, _, u3 = prompts["node-3"]
+    p3 = tail(u3)
+    assert "named during annotation" in p3
+    assert "[node-1->hypothesis/gate] uc domain node-1->hypothesis" in p3
+
+
+def test_strand_topic_audit_repairs_in_rounds_with_cumulative_feedback():
+    """Up to `max_rounds` repairs; each re-ask carries this audit's findings
+    AND every earlier one; each audit is logged as it lands."""
+    from nl_wrapper.schemas import SubtopicAudit, SubtopicOverlap
+    # each finding is raised by both judgments of its audit (confirmed)
+    audits = iter([
+        [SubtopicOverlap(a="a1", b="b1", note="one harbour office")]] * 2 + [
+        [SubtopicOverlap(a="a1", b="b2", note="one ledger")]] * 2 + [
+        [SubtopicOverlap(a="a1", b="b2", note="still one ledger")]] * 2)
+    asks, logged = [], []
+
+    def stub(kind, schema, system, user):
+        if kind == "subtopic_audit":
+            return SubtopicAudit(reasoning="", overlaps=next(audits))
+        asks.append(user)
+        return _clean_plan()
+
+    plan, overlaps, _argued, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2,
+        log=logged.append)
+    assert len(asks) == 3                       # the plan + two repairs
+    assert "one harbour office" in asks[1]
+    # round 2 still carries round 1's finding, under the cumulative header
+    assert "one ledger" in asks[2] and "one harbour office" in asks[2]
+    assert "EARLIER AUDITS ALSO FLAGGED" in asks[2]
+    assert [r["repaired"] for r in rounds] == [True, True, False]
+    assert [o.note for o in overlaps] == ["still one ledger"]   # the residual
+    assert len(logged) == 3 and "repairing" in logged[0]
+    assert "left as residuals" in logged[2]
+    # 0 rounds: audit and report only
+    audits = iter([[SubtopicOverlap(a="a1", b="b1", note="x")]] * 2)
+    asks.clear()
+    _p, overlaps, _a, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=0)
+    assert len(asks) == 1 and len(overlaps) == 1 and rounds[0]["repaired"] is False

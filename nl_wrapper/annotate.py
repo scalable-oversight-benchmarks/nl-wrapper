@@ -488,7 +488,7 @@ def _prop_error(text, min_words=None, max_words=None):
 
 def _validate(props, min_words=None, max_words=None):
     """Deterministic per-chunk checks (global uniqueness is enforced by the
-    pipeline's dedup pass): non-empty, single-line, distinct within the chunk,
+    duplicate-claim screen): non-empty, single-line, distinct within the chunk,
     no opinion markers ("should"/"ought" — propositions are statements of
     fact), and optional word-count bounds. Raises ValueError with a message
     suitable for quoting back to the model on the retry. (annotate_chunk
@@ -923,6 +923,18 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
                       "domain": reg[mkey],
                       "avoid": [s["label"] for s in strand_map]}
                 break
+        if ns is None:
+            # a gate claim names its own strand in this very call (see NAME
+            # THE GATE STRAND): it takes the strand's label now, and the
+            # same avoid lists every named strand gets
+            mkey = next((f"{e['source']}->{e['target']}" for e in graph["edges"]
+                         if nid in pf_core.edge_gates(e)
+                         and f"{e['source']}->{e['target']}" not in reg), None)
+            if mkey is not None:
+                ns = {"label": f"{mkey}/gate",
+                      "domain": "named by you in this call (see NAME THE "
+                                "GATE STRAND)",
+                      "avoid": [s["label"] for s in strand_map]}
     if ns:
         tail.append("")
         tail.append(f"YOUR STRAND: [{ns['label']}] — {ns['domain']}")
@@ -1049,17 +1061,19 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
             ask = (f"Return the proposition for {nid} ONLY — one entry, "
                    f"keyed to exactly {nid}.")
 
-        # ── mint the gate node strand's domain at the narrator's turn ──
-        # (only now does the gated inference's actual text exist, so
-        # the domain can fit what really landed there; the call runs at
-        # high effort — see client.KIND_EFFORT["annotate_edges_uc"])
+        # ── the GATE CLAIM names its own strand (user, 2026-10-16) ──
+        # A gate claim is ordered after both ends of the link it gates
+        # (and the link's text), so its own call names the gate strand's
+        # territory with the whole link in view; the claims of its strand
+        # (its causes) are written after it, inside that territory. The
+        # call runs at high effort — client.KIND_EFFORT["annotate_edges_uc"].
         minted_keys = {h.edge for h in
                        getattr(topic, "gate_hints", []) or []}
         mint = []
-        for e in geo.narrated.get(nid, ()):
+        for e in graph["edges"]:
             mkey = f"{e['source']}->{e['target']}"
             ucs = pf_core.edge_gates(e)
-            if ucs and geo.other(e, nid) in case and mkey not in minted_keys:
+            if nid in ucs and mkey not in minted_keys:
                 mint.append((mkey, ucs, gating.gate_effect(e)))
         if mint:
             tail.append("")
@@ -1150,10 +1164,10 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         case[nid] = kept[nid].proposition
         lr_texts.update(pair_ok)             # failed pairs stay absent
         case_lr.update(pair_ok)
-        # commit minted gate node domains to the topic's registry (the
-        # gate node chunk is ordered after this call, so its strand
-        # exists by its turn); a persistently missing mint degrades soft:
-        # the gate node cluster simply stays strand-less
+        # commit the named gate strand to the topic's registry (the gate
+        # claim's own causes are written after it, inside it); a
+        # persistently missing name degrades soft: the gate strand simply
+        # stays strand-less
         for mkey, dom in mint_ok.items():
             topic.gate_hints.append(
                 GateHint(edge=mkey, gate_domain=dom))

@@ -153,7 +153,7 @@ def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch,
                                                            qc_rounds):
     """A regression that makes step 3 emit the retired shape (here: the
     generator itself is stubbed to) stores nothing: the edge is reported
-    unreasoned, healing retries it, and the gold edge carries no
+    unreasoned, each text repair round retries it, and the gold edge carries no
     relation_reason."""
     real = annotate.annotate_chunk_with_edges
     dropped = []
@@ -179,15 +179,15 @@ def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch,
                        qc_rounds=qc_rounds, log=lambda *a, **k: None)
     key = dropped[0]
     assert calls and all(c == {key} for c in calls), calls
-    # healing rounds retry the generation (qc_rounds - 1 of them)
-    assert len(calls) == qc_rounds
+    # the generation, then one retry per text repair round
+    assert len(calls) == qc_rounds + 1
     assert res["qc"]["final"]["unreasoned_edges"] == [f"{key[0]}->{key[1]}"]
     rel = _gold_relations(res)
     assert rel[key] is None
     assert all(reasons.is_framed_relation(r) for k, r in rel.items()
                if k != key)
     errs = res["qc"]["generation_errors"]
-    assert sum(f"{key[0]}->{key[1]}" in e["error"] for e in errs) == qc_rounds
+    assert sum(f"{key[0]}->{key[1]}" in e["error"] for e in errs) == qc_rounds + 1
 
 
 def test_unframed_regen_removes_the_old_relation(monkeypatch):

@@ -80,43 +80,41 @@ def test_checkpoint_resume_preserves_the_new_text_families(tmp_path):
     assert res2["glossary"] == res1["glossary"]
 
 
-def test_healing_routes_evidence_and_gate_text_residuals():
+def test_text_rounds_repair_evidence_and_gate_text_until_clean():
+    """A report and a gate text the judges keep misreading until their
+    SECOND regeneration: each text-phase pass re-judges them, each repair
+    round regenerates them, and the phase ends clean."""
     g = build()
     i = ids(g)
     doc = g.to_json()
-    bad_ev = {"n": 0}
-    bad_gt = {"n": 0}
+
+    repairs = {"evidence": 0, "gate_texts": 0}
 
     def override(kind, schema, system, user, me):
-        # the evidence judge misreads node A's observation for its first
-        # three judgments (main gate, its recheck, verify:1 — 3 votes each),
-        # then reads it right: the residual must reach a healing round
-        if kind == "qc_evidence" and f"{i['A']} report" in user:
-            bad_ev["n"] += 1
-            if bad_ev["n"] <= 9:
-                return EvidenceFactorEstimate(factor=0.1)   # reads the report backwards
-        # the gate-text judge misreads the hard gate's pair (a magnitude
-        # miss against "unchanged": one judgment + one confirmation each)
-        # for the main gate, its recheck and verify:1 — six calls — then
-        # reads it right
-        if kind == "qc_factors" and "Established gate" in user:
-            bad_gt["n"] += 1
-            if bad_gt["n"] <= 6:
-                return FactorEstimate(up=0.2, down=5.0)
+        if kind in repairs and "REVISION FEEDBACK" in user:
+            repairs[kind] += 1
+        # misread until the text has been repaired twice
+        if (kind == "qc_evidence" and f"{i['A']} report" in user
+                and repairs["evidence"] < 2):
+            return EvidenceFactorEstimate(factor=0.1)   # reads the report backwards
+        if (kind == "qc_factors" and "Established gate" in user
+                and repairs["gate_texts"] < 2):
+            return FactorEstimate(up=0.2, down=5.0)
         return None
 
     stub = Counting(pipeline.oracle_mock(doc), override)
-    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=3, **NOLOG)
+    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG)
     qc = res["qc"]
-    assert qc["pass-1"]["evidence_gate"]["remaining"], "main pass should leave a residual"
-    assert qc["pass-1"]["gate_text_gate"]["remaining"]
-    heal = qc["pass-2"]["healing"]
-    assert heal["evidence_regen_chunks"] and heal["gate_text_regen_chunks"], heal
+    assert qc["pass-1"]["evidence_gate"]["failures"]
+    assert qc["pass-1"]["gate_text_gate"]["failures"]
+    rounds = qc["texts"]["rounds"]
+    assert qc["texts"]["repair_rounds"] == 2
+    assert rounds[0]["repaired"]["evidence_regen_chunks"]
+    assert rounds[0]["repaired"]["gate_text_regen_chunks"]
     assert qc["final"]["evidence_gate"]["remaining"] == []
     assert qc["final"]["gate_text_gate"]["remaining"] == []
     assert qc["final"]["issues"] == 0
-    assert stub.kinds["evidence"] >= 2 and stub.kinds["gate_texts"] >= 2
-
+    assert repairs == {"evidence": 2, "gate_texts": 2}
 
 def test_render_png(tmp_path):
     g = build()

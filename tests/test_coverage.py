@@ -19,10 +19,9 @@ def _run(stub):
 
 
 def test_errored_judgment_is_recovered_by_verification():
-    """Step 4's only judgment of the edge errors -> no failure, nothing in
-    `remaining` — the old scoping would never look again. Verification's
-    coverage bookkeeping re-judges it and the final report shows full
-    coverage."""
+    """The text phase's first judgment of the edge errors -> no failure,
+    nothing in `remaining`; an errored judgment is no verdict, so the next
+    pass re-judges it and the final report shows full coverage."""
     base = pipeline.oracle_mock(GRAPH)
     lr_calls = []
 

@@ -153,10 +153,10 @@ def test_screen_runs_after_generation_and_regenerates_the_relation():
     assert res["qc"]["final"]["issues"] == 0
 
 
-def test_screen_runs_in_verification_and_healing():
-    """A regeneration that keeps the inference wording survives the main
-    pass, is caught by the verification sweep (a DETS row) and healed in
-    round two under its own ratchet kind."""
+def test_screen_repairs_until_clean_across_text_rounds():
+    """A regeneration that keeps the inference wording is re-judged by the
+    text phase's next pass and repaired again, with its feedback, until
+    clean."""
     g = _two_node()
     base = pipeline.oracle_mock(g)
     reason_calls = []
@@ -175,15 +175,13 @@ def test_screen_runs_in_verification_and_healing():
     res = pipeline.run(LLMClient(mock=stub), g, qc_rounds=2,
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
-    assert qc_rep["pass-1"]["inference_language"]["remaining"]
-    assert qc_rep["pass-1"]["verification"]["inference_language"]
-    heal = qc_rep["pass-2"]["healing"]
-    assert heal["reason_regen_chunks"], heal
+    assert qc_rep["pass-1"]["inference_language"]["failures"]
+    assert qc_rep["pass-1"]["inference_language"]["remaining"] == []
+    assert qc_rep["texts"]["repair_rounds"] == 2
     assert len(reason_calls) == 2
     assert "inference language" in reason_calls[1]
     assert qc_rep["final"]["inference_language"] == []
     assert qc_rep["final"]["issues"] == 0
-
 
 # ── the restatement gate: brings_about ─────────────────────────────────────
 
@@ -278,6 +276,7 @@ def test_direction_verdicts_need_a_confirming_judgment():
     second judgment agrees; unconfirmed, they are advisory."""
     e = {"source": "x", "target": "y"}
     seq = iter([FactorEstimate(up=3.0, down=1 / 3, production=False),
+                FactorEstimate(up=3.0, down=1 / 3, production=True),
                 FactorEstimate(up=3.0, down=1 / 3, production=True)])
     f = qc.check_factors(LLMClient(mock=lambda **_: next(seq)), e, "X", "Y",
                          "the relation", 3.0, 1 / 3)
@@ -288,12 +287,14 @@ def test_direction_verdicts_need_a_confirming_judgment():
                          "the relation", 3.0, 1 / 3)
     assert f["kind"] == "inference" and f.get("confirmed") is True
     # a wrong sign is confirmed the same way
-    seq = iter([FactorEstimate(up=1 / 3, down=3.0), FactorEstimate(up=3.0, down=1 / 3)])
+    seq = iter([FactorEstimate(up=1 / 3, down=3.0), FactorEstimate(up=3.0, down=1 / 3),
+                FactorEstimate(up=3.0, down=1 / 3)])
     f = qc.check_factors(LLMClient(mock=lambda **_: next(seq)), e, "X", "Y",
                          "the relation", 3.0, 1 / 3)
     assert f["kind"] == "direction" and f["advisory"] is True
     # not_produced: unconfirmed -> advisory, confirmed -> a failure
     seq = iter([RestatementVerdict(restatement=False, brings_about=False),
+                RestatementVerdict(restatement=False, brings_about=True),
                 RestatementVerdict(restatement=False, brings_about=True)])
     f = qc.check_restatement(LLMClient(mock=lambda **_: next(seq)), e, "X", "Y")
     assert f["kind"] == "not_produced" and f["advisory"] is True

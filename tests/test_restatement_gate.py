@@ -1,5 +1,5 @@
-"""The split-out restatement gate: propositions-only judging on a separate
-(stronger) judge client, run BEFORE reasons are generated. Offline."""
+"""The split-out restatement gate: propositions-only judging, run BEFORE
+relations are generated. Offline."""
 import json
 from pathlib import Path
 
@@ -38,56 +38,29 @@ def test_run_restatement_gate_enumeration_and_only():
     assert ks == [key] and len(seen) == 1
 
 
-def test_pipeline_routes_restatement_to_separate_judge_and_repairs():
-    """With a judge_client supplied, qc_restatement calls go to the judge
-    (never the main client); a flagged edge re-annotates the source chunk
-    before reasons are generated, and the report records the gate."""
+def test_pipeline_judges_restatement_on_the_main_client_and_repairs():
+    """The restatement check runs on the one client like every check; a
+    flagged edge re-annotates its claim before relations are generated."""
     base = pipeline.oracle_mock(GRAPH)
     e0 = GRAPH["edges"][0]
     bad_src = f"claim {e0['source']} holds"
-    main_kinds, judge_calls = [], []
+    calls = []
 
-    def main_stub(kind, schema, system, user):
-        main_kinds.append(kind)
+    def stub(kind, schema, system, user):
+        if kind == "qc_restatement":
+            calls.append(user)
+            # flag the edge on its first two judgments (confirmed); the
+            # mock's re-annotation reproduces the text, so pass after that
+            first = f'X: "{bad_src}"' in user and len(
+                [u for u in calls if f'X: "{bad_src}"' in u]) <= 2
+            return RestatementVerdict(restatement=first,
+                                      note="same state of affairs" if first else "")
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    def judge_stub(kind, schema, system, user):
-        assert kind == "qc_restatement"
-        judge_calls.append(user)
-        # flag the edge while its source still carries the ORIGINAL mock
-        # proposition; pass after the repair rewrites it (the oracle mock's
-        # re-annotation reproduces the same text, so flag only once)
-        first_time = f'X: "{bad_src}"' in user and len(
-            [u for u in judge_calls if f'X: "{bad_src}"' in u]) == 1
-        return RestatementVerdict(restatement=first_time,
-                                  note="same state of affairs" if first_time
-                                  else "")
-
-    judge = LLMClient(mock=judge_stub)
-    res = pipeline.run(LLMClient(mock=main_stub), GRAPH,
-                       judge_client=judge, log=lambda *a, **k: None)
+    res = pipeline.run(LLMClient(mock=stub), GRAPH, log=lambda *a, **k: None)
     qc_rep = res["qc"]
     rg = qc_rep["pass-1"]["restatement_gate"]
-    n_all = len(GRAPH["edges"])
-    assert rg["checked"] == n_all
+    assert rg["checked"] == len(GRAPH["edges"])
     assert [f["source"] for f in rg["failures"]] == [e0["source"]]
     assert rg["failures"][0]["kind"] == "restatement"
-    # the recheck covered the retried edge; judge saw gate + recheck calls
-    assert len(judge_calls) == n_all + 1
-    # the main client NEVER judged restatement
-    assert "qc_restatement" not in main_kinds
-    # judge spend recorded separately
-    assert qc_rep["usage"]["restatement_judge"]["calls"] == n_all + 1
-
-
-def test_no_judge_client_falls_back_to_main():
-    """Without judge_client, the main client judges restatement (the mock
-    oracle's stub answers it) and no separate-judge usage is recorded."""
-    client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    res = pipeline.run(client, GRAPH,
-                       log=lambda *a, **k: None)
-    qc_rep = res["qc"]
-    assert qc_rep["pass-1"]["restatement_gate"]["failures"] == []
     assert "restatement_judge" not in qc_rep["usage"]
-
-

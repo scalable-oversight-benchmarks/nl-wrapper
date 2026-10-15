@@ -89,7 +89,7 @@ def test_run_cluster_gate_screen_then_escalate():
 
     ks, fails = qc.run_cluster_gate(_C(), _pairs(), GL, workers=2)
     assert len(ks) == len(_pairs())            # every strand pair screened
-    assert calls["full"] == 3                  # best-of-3 on the one flag
+    assert calls["full"] == 1                  # one confirmation of the flag
     assert len(fails) == 1
     f = fails[0]
     assert f["check"] == "cluster_gate"

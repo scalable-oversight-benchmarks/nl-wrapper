@@ -141,8 +141,8 @@ def test_evidence_gate_one_band_miss_passes():
 
 def test_evidence_gate_two_band_miss_fails():
     f, calls = _evidence([8.5])        # read "dramatic": the reviewed v31 miss
-    assert len(calls) == qc.EVIDENCE_VOTES
-    assert f["kind"] == "magnitude" and f["graded_factor"] == 8.5
+    assert len(calls) == 2             # the miss, then its confirmation
+    assert f["kind"] == "magnitude" and f["graded_factor"] == 8.5 and f["confirmed"]
 
 
 def test_unknown_outcome_evidence_keeps_row_tolerance():

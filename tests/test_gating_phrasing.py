@@ -78,7 +78,7 @@ def test_minting_judge_and_stage1_wording_follow_the_effect():
     assert gating.judge_role("reversed") == "   (gate — reverses the link while it holds)"
     rep = gating.repair_line("G3", "H", "E", "shares a witness", "reversed")
     assert "gates the H -> E causal link (reversed" in rep
-    assert "reverse the link through a different condition" in rep
+    assert "it must still reverse the link" in rep and "remove what ties it" in rep
     line = gating.stage1_count_line(3, 3, True, n_effect=2)
     assert "3 independent causal branches acting on it" in line
     assert "2 independent strands of its consequences" in line

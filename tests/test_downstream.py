@@ -182,18 +182,22 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     assert "it is an EFFECT of node-20 (edge e20; node-20 is written above" in u21
     assert "it is ONE outcome with 2 causes above" in u21
     assert '- node-20: "' in u21 and '- node-22: "' in u21   # both in ledger
-    # the head effect: hypothesis -> node-20 is written at node-20's call
-    # (with the gate node strand minted there), fellow effects named
+    # the head effect: hypothesis -> node-20 is written at node-20's call,
+    # fellow effects named; the gate strand is NOT named there but at the
+    # gate claim's own call (node-23), after both ends of the link exist
     u20 = call("node-20")
     assert "[hypothesis -> node-20]" in u20.split("YOUR EDGES", 1)[1]
     assert "fellow effects of hypothesis: node-24 (written later)" in u20
     assert "is GATED by node-23" in u20
     assert "its EFFECTS, written after this one: node-21" in u20
-    assert "NAME THE GATE STRAND" in u20
-    k20 = next(k for k, _, u in prompts
-               if k.startswith("annotate_edges")
-               and "proposition for node-20 ONLY" in u)
-    assert k20 == "annotate_edges_uc"
+    assert "NAME THE GATE STRAND" not in u20
+    u23 = call("node-23")
+    assert "NAME THE GATE STRAND" in u23 and 'return key "hypothesis->node-20"' in u23
+    assert '- node-20: "' in u23                  # both ends already written
+    kinds = {nid: k for nid in ("node-20", "node-23")
+             for k, _, u in prompts
+             if k.startswith("annotate_edges") and f"proposition for {nid} ONLY" in u}
+    assert kinds == {"node-20": "annotate_edges", "node-23": "annotate_edges_uc"}
     # a co-cause root: its edge into the effect is written LATER, at the
     # effect's call — no YOUR EDGES block of its own
     u22 = call("node-22")

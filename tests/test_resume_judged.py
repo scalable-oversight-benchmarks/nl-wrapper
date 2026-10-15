@@ -50,7 +50,7 @@ def test_checkpoint_carries_judged_fingerprints_and_the_report(tmp_path):
     assert all(isinstance(k, tuple) for k in judged["edge"])          # keys round-trip
     # the raw decoration report rides along (restructured into pass-1 /
     # final only when the run returns)
-    assert "edge_gate" in data["report"] and "verification" in data["report"]
+    assert "edge_gate" in data["report"] and "phases" in data["report"]
     assert res["qc"]["final"]["issues"] == 0
     assert sum(seen[k] for k in QC_KINDS) > 0
 
@@ -97,7 +97,7 @@ def test_a_failed_item_is_not_signed_off_before_its_repair(tmp_path):
     flagged = []
 
     def stub(kind, schema, system, user):
-        if kind == "qc_restatement" and not flagged and "STRICT" not in system:
+        if kind == "qc_restatement" and len(flagged) < 2:   # flag + confirmation
             flagged.append(user)
             return RestatementVerdict(restatement=True, note="rewords the target")
         return base(kind=kind, schema=schema, system=system, user=user)

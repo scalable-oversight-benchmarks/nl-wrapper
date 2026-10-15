@@ -95,34 +95,35 @@ def _judge(script):
     return LLMClient(mock=stub), calls
 
 
-def _check(script, votes=3):
+def _check(script):
     c, calls = _judge(script)
     f = qc.check_gate_family(
         c, ("b1", "hypothesis"), BASE["b1"], BASE["hypothesis"],
-        {"b1": BASE["b1"], "u1": BASE["u1"]}, votes=votes)
+        {"b1": BASE["b1"], "u1": BASE["u1"]})
     return f, calls
 
 
-def test_unanimous_dependent_flags():
-    f, calls = _check([(False, ["b1", "u1"])] * 3)
-    assert f and f["check"] == "gate_family_gate"
+def test_confirmed_dependence_flags():
+    f, calls = _check([(False, ["b1", "u1"])] * 2)
+    assert f and f["check"] == "gate_family_gate" and f["confirmed"]
     assert f["edge"] == ["b1", "hypothesis"]
     assert f["offending"] == ["b1", "u1"]
-    assert f["votes"] == {"dependent": 3, "independent": 0}
+    assert f["votes"] == {"dependent": 2, "independent": 0}
     # the prompt frames the meet as the inference, not a third claim
     assert "put forward as a cause acting on" in calls[0]
     assert "(gate — switches off the link while it holds)" in calls[0]
 
 
-def test_minority_dependent_passes():
-    f, _ = _check([(False, ["b1", "u1"]), (True, []), (True, [])])
-    assert f is None
+def test_unconfirmed_dependence_is_advisory():
+    f, calls = _check([(False, ["b1", "u1"]), (True, []), (True, [])])
+    assert f["advisory"] is True and len(calls) == 3
+    f, calls = _check([(True, [])])
+    assert f is None and len(calls) == 1
 
 
 def test_misapplied_vote_counts_independent():
     # a dependent vote naming fewer than two listed ids is a misapplication
-    f, _ = _check([(False, ["u1"]), (False, ["hypothesis", "x"]),
-                   (True, [])])
+    f, _ = _check([(False, ["u1"])])
     assert f is None
 
 

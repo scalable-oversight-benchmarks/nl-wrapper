@@ -31,24 +31,45 @@ from .decoration import (
     QC_GATES,
     build_glossary,
     decorate,
-    dedup_glossary,
     structure_qc_report,
 )
 from .strands import gate_domain_maps, node_strands_for, strand_map
 from .util import trunc as _trunc
 
 # CLI defaults derive from the model distribution (see
-# client.DEFAULT_MODELS): its "default" entry is the main client's
-# provider/model, its "restatement_gate" entry the separate judge's.
+# client.DEFAULT_MODELS): its "default" entry is the client's
+# provider/model.
 _DEF_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
+
+#: the default repair-round caps: (strand-topic plan, claims, texts)
+QC_ROUNDS_DEFAULT = (2, 2, 2)
+
+
+def qc_round_limits(qc_rounds=QC_ROUNDS_DEFAULT):
+    """(planning, claims, texts) — the repair-round caps of the strand-topic
+    audit, the claim checks and the text checks — from a 3-sequence, an
+    "R1,R2,R3" string, or a single N (N for all three). 0 judges and
+    reports without repairing."""
+    if isinstance(qc_rounds, str):
+        parts = [p.strip() for p in qc_rounds.split(",") if p.strip()]
+        vals = [int(p) for p in parts]
+    elif isinstance(qc_rounds, int):
+        vals = [qc_rounds]
+    else:
+        vals = [int(v) for v in qc_rounds]
+    if len(vals) == 1:
+        vals *= 3
+    if len(vals) != 3 or any(v < 0 for v in vals):
+        raise ValueError(f"qc rounds must be N or R1,R2,R3 with every value "
+                         f">= 0, got {qc_rounds!r}")
+    return tuple(vals)
+
 
 #: the main output's file name; runs before 2026-10-13 wrote it as
 #: "decorated.causal-graph.json" (`LEGACY_DOCUMENT_FILE`), which readers of an
 #: output folder still accept
 DOCUMENT_FILE = "decorated-causal-graph.json"
 LEGACY_DOCUMENT_FILE = "decorated.causal-graph.json"
-_DEF_JUDGE_PROVIDER, _, _DEF_JUDGE_MODEL = \
-    DEFAULT_MODELS["restatement_gate"].partition("/")
 
 
 class _Reporter:
@@ -329,9 +350,9 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
              min_node_words=None,
              max_node_words=None,
              negate_hypothesis=None, checkpoint_path=None, resume=False,
-             log=print):
+             log=print, planning_rounds=QC_ROUNDS_DEFAULT[0]):
     """The front half of the pipeline: chunk the graph, pick (or resume)
-    the topic and hypothesis framing (stage 1), annotate + dedup (stage 2), and
+    the topic and hypothesis framing (stage 1), annotate (stage 2), and
     wire checkpointing. Returns the working set `run` decorates."""
     from .schemas import ChunkAnnotation, NodeProp
     ann_kwargs = {
@@ -365,7 +386,9 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
                                           seed_topic=seed_topic,
                                           domain_hint=domain_hint,
                                           tone_hint=tone_hint,
-                                          negate_hypothesis=negate_hypothesis)
+                                          negate_hypothesis=negate_hypothesis,
+                                          max_rounds=planning_rounds,
+                                          log=lambda m: log(f"    {m}"))
     # map every node to its top-level evidence strand's sub-topic domain, so
     # each chunk inherits the domain of the branch it belongs to; gate
     # refinement then re-maps each gated edge's source cone and
@@ -390,6 +413,11 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
           for line in (f"  {h.branch_id}: {_trunc(h.domain, 80)}",
                        *(f"    - {_trunc(s, 76)}"
                          for s in getattr(h, "subtopics", []) or []))),
+        *(["strand-topic audit: " + " → ".join(
+            f"{r['overlaps']} overlap(s)/{r['argumentative']} argumentative"
+            for r in topic.subtopic_rounds)
+           + f" ({sum(r['repaired'] for r in topic.subtopic_rounds)} repair "
+             f"round(s))"] if getattr(topic, "subtopic_rounds", None) else []),
         *([f"subtopic audit: {len(topic.subtopic_overlaps)} residual "
            f"overlap(s) after repair:"]
           + [f"  {o.a} vs {o.b}: {_trunc(o.note, 70)}"
@@ -403,7 +431,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
           if getattr(topic, "subtopic_argumentative", None) else []),
     ])
 
-    # ── Stage 2: annotate (one node per call, hypothesis outward) + dedup ──
+    # ── Stage 2: annotate (one node per call, hypothesis outward) ──
     base_strands, _ = strand_map(graph, topic)
     branch_labels = {s["label"] for s in base_strands}
     if ck is not None:
@@ -454,12 +482,9 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
 
     # the glossary the seeded edge texts were written against — step 3
     # keeps a seed only while BOTH its endpoint propositions still read
-    # exactly like this (dedup/QC repairs invalidate; step 3 regenerates)
+    # exactly like this (claim repairs invalidate; step 3 regenerates)
     seed_gl = (build_glossary(chunks, annotations, topic, hyp_id)
                if reason_seed is not None else None)
-    annotations, repaired = dedup_glossary(chunks, annotations, reannotate,
-                                            concurrency,
-                                            case_reasons=reason_seed)
     glossary = build_glossary(chunks, annotations, topic, hyp_id)
     sample = [p.proposition for c in chunks
               for p in annotations[c["id"]].propositions][:3]
@@ -467,8 +492,6 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         mode_line,
         f"annotated {len(chunks)} chunks → {len(glossary) - 1} node "
         f"propositions",
-        (f"dedup: {repaired} chunk(s) re-annotated for uniqueness"
-         if repaired else "dedup: all node prose globally unique"),
         *(f"minted gate node strand {h.edge}: "
           f"{_trunc(h.gate_domain, 66)}"
           for h in getattr(topic, "gate_hints", []) or []),
@@ -503,7 +526,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         relation_template=True, relation_reason=True,
         credence_template=True, credence_reason=True,
         min_node_words=None, max_node_words=None,
-        negate_hypothesis=None, qc=True, qc_rounds=3, judge_client=None,
+        negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
         hypothesis=None, evidence_observed="true"):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
@@ -535,9 +558,9 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
 
     `models` (optional) routes tasks to different models: a dict mapping
     task names (`client.TASK_KINDS` keys, plus "default") to an LLMClient
-    instance or a "provider/model" spec string — see `client.ModelRouter`.
-    `judge_client`, when given, takes precedence over a `models`
-    "restatement_gate" entry (backward compatibility).
+    instance or a "provider/model" spec string — see `client.ModelRouter`
+    (e.g. `{"restatement_gate": "anthropic/<model>"}` for a different model
+    on that one check).
 
     `evidence_observed` (1.x documents; CLI `--evidence-observed`): which
     outcome each virtual-evidence node's text is written for — "true" (the
@@ -573,12 +596,14 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     for w in input_warnings:
         log(f"WARNING (input): {w} — this definition cannot be written as a "
             f"separate fact; tools/generate_cg.py skips such seeds")
+    limits = qc_round_limits(qc_rounds)
     p = _prepare(client, graph, seed_topic=seed_topic,
                  domain_hint=domain_hint, tone_hint=tone_hint,
                  concurrency=concurrency,
                  min_node_words=min_node_words,
                  max_node_words=max_node_words, negate_hypothesis=negate_hypothesis,
-                 checkpoint_path=checkpoint_path, resume=resume, log=log)
+                 checkpoint_path=checkpoint_path, resume=resume, log=log,
+                 planning_rounds=limits[0])
     # reasons + blurbs are always generated (and gated) — the four
     # fuzzy-composition flags only choose what `fuzzy` is composed from,
     # while the enriched gold stores the `*_template` variant and the raw
@@ -588,11 +613,23 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     glossary, blurbs, relations, qc_report, dec_lines = decorate(
         client, graph, p["chunks"], p["topic"], p["hyp_id"],
         p["annotations"], p["reannotate"], concurrency,
-        gates=qc, qc_rounds=qc_rounds,
-        judge_client=judge_client, preload=p["preload"],
+        gates=qc, qc_rounds=limits[1:],
+        preload=p["preload"],
         ckpt=p["save_ckpt"], fuzzy=fuzzy,
-        extras_out=extras)
+        extras_out=extras, log=log)
     qc_report = structure_qc_report(qc_report)
+    # the strand-topic audit's rounds (stage 1) join the phases' record
+    rounds = getattr(p["topic"], "subtopic_rounds", None) or []
+    qc_report.setdefault("qc_rounds", {}).setdefault("requested", {})["planning"] = limits[0]
+    qc_report["qc_rounds"].setdefault("run", {})["planning"] = sum(
+        bool(r.get("repaired")) for r in rounds)
+    if rounds:
+        qc_report["planning"] = {"rounds": rounds,
+                                 "residuals": {
+                                     "overlaps": [o.model_dump() for o in
+                                                  p["topic"].subtopic_overlaps],
+                                     "argumentative": [a.model_dump() for a in
+                                                       p["topic"].subtopic_argumentative]}}
     if input_warnings:
         qc_report["input_warnings"] = input_warnings
     gold = describe.enrich(graph, glossary,
@@ -768,7 +805,14 @@ def _issue_targets(check, f):
         return [("evidence", n) for n in f.get("nodes") or []]
     if check == "constituent_gate":
         return [("edge", (p.get("part"), f.get("whole")))
-                for p in (f.get("parts") or f.get("misfits") or [])]
+                for p in (f.get("parts") or [])]
+    if check == "definition_gate":
+        return ([("edge", (m.get("part"), f.get("whole")))
+                 for m in f.get("misfits") or []]
+                + [("node", n) for o in f.get("overlaps") or []
+                   for n in o.get("parts") or []])
+    if check == "duplicate":
+        return [("node", f.get("node"))]
     if check == "constituent_screen":
         return [("edge", (f.get("part"), f.get("whole")))]
     if check in _EVIDENCE_CHECKS and f.get("node"):
@@ -1258,21 +1302,6 @@ def main():
                     help="blind QC gates with single-retry repair on the "
                          "decoration path (default on; deterministic "
                          "validators always run)")
-    ap.add_argument("--judge-provider", choices=["anthropic", "groq",
-                                                 "none"],
-                    default=_DEF_JUDGE_PROVIDER,
-                    help="run the RESTATEMENT gate on a separate (stronger) "
-                         "judge client from this provider — the one "
-                         "sub-check cheap judges demonstrably miss "
-                         f"(default: {_DEF_JUDGE_PROVIDER}/"
-                         f"{_DEF_JUDGE_MODEL}, per the validated model "
-                         "distribution). 'none' = the main client judges "
-                         "everything")
-    ap.add_argument("--judge-model", default=None,
-                    help="model id for --judge-provider (default: "
-                         f"{_DEF_JUDGE_MODEL} when the judge provider is "
-                         f"{_DEF_JUDGE_PROVIDER}, else that provider's "
-                         "default model)")
     ap.add_argument("--models", default=None, metavar="JSON",
                     help="per-task model routing: a JSON dict mapping task "
                          "names (topic, annotate, reasons, blurbs, "
@@ -1283,14 +1312,14 @@ def main():
                          "'{\"coparent_gate\": \"anthropic/claude-sonnet-5\"}'"
                          ". Unlisted tasks use the main client. Ignored "
                          "under --mock and --batch.")
-    ap.add_argument("--qc-rounds", type=int, default=3, metavar="N",
-                    help="verify -> heal -> re-verify rounds (default 3: "
-                         "two healing rounds, so a healing repair is itself "
-                         "checked and repaired once; 1 = single repair pass with "
-                         "log-only "
-                         "verification; N>1 feeds verification findings "
-                         "back into targeted repairs until clean, all "
-                         "residuals parked, or N rounds)")
+    ap.add_argument("--qc-rounds", type=qc_round_limits,
+                    default=QC_ROUNDS_DEFAULT, metavar="R1,R2,R3",
+                    help="repair-round caps of the three QC phases: the "
+                         "strand-topic audit, the claim checks, the text "
+                         "checks (default 2,2,2). Each phase judges, "
+                         "repairs every finding at once, and re-judges what "
+                         "changed, up to its cap; 0 judges and reports "
+                         "only. A single N means N,N,N.")
     ap.add_argument("--topic", default=None,
                     help="seed the debate from a topics.py topic id")
     ap.add_argument("--seed", type=int, default=None,
@@ -1383,17 +1412,6 @@ def main():
         client = LLMClient(provider=args.provider, model=args.model,
                            effort=args.effort, log_path=log_path)
 
-    # separate restatement judge (see --judge-provider; on by default per
-    # the validated distribution — sync even under --batch). Under --mock
-    # the main mock client judges everything.
-    judge_client = None
-    if args.judge_provider != "none" and not args.mock:
-        jm = args.judge_model or (_DEF_JUDGE_MODEL
-                                  if args.judge_provider ==
-                                  _DEF_JUDGE_PROVIDER else None)
-        judge_client = LLMClient(provider=args.judge_provider, model=jm,
-                                 effort=args.effort, log_path=log_path)
-
     # per-task model routing (see client.ModelRouter)
     models = None
     if args.models:
@@ -1421,7 +1439,7 @@ def main():
               max_node_words=args.max_node_text_length or None,
               negate_hypothesis=args.negate_hypothesis,
               qc=args.qc, qc_rounds=args.qc_rounds,
-              judge_client=judge_client, models=models,
+              models=models,
               checkpoint_path=checkpoint_path, resume=args.resume,
               log=stream,
               hypothesis=args.hypothesis,

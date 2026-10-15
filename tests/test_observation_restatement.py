@@ -123,8 +123,9 @@ def test_linked_only_failure_keeps_its_route():
 
 
 def test_pipeline_regenerates_a_restating_observation():
-    """End to end on the 1.x fixture: the gate's first judgment of A's
-    observation says it re-asserts its claim -> the evidence text is
+    """End to end on the 1.x fixture: the gate's first two judgments of A's
+    observation say it re-asserts its claim (flagged, then confirmed) -> the
+    evidence text is
     regenerated with the problem quoted, the recheck passes, and the
     observation gate covers every evidence node."""
     pf = pytest.importorskip("probability_flow")
@@ -143,7 +144,7 @@ def test_pipeline_regenerates_a_restating_observation():
         if kind == "evidence":
             ev_users.append(user)
         if (kind == "qc_observation" and f"{i['A']} archive logs" in user
-                and not flagged):
+                and len(flagged) < 2):          # the flag and its confirmation
             flagged.append(user)
             return ObservationIndependence(
                 leans_on_linked=False, restates_claim=True,

@@ -164,7 +164,8 @@ def test_confirmed_misfit_blocks_and_unconfirmed_is_advisory():
                                "The claim", PARTS, op="and")
     assert f["kind"] == "definition_misfit" and f["confirmed"]
     assert not f.get("advisory") and f["misfits"][0]["part"] == "b"
-    (f,) = qc.check_definition(LLMClient(mock=_verdicts(([m], []), ([], []))), "w",
+    (f,) = qc.check_definition(LLMClient(mock=_verdicts(([m], []), ([], []),
+                                                        ([], []))), "w",
                                "The claim", PARTS, op="and")
     assert f.get("advisory") is True
     bad = ConstituentMisfit(part="zz", kind="not_necessary")
@@ -287,16 +288,18 @@ def test_argumentative_entries_trigger_one_literal_repair():
     def stub(kind, schema, system, user):
         if kind == "subtopic_audit":
             calls["audits"] += 1
+            # the first plan's audit flags it twice (confirmed); the
+            # repaired plan's audit is clean
             argued = ([ArgumentativeEntry(strand="b1", entry="the log made up in advance",
                                           note="a conclusion")]
-                      if calls["audits"] == 1 else [])
+                      if calls["audits"] <= 2 else [])
             return SubtopicAudit(reasoning="", overlaps=[], argumentative=argued)
         calls["branches"].append((system, user))
         return _plan()
 
-    plan, overlaps, argued = topic_select.select_branch_subtopics(
+    plan, overlaps, argued, _rounds = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t")
-    assert overlaps == [] and argued == [] and calls["audits"] == 2
+    assert overlaps == [] and argued == [] and calls["audits"] == 3
     system, fb = calls["branches"][1]
     assert "LITERAL, NEVER ARGUMENTATIVE" in system
     assert "LITERAL-ENTRY AUDIT" in fb and "'the log made up in advance'" in fb

@@ -93,9 +93,12 @@ class Topic(BaseModel):
     gate_hints: List[GateHint] = []   # the minted-at-annotation
                                               # gate node-strand registry
     subtopic_overlaps: List[SubtopicOverlap] = []   # audit residuals after
-                                                    # the one repair round
+                                                    # the last repair round
     subtopic_argumentative: List[ArgumentativeEntry] = []   # argumentative
                                                     # entries left after it
+    # one record per audit of the strand plan: {"round", "overlaps",
+    # "argumentative", "repaired"} (topic_select.select_branch_subtopics)
+    subtopic_rounds: List[dict] = []
 
 
 # ── Stage 2: per-chunk annotation ─────────────────────────────────────────

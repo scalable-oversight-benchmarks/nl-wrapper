@@ -278,21 +278,19 @@ def test_mock_pipeline_defaults():
                  "edge_gate"):
         assert (gate in qc_rep["pass-1"]
                 and qc_rep["pass-1"][gate]["failures"] == []), gate
-    # the verification sweep found a clean run clean
-    ver = qc_rep["pass-1"]["verification"]
-    assert ver["changed_propositions"] == []
-    assert ver["stale_blurb_frames"] == []
-    for det in ("negation", "dangling", "verdict"):
-        assert ver[det] == [], det
-    assert "coparent_recheck" not in ver     # nothing changed → no re-judging
+    # a clean run: each phase judged once and found nothing to repair
+    for phase in ("claims", "texts"):
+        assert qc_rep[phase]["repair_rounds"] == 0
+        assert qc_rep[phase]["residuals"] == {}
+        assert [r["pass"] for r in qc_rep[phase]["rounds"]] == [1]
+    assert qc_rep["final"]["stale_blurb_frames"] == []
+    assert qc_rep["final"]["issues"] == 0
     # spend breakdown: calls attributed per phase (cost is $0 under the mock)
     u = qc_rep["usage"]
-    assert set(u) == {"node_text_qc", "reasons", "reason_gates",
-                      "decoration_total"}
-    assert u["reasons"]["calls"] > 0 and u["reason_gates"]["calls"] > 0
+    assert set(u) == {"claims", "generation", "texts", "decoration_total"}
+    assert u["generation"]["calls"] > 0 and u["texts"]["calls"] > 0
     assert u["decoration_total"]["calls"] == (
-        u["node_text_qc"]["calls"] + u["reasons"]["calls"]
-        + u["reason_gates"]["calls"])
+        u["claims"]["calls"] + u["generation"]["calls"] + u["texts"]["calls"])
     # composed forms present
     e = next(e for e in gold["edges"] if "relation_reason" in e)
     assert "Should it not," in e["fuzzy"] and " Overall, " in e["fuzzy"]
@@ -315,23 +313,23 @@ def test_mock_pipeline_flag_combos():
     n = next(n for n in res["gold"]["nodes"] if "credence_reason" in n)
     assert n["fuzzy"] == n["credence_template"]
     assert "edge_gate" in res["qc"]["pass-1"]
-    # qc off: deterministic checks only (spend breakdown and log-only
-    # verification sweep always present)
+    # qc off: the zero-call checks only, in both phases (the spend
+    # breakdown and the phase records always present)
     res = _run(qc=False)
-    # the default qc_rounds=3 records the requested / run rounds (no gates,
-    # so no healing round runs)
-    assert sorted(res["qc"]) == ["final", "mode", "pass-1", "qc_rounds",
-                                 "semantics", "usage"]
-    assert res["qc"]["qc_rounds"] == {"requested": 3, "run": 1}
-    assert sorted(res["qc"]["pass-1"]) == ["band_words", "blurb_variety",
-                                           "claim_inference",
-                                           "dangling", "inference_language",
-                                           "necessity_words",
-                                           "negation", "prop_variety",
-                                           "prose_warnings",
-                                           "verdict", "verification"]
+    assert sorted(res["qc"]) == ["claims", "final", "mode", "pass-1",
+                                 "planning", "qc_rounds", "semantics",
+                                 "texts", "usage"]
+    assert res["qc"]["qc_rounds"] == {
+        "requested": {"planning": 2, "claims": 2, "texts": 2},
+        "run": {"planning": 0, "claims": 0, "texts": 0}}
+    assert sorted(res["qc"]["pass-1"]) == [
+        "band_words", "blurb_variety", "claim_inference", "constituent_screen",
+        "dangling", "duplicate", "entity_names", "entity_sources",
+        "inference_language", "necessity_words", "negation",
+        "observation_overlap", "prop_variety", "prose_warnings",
+        "stale_blurb_frames", "verdict"]
     assert res["qc"]["final"]["unreasoned_edges"] == []
-    assert res["qc"]["usage"]["reason_gates"]["calls"] == 0
+    assert not any(k.endswith("_gate") for k in res["qc"]["pass-1"])
     # both-off combos error
     for kw in ({"relation_template": False, "relation_reason": False},
                {"credence_template": False, "credence_reason": False}):
@@ -401,7 +399,7 @@ def test_restatement_routing():
     def extra(kind, schema, system, user):
         if kind == "qc_restatement":
             lr_calls.append(user)
-            if len(lr_calls) == 1:      # first judgment: semantic restatement
+            if len(lr_calls) <= 2:      # a confirmed semantic restatement
                 return RestatementVerdict(restatement=True, note="rewords it")
             return base(kind=kind, schema=schema, system=system, user=user)
         return None
@@ -419,9 +417,8 @@ def test_restatement_routing():
     assert n1["proposition"].startswith("a dockside witness"), n1["proposition"]
     # the negation check did NOT fire (lexically distinct restatement)
     assert res["qc"]["pass-1"]["negation"]["failures"] == []
-    ver = res["qc"]["final"]
-    assert ver["changed_propositions"] == [], ver
-    assert ver["stale_blurb_frames"] == [], ver
+    assert res["qc"]["final"]["stale_blurb_frames"] == []
+    assert res["qc"]["claims"]["repair_rounds"] == 1
 
 
 def test_dangling_repair_routing():
@@ -497,7 +494,7 @@ def test_edge_gate_mismatch_routing():
             return base(kind=kind, schema=schema, system=system, user=user)
         if kind == "qc_factors":
             lr_calls.append(user)
-            if len(lr_calls) == 1:      # first judgment: weakened-claim answer
+            if len(lr_calls) <= 2:      # a confirmed weakened-claim answer
                 return FactorEstimate(up=3, down=0.3333, addresses_cause=False)
             return base(kind=kind, schema=schema, system=system, user=user)
         return base(kind=kind, schema=schema, system=system, user=user)
@@ -516,12 +513,11 @@ def test_edge_gate_mismatch_routing():
     assert n1["proposition"] == "claim node-1 holds"     # prop untouched
 
 
-def test_verification_catches_stale_blurb_frame():
-    """The verification sweep's reason to exist: a claim rewritten in a
-    HEALING round (a restatement the main pass could not clear, re-flagged
-    by verify:1) gets a fresh blurb — and when that regeneration fails, the
-    surviving blurb's frame quotes the OLD proposition. No gate re-checks
-    that; the last sweep flags it."""
+def test_claims_freeze_before_any_blurb_is_written():
+    """Claims are settled before any starting-credence text exists: a
+    restatement the claim phase repairs twice and still flags ships as a
+    claim residual, and every blurb is written for the FINAL claim — no
+    frame can quote an outdated claim."""
     g = {"nodes": [
             {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
             {"id": "node-1", "credence": 0.4,
@@ -533,35 +529,31 @@ def test_verification_catches_stale_blurb_frame():
                   "night",
                   "a harbour clerk logged an unscheduled night berth for the "
                   "guild's lighter"])
-    n = {"restatement": 0, "repairs": 0, "dead_blurbs": 0}
+    seen = {"repairs": 0, "blurbs_before_freeze": 0}
 
     def stub(kind, schema, system, user):
         if kind == "qc_restatement":
-            n["restatement"] += 1
-            if n["restatement"] <= 3:     # main judge, recheck, verify:1
-                return RestatementVerdict(restatement=True, note="rewords it")
+            return RestatementVerdict(restatement=True, note="rewords it")
         if kind == "annotate_edges":
             out = base(kind=kind, schema=schema, system=system, user=user)
             return out.model_copy(update={"propositions": [NodeProp(
                 node_id="node-1",
                 proposition="the guild acted openly and within its rights")]})
         if kind == "annotate_repair":
-            n["repairs"] += 1
+            seen["repairs"] += 1
             return NodeAnnotationWithFactors(
                 propositions=[NodeProp(node_id="node-1", proposition=next(fixes))],
                 reasons=[])
-        if kind == "prior_blurbs" and n["repairs"] >= 2:
-            n["dead_blurbs"] += 1          # the regen after the heal dies
-            raise RuntimeError("blurb regen down")
+        if kind == "prior_blurbs" and seen["repairs"] < 2:
+            seen["blurbs_before_freeze"] += 1
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), g, qc_rounds=2,
                        log=lambda *a, **k: None)
-    assert n["repairs"] == 2 and n["dead_blurbs"] >= 1
-    assert res["qc"]["qc_rounds"]["run"] == 2
-    ver = res["qc"]["final"]
-    assert ver["changed_propositions"] == ["node-1"], ver
-    assert ver["stale_blurb_frames"] == ["node-1"], ver
+    assert seen == {"repairs": 2, "blurbs_before_freeze": 0}
+    assert res["qc"]["qc_rounds"]["run"]["claims"] == 2
+    assert res["qc"]["final"]["restatement_gate"]["remaining"]   # a claim residual
+    assert res["qc"]["final"]["stale_blurb_frames"] == []
     # frame_ok itself: stale vs fresh
     assert not reasons.frame_ok(
         reasons.fill_blurb("a rumor attests this", "Old claim."),
@@ -571,10 +563,11 @@ def test_verification_catches_stale_blurb_frame():
         "New claim.")
 
 
-def test_regen_reasons_are_rejudged_in_healing():
-    """The rel_seen fix: a healing round that regenerates a reason pair must
-    RE-JUDGE it in the re-verify, even when neither endpoint proposition
-    changed — otherwise the round would claim health it never checked."""
+def test_a_regenerated_relation_is_rejudged():
+    """A repair round that regenerates a relation must RE-JUDGE it in the
+    next pass, even when the mock reproduces identical text — a failed
+    judgment leaves the item unsigned, so health never rests on a text
+    diff."""
     g = {"nodes": [
             {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
             {"id": "node-1", "credence": 0.4,
@@ -588,11 +581,9 @@ def test_regen_reasons_are_rejudged_in_healing():
     def extra(kind, schema, system, user):
         if kind == "qc_factors":
             lr_calls.append(user)
-            if len(lr_calls) <= 6:
-                # the edge gate (judgment + magnitude CONFIRM), its recheck
-                # after regenerating the pair (judgment + confirm) and
-                # verify:1 (judgment + confirm) — the pair keeps reading way
-                # off, confirmed every time
+            if len(lr_calls) <= 4:
+                # text passes 1 and 2 (judgment + magnitude confirm each):
+                # the pair keeps reading way off, confirmed every time
                 return FactorEstimate(up=1000, down=0.001)
             return base(kind=kind, schema=schema, system=system, user=user)
         return None
@@ -601,27 +592,20 @@ def test_regen_reasons_are_rejudged_in_healing():
         base, "the guild acted openly and within its rights",
         "a dockside witness reported crates of silver unloaded at night",
         extra=extra)
-    client = LLMClient(mock=stub)
-    res = pipeline.run(client, g, qc_rounds=2,
+    res = pipeline.run(LLMClient(mock=stub), g, qc_rounds=2,
                        log=lambda *a, **k: None)
-    # verify:1 caught (and confirmed) the magnitude miss; heal:2
-    # regenerated the pair, and verify:2 RE-JUDGED the regenerated pair
-    # (call 7)
-    assert len(lr_calls) == 7, len(lr_calls)
-    final = res["qc"]["final"]
-    er = final["edge_gate"]
-    assert er["remaining"] == [] and er["gate_errors"] == [], final
-    assert res["qc"]["qc_rounds"]["run"] == 2
-    # the healing diff records that the pair was regenerated (the mock
-    # reproduces identical text, so the before/after dict stays empty —
-    # which is exactly why the re-judgment must not depend on a text diff)
-    heal = res["qc"]["pass-2"]["healing"]
-    assert len(heal["reason_regen_chunks"]) == 1, heal
+    # two repair rounds regenerated the pair; pass 3 RE-JUDGED it (call 5)
+    assert len(lr_calls) == 5, len(lr_calls)
+    er = res["qc"]["final"]["edge_gate"]
+    assert er["remaining"] == [] and er["gate_errors"] == [], er
+    texts = res["qc"]["texts"]
+    assert texts["repair_rounds"] == 2
+    assert len(texts["rounds"][0]["repaired"]["reason_regen_chunks"]) == 1
 
 
 def test_call_log_contexts():
     """Every LLM call lands in the log_path CSV with full prompt/response
-    and a stage/round context label — including healing-round calls."""
+    and a stage/pass context label — including repair-round calls."""
     import csv as csvmod
     import os
     import tempfile
@@ -638,9 +622,8 @@ def test_call_log_contexts():
     def stub(kind, schema, system, user):
         if kind == "qc_factors":
             lr_calls.append(user)
-            if len(lr_calls) <= 6:      # fail (judgment + magnitude
-                                        # confirm) through step 4's retry
-                                        # and verify:1, forcing a heal round
+            if len(lr_calls) <= 2:      # text pass 1 (judgment + magnitude
+                                        # confirm): forces a repair round
                 return FactorEstimate(up=1000, down=0.001)
             return base(kind=kind, schema=schema, system=system, user=user)
         return base(kind=kind, schema=schema, system=system, user=user)
@@ -655,16 +638,14 @@ def test_call_log_contexts():
     # every row has the full prompt and the model's output
     assert all(r["user"] and r["output"] for r in rows)
     ctxs = {r["context"] for r in rows}
-    for expected in ("topic", "annotate", "decorate:3-reasons",
-                     "decorate:4-edge-gate", "verify:1", "heal:2",
-                     "verify:2"):
+    for expected in ("topic", "annotate", "claims:1", "generation",
+                     "texts:1", "texts:repair-1", "texts:2"):
         assert expected in ctxs, (expected, sorted(ctxs))
-    # the healing round's repair and its re-judgment are attributable (the
-    # miss over-reads twice, so healing rewrites the narrated CLAIM:
-    # decoration._route_edge's escalation)
-    heal = {r["kind"] for r in rows if r["context"] == "heal:2"}
-    assert heal & {"edge_reasons", "annotate_repair", "annotate_edges"}, heal
-    assert any(r["kind"] == "qc_factors" and r["context"] == "verify:2"
+    # the repair round and its re-judgment are attributable, and a text
+    # repair never rewrites a claim
+    repair = {r["kind"] for r in rows if r["context"] == "texts:repair-1"}
+    assert repair == {"edge_reasons"}, repair
+    assert any(r["kind"] == "qc_factors" and r["context"] == "texts:2"
                for r in rows)
 
 
@@ -724,11 +705,11 @@ def test_gate_and_generation_failures_are_not_fatal():
     assert any("credence_reason" in n for n in res["gold"]["nodes"])
 
 
-def test_unreasoned_edges_healed_in_round_two():
-    """A chunk whose initial reason generation dies is NOT permanently
-    template-only: with --qc-rounds 2 the healing round retries generation
-    for exactly the unreasoned keys (even when verification is otherwise
-    clean), and the final report shows none remaining."""
+def test_unreasoned_edges_are_generated_in_a_text_round():
+    """A chunk whose initial relation generation dies is NOT permanently
+    template-only: the text phase's repair round retries generation for
+    exactly the unreasoned keys (even when every check is otherwise clean),
+    and the final report shows none remaining."""
     base = pipeline.oracle_mock(GRAPH)
     holder = {}
 
@@ -738,7 +719,7 @@ def test_unreasoned_edges_healed_in_round_two():
             return out.model_copy(update={"reasons": []})   # no seeds
         # kill the whole initial reason wave; heal-round calls succeed
         if (kind == "edge_reasons"
-                and holder["c"]._context == "decorate:3-reasons"):
+                and holder["c"]._context == "generation"):
             raise RuntimeError("transport died")
         return base(kind=kind, schema=schema, system=system, user=user)
 
@@ -748,8 +729,8 @@ def test_unreasoned_edges_healed_in_round_two():
                        log=lambda *a, **k: None)
     qc_rep = res["qc"]
     assert qc_rep["final"]["unreasoned_edges"] == []
-    hr = qc_rep["pass-2"]["healing"]
-    assert hr["reason_gen_chunks"]                # generation was retried
+    rnd = qc_rep["texts"]["rounds"][0]["repaired"]
+    assert rnd["reason_generated"] == len(GRAPH["edges"])   # generation retried
     assert sum("relation_reason" in e for e in res["gold"]["edges"]) == len(GRAPH["edges"])
 
 

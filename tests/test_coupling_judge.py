@@ -15,21 +15,17 @@ class _StubClient:
         return v
 
 
-def test_check_coupling_majority_flags():
+def test_check_coupling_is_one_confirming_judgment():
     c = _StubClient([CouplingVerdict(coupled=True, carrier="one ledger",
                                      note="same ledger vouches twice")])
     f = qc.check_coupling(c, "a2", "prop a", "b2", "prop b", "meet prop")
-    assert f and f["nodes"] == ["a2", "b2"]
-    assert f["carrier"] == "one ledger"
-    assert f["votes"] == {"coupled": 3, "uncoupled": 0}
+    assert f and f["nodes"] == ["a2", "b2"] and f["carrier"] == "one ledger"
+    assert c.calls == 1
 
 
-def test_check_coupling_minority_and_carrierless_pass():
-    # 1 coupled vote of 3 -> pass
-    c = _StubClient([CouplingVerdict(coupled=True, carrier="x"),
-                     CouplingVerdict(coupled=False),
-                     CouplingVerdict(coupled=False)])
+def test_check_coupling_pass_and_carrierless_pass():
+    c = _StubClient([CouplingVerdict(coupled=False)])
     assert qc.check_coupling(c, "a", "p", "b", "q", "m") is None
-    # coupled votes that cannot name a carrier are discarded -> pass
+    # a coupled verdict that cannot name a carrier is discarded -> pass
     c = _StubClient([CouplingVerdict(coupled=True, carrier="  ")])
     assert qc.check_coupling(c, "a", "p", "b", "q", "m") is None

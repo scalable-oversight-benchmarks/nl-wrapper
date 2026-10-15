@@ -56,20 +56,22 @@ def test_cluster_kinds_name_the_partner():
     assert key == ("prop", "n4") and kind == "cluster:n5"
 
 
-def test_seeded_ratchet_reverts_a_trade_back_and_carries_both_notes():
-    """Main pass: n4 (v1) coupled with n5, repaired to v2. Healing: v2
-    coupled with n2 — a trade; the ratchet reverts to v1 and the repair
-    is asked to avoid both."""
-    seed = {("prop", "n4"): {"baseline": "v1", "notes": {"cluster:n5": "- n5 line"}}}
-    r = decoration.Ratchet(seed=seed)
+def test_ratchet_reverts_a_trade_back_and_carries_both_notes():
+    """Pass 1: n4 (v1) coupled with n5, repaired to v2. Pass 2: v2 coupled
+    with n2 — a trade; the phase's memory reverts to v1 and the repair is
+    asked to avoid both."""
+    r = decoration.Ratchet()
+    r.begin_round({("prop", "n4")})
+    assert r.observe(("prop", "n4"), "cluster:n5", "- n5 line", "v1") is False
     r.begin_round({("prop", "n4")})
     assert r.observe(("prop", "n4"), "cluster:n2", "- n2 line", "v2") is True
     assert r.baseline(("prop", "n4")) == "v1"
     fb = "\n".join(r.feedback(("prop", "n4")))
     assert "n5 line" in fb and "n2 line" in fb and "MULTIPLE" in fb
-    # an item the healing pass does not flag leaves the ledger
-    r2 = decoration.Ratchet(seed=seed)
-    r2.begin_round(set())
-    assert r2._items == {}
+    # the same kind again is no trade, and an item a pass stops flagging
+    # leaves the ledger
+    assert r.observe(("prop", "n4"), "cluster:n5", "- n5 again", "v2") is False
+    r.begin_round(set())
+    assert r._items == {}
 
 

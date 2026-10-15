@@ -22,15 +22,15 @@ def _family(*votes):
     return LLMClient(mock=stub)
 
 
-def test_gate_family_judges_independence_by_majority_and_nothing_else():
+def test_gate_family_judges_independence_and_nothing_else():
     """The gate vs its cause (either way: the gate alone must make the
     cause neither likelier nor less likely); never the gate vs the
     outcome read alone — a face-value reading, removed 2026-10-16."""
-    f = qc.check_gate_family(_family(*[(False, ["s", "u"])] * 3), ("s", "t"),
-                             SOURCES["s"], "t", SOURCES, votes=3)
+    f = qc.check_gate_family(_family(*[(False, ["s", "u"])] * 2), ("s", "t"),
+                             SOURCES["s"], "t", SOURCES)
     assert f["offending"] == ["s", "u"] and "moving" not in f
-    assert qc.check_gate_family(_family((False, ["s", "u"]), (True, []), (True, [])),
-                                ("s", "t"), SOURCES["s"], "t", SOURCES, votes=3) is None
+    assert qc.check_gate_family(_family((True, [])), ("s", "t"), SOURCES["s"],
+                                "t", SOURCES) is None
     flat = " ".join(qc.GATE_FAMILY_SYSTEM.split())
     assert "make the cause itself more or less likely" in flat
     assert "THE GATE ALONE AND THE OUTCOME" not in flat and "moving" not in flat
@@ -84,9 +84,12 @@ def test_gate_effect_check():
                              *args, "reversed")
     assert f["kind"] == "effect_mismatch" and f["confirmed"]
     assert "switched off" in f["note"] and "reversed" in f["note"]
-    f = qc.check_gate_effect(_effect(("reversed", False), ("reversed", True)),
-                             *args, "reversed")
+    f = qc.check_gate_effect(_effect(("reversed", False), ("reversed", True),
+                                     ("reversed", True)), *args, "reversed")
     assert f["advisory"] is True
+    f = qc.check_gate_effect(_effect(("reversed", False), ("reversed", True),
+                                     ("reversed", False)), *args, "reversed")
+    assert f["confirmed"]                       # the third judgment decided
     assert qc.check_gate_effect(_effect(("reversed", True)), *args, "reversed") is None
     assert qc.check_gate_effect(_effect(("switched_off", True)), *args, "removed") is None
 

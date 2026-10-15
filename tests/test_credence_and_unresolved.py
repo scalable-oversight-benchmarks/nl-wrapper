@@ -24,10 +24,18 @@ def test_credence_verdict(gold, guess, kind):
 
 
 def test_credence_flag_needs_a_confirming_judgment():
-    seq = iter([CredenceEstimate(probability=0.2), CredenceEstimate(probability=0.7)])
+    # a split goes to a third judgment, which decides (user, 2026-10-16)
+    seq = iter([CredenceEstimate(probability=0.2), CredenceEstimate(probability=0.7),
+                CredenceEstimate(probability=0.65)])
     f = qc.check_credence(LLMClient(mock=lambda **_: next(seq)), "n1", "A claim.",
                           "this is likely", 0.68)
     assert f["kind"] == "direction" and f["advisory"] is True
+    assert f["judgments"] == [0.2, 0.7, 0.65]
+    seq = iter([CredenceEstimate(probability=0.2), CredenceEstimate(probability=0.7),
+                CredenceEstimate(probability=0.25)])
+    f = qc.check_credence(LLMClient(mock=lambda **_: next(seq)), "n1", "A claim.",
+                          "this is likely", 0.68)
+    assert f.get("confirmed") is True
     seq = iter([CredenceEstimate(probability=0.2)] * 2)
     f = qc.check_credence(LLMClient(mock=lambda **_: next(seq)), "n1", "A claim.",
                           "this is likely", 0.68)
@@ -74,13 +82,19 @@ def test_credence_gate_repairs_a_misread_blurb_in_band_words():
     assert res["qc"]["final"]["coverage"]["credence_gate"]["unjudged_final"] == []
 
 
-def test_default_qc_rounds_is_three():
+def test_default_qc_rounds_is_two_per_phase():
     import inspect
-    assert inspect.signature(pipeline.run).parameters["qc_rounds"].default == 3
+    assert inspect.signature(pipeline.run).parameters["qc_rounds"].default == (2, 2, 2)
+    assert pipeline.qc_round_limits("1,2,3") == (1, 2, 3)
+    assert pipeline.qc_round_limits(3) == (3, 3, 3)
+    assert pipeline.qc_round_limits("0") == (0, 0, 0)
+    import pytest
+    with pytest.raises(ValueError):
+        pipeline.qc_round_limits("1,2")
     doc, _ = _fixture()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc,
                        log=lambda *_: None)
-    assert res["qc"]["qc_rounds"]["requested"] == 3
+    assert res["qc"]["qc_rounds"]["requested"] == {"planning": 2, "claims": 2, "texts": 2}
 
 
 def test_unresolved_issues_are_marked_on_their_document_items():

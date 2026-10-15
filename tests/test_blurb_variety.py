@@ -153,10 +153,10 @@ def test_prior_blurbs_chunk_only_restricts_generation():
     assert "existing blurb of node-1" in prompts[0]   # visible as used
 
 
-def test_healing_round_repairs_surviving_collision():
-    """A collision that survives the step-3b regen must be flagged by
-    verification, routed to blurb regen in a healing round (ratchet kind
-    'variety'), and re-verified clean."""
+def test_a_surviving_collision_gets_a_second_repair_round():
+    """A collision the first repair does not clear is re-judged by the text
+    phase's next pass and repaired again with the accumulated feedback,
+    then judged clean."""
     nmap = {n["id"]: n for n in GRAPH["nodes"]}
     base = pipeline.oracle_mock(GRAPH)
     fb_calls = []
@@ -165,9 +165,7 @@ def test_healing_round_repairs_surviving_collision():
         if kind == "prior_blurbs":
             if "REVISION FEEDBACK" in user:
                 fb_calls.append(user)
-                if len(fb_calls) == 1:      # step-3b regen: still colliding
-                    pass
-                else:                       # heal:2 regen: fixed
+                if len(fb_calls) > 1:       # the second repair: fixed
                     return base(kind=kind, schema=schema, system=system,
                                 user=user)
             return ChunkBlurbs(blurbs=[NodeBlurb(
@@ -180,13 +178,14 @@ def test_healing_round_repairs_surviving_collision():
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
                        log=lambda *a, **k: None)
     rep = res["qc"]["pass-1"]["blurb_variety"]
-    assert rep["failures"] and rep["remaining"], rep
-    hr = res["qc"]["pass-2"]["healing"]
-    assert hr["blurb_regen_chunks"], hr
+    assert rep["failures"] and rep["remaining"] == [], rep
+    texts = res["qc"]["texts"]
+    assert texts["repair_rounds"] == 2
+    assert [r["findings"].get("blurb_variety", 0) for r in texts["rounds"]][:2] != [0, 0]
     assert res["qc"]["final"]["blurb_variety"] == []
     assert len(fb_calls) == 2
-    # the healing feedback names the colliding pair and asks for a new
-    # framing — never for a source (a blurb is a sourceless stance)
+    # the feedback names the colliding pair and asks for a new framing —
+    # never for a source (a blurb is a sourceless stance)
     assert "with the blurb for node-1" in fb_calls[1]
     assert "DIFFERENT framing" in fb_calls[1] and "names no source" in fb_calls[1]
 

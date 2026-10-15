@@ -159,7 +159,7 @@ def test_gate_node_sees_attacked_link_text():
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
                  
                  log=lambda *a, **k: None)
-    users = [u for k, u in prompts if k == "annotate_edges"]
+    users = [u for k, u in prompts if k in ("annotate_edges", "annotate_edges_uc")]
     uc_edges = {e["gate_id"]: e for e in GRAPH["edges"]
                 if e.get("gate_id")}
     assert uc_edges, "example graph should carry a gate node"

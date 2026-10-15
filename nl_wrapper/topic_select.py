@@ -255,8 +255,9 @@ def audit_plan(client, graph, hypothesis, plan):
     sub-finding ladder, checked pairwise for independence and entry by
     entry for argumentative wording (see STRAND_AUDIT_SYSTEM). Gate
     strands do not exist yet — they are minted during annotation,
-    constrained there against this plan. Returns (overlaps,
-    argumentative entries)."""
+    constrained there against this plan. Each finding (a strand pair, an
+    entry) is decided by `qc.majority`. Returns (confirmed overlaps,
+    confirmed argumentative entries, number of unconfirmed findings)."""
     side = {b["branch_id"]: b.get("side", "up")
             for b in chunking.top_level_branches(graph)}
     lines = [f"HYPOTHESIS under debate: {hypothesis}", "", "STRANDS:"]
@@ -267,23 +268,75 @@ def audit_plan(client, graph, hypothesis, plan):
                }.get(side.get(h.branch_id), "")
         lines.append(f"  - [{h.branch_id}]{tag} domain: {h.domain}")
         lines += [f"      factor: {s}" for s in h.subtopics]
-    audit = client.structured(kind="subtopic_audit", schema=SubtopicAudit,
-                              system=STRAND_AUDIT_SYSTEM,
-                              user="\n".join(lines))
     labels = {h.branch_id for h in plan.branch_hints}
-    return ([o for o in audit.overlaps if o.a != o.b],
-            [a for a in audit.argumentative or [] if a.strand in labels])
+
+    def keys(audit):
+        return ({("overlap", *sorted((o.a, o.b))) for o in audit.overlaps
+                 if o.a != o.b}
+                | {("arg", a.strand, a.entry) for a in audit.argumentative or []
+                   if a.strand in labels})
+
+    from .qc import majority
+    confirmed, unconfirmed, audits = majority(
+        lambda _i: client.structured(kind="subtopic_audit", schema=SubtopicAudit,
+                                     system=STRAND_AUDIT_SYSTEM,
+                                     user="\n".join(lines)), keys)
+    first = audits[0]
+    overlaps = [o for o in first.overlaps if o.a != o.b
+                and ("overlap", *sorted((o.a, o.b))) in confirmed]
+    argued = [a for a in first.argumentative or [] if a.strand in labels
+              and ("arg", a.strand, a.entry) in confirmed]
+    return overlaps, argued, len(unconfirmed)
+
+
+def _audit_feedback(seen_over, seen_arg, overlaps, argued, plan):
+    """The repair feedback for one round: this audit's findings, then every
+    finding an EARLIER round raised (cumulative — a repair must not undo an
+    earlier fix), then the previous plan for reference."""
+    fb = []
+    if overlaps:
+        fb += ["YOUR PREVIOUS PLAN FAILED AN INDEPENDENCE AUDIT. The pairs "
+               "below were found to overlap; keep every strand that is "
+               "not named, and move the flagged strands to genuinely "
+               "different territory (different custodian, actor, "
+               "mechanism, and kind of factor):"]
+        fb += [f"  - [{o.a}] vs [{o.b}]: {o.note}" for o in overlaps]
+    if argued:
+        fb += ["YOUR PREVIOUS PLAN FAILED THE LITERAL-ENTRY AUDIT. The "
+               "entries below are ARGUMENTATIVE — a conclusion, a "
+               "reading of the facts, an argument, or what people say "
+               "about the case; restate each as plain subject matter "
+               "(a place, object, record, procedure, arrangement, "
+               "condition, act or event):"]
+        fb += [f"  - [{a.strand}] {a.entry!r}: {a.note}" for a in argued]
+    now_o = {(o.a, o.b) for o in overlaps}
+    now_a = {(a.strand, a.entry) for a in argued}
+    earlier = ([f"  - [{a}] vs [{b}] overlapped: {n}"
+                for (a, b), n in seen_over.items() if (a, b) not in now_o]
+               + [f"  - [{s}] {e!r} was argumentative: {n}"
+                  for (s, e), n in seen_arg.items() if (s, e) not in now_a])
+    if earlier:
+        fb += ["", "EARLIER AUDITS ALSO FLAGGED these — keep them fixed:"]
+        fb += earlier
+    fb += ["", "Previous plan, for reference:"]
+    fb += [f"  [{h.branch_id}] {h.domain}" for h in plan.branch_hints]
+    return "\n".join(fb)
 
 
 def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
-                            extra_hint=None):
+                            extra_hint=None, max_rounds=2, log=None):
     """Returns (BranchPlan, residual overlaps, residual argumentative
-    entries): branch_hints (domain + depth-many subtopics each) and
-    whatever the audit still flags after one repair re-ask (empty lists on
-    the common clean path). Gate strands are minted later, during
-    annotation."""
+    entries, rounds): branch_hints (domain + depth-many subtopics each);
+    the audit (strand overlaps and argumentative entries) re-run after each
+    of up to `max_rounds` repair re-asks, the feedback CUMULATIVE across
+    rounds; whatever the last audit still flags (empty lists on the common
+    clean path); and one record per audit ({"round", "overlaps",
+    "argumentative", "repaired"}). `log` gets one line per audit as it
+    lands, so a live run shows the repair rounds. Gate strands are minted
+    later, during annotation."""
     branches = chunking.top_level_branches(graph)
     depth = {b["branch_id"]: b["depth"] for b in branches}
+    say = log or (lambda *_a, **_k: None)
 
     def _ask(feedback=None):
         parts = [f"HYPOTHESIS under debate: {hypothesis}",
@@ -307,33 +360,32 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                                  user="\n".join(parts))
 
     plan = _ask()
-    overlaps, argued = audit_plan(client, graph, hypothesis, plan)
-    if overlaps or argued:
-        fb = []
-        if overlaps:
-            fb += ["YOUR PREVIOUS PLAN FAILED AN INDEPENDENCE AUDIT. The pairs "
-                   "below were found to overlap; keep every strand that is "
-                   "not named, and move the flagged strands to genuinely "
-                   "different territory (different custodian, actor, "
-                   "mechanism, and kind of factor):"]
-            fb += [f"  - [{o.a}] vs [{o.b}]: {o.note}" for o in overlaps]
-        if argued:
-            fb += ["YOUR PREVIOUS PLAN FAILED THE LITERAL-ENTRY AUDIT. The "
-                   "entries below are ARGUMENTATIVE — a conclusion, a "
-                   "reading of the facts, an argument, or what people say "
-                   "about the case; restate each as plain subject matter "
-                   "(a place, object, record, procedure, arrangement, "
-                   "condition, act or event):"]
-            fb += [f"  - [{a.strand}] {a.entry!r}: {a.note}" for a in argued]
-        fb += ["", "Previous plan, for reference:"]
-        fb += [f"  [{h.branch_id}] {h.domain}" for h in plan.branch_hints]
-        plan = _ask(feedback="\n".join(fb))
-        overlaps, argued = audit_plan(client, graph, hypothesis, plan)
-    return plan, overlaps, argued
+    seen_over, seen_arg, rounds = {}, {}, []
+    for rnd in range(max(0, max_rounds) + 1):
+        overlaps, argued, advisory = audit_plan(client, graph, hypothesis, plan)
+        repair = bool(overlaps or argued) and rnd < max_rounds
+        rounds.append({"round": rnd, "overlaps": len(overlaps),
+                       "argumentative": len(argued), "advisory": advisory,
+                       "repaired": repair})
+        say(f"strand-topic audit {rnd}"
+            + (" (initial plan)" if rnd == 0 else f" (after repair {rnd})")
+            + f": {len(overlaps)} overlap(s), {len(argued)} argumentative"
+            + (" — repairing" if repair else
+               "" if not (overlaps or argued) else " — left as residuals"))
+        if not repair:
+            break
+        fb = _audit_feedback(seen_over, seen_arg, overlaps, argued, plan)
+        for o in overlaps:
+            seen_over[(o.a, o.b)] = o.note
+        for a in argued:
+            seen_arg[(a.strand, a.entry)] = a.note
+        plan = _ask(feedback=fb)
+    return plan, overlaps, argued, rounds
 
 
 def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
-                 tone_hint=None, negate_hypothesis=False):
+                 tone_hint=None, negate_hypothesis=False, max_rounds=2,
+                 log=None):
     """Return a Topic. `seed_topic` (a dict from topics.py with
     hypothesis/world/tone) is used if given; otherwise the model invents the
     debate. Branch sub-topics are always chosen by select_branch_subtopics.
@@ -362,9 +414,11 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
                                  user=user)
         hypothesis, world, tone = core.hypothesis, core.world, core.tone
 
-    plan, overlaps, argued = select_branch_subtopics(
-        client, graph, hypothesis, world, tone, extra_hint=domain_hint)
+    plan, overlaps, argued, rounds = select_branch_subtopics(
+        client, graph, hypothesis, world, tone, extra_hint=domain_hint,
+        max_rounds=max_rounds, log=log)
     return Topic(hypothesis=hypothesis, world=world, tone=tone,
                  branch_hints=plan.branch_hints,
                  subtopic_overlaps=overlaps,
-                 subtopic_argumentative=argued)
+                 subtopic_argumentative=argued,
+                 subtopic_rounds=rounds)

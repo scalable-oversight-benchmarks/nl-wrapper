@@ -83,9 +83,15 @@ def test_entailment_needs_confirmation_on_the_same_half():
                                          ("impossible", "ordinary")), EDGE, "x", "y")
     assert f["kind"] == "entailed" and f["confirmed"]
     assert [h["half"] for h in f["halves"]] == ["true"] and "ca" in f["note"]
+    # the second judgment does not raise the same half: a third decides
     f = qc.check_restatement(_exceptions(("far-fetched", "ordinary"),
-                                         ("ordinary", "impossible")), EDGE, "x", "y")
+                                         ("ordinary", "impossible"),
+                                         ("ordinary", "ordinary")), EDGE, "x", "y")
     assert f["kind"] == "entailed" and f["advisory"] is True
+    f = qc.check_restatement(_exceptions(("far-fetched", "ordinary"),
+                                         ("ordinary", "impossible"),
+                                         ("impossible", "ordinary")), EDGE, "x", "y")
+    assert f["kind"] == "entailed" and f["confirmed"]
 
 
 class _D:

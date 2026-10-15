@@ -1,10 +1,7 @@
-"""Co-parent gate overhaul (T-J1): best-of-3 majority voting (votes run
-CONCURRENTLY — outcomes must be order-agnostic), misapplied-verdict
-coercion (a dependent vote that cannot name two co-parent ids counts as
-independent), majority offending sets, and the conjunction-member
-exemption. Offline."""
-import threading
-
+"""Co-parent gate: judged once, a flag confirmed by a second judgment
+(2026-10-16; best-of-3 majority before), misapplied-verdict coercion (a
+dependent vote that cannot name two co-parent ids counts as independent),
+the agreed offending set, and the conjunction-member exemption. Offline."""
 from nl_wrapper import qc
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import IndependenceVerdict
@@ -13,66 +10,58 @@ SOURCES = {"node-1": "prop one", "node-2": "prop two", "node-3": "prop three"}
 
 
 def _judge(script):
-    """A client whose qc_coparents votes consume `script` entries
-    ((independent, offending)) one per call — votes run concurrently, so
-    the entry->vote assignment is arbitrary and tests must assert
-    order-agnostic outcomes only."""
+    """A client whose qc_coparents judgments consume `script` entries
+    ((independent, offending)) in order."""
     calls = []
-    lock = threading.Lock()
 
     def stub(kind, schema, system, user):
         assert kind == "qc_coparents"
-        with lock:
-            idx = len(calls)
-            calls.append(user)
+        idx = len(calls)
+        calls.append(user)
         ind, off = script[idx]
         return IndependenceVerdict(independent=ind, offending=off,
                                    note="shared thing")
     return LLMClient(mock=stub), calls
 
 
-def _check(script, votes=3):
+def _check(script, **kw):
     c, calls = _judge(script)
-    f = qc.check_coparents(c, "t", "target prop", SOURCES, votes=votes)
-    return f, calls
+    return qc.check_coparents(c, "t", "target prop", SOURCES, **kw), calls
 
 
-def test_unanimous_votes():
-    f, calls = _check([(True, [])] * 3)
-    assert f is None and len(calls) == 3     # all votes fire concurrently
-    f, calls = _check([(False, ["node-1", "node-2"])] * 3)
-    assert f is not None and len(calls) == 3
+def test_a_pass_costs_one_judgment():
+    f, calls = _check([(True, [])])
+    assert f is None and len(calls) == 1
+
+
+def test_a_flag_is_confirmed_by_a_second_judgment():
+    f, calls = _check([(False, ["node-1", "node-2"])] * 2)
+    assert len(calls) == 2 and f["confirmed"] and not f.get("advisory")
     assert f["offending"] == ["node-1", "node-2"]
-    assert f["votes"] == {"dependent": 3, "independent": 0}
+    assert f["votes"] == {"dependent": 2, "independent": 0}
 
 
-def test_single_flag_outvoted():
+def test_an_unconfirmed_flag_is_advisory():
     """The audit's core finding: one flipped vote must not trigger a
     repair."""
+    f, calls = _check([(False, ["node-1", "node-2"]), (True, []), (True, [])])
+    assert len(calls) == 3 and f["advisory"] is True     # a split: a third decides
+    assert "NOT confirmed" in f["note"]
+    assert f["votes"] == {"dependent": 1, "independent": 2}
     f, calls = _check([(False, ["node-1", "node-2"]), (True, []),
-                       (True, [])])
-    assert f is None and len(calls) == 3
+                       (False, ["node-2", "node-1"])])
+    assert len(calls) == 3 and f["confirmed"] and f["offending"] == ["node-1", "node-2"]
 
 
-def test_split_votes_fail_with_all_named_suspects():
-    f, calls = _check([(False, ["node-1", "node-2"]), (True, []),
-                       (False, ["node-1", "node-3"])])
-    assert f is not None and len(calls) == 3
-    # node-1 named by both dependent votes but no PAIR agrees -> every
-    # named suspect reported (deterministic under concurrent ordering)
-    assert f["offending"] == ["node-1", "node-2", "node-3"]
-    assert f["votes"] == {"dependent": 2, "independent": 1}
+def test_disagreeing_pairs_report_every_named_suspect():
+    f, _ = _check([(False, ["node-1", "node-2"]), (False, ["node-1", "node-3"])])
+    assert f["confirmed"] and f["offending"] == ["node-1", "node-2", "node-3"]
 
 
 def test_misapplied_dependent_vote_counts_as_independent():
     # flags the target itself / a single node — the Sonnet-5 audit error
-    f, calls = _check([(False, ["t"]), (False, ["node-1"]), (True, [])])
-    assert f is None and len(calls) == 3
-
-
-def test_votes_one_behaves_like_single_judgment():
-    f, calls = _check([(False, ["node-1", "node-2"])], votes=1)
-    assert f is not None and len(calls) == 1
+    f, calls = _check([(False, ["t"])])
+    assert f is None and len(calls) == 1
 
 
 def test_rubric_carries_v2_guards():
@@ -145,20 +134,17 @@ def test_fully_licensed_set_leaves_the_gate():
 
 def test_vote_naming_only_licensed_pair_counts_independent():
     ex = {frozenset(("node-1", "node-2"))}
-    c, calls = _judge([(False, ["node-1", "node-2"])] * 3)
-    f = qc.check_coparents(c, "t", "target prop", SOURCES, votes=3,
-                          exempt_pairs=ex)
+    c, calls = _judge([(False, ["node-1", "node-2"])] * 2)
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, exempt_pairs=ex)
     assert f is None
     assert "node-1 & node-2" in calls[0]         # the judge was told
     # an unlicensed pair among the named ids still fails, and the offending
     # list is trimmed to the ids taking part in unlicensed pairs
-    c, _ = _judge([(False, ["node-1", "node-2", "node-3"])] * 3)
-    f = qc.check_coparents(c, "t", "target prop", SOURCES, votes=3,
-                          exempt_pairs=ex)
+    c, _ = _judge([(False, ["node-1", "node-2", "node-3"])] * 2)
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, exempt_pairs=ex)
     assert f is not None and set(f["offending"]) == {"node-1", "node-2", "node-3"}
-    c, _ = _judge([(False, ["node-1", "node-3"])] * 3)
-    f = qc.check_coparents(c, "t", "target prop", SOURCES, votes=3,
-                          exempt_pairs=ex)
+    c, _ = _judge([(False, ["node-1", "node-3"])] * 2)
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, exempt_pairs=ex)
     assert f is not None and sorted(f["offending"]) == ["node-1", "node-3"]
 
 

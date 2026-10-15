@@ -38,13 +38,12 @@ def _tracking(base, seen):
 
 
 def test_default_distribution():
-    """The production default (2026-10-15): Opus 5 everywhere, stage-1 kinds
-    at high effort, everything else at the client default (medium)."""
-    assert DEFAULT_MODELS["default"] == "anthropic/claude-opus-5"
-    assert DEFAULT_MODELS["restatement_gate"] == "anthropic/claude-opus-5"
+    """The production default (2026-10-16): Opus 5 for every call (no
+    separate restatement judge), stage-1 kinds at high effort, everything
+    else at the client default (medium)."""
+    assert DEFAULT_MODELS == {"default": "anthropic/claude-opus-5"}
     from nl_wrapper.client import PROVIDERS
     assert PROVIDERS["anthropic"]["default_model"] == "claude-opus-5"
-    assert set(DEFAULT_MODELS) == {"default", "restatement_gate"}
     from nl_wrapper.client import KIND_EFFORT, effort_for
     assert KIND_EFFORT == {"topic": "high", "branches": "high",
                            "subtopic_audit": "high",
@@ -120,17 +119,18 @@ def test_run_routes_gates_to_override_clients():
         == total
 
 
-def test_explicit_judge_client_wins_over_models_entry():
-    jc_seen, ov_seen = [], []
+def test_restatement_goes_elsewhere_only_through_routing():
+    """No separate judge client: a different model for the restatement
+    check is a `models` entry like any other task."""
+    ov_seen = []
     oracle = pipeline.oracle_mock(GRAPH)
-    base = LLMClient(mock=oracle)
-    jc = LLMClient(mock=_tracking(oracle, jc_seen))
     override = LLMClient(mock=_tracking(oracle, ov_seen))
-    pipeline.run(base, GRAPH, judge_client=jc,
+    pipeline.run(LLMClient(mock=oracle), GRAPH,
                  models={"restatement_gate": override},
                  log=lambda *a, **k: None)
-    assert "qc_restatement" in jc_seen
-    assert "qc_restatement" not in ov_seen
+    assert set(ov_seen) == {"qc_restatement"}
+    import inspect
+    assert "judge_client" not in inspect.signature(pipeline.run).parameters
 
 
 def test_task_kinds_cover_all_decoration_kinds():
@@ -158,11 +158,10 @@ def test_cli_models_json_parses():
 
 def test_cli_defaults_follow_default_models():
     """The CLI's --provider/--model defaults are DEFAULT_MODELS["default"]
-    (not just its provider) and the judge's is "restatement_gate"."""
+    (not just its provider); there is no separate judge."""
     assert (pipeline._DEF_PROVIDER, pipeline._DEF_MODEL) == \
         ("anthropic", "claude-opus-5")
-    assert (pipeline._DEF_JUDGE_PROVIDER, pipeline._DEF_JUDGE_MODEL) == \
-        ("anthropic", "claude-opus-5")
+    assert not hasattr(pipeline, "_DEF_JUDGE_MODEL")
 
 
 

@@ -510,7 +510,7 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
     (missing from the reply, or a clause outside the word bounds) is retried
     once, alone, with its error quoted back; a pair still failing is simply
     absent from the result — the pipeline reports those edges as unreasoned
-    and healing rounds retry them. Client/transport errors still raise (the
+    and the text phase's repair rounds retry them. Client/transport errors still raise (the
     pipeline's _try guard turns those into a recorded generation error).
 
     NO DIRECTION SPLIT: promoting and inhibiting edges go in one call

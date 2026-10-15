@@ -37,8 +37,8 @@ def test_nonfuzzy_is_the_proposition_core_only():
     assert "qc_coparents" in kinds and "qc_restatement" in kinds
     assert ("coparent_gate" in qc_rep["pass-1"]
             and "restatement_gate" in qc_rep["pass-1"])
-    assert ("negation" in qc_rep["pass-1"]
-            and "verification" in qc_rep["pass-1"])
+    assert "negation" in qc_rep["pass-1"]
+    assert "claims" in qc_rep and "texts" not in qc_rep      # no text phase
     # gold: template-only fuzzy; no reason/blurb fields anywhere
     assert not any("relation_reason" in e for e in res["gold"]["edges"])
     assert not any("credence_reason" in n for n in res["gold"]["nodes"])

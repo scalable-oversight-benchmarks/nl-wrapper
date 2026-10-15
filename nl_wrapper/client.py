@@ -383,7 +383,7 @@ class LLMClient:
     # ── CSV logging ──────────────────────────────────────────────────────
     def set_context(self, label):
         """Stamp subsequent logged calls with a pipeline stage/round label
-        (e.g. "decorate:4-edge-gate", "heal:2") so call logs can be analyzed
+        (e.g. "claims:1", "texts:repair-2") so call logs can be analyzed
         per stage and per QC round."""
         self._context = str(label)
 
@@ -557,16 +557,15 @@ def _to_text(out):
 
 
 # ── per-task model routing ─────────────────────────────────────────────────
-# The DEFAULT distribution (2026-10-15): Opus 5 everywhere — the production
-# decoration standard (the subscription-backed harness path runs the same
-# model). The pipeline CLI takes its --provider/--model defaults from
-# "default" and its restatement judge from "restatement_gate". The earlier
-# cheap-model split (gpt-oss default + Sonnet restatement gate, validated by
-# the 2026-08-11 blind-judge audit in judgement_test/) remains available by
-# passing `models=` explicitly.
+# The DEFAULT distribution (2026-10-16): Opus 5 for every call — the
+# production decoration standard (the subscription-backed harness path runs
+# the same model). The pipeline CLI takes its --provider/--model defaults
+# from "default". A different model for one task (the cheap-model split of
+# 2026-08: gpt-oss default + a stronger restatement gate) goes through
+# per-task routing (`models=` / --models); the separate restatement judge
+# client was removed on 2026-10-16.
 DEFAULT_MODELS = {
     "default": "anthropic/claude-opus-5",
-    "restatement_gate": "anthropic/claude-opus-5",
 }
 
 # per-call-kind reasoning effort: stage 1 (the topic + branch/gate
@@ -574,8 +573,9 @@ DEFAULT_MODELS = {
 # downstream annotation, gate, and avoid-list — it thinks at "high".
 # Every other call runs at the client's own default effort ("medium").
 KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
-               # a combined call that also MINTS a gate node strand's
-               # domain (the gated edge's source-node turn)
+               # the GATE CLAIM's annotation call, which also names its
+               # gate strand; every other annotation call runs at the
+               # client's default (medium)
                "annotate_edges_uc": "high"}
 
 
