@@ -140,7 +140,9 @@ def test_bearing_check_confirms_then_routes_a_rewrite():
     seq = iter([(3.0, 0.4), (2.8, 0.45)])
 
     def stub(kind, schema, system, user):
-        assert kind == "qc_bearing" and 'H (the question): "Finch staged it"' in user
+        # H is run-stable: it ends the cached system prompt, the claim is the message
+        assert kind == "qc_bearing" and 'H (the question): "Finch staged it"' in system
+        assert user == 'X (a claim): "One agreed account"'
         up, down = next(seq)
         return ClaimsFactorEstimate(up=up, down=down)
 

@@ -971,7 +971,20 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
                 and ev[nid].get("p_if") is not None]
     if not eligible:
         return {}
-    system = EVIDENCE_SYSTEM + f"\n\nWorld: {topic.world}"
+    # the run-stable context — World, every claim, the named things — ends
+    # the (cached) system prompt; each message carries only its own claims
+    # and the reports written so far
+    sys_lines = [EVIDENCE_SYSTEM, "", f"World: {topic.world}", "",
+                 "THE CASE'S CLAIMS (the ones you write for included) — "
+                 "never presuppose, contradict or reword any claim other than "
+                 "the one a report reads on:"]
+    sys_lines += [f"  - {k}: \"{glossary[k]}\"" for k in glossary]
+    if names:
+        sys_lines += ["", "NAMED THINGS ALREADY IN THE CASE — when you mention "
+                          "one of them, use exactly this name; never give one "
+                          "of them a second name or place:"]
+        sys_lines += [f"  - {n}" for n in names]
+    system = "\n".join(sys_lines)
     base = [f"Claims needing their observation on file ({len(eligible)}):"]
     want_absent = {nid: ev[nid].get("factor") is None for nid in eligible}
     for nid in eligible:
@@ -984,22 +997,12 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
         if linked:
             base.append("      other claims it must NOT lean on: "
                         + "; ".join(f"\"{glossary[k]}\"" for k in linked))
-    others = [k for k in glossary if k not in set(eligible)]
-    if others:
-        base.append("\nTHE CASE'S OTHER CLAIMS — never presuppose, contradict "
-                    "or reword any of them:")
-        base.extend(f"  - {k}: \"{glossary[k]}\"" for k in others)
     if used:
         base.append("\nALREADY-USED reports elsewhere in this case — use a "
                     "clearly different instrument and SOURCE (never the same "
                     "people, crew, vessel, office or ledger under another "
                     "name), and contradict none of them:")
         base.extend(_used_line(u) for u in used)
-    if names:
-        base.append("\nNAMED THINGS ALREADY IN THE CASE — when you mention one "
-                    "of them, use exactly this name; never give one of them a "
-                    "second name or place:")
-        base.extend(f"  - {n}" for n in names)
     if feedback:
         base.append("\nREVISION FEEDBACK — a quality check flagged your "
                     "previous entries as follows; fix exactly this:\n"

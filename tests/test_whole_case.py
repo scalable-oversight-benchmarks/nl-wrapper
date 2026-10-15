@@ -50,9 +50,12 @@ def test_evidence_writer_sees_the_whole_case_and_names_a_source():
                "observation": "Creel fishermen logged a coat at the cove"}],
         names=["Crann tower", "the relief boat Teallach"])
     system, user = calls[0]
-    assert "THE CASE'S OTHER CLAIMS" in user and '"No body entered the sea"' in user
+    # run-stable context (every claim, the named things) ends the cached
+    # system prompt; the message carries its own claims and the used reports
+    assert "THE CASE'S CLAIMS" in system and '"No body entered the sea"' in system
+    assert "NAMED THINGS ALREADY IN THE CASE" in system and "Teallach" in system
+    assert "No body entered the sea" not in user and "Teallach" not in user
     assert "[n2] source: the creel fishermen — Creel fishermen logged" in user
-    assert "NAMED THINGS ALREADY IN THE CASE" in user and "Teallach" in user
     assert "ONE SOURCE, ONE REPORT" in system and "THE WHOLE CASE" in system
     assert "source must name" in calls[1][1]                # retried for its source
     assert out["n1"]["source"] == "the harbour master's tide gauge"
@@ -64,29 +67,40 @@ def _obs(**verdict):
     seen = []
 
     def stub(kind, schema, system, user):
-        seen.append(user)
+        seen.append((system, user))
         return ObservationIndependence(leans_on_linked=False, **verdict)
     return LLMClient(mock=stub), seen
 
 
 def test_observation_gate_checks_other_claims_and_sources():
+    case = {"claims": {"n1": GL["n1"], "n3": GL["n3"]},
+            "reports": [{"claim": "n2", "source": "the creel fishermen", "observation": "x"},
+                        {"claim": "n3", "source": "a naturalist", "observation": "o"}]}
     client, seen = _obs(presupposes_other=True, other_claim="n1")
     f = qc.check_observation(client, "n3", GL["n3"], "The landing lay unmarked",
-                             {}, others={"n1": GL["n1"]},
-                             reports=[{"claim": "n2", "source": "the creel fishermen",
-                                       "observation": "x"}],
-                             source="a naturalist")
+                             {}, case=case, source="a naturalist")
     assert f["kind"] == "presupposes_other" and f["other_claim"] == "n1"
-    assert "The case's other claims" in seen[0] and "(its source: a naturalist)" in seen[0]
-    assert "[n2] source: the creel fishermen" in seen[0]
+    system, user = seen[0]
+    # the whole case is the cached prefix; the message names only the entry
+    assert "THE CASE ON FILE" in system and "[n2] source: the creel fishermen" in system
+    assert "the report on n3" in user and "(its source: a naturalist)" in user
+    assert "creel fishermen" not in user
     client, _ = _obs(shared_source=True, source_of="n2")
-    f = qc.check_observation(client, "n3", GL["n3"], "o", {},
-                             reports=[{"claim": "n2", "source": "s", "observation": "x"}])
+    f = qc.check_observation(client, "n3", GL["n3"], "o", {}, case=case)
     assert f["kind"] == "shared_source" and f["source_of"] == "n2"
-    client, _ = _obs(presupposes_other=True, other_claim="zz",
-                     shared_source=True, source_of="zz")
-    assert qc.check_observation(client, "n3", GL["n3"], "o", {}, others={"n1": "x"},
-                                reports=[]) is None
+    # the entry's own claim and report never count as "another"
+    client, _ = _obs(presupposes_other=True, other_claim="n3",
+                     shared_source=True, source_of="n3")
+    assert qc.check_observation(client, "n3", GL["n3"], "o", {}, case=case) is None
+
+
+def test_observation_sweep_shares_one_system_prompt():
+    graph = {"nodes": [{"id": k} for k in GL], "edges": []}
+    ev = {k: {"observation": f"reading {k}", "source": f"source {k}"} for k in GL}
+    client, seen = _obs()
+    qc.run_observation_gate(client, graph, dict(GL), ev, workers=2)
+    assert len(seen) == len(GL) and len({s for s, _ in seen}) == 1
+    assert len({u for _, u in seen}) == len(GL)
 
 
 class _D:

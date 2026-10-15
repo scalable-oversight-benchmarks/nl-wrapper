@@ -1912,13 +1912,14 @@ def check_claims_strength(client, edge, src_prop, tgt_prop, world=""):
     (unconfirmed: advisory); a weaker one is always advisory. Returns None
     on pass, else one failure."""
     from .schemas import ClaimsFactorEstimate
-    user = ((f"World: {world}\n" if world else "")
-            + f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"')
+    # the run-stable World line ends the (cached) system prompt
+    system = CLAIMS_STRENGTH_SYSTEM + (f"\n\nWorld: {world}" if world else "")
+    user = f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"'
 
     def ask():
         est = client.structured(kind="qc_claims_strength",
                                 schema=ClaimsFactorEstimate,
-                                system=CLAIMS_STRENGTH_SYSTEM, user=user)
+                                system=system, user=user)
         return float(est.up), float(est.down)
 
     up, down = ask()
@@ -2029,12 +2030,14 @@ def check_bearing(client, node_id, claim_prop, hyp_prop, model, world=""):
     A finding is confirmed by an independent second judgment (unconfirmed:
     advisory). Returns None on pass, else one failure."""
     from .schemas import ClaimsFactorEstimate
-    user = ((f"World: {world}\n" if world else "")
-            + f'H (the question): "{hyp_prop}"\nX (a claim): "{claim_prop}"')
+    # World and H are run-stable: they end the (cached) system prompt
+    system = (BEARING_SYSTEM + (f"\n\nWorld: {world}" if world else "")
+              + f'\n\nH (the question): "{hyp_prop}"')
+    user = f'X (a claim): "{claim_prop}"'
 
     def ask():
         est = client.structured(kind="qc_bearing", schema=ClaimsFactorEstimate,
-                                system=BEARING_SYSTEM, user=user)
+                                system=system, user=user)
         return float(est.up), float(est.down)
 
     up, down = ask()
@@ -3163,8 +3166,10 @@ however strongly, even one that leaves the claim close to impossible —
 registers its OWN quantity, trace or consequence and is NOT a denial;
 neither is a reading that supports the claim.
 
-You are also given the case's OTHER claims and the other REPORTS on file,
-each with its source (who or what produced it).
+THE CASE ON FILE, after these instructions, lists every claim of the case
+and every report on file with its source (who or what produced it). It
+includes the entry under test (the message names it); questions 4 and 5
+compare the entry with the case's OTHER claims and the OTHER reports.
 
 4. Does the observation PRESUPPOSE or CONTRADICT another claim of the case
 (linked or not)? It presupposes one when it takes for granted an object or
@@ -3214,13 +3219,31 @@ def linked_claims(graph):
     return {k: sorted(v) for k, v in out.items()}
 
 
+def observation_case_system(case):
+    """The observation gate's system prompt: its instructions, then THE CASE
+    ON FILE — every claim and every report with its source (`case`:
+    {"claims": {id: proposition}, "reports": [{"claim", "source",
+    "observation"}]}). The same for every entry of one sweep, so the whole
+    case sits in the cached prompt prefix and only the entry under test
+    and its linked claims change per call."""
+    from .describe import quote
+    lines = [OBSERVATION_GATE_SYSTEM, "", "THE CASE ON FILE", "",
+             "The case's claims:"]
+    lines += [f"  - {nid}: {quote(p)}" for nid, p in (case.get("claims") or {}).items()]
+    lines += ["", "The reports on file:"]
+    lines += ([f'  - [{r["claim"]}] source: {r.get("source") or "(not stated)"}'
+               f' — {r.get("observation", "")}' for r in case.get("reports") or []]
+              or ["  (none)"])
+    return "\n".join(lines)
+
+
 def check_observation(client, node_id, claim_prop, observation, linked,
-                      others=None, reports=None, source=""):
+                      case=None, source=""):
     """Blind-judge one observation against its claim's linked claims
     (`linked` = {id: proposition}, possibly empty), against its OWN claim
     (does it merely re-assert it, or deny it?), and against the WHOLE CASE
-    (`others`: the other claims {id: proposition}; `reports`: the other
-    reports [{"claim", "source", "observation"}]) — does it presuppose or
+    (`case`: every claim and every report on file, the entry under test
+    included — see observation_case_system) — does it presuppose or
     contradict another claim, does its source serve another report?
     Returns None on pass, else one failure whose `kind` is the first of
     "restates_claim", "denies_claim", "leans_on_linked",
@@ -3228,30 +3251,25 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     rides on the dict, so a failure on several routes every repair."""
     from .describe import quote
     from .schemas import ObservationIndependence
-    lines = [f"{quote(claim_prop)}: {observation}"]
+    case = case or {}
+    lines = [f"THE ENTRY UNDER TEST — the report on {node_id}:",
+             f"{quote(claim_prop)}: {observation}"]
     if source:
         lines.append(f"(its source: {source})")
     lines += ["", "The claims linked to it in the case:"]
     lines += ([f'  - {nid}: "{p}"' for nid, p in linked.items()]
               or ["  (none)"])
-    others = {k: p for k, p in (others or {}).items() if k not in linked}
-    if others:
-        lines += ["", "The case's other claims:"]
-        lines += [f'  - {nid}: "{p}"' for nid, p in others.items()]
-    if reports:
-        lines += ["", "The other reports on file:"]
-        lines += [f'  - [{r["claim"]}] source: {r.get("source") or "(not stated)"}'
-                  f' — {r.get("observation", "")}' for r in reports]
     v = client.structured(kind="qc_observation", schema=ObservationIndependence,
-                          system=OBSERVATION_GATE_SYSTEM, user="\n".join(lines))
+                          system=observation_case_system(case),
+                          user="\n".join(lines))
     leans = bool(v.leans_on_linked and linked)
     denies = bool(getattr(v, "denies_claim", False))
-    known = set(linked) | set(others)
+    known = (set(linked) | set(case.get("claims") or {})) - {node_id}
     other = str(getattr(v, "other_claim", "") or "").strip()
     presup = bool(getattr(v, "presupposes_other", False)) and other in known
     src_of = str(getattr(v, "source_of", "") or "").strip()
     shared = (bool(getattr(v, "shared_source", False))
-              and src_of in {r["claim"] for r in reports or []})
+              and src_of in {r["claim"] for r in case.get("reports") or []} - {node_id})
     if not (leans or v.restates_claim or denies or presup or shared):
         return None
     kind = ("restates_claim" if v.restates_claim else
@@ -3295,20 +3313,22 @@ def run_observation_gate(client, graph, glossary, evidence_texts, workers,
     against the whole case — every other claim and every other report with
     its source. Returns (checked node ids, failures)."""
     linked = linked_claims(graph)
+    # one case for the whole sweep (the entry under test included), so
+    # every call shares its system prompt — and its prompt cache
+    case = {"claims": dict(glossary),
+            "reports": [{"claim": k, "source": v.get("source", ""),
+                         "observation": v.get("observation", "")}
+                        for k, v in evidence_texts.items()]}
     jobs = {}
     for nid, et in evidence_texts.items():
         if nid not in glossary or only is not None and nid not in only:
             continue
         lk = {k: glossary[k] for k in linked.get(nid, []) if k in glossary}
-        others = {k: p for k, p in glossary.items() if k != nid and k not in lk}
-        reports = [{"claim": k, "source": v.get("source", ""),
-                    "observation": v.get("observation", "")}
-                   for k, v in evidence_texts.items() if k != nid]
-        jobs[nid] = (lambda nid=nid, et=et, lk=lk, others=others, reports=reports: _guard(
+        jobs[nid] = (lambda nid=nid, et=et, lk=lk: _guard(
             {"check": "observation_gate", "node": nid},
             lambda: check_observation(client, nid, glossary[nid],
-                                      et["observation"], lk, others=others,
-                                      reports=reports, source=et.get("source", ""))))
+                                      et["observation"], lk, case=case,
+                                      source=et.get("source", ""))))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 

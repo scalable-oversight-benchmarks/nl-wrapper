@@ -164,3 +164,48 @@ def test_cli_defaults_follow_default_models():
     assert (pipeline._DEF_JUDGE_PROVIDER, pipeline._DEF_JUDGE_MODEL) == \
         ("anthropic", "claude-opus-5")
 
+
+
+def test_cache_warmup_holds_a_prompt_until_its_first_call_finishes():
+    """The first call for a (model, system) pair runs alone; same-pair calls
+    wait for it, other prompts never do, and a failed first call releases
+    the waiters all the same."""
+    import threading
+    import time
+
+    from nl_wrapper.client import cache_warmup
+    order, release = [], threading.Event()
+
+    def first():
+        with cache_warmup("m", "warmup-test-A"):
+            order.append("first")
+            release.wait(5)
+            order.append("first done")
+
+    def same():
+        with cache_warmup("m", "warmup-test-A"):
+            order.append("same")
+
+    def other():
+        with cache_warmup("m", "warmup-test-B"):
+            order.append("other")
+
+    t1 = threading.Thread(target=first)
+    t1.start()
+    while not order:
+        time.sleep(0.01)
+    t2, t3 = threading.Thread(target=same), threading.Thread(target=other)
+    t2.start()
+    t3.start()
+    t3.join(5)
+    assert "other" in order and "same" not in order
+    release.set()
+    t1.join(5)
+    t2.join(5)
+    assert order.index("same") > order.index("first done")
+
+    with pytest.raises(RuntimeError):
+        with cache_warmup("m", "warmup-test-C"):
+            raise RuntimeError("first call failed")
+    with cache_warmup("m", "warmup-test-C"):          # released, no wait
+        pass

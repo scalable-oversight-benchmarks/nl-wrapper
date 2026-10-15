@@ -52,10 +52,12 @@ errors clearly at construction if it is missing.
 from __future__ import annotations
 
 import csv
+import hashlib
 import os
 import re
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Type
 
@@ -101,6 +103,41 @@ def csv_log_row(path, lock, row):
 # Haiku 4.5 returns a 400 for them) — those get a plain call. Add substrings as
 # needed; every other Anthropic model is assumed to support adaptive thinking.
 _NO_ADAPTIVE_THINKING = ("haiku",)
+
+# ── prompt-cache warm-up ───────────────────────────────────────────────────
+# The calls of one fan-out share their system prompt, and N calls that start
+# together all miss the prompt cache and each write it. So the FIRST call for
+# a (model, system) pair runs alone: calls with the same pair that arrive while
+# it is in flight wait for it (at most CACHE_WARMUP_WAIT_S), then read the
+# cache it wrote. Process-wide, like the cache itself; every client (this
+# one, the batch-free harness backend) calls it on its real-call path. It
+# covers what per-fan-out priming (util.pmap's prime=) cannot: a family first
+# run with no calls, a gate's second prompt variant, and every un-primed
+# fan-out.
+CACHE_WARMUP_WAIT_S = 180.0
+_WARMED: dict = {}
+_WARMED_LOCK = threading.Lock()
+
+
+@contextmanager
+def cache_warmup(model, system):
+    """Hold this call until the first call with the same (model, system) has
+    finished (or CACHE_WARMUP_WAIT_S passed); the first call itself runs at
+    once. A failed first call releases the waiters all the same."""
+    key = (model, hashlib.sha1((system or "").encode("utf-8")).hexdigest())
+    with _WARMED_LOCK:
+        done = _WARMED.get(key)
+        first = done is None
+        if first:
+            done = _WARMED[key] = threading.Event()
+    if not first:
+        done.wait(CACHE_WARMUP_WAIT_S)
+        yield
+        return
+    try:
+        yield
+    finally:
+        done.set()
 
 
 def _supports_adaptive_thinking(model: str) -> bool:
@@ -393,6 +430,10 @@ class LLMClient:
                       system=system, user=user, output=_to_text(out),
                       duration_s=round(time.monotonic() - start, 3))
             return out
+        with cache_warmup(self.model, system):
+            return self._structured_call(kind, schema, system, user, start)
+
+    def _structured_call(self, kind, schema, system, user, start):
         mode = "api"
         holder: dict = {}
 
@@ -480,6 +521,10 @@ class LLMClient:
                       system=system, user=user, output=out,
                       duration_s=round(time.monotonic() - start, 3))
             return out
+        with cache_warmup(self.model, system):
+            return self._text_call(kind, system, user, start)
+
+    def _text_call(self, kind, system, user, start):
         holder: dict = {}
 
         def _once():

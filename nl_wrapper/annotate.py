@@ -398,7 +398,7 @@ def combined_system_prompt():
     from . import reasons as _reasons
     strength = STRENGTH_LOADBEARING
     return (_SYSTEM_INTRO_COMBINED + SYSTEM_RULES + strength
-            + _reasons.combined_edge_block())
+            + _reasons.combined_edge_block() + "\n\n" + _CASE_RULES)
 
 
 def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
@@ -511,21 +511,27 @@ def _validate(props, min_words=None, max_words=None):
 
 # ── per-node annotation: proposition + outgoing relations ───────────────────────
 
-_CASE_HEADER = """\
-SERIAL ANNOTATION — the case is written ONE NODE PER CALL, outward from
-the hypothesis: above it an outcome is written before the causes that
-act on it; below it a cause is written before its effects. THE CASE SO
-FAR below is IMMUTABLE:
-every proposition and every relation in it is already published
-and cannot be changed, rewritten, or contradicted. Your job is to add
-NEW text that stands on its own: a proposition clearly different in
-wording AND meaning from every proposition below (never a rephrasing
-of any of them), grounded in different facts, actors, and records than
-every proposition it is not directly linked to; and clauses that do not
-reuse the mechanisms, sources, or invented specifics of the relations
-below.
+# The case-ledger rules sit in the (run-stable, cached) system prompt;
+# each message carries only the ledger itself under a one-line header.
+_CASE_RULES = """\
+THE CASE SO FAR — SERIAL ANNOTATION. The case is written ONE NODE PER
+CALL, outward from the hypothesis: above it an outcome is written before
+the causes that act on it; below it a cause is written before its effects.
+Each message shows THE CASE SO FAR: every proposition and relation already
+written, in the order written. It is IMMUTABLE: every proposition and
+every relation in it is already published and cannot be changed,
+rewritten, or contradicted. Your job is to add NEW text that stands on its
+own: a proposition clearly different in wording AND meaning from every
+proposition in it (never a rephrasing of any of them), grounded in
+different facts, actors, and records than every proposition it is not
+directly linked to; and clauses that do not reuse the mechanisms, sources,
+or invented specifics of the relations in it. A TARGETED REPAIR message
+shows the case without the node being repaired; the same rules hold."""
 
-THE CASE SO FAR (in the order written):"""
+_CASE_HEADER = "THE CASE SO FAR (in the order written):"
+_REPAIR_LEDGER_HEADER = ("THE CASE SO FAR — every proposition and relation "
+                         "already written elsewhere in the case (in the "
+                         "order written):")
 
 _REPAIR_CASE_HEADER = """\
 THE CASE SO FAR — every proposition and relation already written
@@ -1181,7 +1187,7 @@ def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
     case = {k: v for k, v in case_props.items() if k != nid}
     case_lr = {k: v for k, v in (case_reasons or {}).items()
                if nid not in k}
-    lines = ([_REPAIR_CASE_HEADER]
+    lines = ([_REPAIR_LEDGER_HEADER]
              + case_ledger_lines(graph, case, case_lr)
              + [""] + _neighbourhood_lines(graph, chunk, nid, case, geo,
                                            repair=True)

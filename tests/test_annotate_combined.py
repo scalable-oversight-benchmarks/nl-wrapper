@@ -64,8 +64,10 @@ def test_prompt_layout_and_context_blocks():
                  "ALREADY USED", "Chunk skeleton", "theme",
                  "These claims are GATE NODES", "branch domain"):
         assert gone not in joined, gone
-    # every call: immutability header + case ledger + YOUR NODE
-    assert all("IMMUTABLE" in u for u in users)
+    # every call: case ledger + YOUR NODE; the ledger's immutability rules
+    # live in the (cached) system prompt, not in each message
+    assert not any("IMMUTABLE" in u for u in users)
+    assert all("IMMUTABLE" in s for k, s in systems if k == "annotate_edges")
     assert all("THE CASE SO FAR (in the order written):" in u
                for u in users)
     assert all("YOUR NODE — " in u for u in users)
