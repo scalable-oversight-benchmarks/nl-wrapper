@@ -1458,6 +1458,36 @@ class Decoration:
                 self.annotations[cid] = new
         self.glossary = self.glossary_now()
 
+    def write_relations(self, cid, keys, feedback=None, gl=None,
+                        case_block=None, desc="relation regen"):
+        """Write the relations `keys` of chunk `cid` (one call), then hold
+        every new text to the inference-language screen BEFORE it is
+        stored: a text that argues from the cause to the outcome ("means
+        that", "suggests", …) is rewritten once with its phrases quoted.
+        A retry that still uses them is kept — the text phase's screen
+        reports it."""
+        gl = gl if gl is not None else self.glossary
+
+        def _write(ks, fb, cb):
+            return reasons.edge_reasons_chunk(
+                self.client, self.graph, self.by_id[cid], gl, self.topic,
+                only=ks, feedback=fb, case_block=cb)
+
+        got = _write(keys, feedback, case_block if case_block is not None
+                     else self.case_block(exclude_edges=keys))
+        hits = qc_checks.inference_language(
+            {k: v for k, v in got.items() if reasons.is_framed_relation(v)})
+        routed = [r for f in hits for r in _route_inference_language(self, f)]
+        if not routed:
+            return got
+        ks = {k for (_g, k), _kind, _line in routed}
+        lines = [line for _k, _kind, line in routed]
+        self.lines.append(f"{desc}: {len(ks)} relation(s) used inference "
+                          f"language — rewritten before storage")
+        retry = _write(ks, "\n".join([*(feedback or "").splitlines(), *lines]),
+                       self.case_block(exclude_edges=ks))
+        return {**got, **{k: v for k, v in retry.items() if k in ks}}
+
     def regen_reasons(self, fb_by_chunk, keys_by_chunk, desc="edge-reason regen"):
         """Regenerate the relations `keys_by_chunk[cid]` per chunk (only=,
         so untouched approved pairs in the same chunk are never rewritten),
@@ -1466,11 +1496,9 @@ class Decoration:
             ks = keys_by_chunk[cid]
             got = self.try_(
                 f"{desc} for {cid}",
-                lambda cid=cid, v=v, ks=ks: reasons.edge_reasons_chunk(
-                    self.client, self.graph, self.by_id[cid], self.glossary,
-                    self.topic, only=ks,
-                    feedback="\n".join(dict.fromkeys(v)) or None,
-                    case_block=self.case_block(exclude_edges=ks)), {})
+                lambda cid=cid, v=v, ks=ks: self.write_relations(
+                    cid, ks, feedback="\n".join(dict.fromkeys(v)) or None,
+                    desc=f"{desc} for {cid}"), {})
             ok = self.framed(got, f"{desc} for {cid}")
             # an unframed rewrite is a failed generation: the edge's old
             # text goes too, so it is unreasoned and healing retries it
@@ -1930,11 +1958,9 @@ class Decoration:
             ks = only["reason"][cid]
             jobs[("reason", cid)] = (lambda cid=cid, v=v, ks=ks: self.try_(
                 f"relation regen for {cid}",
-                lambda: reasons.edge_reasons_chunk(
-                    self.client, self.graph, self.by_id[cid], self.glossary,
-                    self.topic, only=ks,
-                    feedback="\n".join(dict.fromkeys(v)) or None,
-                    case_block=self.case_block(exclude_edges=ks)), {}))
+                lambda: self.write_relations(
+                    cid, ks, feedback="\n".join(dict.fromkeys(v)) or None,
+                    desc=f"relation regen for {cid}"), {}))
         for cid, v in fb["gate_text"].items():
             ks = only["gate_text"][cid]
             jobs[("gate_text", cid)] = (lambda cid=cid, v=v, ks=ks: self.try_(
@@ -2018,9 +2044,8 @@ class Decoration:
         cb3 = self.case_block()
         res = _parallel({cid: (lambda cid=cid, ks=ks: self.try_(
             f"edge reasons for {cid}",
-            lambda: reasons.edge_reasons_chunk(
-                self.client, self.graph, self.by_id[cid], gl, self.topic,
-                only=ks, case_block=cb3),
+            lambda: self.write_relations(cid, ks, gl=gl, case_block=cb3,
+                                         desc=f"edge reasons for {cid}"),
             {})) for cid, ks in todo.items()}, self.workers,
             prime=False)
         for cid, d in res.items():

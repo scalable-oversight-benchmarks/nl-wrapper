@@ -153,10 +153,10 @@ def test_screen_runs_after_generation_and_regenerates_the_relation():
     assert res["qc"]["final"]["issues"] == 0
 
 
-def test_screen_repairs_until_clean_across_text_rounds():
-    """A regeneration that keeps the inference wording is re-judged by the
-    text phase's next pass and repaired again, with its feedback, until
-    clean."""
+def test_a_repair_that_keeps_inference_wording_is_rewritten_before_storage():
+    """The text phase's screen flags the annotation's inference wording; a
+    regeneration that keeps it is caught before it is stored and rewritten
+    with the phrase quoted, inside the same repair round."""
     g = _two_node()
     base = pipeline.oracle_mock(g)
     reason_calls = []
@@ -177,7 +177,7 @@ def test_screen_repairs_until_clean_across_text_rounds():
     qc_rep = res["qc"]
     assert qc_rep["pass-1"]["inference_language"]["failures"]
     assert qc_rep["pass-1"]["inference_language"]["remaining"] == []
-    assert qc_rep["texts"]["repair_rounds"] == 2
+    assert qc_rep["texts"]["repair_rounds"] == 1
     assert len(reason_calls) == 2
     assert "inference language" in reason_calls[1]
     assert qc_rep["final"]["inference_language"] == []

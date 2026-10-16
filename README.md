@@ -188,8 +188,10 @@ OR: sufficient ones). A gate claim is written after both ends of the link
 it gates, and names its own gate strand in that call.
 
 **Stage 3 — claim QC.** The claim screens and the claim checks (below)
-judge every claim; the checks run concurrently, within `--concurrency`.
-Every finding is then repaired at once, merged per claim — one rewrite
+judge every claim; the checks run concurrently, within `--concurrency`,
+alongside an entity register read over the claims alone, whose
+cross-strand names the cluster check waits for. Every confirmed finding
+is then repaired at once, merged per claim — one rewrite
 carrying all of a claim's findings, claims rewritten one at a time so each
 sees the current case — and everything the changed claims touch is judged
 again. Up to the second `--qc-rounds` cap (default 2) repair rounds; then
@@ -224,7 +226,7 @@ recorded in `qc_report.json` and as `metadata.unresolved` on the item.
 | negation, dangling reference, verdict | a claim that negates a linked claim, leans on another claim's wording, or rules on a causal question | rewrite the claim |
 | claim inference | a claim that says what its fact is a sign of ("…, that marks …") | rewrite the claim |
 | claim variety | an invented name shared across strands | rewrite the claim |
-| inference language | a relation that argues from cause to outcome ("suggests", "must be") | rewrite the relation |
+| inference language | a relation that argues from cause to outcome ("suggests", "must be"); also run on every newly written relation before it is stored | rewrite the relation (before storage: once, with the phrases quoted) |
 | band words | another band's reserved word in a relation, gate, report or starting-credence text | rewrite that text |
 | necessity words | near-certainty ("requires", "only", "no ground") under a faint-to-moderate factor | rewrite that text |
 | source variety, observation overlap | one named source behind two texts; a report that repeats its own claim | rewrite the report |
@@ -245,7 +247,7 @@ outcome about, needs a different claim).
 | Check | Question |
 |---|---|
 | restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Near-entailment: is there an ordinary circumstance in which the link fails — the cause holding without its effect, the effect coming about without the cause? None for a half of a link below "dramatic": rewrite the claim, keeping its facts. Never asks which way the cause pushes the outcome read alone — context can reverse that legitimately |
-| co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands reads the entity register's cross-strand hints; the screen is the first judgment, a closer pair check the second and third) |
+| co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands reads the entity register's cross-strand hints; the screen is the first judgment, a closer pair check the second and third; a gate strand paired with the branch whose link it gates is advisory for now — reported from the screen, never repaired) |
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
 | definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design |
 | constituent | Does any part text leak the others? |
@@ -253,7 +255,7 @@ outcome about, needs a different claim).
 | gate text | Which factors does it convey while the gate holds? Which change does it describe, and does the gate's condition produce it? |
 | credence | Which probability does the starting-credence text convey? |
 | evidence | Which factor does the report convey for its claim? |
-| observation | Does the report read on its own claim only — not resting on, presupposing or contradicting any other claim, not sharing another report's source, not re-asserting or denying its own claim? |
+| observation | Does the report read on its own claim only — not resting on, presupposing or contradicting any other claim, not sharing another report's source, not re-asserting or denying its own claim? A report "dramatic" or stronger against its claim may read as a denial |
 
 A factor check passes within one band of the numbers, in the right
 direction; a confirmed miss reports the median of its missing judgments.

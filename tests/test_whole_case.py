@@ -94,6 +94,19 @@ def test_observation_gate_checks_other_claims_and_sources():
     assert qc.check_observation(client, "n3", GL["n3"], "o", {}, case=case) is None
 
 
+def test_a_dramatic_report_against_its_claim_may_read_as_a_denial():
+    """A report at least "dramatic" against its claim all but rules the
+    claim out by design: the denial flag does not apply to it (no
+    confirmation call either); a weaker report's denial is still a finding."""
+    client, seen = _obs(denies_claim=True, denied="clear unbroken water")
+    assert qc.check_observation(client, "n3", GL["n3"], "o", {},
+                                factor=0.1012) is None
+    assert len(seen) == 1
+    client, _ = _obs(denies_claim=True, denied="clear unbroken water")
+    f = qc.check_observation(client, "n3", GL["n3"], "o", {}, factor=0.2)
+    assert f["kind"] == "denies_claim" and f["confirmed"]
+
+
 def test_observation_sweep_shares_one_system_prompt():
     graph = {"nodes": [{"id": k} for k in GL], "edges": []}
     ev = {k: {"observation": f"reading {k}", "source": f"source {k}"} for k in GL}

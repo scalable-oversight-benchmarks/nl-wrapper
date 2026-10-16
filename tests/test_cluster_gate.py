@@ -42,6 +42,8 @@ def test_cluster_pairs_enumeration():
                  if tuple(p["key"]) == ("b1", "b1->hypothesis/gate"))
     assert hostp["meet"] == GL["hypothesis"]         # attacked target is hypothesis here
     assert "legitimately engages" in hostp["hint"]
+    assert hostp["host_pair"] and not next(
+        p for p in pairs if tuple(p["key"]) == ("a1", "b1"))["host_pair"]
     # residual hint rides on the matching pair
     hinted = next(p for p in pairs if tuple(p["key"]) == ("a1", "b1"))
     assert hinted["hint"] == "planner suspected overlap"
@@ -95,6 +97,23 @@ def test_run_cluster_gate_screen_then_escalate():
     assert f["check"] == "cluster_gate"
     assert f["nodes"] == ["a2", "b2"] and f["strands"] == ["a1", "b1"]
     assert f["screen_carrier"] == "one ledger"
+
+
+def test_gate_strand_x_host_branch_flag_is_advisory():
+    """A flag on a gate strand x its own host branch is advisory for now:
+    recorded from the screen alone, never confirmed or repaired."""
+    class _C:
+        def structured(self, *, kind, schema, system, user):
+            assert kind == "qc_cluster"        # no confirmation calls
+            if "claim u1" in user and "claim b2" in user:
+                return StrandScreen(reasoning="", coupled=[
+                    CoupledPair(a="b2", b="u1", carrier="one installation")])
+            return StrandScreen(reasoning="", coupled=[])
+    host = [p for p in _pairs() if p["host_pair"]]
+    _ks, fails = qc.run_cluster_gate(_C(), host, GL, workers=1)
+    (f,) = fails
+    assert f["advisory"] and f["host_pair"] and f["nodes"] == ["b2", "u1"]
+    assert f["strands"] == ["b1", "b1->hypothesis/gate"]
 
 
 def test_run_cluster_gate_clean_screens_skip_escalation():

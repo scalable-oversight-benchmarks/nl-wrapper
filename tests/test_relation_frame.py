@@ -196,9 +196,10 @@ def test_unframed_regen_removes_the_old_relation(monkeypatch):
     key, other = ("a", "b"), ("c", "d")
     d = SimpleNamespace(relations={key: FRAMED, other: FRAMED}, gen_errors=[],
                         lines=[], by_id={"c1": {}}, graph={}, glossary={},
-                        topic=None, client=None,
+                        topic=None, client=None, emap={}, narr={}, owner={},
                         case_block=lambda **_k: "")
     d.framed = lambda r, desc: Decoration.framed(d, r, desc)
+    d.write_relations = lambda *a, **k: Decoration.write_relations(d, *a, **k)
     d.try_ = lambda desc, fn, default=None: Decoration.try_(d, desc, fn, default)
     monkeypatch.setattr(reasons, "edge_reasons_chunk",
                         lambda *a, only=None, **k: {key: OLD})
@@ -228,3 +229,33 @@ def test_enrich_refuses_an_unframed_relation():
     assert edge["relation_reason"] == FRAMED
     with pytest.raises(ValueError, match=f"{key[0]}->{key[1]}"):
         describe.enrich(GRAPH, relations={key: OLD})
+
+
+# ── (e) inference language never reaches storage unchallenged ───────────────
+
+def test_inference_language_is_rewritten_before_storage(monkeypatch):
+    """`write_relations` screens every new relation before it is stored: a
+    text that argues from the cause ("means that") is rewritten once with
+    the phrase quoted; clean texts are kept from the first call."""
+    key, other = ("a", "b"), ("c", "d")
+    arguing = reasons.assemble_factor_relation(
+        "the booking means that the line is opened", "it stays shut")
+    calls = []
+
+    def writer(client, graph, chunk, gl, topic, *, only=None, feedback=None,
+               case_block=None):
+        calls.append((set(only), feedback))
+        if len(calls) == 1:
+            return {key: arguing, other: FRAMED}
+        return {key: FRAMED}
+
+    monkeypatch.setattr(reasons, "edge_reasons_chunk", writer)
+    d = SimpleNamespace(graph={}, glossary={}, topic=None, client=None,
+                        by_id={"c1": {}}, lines=[], emap={key: {}, other: {}},
+                        narr={key: "a", other: "c"}, owner={"a": "c1", "c": "c1"},
+                        must_read=lambda e: "", case_block=lambda **_k: "")
+    got = Decoration.write_relations(d, "c1", {key, other}, feedback="fix x")
+    assert got == {key: FRAMED, other: FRAMED}
+    assert calls[1][0] == {key}                     # only the arguing edge
+    assert "'means that'" in calls[1][1] and calls[1][1].startswith("fix x")
+    assert any("rewritten before storage" in ln for ln in d.lines)

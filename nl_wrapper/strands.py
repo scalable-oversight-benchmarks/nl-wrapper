@@ -96,8 +96,10 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
     only the head family, and the blind-confirmed seed130/Ardmore
     couplings were exactly host-evidence x uc-cluster pairs — with the
     gated edge's TARGET as the meet and a sanctioned-engagement hint
-    (the head must engage the gated inference's machinery). Stage-1
-    audit residual notes ride along as screen hints."""
+    (the head must engage the gated inference's machinery); such a job
+    carries `host_pair` = True, and its flags are advisory for now (see
+    `qc.run_cluster_gate`). Stage-1 audit residual notes ride along as
+    screen hints."""
     strands, n2s = strand_map(graph, topic)
     members = {}
     for nid, lab in n2s.items():
@@ -142,6 +144,7 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
                 hint = f"{hint}; {note}" if hint else note
             out.append({"key": (la, lb), "a": members[la],
                         "b": members[lb], "meet": meet, "hint": hint,
+                        "host_pair": uc_lab is not None,
                         "sides": {n: sides[n] for n in (*members[la],
                                                         *members[lb])}})
     return out

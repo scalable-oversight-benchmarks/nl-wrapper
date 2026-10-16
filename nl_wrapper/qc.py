@@ -2640,9 +2640,12 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
     ancestor such as the hypothesis, co-parents of one target), in which
     case the flag is dropped: the screen saw a designed connection. The
     confirmation is framed by the pair's own meet (the nearest node both
-    reach, else "unrelated"), not the strands' meet. Returns (list of
-    strand-pair keys checked, coupling-style failures carrying a `strands`
-    field)."""
+    reach, else "unrelated"), not the strands' meet. A flag on a gate
+    strand x its own host branch (`host_pair`) is advisory for now — the
+    gate engages the gated link's mechanism by design, so a rewrite cannot
+    clear it — recorded from the screen alone, with no confirmation calls.
+    Returns (list of strand-pair keys checked, coupling-style failures
+    carrying a `strands` field)."""
     jobs = {}
     by_key = {}
     for sp in pairs:
@@ -2670,6 +2673,15 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
     cjobs = {}
     for (a, b), (key, carrier) in flagged.items():
         sp = by_key[key]
+        if sp.get("host_pair"):
+            failures.append({
+                "check": "cluster_gate", "strands": list(key),
+                "nodes": [a, b], "texts": {a: glossary[a], b: glossary[b]},
+                "screen_carrier": carrier, "advisory": True, "host_pair": True,
+                "note": "gate strand x its host branch: the gate engages the "
+                        "gated link's mechanism by design — advisory for now, "
+                        "not confirmed or repaired"})
+            continue
         meet = sp["meet"]
         if geometry is not None:
             m = geometry.meet(a, b)
@@ -2818,8 +2830,23 @@ def observation_case_system(case):
     return "\n".join(lines)
 
 
+#: a report whose own factor lies at least this band AGAINST its claim
+#: (FACTOR_BINS index 5 = "dramatic") may read as all but ruling the claim
+#: out: the observation gate's denial flag does not apply to it
+DENIAL_OK_BAND = 5
+
+
+def strong_against(factor):
+    """True when a report's factor lowers its claim's odds by at least
+    DENIAL_OK_BAND."""
+    if factor is None or not 0 < float(factor) < 1:
+        return False
+    band = C.factor_band(factor)
+    return band is not None and band >= DENIAL_OK_BAND
+
+
 def check_observation(client, node_id, claim_prop, observation, linked,
-                      case=None, source=""):
+                      case=None, source="", factor=None):
     """Blind-judge one observation against its claim's linked claims
     (`linked` = {id: proposition}, possibly empty), against its OWN claim
     (does it merely re-assert it, or deny it?), and against the WHOLE CASE
@@ -2831,7 +2858,9 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     "presupposes_other", "shared_source" that holds; every verdict flag
     rides on the dict, so a failure on several routes every repair. Each
     flag is decided by `majority`; only confirmed flags ride on a repaired
-    failure — unconfirmed, the failure is advisory."""
+    failure — unconfirmed, the failure is advisory. A report whose
+    `factor` is dramatic or stronger against its claim (`strong_against`)
+    is accepted even when it reads as a denial."""
     from .describe import quote
     from .schemas import ObservationIndependence
     case = case or {}
@@ -2845,12 +2874,13 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     system, user = observation_case_system(case), "\n".join(lines)
     known = (set(linked) | set(case.get("claims") or {})) - {node_id}
     other_reports = {r["claim"] for r in case.get("reports") or []} - {node_id}
+    dramatic = strong_against(factor)
 
     def flags(v):
         out = set()
         if v.restates_claim:
             out.add("restates")
-        if getattr(v, "denies_claim", False):
+        if getattr(v, "denies_claim", False) and not dramatic:
             out.add("denies")
         if v.leans_on_linked and linked:
             out.add("leans")
@@ -2921,6 +2951,7 @@ def run_observation_gate(client, graph, glossary, evidence_texts, workers,
     against the whole case — every other claim and every other report with
     its source. Returns (checked node ids, failures)."""
     linked = linked_claims(graph)
+    ev = graph.get("evidence") or {}
     # one case for the whole sweep (the entry under test included), so
     # every call shares its system prompt — and its prompt cache
     case = {"claims": dict(glossary),
@@ -2936,7 +2967,8 @@ def run_observation_gate(client, graph, glossary, evidence_texts, workers,
             {"check": "observation_gate", "node": nid},
             lambda: check_observation(client, nid, glossary[nid],
                                       et["observation"], lk, case=case,
-                                      source=et.get("source", ""))))
+                                      source=et.get("source", ""),
+                                      factor=(ev.get(nid) or {}).get("factor"))))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
