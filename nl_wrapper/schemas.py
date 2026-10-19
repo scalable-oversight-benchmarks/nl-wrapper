@@ -229,6 +229,9 @@ class FactorEstimate(BaseModel):
     production: bool = True     # the clauses describe X bringing Y about
     #                             (or holding it off), not an inference
     #                             from X to Y or X as evidence of Y
+    relies_on: str = ""     # (edge gate) the id of ANOTHER claim of the case
+    #                         whose fact the account's mechanism relies on
+    relied_words: str = ""  # the account's words that take that fact in
     reasoning: str = ""
 
 
@@ -290,6 +293,10 @@ class RestatementVerdict(BaseModel):
     circumstance_a: str = ""
     combination_b: str = "ordinary"
     circumstance_b: str = ""
+    # (causal pairs) does Y's wording take for granted an event, act,
+    # object or arrangement that X asserts?
+    presupposes_cause: bool = False
+    presupposed: str = ""   # Y's words that take it for granted
     note: str = ""          # one line naming the shared state of affairs
     #                         (or, when brings_about is false, why not)
     reasoning: str = ""
@@ -374,6 +381,21 @@ class DefinitionVerdict(BaseModel):
     overlaps: List[PartOverlap] = []
     reasoning: str = ""
 
+
+class CausePair(BaseModel):
+    """One pair of an outcome's causes, as the cause-order gate asks it."""
+    first: str              # a cause's id exactly as given
+    second: str             # the other cause's id exactly as given
+    stronger: str = "comparable"    # "first" / "second" / "comparable"
+    why: str = ""           # one line
+
+
+class CauseOrderVerdict(BaseModel):
+    """The cause-order gate's verdict (qc.CAUSE_ORDER_SYSTEM): for each
+    listed pair of one outcome's causes, which would move the outcome's
+    odds more, holding versus not — read from the claims alone."""
+    pairs: List[CausePair] = []
+    reasoning: str = ""
 
 
 # ── the case's entity register (phase C of the r3 review plan) ────────────

@@ -184,8 +184,11 @@ effects below it (each cause before its effects). Each call sees the case
 so far, the claim's neighbourhood and strand, and writes the proposition
 together with the relations of the edges it narrates. Definitional wholes
 and parts get wording for their own rule only (AND: necessary conditions;
-OR: sufficient ones). A gate claim is written after both ends of the link
-it gates, and names its own gate strand in that call.
+OR: sufficient ones); joined by the rule, the parts settle the whole fully,
+and a whole that compares two quantities takes bounded parts ("over 30
+mph", never "at 40 mph"). A gate claim is written after both ends of the
+link it gates, and names its own gate strand in that call; it changes how
+the cause bears on the outcome and never acts on either by itself.
 
 **Stage 3 — claim QC.** The claim screens and the claim checks (below)
 judge every claim; the checks run concurrently, within `--concurrency`,
@@ -231,6 +234,7 @@ recorded in `qc_report.json` and as `metadata.unresolved` on the item.
 | necessity words | near-certainty ("requires", "only", "no ground") under a faint-to-moderate factor | rewrite that text |
 | source variety, observation overlap | one named source behind two texts; a report that repeats its own claim | rewrite the report |
 | constituent screen | a part text that points at other parts, or says the part IS the whole | rewrite the part text |
+| starting-credence echo | a starting-credence text that states only its band (the writer's fallback, or a blurb shrunk to "very unlikely, starting out") | rewrite the text with a reason |
 | entity register (one extraction call) | one source — under any name — behind several reports | rewrite the reports |
 | warnings only | names given two forms or places, an invented thing in two strands, model vocabulary, endings repeated across texts | reported |
 
@@ -246,12 +250,13 @@ outcome about, needs a different claim).
 
 | Check | Question |
 |---|---|
-| restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Near-entailment: is there an ordinary circumstance in which the link fails — the cause holding without its effect, the effect coming about without the cause? None for a half of a link below "dramatic": rewrite the claim, keeping its facts. Never asks which way the cause pushes the outcome read alone — context can reverse that legitimately |
-| co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands reads the entity register's cross-strand hints; the screen is the first judgment, a closer pair check the second and third; a gate strand paired with the branch whose link it gates is advisory for now — reported from the screen, never repaired) |
+| restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Near-entailment: is there an ordinary circumstance in which the link fails — the cause holding without its effect, the effect coming about without the cause? None for a half of a link below "dramatic": rewrite the claim, keeping its facts. Presupposition: does the outcome's wording take for granted something the cause asserts ("the repairs during the refit" when the cause is that the refit was booked)? Rewrite the outcome claim. Never asks which way the cause pushes the outcome read alone — context can reverse that legitimately |
+| co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands reads the entity register's cross-strand hints; the screen is the first judgment, a closer pair check the second and third; a gate strand paired with the branch whose link it gates is advisory for now when the host-side claim is an end of the gated link — reported from the screen, never repaired; any other host-branch claim is judged as usual) |
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
 | definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design |
+| cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is rewritten as a lesser push, keeping its facts |
 | constituent | Does any part text leak the others? |
-| edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Repairs only the relation text, never a claim |
+| edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Does its mechanism rely on a fact another claim states (every claim of the case is in the judge's prompt)? Repairs only the relation text, never a claim |
 | gate text | Which factors does it convey while the gate holds? Which change does it describe, and does the gate's condition produce it? |
 | credence | Which probability does the starting-credence text convey? |
 | evidence | Which factor does the report convey for its claim? |

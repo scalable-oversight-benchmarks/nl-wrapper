@@ -97,9 +97,10 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
     couplings were exactly host-evidence x uc-cluster pairs — with the
     gated edge's TARGET as the meet and a sanctioned-engagement hint
     (the head must engage the gated inference's machinery); such a job
-    carries `host_pair` = True, and its flags are advisory for now (see
-    `qc.run_cluster_gate`). Stage-1 audit residual notes ride along as
-    screen hints."""
+    carries `host_pair` = True, the gated link's two ends (`gated`) and
+    which cluster is the host branch (`host_side`, "a" or "b"): a flag on
+    one of those two ends is advisory for now (see `qc.run_cluster_gate`).
+    Stage-1 audit residual notes ride along as screen hints."""
     strands, n2s = strand_map(graph, topic)
     members = {}
     for nid, lab in n2s.items():
@@ -107,7 +108,7 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
             members.setdefault(lab, {})[nid] = glossary[nid]
     geo = qc_checks.pair_geometry(glossary, graph, hyp_id)
     sides = {nid: geo.side(nid) for nid in n2s}
-    host, attacked_tgt = {}, {}
+    host, attacked_tgt, gated = {}, {}, {}
     narr = chunking.narrators(graph)
     for e in graph["edges"]:
         ucs = pf_core.edge_gates(e)
@@ -117,6 +118,7 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
             if hb:
                 host[lab] = hb
                 attacked_tgt[lab] = e["target"]
+                gated[lab] = (e["source"], e["target"])
     hints = {frozenset((o.a, o.b)): o.note
              for o in getattr(topic, "subtopic_overlaps", []) or []}
     # the entity register's cross-strand things (`entity_hints`)
@@ -142,9 +144,13 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
                         "custodian, a causal chain between the "
                         "clusters' own facts)")
                 hint = f"{hint}; {note}" if hint else note
+            extra = {}
+            if uc_lab is not None:
+                extra = {"gated": list(gated[uc_lab]),
+                         "host_side": "a" if uc_lab == lb else "b"}
             out.append({"key": (la, lb), "a": members[la],
                         "b": members[lb], "meet": meet, "hint": hint,
-                        "host_pair": uc_lab is not None,
+                        "host_pair": uc_lab is not None, **extra,
                         "sides": {n: sides[n] for n in (*members[la],
                                                         *members[lb])}})
     return out

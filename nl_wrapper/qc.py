@@ -551,6 +551,32 @@ numbers anyway. Fill EVERY field of the structured output: reasoning
 (brief), up (a positive number), down (a positive number),
 addresses_cause (true or false), production (true or false)."""
 
+EDGE_RELIANCE_RULES = """
+
+ONE MORE QUESTION (reliance). THE CASE'S CLAIMS, after these
+instructions, are every claim of the case file. Does the account's
+mechanism RELY ON a fact that one of the OTHER claims states — X and Y
+aside? It relies on one when the process it describes runs through a
+thing, event, quantity or arrangement that another claim asserts
+(another claim's sluice, its loan, its witness), so the account would
+not work if that claim were false. Give that claim's id exactly as listed
+in relies_on, and the account's words that take it in in relied_words;
+leave both empty when the account works on X and Y alone. The case's
+shared setting — the same ship, port, people or period — is never
+reliance. This question does not change UP or DOWN: estimate those from
+the account as written. Fill relies_on and relied_words too."""
+
+
+def edge_case_system(glossary):
+    """The edge gate's system prompt: the factor instructions, the reliance
+    question, then THE CASE'S CLAIMS — every claim, the same for every
+    edge of one pass, so the list sits in the cached prefix."""
+    from .describe import quote
+    lines = [FACTOR_GATE_SYSTEM + EDGE_RELIANCE_RULES, "", "THE CASE'S CLAIMS", ""]
+    lines += [f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]
+    return "\n".join(lines)
+
+
 #: tolerance for a recovered factor: ±1 bin of the (PROVISIONAL) factor
 #: banding (see calibration), for every factor gate — the edge gate's
 #: entries, its implied-odds-ratio backup and magnitude confirm, the
@@ -584,7 +610,8 @@ def _factor_verdict(guess, gold):
 
 
 def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
-                  *, label="edge_gate", context=None, judge_production=True):
+                  *, label="edge_gate", context=None, judge_production=True,
+                  case_claims=None):
     """Blind-judge one two-clause relation: does (propositions + relation
     text, no numbers) recover BOTH q-corrected odds factors — the UP factor
     from the "Should the cause hold" clause and the DOWN factor from the
@@ -598,17 +625,29 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     flag is advisory (no repair). `judge_production=False` ignores the
     production verdict (a switched-off gate's text describes no
     production). `context` (gate text) prefixes the judge's user message.
-    Returns None on pass, else a failure dict whose `kind` routes the
-    repair."""
+    `case_claims` ({id: proposition}, the edge gate) adds the reliance
+    question: does the mechanism run through a fact ANOTHER claim states?
+    A reliance flag is decided by `majority` on its own (per claim named)
+    and rides on the failure as `relies_on`; alone, its kind is
+    "relies_on". Returns None on pass, else a failure dict whose `kind`
+    routes the repair."""
     user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
             f'Account on file: "{reason_text}"')
     if context:
         user = context + "\n" + user
     from .schemas import FactorEstimate
 
+    system = (edge_case_system(case_claims) if case_claims
+              else FACTOR_GATE_SYSTEM)
+    others = set(case_claims or ()) - {edge["source"], edge["target"]}
+
     def ask():
         return client.structured(kind="qc_factors", schema=FactorEstimate,
-                                 system=FACTOR_GATE_SYSTEM, user=user)
+                                 system=system, user=user)
+
+    def relied(est):
+        r = str(getattr(est, "relies_on", "") or "").strip()
+        return r if r in others else ""
 
     def verdict(u, d):
         ku, nu = _factor_verdict(u, up)
@@ -641,12 +680,25 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
                 "cause producing or holding off the outcome")
         return verdict(float(est.up), float(est.down))
 
-    confirmed, _u, ests = majority(
-        lambda _i: ask(), lambda est: {"fail"} if classify(est)[0] else set())
+    def flags(est):
+        out = {"fail"} if classify(est)[0] else set()
+        if relied(est):
+            out.add(("relies", relied(est)))
+        return out
+
+    confirmed, _u, ests = majority(lambda _i: ask(), flags)
     est = ests[0]
-    kind1, note1 = classify(est)
-    if kind1 is None:
+    first = flags(est)
+    if not first:
         return None
+    kind1, note1 = classify(est)
+    rel_ok = sorted(k[1] for k in confirmed if isinstance(k, tuple))
+    if relied(est):
+        words = str(getattr(est, "relied_words", "") or "").strip()
+        rel_note = (f"the account's mechanism relies on what claim "
+                    f"{relied(est)} states" + (f" ({words!r})" if words else ""))
+        if kind1 is None:
+            kind1, note1 = "relies_on", rel_note
     base = {"check": label, "source": edge["source"], "target": edge["target"],
             "source_text": src_prop, "target_text": tgt_prop,
             "reason_text": reason_text, "gold_up": round(up, 4),
@@ -658,11 +710,20 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     if len(ests) > 1:
         base["confirm_up"] = round(float(ests[1].up), 4)
         base["confirm_down"] = round(float(ests[1].down), 4)
-    tally = _tally(confirmed, ests, lambda e: classify(e)[0])
+    if rel_ok:
+        base["relies_on"] = rel_ok
+        base["relied_words"] = next(
+            (str(e.relied_words).strip() for e in ests
+             if relied(e) in rel_ok and str(e.relied_words or "").strip()), "")
+    tally = _tally(confirmed, ests, lambda e: flags(e))
     if not confirmed:
         return {**base, "kind": kind1, "advisory": True, "note":
                 f"{kind1} flag NOT confirmed ({note1}; flagged by {tally}) — "
                 f"advisory only"}
+    if "fail" not in confirmed:          # only the reliance is confirmed
+        return {**base, "kind": "relies_on", "confirmed": True,
+                "note": f"the account's mechanism relies on what claim(s) "
+                        f"{', '.join(rel_ok)} state; CONFIRMED ({tally})"}
     # the most severe failure any flagging judgment found
     kind, note = max((classify(e) for e in ests if classify(e)[0]),
                      key=lambda kn: _SEVERITY[kn[0]])
@@ -679,7 +740,9 @@ def run_edge_gate(client, graph, glossary, relations, workers,
                   only=None, prime=True):
     """Gate every causal edge that has reason text (optionally only the
     (source, target) keys in `only`): the judge recovers the two odds
-    factors (`check_factors`). Returns (checked keys, failures)."""
+    factors (`check_factors`) and says whether the mechanism relies on a
+    fact another claim states — every claim of the case rides in the
+    shared system prompt. Returns (checked keys, failures)."""
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
@@ -692,7 +755,7 @@ def run_edge_gate(client, graph, glossary, relations, workers,
              "target": e["target"]},
             lambda: check_factors(client, e, glossary[e["source"]],
                                   glossary[e["target"]], relations[k],
-                                  e["up"], e["down"])))
+                                  e["up"], e["down"], case_claims=glossary)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -1061,6 +1124,42 @@ def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
                                    factor=ev[nid].get("factor"))))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
+
+
+# ── deterministic: a starting-credence text that only states its band ──────
+# The writer falls back to "Going in, this <band predicate>." when its
+# blurbs fail validation twice; a model blurb can also shrink to the band
+# alone ("very unlikely, starting out"). Either way the reader gets no
+# reason the claim starts where it does. What is left once the band words
+# and the stance vocabulary are removed must be at least ECHO_MIN_WORDS
+# words.
+
+ECHO_MIN_WORDS = 3
+
+_ECHO_STOP = frozenset("""
+    this that it is be to true but possible plausible as not of a an the
+    and so going in at start starting out from outset begin beginning with
+    first glance call put chance even likely unlikely very quite fairly
+    rather probable improbable beyond dispute cannot looks seems on its
+    own face""".split())
+
+
+def blurb_echoes(cores):
+    """Starting-credence texts ({id: text without its claim frame}) that
+    say nothing beyond their band. Zero API calls."""
+    out = []
+    for nid, core in sorted(cores.items()):
+        text = str(core or "")
+        for ph, _i in C.band_words(text, "credence"):
+            text = re.sub(re.escape(ph), " ", text, flags=re.I)
+        content = [w for w in re.findall(r"[a-z]+", text.lower())
+                   if w not in _ECHO_STOP]
+        if len(content) < ECHO_MIN_WORDS:
+            out.append({"check": "blurb_echo", "node": nid, "text": core,
+                        "note": "the starting-credence text only states its "
+                                "band — no reason why the claim starts where "
+                                "it does"})
+    return out
 
 
 # ── deterministic: blurb source-variety net ────────────────────────────────
@@ -1597,7 +1696,7 @@ from cause to effect: X is a condition, act, or event acting on Y). Assume
 the world operates under the same physical, causal, and statistical
 regularities as the real world.
 
-Answer THREE questions. FIRST (restatement): is X a RESTATEMENT of Y
+Answer FOUR questions. FIRST (restatement): is X a RESTATEMENT of Y
 rather than a separate cause
 — the same claim (or its direct negation) in different words, or a
 verdict on Y's own question in disguise? The species to catch:
@@ -1745,12 +1844,25 @@ against first intuition but is how such things work (a star that loses
 energy and grows hotter). Name the circumstance either way; for
 "far-fetched" or "impossible", the best you can find.
 
+FOURTH (presupposition): does Y's wording TAKE FOR GRANTED something X
+asserts — an event, act, object or arrangement that only X introduces,
+written into Y as background ("the repairs carried out during the
+refit" when X is that the refit was booked; "the minutes of the meeting"
+when X is that the meeting was called)? Then Y could not be stated as
+written if X were false, and Y's own truth would vouch for X. Answer
+presupposes_cause = true, and quote Y's words that take it for granted in
+presupposed. Sharing the case's setting — the same ship, place, people
+or period — is not presupposition, and neither is Y coming about BECAUSE
+of X: the question is only whether Y's wording assumes X happened.
+
 Fill EVERY field of the structured output: reasoning (brief), restatement
 (true or false), brings_about (true or false), combination_a and
 combination_b ("ordinary", "far-fetched" or "impossible"),
-circumstance_a and circumstance_b (one line each), and note (one line
-naming the shared state of affairs when restatement is true, or why X
-cannot bring Y about when brings_about is false; empty otherwise)."""
+circumstance_a and circumstance_b (one line each), presupposes_cause
+(true or false), presupposed (Y's words, quoted, empty when false), and
+note (one line naming the shared state of affairs when restatement is
+true, or why X cannot bring Y about when brings_about is false; empty
+otherwise)."""
 
 
 CONSTITUTIVE_PAIR_SYSTEM = """\
@@ -1844,8 +1956,11 @@ def check_restatement(client, edge, src_prop, tgt_prop):
     link is a probabilistic one. The judge is never asked which way X
     pushes Y — only whether the exception can happen, which context can
     explain but cannot remove. Restatement takes precedence, then
-    not_produced. Every finding is decided by `majority` before it rewrites
-    a proposition — unconfirmed, it is advisory (no repair)."""
+    not_produced. kind="presupposes" when the outcome's wording takes for
+    granted something the cause asserts; decided on its own, it rides on
+    an entailment finding as `presupposed`, and stands alone otherwise.
+    Every finding is decided by `majority` before it rewrites a
+    proposition — unconfirmed, it is advisory (no repair)."""
     gold = _gold_direction(edge)
     combos = _EXCEPTIONS[gold or "likelier"]
     user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n\n'
@@ -1860,7 +1975,10 @@ def check_restatement(client, edge, src_prop, tgt_prop):
             return {("restatement",)}
         if not v.brings_about:
             return {("not_produced",)}
-        return {("entailed", h["half"]) for h in entailed_halves(edge, v)}
+        out = {("entailed", h["half"]) for h in entailed_halves(edge, v)}
+        if getattr(v, "presupposes_cause", False):
+            out.add(("presupposes",))
+        return out
 
     confirmed, _u, vs = majority(lambda _i: ask(), findings)
     v = vs[0]
@@ -1889,17 +2007,34 @@ def check_restatement(client, edge, src_prop, tgt_prop):
                                            "cause can bring about — a standing "
                                            "fact, a sign of it, or independent "
                                            "of it")}, ("not_produced",))
+    presup = None
+    if ("presupposes",) in first:
+        said = next((str(x.presupposed).strip() for x in vs
+                     if getattr(x, "presupposes_cause", False)
+                     and str(x.presupposed or "").strip()), "")
+        presup = decided({**base, "kind": "presupposes", "presupposed": said,
+                          "note": "the outcome's wording takes for granted "
+                                  "what the cause asserts"
+                                  + (f" ({said!r})" if said else "")},
+                         ("presupposes",))
     halves = entailed_halves(edge, v)
+    if not halves:
+        return presup
     note = "; ".join(
         f'no ordinary circumstance in which {h["combination"][:-1]} '
         f'(judged {h["verdict"]}{": " + h["circumstance"] if h["circumstance"] else ""})'
         for h in halves)
     keep = [h for h in halves if ("entailed", h["half"]) in confirmed]
     if not keep:
+        if presup is not None and presup.get("confirmed"):
+            return presup
         return {**base, "kind": "entailed", "advisory": True, "halves": halves,
                 "note": f"entailment flag NOT confirmed ({note}) — advisory only"}
-    return {**base, "kind": "entailed", "confirmed": True, "halves": keep,
-            "note": note}
+    out = {**base, "kind": "entailed", "confirmed": True, "halves": keep,
+           "note": note}
+    if presup is not None and presup.get("confirmed"):
+        out["presupposed"] = presup["presupposed"]
+    return out
 
 
 def check_constitutive_pair(client, edge, src_prop, tgt_prop):
@@ -2641,9 +2776,11 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
     case the flag is dropped: the screen saw a designed connection. The
     confirmation is framed by the pair's own meet (the nearest node both
     reach, else "unrelated"), not the strands' meet. A flag on a gate
-    strand x its own host branch (`host_pair`) is advisory for now — the
-    gate engages the gated link's mechanism by design, so a rewrite cannot
-    clear it — recorded from the screen alone, with no confirmation calls.
+    strand x its own host branch (`host_pair`) whose host-side claim is
+    one of the gated link's two ends (`gated`) is advisory for now — the
+    gate engages that link's mechanism by design, so a rewrite cannot clear
+    it — recorded from the screen alone, with no confirmation calls; a flag
+    on any other host-branch claim is decided like every other flag.
     Returns (list of strand-pair keys checked, coupling-style failures
     carrying a `strands` field)."""
     jobs = {}
@@ -2673,14 +2810,16 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
     cjobs = {}
     for (a, b), (key, carrier) in flagged.items():
         sp = by_key[key]
-        if sp.get("host_pair"):
+        host_node = a if sp.get("host_side") == "a" else b
+        if sp.get("host_pair") and host_node in (sp.get("gated") or ()):
             failures.append({
                 "check": "cluster_gate", "strands": list(key),
                 "nodes": [a, b], "texts": {a: glossary[a], b: glossary[b]},
                 "screen_carrier": carrier, "advisory": True, "host_pair": True,
-                "note": "gate strand x its host branch: the gate engages the "
-                        "gated link's mechanism by design — advisory for now, "
-                        "not confirmed or repaired"})
+                "note": f"gate strand x its host branch, on the gated link's "
+                        f"end {host_node}: the gate engages that link's "
+                        f"mechanism by design — advisory for now, not "
+                        f"confirmed or repaired"})
             continue
         meet = sp["meet"]
         if geometry is not None:
@@ -3377,6 +3516,166 @@ def run_definition_gate(client, graph, glossary, workers, only=None,
             {"check": "definition_gate", "whole": t},
             lambda: check_definition(client, t, glossary[t], parts, op=op,
                                      shared=shared, linked=linked)))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for r in res.values():          # a list of failures, or a gate_error dict
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
+
+
+# ── blind gate: the order of one outcome's causes, from the claims ─────────
+# The numbers fix how strongly each cause moves its outcome; the claims
+# imply a strength of their own. Read alone, an absolute strength is not a
+# fair question (context legitimately changes it); a COMPARISON between two
+# causes of the same outcome is: a reader ranks the near-sufficient cause
+# above the minor condition. Every outcome with two or more causes whose
+# strongest and weakest links are at least CAUSE_ORDER_GAP bands apart is
+# a candidate; every pair of its causes that far apart is asked (a pair in
+# one band has no order to keep). A judge that ranks the numerically
+# weaker cause clearly stronger is a finding on the weaker cause's claim
+# (it implies too much).
+
+CAUSE_ORDER_GAP = 1
+
+CAUSE_ORDER_SYSTEM = """\
+You will be given an outcome claim Y from a fictional case file and the
+claims the case puts forward as CAUSES of it, each acting on Y on its own.
+Assume this world runs under the same physical, causal, and statistical
+regularities as the real world.
+
+For each listed PAIR of causes, judge from the claims alone which would
+move the odds of Y more, comparing that cause turning out TRUE with it
+turning out FALSE. A cause moves Y a lot when, as stated, it nearly
+brings Y about or nearly rules it out; a little when it is one minor
+condition among many that Y needs. Direction does not matter: a strong
+inhibitor moves Y as much as a strong promoter. Judge each cause on what
+its own claim states — not on what it would suggest about the other
+causes, and not on how vividly it is written.
+
+Answer "first", "second", or "comparable" — and "comparable" whenever
+the difference is not clear. Fill EVERY field of the structured output:
+reasoning (brief) and pairs — one entry per listed pair, with first and
+second exactly as listed, stronger ("first", "second" or "comparable"),
+and why (one line)."""
+
+
+def link_strength_band(edge):
+    """The band index of a causal link's odds ratio (up / down), or None
+    without factors."""
+    up, down = edge.get("up"), edge.get("down")
+    if not up or not down or up == down:
+        return None
+    r = float(up) / float(down)
+    return C.factor_bin_index(max(r, 1 / r))[1]
+
+
+def cause_order_pairs(graph):
+    """{outcome: [(a, b, stronger)]} for every outcome with two or more
+    causal parents whose strongest and weakest links are at least
+    CAUSE_ORDER_GAP bands apart: each pair of its parents that far apart,
+    with the numerically stronger cause named; ids in sorted order, so the
+    pair's listing never hints at the answer."""
+    by_t = {}
+    for e in graph["edges"]:
+        b = link_strength_band(e)
+        if b is not None:
+            by_t.setdefault(e["target"], {})[e["source"]] = b
+    out = {}
+    for t, bands in by_t.items():
+        ids = sorted(bands)
+        pairs = [(a, b, a if bands[a] > bands[b] else b)
+                 for i, a in enumerate(ids) for b in ids[i + 1:]
+                 if abs(bands[a] - bands[b]) >= CAUSE_ORDER_GAP]
+        if pairs:
+            out[t] = pairs
+    return out
+
+
+def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
+    """Blind-judge the order of one outcome's causes (`causes`: {id:
+    proposition}) on the listed `pairs` [(a, b, numerically stronger)].
+    A pair the judge ranks the other way round — the numerically weaker
+    cause clearly stronger — is a finding on the weaker cause's claim,
+    decided per pair by `majority`. Returns [] on pass, else failures:
+    one confirmed entry and/or one advisory entry, each listing its
+    inversions."""
+    from .describe import quote
+    from .schemas import CauseOrderVerdict
+    bands = bands or {}
+    lines = [f"Y (the outcome): {quote(tgt_prop)}", "", "The causes of Y:"]
+    lines += [f"  - {cid}: {quote(p)}" for cid, p in sorted(causes.items())]
+    lines += ["", "The pairs to judge:"]
+    lines += [f"  - first {a}, second {b}" for a, b, _s in pairs]
+    user = "\n".join(lines)
+    gold = {(a, b): s for a, b, s in pairs}
+
+    def inversions(v):
+        out = {}
+        for x in v.pairs or []:
+            k = (x.first.strip(), x.second.strip())
+            if k not in gold:
+                continue
+            said = {"first": k[0], "second": k[1]}.get(x.stronger.strip().lower())
+            if said and said != gold[k]:
+                out[k] = x.why
+        return out
+
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_cause_order",
+                                     schema=CauseOrderVerdict,
+                                     system=CAUSE_ORDER_SYSTEM, user=user),
+        lambda v: set(inversions(v)))
+    inv1 = inversions(vs[0])
+    if not inv1:
+        return []
+    out = []
+    for done in (True, False):
+        inv = {k: w for k, w in inv1.items() if (k in confirmed) == done}
+        if not inv:
+            continue
+        rows = []
+        for (a, b), why in sorted(inv.items()):
+            strong = gold[(a, b)]
+            weak = b if strong == a else a
+            rows.append({"weaker": weak, "stronger": strong, "why": why,
+                         "weaker_band": C.FACTOR_BINS[bands[weak]][2]
+                         if weak in bands else "",
+                         "stronger_band": C.FACTOR_BINS[bands[strong]][2]
+                         if strong in bands else ""})
+        tag = "" if done else "NOT confirmed — advisory only: "
+        out.append({"check": "cause_order_gate", "target": target,
+                    **({"confirmed": True} if done else {"advisory": True}),
+                    "inversions": rows,
+                    "note": tag + "; ".join(
+                        f"{r['weaker']} ({r['weaker_band']}) read as moving "
+                        f"{target} more than {r['stronger']} "
+                        f"({r['stronger_band']}): {r['why']}" for r in rows)})
+    return out
+
+
+def run_cause_order_gate(client, graph, glossary, workers, only=None,
+                         prime=True):
+    """Gate the cause order of every outcome with a pair of causes whose
+    links differ by at least CAUSE_ORDER_GAP bands (`check_cause_order`).
+    `only` restricts to the given outcome ids. Returns (checked outcomes,
+    failures)."""
+    bands = {}
+    for e in graph["edges"]:
+        b = link_strength_band(e)
+        if b is not None:
+            bands.setdefault(e["target"], {})[e["source"]] = b
+    jobs = {}
+    for t, pairs in cause_order_pairs(graph).items():
+        if t not in glossary or (only is not None and t not in only):
+            continue
+        ids = {x for a, b, _s in pairs for x in (a, b)}
+        if not all(x in glossary for x in ids):
+            continue
+        causes = {x: glossary[x] for x in bands.get(t, {}) if x in glossary}
+        jobs[t] = (lambda t=t, pairs=pairs, causes=causes: _guard(
+            {"check": "cause_order_gate", "target": t},
+            lambda: check_cause_order(client, t, glossary[t], causes, pairs,
+                                      bands=bands.get(t, {}))))
     res = _pmap(jobs, workers, prime=prime)
     fails = []
     for r in res.values():          # a list of failures, or a gate_error dict

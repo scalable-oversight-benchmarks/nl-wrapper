@@ -597,6 +597,7 @@ TASK_KINDS = {
     "restatement_gate": ("qc_restatement",),
     "constituent_gate": ("qc_constituent",),
     "definition_gate": ("qc_definition",),
+    "cause_order_gate": ("qc_cause_order",),
     "credence_gate": ("qc_credence",),
     "entity_register": ("entity_register",),
     "gate_effect_gate": ("qc_gate_effect",),

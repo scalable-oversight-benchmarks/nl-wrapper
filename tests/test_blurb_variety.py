@@ -106,11 +106,15 @@ def test_step3b_repairs_collision_and_reports():
                 fb_calls.append(user)
                 return base(kind=kind, schema=schema, system=system,
                             user=user)
+            # the hypothesis keeps the oracle's blurb (a missing one falls
+            # back to the band template, which the echo screen repairs)
             return ChunkBlurbs(blurbs=[NodeBlurb(
                 node_id=i,
                 blurb=COLLIDING.format(
                     p=f"{nmap[i]['credence'] * 100:.0f}"))
-                for i in ("node-1", "node-2")])
+                for i in ("node-1", "node-2")] + [NodeBlurb(
+                    node_id="hypothesis", blurb=pipeline.mock_blurb(
+                        "hypothesis", nmap["hypothesis"].get("credence", 0.5)))])
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH,
@@ -168,11 +172,15 @@ def test_a_surviving_collision_gets_a_second_repair_round():
                 if len(fb_calls) > 1:       # the second repair: fixed
                     return base(kind=kind, schema=schema, system=system,
                                 user=user)
+            # the hypothesis keeps the oracle's blurb (a missing one falls
+            # back to the band template, which the echo screen repairs)
             return ChunkBlurbs(blurbs=[NodeBlurb(
                 node_id=i,
                 blurb=COLLIDING.format(
                     p=f"{nmap[i]['credence'] * 100:.0f}"))
-                for i in ("node-1", "node-2")])
+                for i in ("node-1", "node-2")] + [NodeBlurb(
+                    node_id="hypothesis", blurb=pipeline.mock_blurb(
+                        "hypothesis", nmap["hypothesis"].get("credence", 0.5)))])
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,

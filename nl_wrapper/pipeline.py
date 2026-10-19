@@ -813,6 +813,10 @@ def _issue_targets(check, f):
                    for n in o.get("parts") or []])
     if check == "duplicate":
         return [("node", f.get("node"))]
+    if check == "blurb_echo":
+        return [("node", f.get("node"))]
+    if check == "cause_order_gate":
+        return [("node", r.get("weaker")) for r in f.get("inversions") or []]
     if check == "constituent_screen":
         return [("edge", (f.get("part"), f.get("whole")))]
     if check in _EVIDENCE_CHECKS and f.get("node"):
@@ -1077,6 +1081,9 @@ def oracle_mock(graph):
         if kind == "qc_definition":
             from .schemas import DefinitionVerdict
             return DefinitionVerdict()
+        if kind == "qc_cause_order":
+            from .schemas import CauseOrderVerdict
+            return CauseOrderVerdict()
         if kind == "qc_constituent":
             # the oracle judge flags exactly what the deterministic screen
             # would: a part text with a cross-part leak phrase

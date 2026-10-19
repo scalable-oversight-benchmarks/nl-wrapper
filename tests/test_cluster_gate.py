@@ -99,21 +99,33 @@ def test_run_cluster_gate_screen_then_escalate():
     assert f["screen_carrier"] == "one ledger"
 
 
-def test_gate_strand_x_host_branch_flag_is_advisory():
-    """A flag on a gate strand x its own host branch is advisory for now:
-    recorded from the screen alone, never confirmed or repaired."""
+def test_gate_strand_x_host_branch_flag_on_the_gated_link_is_advisory():
+    """A flag on a gate strand x its own host branch is advisory for now
+    when its host-side claim is an end of the gated link (b1 -> hypothesis):
+    recorded from the screen alone, never confirmed or repaired. A flag on
+    another host-branch claim (b2) is confirmed like any other."""
+    calls = []
+
     class _C:
         def structured(self, *, kind, schema, system, user):
-            assert kind == "qc_cluster"        # no confirmation calls
+            calls.append(kind)
+            if kind == "qc_coupling":
+                return CouplingVerdict(coupled=True, carrier="one installation")
             if "claim u1" in user and "claim b2" in user:
                 return StrandScreen(reasoning="", coupled=[
-                    CoupledPair(a="b2", b="u1", carrier="one installation")])
+                    CoupledPair(a=a, b="u1", carrier="one installation")])
             return StrandScreen(reasoning="", coupled=[])
-    host = [p for p in _pairs() if p["host_pair"]]
-    _ks, fails = qc.run_cluster_gate(_C(), host, GL, workers=1)
-    (f,) = fails
-    assert f["advisory"] and f["host_pair"] and f["nodes"] == ["b2", "u1"]
+    (host,) = [p for p in _pairs() if p["host_pair"]]
+    assert host["gated"] == ["b1", "hypothesis"] and host["host_side"] == "a"
+    a = "b1"
+    _ks, (f,) = qc.run_cluster_gate(_C(), [host], GL, workers=1)
+    assert f["advisory"] and f["host_pair"] and f["nodes"] == ["b1", "u1"]
     assert f["strands"] == ["b1", "b1->hypothesis/gate"]
+    assert calls == ["qc_cluster"]             # no confirmation calls
+    a = "b2"
+    _ks, (f,) = qc.run_cluster_gate(_C(), [host], GL, workers=1)
+    assert f["confirmed"] and not f.get("host_pair")
+    assert calls.count("qc_coupling") == 1
 
 
 def test_run_cluster_gate_clean_screens_skip_escalation():

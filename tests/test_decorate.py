@@ -323,7 +323,8 @@ def test_mock_pipeline_flag_combos():
         "requested": {"planning": 2, "claims": 2, "texts": 2},
         "run": {"planning": 0, "claims": 0, "texts": 0}}
     assert sorted(res["qc"]["pass-1"]) == [
-        "band_words", "blurb_variety", "claim_inference", "constituent_screen",
+        "band_words", "blurb_echo", "blurb_variety", "claim_inference",
+        "constituent_screen",
         "dangling", "duplicate", "entity_names", "entity_sources",
         "inference_language", "necessity_words", "negation",
         "observation_overlap", "prop_variety", "prose_warnings",

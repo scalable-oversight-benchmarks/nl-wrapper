@@ -58,9 +58,10 @@ def test_synthetic_relation_is_the_promote_and_inhibit_pairs():
     downs = {f"down:{b[2]}" for b in C.FACTOR_BINS}
     assert {(a, b) for a in ups for b in downs} <= pairs       # every promote pair
     assert {(b, a) for a in ups for b in downs} <= pairs       # every inhibit pair
-    # the production judge, with the probe-only template line on top
-    assert all(it["system"] == qc.FACTOR_GATE_SYSTEM and it["kind"] == "qc_factors"
-               for it in items)
+    # the production judge (its factor instructions, then the reliance
+    # question over the case's claims), with the probe-only template line on top
+    assert all(it["system"].startswith(qc.FACTOR_GATE_SYSTEM)
+               and it["kind"] == "qc_factors" for it in items)
     assert all(it["user"].startswith(P.TEMPLATE_CONTEXT["relation"]) for it in items)
     assert P.TEMPLATE_CONTEXT["relation"] not in qc.FACTOR_GATE_SYSTEM
 

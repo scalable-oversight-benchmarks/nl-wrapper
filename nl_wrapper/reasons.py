@@ -662,6 +662,14 @@ Rules:
   - NEVER ECHO ANOTHER CLAIM. Draw on how the world usually runs, never on
     another claim's content (no "a man alone on the post" when another
     claim is that he was alone).
+  - INVENT NO FACTS OF THIS CASE. The reason comes from how often claims
+    of this kind hold in a world like this one — never from an event,
+    condition, finding, attitude or person of this case that no claim
+    states (no "the night was clear", no "the auditors already had
+    doubts"): such a detail is evidence the case never put on file. The
+    case's setting, as the world line above states it, is fair ground.
+  - GIVE A REASON. A blurb that only states its band ("very unlikely,
+    starting out") is rejected: say why the claim starts where it does.
 """ + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_CREDENCE_RULE + """
 Return a blurb for every listed node id."""
 
@@ -1167,14 +1175,22 @@ _CONSTITUENT_ROLE = {
             "ONE sentence (8-30 words) saying, in the world's own terms, why "
             "the whole cannot have happened unless this part holds — e.g. "
             "\"The policy could not have paid out unless it was still in "
-            "force on the night of the fire.\""),
+            "force on the night of the fire.\" Say exactly what the whole "
+            "needs from this part, in its claim's own terms — the same bound "
+            "or condition the claim states, never a narrower one — so the "
+            "sentence is true as written; strung together with AND, the "
+            "parts' conditions settle the whole fully."),
     "or": ("Its RULE is OR: any ONE part being true guarantees the whole, "
            "and the whole cannot be true when no part is. Each part is a "
            "SUFFICIENT condition of the whole. For each listed part write "
            "ONE sentence (8-30 words) saying, in the world's own terms, why "
            "this part on its own guarantees the whole — e.g. \"A failed "
            "spring hull survey on its own would have cost the ferry its "
-           "river licence.\""),
+           "river licence.\" Say exactly what this part guarantees, in its "
+           "claim's own terms — the same bound or condition the claim "
+           "states, never a broader one — so the sentence is true as "
+           "written; strung together with OR, the parts' conditions "
+           "settle the whole fully."),
 }
 
 

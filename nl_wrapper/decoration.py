@@ -277,6 +277,17 @@ def _route_stale_frame(d, nid):
              f"a fresh blurb for the current claim")]
 
 
+def _route_blurb_echo(d, f):
+    nid = f["node"]
+    if nid not in d.owner:
+        return []
+    return [(("blurb", nid), "echo",
+             f"- your blurb for {nid} only states its band ({f['text']!r}); "
+             f"give the reason, from how such things usually go in a world "
+             f"like this one, that this claim starts where it does, and carry "
+             f"the band word inside that sentence")]
+
+
 def _route_blurb_variety(d, f):
     """A collision pair repairs the entry whose CLAIM is the less bound of
     the two (the other keeps its text). An observation (key
@@ -353,7 +364,27 @@ _EXCEPTION_WORDS = {
 }
 
 
+def _route_presupposition(d, f):
+    """The outcome's wording takes for granted what its cause asserts:
+    rewrite the OUTCOME claim (whichever was written later), so it stands
+    whether or not the cause holds."""
+    s, t = f["source"], f["target"]
+    if t not in d.owner:
+        return []
+    said = f.get("presupposed") or ""
+    words = f" (your words: {said!r})" if said else ""
+    return [(("prop", t), f"presupposes:{s}",
+             f"- your proposition for {t} takes for granted what its cause "
+             f"{s} asserts ({d.glossary.get(s, '')!r}){words}: it could not "
+             f"be stated if {s} were false, and its own truth would vouch "
+             f"for {s}. Write it so that it stands whether or not {s} "
+             f"holds — drop or replace only the words that assume it.{KEEP}"
+             f"{d.terr(t)}")]
+
+
 def _route_restatement(d, f):
+    if f.get("kind") == "presupposes":
+        return _route_presupposition(d, f)
     nn, o, rel = d.nrole(f["source"], f["target"])
     if nn not in d.owner:
         return []
@@ -394,7 +425,8 @@ def _route_restatement(d, f):
                 f"the link certain (an absolute, an 'only', a built-in "
                 f"guarantee, a definition that settles the other claim)."
                 f"{d.terr(nn)}")
-        return [(("prop", nn), f"entailed:{o}", line)]
+        extra = _route_presupposition(d, f) if f.get("presupposed") else []
+        return [(("prop", nn), f"entailed:{o}", line), *extra]
     if (f["source"], f["target"]) in d.conj_pairs:
         line = (f"- your proposition for {nn} merely REWORDS {rel} "
                 f"({d.glossary[o]!r}) — {note}; "
@@ -417,19 +449,32 @@ def _route_edge(d, f):
     """Every edge-gate finding is the RELATION's: "direction" /
     "magnitude" / "mismatch" (the relation answers a weakened version of
     the cause) / "inference" (the clauses argue from the cause to the
-    outcome instead of describing production) -> regenerate it with the
-    miss quoted. The claims are never rewritten here: a restatement is the
-    restatement gate's question, a near-certain pairing its near-entailment
-    question."""
+    outcome instead of describing production) / "relies_on" (the
+    mechanism runs through a fact another claim states; it also rides on
+    the other kinds) -> regenerate it with the miss quoted. The claims are
+    never rewritten here: a restatement is the restatement gate's question,
+    a near-certain pairing its near-entailment question."""
     key = (f["source"], f["target"])
+    relies = [(("reason", key), f"relies_on:{c}",
+               f"- edge {key[0]} -> {key[1]}: your clauses' mechanism relies "
+               f"on what claim {c} states ({d.glossary.get(c, '')!r}"
+               + (f"; your words: {f['relied_words']!r}"
+                  if f.get("relied_words") else "")
+               + f") — that claim is not part of this link, and the case "
+                 f"weighs it on its own; describe how the cause acts on the "
+                 f"outcome through a process of its own, neither assuming "
+                 f"{c} holds nor that it fails; {d.must_read(d.emap[key])}")
+              for c in f.get("relies_on") or []]
+    if f.get("kind") == "relies_on":
+        return relies
     if f.get("kind") == "inference":
         text = f.get("reason_text") or d.relations.get(key, "")
-        return [(("reason", key), "inference",
+        return [*relies, (("reason", key), "inference",
                  f"- edge {key[0]} -> {key[1]}: a blind judge read your "
                  f"clauses ({text!r}) as an INFERENCE from the cause to the "
                  f"outcome, or the cause as evidence of it — {_PRODUCTION}; "
                  f"{d.must_read(d.emap[key])}")]
-    return [(("reason", key), f.get("kind", "edge"),
+    return [*relies, (("reason", key), f.get("kind", "edge"),
              f"- edge {f['source']} -> {f['target']}: {f['note']}; "
              f"{d.must_read(d.emap[key])}")]
 
@@ -733,6 +778,29 @@ def _route_definition(d, f):
     return _route_misfit(d, f)
 
 
+def _route_cause_order(d, f):
+    """An outcome's numerically weaker cause whose CLAIM reads as moving it
+    more than a numerically stronger one: rewrite the weaker claim as a
+    lesser push, keeping its facts. The kind names the stronger cause, so
+    trading one inversion for another is a trade."""
+    t, out = f["target"], []
+    for r in f.get("inversions") or []:
+        w, s = r["weaker"], r["stronger"]
+        if w not in d.owner:
+            continue
+        why = f" ({r['why']})" if r.get("why") else ""
+        out.append((("prop", w), f"cause_order:{s}",
+                    f"- your proposition for {w} reads as moving {t} "
+                    f"({d.glossary.get(t, '')!r}) more than its fellow cause "
+                    f"{s} ({d.glossary.get(s, '')!r}) does{why}, but the case "
+                    f"makes {w}'s link the weaker one ({r.get('weaker_band')} "
+                    f"against {r.get('stronger_band')}). State your claim's "
+                    f"facts as a lesser push on {t} — one condition among "
+                    f"several it needs, not something that nearly brings it "
+                    f"about or rules it out.{KEEP}{d.terr(w)}"))
+    return out
+
+
 def _route_constituent(d, f):
     t = f["whole"]
     if t not in d.owner:
@@ -855,6 +923,21 @@ NODE_GATES = (
               (s, gl.get(s)) for s in d.parts_of.get(k, ()))),
           route=_route_definition, advisory=True,
           enabled=lambda d: bool(d.parts_of)),
+    # the order of an outcome's causes, read from the claims, against the
+    # order of their links' strengths (pairs at least CAUSE_ORDER_GAP
+    # bands apart only)
+    _Gate("cause_order", "cause-order gate", "outcomes",
+          "decorate:2f-cause-order-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_gate(
+              cl, d.graph, gl, d.workers, only=only, prime=prime),
+          universe=lambda d, gl: {t for t, ps in d.cause_pairs.items()
+                                  if t in gl and all(x in gl for a, b, _s in ps
+                                                     for x in (a, b))},
+          fkey=lambda f: f.get("target"),
+          fp=lambda d, k, gl: (gl.get(k), tuple(
+              (c, gl.get(c)) for c in d.cause_ids.get(k, ()))),
+          route=_route_cause_order, advisory=True,
+          enabled=lambda d: bool(d.cause_pairs)),
 )
 
 TEXT_GATES = (
@@ -1007,6 +1090,16 @@ BLURB_VARIETY = _Det(
     count=lambda d, gl: len(d.blurbs) + len(d.evidence_texts),
     route=_route_blurb_variety)
 
+# a starting-credence text that says nothing beyond its band (the
+# writer's fallback, or a blurb shrunk to the band alone)
+BLURB_ECHO = _Det(
+    "blurb_echo", "starting-credence echo screen", "blurbs",
+    check=lambda d, gl: qc_checks.blurb_echoes(
+        {nid: reasons.strip_blurb_frame(b, gl[nid])
+         for nid, b in d.blurbs.items() if b and nid in gl}),
+    count=lambda d, gl: len(d.blurbs),
+    route=_route_blurb_echo)
+
 # a blurb whose frame quotes a proposition that has since been rewritten
 STALE_FRAMES = _Det(
     "stale_blurb_frames", "stale blurb frames", "blurbs",
@@ -1151,7 +1244,7 @@ CONSTITUENT_SCREEN = _Det(
 #: the text phase's zero-call checks, in the order their findings are
 #: listed (and merged into repairs); the entity checks read the register
 TEXT_DETS = (STALE_FRAMES, INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
-             BLURB_VARIETY, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN,
+             BLURB_ECHO, BLURB_VARIETY, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN,
              ENTITY_SOURCES, ENTITY_NAMES, PROSE_WARNINGS)
 _REGISTER_DETS = {"entity_sources", "entity_names"}
 #: gates whose judgment reads the register (its cross-strand hints): in a
@@ -1161,7 +1254,7 @@ DETS = (*STEP1_DETS, *TEXT_DETS)
 
 # the persisted qc_report layout (see structure_qc_report)
 QC_DET = ("duplicate", "negation", "dangling", "verdict", "claim_inference", "prop_variety",
-          "blurb_variety", "stale_blurb_frames", "inference_language",
+          "blurb_echo", "blurb_variety", "stale_blurb_frames", "inference_language",
           "band_words", "necessity_words", "observation_overlap",
           "constituent_screen", "entity_sources", "entity_names",
           "prose_warnings")
@@ -1215,6 +1308,12 @@ class Decoration:
         # gate universes fixed by the graph (co-parent sets exempt
         # conjunction members; gate families; every claim's linked claims)
         self.mpt = qc_checks.coparent_sets(graph)
+        # the cause-order gate's outcomes, and every cause its judgment reads
+        self.cause_pairs = qc_checks.cause_order_pairs(graph)
+        self.cause_ids = {t: sorted({e["source"] for e in graph["edges"]
+                                     if e["target"] == t
+                                     and qc_checks.link_strength_band(e) is not None})
+                          for t in self.cause_pairs}
         self.ufam = qc_checks.gate_families(graph)
         self.linked_of = qc_checks.linked_claims(graph)
         # cluster-gate membership is fixed once annotation is done; texts

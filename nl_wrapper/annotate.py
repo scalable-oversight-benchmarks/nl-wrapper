@@ -685,6 +685,18 @@ def _part_role(op):
     return f"one of its parts under the rule '{op}'"
 
 
+#: a note under the part's rule, per operator: how the parts together
+#: describe the whole, and (AND) a comparison whole's bounded parts
+_PART_NOTE = {
+    "and": (". If the whole compares two quantities, state a BOUND on one "
+            "side, at a threshold shared with its fellow parts (\"Bob was "
+            "driving at over 30 mph\"), never an exact figure the whole could "
+            "do without (\"at 40 mph\"); joined by AND, the parts must "
+            "settle the whole fully"),
+    "or": ("; joined by OR, the parts must settle the whole fully"),
+}
+
+
 #: the definitional whole's line, per operator: ONE fact of its own, tied
 #: to its parts as necessary (AND) or sufficient (OR) conditions, with one
 #: worked example each
@@ -693,10 +705,15 @@ _WHOLE_RULE = {
             "them, never a list, summary or rewording of them — that cannot "
             "be true unless every one of them is true, and that all of them "
             "together guarantee: each is a NECESSARY condition of it, and it "
-            "contradicts none of them. (E.g. whole \"Halvard's Harrow Mill "
-            "policy paid out in full\" over \"The policy was in force on the "
-            "night of the fire\" and \"The loss adjuster ruled the fire "
-            "accidental\".)"),
+            "contradicts none of them. (E.g. whole \"Bob was speeding\" over "
+            "\"Bob was driving at over 30 mph\" and \"The road's limit was "
+            "no higher than 30 mph\".) A whole may compare two quantities, as "
+            "this one does (his speed above the road's limit): then each part "
+            "states a BOUND on one side, at one threshold the parts share, "
+            "never an exact figure the whole could do without (\"Bob was "
+            "driving at 40 mph\"). Joined by AND, the "
+            "parts must settle the whole fully: once every one of them is "
+            "known, nothing the whole asserts is left open."),
     "or": ("Write it as ONE fact of its own — a DIFFERENT fact from each of "
            "them, never a list, summary or rewording of them — that ANY ONE "
            "of them guarantees on its own, and that cannot be true when none "
@@ -704,7 +721,9 @@ _WHOLE_RULE = {
            "contradicts none of them. (E.g. whole \"The Merrow ferry lost "
            "its river licence\" over \"The ferry failed its spring hull "
            "survey\" and \"The ferry's master was convicted of carrying "
-           "passengers drunk\".)"),
+           "passengers drunk\".) Joined by OR, the parts must settle the "
+           "whole fully: once every one of them is known, nothing the whole "
+           "asserts is left open."),
 }
 
 
@@ -855,7 +874,7 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
                       f"DIFFERENT fact from {t} that is genuinely such a "
                       f"condition of it in this world — never a cause of "
                       f"it, never a rewording of it, never contradicting "
-                      f"or presupposing it")
+                      f"or presupposing it{_PART_NOTE.get(op, '')}")
     if len(as_effect_of) > 1:
         nb.append(f"    it is ONE outcome with "
                   f"{len(as_effect_of)} causes above: each must be able "

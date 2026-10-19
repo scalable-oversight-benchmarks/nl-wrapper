@@ -86,8 +86,10 @@ Three consequences shape every expectation below:
   likelier has up > 1 > down; one that makes it less likely the reverse.
   The two sizes can differ, and each half of the text must carry its own
   size. Neither half may say the outcome happened or did not.
-- **Definitional link.** The whole is a DIFFERENT fact from each of its
-  parts, tied to them by conditions, not identity:
+- **Definitional link.** A definitional link is not causal: it breaks the
+  whole into parts so that each can have its own causes and effects, and
+  the parts' truth settles the whole's. The whole is a DIFFERENT fact from
+  each of its parts, tied to them by conditions, not identity:
   - under AND, the whole cannot be true unless every part is true, and
     all the parts together guarantee it — each part is a necessary
     condition;
@@ -95,7 +97,9 @@ Three consequences shape every expectation below:
     cannot be true when no part is — each part is a sufficient condition.
 
   Check that each part really is such a condition in the world described,
-  and that no part contradicts the whole. A part's text says what the part
+  and that no part contradicts the whole. A part that pins an exact figure
+  where the whole needs only a bound ("at 40 mph" where "over 30 mph"
+  would do) leaves the whole able to hold with the part false — flag it. A part's text says what the part
   is a condition FOR ("could not have happened unless …", "on its own
   guarantees …"), never that the part IS the whole or a clue to it. It
   talks about that part and the whole, nothing more, and never hints at
