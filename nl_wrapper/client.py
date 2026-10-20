@@ -119,6 +119,21 @@ _WARMED: dict = {}
 _WARMED_LOCK = threading.Lock()
 
 
+def warm_wait(system, model=None):
+    """Wait for a first call on this system prompt that is still in flight
+    (any model when `model` is None), WITHOUT entering `cache_warmup`: a
+    caller about to take a concurrency slot waits here first, so a call
+    held for the cache never sits on a slot another prompt's call could
+    use. No first call in flight: returns at once."""
+    h = hashlib.sha1((system or "").encode("utf-8")).hexdigest()
+    with _WARMED_LOCK:
+        pending = [ev for (m, hh), ev in _WARMED.items()
+                   if hh == h and (model is None or m == model)
+                   and not ev.is_set()]
+    for ev in pending:
+        ev.wait(CACHE_WARMUP_WAIT_S)
+
+
 @contextmanager
 def cache_warmup(model, system):
     """Hold this call until the first call with the same (model, system) has
@@ -598,6 +613,7 @@ TASK_KINDS = {
     "constituent_gate": ("qc_constituent",),
     "definition_gate": ("qc_definition",),
     "cause_order_gate": ("qc_cause_order",),
+    "link_consistency_gate": ("qc_link_consistency",),
     "credence_gate": ("qc_credence",),
     "entity_register": ("entity_register",),
     "gate_effect_gate": ("qc_gate_effect",),

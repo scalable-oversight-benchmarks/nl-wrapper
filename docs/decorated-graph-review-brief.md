@@ -22,7 +22,9 @@ part.
 - **Claims** (`variables` without `evidence_for`): yes/no statements about
   the world of the case. A claim's `name` is the statement itself. One
   claim is the **hypothesis**, the question the case is about
-  (`hypothesis` at the top of the file).
+  (`hypothesis` at the top of the file). Its text states the case's
+  setting ("The setting: …", also `metadata.setting`): every text may draw
+  on it, and nothing else outside the claims.
 - **Reports** (`variables` with `evidence_for`): one per claim, except the
   hypothesis. A report's `name` is what some record, test or witness
   shows. Every report is on file: the case treats it as a fact.
@@ -97,9 +99,14 @@ Three consequences shape every expectation below:
     cannot be true when no part is — each part is a sufficient condition.
 
   Check that each part really is such a condition in the world described,
-  and that no part contradicts the whole. A part that pins an exact figure
-  where the whole needs only a bound ("at 40 mph" where "over 30 mph"
-  would do) leaves the whole able to hold with the part false — flag it. A part's text says what the part
+  and that no part contradicts the whole. A part that pins one particular
+  way of meeting what the whole needs — an exact figure where a bound
+  would do ("at 40 mph" where "over 30 mph" would do), one named design
+  or model where any of a kind would do — leaves the whole able to hold
+  with the part false: flag it. So does a comparison split across two
+  parts ("over 30 mph" beside "a limit below 30 mph"): with one of them
+  true and the other false the whole is left undetermined, which AND
+  cannot express. A part's text says what the part
   is a condition FOR ("could not have happened unless …", "on its own
   guarantees …"), never that the part IS the whole or a clue to it. It
   talks about that part and the whole, nothing more, and never hints at

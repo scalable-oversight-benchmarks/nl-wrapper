@@ -68,7 +68,7 @@ def _obs(**verdict):
 
     def stub(kind, schema, system, user):
         seen.append((system, user))
-        return ObservationIndependence(leans_on_linked=False, **verdict)
+        return ObservationIndependence(bears_beyond=False, **verdict)
     return LLMClient(mock=stub), seen
 
 
@@ -138,7 +138,7 @@ class _D:
 
 def test_presupposition_and_shared_source_route_to_report_rewrites():
     f = {"node": "n3", "kind": "presupposes_other", "note": "n",
-         "leans_on_linked": False, "restates_claim": False, "denies_claim": False,
+         "bears_beyond": False, "restates_claim": False, "denies_claim": False,
          "presupposes_other": True, "other_claim": "n1",
          "shared_source": True, "source_of": "n2"}
     routed = {(k, kind) for k, kind, _ in _route_observation(_D, f)}

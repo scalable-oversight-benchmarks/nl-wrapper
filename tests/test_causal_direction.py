@@ -371,7 +371,7 @@ def test_routes_use_their_own_kinds_and_channels():
         d, {**f, "kind": "inference", "reason_text": d.relations[key]})
     (k3, kind3, line3), = decoration._route_inference_language(
         d, {**f, "kind": "inference_language", "phrases": ["suggests"]})
-    assert k1 == ("prop", "node-1") and kind1 == "not_produced"
+    assert k1 == ("prop", "node-1") and kind1 == "not_produced:hypothesis"
     assert k2 == ("reason", key) and kind2 == "inference"
     assert k3 == ("reason", key) and kind3 == "inference_language"
     assert "a standing fact" in line1 and "'suggests'" in line3

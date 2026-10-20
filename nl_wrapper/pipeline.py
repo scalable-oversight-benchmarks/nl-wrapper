@@ -650,7 +650,8 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                      "credence_reason": credence_reason,
                      "relation_template": relation_template,
                      "relation_reason": relation_reason},
-            log=log, qc_final=(qc_report or {}).get("final"))
+            log=log, qc_final=(qc_report or {}).get("final"),
+            setting=getattr(p["topic"], "world", None))
     p["rep"].stage(f"Stage 3 · decorate "
                    f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
     usage = client.usage_total()
@@ -773,15 +774,19 @@ def preflight_report(bad):
 
 
 def _write_document(loaded, gold, evidence_observed=None, compose=None,
-                    log=None, qc_final=None):
+                    log=None, qc_final=None, setting=None):
     """The decorated 1.x document, written through pf's writer in the
     decoration format (docs/document-format.md). `qc_final` (the QC
     report's `final` section) marks every item whose text shipped with an
-    unresolved issue. Returns the JSON text."""
+    unresolved issue. `setting` (the topic's world line) is stated in the
+    hypothesis's text — where a reader sees it — and kept as the
+    document's `metadata.setting`. Returns the JSON text."""
     return causal_graph.write_back(
         loaded, evidence_observed=evidence_observed, drop_evidence_labels=True,
+        graph_metadata={"setting": setting} if setting else None,
         **_document_fields(gold, compose or {}, log=log,
-                           unresolved=unresolved_items(qc_final or {})))
+                           unresolved=unresolved_items(qc_final or {}),
+                           setting=setting))
 
 
 #: checks whose node-level findings concern a claim's OBSERVATION: they mark
@@ -808,15 +813,17 @@ def _issue_targets(check, f):
                 for p in (f.get("parts") or [])]
     if check == "definition_gate":
         return ([("edge", (m.get("part"), f.get("whole")))
+                 if m.get("part") != "*" else ("node", f.get("whole"))
                  for m in f.get("misfits") or []]
                 + [("node", n) for o in f.get("overlaps") or []
                    for n in o.get("parts") or []])
     if check == "duplicate":
         return [("node", f.get("node"))]
+    if check == "link_consistency_gate":
+        return [("edge", (s, f.get("target"))) for c in f.get("conflicts") or []
+                for s in c.get("pair") or []]
     if check == "blurb_echo":
         return [("node", f.get("node"))]
-    if check == "cause_order_gate":
-        return [("node", r.get("weaker")) for r in f.get("inversions") or []]
     if check == "constituent_screen":
         return [("edge", (f.get("part"), f.get("whole")))]
     if check in _EVIDENCE_CHECKS and f.get("node"):
@@ -860,13 +867,26 @@ def unresolved_items(final):
     for k in (*QC_DET, "unreasoned_edges"):
         for f in final.get(k) or []:
             add(k, f)
+    # texts that were never written (reports, starting credences, gate and
+    # part texts; unreasoned edges are listed above)
+    for group, ids in (final.get("unwritten") or {}).items():
+        for ident in ids:
+            item = ({"evidence": ("evidence", ident), "blurb": ("node", ident),
+                     "constituent": ("node", ident)}.get(group)
+                    or ("edge", tuple(ident.split("->")[0::2])))
+            lines = out.setdefault(item, [])
+            what = {"evidence": "report", "blurb": "starting-credence text",
+                    "gate_text": "gate text", "constituent": "part text"}.get(group, group)
+            line = f"unwritten: no {what} was ever written — generation failed"
+            if line not in lines:
+                lines.append(line)
     for k in QC_GATES:
         for f in (final.get(k) or {}).get("remaining") or []:
             add(k, f)
     return out
 
 
-def _document_fields(gold, compose, log=None, unresolved=None):
+def _document_fields(gold, compose, log=None, unresolved=None, setting=None):
     """write_back's keyword arguments for the decoration format: every
     claim and every edge gets `metadata.decorations = {numeric, template,
     fuzzy}` and `description` = template + fuzzy (per the composition
@@ -888,12 +908,15 @@ def _document_fields(gold, compose, log=None, unresolved=None):
     prop = {nid: n["proposition"] for nid, n in nodes.items()}
     # claims
     for nid, n in nodes.items():
-        tmpl = describe.claim_template(n)
+        tmpl = describe.claim_template(n, setting)
         fuzzy = reasons.strip_blurb_frame(n.get("credence_reason"), n["proposition"])
         names[nid] = n["proposition"]
         descs[nid] = describe.compose_description(tmpl, fuzzy, use_template=ct,
                                                   use_fuzzy=cr)
-        meta[nid] = dec(describe.claim_numeric(n), tmpl, fuzzy)
+        if n.get("hypothesis") and setting and not (ct or not fuzzy):
+            # no template in the description: the setting is still said
+            descs[nid] = f"{describe._setting_line(setting).strip()} {descs[nid]}"
+        meta[nid] = dec(describe.claim_numeric(n, setting), tmpl, fuzzy)
     # causal edges
     for e in gold["edges"]:
         key = (e["source"], e["target"])
@@ -1084,6 +1107,9 @@ def oracle_mock(graph):
         if kind == "qc_cause_order":
             from .schemas import CauseOrderVerdict
             return CauseOrderVerdict()
+        if kind == "qc_link_consistency":
+            from .schemas import LinkConsistencyVerdict
+            return LinkConsistencyVerdict()
         if kind == "qc_constituent":
             # the oracle judge flags exactly what the deterministic screen
             # would: a part text with a cross-part leak phrase
@@ -1137,7 +1163,7 @@ def oracle_mock(graph):
             return StrandScreen(reasoning="", coupled=[])
         if kind == "qc_observation":
             from .schemas import ObservationIndependence
-            return ObservationIndependence(leans_on_linked=False,
+            return ObservationIndependence(bears_beyond=False,
                                            restates_claim=False)
         if kind == "topic":
             # hypothesis follows the mock's "claim <id> holds" pattern like

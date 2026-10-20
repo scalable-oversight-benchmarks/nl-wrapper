@@ -4,7 +4,8 @@ nl-wrapper writes its main output, `decorated-causal-graph.json`, as a
 probability-flow causal-graph document (pf 1.4.2 or later) with the decoration
 text laid out as described here. The graph, its CPDs and every number are the
 input document's; decoration adds names, descriptions and
-`metadata.decorations`.
+`metadata.decorations`, and the document's `metadata.setting`: the case's
+world line, also stated in the hypothesis's text.
 
 ## The three decoration fields
 
@@ -44,7 +45,9 @@ Items with no open issue have no `unresolved` field; the full record is
   anything else in the case is revealed) in band words, without restating the
   proposition: "Before anything else in the case is revealed, this claim is as
   likely as not to be true." The hypothesis begins "This is the question in
-  dispute."; an axiom (a root at credence 1) reads "This is taken as given".
+  dispute." and then states the case's setting, "The setting: …" (the world
+  line every text may draw on, so a reader sees it too); an axiom (a root at
+  credence 1) reads "This is taken as given".
 - `numeric`: "… this claim has a probability of 0.4214 of being true."
 - `fuzzy`: the starting-credence blurb, a sourceless stance that refers to the
   claim as "this".

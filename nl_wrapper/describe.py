@@ -269,26 +269,35 @@ def fmt_number(x):
     return s or "0"
 
 
-def claim_template(node):
-    """A claim's starting credence in band words, without its proposition."""
+def _setting_line(setting):
+    """The case's setting, said once, on the hypothesis: the world line
+    the case is written in, so a reader sees the context every text may
+    draw on."""
+    s = " ".join(str(setting or "").split()).rstrip(".")
+    return f" The setting: {s}." if s else ""
+
+
+def claim_template(node, setting=None):
+    """A claim's starting credence in band words, without its proposition;
+    the hypothesis also states the case's `setting` (the world line)."""
     if pf_core.is_axiom(node):
         return "This is taken as given — stipulated and beyond dispute by all parties."
     pred = _predicate(node.get("credence", 0.5))
     if node.get("hypothesis"):
-        return (f"This is the question in dispute. Before anything else is "
-                f"revealed, it {pred}.")
+        return (f"This is the question in dispute.{_setting_line(setting)} "
+                f"Before anything else is revealed, it {pred}.")
     return f"Before anything else in the case is revealed, this claim {pred}."
 
 
-def claim_numeric(node):
+def claim_numeric(node, setting=None):
     """`claim_template` with the band phrase replaced by the exact
     starting credence."""
     pred = f"has a probability of {fmt_number(node.get('credence', 0.5))} of being true"
     if pf_core.is_axiom(node):
         return f"This is taken as given: it {pred}."
     if node.get("hypothesis"):
-        return (f"This is the question in dispute. Before anything else is "
-                f"revealed, it {pred}.")
+        return (f"This is the question in dispute.{_setting_line(setting)} "
+                f"Before anything else is revealed, it {pred}.")
     return f"Before anything else in the case is revealed, this claim {pred}."
 
 

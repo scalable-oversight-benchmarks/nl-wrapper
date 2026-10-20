@@ -107,7 +107,7 @@ def test_qc_schemas_answer_fields_first():
                        (schemas.EvidenceFactorEstimate, "factor"),
                        (schemas.RestatementVerdict, "restatement"),
                        (schemas.IndependenceVerdict, "independent"),
-                       (schemas.ObservationIndependence, "leans_on_linked")):
+                       (schemas.ObservationIndependence, "bears_beyond")):
         order = list(cls.model_fields)
         assert order[0] == first, (cls.__name__, order)
         assert order[-1] == "reasoning", (cls.__name__, order)

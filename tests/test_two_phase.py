@@ -64,7 +64,15 @@ def test_checks_of_a_pass_judge_concurrently_within_the_bound():
                 if state["kinds_live"] - {kind}:
                     state["overlap"] = True
                 state["kinds_live"].add(kind)
-            time.sleep(0.02)
+            # hold the call (up to 0.1 s) until a call of another check is in
+            # flight: a pass that runs its checks concurrently overlaps them
+            # every time, a serial one never does
+            for _ in range(10):
+                with lock:
+                    if state["kinds_live"] - {kind}:
+                        state["overlap"] = True
+                        break
+                time.sleep(0.01)
         try:
             return base(kind=kind, schema=schema, system=system, user=user)
         finally:
@@ -159,3 +167,66 @@ def test_the_cluster_gate_waits_for_the_claims_register_and_gets_its_hint():
         pytest.skip("the fixture has no strand pairs to screen")
     assert order.index("entity_register") < order.index("qc_cluster")
     assert any("'the Vell ledger'" in s for s in screens)
+
+
+def _report_dropping(doc, drop, times):
+    """An oracle whose evidence writer leaves `drop`'s report out of its
+    first `times` replies that ask for it (the writer's validation then
+    fails, as s145's n1 report did on 2026-10-19)."""
+    base = pipeline.oracle_mock(doc)
+    asked = []
+
+    def stub(kind, schema, system, user):
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        if kind == "evidence" and f"[{drop}]" not in user and drop in user:
+            asked.append(user)
+            if times is None or len(asked) <= times:
+                out = out.model_copy(update={"evidence": [
+                    e for e in out.evidence if e.node_id != drop]})
+        return out
+    return stub, asked
+
+
+def test_a_report_never_written_is_generated_in_the_text_phase():
+    import pytest
+    pf = pytest.importorskip("probability_flow")
+    if not hasattr(pf, "CausalGraph"):
+        pytest.skip("probability-flow 1.x not on the path")
+    from _cg_fixture import build, ids
+    g = build()
+    doc, a = g.to_json(), ids(g)["A"]
+    stub, asked = _report_dropping(doc, a, times=2)   # both generation tries
+    res = pipeline.run(LLMClient(mock=stub), doc, **NOLOG)
+    assert len(asked) == 3                     # generation x2, then the repair wave
+    assert res["qc"]["final"]["unwritten"] == {}
+    assert res["qc"]["texts"]["rounds"][0]["repaired"]["unwritten_generated"] == 1
+
+
+def test_a_report_still_missing_is_an_issue_on_its_item():
+    import pytest
+    pf = pytest.importorskip("probability_flow")
+    if not hasattr(pf, "CausalGraph"):
+        pytest.skip("probability-flow 1.x not on the path")
+    from _cg_fixture import build, ids
+    g = build()
+    doc, a = g.to_json(), ids(g)["A"]
+    stub, _asked = _report_dropping(doc, a, times=None)
+    res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1, **NOLOG)
+    final = res["qc"]["final"]
+    assert final["unwritten"] == {"evidence": [a]} and final["issues"] >= 1
+    assert ("evidence", a) in pipeline.unresolved_items(final)
+
+
+def test_the_document_carries_the_setting():
+    import pytest
+    pf = pytest.importorskip("probability_flow")
+    if not hasattr(pf, "CausalGraph"):
+        pytest.skip("probability-flow 1.x not on the path")
+    from _cg_fixture import build
+    doc = build().to_json()
+    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, **NOLOG)
+    out = json.loads(res["document"])
+    world = res["topic"].world if hasattr(res["topic"], "world") else res["topic"]["world"]
+    assert out["metadata"]["setting"] == world
+    hyp = next(v for v in out["variables"] if v["id"] == out["hypothesis"])
+    assert "The setting: " in hyp["description"]

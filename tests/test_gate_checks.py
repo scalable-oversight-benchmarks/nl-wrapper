@@ -53,7 +53,7 @@ class _D:
 def test_dependent_gate_is_rewritten_never_the_source():
     f = {"edge": ["s", "t"], "offending": ["s", "u"], "note": "n"}
     ((key, kind, _line),) = _route_gate_family(_D, f)
-    assert key == ("prop", "u") and kind == "gate_family"
+    assert key == ("prop", "u") and kind.startswith("gate_family:")
 
 
 # ── the mechanism matches the effect ───────────────────────────────────────

@@ -208,3 +208,44 @@ def test_cache_warmup_holds_a_prompt_until_its_first_call_finishes():
             raise RuntimeError("first call failed")
     with cache_warmup("m", "warmup-test-C"):          # released, no wait
         pass
+
+
+def test_a_call_held_for_the_cache_waits_without_a_slot():
+    """`_Slots`: with two slots, a call waiting for its prompt's first call
+    does not take the second slot — a call on another prompt runs while
+    the first is still in flight."""
+    import threading
+    import time
+
+    from nl_wrapper.client import cache_warmup
+    from nl_wrapper.decoration import _Slots
+    order, release = [], threading.Event()
+
+    class _C:
+        def structured(self, *, kind, schema, system, user):
+            with cache_warmup("m", system):
+                order.append(user)
+                if user == "first":
+                    release.wait(5)
+                    order.append("first done")
+            return None
+
+    s = _Slots(_C(), 2)
+    def call(u, sysp):
+        return threading.Thread(target=lambda: s.structured(
+            kind="k", schema=None, system=sysp, user=u))
+    t1 = call("first", "slots-test-A")
+    t1.start()
+    while not order:
+        time.sleep(0.01)
+    t2 = call("same", "slots-test-A")
+    t2.start()
+    time.sleep(0.05)                     # "same" is now waiting for "first"
+    t3 = call("other", "slots-test-B")
+    t3.start()
+    t3.join(2)
+    assert "other" in order and "first done" not in order
+    release.set()
+    for th in (t1, t2):
+        th.join(5)
+    assert order.index("same") > order.index("first done")

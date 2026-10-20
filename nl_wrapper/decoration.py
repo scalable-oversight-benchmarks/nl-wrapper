@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from . import annotate, causal_graph, chunking, gating, reasons, strands
 from . import calibration as C
 from . import qc as qc_checks
+from .client import warm_wait
 from .util import pmap as _parallel
 from .util import trunc as _trunc
 
@@ -100,23 +101,26 @@ class Ratchet:
         it = self._items.get(key)
         if it is None:
             self._items[key] = {"baseline": current_text,
-                                "notes": {kind: line}}
+                                "notes": {kind: line}, "reverted": False}
             return False
         revert = (kind not in it["notes"]
                   and current_text is not None
                   and current_text != it["baseline"])
         it["notes"][kind] = line
+        it["reverted"] = it.get("reverted", False) or revert
         return revert
 
     def baseline(self, key):
         return self._items[key]["baseline"]
 
     def feedback(self, key):
-        """The item's full accumulated feedback lines: its single crafted
-        line, or — once repairs have traded violations — every violation
-        seen, under a fix-all-at-once header."""
-        notes = list(self._items[key]["notes"].values())
-        if len(notes) == 1:
+        """The item's full accumulated feedback: one crafted line per
+        distinct finding, from every check that flagged it, this round and
+        the phase's earlier rounds; once a repair has traded violations
+        (and the text was reverted), under a fix-all-at-once header."""
+        it = self._items[key]
+        notes = list(it["notes"].values())
+        if len(notes) == 1 or not it.get("reverted"):
             return notes
         return (["- this item has been flagged for MULTIPLE distinct "
                  "problems across repair attempts (its text has been "
@@ -129,7 +133,10 @@ class _Slots:
     """A client view whose calls share one bound of `n` in flight: the
     checks of a QC pass judge CONCURRENTLY, each fanning out on its own,
     and this keeps the whole pass within the run's concurrency (the harness
-    backend bypasses nl_wrapper's own caps). Everything else delegates."""
+    backend bypasses nl_wrapper's own caps). A call whose system prompt
+    has a first call still in flight waits for it BEFORE taking a slot
+    (`client.warm_wait`), so calls held for the prompt cache never sit on
+    slots another check could use. Everything else delegates."""
 
     def __init__(self, client, n):
         import threading
@@ -140,10 +147,12 @@ class _Slots:
         return getattr(self._client, name)
 
     def structured(self, **kw):
+        warm_wait(kw.get("system"))
         with self._sem:
             return self._client.structured(**kw)
 
     def text(self, **kw):
+        warm_wait(kw.get("system"))
         with self._sem:
             return self._client.text(**kw)
 
@@ -191,7 +200,7 @@ def _route_negation(d, f):
     nn, o, rel = d.nrole(f["source"], f["target"])
     if nn not in d.owner:
         return []
-    return [(("prop", nn), "negation",
+    return [(("prop", nn), f"negation:{o}",
              f"- your proposition for {nn} is a near-{f['kind']} of {rel} "
              f"({d.glossary[o]!r}) — "
              + ("a cause must be a separate condition, act, or event; "
@@ -217,7 +226,7 @@ def _route_dangling(d, f):
     nid = f["node"]
     if nid not in d.owner:
         return []
-    return [(("prop", nid), "dangling",
+    return [(("prop", nid), f"dangling:{f['phrase']}",
              f"- your proposition for {nid} contains {f['phrase']!r} — a "
              f"reference a reader cannot resolve from this claim alone "
              f"(claims are revealed in isolation); name the referent inside "
@@ -229,7 +238,7 @@ def _route_verdict(d, f):
     nid = f["node"]
     if nid not in d.owner:
         return []
-    return [(("prop", nid), "verdict",
+    return [(("prop", nid), f"verdict:{f['phrase']}",
              f"- your proposition for {nid} rules on a causal question "
              f"({f['phrase']!r}) — a verdict, not a cause; state the "
              f"condition, act, or event itself and leave what it does to the "
@@ -301,13 +310,13 @@ def _route_blurb_variety(d, f):
     if nid not in d.owner:
         return []
     if later.endswith(_EV_SUFFIX):
-        return [(("evidence", nid), "variety",
+        return [(("evidence", nid), f"variety:{other}",
                  f"- your observation for {nid} shares the instrument or "
                  f"wording {f['phrase']!r} with another entry ({other}) — "
                  f"use a clearly DIFFERENT instrument and source, with a "
                  f"keeper and place of its own (never an office, register or "
                  f"district another claim names)")]
-    return [(("blurb", nid), "variety",
+    return [(("blurb", nid), f"variety:{other}",
              f"- your blurb for {nid} shares the wording "
              f"{f['phrase']!r} with the blurb for {other} — write a "
              f"clearly DIFFERENT framing and colour; a blurb names no "
@@ -317,7 +326,7 @@ def _route_blurb_variety(d, f):
 def _route_coparent(d, f):
     # the most-bound offending channel keeps its text, the rest are
     # replaced; the hypothesis is never rewritten
-    return [(("prop", nid), "coparent",
+    return [(("prop", nid), f"coparent:{f.get('target')}",
              f"- {nid} reads as correlated with a co-parent cause of the "
              f"same outcome ({f['note']}); remove what ties it to that "
              f"cause — the shared thing named — so the two causes hold or "
@@ -329,7 +338,7 @@ def _route_gate_family(d, f):
     s, t = f["edge"]
     # the most-bound member of the family keeps its text (in practice the
     # source, which the main chain is written against)
-    out = [(("prop", nid), "gate_family",
+    out = [(("prop", nid), f"gate_family:{s}->{t}",
             gating.repair_line(nid, s, t, f["note"],
                                gating.effect_of(d.graph, nid, s, t))
             + KEEP + d.terr(nid))
@@ -408,7 +417,7 @@ def _route_restatement(d, f):
                     f"a standing fact the world had all along, a sign one "
                     f"would merely infer from the cause, or something "
                     f"independent of it.{d.terr(nn)}")
-        return [(("prop", nn), "not_produced", line)]
+        return [(("prop", nn), f"not_produced:{o}", line)]
     if f.get("kind") == "entailed":
         # the two claims leave a half of a probabilistic link no ordinary
         # exception: loosen the narrated claim, keeping its facts
@@ -442,7 +451,7 @@ def _route_restatement(d, f):
                 f"{note}; write a genuinely different "
                 f"{'cause' if nn == f['source'] else 'effect'} (different "
                 f"condition, actor, mechanism).{d.terr(nn)}")
-    return [(("prop", nn), "restatement", line)]
+    return [(("prop", nn), f"restatement:{o}", line)]
 
 
 def _route_edge(d, f):
@@ -573,12 +582,25 @@ def _route_credence(d, f):
     nid = f["node"]
     if nid not in d.owner:
         return []
+    words = f" ({f['grounds_words']!r})" if f.get("grounds_words") else ""
+    out = [(("blurb", nid), f"grounds:{c}",
+            f"- your blurb for {nid} rests on what claim {c} states "
+            f"({d.glossary.get(c, '')!r}){words}: a starting credence comes from "
+            f"how often claims like this hold in a world like this one, never "
+            f"from another claim's content") for c in f.get("leans_on") or []]
+    if f.get("invented"):
+        out.append((("blurb", nid), "grounds:invented",
+                    f"- your blurb for {nid} introduces a fact of this case "
+                    f"that no claim states{words}: give the reason from how "
+                    f"such things usually go in a world like this one"))
+    if f.get("kind") == "grounds":
+        return out
     got = C.credence_to_phrase(f.get("graded_credence", 0.5))
     want = C.credence_to_phrase(f.get("gold_credence", 0.5))
-    return [(("blurb", nid), "credence",
-             f"- your blurb for {nid} reads as {got!r}, but the claim's "
-             f"starting credence is {want!r}: state that stance plainly, "
-             f"carrying the band word {want!r} (or a close equivalent)")]
+    return out + [(("blurb", nid), "credence",
+                   f"- your blurb for {nid} reads as {got!r}, but the claim's "
+                   f"starting credence is {want!r}: state that stance plainly, "
+                   f"carrying the band word {want!r} (or a close equivalent)")]
 
 
 def _route_evidence(d, f):
@@ -590,11 +612,10 @@ def _route_evidence(d, f):
 
 def _route_observation(d, f):
     """Every verdict of the observation gate regenerates the evidence text:
-    "leans_on_linked" (kind "observation_gate"), "restates_claim" (kind
-    "observation_restates", with the re-asserting words quoted) and
-    "denies_claim" (kind "observation_denies", with the denying words
-    quoted). A failure dict without the flags (older shape) is a
-    linked-claim one."""
+    "bears_beyond" (kind "observation_beyond:<claim>": screening off),
+    "restates_claim" (kind "observation_restates", with the re-asserting
+    words quoted), "denies_claim" (kind "observation_denies", with the
+    denying words quoted), presupposition and a shared source."""
     nid = f["node"]
     if nid not in d.owner:
         return []
@@ -619,14 +640,17 @@ def _route_observation(d, f):
                     f"either way: name a procedure, record or measurement "
                     f"and what it registered, whose bearing on the claim "
                     f"the effect sentence states"))
-    if f.get("leans_on_linked", not ({"restates_claim", "presupposes_other",
-                                     "shared_source"} & set(f))):
-        out.append((("evidence", nid), "observation_gate",
-                    f"- your observation for {nid} rests on a LINKED claim "
-                    f"({f['note']}); the instrument must read on this claim's "
-                    f"own condition through its own record — cite, presuppose "
-                    f"or report nothing of its causes, effects, fellow parts "
-                    f"or gates"))
+    if f.get("bears_beyond"):
+        other = f.get("beyond_claim", "")
+        why = f" ({f['beyond_why']})" if f.get("beyond_why") else ""
+        out.append((("evidence", nid), f"observation_beyond:{other}",
+                    f"- your observation for {nid} would still bear on claim "
+                    f"{other} ({d.glossary.get(other, '')!r}) even with {nid} "
+                    f"settled, true or false{why}; a report speaks to the rest "
+                    f"of the case only through its own claim: read on {nid} "
+                    f"through a record that, once {nid} is settled either way, "
+                    f"says nothing more about {other} or about the question in "
+                    f"dispute"))
     if f.get("presupposes_other"):
         other = f.get("other_claim", "")
         out.append((("evidence", nid), f"observation_presupposes:{other}",
@@ -727,8 +751,27 @@ def _route_misfit(d, f):
     rule stated as conditions between two different facts. The kind names
     the part, so trading one misfit for another is a trade."""
     t, out = f["whole"], []
+    op = f.get("operator", "and")
     for m in f.get("misfits") or []:
         p = m["part"]
+        if p == "*":
+            # the parts together do not settle the whole: rewrite the part
+            # written last, to close the gap the exception names
+            nn = d.repair_pick(list(d.parts_of.get(t, ())))
+            if nn not in d.owner:
+                continue
+            gap = ("with every part holding, the whole could still fail"
+                   if op == "and" else
+                   "with every part failing, the whole could still hold")
+            out.append((("prop", nn), f"definition:*:{m['kind']}",
+                        f"- your proposition for {nn} is a part of the "
+                        f"definitional claim {t} ({d.glossary.get(t, '')!r}), "
+                        f"and {gap} ({m.get('note', '')}). Joined by "
+                        f"{op.upper()}, the parts must settle the whole fully: "
+                        f"rewrite this part so that, with its fellow parts, it "
+                        f"leaves nothing the whole asserts open.{KEEP}"
+                        f"{d.terr(nn)}"))
+            continue
         nn, o, _rel = d.nrole(p, t)
         if nn not in d.owner:
             continue
@@ -778,26 +821,23 @@ def _route_definition(d, f):
     return _route_misfit(d, f)
 
 
-def _route_cause_order(d, f):
-    """An outcome's numerically weaker cause whose CLAIM reads as moving it
-    more than a numerically stronger one: rewrite the weaker claim as a
-    lesser push, keeping its facts. The kind names the stronger cause, so
-    trading one inversion for another is a trade."""
+def _route_link_consistency(d, f):
+    """Two link accounts of one outcome that assume opposite things about
+    one unstated fact: rewrite both, each told the other's assumption. The
+    kind names the partner, so trading one conflict for another is a trade."""
     t, out = f["target"], []
-    for r in f.get("inversions") or []:
-        w, s = r["weaker"], r["stronger"]
-        if w not in d.owner:
-            continue
-        why = f" ({r['why']})" if r.get("why") else ""
-        out.append((("prop", w), f"cause_order:{s}",
-                    f"- your proposition for {w} reads as moving {t} "
-                    f"({d.glossary.get(t, '')!r}) more than its fellow cause "
-                    f"{s} ({d.glossary.get(s, '')!r}) does{why}, but the case "
-                    f"makes {w}'s link the weaker one ({r.get('weaker_band')} "
-                    f"against {r.get('stronger_band')}). State your claim's "
-                    f"facts as a lesser push on {t} — one condition among "
-                    f"several it needs, not something that nearly brings it "
-                    f"about or rules it out.{KEEP}{d.terr(w)}"))
+    for c in f.get("conflicts") or []:
+        a, b = c["pair"]
+        for s, o in ((a, b), (b, a)):
+            key = (s, t)
+            if key not in d.emap or d.narr.get(key) not in d.owner:
+                continue
+            out.append((("reason", key), f"conflict:{o}",
+                        f"- edge {s} -> {t}: your clauses and those of {o} -> "
+                        f"{t} assume opposite things about {c['fact']!r}; no "
+                        f"claim states it, so describe how {s} acts on {t} "
+                        f"without assuming it either way; "
+                        f"{d.must_read(d.emap[key])}"))
     return out
 
 
@@ -924,8 +964,8 @@ NODE_GATES = (
           route=_route_definition, advisory=True,
           enabled=lambda d: bool(d.parts_of)),
     # the order of an outcome's causes, read from the claims, against the
-    # order of their links' strengths (pairs at least CAUSE_ORDER_GAP
-    # bands apart only)
+    # order of their links' strengths — ADVISORY ONLY, never repaired: the
+    # whole-case review reads it
     _Gate("cause_order", "cause-order gate", "outcomes",
           "decorate:2f-cause-order-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_gate(
@@ -936,7 +976,7 @@ NODE_GATES = (
           fkey=lambda f: f.get("target"),
           fp=lambda d, k, gl: (gl.get(k), tuple(
               (c, gl.get(c)) for c in d.cause_ids.get(k, ()))),
-          route=_route_cause_order, advisory=True,
+          route=lambda d, f: [], advisory=True,
           enabled=lambda d: bool(d.cause_pairs)),
 )
 
@@ -952,10 +992,25 @@ TEXT_GATES = (
                                d.relations.get(k)),
           route=_route_edge, advisory=True,
           enabled=lambda d: bool(d.relations)),
+    # one outcome's link accounts read together: no two may take opposite
+    # views of the same unstated fact
+    _Gate("link_consistency", "link-consistency gate", "outcomes",
+          "decorate:4e-link-consistency-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_link_consistency_gate(
+              cl, d.graph, gl, d.relations, d.workers, only=only, prime=prime),
+          universe=lambda d, gl: {t for t in qc_checks.link_consistency_targets(
+              d.graph, d.relations) if t in gl},
+          fkey=lambda f: f.get("target"),
+          fp=lambda d, k, gl: (gl.get(k), tuple(
+              (s, gl.get(s), d.relations.get((s, k))) for s in
+              qc_checks.link_consistency_targets(d.graph, d.relations).get(k, ()))),
+          route=_route_link_consistency, advisory=True,
+          enabled=lambda d: bool(d.relations)),
     # claim + blurb -> the starting credence it conveys
     _Gate("credence", "credence gate", "blurbs", "decorate:4d-credence-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_credence_gate(
-              cl, d.graph, gl, d.blurbs, d.workers, only=only, prime=prime),
+              cl, d.graph, gl, d.blurbs, d.workers, only=only, prime=prime,
+              setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: {nid for nid, b in d.blurbs.items()
                                   if b and nid in gl},
           fkey=lambda f: f.get("node"),
@@ -1468,6 +1523,37 @@ class Decoration:
         if not self.fuzzy:
             return []
         return sorted(k for k in self.emap if k not in self.relations)
+
+    def unwritten(self):
+        """Every text that should exist and does not: {group: sorted ids}
+        for "reason" (the unreasoned edges), "evidence" (reports on file),
+        "blurb" (starting-credence texts), "gate_text" ((gate, source,
+        target) keys) and "constituent" (wholes with a part lacking text).
+        A generation that failed validation twice lands here (2026-10-19:
+        s145's n1 report shipped as its claim with ":observation"); the
+        text phase's repair rounds generate these, and what is still
+        missing is reported as an issue. Fuzzy mode only."""
+        if not self.fuzzy:
+            return {}
+        gl, g = self.glossary, self.graph
+        out = {"reason": self.unreasoned(),
+               "blurb": sorted(n["id"] for n in g["nodes"]
+                               if n["id"] in gl and n["id"] in self.owner
+                               and reasons.blurb_eligible(n)
+                               and not self.blurbs.get(n["id"]))}
+        if self.is_cg:
+            out["evidence"] = sorted(
+                nid for nid, e in (g.get("evidence") or {}).items()
+                if nid in gl and e.get("p_if") is not None
+                and not (self.evidence_texts.get(nid) or {}).get("text"))
+            out["gate_text"] = sorted(k for k in self.gate_keys
+                                      if not self.gate_texts.get(k))
+            out["constituent"] = sorted(
+                {c["target"] for c in g.get("conjunctions") or []
+                 if c.get("operator") and c["target"] in gl
+                 for s in c["sources"]
+                 if not self.constituent_texts.get((s, c["target"]))})
+        return {k: v for k, v in out.items() if v}
 
     # ── which member of a flagged pair / set gets rewritten ─────────────
     # The one whose rewrite disturbs the LEAST already-written decoration:
@@ -1986,7 +2072,7 @@ class Decoration:
             errs = sum(len(v.get("gate_errors") or []) for v in res.values())
             # an errored judgment is no verdict: it is re-judged next pass
             todo = (bool(found) or bool(errs)
-                    or (phase == "texts" and bool(self.unreasoned())))
+                    or (phase == "texts" and bool(self.unwritten())))
             summary = ", ".join(f"{n} {c}" for n, c in found.items())
             if not todo or k > max_rounds:
                 rec["usage"] = self.delta(u, self.usage())
@@ -2000,9 +2086,9 @@ class Decoration:
                      + (f" [{summary}]" if summary else "")
                      + f", {adv} advisory"
                      + (f", {errs} judge error(s)" if errs else "")
-                     + (" — repairing" if found or self.unreasoned()
+                     + (" — repairing" if found or self.unwritten()
                         else " — re-judging"))
-            if found or (phase == "texts" and self.unreasoned()):
+            if found or (phase == "texts" and self.unwritten()):
                 self.ctx(f"{phase}:repair-{k}")
                 rec.update(self._repair_round(phase, res, dets, gates, ratchet))
             rec["usage"] = self.delta(u, self.usage())
@@ -2052,6 +2138,22 @@ class Decoration:
             only["reason"][cid].add((s, t))
             fb["reason"].setdefault(cid, [])
             gen_missing += 1
+        # every other text that was never written is generated in the same
+        # wave (no feedback: there is no text to correct)
+        miss = self.unwritten()
+        for group in ("evidence", "blurb"):
+            for nid in miss.get(group, ()):
+                if nid in self.owner:
+                    only[group][self.owner[nid]].add(nid)
+                    fb[group].setdefault(self.owner[nid], [])
+        for k in miss.get("gate_text", ()):
+            if k[0] in self.owner:
+                only["gate_text"][self.owner[k[0]]].add(k)
+                fb["gate_text"].setdefault(self.owner[k[0]], [])
+        for t in miss.get("constituent", ()):
+            if t in self.owner:
+                fb["constituent"].setdefault(t, [])
+        n_unwritten = sum(len(v) for k, v in miss.items() if k != "reason")
         jobs = {}
         for cid, v in fb["reason"].items():
             ks = only["reason"][cid]
@@ -2096,6 +2198,7 @@ class Decoration:
             self.regen_evidence(fb["evidence"], only["evidence"])
         return {"reason_regen_chunks": sorted(fb["reason"]),
                 "reason_generated": gen_missing,
+                "unwritten_generated": n_unwritten,
                 "blurb_regen_chunks": sorted(fb["blurb"]),
                 "evidence_regen_chunks": sorted(fb["evidence"]),
                 "gate_text_regen_chunks": sorted(fb["gate_text"]),
@@ -2324,6 +2427,12 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     report, lines = d.report, d.lines
     if fuzzy:
         report["unreasoned_edges"] = [f"{s}->{t}" for s, t in d.unreasoned()]
+        report["unwritten"] = {
+            k: [("->".join(x) if isinstance(x, tuple) else x) for x in v]
+            for k, v in d.unwritten().items() if k != "reason"}
+        if report["unwritten"]:
+            d.lines.append("WARNING: texts never written: " + "; ".join(
+                f"{k} {', '.join(v)}" for k, v in report["unwritten"].items()))
     if gates:
         report["coverage"] = {
             g.report_key: {"items": len(g.universe(d, d.glossary)),
@@ -2381,11 +2490,12 @@ def structure_qc_report(report):
                                                     e.get("gate_errors", []))}
         if g.advisory:
             final[g.report_key]["advisory"] = e.get("advisory", [])
-    for k in ("coverage", "unreasoned_edges"):
+    for k in ("coverage", "unreasoned_edges", "unwritten"):
         if k in report:
             final[k] = report[k]
     final["issues"] = (sum(len(final[k]) for k in QC_DET)
-                       + sum(len(final[g]["remaining"]) for g in QC_GATES))
+                       + sum(len(final[g]["remaining"]) for g in QC_GATES)
+                       + sum(len(v) for v in (final.get("unwritten") or {}).values()))
     out = {"final": final,
            "pass-1": {k: report[k] for k in (*QC_DET, *QC_GATES) if k in report}}
     for ph, rec in (report.get("phases") or {}).items():

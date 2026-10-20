@@ -45,8 +45,8 @@ def _judge(verdict):
 
 
 def test_restates_claim_defaults_to_pass():
-    assert ObservationIndependence(leans_on_linked=False).restates_claim is False
-    c, seen = _judge(ObservationIndependence(leans_on_linked=False))
+    assert ObservationIndependence(bears_beyond=False).restates_claim is False
+    c, seen = _judge(ObservationIndependence(bears_beyond=False))
     assert qc.check_observation(c, "v12", KIC9_CLAIMS["v12"],
                                 KIC9_OBSERVATIONS["v12"], {}) is None
     system, user = seen[0]
@@ -57,13 +57,13 @@ def test_restates_claim_defaults_to_pass():
 def test_restates_claim_is_a_failure_kind_and_routes_to_evidence_regen():
     said = "faint points clustering at regular spacings"
     c, _ = _judge(ObservationIndependence(
-        leans_on_linked=False, restates_claim=True, restated=said,
+        bears_beyond=False, restates_claim=True, restated=said,
         note="the plate re-scan finds the claimed periodic fading"))
     f = qc.check_observation(c, "v12", KIC9_CLAIMS["v12"],
                              KIC9_OBSERVATIONS["v12"],
                              {"v0": KIC9_CLAIMS["v0"]})
     assert f["kind"] == "restates_claim" and f["restates_claim"] is True
-    assert f["leans_on_linked"] is False and f["restated"] == said
+    assert f["bears_beyond"] is False and f["restated"] == said
     d = SimpleNamespace(owner={"v12": "c1"})
     routed = decoration._route_observation(d, f)
     assert len(routed) == 1
@@ -76,7 +76,7 @@ def test_denies_claim_is_a_failure_kind_and_routes_to_evidence_regen():
     """An observation that DENIES its claim (the claim's negation behind an
     instrument wrapper) fails too: a verdict, not a reading. It defaults
     to pass, and the gate's prompt asks the question."""
-    assert ObservationIndependence(leans_on_linked=False).denies_claim is False
+    assert ObservationIndependence(bears_beyond=False).denies_claim is False
     assert "DENY its own claim" in qc.OBSERVATION_GATE_SYSTEM
     # negative evidence (a report that lowers the claim's odds, LR+ < 1) is
     # legitimate and is not a denial, however strong
@@ -85,7 +85,7 @@ def test_denies_claim_is_a_failure_kind_and_routes_to_evidence_regen():
     assert "denies_claim (true or false)" in qc.OBSERVATION_GATE_SYSTEM
     said = "the waterwheel turning freely every day"
     c, _ = _judge(ObservationIndependence(
-        leans_on_linked=False, denies_claim=True, denied=said,
+        bears_beyond=False, denies_claim=True, denied=said,
         note="the gauge reading says the wheel was not jammed"))
     f = qc.check_observation(c, "v12", "The waterwheel stood jammed.",
                              f"The mill log records {said}.", {})
@@ -100,27 +100,29 @@ def test_denies_claim_is_a_failure_kind_and_routes_to_evidence_regen():
 
 def test_both_verdicts_route_both_repairs():
     c, _ = _judge(ObservationIndependence(
-        leans_on_linked=True, linked="v0", restates_claim=True,
+        bears_beyond=True, beyond_claim="v0", restates_claim=True,
         restated="x", note="n"))
     f = qc.check_observation(c, "v12", "claim", "obs", {"v0": "H"})
     kinds = [k for _, k, _ in decoration._route_observation(
-        SimpleNamespace(owner={"v12": "c1"}), f)]
-    assert kinds == ["observation_restates", "observation_gate"]
+        SimpleNamespace(owner={"v12": "c1"}, glossary={"v0": "H"}), f)]
+    assert kinds == ["observation_restates", "observation_beyond:v0"]
 
 
-def test_linked_only_failure_keeps_its_route():
-    c, _ = _judge(ObservationIndependence(leans_on_linked=True, linked="v0"))
+def test_screening_off_failure_names_the_other_claim():
+    """With its own claim known, a report that still bears on another
+    claim (the hypothesis included) fails; ids outside the case and the
+    report's own claim never count."""
+    assert "SCREENING OFF" in qc.OBSERVATION_GATE_SYSTEM
+    c, _ = _judge(ObservationIndependence(bears_beyond=True, beyond_claim="v0",
+                                          beyond_why="shows the dispersal"))
     f = qc.check_observation(c, "v12", "claim", "obs", {"v0": "H"})
-    assert f["kind"] == "leans_on_linked"
-    kinds = [k for _, k, _ in decoration._route_observation(
-        SimpleNamespace(owner={"v12": "c1"}), f)]
-    assert kinds == ["observation_gate"]
-    # an older failure dict (no verdict flags) is a linked-claim one
-    kinds = [k for _, k, _ in decoration._route_observation(
-        SimpleNamespace(owner={"v12": "c1"}),
-        {"node": "v12", "note": "n"})]
-    assert kinds == ["observation_gate"]
-
+    assert f["kind"] == "bears_beyond" and f["beyond_claim"] == "v0"
+    (item, kind, line), = decoration._route_observation(
+        SimpleNamespace(owner={"v12": "c1"}, glossary={"v0": "H"}), f)
+    assert kind == "observation_beyond:v0" and "shows the dispersal" in line
+    for rid in ("v12", "nope"):
+        c, _ = _judge(ObservationIndependence(bears_beyond=True, beyond_claim=rid))
+        assert qc.check_observation(c, "v12", "claim", "obs", {"v0": "H"}) is None
 
 def test_pipeline_regenerates_a_restating_observation():
     """End to end on the 1.x fixture: the gate's first two judgments of A's
@@ -147,7 +149,7 @@ def test_pipeline_regenerates_a_restating_observation():
                 and len(flagged) < 2):          # the flag and its confirmation
             flagged.append(user)
             return ObservationIndependence(
-                leans_on_linked=False, restates_claim=True,
+                bears_beyond=False, restates_claim=True,
                 restated=f"{i['A']} report {i['A']} filed",
                 note="the report is the claim behind a wrapper")
         return base(kind=kind, schema=schema, system=system, user=user)
@@ -176,7 +178,7 @@ def test_universe_covers_every_evidence_node():
     d = SimpleNamespace(evidence_texts=texts,
                         linked_of=qc.linked_claims(graph))
     assert row.universe(d, gl) == {"a", "b"}
-    c, seen = _judge(ObservationIndependence(leans_on_linked=False))
+    c, seen = _judge(ObservationIndependence(bears_beyond=False))
     keys, fails = qc.run_observation_gate(c, graph, gl, texts, workers=1,
                                           prime=False)
     assert sorted(keys) == ["a", "b"] and fails == []

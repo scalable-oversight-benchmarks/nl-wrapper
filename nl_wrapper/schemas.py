@@ -267,6 +267,13 @@ class CredenceEstimate(BaseModel):
     """The credence gate's answer (qc.CREDENCE_GATE_SYSTEM): the one
     probability a starting-credence blurb conveys for its claim."""
     probability: float      # P(claim) before anything else is revealed
+    # (credence gate, with the case) what the account rests on: "general"
+    # (general knowledge and the setting), "claim" (another claim's
+    # content: its id in grounds_claim) or "invented" (a fact of the case
+    # nobody states); grounds_words quotes the account
+    grounds: str = "general"
+    grounds_claim: str = ""
+    grounds_words: str = ""
     reasoning: str = ""
 
 
@@ -319,9 +326,11 @@ class CouplingVerdict(BaseModel):
 
 class ObservationIndependence(BaseModel):
     """The observation gate's verdict (qc.OBSERVATION_GATE_SYSTEM)."""
-    leans_on_linked: bool   # does the observation on file rest on, cite
-                            # or presuppose one of the claim's linked claims?
-    linked: str = ""        # the linked claim it rests on, when true
+    bears_beyond: bool      # with its own claim settled (true or false), would the
+    #                         report still bear on another claim (the
+    #                         hypothesis included)? (screening off)
+    beyond_claim: str = ""  # that claim's id, when true
+    beyond_why: str = ""    # one line: what it still shows about it
     restates_claim: bool = False  # does the observation merely re-assert
                                   # its OWN claim (an instrument wrapper on
                                   # the claim's content)? Defaults to pass.
@@ -373,12 +382,28 @@ class PartOverlap(BaseModel):
     note: str = ""          # one line
 
 
+class PartException(BaseModel):
+    """The definition gate's exception for one part: the most ordinary
+    circumstance in which the whole holds while the part fails (AND), or
+    the part holds while the whole fails (OR)."""
+    part: str               # the part's id exactly as given
+    verdict: str = "impossible"     # "ordinary" / "far-fetched" / "impossible"
+    circumstance: str = ""  # one line
+
+
 class DefinitionVerdict(BaseModel):
     """The definition gate's verdict (qc.definition_gate_system), on the
     CLAIMS of one whole and its parts: every part that does not fit the
-    whole's rule, and every pair of parts that are not separate facts."""
+    whole's rule, and every pair of parts that are not separate facts;
+    then each part's exception, and whether the parts together settle the
+    whole (the exception to the whole rule: every part holding and the
+    whole failing under AND, every part failing and the whole holding
+    under OR)."""
     misfits: List[ConstituentMisfit] = []
     overlaps: List[PartOverlap] = []
+    exceptions: List[PartException] = []
+    settled_verdict: str = "impossible"
+    settled_circumstance: str = ""
     reasoning: str = ""
 
 
@@ -395,6 +420,21 @@ class CauseOrderVerdict(BaseModel):
     listed pair of one outcome's causes, which would move the outcome's
     odds more, holding versus not — read from the claims alone."""
     pairs: List[CausePair] = []
+    reasoning: str = ""
+
+
+class LinkConflict(BaseModel):
+    """Two of one outcome's link accounts that assume opposite things about
+    the same unstated fact."""
+    a: str                  # a cause's id exactly as listed
+    b: str                  # the other cause's id exactly as listed
+    fact: str = ""          # the unstated fact, one line
+    note: str = ""
+
+
+class LinkConsistencyVerdict(BaseModel):
+    """The link-consistency gate's verdict (qc.LINK_CONSISTENCY_SYSTEM)."""
+    conflicts: List[LinkConflict] = []
     reasoning: str = ""
 
 

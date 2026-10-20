@@ -553,18 +553,23 @@ addresses_cause (true or false), production (true or false)."""
 
 EDGE_RELIANCE_RULES = """
 
-ONE MORE QUESTION (reliance). THE CASE'S CLAIMS, after these
-instructions, are every claim of the case file. Does the account's
-mechanism RELY ON a fact that one of the OTHER claims states — X and Y
-aside? It relies on one when the process it describes runs through a
-thing, event, quantity or arrangement that another claim asserts
-(another claim's sluice, its loan, its witness), so the account would
-not work if that claim were false. Give that claim's id exactly as listed
-in relies_on, and the account's words that take it in in relied_words;
-leave both empty when the account works on X and Y alone. The case's
-shared setting — the same ship, port, people or period — is never
-reliance. This question does not change UP or DOWN: estimate those from
-the account as written. Fill relies_on and relied_words too."""
+ONE MORE QUESTION (screening off). THE CASE'S CLAIMS, after these
+instructions, are every claim of the case file. Take X as settled — known
+true, or known false. Does the account then make how Y moves depend on any
+OTHER claim of the case? The case adds up each cause's effect on its own:
+with X settled, no other claim's truth may change what the account says
+X's truth does to Y. An account fails when its process runs through a
+thing, event, quantity or arrangement another claim asserts (another
+claim's sluice, its loan, its witness), when X is only the opportunity or
+the means and the process needs an act another claim states (someone
+opening, sending, paying), or when it only works if another claim holds —
+whichever claim that is: a cause of X, another cause of Y, the question
+in dispute, or any other. X's and Y's own content and the case's shared
+setting (the same ship, port, people or period) never count. Give that
+claim's id exactly as listed in relies_on, and the account's words that
+take it in in relied_words; leave both empty when, with X settled,
+nothing else matters. This question does not change UP or DOWN: estimate
+those from the account as written. Fill relies_on and relied_words too."""
 
 
 def edge_case_system(glossary):
@@ -625,10 +630,13 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     flag is advisory (no repair). `judge_production=False` ignores the
     production verdict (a switched-off gate's text describes no
     production). `context` (gate text) prefixes the judge's user message.
-    `case_claims` ({id: proposition}, the edge gate) adds the reliance
-    question: does the mechanism run through a fact ANOTHER claim states?
-    A reliance flag is decided by `majority` on its own (per claim named)
-    and rides on the failure as `relies_on`; alone, its kind is
+    `case_claims` ({id: proposition}, the edge gate) adds the screening-off
+    question: with the cause settled true or false, does the account make
+    the outcome's movement depend on ANY other claim (the cause's own
+    causes included — given the cause, the model adds each cause's effect
+    on its own)? The prompt is the same for every edge of a pass, so it
+    caches. A reliance flag is decided by `majority` on its own (per claim
+    named) and rides on the failure as `relies_on`; alone, its kind is
     "relies_on". Returns None on pass, else a failure dict whose `kind`
     routes the repair."""
     user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
@@ -740,9 +748,9 @@ def run_edge_gate(client, graph, glossary, relations, workers,
                   only=None, prime=True):
     """Gate every causal edge that has reason text (optionally only the
     (source, target) keys in `only`): the judge recovers the two odds
-    factors (`check_factors`) and says whether the mechanism relies on a
-    fact another claim states — every claim of the case rides in the
-    shared system prompt. Returns (checked keys, failures)."""
+    factors (`check_factors`) and says whether, with the cause settled, the
+    account still depends on another claim — every claim of the case rides
+    in the shared system prompt. Returns (checked keys, failures)."""
     jobs = {}
     for e in graph["edges"]:
         key = (e["source"], e["target"])
@@ -1030,6 +1038,35 @@ Fill EVERY field of the structured output: reasoning (brief), probability
 CREDENCE_TOL = 0.10
 
 
+CREDENCE_CASE_RULES = """
+
+ONE MORE QUESTION (grounds). THE CASE, after these instructions, gives the
+case's setting and every claim of the case file. A starting-credence
+account must rest on how often claims of this kind hold in a world like
+this one — the setting included. Does it instead rest on ANOTHER claim's
+content (what one of the other listed claims states), or on a fact of
+this case that neither the setting nor any claim states (an event, a
+condition, a finding, an attitude or a person it introduces)? Answer
+grounds: "general" when it rests on general knowledge and the setting
+only, "claim" when it leans on another claim (that claim's id exactly as
+listed in grounds_claim), "invented" when it introduces a fact of the
+case nobody states; quote the account's words in grounds_words. Estimate
+the probability from the account as written, as before."""
+
+
+def credence_case_system(glossary, setting=None):
+    """The credence gate's system prompt with the grounds question: the
+    instructions, then THE CASE — its setting and every claim — the same
+    for every claim of one pass (the cached prefix)."""
+    from .describe import quote
+    lines = [CREDENCE_GATE_SYSTEM + CREDENCE_CASE_RULES, "", "THE CASE", ""]
+    if setting:
+        lines += [f"The setting: {setting}", ""]
+    lines += ["The case's claims:"]
+    lines += [f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]
+    return "\n".join(lines)
+
+
 def credence_user(claim_prop, blurb):
     from .describe import quote
     return f'Claim: {quote(claim_prop)}\nAccount on file: "{blurb}"'
@@ -1050,44 +1087,85 @@ def _credence_verdict(guess, gold):
     return "magnitude", f"judge read the claim as {jb} ({guess:.2f}), not {gb}"
 
 
-def check_credence(client, node_id, claim_prop, blurb, credence):
+def check_credence(client, node_id, claim_prop, blurb, credence,
+                   case_claims=None, setting=None):
     """Blind-judge one starting-credence blurb: does (claim + blurb, no
-    numbers) convey the claim's starting credence? Returns None on pass,
-    else a failure dict; an unconfirmed flag is advisory."""
+    numbers) convey the claim's starting credence? With `case_claims`
+    ({id: proposition}) and `setting` the judge also says what the blurb
+    rests on: leaning on another claim's content, or inventing a fact of
+    the case, is a finding of its own (`leans_on` / `invented`), decided
+    by `majority` apart from the credence miss. Returns None on pass, else
+    a failure dict; an unconfirmed flag is advisory."""
     from .schemas import CredenceEstimate
     user = credence_user(claim_prop, blurb)
+    system = (credence_case_system(case_claims, setting) if case_claims
+              else CREDENCE_GATE_SYSTEM)
+    others = set(case_claims or ()) - {node_id}
 
     def ask():
-        est = client.structured(kind="qc_credence", schema=CredenceEstimate,
-                                system=CREDENCE_GATE_SYSTEM, user=user)
-        return float(est.probability)
+        return client.structured(kind="qc_credence", schema=CredenceEstimate,
+                                 system=system, user=user)
 
-    def miss(g):
-        return _credence_verdict(g, credence)[0] is not None
+    def miss(est):
+        return _credence_verdict(float(est.probability), credence)[0] is not None
 
-    confirmed, _u, gs = majority(lambda _i: ask(),
-                                 lambda g: {"miss"} if miss(g) else set())
+    def grounds(est):
+        g = str(getattr(est, "grounds", "general") or "general").strip().lower()
+        c = str(getattr(est, "grounds_claim", "") or "").strip()
+        if g == "claim" and c in others:
+            return ("claim", c)
+        if g == "invented" and case_claims:
+            return ("invented",)
+        return None
+
+    def flags(est):
+        out = {"miss"} if miss(est) else set()
+        if grounds(est):
+            out.add(grounds(est))
+        return out
+
+    confirmed, _u, ests = majority(lambda _i: ask(), flags)
+    if not flags(ests[0]):
+        return None
+    gs = [float(e.probability) for e in ests]
     first = gs[0]
     kind1, note1 = _credence_verdict(first, credence)
-    if kind1 is None:
-        return None
     reads = ", ".join(f"{g:.2f}" for g in gs)
     base = {"check": "credence_gate", "node": node_id, "blurb": blurb,
-            "kind": kind1, "gold_credence": round(credence, 4),
+            "kind": kind1 or "grounds", "gold_credence": round(credence, 4),
             "graded_credence": round(first, 4),
-            "confirm_credence": round(gs[1], 4),
             "judgments": [round(g, 4) for g in gs]}
-    tally = _tally(confirmed, gs, miss)
+    if len(gs) > 1:
+        base["confirm_credence"] = round(gs[1], 4)
+    words = next((str(e.grounds_words).strip() for e in ests
+                  if grounds(e) and str(e.grounds_words or "").strip()), "")
+    leans = sorted(k[1] for k in confirmed if isinstance(k, tuple) and k[0] == "claim")
+    if leans:
+        base["leans_on"] = leans
+    if ("invented",) in confirmed:
+        base["invented"] = True
+    if words and (leans or base.get("invented")):
+        base["grounds_words"] = words
+    tally = _tally(confirmed, ests, flags)
     if not confirmed:
+        what = note1 or f"the blurb rests on {grounds(ests[0])}"
         return {**base, "advisory": True, "note":
-                f"{kind1} flag NOT confirmed ({note1}; judgments read {reads}, "
-                f"{tally} off) — advisory only"}
+                f"{base['kind']} flag NOT confirmed ({what}; judgments read "
+                f"{reads}, {tally}) — advisory only"}
+    if "miss" not in confirmed:
+        base["kind"] = "grounds"
+        return {**base, "confirmed": True, "note":
+                "the blurb rests on " + ("another claim's content ("
+                                         + ", ".join(leans) + ")" if leans
+                                         else "a fact of the case nobody states")
+                + (f" ({words!r})" if words else "") + f"; CONFIRMED ({tally})"}
+    base["credence_miss"] = True
     return {**base, "confirmed": True, "note":
-            f"{note1}; CONFIRMED ({tally} off; judgments read {reads})"}
+            f"{note1}; CONFIRMED ({tally}; judgments read {reads})"}
 
 
 def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
-                      prime=True):
+                      prime=True, setting=None):
     """Gate every claim's starting-credence blurb (`blurbs`: {node id: the
     framed blurb}); the judge sees the claim and the blurb without its
     frame. Axioms carry no blurb. Returns (checked node ids, failures)."""
@@ -1102,7 +1180,8 @@ def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
         text = strip_blurb_frame(filled, glossary[nid])
         jobs[nid] = (lambda nid=nid, text=text: _guard(
             {"check": "credence_gate", "node": nid},
-            lambda: check_credence(client, nid, glossary[nid], text, cred[nid])))
+            lambda: check_credence(client, nid, glossary[nid], text, cred[nid],
+                                   case_claims=glossary, setting=setting)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -2864,16 +2943,18 @@ gating one of its links (a claim may have none).
 
 Answer three questions.
 
-1. Does the observation REST ON any of those linked claims — does its
-wording cite, paraphrase, presuppose, or report the specific content of a
-linked claim (the act, condition, arrangement, or event that claim
-asserts), or is the instrument itself the kind of record that linked
-claim would produce? Decide on content: merely sharing the case's
-setting, actors, or subject matter with the linked claims does NOT count
-— every report about a claim shares its subject. A report that reads on
-the claim's own condition through its own instrument, saying nothing a
-reader could take as a verdict on a linked claim, passes. With no linked
-claims the answer is false.
+1. SCREENING OFF. Take the report's own claim as settled — known true, or
+known false. Would the report, in either case, STILL change your view of
+any other claim of the case — a linked claim, any claim on file, or the
+question in dispute itself? A sound report speaks to the rest of the case
+only THROUGH its own claim: once that claim is settled, true or false, it
+has nothing left to say about anything else. It fails when its reading
+also shows something another claim is about — the same event or object, a step of another claim's
+mechanism, another claim's own condition — or reads as evidence for or
+against the question in dispute by a route of its own. Moving other
+claims through its own claim (because that claim is linked to them) is
+NOT a failure: that is what a report is for. Sharing the case's setting,
+actors or subject matter is not a failure either.
 
 2. Does the observation merely RE-ASSERT its own claim? The claim is the
 state of the world; the observation must be an instrument's READING — a
@@ -2900,8 +2981,8 @@ neither is a reading that supports the claim.
 
 THE CASE ON FILE, after these instructions, lists every claim of the case
 and every report on file with its source (who or what produced it). It
-includes the entry under test (the message names it); questions 4 and 5
-compare the entry with the case's OTHER claims and the OTHER reports.
+includes the entry under test (the message names it); questions 1, 4 and
+5 compare the entry with the case's OTHER claims and the OTHER reports.
 
 4. Does the observation PRESUPPOSE or CONTRADICT another claim of the case
 (linked or not)? It presupposes one when it takes for granted an object or
@@ -2917,8 +2998,9 @@ boat crews")? A different office of the same large institution is a
 different source only when nothing ties the two reports together.
 
 Fill EVERY field of the structured output: reasoning (brief),
-leans_on_linked (true or false), linked (the linked claim it rests on,
-quoted or named, empty when false), restates_claim (true or false),
+bears_beyond (true or false), beyond_claim (that claim's id exactly as
+given, empty when false), beyond_why (one line: what the report still
+shows about it, empty when false), restates_claim (true or false),
 restated (the observation's words that re-assert the claim, quoted, empty
 when false), denies_claim (true or false), denied (the observation's
 words that deny the claim, quoted, empty when false), presupposes_other
@@ -2993,7 +3075,8 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     included — see observation_case_system) — does it presuppose or
     contradict another claim, does its source serve another report?
     Returns None on pass, else one failure whose `kind` is the first of
-    "restates_claim", "denies_claim", "leans_on_linked",
+    "restates_claim", "denies_claim", "bears_beyond" (screening off: with
+    its own claim known, the report still bears on another claim),
     "presupposes_other", "shared_source" that holds; every verdict flag
     rides on the dict, so a failure on several routes every repair. Each
     flag is decided by `majority`; only confirmed flags ride on a repaired
@@ -3021,8 +3104,9 @@ def check_observation(client, node_id, claim_prop, observation, linked,
             out.add("restates")
         if getattr(v, "denies_claim", False) and not dramatic:
             out.add("denies")
-        if v.leans_on_linked and linked:
-            out.add("leans")
+        beyond = str(getattr(v, "beyond_claim", "") or "").strip()
+        if getattr(v, "bears_beyond", False) and beyond in known:
+            out.add(("beyond", beyond))
         other = str(getattr(v, "other_claim", "") or "").strip()
         if getattr(v, "presupposes_other", False) and other in known:
             out.add(("presup", other))
@@ -3042,20 +3126,24 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     on = confirmed or first          # what the finding reports
     restates = "restates" in on
     denies = "denies" in on
-    leans = "leans" in on
+    beyond = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "beyond"), "")
     other = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "presup"), "")
     src_of = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "shared"), "")
     presup, shared = bool(other), bool(src_of)
     kind = ("restates_claim" if restates else
             "denies_claim" if denies else
-            "leans_on_linked" if leans else
+            "bears_beyond" if beyond else
             "presupposes_other" if presup else "shared_source")
     out = {"check": "observation_gate", "node": node_id,
            "observation": observation, "claim": claim_prop, "kind": kind,
-           "leans_on_linked": leans, "restates_claim": restates,
+           "bears_beyond": bool(beyond), "restates_claim": restates,
            "denies_claim": denies}
-    if leans:
-        out["linked"] = v.linked
+    if beyond:
+        out["beyond_claim"] = beyond
+        out["beyond_why"] = next(
+            (str(x.beyond_why).strip() for x in vs
+             if str(getattr(x, "beyond_claim", "")).strip() == beyond
+             and str(x.beyond_why or "").strip()), "")
     if restates:
         out["restated"] = v.restated
     if denies:
@@ -3075,8 +3163,8 @@ def check_observation(client, node_id, claim_prop, observation, linked,
                           "reading of it)",
         "denies_claim": "the observation denies its own claim (a verdict "
                         "against the claim, not a reading of it)",
-        "leans_on_linked": "the observation rests on a linked claim (the "
-                           "instrument reads past its own claim)"}[kind]
+        "bears_beyond": f"with its own claim settled, true or false, the observation still "
+                        f"bears on claim {beyond}"}[kind]
     if not confirmed:
         return {**out, "advisory": True,
                 "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
@@ -3338,6 +3426,22 @@ _CONSTITUENT_MISFITS = {
 }
 
 
+_DEFINITION_EXCEPTIONS = {
+    "and": ("""3. EXCEPTIONS, one per part. Name the most ordinary circumstance in
+which the WHOLE is true while THIS PART is false.
+
+4. SETTLED. Name the most ordinary circumstance in which EVERY part is
+true and the WHOLE is false: under AND, the parts together must settle
+the whole, leaving nothing it asserts open."""),
+    "or": ("""3. EXCEPTIONS, one per part. Name the most ordinary circumstance in
+which THIS PART is true while the WHOLE is false.
+
+4. SETTLED. Name the most ordinary circumstance in which EVERY part is
+false and the WHOLE is true: under OR, the parts together must cover
+every way the whole holds."""),
+}
+
+
 def definition_gate_system(op):
     """The definition gate's prompt for one whole, worded for its rule
     (`op`: "and" / "or") only. Claims only — no part text exists yet."""
@@ -3354,7 +3458,7 @@ this world runs on the same physical, causal and social regularities as
 the real world.
 
 You are given the whole, then every part's claim, then any upstream claim
-two parts both stem from in the case. Answer two questions.
+two parts both stem from in the case. Answer four questions.
 
 1. MISFITS. Name every part whose claim does not fit the rule:
 {_CONSTITUENT_MISFITS[op]}
@@ -3376,11 +3480,24 @@ whatever they share THROUGH that claim is by design, and likewise when it
 says one part leads to the other: flag such a pair only for a carrier
 other than that claim or path.
 
+{_DEFINITION_EXCEPTIONS[op]}
+
+For questions 3 and 4, rate each circumstance as the claims are worded:
+"ordinary" (an everyday circumstance consistent with every claim as
+written brings it about — name it concretely), "far-fetched" (only an
+extraordinary coincidence or contrivance would), or "impossible" (the
+claims' own words exclude it). A part pinned to one exact figure, one
+named design or one particular route where the whole needs only a bound
+or a kind usually leaves an ordinary exception: the whole met another
+way.
+
 Fill EVERY field of the structured output: misfits (one entry per
 misfitting part — its id exactly as given, the kind, and a one-line note;
 empty when every part fits), overlaps (one entry per overlapping pair —
 both ids exactly as given, the named carrier, and a one-line note; empty
-when the parts are separate) and reasoning (brief)."""
+when the parts are separate), exceptions (one entry per part — its id
+exactly as given, the verdict and the circumstance), settled_verdict and
+settled_circumstance, and reasoning (brief)."""
 
 
 def _definition_user(whole_prop, parts, shared=None, linked=None):
@@ -3429,8 +3546,12 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     designed overlap, see `part_geometry`): MISFITS (a part not a genuine
     necessary / sufficient condition of the whole under `op`, or
     contradicting it) and OVERLAPS (two parts that are not separate facts,
-    beyond what they share through a common upstream claim). Each finding
-    (a part and kind; a pair) is decided by `majority`. Returns a
+    beyond what they share through a common upstream claim); each part's
+    EXCEPTION (an ordinary one is that part's not_necessary /
+    not_sufficient misfit) and whether the parts SETTLE the whole (an
+    ordinary exception is the whole-level misfit part "*", kind
+    "not_settled"). Each finding (a part and kind; a pair) is decided by
+    `majority`. Returns a
     list of failures: at most one "definition_misfit" and at most one
     "part_overlap" for the whole, confirmed findings and unconfirmed
     (advisory) ones in separate entries."""
@@ -3442,6 +3563,8 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
         return client.structured(kind="qc_definition", schema=DefinitionVerdict,
                                  system=system, user=user)
 
+    loose = "not_necessary" if op == "and" else "not_sufficient"
+
     def misfits(v):
         out = {}
         for x in v.misfits or []:
@@ -3449,6 +3572,14 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
             if pid in parts and kind in ("not_necessary", "not_sufficient",
                                          "contradicts"):
                 out.setdefault((pid, kind), x.note)
+        # an ORDINARY exception is the same misfit, found by naming it
+        for x in getattr(v, "exceptions", None) or []:
+            pid = x.part.strip()
+            if pid in parts and x.verdict.strip().lower() == "ordinary":
+                out.setdefault((pid, loose), f"exception: {x.circumstance}")
+        if str(getattr(v, "settled_verdict", "")).strip().lower() == "ordinary":
+            out.setdefault(("*", "not_settled"),
+                           f"exception: {v.settled_circumstance}")
         return out
 
     def overlaps(v):
@@ -3477,7 +3608,7 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
             out.append({"check": "definition_gate", "kind": "definition_misfit",
                         "whole": whole_id, "operator": op, **flag,
                         "misfits": [{"part": pid, "kind": kind, "note": note,
-                                     "claim": parts[pid]}
+                                     "claim": parts.get(pid, whole_prop)}
                                     for (pid, kind), note in sorted(mf.items())],
                         "note": tag + "; ".join(f"{pid} {kind}: {note}"
                                                 for (pid, kind), note in sorted(mf.items()))})
@@ -3523,6 +3654,111 @@ def run_definition_gate(client, graph, glossary, workers, only=None,
     return list(jobs), fails
 
 
+# ── blind gate: one outcome's link accounts, read together ─────────────────
+# Each link account is judged on its own by the edge gate. Two accounts of
+# the same outcome can each pass and still take opposite views of one
+# unstated fact (s145 opus-19-oct: n13 -> n14 has the crew holding cash,
+# n15 -> n14 has them without it). One call per outcome with two or more
+# written accounts; a conflicting pair rewrites both accounts.
+
+LINK_CONSISTENCY_SYSTEM = """\
+You will be given an outcome claim Y from a fictional case file, the
+claims the case puts forward as its causes, and the case's account of how
+each cause acts on Y. Each account is meant to stand on its own. Assume
+this world runs under the same physical, causal, and statistical
+regularities as the real world.
+
+Look for a pair of accounts that ASSUME OPPOSITE THINGS about the same
+unstated fact — something no listed claim states, which one account takes
+to be so and the other takes not to be (one has the shop's stock already
+sold, the other has it still on the shelves). Two causes pushing Y in
+opposite directions is NOT a conflict, and neither is two accounts
+describing different processes: only one unstated fact taken both ways
+counts.
+
+Return conflicts: one entry per conflicting pair — a and b (the two
+causes' ids exactly as listed), fact (the unstated fact, one line) and
+note (one line). Empty when the accounts agree. Brief reasoning first."""
+
+
+def check_link_consistency(client, target, tgt_prop, causes, accounts):
+    """Judge one outcome's link accounts together (`causes`: {id:
+    proposition}, `accounts`: {id: relation text}): a pair that assumes
+    opposite things about one unstated fact is a finding, decided per pair
+    by `majority`. Returns [] on pass, else failures: one confirmed entry
+    and/or one advisory entry, each listing its conflicts."""
+    from .describe import quote
+    from .schemas import LinkConsistencyVerdict
+    lines = [f"Y (the outcome): {quote(tgt_prop)}", "", "Its causes and the "
+             "case's account of each:"]
+    for cid in sorted(accounts):
+        lines += [f"  - {cid}: {quote(causes.get(cid, ''))}",
+                  f"    account: \"{accounts[cid]}\""]
+    user = "\n".join(lines)
+
+    def conflicts(v):
+        out = {}
+        for x in v.conflicts or []:
+            a, b = x.a.strip(), x.b.strip()
+            if a in accounts and b in accounts and a != b:
+                out.setdefault(tuple(sorted((a, b))), (x.fact.strip(), x.note))
+        return out
+
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_link_consistency",
+                                     schema=LinkConsistencyVerdict,
+                                     system=LINK_CONSISTENCY_SYSTEM, user=user),
+        lambda v: set(conflicts(v)))
+    c1 = conflicts(vs[0])
+    if not c1:
+        return []
+    out = []
+    for done in (True, False):
+        got = {k: v for k, v in c1.items() if (k in confirmed) == done}
+        if not got:
+            continue
+        tag = "" if done else "NOT confirmed — advisory only: "
+        out.append({"check": "link_consistency_gate", "target": target,
+                    **({"confirmed": True} if done else {"advisory": True}),
+                    "conflicts": [{"pair": list(k), "fact": f, "note": n}
+                                  for k, (f, n) in sorted(got.items())],
+                    "note": tag + "; ".join(f"{a} -> {target} and {b} -> {target} "
+                                            f"assume opposite things about: {f}"
+                                            for (a, b), (f, _n) in sorted(got.items()))})
+    return out
+
+
+def link_consistency_targets(graph, relations):
+    """{outcome: [cause ids]} for every outcome with two or more written
+    link accounts."""
+    by_t = {}
+    for e in graph["edges"]:
+        if (e["source"], e["target"]) in relations:
+            by_t.setdefault(e["target"], []).append(e["source"])
+    return {t: sorted(ss) for t, ss in by_t.items() if len(ss) >= 2}
+
+
+def run_link_consistency_gate(client, graph, glossary, relations, workers,
+                              only=None, prime=True):
+    """Gate every outcome with two or more written link accounts
+    (`check_link_consistency`). Returns (checked outcomes, failures)."""
+    jobs = {}
+    for t, ss in link_consistency_targets(graph, relations).items():
+        if t not in glossary or (only is not None and t not in only):
+            continue
+        causes = {s: glossary.get(s, "") for s in ss}
+        accounts = {s: relations[(s, t)] for s in ss}
+        jobs[t] = (lambda t=t, causes=causes, accounts=accounts: _guard(
+            {"check": "link_consistency_gate", "target": t},
+            lambda: check_link_consistency(client, t, glossary[t], causes,
+                                           accounts)))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for r in res.values():
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
+
+
 # ── blind gate: the order of one outcome's causes, from the claims ─────────
 # The numbers fix how strongly each cause moves its outcome; the claims
 # imply a strength of their own. Read alone, an absolute strength is not a
@@ -3532,8 +3768,11 @@ def run_definition_gate(client, graph, glossary, workers, only=None,
 # strongest and weakest links are at least CAUSE_ORDER_GAP bands apart is
 # a candidate; every pair of its causes that far apart is asked (a pair in
 # one band has no order to keep). A judge that ranks the numerically
-# weaker cause clearly stronger is a finding on the weaker cause's claim
-# (it implies too much).
+# weaker cause clearly stronger is an inversion. ADVISORY ONLY (user,
+# 2026-10-20): rewriting the weaker claim to read as a lesser push
+# changed claims ad hoc (s145 opus-19-oct: n9 softened to "a modest
+# margin" inverted both of its own causes), so inversions are recorded for
+# the whole-case review and never repaired here.
 
 CAUSE_ORDER_GAP = 1
 
@@ -3595,10 +3834,11 @@ def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
     """Blind-judge the order of one outcome's causes (`causes`: {id:
     proposition}) on the listed `pairs` [(a, b, numerically stronger)].
     A pair the judge ranks the other way round — the numerically weaker
-    cause clearly stronger — is a finding on the weaker cause's claim,
-    decided per pair by `majority`. Returns [] on pass, else failures:
-    one confirmed entry and/or one advisory entry, each listing its
-    inversions."""
+    cause clearly stronger — is an inversion, decided per pair by
+    `majority`. Every entry is ADVISORY (recorded for the whole-case
+    review, never repaired); a confirmed one also says `confirmed`.
+    Returns [] on pass, else one entry for the confirmed inversions and/or
+    one for the unconfirmed."""
     from .describe import quote
     from .schemas import CauseOrderVerdict
     bands = bands or {}
@@ -3642,9 +3882,10 @@ def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
                          if weak in bands else "",
                          "stronger_band": C.FACTOR_BINS[bands[strong]][2]
                          if strong in bands else ""})
-        tag = "" if done else "NOT confirmed — advisory only: "
+        tag = ("advisory (for the whole-case review): " if done else
+               "NOT confirmed — advisory only: ")
         out.append({"check": "cause_order_gate", "target": target,
-                    **({"confirmed": True} if done else {"advisory": True}),
+                    "advisory": True, **({"confirmed": True} if done else {}),
                     "inversions": rows,
                     "note": tag + "; ".join(
                         f"{r['weaker']} ({r['weaker_band']}) read as moving "

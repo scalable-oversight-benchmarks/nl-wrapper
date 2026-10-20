@@ -75,3 +75,17 @@ def test_ratchet_reverts_a_trade_back_and_carries_both_notes():
     assert r._items == {}
 
 
+def test_every_check_that_flags_an_item_feeds_its_one_repair():
+    """Two findings on one item in one round — two checks, or one check on
+    two partners — both reach the repair, as plain lines (no revert
+    happened, so no "reverted" header)."""
+    r = decoration.Ratchet()
+    key = ("prop", "n4")
+    r.begin_round({key})
+    assert r.observe(key, "restatement:n5", "- restates n5", "v1") is False
+    assert r.observe(key, "restatement:n6", "- restates n6", "v1") is False
+    assert r.observe(key, "cluster:n2", "- coupled with n2", "v1") is False
+    fb = r.feedback(key)
+    assert fb == ["- restates n5", "- restates n6", "- coupled with n2"]
+
+

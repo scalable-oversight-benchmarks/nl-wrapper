@@ -361,6 +361,14 @@ Rules for propositions:
       BAD:  "The Kessel assay office weighs on an uncalibrated balance AND
             keeps no duplicate ledger."
       GOOD: "The Kessel assay office weighs on an uncalibrated balance."
+  - THE WORLD, NOT ITS RECORDS. A proposition states what is so, never where
+    it is written down or how it was measured: no "as measured in the
+    survey", "entered in the watch log", "mapped in the sonar sweep",
+    "according to the register". The record belongs to the claim's REPORT,
+    written separately — and one record cited by two claims ties them
+    together beyond their links.
+      BAD:  "The mill's sluice stood open, as entered in the keeper's log."
+      GOOD: "The mill's sluice stood open."
   - UNIQUE across the whole graph in BOTH wording AND meaning — two
     propositions that are merely rephrasings of the same point are NOT unique.
     Self-contained (don't rely on other nodes' wording).
@@ -686,13 +694,18 @@ def _part_role(op):
 
 
 #: a note under the part's rule, per operator: how the parts together
-#: describe the whole, and (AND) a comparison whole's bounded parts
+#: settle the whole, and (AND) the condition the whole needs, never one
+#: particular way of meeting it
 _PART_NOTE = {
-    "and": (". If the whole compares two quantities, state a BOUND on one "
-            "side, at a threshold shared with its fellow parts (\"Bob was "
-            "driving at over 30 mph\"), never an exact figure the whole could "
-            "do without (\"at 40 mph\"); joined by AND, the parts must "
-            "settle the whole fully"),
+    "and": (". State the condition the whole needs, never one particular "
+            "way of meeting it: a BOUND where it needs a quantity (\"over 30 "
+            "mph\", never \"at 40 mph\"), a kind where it needs a kind of "
+            "thing (\"the door locked with a key\", never \"a brass Holloway "
+            "five-lever lock\"), and never one side of a comparison split "
+            "across parts (\"the limit was below 30 mph\" beside \"Bob was "
+            "going over 30 mph\") — the whole keeps a comparison's fixed side "
+            "in its own wording; joined by AND, the parts must settle the "
+            "whole fully"),
     "or": ("; joined by OR, the parts must settle the whole fully"),
 }
 
@@ -705,13 +718,20 @@ _WHOLE_RULE = {
             "them, never a list, summary or rewording of them — that cannot "
             "be true unless every one of them is true, and that all of them "
             "together guarantee: each is a NECESSARY condition of it, and it "
-            "contradicts none of them. (E.g. whole \"Bob was speeding\" over "
-            "\"Bob was driving at over 30 mph\" and \"The road's limit was "
-            "no higher than 30 mph\".) A whole may compare two quantities, as "
-            "this one does (his speed above the road's limit): then each part "
-            "states a BOUND on one side, at one threshold the parts share, "
-            "never an exact figure the whole could do without (\"Bob was "
-            "driving at 40 mph\"). Joined by AND, the "
+            "contradicts none of them. (E.g. whole \"Bob broke the 30 mph "
+            "limit on Mill Road\" over \"Bob drove Mill Road at over 30 mph\" "
+            "and \"Mill Road's 30 mph limit was in force when he drove\".) "
+            "Each part states the condition the whole needs, never one "
+            "particular way of meeting it: a part that needs a quantity takes "
+            "a BOUND (\"over 30 mph\"), never an exact figure (\"at 40 "
+            "mph\"); a part that needs a kind of thing takes the kind (\"the "
+            "door locked with a key\"), never one model of it (\"a brass "
+            "Holloway five-lever lock\"). A whole that compares two "
+            "quantities keeps the comparison's fixed side in its own wording, "
+            "as this one keeps the limit — never split a comparison across "
+            "two parts (\"Bob was going over 30 mph\", \"the limit was below "
+            "30 mph\"): with only one of them true the whole would be left "
+            "undetermined, which AND cannot express. Joined by AND, the "
             "parts must settle the whole fully: once every one of them is "
             "known, nothing the whole asserts is left open."),
     "or": ("Write it as ONE fact of its own — a DIFFERENT fact from each of "

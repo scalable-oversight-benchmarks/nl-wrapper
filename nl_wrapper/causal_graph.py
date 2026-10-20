@@ -493,7 +493,8 @@ def evidence_name(parent_name, label):
 
 def write_back(loaded, propositions=None, descriptions=None, *, check=True,
                evidence_observed=None, edge_descriptions=None, metadata=None,
-               edge_metadata=None, drop_evidence_labels=False):
+               edge_metadata=None, drop_evidence_labels=False,
+               graph_metadata=None):
     """Set decorated text on the loaded graph and emit the document.
 
     `propositions`: {variable id: name} -> `name`, evidence nodes included
@@ -505,7 +506,8 @@ def write_back(loaded, propositions=None, descriptions=None, *, check=True,
     edge's `description` (pf 1.4's first-class edge text, which
     `reveal.induce` carries into the revealed subgraph). `metadata` /
     `edge_metadata`: {variable id: dict} / {(source id, target id): dict},
-    merged into the item's metadata (the decorations live there).
+    merged into the item's metadata (the decorations live there);
+    `graph_metadata` is merged into the document's own metadata.
     `drop_evidence_labels` removes `label` from evidence nodes in the
     written JSON (pf writes a default one; with a free name it has no job).
     `evidence_observed` is the pipeline's observation POLICY: under "true"
@@ -542,6 +544,8 @@ def write_back(loaded, propositions=None, descriptions=None, *, check=True,
     for (src, tgt), extra in (edge_metadata or {}).items():
         e = g.edge(g[src], g[tgt])
         e.metadata = {**(e.metadata or {}), **extra}
+    if graph_metadata:
+        g.metadata = {**(g.metadata or {}), **graph_metadata}
     out = g.to_json()
     if drop_evidence_labels:
         doc = json.loads(out)
