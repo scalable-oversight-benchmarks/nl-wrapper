@@ -1,0 +1,1026 @@
+"""The claim phase's judged checks: co-parent, cluster, gate family,
+restatement and near-entailment, definitions, and the repair memory.
+
+Sections, one per former test file: test_coparent_gate.py,
+test_cluster_gate.py, test_gate_family_gate.py, test_restatement_gate.py,
+test_link_claims.py, test_definitions.py, test_repair_memory.py."""
+import json
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons, strands, topic_select
+from nl_wrapper import calibration as C
+from nl_wrapper.client import LLMClient
+from nl_wrapper.decoration import _route_definition, _route_restatement
+from nl_wrapper.schemas import (
+    ArgumentativeEntry,
+    BranchPlan,
+    ConstituentMisfit,
+    CoupledPair,
+    CouplingVerdict,
+    DefinitionVerdict,
+    IndependenceVerdict,
+    PartOverlap,
+    RestatementVerdict,
+    StrandScreen,
+    SubtopicAudit,
+    Topic,
+)
+
+# ── from test_coparent_gate.py ─────────────────────────────────────────────────────
+# `qc.majority` (one judgment; a flag gets a second; both -> confirmed; a
+# split -> a third decides — user, 2026-10-16) and the co-parent gate built
+# on it: misapplied-verdict coercion (a dependent vote that cannot name two
+# co-parent ids counts as independent), the agreed offending set, and the
+# conjunction-member and geometry exemptions. Offline.
+
+SOURCES = {"node-1": "prop one", "node-2": "prop two", "node-3": "prop three"}
+
+
+@pytest.mark.parametrize("votes, confirmed, unconfirmed, n_calls", [
+    ([set()], set(), set(), 1),                         # a pass costs one judgment
+    ([{"a"}, {"a"}], {"a"}, set(), 2),                  # flag + confirm
+    ([{"a"}, set(), {"a"}], {"a"}, set(), 3),           # split: the third confirms
+    ([{"a"}, set(), set()], set(), {"a"}, 3),           # split: the third clears
+    ([{"a", "b"}, {"a"}, {"b"}], {"a", "b"}, set(), 3),  # only the split goes on
+    ([{"a"}, {"a", "z"}], {"a"}, set(), 2),             # only judgment 1's findings count
+])
+def test_majority(votes, confirmed, unconfirmed, n_calls):
+    calls = []
+
+    def judge(i):
+        calls.append(i)
+        return votes[i]
+
+    got = qc.majority(judge, lambda v: v)
+    assert got == (confirmed, unconfirmed, votes[:n_calls])
+    assert calls == list(range(n_calls))
+
+
+def _judge(script):
+    """A client whose qc_coparents judgments consume `script` entries
+    ((independent, offending)) in order."""
+    calls = []
+
+    def stub(kind, schema, system, user):
+        assert kind == "qc_coparents"
+        idx = len(calls)
+        calls.append(user)
+        ind, off = script[idx]
+        return IndependenceVerdict(independent=ind, offending=off,
+                                   note="shared thing")
+    return LLMClient(mock=stub), calls
+
+
+FLAG12 = (False, ["node-1", "node-2"])
+
+
+PASS = (True, [])
+
+
+@pytest.mark.parametrize("script, n_calls, outcome, offending, votes", [
+    ([PASS], 1, None, None, None),
+    ([FLAG12] * 2, 2, "confirmed", ["node-1", "node-2"],
+     {"dependent": 2, "independent": 0}),
+    # one flipped vote must not trigger a repair: a split, a third decides
+    ([FLAG12, PASS, PASS], 3, "advisory", None, {"dependent": 1, "independent": 2}),
+    ([FLAG12, PASS, (False, ["node-2", "node-1"])], 3, "confirmed",
+     ["node-1", "node-2"], None),
+    # disagreeing pairs report every named suspect
+    ([FLAG12, (False, ["node-1", "node-3"])], 2, "confirmed",
+     ["node-1", "node-2", "node-3"], None),
+    # flags the target itself / a single node (the Sonnet-5 audit error):
+    # a misapplied dependent vote counts as independent
+    ([(False, ["t"])], 1, None, None, None),
+])
+def test_coparent_majority(script, n_calls, outcome, offending, votes):
+    c, calls = _judge(script)
+    f = qc.check_coparents(c, "t", "target prop", SOURCES)
+    assert len(calls) == n_calls
+    if outcome is None:
+        assert f is None
+        return
+    if outcome == "confirmed":
+        assert f["confirmed"] and not f.get("advisory")
+    else:
+        assert f["advisory"] is True and "NOT confirmed" in f["note"]
+    if offending is not None:
+        assert f["offending"] == offending
+    if votes is not None:
+        assert f["votes"] == votes
+
+
+# ── exemptions ─────────────────────────────────────────────────────────────
+# hypothesis <- a, b ; a <- b (chain inside the co-parent set) ; hypothesis <- c, d ;
+# e -> c, e -> d (shared upstream) ; hypothesis <- f (free)
+G_GEO = {"nodes": [], "edges": [
+    {"source": "a", "target": "hypothesis", "lr": 3.0},
+    {"source": "b", "target": "hypothesis", "lr": 3.0},
+    {"source": "b", "target": "a"},          # b => a: chain
+    {"source": "c", "target": "hypothesis", "lr": 3.0},
+    {"source": "d", "target": "hypothesis", "lr": 3.0},
+    {"source": "e", "target": "c", "lr": 2.0},
+    {"source": "e", "target": "d", "lr": 2.0},  # shared upstream
+    {"source": "f", "target": "hypothesis", "lr": 3.0}]}
+
+
+G_CONJ = {"nodes": [], "edges": [
+        {"source": "z", "target": "t", "lr": 3.0},
+        {"source": "a", "target": "hypothesis", "lr": 2.0},
+        {"source": "b", "target": "hypothesis", "lr": 4.0}],
+     "conjunctions": [{"target": "t", "sources": ["x", "y"],
+                       "leak": 0.0, "rule": None}]}
+
+
+def test_coparent_sets_exemptions():
+    # conjunction members: full sets t [z, x, y], hypothesis [a, b]; x/y are
+    # NoisyAnd antecedents of one rule -> exempt, so t drops below two
+    # ordinary channels and leaves the gate entirely
+    assert set(qc.multi_parent_targets(G_CONJ)) == {"t", "hypothesis"}
+    ss = qc.coparent_sets(G_CONJ)
+    assert set(ss) == {"hypothesis"} and sorted(ss["hypothesis"]) == ["a", "b"]
+    # geometry (2026-08-22): pairs the graph itself links are licensed
+    lic = qc.licensed_coparent_pairs(G_GEO)["hypothesis"]
+    assert frozenset(("a", "b")) in lic          # chain (via a strict edge)
+    assert frozenset(("c", "d")) in lic          # shared upstream e
+    assert frozenset(("a", "f")) not in lic      # genuinely parallel
+    assert frozenset(("a", "c")) not in lic
+    # a fully licensed set leaves the gate; a mixed set stays
+    g = {"nodes": [], "edges": [
+        {"source": "a", "target": "t", "lr": 3.0},
+        {"source": "b", "target": "t", "lr": 3.0},
+        {"source": "b", "target": "a", "lr": 2.0}]}
+    assert qc.multi_parent_targets(g) == {"t": ["a", "b"]}
+    assert qc.coparent_sets(g) == {}
+    assert "hypothesis" in qc.coparent_sets(G_GEO)
+
+
+def test_vote_naming_only_licensed_pair_counts_independent():
+    ex = {frozenset(("node-1", "node-2"))}
+    c, calls = _judge([FLAG12] * 2)
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, exempt_pairs=ex)
+    assert f is None
+    assert "node-1 & node-2" in calls[0]         # the judge was told
+    # an unlicensed pair among the named ids still fails, and the offending
+    # list is trimmed to the ids taking part in unlicensed pairs
+    c, _ = _judge([(False, ["node-1", "node-2", "node-3"])] * 2)
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, exempt_pairs=ex)
+    assert f is not None and set(f["offending"]) == {"node-1", "node-2", "node-3"}
+    c, _ = _judge([(False, ["node-1", "node-3"])] * 2)
+    f = qc.check_coparents(c, "t", "target prop", SOURCES, exempt_pairs=ex)
+    assert f is not None and sorted(f["offending"]) == ["node-1", "node-3"]
+
+
+def test_run_coparent_gate_exemptions():
+    # exempt targets are skipped
+    gl = {n: f"claim {n} holds" for n in ("t", "z", "x", "y", "hypothesis", "a", "b")}
+    c, _ = _judge([PASS] * 10)
+    assert qc.run_coparent_gate(c, G_CONJ, gl, workers=2) == (["hypothesis"], [])
+    # licensed pairs reach the judge; a vote naming only the chain pair a,b
+    # must NOT register as a failure
+    gl = {n: f"claim {n} holds" for n in ("hypothesis", "a", "b", "c", "d", "e", "f")}
+    c, calls = _judge([(False, ["a", "b"])] * 10)
+    assert qc.run_coparent_gate(c, G_GEO, gl, workers=2) == (["hypothesis"], [])
+    assert "a & b" in calls[0] and "c & d" in calls[0]
+
+
+# ── from test_cluster_gate.py ──────────────────────────────────────────────────────
+# The cluster gate: strand-pair screens (anchor-free — the general
+# latent-coupling case); a screen flag is the first judgment of
+# `qc.majority`, confirmed by `check_coupling`. Offline; judges stubbed.
+
+EDGES = [{"source": "a1", "target": "hypothesis", "lr": 3.0},
+         {"source": "a2", "target": "a1", "lr": 2.0},
+         {"source": "b1", "target": "hypothesis", "lr": 0.3,
+          "gate_id": "u1"},
+         {"source": "b2", "target": "b1", "lr": 2.0},
+         {"source": "u2", "target": "u1", "lr": 2.0}]
+
+
+G = {"nodes": [{"id": n, "hypothesis": True if n == "hypothesis" else "ordinary"}
+               for n in ("hypothesis", "a1", "a2", "b1", "b2", "u1", "u2")],
+     "edges": EDGES}
+
+
+GL = {"hypothesis": "the hypothesis", "a1": "claim a1", "a2": "claim a2",
+      "b1": "claim b1", "b2": "claim b2", "u1": "claim u1",
+      "u2": "claim u2"}
+
+
+TOPIC = Topic(hypothesis="rc", world="w", tone="t",
+              branch_hints=[{"branch_id": "a1", "domain": "dA"},
+                            {"branch_id": "b1", "domain": "dB"}],
+              gate_hints=[{"edge": "b1->hypothesis",
+                               "gate_domain": "dU"}],
+              subtopic_overlaps=[{"a": "a1", "b": "b1",
+                                  "note": "planner suspected overlap"}])
+
+
+def test_cluster_pairs_enumeration():
+    pairs = strands.cluster_pairs(G, TOPIC, GL, "hypothesis")
+    keys = {tuple(p["key"]) for p in pairs}
+    # branch x branch, uc x other branch, AND uc x its host branch (the
+    # Ardmore class — gate-family gate only judges the head family)
+    assert ("a1", "b1") in keys
+    assert ("a1", "b1->hypothesis/gate") in keys
+    assert ("b1", "b1->hypothesis/gate") in keys
+    hostp = next(p for p in pairs
+                 if tuple(p["key"]) == ("b1", "b1->hypothesis/gate"))
+    assert hostp["meet"] == GL["hypothesis"]         # attacked target is hypothesis here
+    assert "legitimately engages" in hostp["hint"]
+    assert hostp["host_pair"] and not next(
+        p for p in pairs if tuple(p["key"]) == ("a1", "b1"))["host_pair"]
+    # residual hint rides on the matching pair
+    hinted = next(p for p in pairs if tuple(p["key"]) == ("a1", "b1"))
+    assert hinted["hint"] == "planner suspected overlap"
+    assert hinted["meet"] == GL["hypothesis"]
+    assert set(hinted["a"]) == {"a1", "a2"} and set(hinted["b"]) == {"b1", "b2"}
+
+
+def test_screen_filters_invalid_ids():
+    def stub(kind, schema, system, user):
+        assert kind == "qc_cluster"
+        assert "planner suspected" in user     # hint reaches the prompt
+        return StrandScreen(reasoning="", coupled=[
+            CoupledPair(a="a2", b="b2", carrier="one ledger"),
+            CoupledPair(a="b2", b="a2", carrier="wrong sides"),
+            CoupledPair(a="a2", b="zz", carrier="unknown id"),
+            CoupledPair(a="a2", b="b1", carrier="  ")])
+    got = qc.check_strand_pair(
+        LLMClient(mock=stub), ("a1", "b1"), {"a1": "x", "a2": "y"},
+        {"b1": "z", "b2": "w"}, "meet", hint="planner suspected overlap")
+    assert got == [("a2", "b2", "one ledger")]
+
+
+def _pairs():
+    return strands.cluster_pairs(G, TOPIC, GL, "hypothesis")
+
+
+@pytest.mark.parametrize("flag, confirm, n_confirm, outcome", [
+    # the screen's flag is judgment 1; one agreeing confirmation settles it
+    (True, CouplingVerdict(coupled=True, carrier="one ledger",
+                           note="ledger vouches twice"), 1, "confirmed"),
+    # two confirmations naming no coupling: unconfirmed -> advisory
+    (True, CouplingVerdict(coupled=False), 2, "advisory"),
+    # a coupled vote that cannot name a carrier counts as uncoupled
+    (True, CouplingVerdict(coupled=True, carrier="  "), 2, "advisory"),
+    # clean screens never reach the confirmation
+    (False, None, 0, None),
+])
+def test_run_cluster_gate_screen_then_confirm(flag, confirm, n_confirm, outcome):
+    calls = []
+    lock = threading.Lock()
+
+    class _C:
+        def structured(self, *, kind, schema, system, user):
+            with lock:
+                calls.append(kind)
+            if kind == "qc_cluster":
+                if flag and "claim a2" in user and "claim b2" in user:
+                    return StrandScreen(reasoning="", coupled=[
+                        CoupledPair(a="a2", b="b2", carrier="one ledger")])
+                return StrandScreen(reasoning="", coupled=[])
+            assert kind == "qc_coupling"
+            return confirm
+
+    ks, fails = qc.run_cluster_gate(_C(), _pairs(), GL, workers=2)
+    assert len(ks) == len(_pairs())            # every strand pair screened
+    assert calls.count("qc_coupling") == n_confirm
+    if outcome is None:
+        assert fails == []
+        return
+    (f,) = fails
+    assert f["check"] == "cluster_gate"
+    assert f["nodes"] == ["a2", "b2"] and f["strands"] == ["a1", "b1"]
+    assert f["screen_carrier"] == "one ledger"
+    if outcome == "confirmed":
+        assert f["confirmed"] and f["carrier"] == "one ledger" and not f.get("advisory")
+    else:
+        assert f["advisory"] and not f.get("confirmed")
+        assert f["votes"] == {"coupled": 1, "uncoupled": 2}
+
+
+def test_gate_strand_x_host_branch_flag_on_the_gated_link_is_advisory():
+    """A flag on a gate strand x its own host branch is advisory for now
+    when its host-side claim is an end of the gated link (b1 -> hypothesis):
+    recorded from the screen alone, never confirmed or repaired. A flag on
+    another host-branch claim (b2) is confirmed like any other."""
+    calls = []
+
+    class _C:
+        def structured(self, *, kind, schema, system, user):
+            calls.append(kind)
+            if kind == "qc_coupling":
+                return CouplingVerdict(coupled=True, carrier="one installation")
+            if "claim u1" in user and "claim b2" in user:
+                return StrandScreen(reasoning="", coupled=[
+                    CoupledPair(a=a, b="u1", carrier="one installation")])
+            return StrandScreen(reasoning="", coupled=[])
+    (host,) = [p for p in _pairs() if p["host_pair"]]
+    assert host["gated"] == ["b1", "hypothesis"] and host["host_side"] == "a"
+    a = "b1"
+    _ks, (f,) = qc.run_cluster_gate(_C(), [host], GL, workers=1)
+    assert f["advisory"] and f["host_pair"] and f["nodes"] == ["b1", "u1"]
+    assert f["strands"] == ["b1", "b1->hypothesis/gate"]
+    assert calls == ["qc_cluster"]             # no confirmation calls
+    a = "b2"
+    _ks, (f,) = qc.run_cluster_gate(_C(), [host], GL, workers=1)
+    assert f["confirmed"] and not f.get("host_pair")
+    assert calls.count("qc_coupling") == 1
+
+
+def test_pipeline_cluster_gate_runs_and_repairs():
+    graph = json.loads((Path(__file__).resolve().parent.parent /
+                        "examples" / "example-graph.json").read_text())
+    base = pipeline.oracle_mock(graph)
+    state = {"n": 0}
+    fb = []
+    lock = threading.Lock()
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_cluster" and "node-2" in user and "node-7" in user:
+            with lock:
+                state["n"] += 1
+                first = state["n"] <= 1
+            if first:                          # flag once, clean after
+                return StrandScreen(reasoning="", coupled=[
+                    CoupledPair(a="node-2", b="node-7",
+                                carrier="one archive")])
+            return StrandScreen(reasoning="", coupled=[])
+        if kind == "qc_coupling" and "node-2" in user and "node-7" in user:
+            return CouplingVerdict(coupled=True, carrier="one archive",
+                                   note="same archive vouches twice")
+        if kind == "annotate_repair":
+            fb.append(user)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), graph,
+                       log=lambda *a, **k: None)
+    rep = res["qc"]["pass-1"]["cluster_gate"]
+    assert rep["failures"] and rep["failures"][0]["nodes"] == ["node-2",
+                                                              "node-7"]
+    assert rep["remaining"] == []
+    # the LATER member was repaired with the strand-anchored feedback
+    assert any("one archive" in u for u in fb)
+    assert res["qc"]["final"]["cluster_gate"]["remaining"] == []
+    cov = res["qc"]["final"]["coverage"]["cluster_gate"]
+    assert cov["unjudged_final"] == []
+
+
+# ── from test_gate_family_gate.py ──────────────────────────────────────────────────
+# The gate-family gate: in the BN a gate node on the S -> T edge is a
+# co-parent, with S, of the latent splice node (X = S AND NOT U; X -> T —
+# see probability-flow's BN lowering), so the family {S} + gate nodes
+# must be MARGINALLY independent. Covers the structure (U is a directed
+# ancestor of T only — no (U, S) link) and the judged gate's voting. The
+# head-pair anchor exemption lives in test_prop_variety; the route (the gate
+# is rewritten, never the source) in test_gate_checks. Offline, no API —
+# judge votes are stubbed.
+
+# hypothesis <- a1 <- a2 ; hypothesis <- b1 <- b2 ; the b1 -> hypothesis edge is gated
+# by u1, which carries its own evidence u2
+EDGES_gf = [{"source": "a1", "target": "hypothesis", "lr": 3.0},
+         {"source": "a2", "target": "a1", "lr": 2.0},
+         {"source": "b1", "target": "hypothesis", "lr": 0.3,
+          "gate_id": "u1"},
+         {"source": "b2", "target": "b1", "lr": 2.0},
+         {"source": "u2", "target": "u1", "lr": 2.0}]
+
+
+G_gf = {"nodes": [], "edges": EDGES_gf}
+
+
+BASE = {"hypothesis": "the hypothesis",
+        "a1": "the northern granary reported a shortfall in 1904",
+        "a2": "a dockhand saw grain barges leave upriver at night",
+        "b1": "a customs seal on the east gate was found broken",
+        "b2": "the mayor's travel diary places him abroad that spring",
+        "u1": "the east gate was under repair and stood open all week",
+        "u2": "a mason's invoice bills five days of work at the east gate"}
+
+
+def test_gate_family_structure():
+    assert qc.gate_families(G_gf) == {("b1", "hypothesis"): ["u1"]}
+    assert qc.gate_head_pairs(G_gf) == {frozenset(("b1", "u1"))}
+    # plural field + two gate nodes on one edge: co-gate node pairs too
+    g2 = {"nodes": [], "edges": [dict(EDGES_gf[2], gate_id=None,
+                                      gate_ids=["u1", "u3"])]}
+    assert qc.gate_families(g2) == {("b1", "hypothesis"): ["u1", "u3"]}
+    assert qc.gate_head_pairs(g2) == {frozenset(("b1", "u1")),
+                                      frozenset(("b1", "u3")),
+                                      frozenset(("u1", "u3"))}
+    # the splice makes u1 (and its evidence u2) ancestors of the hypothesis,
+    # NOT of b1 — u1 and b1 are co-parents of the latent collider
+    props = {nid: p for nid, p in BASE.items() if nid != "hypothesis"}
+    _links, reach, anc, _conj = qc._evidence_geometry(props, G_gf)
+    assert "b1" not in reach["u1"] and "b1" not in reach["u2"]
+    assert "u1" not in anc["b1"] and "u2" not in anc["b1"]
+    # u1's own chain is intact (u2 -> u1), and u1 is upstream of the
+    # attacked edge's target, so sharing its subject stays a chain exemption
+    assert "u1" in reach["u2"] and "u2" in anc["u1"]
+    assert "hypothesis" in reach["u1"]
+
+
+def _judge_gf(script):
+    calls = []
+    lock = threading.Lock()
+
+    def stub(kind, schema, system, user):
+        assert kind == "qc_gate_family"
+        with lock:
+            idx = len(calls)
+            calls.append(user)
+        ind, off = script[idx]
+        return IndependenceVerdict(independent=ind, offending=off,
+                                   note="shared thing")
+    return LLMClient(mock=stub), calls
+
+
+@pytest.mark.parametrize("script, outcome, n_calls", [
+    ([(False, ["b1", "u1"])] * 2, "confirmed", 2),
+    ([(False, ["b1", "u1"]), (True, []), (True, [])], "advisory", 3),
+    ([(True, [])], None, 1),
+    # a dependent vote naming fewer than two listed ids is a misapplication
+    ([(False, ["u1"])], None, 1),
+], ids=["confirmed", "split-advisory", "independent", "misapplied"])
+def test_gate_family_votes(script, outcome, n_calls):
+    c, calls = _judge_gf(script)
+    f = qc.check_gate_family(
+        c, ("b1", "hypothesis"), BASE["b1"], BASE["hypothesis"],
+        {"b1": BASE["b1"], "u1": BASE["u1"]})
+    assert len(calls) == n_calls
+    if outcome is None:
+        assert f is None
+        return
+    assert f["check"] == "gate_family_gate" and f["edge"] == ["b1", "hypothesis"]
+    assert f["offending"] == ["b1", "u1"]
+    if outcome == "confirmed":
+        assert f["confirmed"] and f["votes"] == {"dependent": 2, "independent": 0}
+    else:
+        assert f["advisory"] is True
+
+
+def test_run_gate_family_gate_keys_and_only():
+    c, _calls = _judge_gf([(True, [])] * 9)
+    ks, fails = qc.run_gate_family_gate(c, G_gf, BASE, workers=2)
+    assert ks == [("b1", "hypothesis")] and fails == []
+    ks2, _ = qc.run_gate_family_gate(c, G_gf, BASE, workers=2, only=set())
+    assert ks2 == []
+    # a family with an unannotated member is skipped, not crashed
+    gl = {k: v for k, v in BASE.items() if k != "u1"}
+    ks3, _ = qc.run_gate_family_gate(c, G_gf, gl, workers=2)
+    assert ks3 == []
+
+
+# ── from test_restatement_gate.py ──────────────────────────────────────────────────
+# The restatement gate's runner: propositions-only judging of every edge,
+# run BEFORE relations are generated. (A flagged pair repaired end to end:
+# test_constitutive_restatement.py.) Offline.
+
+GRAPH = json.loads((Path(__file__).resolve().parent.parent /
+                    "examples" / "example-graph.json").read_text())
+
+
+def test_run_restatement_gate_enumeration_and_only():
+    """Judges EVERY edge from the propositions alone — causal edges
+    for restatement, strict edges for same-level paraphrase; `only=`
+    restricts the keys."""
+    glossary = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}
+    seen = []
+
+    def stub(kind, schema, system, user):
+        assert kind == "qc_restatement"
+        assert "Assessment on file" not in user      # propositions only
+        seen.append((system, user))
+        return RestatementVerdict(restatement=False)
+
+    ks, fails = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH,
+                                        glossary, workers=4)
+    n_all = len(GRAPH["edges"])
+    assert len(ks) == n_all == len(seen) and fails == []
+    # every edge is causal: the restatement rubric throughout
+    assert not any("CONSTITUTIVE link" in s for s, _ in seen)
+    e0 = GRAPH["edges"][0]
+    key = (e0["source"], e0["target"])
+    seen.clear()
+    ks, _ = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH, glossary,
+                                    workers=4, only={key})
+    assert ks == [key] and len(seen) == 1
+
+
+# ── from test_link_claims.py ───────────────────────────────────────────────────────
+# A link's two claims (r3 review plan phase B, revised 2026-10-16): writers
+# see each link's implied conditionals; the restatement gate asks whether the
+# claims leave each half of a probabilistic link an ordinary exception (a
+# near-entailment rewrites the narrated claim) — never which way X pushes Y
+# read alone, which context can legitimately reverse; near-certainty wording
+# under a weak link is screened.
+
+def test_implied_conditionals_and_their_words():
+    """r3's n0 -> n15: a moderate link onto an outcome at 0.24 leaves it
+    as likely as not even when the cause holds."""
+    pt, pf = C.implied_conditionals(0.242, 2.15, 0.46)
+    assert pt == pytest.approx(0.407, abs=0.002) and pf == pytest.approx(0.128, abs=0.002)
+    phrase = C.conditional_phrase(0.242, 2.15, 0.46)
+    assert "as likely as not when the cause turns out true" in phrase
+    assert "very unlikely when it turns out false" in phrase
+    assert not any(ch.isdigit() for ch in phrase)
+    # the writers are shown them, given the outcome's starting credence
+    e = {"source": "a", "target": "b", "up": 2.15, "down": 0.46}
+    lines = reasons.combined_edge_ask_lines(e, "a", credence=0.242)
+    assert any("So, with its other causes unknown" in ln for ln in lines)
+    assert not any("So," in ln for ln in reasons.combined_edge_ask_lines(e, "a"))
+
+
+EDGE = {"source": "n0", "target": "n15", "up": 2.15, "down": 0.46}
+
+
+def _exceptions(*answers, seen=None):
+    seq = iter(answers)
+
+    def stub(kind, schema, system, user):
+        if seen is not None:
+            seen.append(user)
+        a, b = next(seq)
+        return RestatementVerdict(restatement=False, brings_about=True,
+                                  combination_a=a, circumstance_a="ca",
+                                  combination_b=b, circumstance_b="cb")
+    return LLMClient(mock=stub)
+
+
+def test_the_judge_is_asked_for_exceptions_never_for_a_direction():
+    """Prompt-ruling (2026-10-16, revised review plan phase B): the judge and
+    the writers are never asked which way X pushes Y read alone, which
+    context can legitimately reverse. The combinations flip with the link."""
+    seen = []
+    qc.check_restatement(_exceptions(("ordinary", "ordinary"), seen=seen), EDGE, "x", "y")
+    assert "COMBINATION A: X holds, and Y does not." in seen[0]
+    assert "COMBINATION B: X does not hold, and Y does." in seen[0]
+    inhib = {**EDGE, "up": 0.46, "down": 2.15}
+    qc.check_restatement(_exceptions(("ordinary", "ordinary"), seen=seen), inhib, "x", "y")
+    assert "COMBINATION A: X holds, and so does Y." in seen[1]
+    assert "COMBINATION B: Neither X nor Y holds." in seen[1]
+    flat = " ".join(qc.RESTATEMENT_SYSTEM.split())
+    assert "THIRD (exceptions)" in flat and "not which way X pushes Y" in flat
+    assert "LIKELIER, LESS LIKELY" not in flat
+    # nor are the writers told to align a pair with first intuition: a
+    # pairing whose face value runs against the link is legitimate
+    assert "ORDINARY KNOWLEDGE" not in reasons.combined_edge_block()
+    for text in (reasons.EDGE_FACTORS_SYSTEM, reasons.combined_edge_block()):
+        flat = " ".join(text.split())
+        assert "near-certainty" in flat and "two claims alone" in flat
+
+
+@pytest.mark.parametrize("edge, answers, halves", [
+    (EDGE, ("ordinary", "ordinary"), []),
+    (EDGE, ("far-fetched", "ordinary"), ["true"]),          # X all but forces Y
+    (EDGE, ("ordinary", "impossible"), ["false"]),          # Y needs X by its words
+    (EDGE, ("impossible", "far fetched"), ["true", "false"]),
+    ({**EDGE, "up": 12.0}, ("impossible", "ordinary"), []),  # a dramatic link may be certain
+    ({**EDGE, "up": 1.0, "down": 1.0}, ("impossible", "impossible"), []),  # no direction
+])
+def test_entailed_halves(edge, answers, halves):
+    v = RestatementVerdict(restatement=False, combination_a=answers[0],
+                           combination_b=answers[1])
+    assert [h["half"] for h in qc.entailed_halves(edge, v)] == halves
+
+
+def test_entailment_needs_confirmation_on_the_same_half():
+    f = qc.check_restatement(_exceptions(("far-fetched", "ordinary"),
+                                         ("impossible", "ordinary")), EDGE, "x", "y")
+    assert f["kind"] == "entailed" and f["confirmed"]
+    assert [h["half"] for h in f["halves"]] == ["true"] and "ca" in f["note"]
+    # the second judgment does not raise the same half: a third decides
+    f = qc.check_restatement(_exceptions(("far-fetched", "ordinary"),
+                                         ("ordinary", "impossible"),
+                                         ("ordinary", "ordinary")), EDGE, "x", "y")
+    assert f["kind"] == "entailed" and f["advisory"] is True
+    f = qc.check_restatement(_exceptions(("far-fetched", "ordinary"),
+                                         ("ordinary", "impossible"),
+                                         ("impossible", "ordinary")), EDGE, "x", "y")
+    assert f["kind"] == "entailed" and f["confirmed"]
+
+
+class _D:
+    owner = {"n15": "c5", "n0": "c1"}
+    glossary = {"n0": "Finch staged it", "n15": "No body entered the sea"}
+    emap = {("n0", "n15"): EDGE}
+
+    @staticmethod
+    def nrole(s, t):
+        return (t, s, "the cause it is an effect of")
+
+    @staticmethod
+    def must_read(e):
+        return "the pair must read so that the cause promotes the outcome"
+
+    @staticmethod
+    def terr(nid):
+        return ""
+
+
+def test_entailment_rewrites_the_narrated_claim_keeping_its_facts():
+    f = {"kind": "entailed", "source": "n0", "target": "n15", "note": "n",
+         "halves": [{"half": "true", "combination": "X holds, and Y does not."}]}
+    ((key, kind, line),) = _route_restatement(_D, f)
+    assert key == ("prop", "n15") and kind == "entailed:n0"
+    assert "the cause holds and the outcome still fails" in line
+    assert "Keep your claim's facts" in line
+
+
+GRAPH_lc = {"nodes": [{"id": "a"}, {"id": "b"}, {"id": "c"}],
+         "edges": [{"source": "a", "target": "b", "up": 1.92, "down": 0.52},
+                   {"source": "c", "target": "b", "up": 12.0, "down": 0.08}]}
+
+
+def test_necessity_screen_reads_weak_clauses_only(monkeypatch):
+    rel = {("a", "b"): "Should the cause hold, arrears leave only flight as relief, "
+                       "mildly raising those odds. Should it not, the odds ease weakly.",
+           ("c", "b"): "Should the cause hold, the levy requires the sale, dramatically "
+                       "raising those odds. Should it not, they fall dramatically."}
+    (f,) = qc.necessity_screen(GRAPH_lc, rel)
+    assert (f["source"], f["clauses"][0]["clause"], f["clauses"][0]["words"]) == (
+        "a", "if_true", ["leave only"])
+    assert qc.necessity_phrases("it lifts the odds only faintly") == []
+    # it blocks by default and can be turned to warnings
+    from nl_wrapper import decoration
+
+    class D:
+        graph, gate_texts, evidence_texts = GRAPH_lc, {}, {}
+        relations = {("a", "b"): "Should the cause hold, no ground exists, "
+                                 "mildly. Should it not, weakly."}
+    assert qc.NECESSITY_BLOCKING is True
+    assert len(decoration._necessity(D, "failure")) == 1
+    assert decoration._necessity(D, "warning") == []
+    monkeypatch.setattr(qc, "NECESSITY_BLOCKING", False)
+    assert decoration._necessity(D, "failure") == []
+    assert len(decoration._necessity(D, "warning")) == 1
+
+
+# ── from test_definitions.py ───────────────────────────────────────────────────────
+# Definitional structures, claims and stage-1 plans (phase A of the r3
+# review plan, 2026-10-15): AND / OR wholes are DIFFERENT facts whose parts
+# are necessary (AND) or sufficient (OR) conditions; graphs whose
+# definitions cannot be written are filtered at generation and warned at
+# decoration; the constituent gate judges the claims against the rule; part
+# texts use condition language; claims presuppose no other claim's objects
+# and report no opinions; stage-1 plans name subject matter, never
+# arguments.
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+SEED142 = ROOT / "runs" / "gen20-s142" / "gen-142.causal-graph.json"
+
+
+def _graph(conj, edges=()):
+    ids = {"H", "a", "b", "c", "w"}
+    return {"nodes": [{"id": i, "hypothesis": i == "H"} for i in sorted(ids)],
+            "edges": [{"source": s, "target": t} for s, t in edges],
+            "conjunctions": [conj]}
+
+
+def test_definition_problems():
+    clean = _graph({"target": "w", "sources": ["a", "b"], "operator": "and"},
+                   edges=[("a", "H"), ("w", "H")])
+    assert pf_core.definition_problems(clean) == []
+    hyp = _graph({"target": "w", "sources": ["H", "a"], "operator": "or"})
+    assert [p["kind"] for p in pf_core.definition_problems(hyp)] == ["hypothesis_part"]
+    linked = _graph({"target": "w", "sources": ["a", "b", "c"], "operator": "or"},
+                    edges=[("a", "c"), ("c", "b")])
+    probs = pf_core.definition_problems(linked)
+    assert {tuple(p["parts"]) for p in probs} == {("a", "c"), ("c", "b"), ("a", "b")}
+    no_op = _graph({"target": "w", "sources": ["H", "a"]})          # a noisy join
+    assert pf_core.definition_problems(no_op) == []
+
+
+def _pf():
+    pf = pytest.importorskip("probability_flow")
+    if not hasattr(pf, "CausalGraph"):
+        pytest.skip("probability-flow 1.x not on the path")
+
+
+def test_generator_skips_unwritable_definitions(tmp_path):
+    _pf()
+    sys.path.insert(0, str(ROOT / "tools"))
+    import generate_cg
+    spec = generate_cg.make_spec("medium", {
+        "structures": [{"n": 1, "m": 1, "size": 7}, {"n": 2, "m": 0, "size": 5},
+                       {"n": 0, "m": 2, "size": 7}],
+        "definitional_leak_range": [0.0, 0.0], "gate_prob": 0.4,
+        "gate_size_range": [1, 3]})
+    logs = []
+    assert generate_cg.generate_documents([142], spec, tmp_path / "f",
+                                          log=logs.append) == []
+    assert "definitions:" in logs[0] and "n18" in logs[0]
+    (path,) = generate_cg.generate_documents([142], spec, tmp_path / "k",
+                                             log=logs.append,
+                                             filter_definitions=False)
+    assert generate_cg.definition_filter(path.read_text())
+
+
+def test_effect_side_or_whole_is_told_its_own_rule():
+    """Regression (r3): an effect-side OR whole was told 'ALL of them'.
+    The same seed-142 run warns about, and records, its unwritable
+    definition."""
+    _pf()
+    if not SEED142.is_file():
+        pytest.skip("the seed-142 input is a local run file")
+    from nl_wrapper import pipeline
+    doc = SEED142.read_text()
+    base = pipeline.oracle_mock(doc)
+    lines, logs = [], []
+
+    def stub(kind, schema, system, user):
+        if kind.startswith("annotate"):
+            lines.extend(ln.strip() for ln in user.splitlines()
+                         if "definitional claim" in ln.lower()
+                         or "JOINT effect" in ln)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), doc, qc=False,
+                       log=lambda *a, **k: logs.append(" ".join(map(str, a))))
+    whole18 = next(ln for ln in lines
+                   if ln.startswith("- it is a DEFINITIONAL claim over n0 (written above), n13"))
+    assert "AT LEAST ONE" in whole18 and "SUFFICIENT" in whole18
+    assert not any("JOINT effect" in ln for ln in lines)
+    assert not any("MEANS" in ln for ln in lines)
+    parts = [ln for ln in lines if "CONSTITUENT of the definitional claim" in ln]
+    assert any("NECESSARY condition" in ln for ln in parts)      # n2 = AND
+    assert any("SUFFICIENT condition" in ln for ln in parts)     # n18 = OR
+    # the unwritable definition is warned and recorded
+    warns = res["qc"]["input_warnings"]
+    assert any("hypothesis n0 is a part of the definitional claim n18" in w
+               for w in warns)
+    assert any(line.startswith("WARNING (input)") for line in logs)
+
+
+def test_r3_phase_a_prompt_rulings():
+    """Ruling (r3 review plan, phase A, 2026-10-15): AND parts are
+    NECESSARY and OR parts SUFFICIENT conditions, in condition language,
+    each prompt carrying only its own operator; the constituent texts'
+    gate judges leaks only; claims never presuppose another claim's
+    objects and never report opinions."""
+    assert "NECESSARY condition" in annotate._part_role("and")
+    assert "SUFFICIENT condition" in annotate._part_role("or")
+    for op, own, other in (("and", "NECESSARY", "SUFFICIENT"),
+                           ("or", "SUFFICIENT", "NECESSARY")):
+        w = reasons.constituent_system(op)
+        assert own in w and other not in w and "CONDITION LANGUAGE" in w
+        g = qc.definition_gate_system(op)
+        assert own in g and other not in g
+        assert ("not_necessary" in g) == (op == "and")
+        assert ("not_sufficient" in g) == (op == "or")
+        c = qc.constituent_gate_system(op)       # the texts' gate: leaks only
+        assert "ATOMIC" in c and "not_necessary" not in c and "OVERLAPS" not in c
+    assert "LEAK" in reasons.constituent_system("and", 0.01)
+    assert "LEAK" not in reasons.constituent_system("and", 0.0)
+    rules = annotate.SYSTEM_RULES
+    assert "Never PRESUPPOSE an object or event that another claim introduces" in rules
+    assert "ANY combination of the case's claims" in rules
+    assert "BELIEVE, SAY, AGREE, SUSPECT" in rules
+
+
+PARTS = {"b": "The waiver was signed", "c": "The levee held"}
+
+
+def _verdicts(*calls, seen=None):
+    """Each call: (misfits, overlaps)."""
+    seq = iter(calls)
+
+    def stub(kind, schema, system, user):
+        assert kind == "qc_definition"
+        if seen is not None:
+            seen.append(user)
+        m, o = next(seq)
+        return DefinitionVerdict(misfits=m, overlaps=o)
+    return stub
+
+
+def _check(*calls, op="and"):
+    return qc.check_definition(LLMClient(mock=_verdicts(*calls)), "w",
+                               "The claim", PARTS, op=op)
+
+
+def test_check_definition_majority_and_filtering():
+    """A confirmed misfit or overlap blocks; an unconfirmed one is
+    advisory; unknown parts, unknown kinds and carrier-less overlaps are
+    dropped."""
+    m = ConstituentMisfit(part="b", kind="not_necessary", note="loose")
+    (f,) = _check(([m], []), ([m], []))
+    assert f["kind"] == "definition_misfit" and f["confirmed"]
+    assert not f.get("advisory") and f["misfits"][0]["part"] == "b"
+    (f,) = _check(([m], []), ([], []), ([], []))
+    assert f.get("advisory") is True
+    bad = ConstituentMisfit(part="zz", kind="not_necessary")
+    odd = ConstituentMisfit(part="b", kind="vague")
+    assert _check(([bad, odd], [])) == []
+    o = PartOverlap(a="c", b="b", carrier="one cargo shortfall", note="two readouts")
+    (f,) = _check(([], [o]), ([], [o]))
+    assert f["kind"] == "part_overlap" and f["confirmed"]
+    assert f["overlaps"][0]["parts"] == ["b", "c"]
+    assert f["overlaps"][0]["carrier"] == "one cargo shortfall"
+    blank = PartOverlap(a="b", b="c", carrier=" ")
+    assert _check(([], [blank])) == []
+
+
+def test_designed_overlap_is_named_to_the_judge():
+    """Two parts that stem from one upstream claim may share it: the judge
+    is told so, and flags only a carrier beyond it."""
+    graph = {"nodes": [{"id": i} for i in ("u", "b", "c", "w")],
+             "edges": [{"source": "u", "target": "b"}, {"source": "u", "target": "c"}],
+             "conjunctions": [{"target": "w", "sources": ["b", "c"], "operator": "and"}]}
+    shared, linked = qc.part_geometry(graph, ["b", "c"])
+    assert shared == {("b", "c"): ["u"]} and linked == []
+    seen = []
+    gl = {"u": "A storm struck the coast", **PARTS, "w": "The claim"}
+    qc.run_definition_gate(LLMClient(mock=_verdicts(([], []), seen=seen)), graph, gl,
+                           workers=1, prime=False)
+    assert 'Parts b and c both stem from u ("A storm struck the coast")' in seen[0]
+    # parts with no shared ancestor get no allowance
+    bare = {**graph, "edges": []}
+    assert qc.part_geometry(bare, ["b", "c"]) == ({}, [])
+
+
+class _D_def:
+    owner = {"b": "c1", "c": "c1", "w": "c1"}
+    glossary = {"b": "The waiver was signed", "c": "The levee held", "w": "The claim stood"}
+
+    @staticmethod
+    def repair_pick(nodes):
+        return sorted(nodes)[-1]
+
+    @staticmethod
+    def terr(nid):
+        return ""
+
+
+def test_overlap_rewrites_the_later_part_keeping_the_designed_share():
+    f = {"kind": "part_overlap", "whole": "w", "operator": "and",
+         "overlaps": [{"parts": ["b", "c"], "carrier": "one shortfall", "note": "n",
+                       "shared_upstream": ["u"]}]}
+    ((key, kind, line),) = _route_definition(_D_def, f)
+    assert key == ("prop", "c") and kind == "overlap:b"
+    assert "change only that shared thing" in line and "through u is by design" in line
+
+
+def test_identity_wording_is_screened():
+    """r3's part texts: 'means, in part', 'belongs to that account',
+    'answers to', 'without alone amounting to it'."""
+    texts = {("n0", "n2"): "That the burner was found dry means, in part, that he feigned it.",
+             ("n1", "n2"): ("The vacant berth belongs to that account, without "
+                            "alone amounting to it."),
+             ("n15", "n18"): "That alone answers to the coat lying folded.",
+             ("n13", "n18"): "A find from the wrack on its own guarantees the folded coat."}
+    hits = {(f["part"], f["kind"]): f["phrase"] for f in qc.constituent_leaks(texts, {})}
+    assert hits[("n0", "constituent_identity")] == "means"
+    assert hits[("n1", "constituent_identity")] == "belongs to, amounting to"
+    assert hits[("n15", "constituent_identity")] == "answers to"
+    assert not any(p == "n13" for p, _ in hits)
+    # a phrase from the claims themselves is the claim's own wording
+    assert qc.constituent_identity_phrases(
+        "It stands for the parish.", ["The levy stands for the parish"]) == []
+
+
+EDGES_def = [{"source": "a1", "target": "hypothesis", "lr": 3.0},
+         {"source": "b1", "target": "hypothesis", "lr": 0.3}]
+
+
+G_def = {"nodes": [{"id": n, "hypothesis": n == "hypothesis"}
+               for n in ("hypothesis", "a1", "b1")], "edges": EDGES_def}
+
+
+def _plan():
+    return BranchPlan(branch_hints=[
+        {"branch_id": "a1", "domain": "dA", "subtopics": ["sA1"]},
+        {"branch_id": "b1", "domain": "dB", "subtopics": ["sB1"]}])
+
+
+def test_argumentative_entries_trigger_one_literal_repair():
+    """A confirmed argumentative entry triggers one literal repair with
+    the entry quoted; at the topic level, residual entries reach the
+    topic and entries on unknown strands drop."""
+    calls = {"branches": [], "audits": 0}
+
+    def stub(kind, schema, system, user):
+        if kind == "subtopic_audit":
+            calls["audits"] += 1
+            # the first plan's audit flags it twice (confirmed); the
+            # repaired plan's audit is clean
+            argued = ([ArgumentativeEntry(strand="b1", entry="the log made up in advance",
+                                          note="a conclusion")]
+                      if calls["audits"] <= 2 else [])
+            return SubtopicAudit(reasoning="", overlaps=[], argumentative=argued)
+        calls["branches"].append((system, user))
+        return _plan()
+
+    plan, overlaps, argued, _rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G_def, "rc", "w", "t")
+    assert overlaps == [] and argued == [] and calls["audits"] == 3
+    _system, fb = calls["branches"][1]
+    assert "LITERAL-ENTRY AUDIT" in fb and "'the log made up in advance'" in fb
+    assert "INDEPENDENCE AUDIT" not in fb
+
+    def residual(kind, schema, system, user):
+        if kind == "subtopic_audit":
+            return SubtopicAudit(reasoning="", overlaps=[], argumentative=[
+                ArgumentativeEntry(strand="a1", entry="someone was framed"),
+                ArgumentativeEntry(strand="zz", entry="x")])
+        if kind == "topic":
+            raise AssertionError("bank topic expected")
+        return _plan()
+
+    topic = topic_select.select_topic(
+        LLMClient(mock=residual), G_def,
+        seed_topic={"hypothesis": "rc", "world": "w", "tone": "t"})
+    assert [a.strand for a in topic.subtopic_argumentative] == ["a1"]
+
+
+# ── from test_repair_memory.py ─────────────────────────────────────────────────────
+# Repair follow-ups from the r2 lighthouse run (2026-10-14):
+#
+# - the variety net no longer counts a name an observation takes from its
+#   own claim ("Leith") as a source vouching twice;
+# - cluster findings name their partner claim, and each QC phase's repair
+#   memory (`decoration.Ratchet`) starts from its first judge pass's
+#   findings, so a repair that trades one coupling for another is reverted
+#   and repaired against both; every finding on one item feeds its one
+#   repair.
+
+@pytest.mark.parametrize("src, own, want", [
+    # a name an observation takes from its own claim is not a source …
+    ({"a/evidence": "The examiner's index for all Leith branches lists no such holder",
+      "b/evidence": "An audit at the Leith shipping office found inked folio numbers"},
+     None, ["leith"]),
+    ({"a/evidence": "The examiner's index for all Leith branches lists no such holder",
+      "b/evidence": "An audit at the Leith shipping office found inked folio numbers"},
+     {"a/evidence": ["A savings account opened at Leith took deposits"],
+      "b/evidence": ["A Leith shipping office issued discharge books"]}, []),
+    # … but only phrases whose every content word is the claim's own are
+    # exempt: the 'Leith Shipping Office' cited by two claims that name only
+    # Leith is still one source attesting twice
+    ({"a/evidence": "A clerk at the Leith Shipping Office counted the deposits",
+      "b/evidence": "A clerk at the Leith Shipping Office found inked folios"},
+     {"a/evidence": ["An account opened at Leith took wages"],
+      "b/evidence": ["Discharge books were issued at Leith on oath"]},
+     ["leith shipping office"]),
+])
+def test_named_sources_ignore_the_entrys_own_claim(src, own, want):
+    kw = {"own_texts": own} if own is not None else {}
+    hit = [f for f in qc.blurb_variety(src, **kw) if f["kind"] == "named_source"]
+    assert [f["phrase"] for f in hit] == want
+
+
+class _D_rm:
+    owner = {"n4": "c4", "n5": "c1", "n2": "c1"}
+    glossary = {"n4": "runnel", "n5": "inspection", "n2": "tarpaulin"}
+
+    @staticmethod
+    def repair_pick(nodes):
+        return "n4" if "n4" in nodes else nodes[-1]
+
+    @staticmethod
+    def terr(nid):
+        return ""
+
+
+def test_cluster_kinds_name_the_partner():
+    f = {"nodes": ["n5", "n4"], "strands": ["n1", "g"], "note": "x", "carrier": "c"}
+    (key, kind, _), = decoration._route_cluster(_D_rm, f)
+    assert key == ("prop", "n4") and kind == "cluster:n5"
+
+
+def test_ratchet_reverts_a_trade_back_and_carries_both_notes():
+    """Round 1: n4 (v1) coupled with n5, repaired to v2. Round 2: v2 coupled
+    with n2 — a trade; the phase's memory reverts to v1 and the repair is
+    asked to avoid both."""
+    r = decoration.Ratchet()
+    r.begin_round({("prop", "n4")})
+    assert r.observe(("prop", "n4"), "cluster:n5", "- n5 line", "v1") is False
+    r.begin_round({("prop", "n4")})
+    assert r.observe(("prop", "n4"), "cluster:n2", "- n2 line", "v2") is True
+    assert r.baseline(("prop", "n4")) == "v1"
+    fb = "\n".join(r.feedback(("prop", "n4")))
+    assert "n5 line" in fb and "n2 line" in fb and "MULTIPLE" in fb
+    # the same kind again is no trade, and an item a pass stops flagging
+    # leaves the ledger
+    assert r.observe(("prop", "n4"), "cluster:n5", "- n5 again", "v2") is False
+    r.begin_round(set())
+    assert r._items == {}
+
+
+def test_every_check_that_flags_an_item_feeds_its_one_repair():
+    """Two findings on one item in one round — two checks, or one check on
+    two partners — both reach the repair, as plain lines (no revert
+    happened, so no "reverted" header)."""
+    r = decoration.Ratchet()
+    key = ("prop", "n4")
+    r.begin_round({key})
+    assert r.observe(key, "restatement:n5", "- restates n5", "v1") is False
+    assert r.observe(key, "restatement:n6", "- restates n6", "v1") is False
+    assert r.observe(key, "cluster:n2", "- coupled with n2", "v1") is False
+    fb = r.feedback(key)
+    assert fb == ["- restates n5", "- restates n6", "- coupled with n2"]

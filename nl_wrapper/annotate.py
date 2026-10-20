@@ -494,29 +494,6 @@ def _prop_error(text, min_words=None, max_words=None):
     return None
 
 
-def _validate(props, min_words=None, max_words=None):
-    """Deterministic per-chunk checks (global uniqueness is enforced by the
-    duplicate-claim screen): non-empty, single-line, distinct within the chunk,
-    no opinion markers ("should"/"ought" — propositions are statements of
-    fact), and optional word-count bounds. Raises ValueError with a message
-    suitable for quoting back to the model on the retry. (annotate_chunk
-    itself validates per node via _prop_error so one bad proposition costs
-    only its own node; this whole-set checker remains for other callers.)"""
-    seen = set()
-    for p in props:
-        err = _prop_error(p.proposition, min_words=min_words,
-                          max_words=max_words)
-        if err == "empty proposition":
-            raise ValueError(f"empty proposition for {p.node_id}")
-        if err:
-            raise ValueError(f"proposition for {p.node_id} {err}")
-        key = " ".join(p.proposition.strip().lower().split())
-        if key in seen:
-            raise ValueError(f"duplicate proposition within chunk: "
-                             f"{p.proposition.strip()!r}")
-        seen.add(key)
-
-
 # ── per-node annotation: proposition + outgoing relations ───────────────────────
 
 # The case-ledger rules sit in the (run-stable, cached) system prompt;

@@ -616,7 +616,7 @@ def _factor_verdict(guess, gold):
 
 def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
                   *, label="edge_gate", context=None, judge_production=True,
-                  case_claims=None):
+                  case_claims=None, own_gates=()):
     """Blind-judge one two-clause relation: does (propositions + relation
     text, no numbers) recover BOTH q-corrected odds factors — the UP factor
     from the "Should the cause hold" clause and the DOWN factor from the
@@ -637,8 +637,10 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     on its own)? The prompt is the same for every edge of a pass, so it
     caches. A reliance flag is decided by `majority` on its own (per claim
     named) and rides on the failure as `relies_on`; alone, its kind is
-    "relies_on". Returns None on pass, else a failure dict whose `kind`
-    routes the repair."""
+    "relies_on". The link's `own_gates` are never "another claim": a gate
+    is about the link's mechanism by design, and the relation text
+    describes the link with the gate off. Returns None on pass, else a
+    failure dict whose `kind` routes the repair."""
     user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
             f'Account on file: "{reason_text}"')
     if context:
@@ -647,7 +649,8 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
 
     system = (edge_case_system(case_claims) if case_claims
               else FACTOR_GATE_SYSTEM)
-    others = set(case_claims or ()) - {edge["source"], edge["target"]}
+    others = (set(case_claims or ()) - {edge["source"], edge["target"]}
+              - set(own_gates or ()))
 
     def ask():
         return client.structured(kind="qc_factors", schema=FactorEstimate,
@@ -763,7 +766,8 @@ def run_edge_gate(client, graph, glossary, relations, workers,
              "target": e["target"]},
             lambda: check_factors(client, e, glossary[e["source"]],
                                   glossary[e["target"]], relations[k],
-                                  e["up"], e["down"], case_claims=glossary)))
+                                  e["up"], e["down"], case_claims=glossary,
+                                  own_gates=_edge_gates(e))))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 

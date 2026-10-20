@@ -178,7 +178,7 @@ def build(h_baseline=None):
                      "note": "hand-built showcase skeleton; names are placeholders "
                              "awaiting decoration"}
 
-    # ── the same document shape pf's generator emits (tests/test_causal_graph
+    # ── the same document shape pf's generator emits (tests/test_document
     #    pins it): every evidence node OBSERVED — always True, the game's rule
     #    (a claim's virtual evidence is observed positive on its reveal) —
     #    implicit priors written explicitly (reveal-legality rule 9), and the

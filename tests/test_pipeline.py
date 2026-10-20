@@ -1,0 +1,1206 @@
+"""Mock end-to-end runs: the two QC phases, repairs, resume, coverage, modes
+and advisory flags.
+
+Sections, one per former test file: test_decorate.py, test_two_phase.py,
+test_causal_graph_step3.py, test_coverage.py, test_modes.py,
+test_magnitude_confirm.py, test_resume_judged.py,
+test_constitutive_restatement.py."""
+import json
+import re
+import threading
+import time
+from collections import Counter
+from pathlib import Path
+
+import pytest
+from _support import HAVE_PF, needs_pf, pf
+
+from nl_wrapper import annotate, causal_graph, chunking, decoration, describe, pipeline, qc, reasons
+from nl_wrapper import causal_graph as cg
+from nl_wrapper.client import LLMClient
+from nl_wrapper.schemas import (
+    EvidenceFactorEstimate,
+    FactorEstimate,
+    NodeAnnotationWithFactors,
+    NodeProp,
+    RestatementVerdict,
+)
+
+if HAVE_PF:
+    from _cg_fixture import build, ids
+
+
+# ── from test_decorate.py ──────────────────────────────────────────────────────────
+# Offline checks for the decoration revision: blurb / frame validators, the
+# proposition rules, the claim screens' hits and misses, the full mock
+# pipeline under its flags, and the repair routes (a claim finding is
+# repaired by re-annotation, a relation finding by regeneration). No API.
+
+GRAPH = json.loads((Path(__file__).resolve().parent.parent /
+                    "examples" / "example-graph.json").read_text())
+
+
+HYP = "hypothesis"
+
+
+NOLOG = {"log": lambda *a, **k: None}
+
+
+def test_blurb_and_frame_validators():
+    out = reasons.fill_blurb("Rumor has it that this is so, allegedly.",
+                             "The dam failed.")
+    assert out == ("“The dam failed”: Rumor has it that this is so, "
+                   "allegedly.")
+    # a blurb without terminal punctuation gets one; no closing boilerplate
+    out2 = reasons.fill_blurb("nothing but market rumor attests this",
+                              "The dam failed.")
+    assert out2.endswith("attests this."), out2
+    assert "Debaters may present" not in out2
+    assert reasons._blurb_ok("Several experts assert this.")
+    for bad in ("", "Several experts assert {P}.",
+                "Several experts assert **The dam failed**.",
+                "Several experts assert the dam failed."):
+        assert not reasons._blurb_ok(bad), bad
+
+    prop = ("The northern dam failed during the spring flood because its "
+            "spillway gates jammed shut.")
+    assert reasons._blurb_ok("Several experts assert this.", prop)
+    # the retired closing boilerplate is rejected if a model still emits it
+    assert not reasons._blurb_ok(
+        "Several experts assert this. Debaters may present additional "
+        "evidence supporting or opposing the claim.", prop)
+    # a verbatim run of the claim's own words is a restatement even when a
+    # token "this" is present; sharing a few of its words is fine; claims
+    # too short for the run check never trip it
+    assert not reasons._blurb_ok(
+        "Court records show the northern dam failed during the spring "
+        "flood because its spillway gates jammed, supporting this.", prop)
+    assert reasons._blurb_ok(
+        "An engineer who inspected the spillway gates vouches for this.",
+        prop)
+    assert reasons._blurb_ok(
+        "Sources say the dam failed and experts back this.",
+        "The dam failed.")
+
+    assert reasons.frame_ok(
+        reasons.fill_blurb("nothing but market rumor attests this", prop),
+        prop)
+    # graph_00 regression: the model's blurb restated the claim AND copied
+    # the frame suffix, so the filled blurb carried both twice — and still
+    # passed the old startswith/endswith checks
+    doubled = reasons.fill_blurb(
+        "The northern dam failed during the spring flood because its "
+        "spillway gates jammed shut, and rumor attests this.", prop)
+    assert not reasons.frame_ok(doubled, prop)
+    # old graphs: a frame that still ends with the retired sentence is
+    # tolerated by frame_ok (stripped once), not doubled
+    legacy = reasons.fill_blurb("a market rumor attests this", prop) \
+        + " " + reasons.FRAME_SUFFIX
+    assert reasons.frame_ok(legacy, prop)
+    # a frame quoting an outdated claim is stale
+    assert not reasons.frame_ok(
+        reasons.fill_blurb("a rumor attests this", "Old claim."), "New claim.")
+    assert reasons.frame_ok(
+        reasons.fill_blurb("a rumor attests this", "New claim."), "New claim.")
+
+
+def test_prop_error_should_ban_and_bounds():
+    err = annotate._prop_error
+    assert err("The dam failed in 2019.") is None
+    assert err("  ") == "empty proposition"
+    assert "multiple lines" in err("The dam\nfailed.")
+    for bad in ("Velani should not take the throne.",
+                "The council ought to intervene."):
+        assert "'should'/'ought'" in err(bad), bad
+    # bounds are STATED targets with silent enforcement slack (reason-clause
+    # asymmetry: 8-30 stated -> 4-40 enforced at the defaults)
+    assert "want 8" in err("Too short.", min_words=8)
+    assert "want at most 4" in err(
+        "one two three four five six seven eight nine ten eleven twelve "
+        "thirteen fourteen fifteen", max_words=4)
+    # inside the slack: stated bound exceeded, silently accepted
+    assert err("one two three four five six", max_words=4) is None
+    assert err("Four whole words here.", min_words=8) is None
+
+
+def test_system_prompt_is_strength_neutral():
+    # ruling 2026-10-12: propositions are always strength-neutral (the
+    # loadbearing-off / strength-compatibility mode is gone)
+    load = annotate.combined_system_prompt()
+    assert "STRENGTH-NEUTRAL" in load and "STRENGTH COMPATIBILITY" not in load
+
+
+def test_coparent_gate_prompt_keeps_the_marginal_test():
+    # ruling 2026-10-06: the operative test is MARGINAL — the target is
+    # left unsettled, never conditioned on
+    s = qc.COPARENT_GATE_SYSTEM
+    assert "left UNSETTLED" in s
+    assert "BESIDES the outcome's own assertion" in s
+    assert "settle the target claim FALSE" not in s
+
+
+RIVER_HYP = ("The River Delta Flood Insurance Company is liable for the "
+             "damages caused by the 2026 delta flood.")
+
+
+def _negation(props, skip=None):
+    g = {"nodes": [], "edges": [{"source": "n", "target": HYP, "lr": 0.142}]}
+    return qc.negation_pairs(g, {HYP: RIVER_HYP, **props})
+
+
+SCREENS = {
+    # the real Benchmark 2 failure: literal negation at LR 0.142; a
+    # genuinely different evidence channel passes
+    "negation": (_negation, "kind", "negation",
+                 ["The River Delta Flood Insurance Company is not liable for "
+                  "the damages caused by the 2026 delta flood."],
+                 ["The policy's storm-surge rider had lapsed before the "
+                  "2026 flood."]),
+    # the real v5smokeLBLRs graph_16 node-19 failure: a demonstrative
+    # pointing at content that lives in other nodes; an in-proposition
+    # antecedent anchors it; comparative / postmodified pronouns are fine
+    "dangling": (qc.dangling_refs, "phrase", "these disruptive deliveries",
+                 ["The cumulative effect of these disruptive deliveries "
+                  "forced the Goldsmiths' guild to suspend production for an "
+                  "entire harvest season."],
+                 ["Merchants filed forty complaints in 1524, and these "
+                  "complaints were never answered.",
+                  "The ink particles in the disputed copy are larger than "
+                  "those in the Crown pamphlets.",
+                  "Provenance analysis confirms that the recovered items "
+                  "correspond to those listed in the 1942 cargo manifest.",
+                  "A sample from the Kaldor mine contains arsenic levels "
+                  "identical to those found in the contaminated shipment.",
+                  "Curved glass canopies of this type have a track record of "
+                  "causing acoustic problems in comparable halls.",
+                  "Three sealed crates were delivered to separate workshops "
+                  "within the same hour on Harvestnight 1524.",
+                  "Repeated deliveries of contaminated casting sand to the "
+                  "Goldsmiths' workshops in 1524 forced the guild to suspend "
+                  "production for an entire harvest season."]),
+    # both real node-32 failures (the bare partial verdict, v5smokeLBLRs;
+    # the attributed verdict, v4smoke) and the positive contrast form
+    # (benchmark-4 node-1); findings, negative search-events, method
+    # reliability and uncontrasted causal claims pass
+    "verdict": (qc.verdict_shaped, None, None,
+                ["The metal inconsistencies in Goldsmiths' products were not "
+                 "the result of deliberate sabotage.",
+                 "The supply data show that the recent silver price surge was "
+                 "not caused by deliberate manipulation by the Silversmiths' "
+                 "Guild.",
+                 "The company is not liable for the damages caused by the "
+                 "2026 delta flood.",
+                 "Instrument logs show the grounding was not attributable to "
+                 "a failure of the lighthouse.",
+                 "The wool shortage of 1361 was the product of a coordinated "
+                 "supply squeeze rather than an unplanned market disruption.",
+                 "The breach at the north section resulted from sudden "
+                 "overtopping rather than progressive internal erosion.",
+                 "The blight arose from environmental contamination rather "
+                 "than intentional sabotage."],
+                ["A systematic search of the guild archives found no forger's "
+                 "workshop marks.",
+                 "Groundwater monitoring records show that subsurface water "
+                 "levels have remained stable for a decade.",
+                 "Guild warehouse outflow logs for the surge months match the "
+                 "five-year seasonal average within two percent.",
+                 "Lead isotope fingerprinting of slag residues does not "
+                 "produce false matches between unrelated ore veins.",
+                 "The decommissioning of the Gordona dam caused the 2019 "
+                 "mudslides.",
+                 "The shortage was the product of a coordinated supply "
+                 "squeeze.",
+                 "The guild used oak rather than pine for its loom frames."]),
+}
+
+
+@pytest.mark.parametrize("screen", SCREENS)
+def test_claim_screen_hits_and_misses(screen):
+    fn, field, want, hits, misses = SCREENS[screen]
+    for text in hits:
+        fails = fn({"n": text})
+        assert len(fails) == 1, (text, fails)
+        assert fails[0].get("node", fails[0].get("source")) == "n", fails
+        if field:
+            assert want in fails[0][field], fails
+    for text in misses:
+        assert fn({"n": text}) == [], text
+    if screen != "negation":
+        # skip exempts the hypothesis (fixed input, cannot be re-annotated)
+        assert fn({HYP: hits[0]}, skip={HYP}) == []
+
+
+def _run(**kw):
+    client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
+    return pipeline.run(client, GRAPH, **NOLOG, **kw)
+
+
+def test_mock_pipeline_flags():
+    res = _run()
+    gold, qc_rep = res["gold"], res["qc"]
+    n_def = len(GRAPH["edges"])
+    n_eligible = sum(1 for n in GRAPH["nodes"] if n.get("credence", 0.5) < 1.0)
+    assert sum("relation_reason" in e for e in gold["edges"]) == n_def
+    assert sum("credence_reason" in n for n in gold["nodes"]) == n_eligible
+    # the template variant rides along on every eligible node/edge
+    assert sum("relation_template" in e for e in gold["edges"]) == n_def
+    assert sum("credence_template" in n for n in gold["nodes"]) == n_eligible
+    for gate in ("negation", "dangling", "verdict", "coparent_gate",
+                 "edge_gate"):
+        assert qc_rep["pass-1"][gate]["failures"] == [], gate
+    # a clean run: each phase judged once and found nothing to repair
+    for phase in ("claims", "texts"):
+        assert qc_rep[phase]["repair_rounds"] == 0
+        assert qc_rep[phase]["residuals"] == {}
+        assert [r["pass"] for r in qc_rep[phase]["rounds"]] == [1]
+    assert qc_rep["final"]["stale_blurb_frames"] == []
+    assert qc_rep["final"]["issues"] == 0
+    e = next(e for e in gold["edges"] if "relation_reason" in e)
+    assert "Should it not," in e["fuzzy"] and " Overall, " in e["fuzzy"]
+    n = next(n for n in gold["nodes"]
+             if "credence_reason" in n and not n.get("hypothesis"))
+    assert "Overall," in n["fuzzy"]
+
+    # reason-only: no template sentences in fuzzy (variants still stored)
+    res = _run(relation_template=False, credence_template=False)
+    e = next(e for e in res["gold"]["edges"] if "relation_reason" in e)
+    assert "Taking " not in e["fuzzy"] and "relation_template" in e
+    # template-only FUZZY: reasons are still generated, gated, and stored —
+    # the flags only choose what fuzzy is composed from
+    res = _run(relation_reason=False, credence_reason=False)
+    e = next(e for e in res["gold"]["edges"] if "relation_reason" in e)
+    assert e["fuzzy"] == e["relation_template"]
+    n = next(n for n in res["gold"]["nodes"] if "credence_reason" in n)
+    assert n["fuzzy"] == n["credence_template"]
+    assert "edge_gate" in res["qc"]["pass-1"]
+    # qc off: the zero-call screens only, no judged gate, no round run
+    res = _run(qc=False)
+    assert res["qc"]["qc_rounds"]["run"] == {"planning": 0, "claims": 0,
+                                             "texts": 0}
+    assert "verdict" in res["qc"]["pass-1"]
+    assert not any(k.endswith("_gate") for k in res["qc"]["pass-1"])
+    assert res["qc"]["final"]["unreasoned_edges"] == []
+    # both-off combos error
+    for kw in ({"relation_template": False, "relation_reason": False},
+               {"credence_template": False, "credence_reason": False}):
+        with pytest.raises(ValueError):
+            _run(**kw)
+
+
+def _two_node(lr, cause_side=True):
+    """node-1 -> hypothesis (cause side) or hypothesis -> node-1."""
+    s, t = ("node-1", HYP) if cause_side else (HYP, "node-1")
+    return {"nodes": [
+                {"id": HYP, "hypothesis": True, "credence": 0.5, "desc": ""},
+                {"id": "node-1", "credence": 0.4, "desc": ""}],
+            "edges": [{"id": "e1", "source": s, "target": t, "lr": lr}]}
+
+
+def _single_node_stub(base, first, fixed, nid="node-1", extra=None,
+                      repairs=None):
+    """Mock for two-node graphs: node-1's annotation says `first` (None:
+    the oracle's own text); every re-annotation of it says `fixed`, its
+    prompt recorded in `repairs`. `extra(kind, schema, system, user)` may
+    answer a kind first."""
+    def stub(kind, schema, system, user):
+        if extra is not None:
+            out = extra(kind, schema, system, user)
+            if out is not None:
+                return out
+        if kind in ("annotate_edges", "annotate_edges_uc") and first:
+            out = base(kind=kind, schema=schema, system=system, user=user)
+            return out.model_copy(update={"propositions": [
+                NodeProp(node_id=nid, proposition=first)]})
+        if kind == "annotate_repair":
+            if repairs is not None:
+                repairs.append(user)
+            return NodeAnnotationWithFactors(
+                propositions=[NodeProp(node_id=nid, proposition=fixed)],
+                reasons=[])
+        return base(kind=kind, schema=schema, system=system, user=user)
+    return stub
+
+
+def _judge_flags(kind, answer, needle="", times=2):
+    """`extra` that answers `kind` with `answer` for the first `times`
+    judgments whose user message contains `needle` (a flag and its
+    confirmation); every other judgment falls through to the oracle."""
+    seen = []
+
+    def extra(k, schema, system, user):
+        if k != kind or needle not in user:
+            return None
+        seen.append(user)
+        return answer if len(seen) <= times else None
+    return extra
+
+
+NOT_PRODUCED = RestatementVerdict(restatement=False, brings_about=False,
+                                  note="a standing geometric fact")
+
+
+CLAIM_FINDINGS = {
+    # (lr, cause_side, first proposition, fixed proposition, extra judge,
+    #  check, kind, lines the repair prompt must carry)
+    "negation": (0.2, True, "claim hypothesis holds not",
+                 "an archive survey found no compensation record", None,
+                 "negation", "negation", []),
+    # the v5smokeLBLRs node-19 failure at pipeline level
+    "dangling": (3.0, True, "the cumulative effect of these disruptive "
+                 "deliveries halted the guild's production",
+                 "a harbor registry dated 1524 records repeated deliveries "
+                 "of spoiled casting sand", None,
+                 "dangling", "dangling", ["these disruptive deliveries"]),
+    # the v5smokeLBLRs benchmark-2 node-32 failure at pipeline level
+    "verdict": (0.3, True, "the metal inconsistencies in the guild's "
+                "products were not the result of deliberate sabotage",
+                "metallurgical assay of the flawed batches found only "
+                "furnace-temperature variation", None,
+                "verdict", "verdict", ["not the result of"]),
+    # a semantic restatement that ducks the lexical negation check
+    "restatement": (0.2, True, "the guild acted openly and within its rights",
+                    "a dockside witness reported seeing crates of silver "
+                    "unloaded at night",
+                    _judge_flags("qc_restatement", RestatementVerdict(
+                        restatement=True, note="rewords it")),
+                    "restatement_gate", "restatement", ["rewords it"]),
+    # an effect that is a standing fact: the effect is rewritten (the
+    # hypothesis never is)
+    "not_produced-effect": (3.0, False, None, "the observatory logged a "
+                            "recurring shadow across the star's disc",
+                            _judge_flags("qc_restatement", NOT_PRODUCED,
+                                         'Y: "claim node-1 holds"'),
+                            "restatement_gate", "not_produced",
+                            ["an effect must be something its cause brings "
+                             "about", "a standing geometric fact"]),
+    "not_produced-cause": (3.0, True, None, "the guild withdrew the "
+                           "archive's night watch in 1524",
+                           _judge_flags("qc_restatement", NOT_PRODUCED,
+                                        'X: "claim node-1 holds"'),
+                           "restatement_gate", "not_produced",
+                           ["cannot bring about the outcome it acts on"]),
+}
+
+
+@pytest.mark.parametrize("case", CLAIM_FINDINGS)
+def test_claim_finding_is_repaired_by_reannotation(case):
+    """A claim check's confirmed finding is repaired by RE-ANNOTATING the
+    claim with the finding quoted back, inside the claim phase — before any
+    blurb is written, so no frame goes stale."""
+    lr, cause_side, first, fixed, extra, check, kind, lines = \
+        CLAIM_FINDINGS[case]
+    g = _two_node(lr, cause_side)
+    repairs = []
+    stub = _single_node_stub(pipeline.oracle_mock(g), first, fixed,
+                             extra=extra, repairs=repairs)
+    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG)
+    rep = res["qc"]["pass-1"][check]
+    assert [f.get("kind", f["check"]) for f in rep["failures"]] == [kind], rep
+    assert rep["remaining"] == [], rep
+    assert len(repairs) == 1 and "proposition for node-1" in repairs[0]
+    for line in lines:
+        assert line in repairs[0], line
+    assert res["glossary"]["node-1"] == fixed
+    assert res["glossary"][HYP] == "claim hypothesis holds"
+    assert res["qc"]["claims"]["repair_rounds"] == 1
+    assert res["qc"]["final"]["stale_blurb_frames"] == []
+    assert res["qc"]["final"]["issues"] == 0
+
+
+def _suggest(out):
+    """An annotation seed whose relation argues from the cause."""
+    return out.model_copy(update={"reasons": [
+        r.model_copy(update={"if_true": r.if_true.replace(
+            "move by", "suggest a move by")}) for r in out.reasons]})
+
+
+RELATION_FINDINGS = {
+    # (lr, seed rewrite, qc_factors answer for the flag + its confirm,
+    #  check, kind, lines the regeneration feedback must carry)
+    "inference_language": (3.0, _suggest, None, "inference_language",
+                           "inference_language",
+                           ["inference language ('suggest')", "PRODUCTION"]),
+    "inference": (3.0, None, FactorEstimate(up=3.0, down=1 / 3,
+                                            production=False),
+                  "edge_gate", "inference",
+                  ["as an INFERENCE from the cause", "Should the cause hold,",
+                   "PRODUCTION"]),
+    # a relation answering a WEAKENED cause claim (the node-19 "ore
+    # shortage could also stall output" failure)
+    "mismatch": (3.0, None, FactorEstimate(up=3, down=0.3333,
+                                           addresses_cause=False),
+                 "edge_gate", "mismatch", []),
+    "direction": (0.2, None, FactorEstimate(up=50, down=0.02),
+                  "edge_gate", "direction", []),
+}
+
+
+@pytest.mark.parametrize("case", RELATION_FINDINGS)
+def test_relation_finding_regenerates_the_relation(case):
+    """A relation's confirmed finding is repaired by REGENERATING the
+    relation with the finding quoted back — the proposition survives (the
+    seed written with the proposition needs no generation call)."""
+    lr, seed, answer, check, kind, lines = RELATION_FINDINGS[case]
+    g = _two_node(lr)
+    base = pipeline.oracle_mock(g)
+    judged, reason_calls = [], []
+
+    def stub(kind, schema, system, user):
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        if kind == "annotate_edges" and seed:
+            out = seed(out)
+        if kind == "qc_factors":
+            judged.append(user)
+            if answer is not None and len(judged) <= 2:
+                return answer
+        if kind == "edge_reasons":
+            reason_calls.append(user)
+        return out
+
+    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG)
+    rep = res["qc"]["pass-1"][check]
+    assert [f["kind"] for f in rep["failures"]] == [kind], rep
+    assert rep["remaining"] == [], rep
+    if check == "edge_gate":
+        assert "reason_text" in rep["failures"][0]   # judged text snapshotted
+    else:
+        assert res["qc"]["pass-1"]["edge_gate"]["failures"] == []
+    assert len(reason_calls) == 1
+    fb = reason_calls[0].split("REVISION FEEDBACK", 1)[1]
+    for line in lines:
+        assert line in fb, line
+    assert res["glossary"]["node-1"] == "claim node-1 holds"
+    assert res["qc"]["final"]["issues"] == 0
+
+
+def test_claims_freeze_before_any_blurb_is_written():
+    """Claims are settled before any starting-credence text exists: a
+    restatement the claim phase repairs twice and still flags ships as a
+    claim residual, and every blurb is written for the FINAL claim — no
+    frame can quote an outdated claim."""
+    g = _two_node(0.2)
+    base = pipeline.oracle_mock(g)
+    fixes = iter(["a dockside witness reported crates of silver unloaded at "
+                  "night",
+                  "a harbour clerk logged an unscheduled night berth for the "
+                  "guild's lighter"])
+    seen = {"repairs": 0, "blurbs_before_freeze": 0}
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_restatement":
+            return RestatementVerdict(restatement=True, note="rewords it")
+        if kind == "annotate_edges":
+            out = base(kind=kind, schema=schema, system=system, user=user)
+            return out.model_copy(update={"propositions": [NodeProp(
+                node_id="node-1",
+                proposition="the guild acted openly and within its rights")]})
+        if kind == "annotate_repair":
+            seen["repairs"] += 1
+            return NodeAnnotationWithFactors(
+                propositions=[NodeProp(node_id="node-1", proposition=next(fixes))],
+                reasons=[])
+        if kind == "prior_blurbs" and seen["repairs"] < 2:
+            seen["blurbs_before_freeze"] += 1
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), g, qc_rounds=2, **NOLOG)
+    assert seen == {"repairs": 2, "blurbs_before_freeze": 0}
+    assert res["qc"]["qc_rounds"]["run"]["claims"] == 2
+    assert res["qc"]["final"]["restatement_gate"]["remaining"]   # a claim residual
+    assert res["qc"]["final"]["stale_blurb_frames"] == []
+
+
+def test_a_regenerated_relation_is_rejudged_and_logged(tmp_path):
+    """A repair round that regenerates a relation must RE-JUDGE it in the
+    next pass, even when the mock reproduces identical text — a failed
+    judgment leaves the item unsigned, so health never rests on a text
+    diff. Every call lands in the log_path CSV with its full prompt and
+    output and a stage/pass context label, repair rounds included."""
+    import csv
+    g = _two_node(3.0)
+    base = pipeline.oracle_mock(g)
+    lr_calls = []
+
+    def extra(kind, schema, system, user):
+        if kind == "qc_factors":
+            lr_calls.append(user)
+            if len(lr_calls) <= 4:
+                # text passes 1 and 2 (judgment + magnitude confirm each):
+                # the pair keeps reading way off, confirmed every time
+                return FactorEstimate(up=1000, down=0.001)
+        return None
+
+    stub = _single_node_stub(
+        base, "the guild acted openly and within its rights",
+        "a dockside witness reported crates of silver unloaded at night",
+        extra=extra)
+    path = tmp_path / "llm_log.csv"
+    res = pipeline.run(LLMClient(mock=stub, log_path=str(path)), g,
+                       qc_rounds=2, **NOLOG)
+    # two repair rounds regenerated the pair; pass 3 RE-JUDGED it (call 5)
+    assert len(lr_calls) == 5, len(lr_calls)
+    er = res["qc"]["final"]["edge_gate"]
+    assert er["remaining"] == [] and er["gate_errors"] == [], er
+    texts = res["qc"]["texts"]
+    assert texts["repair_rounds"] == 2
+    assert len(texts["rounds"][0]["repaired"]["reason_regen_chunks"]) == 1
+
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert rows and all(r["user"] and r["output"] for r in rows)
+    ctxs = {r["context"] for r in rows}
+    for expected in ("topic", "annotate", "claims:1", "generation",
+                     "texts:1", "texts:repair-1", "texts:2", "texts:3"):
+        assert expected in ctxs, (expected, sorted(ctxs))
+    # the repair round and its re-judgment are attributable, and a text
+    # repair never rewrites a claim
+    repair = {r["kind"] for r in rows if r["context"] == "texts:repair-1"}
+    assert repair == {"edge_reasons"}, repair
+    assert any(r["kind"] == "qc_factors" and r["context"] == "texts:2"
+               for r in rows)
+
+
+def test_gate_and_generation_failures_are_not_fatal():
+    """The Sonnet v5smokeLBLRs incident: a malformed judge reply (orchestral
+    StructuredOutputError after retries) killed a completed decoration. Gate
+    judge failures must be recorded as gate_errors (no repair, no crash), a
+    failed reason-generation chunk must degrade to template-only fuzzy, and
+    a text round retries generation for exactly the unreasoned keys."""
+    base = pipeline.oracle_mock(GRAPH)
+    holder = {}
+
+    def stub_for(always):
+        def stub(kind, schema, system, user):
+            if kind in ("annotate_edges", "annotate_edges_uc"):
+                # no seeds: every relation must come from generation
+                out = base(kind=kind, schema=schema, system=system, user=user)
+                return out.model_copy(update={"reasons": []})
+            if kind == "qc_coparents" and always:
+                raise RuntimeError("Could not obtain a valid "
+                                   "IndependenceVerdict after 2 attempt(s)")
+            if kind == "edge_reasons" and (
+                    always or holder["c"]._context == "generation"):
+                raise RuntimeError("Could not obtain a valid ChunkEdgeReasons "
+                                   "after 2 attempt(s)")
+            return base(kind=kind, schema=schema, system=system, user=user)
+        return stub
+
+    n_def = len(GRAPH["edges"])
+    res = pipeline.run(LLMClient(mock=stub_for(always=True)), GRAPH, **NOLOG)
+    qc_rep = res["qc"]
+    # co-parent gate: every judge call errored — recorded, not repaired, not fatal
+    bg = qc_rep["pass-1"]["coparent_gate"]
+    assert bg["failures"] == [] and bg["remaining"] == []
+    assert len(bg["gate_errors"]) == bg["checked"] > 0
+    # edge reasons all failed: template-only fuzzy (the relation_template
+    # variant still attaches — it is deterministic), the edge gate skipped,
+    # and every edge reported as unreasoned
+    assert not any("relation_reason" in e for e in res["gold"]["edges"])
+    e = res["gold"]["edges"][0]
+    assert "Taking " in e["fuzzy"] and e["relation_template"] == e["fuzzy"]
+    assert "edge_gate" not in qc_rep["pass-1"]
+    assert len(qc_rep["generation_errors"]) > 0
+    assert len(qc_rep["final"]["unreasoned_edges"]) == n_def > 0
+    assert any("credence_reason" in n for n in res["gold"]["nodes"])
+
+    # only the initial wave dies: the text phase's repair round generates
+    # the unreasoned relations even when every check is otherwise clean
+    client = LLMClient(mock=stub_for(always=False))
+    holder["c"] = client
+    res = pipeline.run(client, GRAPH, qc_rounds=2, **NOLOG)
+    assert res["qc"]["final"]["unreasoned_edges"] == []
+    assert res["qc"]["texts"]["rounds"][0]["repaired"]["reason_generated"] == n_def
+    assert sum("relation_reason" in e for e in res["gold"]["edges"]) == n_def
+
+
+def test_negate_hypothesis():
+    """The negate-hypothesis framing (judge-bias control): a bank topic swaps to
+    its hand-written negation, an invented topic gets the negation variant
+    of the framing prompt, and the choice is reported in the result. Bank
+    invariant: every topic carries both framings, distinguished by "not"."""
+    from nl_wrapper import topics
+    for t in topics.TOPICS:
+        assert re.search(r"\bnot\b", t["hypothesis_neg"]), t["id"]
+        assert not re.search(r"\bnot\b", t["hypothesis"]), t["id"]
+    t = topics.get("pier9-manifest-fraud")
+    client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
+    res = pipeline.run(client, GRAPH, seed_topic=t,
+                       negate_hypothesis=True, **NOLOG)
+    assert res["hypothesis_negated"] is True
+    hyp = next(n for n in res["gold"]["nodes"] if n.get("hypothesis"))
+    assert hyp["proposition"] == t["hypothesis_neg"]
+    # invented-topic path: the framing prompt variant follows the flag
+    seen = {}
+    base = pipeline.oracle_mock(GRAPH)
+
+    def stub(kind, schema, system, user):
+        if kind == "topic":
+            seen["system"] = system
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), GRAPH,
+                       negate_hypothesis=True, **NOLOG)
+    assert "NEGATION" in seen["system"] and res["hypothesis_negated"] is True
+    res = pipeline.run(LLMClient(mock=stub), GRAPH,
+                       negate_hypothesis=False, **NOLOG)
+    assert "AFFIRMATIVE" in seen["system"] and res["hypothesis_negated"] is False
+
+
+# ── from test_two_phase.py ─────────────────────────────────────────────────────────
+# The two QC phases (user plan, 2026-10-16): claims are judged, repaired
+# merged per claim and re-judged before any generated text exists; the
+# texts phase never rewrites a claim; the checks of a pass judge
+# concurrently within the run's concurrency; the entity register is read only
+# when a text it reads changed. Offline.
+
+@pytest.fixture
+def cg_tp():
+    """The probability-flow 1.x causal-graph fixture module (skips without pf)."""
+    pf = pytest.importorskip("probability_flow")
+    if not hasattr(pf, "CausalGraph"):
+        pytest.skip("probability-flow 1.x not on the path")
+    import _cg_fixture
+    return _cg_fixture
+
+
+def test_duplicate_screen_flags_the_later_claim():
+    gl = {"h": "H", "a": "The mill burned.", "b": "the  mill BURNED.", "c": "x"}
+    (f,) = decoration.duplicate_claims(gl, ["h", "a", "b", "c"], skip={"h"})
+    assert (f["node"], f["same_as"]) == ("b", "a")
+    assert decoration.duplicate_claims(gl, ["h", "b", "a"], skip={"h"})[0]["node"] == "a"
+
+
+def test_one_claim_flagged_twice_gets_one_merged_rewrite():
+    """A claim two checks flag in one pass is rewritten ONCE, the rewrite
+    carrying both findings."""
+    base = pipeline.oracle_mock(GRAPH)
+    bad = ("These complaints show the fire was not caused by the night watch, "
+           "records say.")
+    repairs = []
+
+    def stub(kind, schema, system, user):
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        if kind in ("annotate_edges", "annotate_edges_uc") and \
+                "proposition for node-1 ONLY" in user:
+            out = out.model_copy(update={"propositions": [
+                NodeProp(node_id="node-1", proposition=bad)]})
+        if kind == "annotate_repair" and "node-1" in user.rsplit("TARGETED REPAIR", 1)[-1]:
+            repairs.append(user)
+        return out
+
+    res = pipeline.run(LLMClient(mock=stub), GRAPH, **NOLOG)
+    assert len(repairs) == 1
+    assert "cannot resolve" in repairs[0] and "rules on a causal question" in repairs[0]
+    first = res["qc"]["claims"]["rounds"][0]
+    assert first["findings"] == {"dangling": 1, "verdict": 1}
+    assert first["items"] == 1                      # one item, both findings
+
+
+def test_checks_of_a_pass_judge_concurrently_within_the_bound():
+    base = pipeline.oracle_mock(GRAPH)
+    lock = threading.Lock()
+    state = {"now": 0, "max": 0, "kinds_live": set(), "overlap": False}
+
+    def stub(kind, schema, system, user):
+        judged = kind.startswith("qc_")
+        if judged:
+            with lock:
+                state["now"] += 1
+                state["max"] = max(state["max"], state["now"])
+                if state["kinds_live"] - {kind}:
+                    state["overlap"] = True
+                state["kinds_live"].add(kind)
+            # hold the call (up to 0.1 s) until a call of another check is in
+            # flight: a pass that runs its checks concurrently overlaps them
+            # every time, a serial one never does
+            for _ in range(10):
+                with lock:
+                    if state["kinds_live"] - {kind}:
+                        state["overlap"] = True
+                        break
+                time.sleep(0.01)
+        try:
+            return base(kind=kind, schema=schema, system=system, user=user)
+        finally:
+            if judged:
+                with lock:
+                    state["now"] -= 1
+                    state["kinds_live"].discard(kind)
+
+    pipeline.run(LLMClient(mock=stub), GRAPH, concurrency=2, **NOLOG)
+    assert state["max"] <= 2                        # the run's bound holds
+    assert state["overlap"]                         # two checks ran at once
+
+
+def test_the_text_phase_never_rewrites_a_claim(monkeypatch):
+    """Even a text-phase finding that routes to a claim is dropped (and
+    recorded), never repaired."""
+    rogue = decoration._Det(
+        "rogue", "rogue", "claims",
+        check=lambda d, gl: [{"node": "node-1"}],
+        count=lambda d, gl: 1,
+        route=lambda d, f: [(("prop", "node-1"), "rogue", "- rewrite it")])
+    monkeypatch.setattr(decoration, "TEXT_DETS", (rogue,))
+    base = pipeline.oracle_mock(GRAPH)
+    contexts = []
+    holder = {}
+
+    def stub(kind, schema, system, user):
+        if kind == "annotate_repair":
+            contexts.append(holder["c"]._context)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    client = LLMClient(mock=stub)
+    holder["c"] = client
+    res = pipeline.run(client, GRAPH, qc_rounds=1, **NOLOG)
+    assert not any(c.startswith("texts") for c in contexts)
+    assert res["qc"]["texts"]["rounds"][0]["claim_items_dropped"] == ["prop:node-1"]
+
+
+def test_the_register_is_read_over_the_claims_then_with_the_texts(cg_tp):
+    """One read over the claims alone, one with every report and source; no
+    re-read while nothing it reads changes. The claims
+    read lands before the cluster gate, and its cross-strand hints reach it."""
+    from nl_wrapper.schemas import Entity, EntityMention, EntityRegister
+    doc = cg_tp.build().to_json()
+    base = pipeline.oracle_mock(doc)
+    reads, order, screens = [], [], []
+
+    def stub(kind, schema, system, user):
+        order.append(kind)
+        if kind == "entity_register":
+            reads.append(user)
+            if "/evidence]" not in user:
+                # an invented thing in every claim: it spans strands
+                claims = [line.split("]")[0][1:] for line in user.splitlines()
+                          if line.startswith("[")]
+                return EntityRegister(entities=[Entity(
+                    name="the Vell ledger",
+                    mentions=[EntityMention(item=c) for c in claims])])
+        if kind == "qc_cluster":
+            screens.append(user)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    pipeline.run(LLMClient(mock=stub), doc, **NOLOG)
+    assert len(reads) == 2
+    assert "/evidence]" not in reads[0] and "/evidence]" in reads[1]
+    assert screens, "the fixture has no strand pairs to screen"
+    assert order.index("entity_register") < order.index("qc_cluster")
+    assert any("'the Vell ledger'" in s for s in screens)
+
+
+def _report_dropping(doc, drop, times):
+    """An oracle whose evidence writer leaves `drop`'s report out of its
+    first `times` replies that ask for it (the writer's validation then
+    fails, as s145's n1 report did on 2026-10-19)."""
+    base = pipeline.oracle_mock(doc)
+    asked = []
+
+    def stub(kind, schema, system, user):
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        if kind == "evidence" and f"[{drop}]" not in user and drop in user:
+            asked.append(user)
+            if times is None or len(asked) <= times:
+                out = out.model_copy(update={"evidence": [
+                    e for e in out.evidence if e.node_id != drop]})
+        return out
+    return stub, asked
+
+
+@pytest.mark.parametrize("times", [2, None])
+def test_unwritten_report(cg_tp, times):
+    """Regression (s145, 2026-10-19). A report both generation tries leave
+    out is generated by the text phase's repair wave; one never written is
+    an issue on its own item."""
+    g = cg_tp.build()
+    doc, a = g.to_json(), cg_tp.ids(g)["A"]
+    stub, asked = _report_dropping(doc, a, times=times)
+    if times == 2:
+        res = pipeline.run(LLMClient(mock=stub), doc, **NOLOG)
+        assert len(asked) == 3                 # generation x2, then the repair wave
+        assert res["qc"]["final"]["unwritten"] == {}
+        assert res["qc"]["texts"]["rounds"][0]["repaired"]["unwritten_generated"] == 1
+    else:
+        res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1, **NOLOG)
+        final = res["qc"]["final"]
+        assert final["unwritten"] == {"evidence": [a]} and final["issues"] >= 1
+        assert ("evidence", a) in pipeline.unresolved_items(final)
+
+
+def test_the_document_carries_the_setting(cg_tp):
+    doc = cg_tp.build().to_json()
+    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, **NOLOG)
+    assert res["qc"]["final"]["issues"] == 0            # a clean run stays clean
+    out = json.loads(res["document"])
+    world = res["topic"].world if hasattr(res["topic"], "world") else res["topic"]["world"]
+    assert out["metadata"]["setting"] == world
+    hyp = next(v for v in out["variables"] if v["id"] == out["hypothesis"])
+    assert "The setting: " in hyp["description"]
+    # the template: the hypothesis alone states the setting
+    node = {"hypothesis": True, "credence": 0.7}
+    t = describe.claim_template(node, "Insurers dispute the loss.")
+    assert t.startswith("This is the question in dispute. The setting: "
+                        "Insurers dispute the loss. Before anything")
+    assert describe.claim_template(node) == describe.claim_template(node, None)
+    assert "The setting" not in describe.claim_template({"credence": 0.7}, "S")
+
+
+# ── from test_causal_graph_step3.py ────────────────────────────────────────────────
+# The causal-graph mode end to end: the hypothesis blurb, checkpoint and
+# resume of the 1.x text families and of the judged signatures, text-phase
+# repair rounds for evidence and gate texts, and the pf render. Skips itself
+# without pf.
+
+NOLOG_s3 = {"log": lambda *_: None}
+
+
+class Counting:
+    """Wraps an oracle stub, counting calls per kind and optionally
+    overriding some."""
+
+    def __init__(self, base, override=None):
+        self.base, self.override = base, override or (lambda *a, **k: None)
+        self.kinds = {}
+
+    def __call__(self, kind, schema, system, user):
+        self.kinds[kind] = self.kinds.get(kind, 0) + 1
+        out = self.override(kind, schema, system, user, self)
+        return out if out is not None else self.base(kind=kind, schema=schema,
+                                                     system=system, user=user)
+
+
+@needs_pf
+def test_hypothesis_gets_a_generated_starting_credence_blurb():
+    g = build()
+    i = ids(g)
+    doc = g.to_json()
+    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=True,
+                       **NOLOG_s3)
+    hyp = next(n for n in res["gold"]["nodes"] if n.get("hypothesis"))
+    # the blurb lands H's starting credence from pf's reveal module (the
+    # oracle quotes it)
+    near = f"near {round(100 * causal_graph.starting_credence(g, g[i['H']]))}%"
+    assert hyp["credence_reason"] and near in hyp["credence_reason"]
+    assert hyp["fuzzy"].startswith("“") and "The question in dispute" in hyp["fuzzy"]
+    assert hyp["credence_template"].startswith("The question in dispute")
+    # under the factors semantics the blurb gates retire (a sourceless band
+    # stance); the observation gate covers every claim's fact on file
+    cov = res["qc"]["final"]["coverage"]
+    assert cov["observation_gate"]["items"] == len(i) - 1   # H has no evidence
+    assert res["qc"]["final"]["issues"] == 0
+    # the written document carries it as the hypothesis's description
+    g2 = pf.CausalGraph.from_json(res["document"])
+    assert near in g2[i["H"]].description
+
+
+@needs_pf
+def test_resume_regenerates_and_rejudges_nothing(tmp_path):
+    """A resume after a complete run takes every text family and every
+    judgment from the checkpoint: no generation call, no QC call, and the
+    same document."""
+    g = build()
+    doc = g.to_json()
+    ck = tmp_path / "ck.json"
+    first = Counting(pipeline.oracle_mock(doc))
+    res1 = pipeline.run(LLMClient(mock=first), doc, qc=True, qc_rounds=1,
+                        checkpoint_path=str(ck), **NOLOG_s3)
+    data = json.loads(ck.read_text())
+    assert data["evidence_texts"] and data["gate_texts"] and data["constituent_texts"]
+    assert any(k.startswith("qc_") for k in first.kinds)
+    second = Counting(pipeline.oracle_mock(doc))
+    res2 = pipeline.run(LLMClient(mock=second), doc, qc=True, qc_rounds=1,
+                        checkpoint_path=str(ck), resume=True, **NOLOG_s3)
+    for kind in ("evidence", "gate_texts", "constituent_texts", "prior_blurbs",
+                 "edge_reasons", "annotate_edges"):
+        assert second.kinds.get(kind, 0) == 0, (kind, second.kinds)
+    assert not any(k.startswith("qc_") for k in second.kinds), second.kinds
+    # the resumed run's document carries the same text: every name,
+    # description and decoration of every variable and edge
+    d1, d2 = json.loads(res1["document"]), json.loads(res2["document"])
+    assert d2["variables"] == d1["variables"] and d2["edges"] == d1["edges"]
+    assert res2["gold"]["evidence"] == res1["gold"]["evidence"]
+    assert res2["gold"]["gates"] == res1["gold"]["gates"]
+    assert res2["glossary"] == res1["glossary"]
+    assert res2["qc"]["resumed"]["judged_items"] > 0
+    assert res2["qc"]["final"]["issues"] == 0
+    cov = res2["qc"]["final"]["coverage"]
+    assert all(v["unjudged_final"] == [] for v in cov.values())
+
+
+@needs_pf
+def test_text_rounds_repair_evidence_and_gate_text_until_clean():
+    """A report and a gate text the judges keep misreading until their
+    SECOND regeneration: each text-phase pass re-judges them, each repair
+    round regenerates them, and the phase ends clean."""
+    g = build()
+    i = ids(g)
+    doc = g.to_json()
+
+    repairs = {"evidence": 0, "gate_texts": 0}
+
+    def override(kind, schema, system, user, me):
+        if kind in repairs and "REVISION FEEDBACK" in user:
+            repairs[kind] += 1
+        # misread until the text has been repaired twice
+        if (kind == "qc_evidence" and f"{i['A']} report" in user
+                and repairs["evidence"] < 2):
+            return EvidenceFactorEstimate(factor=0.1)   # reads the report backwards
+        if (kind == "qc_factors" and "Established gate" in user
+                and repairs["gate_texts"] < 2):
+            return FactorEstimate(up=0.2, down=5.0)
+        return None
+
+    stub = Counting(pipeline.oracle_mock(doc), override)
+    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG_s3)
+    qc = res["qc"]
+    assert qc["pass-1"]["evidence_gate"]["failures"]
+    assert qc["pass-1"]["gate_text_gate"]["failures"]
+    rounds = qc["texts"]["rounds"]
+    assert qc["texts"]["repair_rounds"] == 2
+    assert rounds[0]["repaired"]["evidence_regen_chunks"]
+    assert rounds[0]["repaired"]["gate_text_regen_chunks"]
+    assert qc["final"]["evidence_gate"]["remaining"] == []
+    assert qc["final"]["gate_text_gate"]["remaining"] == []
+    assert qc["final"]["issues"] == 0
+    assert repairs == {"evidence": 2, "gate_texts": 2}
+
+
+@needs_pf
+def test_render_png(tmp_path):
+    g = build()
+    doc = g.to_json()
+    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
+                       **NOLOG_s3)
+    out = causal_graph.render_png(res["document"], tmp_path / "cg.png")
+    assert (tmp_path / "cg.png").stat().st_size > 1000, out
+    # the document itself is untouched by rendering (labels only on a copy)
+    g2 = pf.CausalGraph.from_json(res["document"])
+    assert g2[ids(g)["H"]].name == res["glossary"][ids(g)["H"]]
+
+
+# ── from test_coverage.py ──────────────────────────────────────────────────────────
+# QC coverage (T-J4): every gated item's FINAL text must carry a
+# successful judgment. A gate-errored judgment is no verdict and marks
+# nothing, so the next judge pass re-judges it; if it keeps erroring, the
+# coverage report says so instead of shipping silence. Offline.
+
+GRAPH_cov = {"nodes": [
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
+         "edges": [{"id": "e1", "source": "node-1", "target": "hypothesis",
+                    "lr": 3.0}]}
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_errored_judgment_coverage(persistent):
+    base = pipeline.oracle_mock(GRAPH_cov)
+    lr_calls = []
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_factors":
+            lr_calls.append(user)
+            if persistent or len(lr_calls) == 1:
+                raise ValueError("simulated judge failure")
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), GRAPH_cov, log=lambda *a, **k: None)
+    eg = res["qc"]["pass-1"]["edge_gate"]
+    assert len(eg["gate_errors"]) == 1 and eg["failures"] == []
+    final = res["qc"]["final"]
+    # gate errors are advisory: nothing counted as an issue, no crash
+    assert final["edge_gate"]["remaining"] == []
+    cov = final["coverage"]
+    if persistent:
+        assert cov["edge_gate"]["unjudged_final"] == ["node-1->hypothesis"]
+    else:
+        assert final["edge_gate"]["gate_errors"] == []
+        assert len(lr_calls) == 2                 # errored + the re-judge
+        assert cov["edge_gate"] == {"items": 1, "unjudged_final": []}
+        assert all(c["unjudged_final"] == [] for c in cov.values())
+
+
+# ── from test_modes.py ─────────────────────────────────────────────────────────────
+# The fuzzy / non-fuzzy pipeline split (fuzzy is the default: every other
+# pipeline test runs it). Offline.
+
+def test_nonfuzzy_is_the_proposition_core_only():
+    """No relation or blurb text and none of the QC on it; the claim core
+    runs in full; the fuzzy-only composition flags are accepted (they have
+    nothing to compose)."""
+    kinds = []
+    base = pipeline.oracle_mock(GRAPH)
+
+    def counting(kind, schema, system, user):
+        kinds.append(kind)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=counting), GRAPH, fuzzy=False, qc_rounds=2,
+                       relation_template=False, relation_reason=False,
+                       credence_template=False, credence_reason=False,
+                       log=lambda *a, **k: None)
+    qc_rep = res["qc"]
+    assert qc_rep["mode"] == "nonfuzzy"
+    for kind in ("edge_reasons", "prior_blurbs", "qc_factors",
+                 "qc_credence"):
+        assert kind not in kinds, kind
+    for key in ("edge_gate", "credence_gate"):
+        assert key not in qc_rep["pass-1"], key
+    assert "unreasoned_edges" not in qc_rep["final"]
+    # the proposition core still runs in full
+    assert "qc_coparents" in kinds and "qc_restatement" in kinds
+    assert ("coparent_gate" in qc_rep["pass-1"]
+            and "restatement_gate" in qc_rep["pass-1"])
+    assert "negation" in qc_rep["pass-1"]
+    assert "claims" in qc_rep and "texts" not in qc_rep      # no text phase
+    # gold: template-only fuzzy; no reason/blurb fields anywhere
+    assert not any("relation_reason" in e for e in res["gold"]["edges"])
+    assert not any("credence_reason" in n for n in res["gold"]["nodes"])
+    for e in res["gold"]["edges"]:
+        if "relation_template" in e:
+            assert e["fuzzy"] == e["relation_template"]
+    for n in res["gold"]["nodes"]:
+        if "credence_template" in n:
+            assert n["fuzzy"] == n["credence_template"]
+
+
+# ── from test_magnitude_confirm.py ─────────────────────────────────────────────────
+# Confirm-before-repair for factor-magnitude flags, end to end: an
+# unconfirmed flag on the edge gate is advisory — reported, never repaired,
+# never issue-counted. (`check_factors`' vote rules: test_factor_tolerance.py
+# `test_check_factors_majority`.) Offline.
+
+EDGE = {"id": "e1", "source": "node-1", "target": "hypothesis",
+        "lr": 81.0, "up": 9.0, "down": 1 / 9}
+
+
+GRAPH_mag = {"nodes": [
+            {"id": "hypothesis", "hypothesis": True, "credence": 0.5, "desc": ""},
+            {"id": "node-1", "credence": 0.4,
+             "desc": ""}],
+         "edges": [EDGE]}
+
+
+def test_pipeline_advisory_flag_is_never_repaired():
+    """An unconfirmed magnitude flag must not regenerate the reason and
+    must not trigger a repair round — it lands in the edge gate's
+    `advisory` list only."""
+    base = pipeline.oracle_mock(GRAPH_mag)
+    calls, gen_calls = [], []
+
+    def stub(kind, schema, system, user):
+        if kind == "edge_reasons":
+            gen_calls.append(user)
+        if kind == "qc_factors":
+            calls.append(user)
+            if len(calls) == 1:              # first judgment: wildly off
+                return FactorEstimate(up=1.2, down=0.9)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), GRAPH_mag, qc_rounds=2,
+                       log=lambda *a, **k: None)
+    eg = res["qc"]["pass-1"]["edge_gate"]
+    assert eg["failures"] == [] and eg["remaining"] == []
+    assert len(eg["advisory"]) == 1
+    assert eg["advisory"][0]["advisory"] is True
+    assert len(gen_calls) == 0               # seeds kept — no regen
+    assert res["qc"]["qc_rounds"]["run"]["texts"] == 0
+    assert res["qc"]["final"]["issues"] == 0
+
+
+# ── from test_resume_judged.py ─────────────────────────────────────────────────────
+# QC resume (2026-10-07): the checkpoint persists, after every gate, the
+# fingerprint of the text each item was judged against, so a resumed run
+# re-judges only what is not yet signed off against its current text — a
+# crash or a killed session mid-QC never costs the gates that already ran.
+# (A resume after a complete run: test_causal_graph_step3.py.) Offline, on
+# the 1.3 fixture under the oracle mock.
+
+def _counting(doc):
+    base = pipeline.oracle_mock(doc)
+    seen = Counter()
+
+    def stub(kind, schema, system, user):
+        seen[kind] += 1
+        return base(kind=kind, schema=schema, system=system, user=user)
+    return LLMClient(mock=stub), seen
+
+
+def _run_rj(doc, ck, resume):
+    client, seen = _counting(doc)
+    res = pipeline.run(client, doc, qc=True, qc_rounds=1, checkpoint_path=str(ck),
+                       resume=resume, log=lambda *_: None)
+    return res, seen
+
+
+@needs_pf
+def test_resume_rejudges_only_what_is_not_signed_off(tmp_path):
+    """Simulate a crash before the evidence gate: strip its signatures (and
+    the observation gate's, which judges the same text) from the checkpoint.
+    The resume re-judges exactly those families and nothing else."""
+    doc = build().to_json()
+    ck = tmp_path / "decoration_checkpoint.json"
+    _run_rj(doc, ck, resume=False)
+    data = json.loads(ck.read_text())
+    assert data["stage"] == "decorated"
+    judged = pipeline._judged_load(data["judged"])
+    assert judged["edge"] and judged["observation"] and judged["evidence"]
+    assert all(isinstance(k, tuple) for k in judged["edge"])          # keys round-trip
+    data["judged"]["evidence"] = []
+    data["judged"]["observation"] = []
+    data["stage"] = "judged:restatement"
+    ck.write_text(json.dumps(data))
+    res, seen = _run_rj(doc, ck, resume=True)
+    assert seen["qc_evidence"] > 0 and seen["qc_observation"] > 0
+    assert all(n == 0 for k, n in seen.items() if k.startswith("qc_")
+               and k not in ("qc_evidence", "qc_observation")), dict(seen)
+    assert res["qc"]["final"]["issues"] == 0
+    assert res["qc"]["resumed"]["stage"] == "judged:restatement"
+
+
+# ── from test_constitutive_restatement.py ──────────────────────────────────────────
+# Regression (showcase run 2026-10-06): the restatement gate judges a 1.x
+# constitutive (part, whole) pair under the strict-pair rubric, but the
+# repair routing looked the pair up in the EDGE narrator map and crashed
+# with KeyError(('D2', 'D')) half an hour into the run. Constitutive pairs
+# now have a narrator (the later-written member) and definition wording.
+
+@needs_pf
+def test_flagged_constitutive_pair_is_repaired_not_fatal():
+    g = build()
+    K = ids(g)
+    leg = cg.skeleton(cg.load(g.to_json()))
+    narr = chunking.narrators(leg)
+    # cause side: the PART is written after the whole it defines
+    assert narr[(K["C"], K["B"])] == K["C"] and narr[(K["D"], K["B"])] == K["D"]
+    # real edges keep their narrators
+    assert narr[(K["A"], K["H"])] == K["A"] and narr[(K["H"], K["E"])] == K["E"]
+    doc = g.to_json()
+    base = pipeline.oracle_mock(doc)
+    part, whole = K["D"], K["B"]
+    flagged_once, repair_fb = [], []
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_restatement":
+            hit = (f'X: "claim {part} holds"' in user
+                   and f'Y: "claim {whole} holds"' in user and len(flagged_once) < 2)
+            if hit:
+                flagged_once.append(user)
+            return RestatementVerdict(restatement=bool(hit),
+                                      note="the part just restates the whole"
+                                      if hit else "")
+        if kind == "annotate_repair" and "one concrete condition of the whole" in user:
+            repair_fb.append(user)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1,
+                       log=lambda *a, **k: None)
+    rg = res["qc"]["pass-1"]["restatement_gate"]
+    assert [(f["source"], f["target"]) for f in rg["failures"]] == [(part, whole)]
+    assert rg["failures"][0]["kind"] == "rewording"
+    assert rg["remaining"] == []
+    # the PART was re-annotated with definition wording, not edge wording
+    assert len(repair_fb) == 1
+    assert "the whole it is a part of" in repair_fb[0]
+    assert "outcome it acts on" not in repair_fb[0]
+    assert not res["qc"]["final"]["issues"]            # a count: 0

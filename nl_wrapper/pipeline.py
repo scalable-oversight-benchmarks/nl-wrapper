@@ -25,7 +25,7 @@ from pathlib import Path
 
 from . import annotate, causal_graph, chunking, describe, pf_core, reasons, topic_select
 from . import calibration as C
-from .client import DEFAULT_MODELS, LLMClient, ModelRouter
+from .client import DEFAULT_MODELS, TASK_KINDS, LLMClient, ModelRouter
 from .decoration import (
     QC_DET,
     QC_GATES,
@@ -1337,11 +1337,8 @@ def main():
                          "validators always run)")
     ap.add_argument("--models", default=None, metavar="JSON",
                     help="per-task model routing: a JSON dict mapping task "
-                         "names (topic, annotate, reasons, blurbs, "
-                         "edge_gate, prior_gate, coparent_gate, "
-                         "coupling_gate, blurb_gate, "
-                         "restatement_gate, default) to \"provider/model\" "
-                         "specs, e.g. "
+                         "names (" + ", ".join((*TASK_KINDS, "default"))
+                         + ") to \"provider/model\" specs, e.g. "
                          "'{\"coparent_gate\": \"anthropic/claude-sonnet-5\"}'"
                          ". Unlisted tasks use the main client. Ignored "
                          "under --mock and --batch.")

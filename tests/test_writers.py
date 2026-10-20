@@ -1,0 +1,591 @@
+"""The text writers and their validation: annotation, repair salvage, the
+relation frame and the edge templates.
+
+Sections, one per former test file: test_annotate_combined.py,
+test_annotate_salvage.py, test_relation_frame.py, test_edge_template.py."""
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from nl_wrapper import annotate, chunking, describe, pipeline, reasons
+from nl_wrapper import calibration as C
+from nl_wrapper import describe as D
+from nl_wrapper.client import LLMClient
+from nl_wrapper.decoration import Decoration
+from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp
+
+# ── from test_annotate_combined.py ─────────────────────────────────────────────────
+# Combined node+edge annotation (--annotate-edges), v6 contract:
+# TOP-DOWN one node per call — every node a node feeds into is annotated
+# before it — each call writing the node's proposition plus ALL its
+# outgoing edge text; gate nodes ordered after the gated edge is
+# fully written; cache-shaped user message (run-stable prefix + append-only
+# case ledger + per-call tail); seeded reasons flow into step 3 via preload
+# and are invalidated by proposition repairs. Offline.
+
+GRAPH = json.loads((Path(__file__).resolve().parent.parent /
+                    "examples" / "example-graph.json").read_text())
+
+
+N_DEFEAS = len(GRAPH["edges"])
+
+
+def _recording(kinds, prompts=None, systems=None):
+    base = pipeline.oracle_mock(GRAPH)
+
+    def stub(kind, schema, system, user):
+        kinds.append(kind)
+        if prompts is not None:
+            prompts.append((kind, user))
+        if systems is not None:
+            systems.append((kind, system))
+        return base(kind=kind, schema=schema, system=system, user=user)
+    return stub
+
+
+def test_combined_seeds_all_edge_reasons():
+    """run() annotates every non-hypothesis node in exactly one call
+    (`annotate_edges`, or `annotate_edges_uc` for a gated edge's source),
+    writing its proposition and outgoing relations together; with the
+    oracle (no repairs) NO separate edge-reason generation happens."""
+    kinds = []
+    res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
+                       log=lambda *a, **k: None)
+    n_uc_src = len({(e["source"], e["target"]) for e in GRAPH["edges"]
+                    if e.get("gate_id") or e.get("gate_ids")})
+    assert kinds.count("annotate_edges_uc") == n_uc_src
+    assert (kinds.count("annotate_edges") + n_uc_src
+            == len(GRAPH["nodes"]) - 1)
+    assert "annotate" not in kinds and "plan" not in kinds
+    assert kinds.count("edge_reasons") == 0
+    assert res["qc"]["final"]["unreasoned_edges"] == []
+    gold_reasoned = [e for e in res["gold"]["edges"] if e.get("relation_reason")]
+    assert len(gold_reasoned) == N_DEFEAS
+
+
+def test_prefix_is_stable_and_ledger_append_only():
+    """Cache shape: every call shares the byte-identical run-stable
+    prefix (chunk boundaries included), each call's ledger extends the
+    previous call's, and the run-stable context (the ledger's rules, the
+    strand map, the world) rides in the cached system prompt, never in
+    the message."""
+    kinds, prompts, systems = [], [], []
+    pipeline.run(LLMClient(mock=_recording(kinds, prompts, systems)), GRAPH,
+                 log=lambda *a, **k: None)
+    users = [u for k, u in prompts if k == "annotate_edges"
+             and "PREVIOUS ATTEMPT" not in u]
+    marker = "THE CASE SO FAR (in the order written):"
+    prefixes = {u.split(marker, 1)[0] for u in users}
+    assert len(prefixes) == 1, "run-stable prefix differs between calls"
+
+    def ledger(u):
+        body = u.split(marker, 1)[1].split("\nYOUR NODE — ", 1)[0]
+        return [ln for ln in body.split("\n") if ln.strip()]
+    lados = [ledger(u) for u in users]
+    for a, b in zip(lados, lados[1:]):
+        assert b[:len(a)] == a, "ledger is not append-only"
+        assert len(b) > len(a)
+    sys_ann = [s for k, s in systems if k == "annotate_edges"]
+    assert all("IMMUTABLE" in s and "STRAND MAP" in s and "World: " in s
+               for s in sys_ann)
+    assert not any("IMMUTABLE" in u or "STRAND MAP" in u or "World: " in u
+                   for u in users)
+
+
+def test_topdown_order_and_edges_per_call():
+    """Within a chunk: targets before sources; each call's YOUR EDGES
+    covers exactly the node's outgoing causal edges; the gate node
+    comes after the gated edge's source and sees its written link."""
+    kinds, prompts = [], []
+    pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
+                 log=lambda *a, **k: None)
+    users = [u for k, u in prompts if k == "annotate_edges"]
+    seq = [u.split("YOUR NODE — ", 1)[1].split(" ", 1)[0] for u in users]
+    pos = {n: i for i, n in enumerate(seq)}
+    for e in GRAPH["edges"]:
+        if e["source"] in pos and e["target"] in pos:
+            assert pos[e["target"]] < pos[e["source"]], e["id"]
+        # gate node after the gated edge's source
+        uc = e.get("gate_id")
+        if uc and uc in pos and e["source"] in pos:
+            assert pos[e["source"]] < pos[uc], (e["id"], uc)
+    # node-8 has two outgoing causal edges -> both in its one call
+    u8 = users[pos["node-8"]]
+    tail = u8.split("YOUR EDGES", 1)[1]
+    assert "[node-8 -> node-6]" in tail and "[node-8 -> node-7]" in tail
+    # a node's incoming edges are never asked at its own call
+    u6 = users[pos["node-6"]]
+    tail6 = u6.split("YOUR EDGES", 1)[1]
+    assert "[node-7 -> node-6]" not in tail6
+    assert "[node-6 -> hypothesis]" in tail6
+    # a gate node's call carries the gated inference's written link text
+    all_ann = [u for k, u in prompts if k in ("annotate_edges", "annotate_edges_uc")]
+    uc_edges = {e["gate_id"]: e for e in GRAPH["edges"] if e.get("gate_id")}
+    assert uc_edges, "example graph should carry a gate node"
+    for uc, e in uc_edges.items():
+        u = next(x for x in all_ann if f"YOUR NODE — {uc} " in x)
+        assert "it GATES edge" in u
+        assert f"- edge {e['id']} [" in u and "Relation:" in u
+
+
+def test_repair_invalidates_seed_and_step3_regenerates():
+    """A step-1 repair rewrites ONLY the flagged proposition (one repair
+    call; chunkmates ship byte-identical); the stale seeds for edges
+    touching it are dropped and regenerated — and BOTH repair prompts
+    (re-annotation and edge-reason regeneration) carry the case ledger,
+    minus the text being rewritten."""
+    base = pipeline.oracle_mock(GRAPH)
+    kinds, prompts = [], []
+    state = {"injected": False}
+
+    def stub(kind, schema, system, user):
+        kinds.append(kind)
+        prompts.append((kind, user))
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        # first combined call for node-2: a dangling demonstrative that
+        # the step-1 net flags, forcing a re-annotation (props only)
+        if (kind == "annotate_edges" and not state["injected"]
+                and "proposition for node-2 ONLY" in user):
+            state["injected"] = True
+            out = NodeAnnotationWithFactors(
+                propositions=[NodeProp(
+                    node_id="node-2",
+                    proposition="those same records also list the tally "
+                                "for the season")],
+                reasons=out.reasons)
+        return out
+
+    res = pipeline.run(LLMClient(mock=stub), GRAPH,
+                       log=lambda *a, **k: None)
+    assert res["qc"]["pass-1"]["dangling"]["failures"], "injection did not trigger"
+    assert res["qc"]["pass-1"]["dangling"]["remaining"] == []
+    assert kinds.count("edge_reasons") >= 1
+    assert res["qc"]["final"]["unreasoned_edges"] == []
+    # targeted: one repair call, for node-2 only; chunkmates untouched
+    reps = [u for k, u in prompts if k == "annotate_repair"]
+    assert len(reps) == 1
+    rep = reps[0]
+    assert "Return a corrected proposition for node-2 ONLY" in rep
+    for nid in ("node-1", "node-2", "node-3", "node-4", "node-5"):
+        assert res["glossary"][nid] == f"claim {nid} holds"
+    # repair-time full visibility: the repair prompt carries the case
+    # ledger WITHOUT the node being rewritten...
+    assert "THE CASE SO FAR" in rep
+    assert '- node-2: "' not in rep          # being rewritten -> excluded
+    assert '- node-9: "claim node-9 holds"' in rep   # other chunk visible
+    assert '- node-1: "claim node-1 holds"' in rep   # chunkmate as written
+    # ...and the edge-reason regeneration prompt carries it too
+    regen = next(u for k, u in prompts if k == "edge_reasons")
+    assert "THE CASE SO FAR" in regen and "Relation:" in regen
+    # locality of seed invalidation: only edges TOUCHING node-2 regenerate
+    for k, u in prompts:
+        if k != "edge_reasons":
+            continue
+        tail = u.split("Causal links", 1)[1]
+        pairs = list(zip(re.findall(r"- source (\S+) ", tail),
+                         re.findall(r"target (\S+) ", tail)))
+        assert pairs
+        for s_, t_ in pairs:
+            assert "node-2" in (s_, t_), (s_, t_)
+
+
+def test_failed_pair_tolerated_prop_kept():
+    """A reason pair that fails validation twice is absent from the
+    result; the proposition still lands."""
+    hyp_id, chunks = chunking.chunk_graph(GRAPH)
+    chunk = next(c for c in chunks if c["own"] == ["node-6", "node-7",
+                                                   "node-8"])
+    topic = SimpleNamespace(world="w", tone="t", hypothesis="rc")
+    base = pipeline.oracle_mock(GRAPH)
+    bad_edge = ("node-6", "hypothesis")
+
+    def stub(kind, schema, system, user):
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        if kind == "annotate_edges":
+            out = NodeAnnotationWithFactors(
+                propositions=out.propositions,
+                reasons=[EdgeFactors(source=r.source, target=r.target,
+                                     if_true="too short",
+                                     if_false=r.if_false)
+                         if (r.source, r.target) == bad_edge else r
+                         for r in out.reasons])
+        return out
+
+    ann, reasons = annotate.annotate_chunk_with_edges(
+        LLMClient(mock=stub), GRAPH, chunk, topic, hypothesis="rc",
+        hyp_id=hyp_id, case_props={hyp_id: "rc"})
+    assert bad_edge not in reasons
+    assert [p.node_id for p in ann.propositions] == chunk["own"]
+    own_defeas = {(e["source"], e["target"]) for e in GRAPH["edges"]
+                  if e["source"] in chunk["own"]}
+    assert set(reasons) == own_defeas - {bad_edge}
+
+
+# ── from test_annotate_salvage.py ──────────────────────────────────────────────────
+# QC repair of one node (`annotate.repair_node`): the repair prompt's
+# layout, the exact-id rule, the retry with the deterministic error quoted
+# back, and the failure modes. Offline.
+
+HYP, CHUNKS = chunking.chunk_graph(GRAPH)
+
+
+CHUNK = max(CHUNKS, key=lambda c: len(c["own"]))     # a multi-node chunk
+
+
+NID = CHUNK["own"][-1]
+
+
+TOPIC = SimpleNamespace(world="w", tone="neutral", hypothesis="claim r")
+
+
+CASE = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}
+
+
+CASE[HYP] = "claim r"
+
+
+def _out(nid, text):
+    return NodeAnnotationWithFactors(
+        propositions=[NodeProp(node_id=nid, proposition=text)], reasons=[])
+
+
+def _repair(stub, **kw):
+    return annotate.repair_node(
+        LLMClient(mock=stub), GRAPH, CHUNK, NID, TOPIC,
+        current=CASE[NID], feedback="- vague", case_props=CASE,
+        hypothesis="claim r", **kw)
+
+
+def test_repair_prompt_layout():
+    """The repair call sees the whole case minus the node being rewritten,
+    and a TARGETED REPAIR block quoting the current text and the finding;
+    it asks for that node only."""
+    calls = []
+
+    def stub(kind, schema, system, user):
+        calls.append((kind, system, user))
+        return _out(NID, f"claim {NID} is freshly attested")
+
+    assert _repair(stub) == f"claim {NID} is freshly attested"
+    ((kind, system, user),) = calls
+    assert kind == "annotate_repair"
+    assert f'- {NID}: "' not in user            # being rewritten -> excluded
+    other = next(n for n in CASE if n != NID and n != HYP
+                 and n not in CHUNK["own"])
+    assert f'- {other}: "claim {other} holds"' in user   # rest visible
+    assert "TARGETED REPAIR" in user and f'"{CASE[NID]}"' in user and "- vague" in user
+    assert f"Return a corrected proposition for {NID} ONLY" in user
+    assert system.startswith(annotate.combined_system_prompt())
+
+
+@pytest.mark.parametrize("first, kw, quoted", [
+    (f"the registry should reflect {NID}", {}, "'should'"),
+    ("too short", {"min_words": 10, "max_words": 30}, None),   # word bounds reach the repair
+])
+def test_repair_retries_with_the_error_quoted(first, kw, quoted):
+    calls = []
+    good = f"claim {NID} is attested by three separate registries kept in the town"
+
+    def stub(kind, schema, system, user):
+        calls.append(user)
+        return _out(NID, first if len(calls) == 1 else good)
+
+    assert _repair(stub, **kw) == good
+    assert len(calls) == 2
+    assert "YOUR PREVIOUS ATTEMPT was rejected" in calls[1]
+    if quoted:
+        assert quoted in calls[1]
+
+
+@pytest.mark.parametrize("case, message", [
+    # a reply keyed to a bare numeric id is discarded, not normalized
+    ("bare_id", "EXACTLY this id"),
+    # a verbatim copy of a chunkmate's proposition
+    ("duplicate", "duplicates"),
+])
+def test_repair_raises_after_its_budget(case, message):
+    other = next(n for n in CHUNK["own"] if n != NID)
+    calls = []
+
+    def stub(kind, schema, system, user):
+        calls.append(user)
+        if case == "bare_id":
+            return _out(NID.replace("node-", ""), f"claim {NID} stands on record")
+        return _out(NID, CASE[other])
+
+    with pytest.raises(ValueError) as e:
+        _repair(stub)
+    assert NID in str(e.value) and message in str(e.value)
+    assert len(calls) == 2
+
+
+# ── from test_relation_frame.py ────────────────────────────────────────────────────
+# The relation-frame invariant: every STORED relation reads
+# "Should the cause hold, {if_true}. Should it not, {if_false}." A relation
+# in any other shape — e.g. the retired 0.x "{mechanism}. That said,
+# {exception}." — is dropped at every decoration store site (the edge counts
+# as unreasoned and is regenerated), and `describe.enrich` refuses one.
+# Offline (oracle mock).
+
+OLD = ("The arrangement steadily brings the outcome about. That said, a "
+       "determined rival can still hold it off.")
+
+
+FRAMED = reasons.assemble_factor_relation(
+    "the outcome's odds rise sharply through the arrangement",
+    "they fall back to their ordinary level")
+
+
+def _recording_rf(kinds, prompts=None):
+    base = pipeline.oracle_mock(GRAPH)
+
+    def stub(kind, schema, system, user):
+        kinds.append(kind)
+        if prompts is not None:
+            prompts.append((kind, user))
+        return base(kind=kind, schema=schema, system=system, user=user)
+    return stub
+
+
+def _edge_pairs(user):
+    import re
+    tail = user.split("Causal links", 1)[1]
+    return list(zip(re.findall(r"- source (\S+) ", tail),
+                    re.findall(r"target (\S+) ", tail)))
+
+
+def _gold_relations(res):
+    return {(e["source"], e["target"]): e.get("relation_reason")
+            for e in res["gold"]["edges"]}
+
+
+def test_is_framed_relation():
+    assert reasons.is_framed_relation(FRAMED)
+    assert reasons.split_factor_relation(FRAMED) is not None
+    assert reasons.split_factor_relation(
+        reasons.assemble_factor_relation("odds climb", "odds sink")) == ("odds climb", "odds sink")
+    assert not reasons.is_framed_relation(OLD)
+    assert not reasons.is_framed_relation("")
+    assert not reasons.is_framed_relation(None)
+    assert not reasons.is_framed_relation("Should the cause hold, it rises.")
+    assert not reasons.is_framed_relation(
+        "Should the cause hold, . Should it not, .")
+
+
+def _poison_seed(monkeypatch, tmp_path):
+    """An annotation-time seed in the retired shape."""
+    real = annotate.annotate_chunk_with_edges
+    poisoned = []
+
+    def seeding(*a, **k):
+        ann, rs = real(*a, **k)
+        if rs and not poisoned:
+            key = sorted(rs)[0]
+            poisoned.append(key)
+            rs = {**rs, key: OLD}
+        return ann, rs
+
+    monkeypatch.setattr(annotate, "annotate_chunk_with_edges", seeding)
+    return {}, poisoned
+
+
+def _poison_checkpoint(monkeypatch, tmp_path):
+    """A resumed checkpoint carrying a relation in the retired shape."""
+    ckpt = tmp_path / "decoration_checkpoint.json"
+    pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
+                 checkpoint_path=str(ckpt), log=lambda *a, **k: None)
+    data = json.loads(ckpt.read_text())
+    key = sorted(data["relations"])[0]
+    data["relations"][key] = OLD
+    ckpt.write_text(json.dumps(data))
+    return ({"checkpoint_path": str(ckpt), "resume": True},
+            [tuple(key.split("->", 1))])
+
+
+@pytest.mark.parametrize("poison", [_poison_seed, _poison_checkpoint],
+                         ids=["seed", "checkpoint"])
+def test_old_shape_relation_is_dropped_and_regenerated(monkeypatch, tmp_path,
+                                                       poison):
+    """A relation in the retired shape — an annotation-time seed, or one
+    in a resumed checkpoint — never reaches the relation map: it is
+    dropped at preload and step 3 regenerates exactly that edge, in the
+    frame."""
+    kw, poisoned = poison(monkeypatch, tmp_path)
+    kinds, prompts = [], []
+    res = pipeline.run(LLMClient(mock=_recording_rf(kinds, prompts)), GRAPH,
+                       log=lambda *a, **k: None, **kw)
+    assert poisoned
+    key = poisoned[0]
+    regen = [_edge_pairs(u) for k, u in prompts if k == "edge_reasons"]
+    assert regen == [[key]], regen            # only the poisoned edge
+    rel = _gold_relations(res)
+    assert all(reasons.is_framed_relation(r) for r in rel.values()), rel
+    assert res["qc"]["final"]["unreasoned_edges"] == []
+    errs = res["qc"]["generation_errors"]
+    assert any(e["stage"] == "preloaded relations"
+               and f"{key[0]}->{key[1]}" in e["error"] for e in errs), errs
+    if "checkpoint_path" in kw:
+        ckpt = Path(kw["checkpoint_path"])
+        assert OLD not in json.loads(ckpt.read_text())["relations"].values()
+
+
+@pytest.mark.parametrize("qc_rounds", [1, 2])
+def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch,
+                                                           qc_rounds):
+    """A regression that makes step 3 emit the retired shape (here: the
+    generator itself is stubbed to) stores nothing: the edge is reported
+    unreasoned, each text repair round retries it, and the gold edge carries no
+    relation_reason."""
+    real = annotate.annotate_chunk_with_edges
+    dropped = []
+
+    def seeding(*a, **k):                # leave one edge for step 3
+        ann, rs = real(*a, **k)
+        if rs and not dropped:
+            key = sorted(rs)[0]
+            dropped.append(key)
+            rs = {k2: v for k2, v in rs.items() if k2 != key}
+        return ann, rs
+
+    calls = []
+
+    def old_generator(client, graph, chunk, glossary, topic, *, only=None,
+                      **_kw):
+        calls.append(set(only or ()))
+        return {k: OLD for k in only or ()}
+
+    monkeypatch.setattr(annotate, "annotate_chunk_with_edges", seeding)
+    monkeypatch.setattr(reasons, "edge_reasons_chunk", old_generator)
+    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
+                       qc_rounds=qc_rounds, log=lambda *a, **k: None)
+    key = dropped[0]
+    assert calls and all(c == {key} for c in calls), calls
+    # the generation, then one retry per text repair round
+    assert len(calls) == qc_rounds + 1
+    assert res["qc"]["final"]["unreasoned_edges"] == [f"{key[0]}->{key[1]}"]
+    rel = _gold_relations(res)
+    assert rel[key] is None
+    assert all(reasons.is_framed_relation(r) for k, r in rel.items()
+               if k != key)
+    errs = res["qc"]["generation_errors"]
+    assert sum(f"{key[0]}->{key[1]}" in e["error"] for e in errs) == qc_rounds + 1
+
+
+def test_store_sites_never_keep_an_unframed_relation(monkeypatch):
+    """`regen_reasons`: an unframed rewrite is a failed generation — the
+    edge's previous text goes too, so the edge is unreasoned. `_set_text`
+    (a revert) never stores an unframed baseline."""
+    key, other = ("a", "b"), ("c", "d")
+    d = SimpleNamespace(relations={key: FRAMED, other: FRAMED}, gen_errors=[],
+                        lines=[], by_id={"c1": {}}, graph={}, glossary={},
+                        topic=None, client=None, emap={}, narr={}, owner={},
+                        case_block=lambda **_k: "")
+    d.framed = lambda r, desc: Decoration.framed(d, r, desc)
+    d.write_relations = lambda *a, **k: Decoration.write_relations(d, *a, **k)
+    d.try_ = lambda desc, fn, default=None: Decoration.try_(d, desc, fn, default)
+    monkeypatch.setattr(reasons, "edge_reasons_chunk",
+                        lambda *a, only=None, **k: {key: OLD})
+    Decoration.regen_reasons(d, {"c1": []}, {"c1": {key}})
+    assert key not in d.relations and d.relations[other] == FRAMED
+    assert d.gen_errors and "a->b" in d.gen_errors[0]["error"]
+    # a revert
+    d = SimpleNamespace(relations={key: FRAMED}, gen_errors=[], lines=[])
+    d.framed = lambda r, desc: Decoration.framed(d, r, desc)
+    Decoration._set_text(d, ("reason", key), OLD)
+    assert key not in d.relations and d.gen_errors
+    Decoration._set_text(d, ("reason", key), FRAMED)
+    assert d.relations[key] == FRAMED
+
+
+def test_enrich_refuses_an_unframed_relation():
+    e = GRAPH["edges"][0]
+    key = (e["source"], e["target"])
+    gold = describe.enrich(GRAPH, relations={key: FRAMED})
+    edge = next(x for x in gold["edges"]
+                if (x["source"], x["target"]) == key)
+    assert edge["relation_reason"] == FRAMED
+    with pytest.raises(ValueError, match=f"{key[0]}->{key[1]}"):
+        describe.enrich(GRAPH, relations={key: OLD})
+
+
+def test_inference_language_is_rewritten_before_storage(monkeypatch):
+    """`write_relations` screens every new relation before it is stored: a
+    text that argues from the cause ("means that") is rewritten once with
+    the phrase quoted; clean texts are kept from the first call."""
+    key, other = ("a", "b"), ("c", "d")
+    arguing = reasons.assemble_factor_relation(
+        "the booking means that the line is opened", "it stays shut")
+    calls = []
+
+    def writer(client, graph, chunk, gl, topic, *, only=None, feedback=None,
+               case_block=None):
+        calls.append((set(only), feedback))
+        if len(calls) == 1:
+            return {key: arguing, other: FRAMED}
+        return {key: FRAMED}
+
+    monkeypatch.setattr(reasons, "edge_reasons_chunk", writer)
+    d = SimpleNamespace(graph={}, glossary={}, topic=None, client=None,
+                        by_id={"c1": {}}, lines=[], emap={key: {}, other: {}},
+                        narr={key: "a", other: "c"}, owner={"a": "c1", "c": "c1"},
+                        must_read=lambda e: "", case_block=lambda **_k: "")
+    got = Decoration.write_relations(d, "c1", {key, other}, feedback="fix x")
+    assert got == {key: FRAMED, other: FRAMED}
+    assert calls[1][0] == {key}                     # only the arguing edge
+    assert "'means that'" in calls[1][1] and calls[1][1].startswith("fix x")
+    assert any("rewritten before storage" in ln for ln in d.lines)
+
+
+# ── from test_edge_template.py ─────────────────────────────────────────────────────
+# The deterministic edge / gate templates quote the target claim ONCE
+# (the second half refers back to its odds) and carry band words only.
+
+S, T, G = "“the levee is breached”", "“the lower town floods”", "“the pumps are running”"
+
+
+# (up, down) per case: promoting, inhibiting, mixed with an unchanged half
+# either way round, and no bearing.
+CASES = {
+    "promoting": (3.0, 0.5),
+    "inhibiting": (0.5, 2.0),
+    "mixed_up_unchanged": (2.5, 1.0),
+    "mixed_unchanged_down": (1.0, 0.4),
+    "no_bearing": (1.0, 1.0),
+}
+
+
+@pytest.mark.parametrize("family, case", [
+    *[("factor", c) for c in CASES], *[("gate", c) for c in CASES],
+    ("removed_gate", None)])
+def test_templates_quote_target_once(family, case):
+    up, down = CASES.get(case, (None, None))
+    if family == "factor":
+        text, cause = D.factor_template(up, down, S, T), S
+    elif family == "gate":
+        gate = {"node": "g7", "up": up, "down": down, "effect": "weakened"}
+        text, cause = D.gate_template(gate, G, S, T), G
+    else:
+        text, cause = D.gate_template({"node": "g7", "effect": "removed"}, G, S, T), S
+        assert "unchanged" in text
+    assert text.count(T) == 1 and text.count(cause) == 1, text
+    assert not re.search(r"\d", text), text
+
+
+def test_factor_template_exact_wording():
+    _, w_up = C.factor_to_phrase(3.0)
+    _, w_down = C.factor_to_phrase(0.5)
+    assert D.factor_template(3.0, 0.5, S, T) == (
+        f"Taking {S}: should it turn out true, the odds of {T} would rise by a "
+        f"{w_up} factor; should it turn out false, they would fall by a "
+        f"{w_down} factor.")
+    _, w = C.factor_to_phrase(0.4)
+    assert D.factor_template(1.0, 0.4, S, T) == (
+        f"Taking {S}: should it turn out true, the odds of {T} would be "
+        f"unchanged; should it turn out false, they would fall by a {w} factor.")
+    assert D.factor_template(2.5, 1.0, S, T).endswith(
+        "; should it turn out false, they would be unchanged.")
+    assert D.factor_template(1, 1, S, T) == (
+        f"Whether or not {S} holds, the odds of {T} would be unchanged.")
