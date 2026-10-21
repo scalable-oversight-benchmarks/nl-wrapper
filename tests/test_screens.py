@@ -340,7 +340,10 @@ def test_a_surviving_collision_gets_a_second_repair_round():
     # named-source reuse is a failure anywhere; the shared wording between
     # these NON-co-parent nodes is a warning
     assert {f["kind"] for f in rep["failures"]} == {"named_source"}
-    assert {f["kind"] for f in rep["warnings"]} == {"shared_phrase"}
+    # the first reading's warning is kept for reference; the shipped text,
+    # once repaired, carries none
+    assert {f["kind"] for f in rep["warnings_pass1"]} == {"shared_phrase"}
+    assert rep["warnings"] == []
     texts = res["qc"]["texts"]
     assert texts["repair_rounds"] == 2
     assert [r["findings"].get("blurb_variety", 0) for r in texts["rounds"]][:2] != [0, 0]
@@ -732,3 +735,16 @@ def test_model_vocabulary_and_repeated_endings_and_closings():
     (c,) = qc.repeated_closings(blurbs, "blurbs")
     assert c["opening"] == "this" and len(c["items"]) == 5
     assert qc.repeated_closings({"a": "x; this", "b": "y; this"}, "blurbs") == []   # too few
+
+
+
+def test_model_vocabulary_spares_edge_in_its_ordinary_senses():
+    """s145 opus-20-oct review: "shelf edge" is geography, not the model's
+    vocabulary."""
+    from nl_wrapper import qc
+    texts = {"a": "Flares were seen seaward of the shelf edge.",
+             "b": "She lay at the edge of the reef, by the water's edge.",
+             "c": "The edge from the slump to the asking price is strong.",
+             "d": "A prior survey found nothing."}
+    got = {f["item"]: f["words"] for f in qc.model_vocabulary(texts)}
+    assert got == {"c": ["edge"], "d": ["prior"]}

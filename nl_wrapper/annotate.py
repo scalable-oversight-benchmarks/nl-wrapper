@@ -369,6 +369,16 @@ Rules for propositions:
     together beyond their links.
       BAD:  "The mill's sluice stood open, as entered in the keeper's log."
       GOOD: "The mill's sluice stood open."
+  - ONE WORLD, ONE ERA. Every claim belongs to the case's world (the World
+    line) and its main topic, and to ONE period. When the World line names
+    no period, the claims already written have set it: keep to it. Never
+    bring in an object, technique, institution or practice from another
+    era (no sonar or remote vehicles in a world of sail and steam, no
+    telegraph in a world of phones), nor a person, place or dealing from a
+    different kind of case.
+      BAD:  "A remote-vehicle survey of the harbour bed found the anchor."
+            (in a world of sailing ships)
+      GOOD: "A diver working from the harbour launch found the anchor."
   - UNIQUE across the whole graph in BOTH wording AND meaning — two
     propositions that are merely rephrasings of the same point are NOT unique.
     Self-contained (don't rely on other nodes' wording).

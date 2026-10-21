@@ -589,3 +589,16 @@ def test_factor_template_exact_wording():
         "; should it turn out false, they would be unchanged.")
     assert D.factor_template(1, 1, S, T) == (
         f"Whether or not {S} holds, the odds of {T} would be unchanged.")
+
+
+def test_every_writer_keeps_one_world_and_one_era():
+    """User, 2026-10-21 (s145 opus-20-oct review: sonar and remote vehicles
+    in a world of steam tramps): the planner, the claim writer and every
+    text writer stay in the case's world, its main topic and one period."""
+    from nl_wrapper import annotate, reasons, topic_select
+    assert "ONE WORLD, ONE ERA" in topic_select.BRANCH_SYSTEM
+    assert "ONE WORLD, ONE ERA" in annotate.combined_system_prompt()
+    for name in ("EDGE_FACTORS_SYSTEM", "CREDENCE_SYSTEM", "EVIDENCE_SYSTEM",
+                 "GATE_SYSTEM"):
+        assert "ONE WORLD, ONE ERA" in getattr(reasons, name), name
+    assert "ONE WORLD, ONE ERA" in reasons.constituent_system("and")

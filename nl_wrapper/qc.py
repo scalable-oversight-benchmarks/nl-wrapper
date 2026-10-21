@@ -358,6 +358,8 @@ _NECESSITY_RE = re.compile(
     r"\b(?:requires?|required|requiring|necessarily|must|cannot|can\s*not|"
     r"can't|impossible|inevitabl[ey]|certain(?:ly)?|always|never|"
     r"no\s+(?:ground|way|chance|possibility)|nothing\s+but|"
+    r"nothing\s+(?:to|left\s+to)\s+(?:gain|lose|win|fear)|"
+    r"no\s+(?:reason|call|cause|need|motive)\s+(?:to|for)|"
     r"(?:the|its|his|her|their)\s+only|leaves?\s+only|left\s+only|"
     r"only\s+(?:way|route|means|course|relief|explanation|path))\b",
     re.IGNORECASE)
@@ -3803,13 +3805,16 @@ and why (one line)."""
 
 
 def link_strength_band(edge):
-    """The band index of a causal link's odds ratio (up / down), or None
-    without factors."""
+    """A causal link's strength as the reader sees it: the higher band of
+    its two q-corrected factors (up, down — the document's band words),
+    or None without factors. (Not the odds ratio up / down = 2^w, the full
+    weight, which named bands the document never shows — s145 opus-20-oct
+    review.)"""
     up, down = edge.get("up"), edge.get("down")
     if not up or not down or up == down:
         return None
-    r = float(up) / float(down)
-    return C.factor_bin_index(max(r, 1 / r))[1]
+    return max(C.factor_bin_index(max(f, 1 / f))[1]
+               for f in (float(up), float(down)))
 
 
 def cause_order_pairs(graph):
@@ -4160,6 +4165,26 @@ _MODEL_VOCAB_RE = re.compile(
     r"likelihood ratios?)\b", re.IGNORECASE)
 
 
+#: "edge" in an ordinary sense is no model vocabulary: after a noun or
+#: adjective ("shelf edge", "the reef's edge", "leading edge") or before
+#: "of" ("the edge of the bank")
+_EDGE_ORDINARY_BEFORE = frozenset("""
+    shelf reef cliff bank plate knife leading trailing outer inner sharp
+    cutting table road field wood forest town harbour quay pier deck hatch
+    sea ice water water's continental far very northern southern eastern
+    western ragged broken rocky""".split())
+
+
+def _ordinary_edge(text, m):
+    word = m.group(0).lower()
+    if not word.startswith("edge"):
+        return False
+    before = re.findall(r"[\w']+", text[:m.start()].lower())[-1:]
+    after = text[m.end():m.end() + 4].lower()
+    return bool(before and (before[0] in _EDGE_ORDINARY_BEFORE
+                            or before[0].endswith("'s"))) or after.startswith(" of")
+
+
 def model_vocabulary(texts):
     """One warning per text ({tag: text}) that uses the model's vocabulary
     (node, edge, factor, bits, prior, weight, posterior, likelihood ratio)
@@ -4167,8 +4192,10 @@ def model_vocabulary(texts):
     a warning."""
     out = []
     for tag, text in sorted(texts.items()):
+        text = str(text or "")
         words = list(dict.fromkeys(" ".join(m.group(0).lower().split())
-                                   for m in _MODEL_VOCAB_RE.finditer(str(text or ""))))
+                                   for m in _MODEL_VOCAB_RE.finditer(text)
+                                   if not _ordinary_edge(text, m)))
         if words:
             out.append({"check": "prose_warnings", "kind": "model_vocabulary",
                         "item": tag, "words": words,

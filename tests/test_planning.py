@@ -168,9 +168,31 @@ def test_strand_topic_audit_repairs_in_rounds_with_cumulative_feedback():
     assert "one ledger" in asks[2] and "one harbour office" in asks[2]
     assert "EARLIER AUDITS ALSO FLAGGED" in asks[2]
     assert [r["repaired"] for r in rounds] == [True, True, False]
-    assert [o.note for o in overlaps] == ["still one ledger"]   # the residual
+    # a tie (one finding each): the later plan is kept, with its residual
+    assert [o.note for o in overlaps] == ["still one ledger"]
+    assert [r.get("kept", False) for r in rounds] == [False, False, True]
     assert len(logged) == 3 and "repairing" in logged[0]
     assert "left as residuals" in logged[2]
+    # a repair that makes the plan worse never ships: the best audited plan
+    # (fewest findings) is kept, here the initial one
+    audits = iter([[SubtopicOverlap(a="a1", b="b1", note="first")]] * 2
+                  + [[SubtopicOverlap(a="a1", b="b1", note="worse"),
+                      SubtopicOverlap(a="a1", b="b2", note="worse")]] * 4)
+    plans = iter(["p0", "p1", "p2"])
+
+    def stub_plans(kind, schema, system, user):
+        if kind == "subtopic_audit":
+            return SubtopicAudit(reasoning="", overlaps=next(audits))
+        p = _clean_plan()
+        p.branch_hints[0].domain = next(plans)
+        return p
+    logged.clear()
+    plan, overlaps, _a, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub_plans), G, "rc", "w", "t", max_rounds=2,
+        log=logged.append)
+    assert plan.branch_hints[0].domain == "p0"
+    assert [o.note for o in overlaps] == ["first"]
+    assert rounds[0]["kept"] and "keeping the plan from audit 0" in logged[-1]
     # 0 rounds: audit and report only
     audits = iter([[SubtopicOverlap(a="a1", b="b1", note="x")]] * 2)
     asks.clear()

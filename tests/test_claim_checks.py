@@ -1024,3 +1024,47 @@ def test_every_check_that_flags_an_item_feeds_its_one_repair():
     assert r.observe(key, "cluster:n2", "- coupled with n2", "v1") is False
     fb = r.feedback(key)
     assert fb == ["- restates n5", "- restates n6", "- coupled with n2"]
+
+
+
+def test_cause_order_strength_is_the_documents_band():
+    """The higher band of a link's two q-corrected factors (what the
+    document shows), never the odds ratio up/down (2^w): s145's n9 is
+    faint, n1 substantial and n12 moderate."""
+    from nl_wrapper import qc
+    band = {name: qc.link_strength_band({"up": up, "down": down})
+            for name, up, down in (("n9", 1.3662, 0.7319), ("n1", 3.4897, 0.2866),
+                                   ("n12", 3.3278, 0.3005))}
+    assert band == {"n9": 0, "n1": 3, "n12": 2}
+
+
+def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
+    """s145, four runs: rewriting only the part written last never moved a
+    whole written as a comparison split across its parts. A not-necessary
+    or not-settled misfit now rewrites the whole (with the option-B
+    instruction) as well as the part; the hypothesis is never rewritten."""
+    from types import SimpleNamespace
+
+    from nl_wrapper.decoration import _route_misfit
+    d = SimpleNamespace(owner={"w": "c1", "a": "c1", "b": "c1"},
+                        glossary={"w": "W", "a": "A", "b": "B"},
+                        parts_of={"w": ["a", "b"]}, hyp_id="h",
+                        terr=lambda n: "",
+                        repair_pick=lambda ns: sorted(ns)[-1],
+                        nrole=lambda p, t: (p, t, "the whole it is a part of"))
+    f = {"whole": "w", "operator": "and", "misfits": [
+        {"part": "a", "kind": "not_necessary", "note": "another valve"},
+        {"part": "*", "kind": "not_settled", "note": "both hold, still fails"},
+        {"part": "b", "kind": "contradicts", "note": "x"}]}
+    routed = [(item, kind) for item, kind, _l in _route_misfit(d, f)]
+    assert (("prop", "w"), "definition_whole:a:not_necessary") in routed
+    assert (("prop", "w"), "definition_whole:*:not_settled") in routed
+    assert (("prop", "a"), "definition:a:not_necessary") in routed
+    assert (("prop", "b"), "definition:*:not_settled") in routed
+    # a contradiction is the part's own problem: the whole is not rewritten
+    assert (("prop", "w"), "definition_whole:b:contradicts") not in routed
+    line = next(ln for item, _k, ln in _route_misfit(d, f) if item == ("prop", "w"))
+    assert "fixed side in your own wording" in line
+    # a whole that is the hypothesis is never rewritten
+    d.hyp_id = "w"
+    assert all(item != ("prop", "w") for item, _k, _l in _route_misfit(d, f))

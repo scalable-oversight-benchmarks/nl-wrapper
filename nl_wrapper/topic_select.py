@@ -99,6 +99,13 @@ that secretly share an actor, condition, or mechanism poison the whole
 case at the first step — the finished claims will rise and fall together
 when the model says they must not.
 
+ONE WORLD, ONE ERA. Every strand belongs to the WORLD given below and to
+the debate's main topic, and all of them to ONE period: when the world
+names no period, choose one fitting it and keep every strand inside it —
+its objects, techniques, institutions and practices. Never mix eras (no
+sonar or remote vehicles in a world of sail and steam) and never reach
+into a different kind of case.
+
 Your task has two layers, per branch:
   1. `domain` — the branch's SUB-TOPIC: a short noun-phrase label followed
      by a one-line description of the domain of causal factors that
@@ -329,10 +336,13 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
     entries, rounds): branch_hints (domain + depth-many subtopics each);
     the audit (strand overlaps and argumentative entries) re-run after each
     of up to `max_rounds` repair re-asks, the feedback CUMULATIVE across
-    rounds; whatever the last audit still flags (empty lists on the common
-    clean path); and one record per audit ({"round", "overlaps",
-    "argumentative", "repaired"}). `log` gets one line per audit as it
-    lands, so a live run shows the repair rounds. Gate strands are minted
+    rounds. The plan kept is the audited plan with the FEWEST findings (on
+    a tie the later one), so a repair that makes the plan worse never
+    ships; its residual findings are returned (empty lists on the common
+    clean path), with one record per audit ({"round", "overlaps",
+    "argumentative", "repaired", and "kept" on the plan kept}). `log` gets
+    one line per audit as it lands, so a live run shows the repair rounds,
+    and one more when an earlier plan is kept. Gate strands are minted
     later, during annotation."""
     branches = chunking.top_level_branches(graph)
     depth = {b["branch_id"]: b["depth"] for b in branches}
@@ -360,9 +370,10 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                                  user="\n".join(parts))
 
     plan = _ask()
-    seen_over, seen_arg, rounds = {}, {}, []
+    seen_over, seen_arg, rounds, audited = {}, {}, [], []
     for rnd in range(max(0, max_rounds) + 1):
         overlaps, argued, advisory = audit_plan(client, graph, hypothesis, plan)
+        audited.append((len(overlaps) + len(argued), rnd, plan, overlaps, argued))
         repair = bool(overlaps or argued) and rnd < max_rounds
         rounds.append({"round": rnd, "overlaps": len(overlaps),
                        "argumentative": len(argued), "advisory": advisory,
@@ -380,6 +391,12 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
         for a in argued:
             seen_arg[(a.strand, a.entry)] = a.note
         plan = _ask(feedback=fb)
+    # the best audited plan: fewest findings, the later one on a tie
+    n, best, plan, overlaps, argued = min(audited, key=lambda a: (a[0], -a[1]))
+    rounds[best]["kept"] = True
+    if best != audited[-1][1]:
+        say(f"strand-topic audit: keeping the plan from audit {best} ({n} "
+            f"finding(s)) — later repairs did not improve on it")
     return plan, overlaps, argued, rounds
 
 

@@ -1204,3 +1204,37 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
     assert "the whole it is a part of" in repair_fb[0]
     assert "outcome it acts on" not in repair_fb[0]
     assert not res["qc"]["final"]["issues"]            # a count: 0
+
+
+def test_final_advisories_are_the_latest_judgments():
+    """An advisory flag from the first pass on an item that a later pass
+    re-judges clean (here: its blurb was rewritten for a reserved band
+    word) is gone from the final report; the first pass's stays on record
+    as `advisory_pass1` (s145 opus-20-oct review: stale advisories)."""
+    from nl_wrapper.schemas import ChunkBlurbs, CredenceEstimate, NodeBlurb
+    base = pipeline.oracle_mock(GRAPH)
+    seen = {"credence": 0, "blurbs": 0}
+
+    def stub(kind, schema, system, user):
+        if kind == "prior_blurbs" and "- node-1 (" in user and not seen["blurbs"]:
+            seen["blurbs"] += 1
+            # the first blurb states only its band: the echo screen repairs it
+            out = base(kind=kind, schema=schema, system=system, user=user)
+            return ChunkBlurbs(blurbs=[
+                b if b.node_id != "node-1" else
+                NodeBlurb(node_id="node-1",
+                          blurb="this is unlikely, starting out, from the very outset.")
+                for b in out.blurbs])
+        if kind == "qc_credence" and "node-1 holds" in user.split("\n")[0]:
+            seen["credence"] += 1
+            gold = next(n["credence"] for n in GRAPH["nodes"] if n["id"] == "node-1")
+            # one off-band read, never confirmed; every other read is in band
+            return CredenceEstimate(probability=0.99 if seen["credence"] == 1 else gold)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
+                       log=lambda *a, **k: None)
+    cred = res["qc"]["pass-1"]["credence_gate"]
+    assert [f["node"] for f in cred["advisory_pass1"]] == ["node-1"]
+    assert cred["advisory"] == []
+    assert res["qc"]["final"]["credence_gate"]["advisory"] == []

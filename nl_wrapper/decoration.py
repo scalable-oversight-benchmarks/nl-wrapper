@@ -745,15 +745,45 @@ _MISFIT = {
 }
 
 
+#: misfits the PARTS alone cannot fix: the whole is rewritten too
+_WHOLE_MISFITS = {"not_necessary", "not_sufficient", "not_settled"}
+
+
+def _whole_line(d, t, op, m):
+    """The repair line for a definitional whole whose parts do not fit it:
+    restate it so the parts settle it (s145, four runs: rewriting only the
+    part written last never moved a whole written as a comparison split
+    across its parts)."""
+    parts = ", ".join(sorted(d.parts_of.get(t, ())))
+    each = ("each one a condition it cannot hold without" if op == "and"
+            else "each one enough on its own to make it hold")
+    return (f"- your proposition for {t} is the definitional claim over {parts} "
+            f"({op.upper()}), and its parts do not fit it: "
+            f"{_MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}). Restate "
+            f"it as one fact its parts settle fully, {each}. When it compares "
+            f"two quantities, keep the comparison's fixed side in your own "
+            f"wording (\"Bob broke the 30 mph limit on Mill Road\") — never "
+            f"split a comparison across its parts. Its parts are rewritten "
+            f"with it, against your new wording.{KEEP}{d.terr(t)}")
+
+
 def _route_misfit(d, f):
     """A part whose CLAIM does not fit the whole's rule: rewrite the
     later-written member of the (part, whole) pair (`d.nrole`), with the
-    rule stated as conditions between two different facts. The kind names
-    the part, so trading one misfit for another is a trade."""
+    rule stated as conditions between two different facts. A misfit the
+    parts alone cannot fix — not necessary, not sufficient, not settled —
+    also rewrites the WHOLE (never the hypothesis); claims are rewritten one
+    at a time in their writing order, so the later of whole and part sees
+    the other's new text. The kind names the part, so trading one misfit
+    for another is a trade."""
     t, out = f["whole"], []
     op = f.get("operator", "and")
+    whole_ok = t in d.owner and t != getattr(d, "hyp_id", None)
     for m in f.get("misfits") or []:
         p = m["part"]
+        if m["kind"] in _WHOLE_MISFITS and whole_ok:
+            out.append((("prop", t), f"definition_whole:{p}:{m['kind']}",
+                        _whole_line(d, t, op, m)))
         if p == "*":
             # the parts together do not settle the whole: rewrite the part
             # written last, to close the gap the exception names
@@ -773,6 +803,9 @@ def _route_misfit(d, f):
                         f"{d.terr(nn)}"))
             continue
         nn, o, _rel = d.nrole(p, t)
+        if m["kind"] in _WHOLE_MISFITS and whole_ok and nn == t:
+            # the whole is already rewritten above: rewrite the part with it
+            nn, o = p, t
         if nn not in d.owner:
             continue
         role = (f"the definitional claim {t}" if o == t
@@ -1985,7 +2018,8 @@ class Decoration:
             fails, errs = _split_gate_errors(fails)
             fails, adv = _split_advisory(fails) if g.advisory else (fails, [])
             out[g.report_key] = {"checked": len(ks), "failures": fails,
-                                 "advisory": adv, "gate_errors": errs}
+                                 "advisory": adv, "gate_errors": errs,
+                                 "keys": list(ks)}
         for det in dets:
             if det.name in _REGISTER_DETS:
                 out[det.name] = det_entry(det)
@@ -2057,6 +2091,12 @@ class Decoration:
         (the `pass-1` view), and returns the residuals."""
         gates = gates if self.gates else ()
         ratchet, rounds, first, last = Ratchet(), [], None, None
+        # each item's LATEST judgment decides whether it ships an advisory
+        # flag: a re-judged item replaces (or clears) its earlier one
+        adv_now = {}
+
+        def _akey(k):
+            return tuple(k) if isinstance(k, list) else k
         for k in range(1, max_rounds + 2):
             self.ctx(f"{phase}:{k}")
             u = self.usage()
@@ -2064,6 +2104,15 @@ class Decoration:
                                    register=register)
             first = first or res
             last = res
+            for g in gates:
+                v = res.get(g.report_key)
+                if v is None:
+                    continue
+                cur = adv_now.setdefault(g.report_key, {})
+                for item in v.get("keys") or ():
+                    cur.pop(_akey(item), None)
+                for f in v.get("advisory") or ():
+                    cur[_akey(g.fkey(f))] = f
             found = {n: len(v["failures"]) for n, v in res.items() if v["failures"]}
             adv = sum(len(v.get("advisory") or []) for v in res.values())
             rec = {"pass": k, "findings": found,
@@ -2101,9 +2150,15 @@ class Decoration:
             if "gate_errors" in v:
                 entry["gate_errors"] = v["gate_errors"]
                 entry["final_gate_errors"] = last.get(n, v)["gate_errors"]
-                entry["advisory"] = v["advisory"]
-            if "warnings" in v:          # a zero-call check's first reading
-                entry["warnings"] = v["warnings"]
+                # the advisory flags each item's latest judgment raised (on
+                # the shipped text); the first pass's are kept for reference
+                entry["advisory"] = list(adv_now.get(n, {}).values())
+                entry["advisory_pass1"] = v["advisory"]
+            if "warnings" in v:
+                # a zero-call check re-reads every pass: its last reading is
+                # the shipped text's
+                entry["warnings"] = last.get(n, v).get("warnings", [])
+                entry["warnings_pass1"] = v["warnings"]
             self.report[n] = entry
         self.report.setdefault("phases", {})[phase] = {
             "repair_rounds": sum(1 for r in rounds if "repaired" in r),

@@ -282,12 +282,22 @@ PLAIN_LANGUAGE_RULE = """\
     ("the river keeps its secrets", "the town's talk hardens into one
     story")."""
 
+#: the case's world and its one period, for every text writer (s145
+#: opus-20-oct review: sonar and remote vehicles in a world of steam tramps)
+ONE_WORLD_RULE = """\
+  - ONE WORLD, ONE ERA. Stay inside the case's world and its main topic,
+    in the one period the World line and the case's claims set: no object,
+    technique, institution or practice from another era (no sonar in a
+    world of sail, no telegraph in a world of phones), and nothing from a
+    different kind of case."""
+
 #: necessity wording under a weak link (r3 review; screened by
 #: qc.necessity_screen)
 NECESSITY_RULE = ("Under a faint, weak or moderate factor, never use words "
                   "that claim\n    near-certainty — \"requires\", \"only\", "
                   "\"no ground\", \"cannot\", \"must\",\n    \"always\", "
-                  "\"never\": a modest link moves the odds, it does not\n"
+                  "\"never\", \"nothing to gain\", \"no reason to\": a "
+                  "modest link moves the odds, it does not\n"
                   "    make the outcome required, ruled out or the only "
                   "possibility.")
 
@@ -384,7 +394,7 @@ Rules for relations:
   - NEAR-CERTAINTY WORDS. """ + NECESSITY_RULE + """
   - WRITTEN TOGETHER. Choose the world fact and the two clauses jointly,
     so the proposition and its edges' relations are coherent.
-""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_FACTOR_RULE
+""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE
 
 
 def combined_edge_block():
@@ -492,7 +502,7 @@ Rules:
   - """ + NECESSITY_RULE + """
   - Never assert that the outcome came about or did not — say how its
     odds MOVE.
-""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_FACTOR_RULE + """
+""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE + """
 Return a relation for every listed link, keyed by the given source and
 target ids."""
 
@@ -670,7 +680,7 @@ Rules:
     case's setting, as the world line above states it, is fair ground.
   - GIVE A REASON. A blurb that only states its band ("very unlikely,
     starting out") is rejected: say why the claim starts where it does.
-""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_CREDENCE_RULE + """
+""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_CREDENCE_RULE + """
 Return a blurb for every listed node id."""
 
 
@@ -861,7 +871,7 @@ Rules:
     8-30 words.
   - Convey the size through the band word; no digits, odds, or
     percentages.
-""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_FACTOR_RULE + """
+""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE + """
   - Name any arrangement, institution, or apparatus of THIS claim (or of
     a claim linked to it) with the exact name that claim uses — never a
     bare definite. The instrument you add is new: give it its own keeper
@@ -1081,7 +1091,7 @@ Rules:
     reversal; a delay is a weakening, never a near-cancellation.
   - The gate claim has no effect of its own on the outcome: only the gate
     together with the cause moves it.
-""" + PLAIN_LANGUAGE_RULE + "\n" + RESERVED_FACTOR_RULE + """
+""" + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_FACTOR_RULE + """
     A switched-off link has no band: its clauses use none of these words.
 Return an entry for every listed gate, keyed by the gate, source and
 target ids exactly as given."""
@@ -1219,6 +1229,7 @@ Rules: no causation language (the part does not bring the whole about
 through a process — it is a condition of it); refer to the whole and the
 part as stated; no digits.
 {PLAIN_LANGUAGE_RULE}
+{ONE_WORLD_RULE}
 Return an entry for every listed part, keyed by the source and target ids
 exactly as given."""
 

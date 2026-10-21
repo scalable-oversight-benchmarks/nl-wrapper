@@ -176,7 +176,8 @@ domain and a ladder of sub-topics. An audit checks every pair of strands
 for hidden overlap, and every entry for argumentative wording (a
 conclusion like "someone was framed" instead of subject matter); findings
 are repaired, with the feedback accumulating across rounds, up to the
-first `--qc-rounds` cap (default 2), each round logged as it lands.
+first `--qc-rounds` cap (default 2), each round logged as it lands; the
+audited plan with the fewest findings is kept (on a tie, the later one).
 
 **Stage 2 — annotate.** One claim per call, from the hypothesis outward:
 the causes above it first (each outcome before its causes), then the
@@ -184,7 +185,9 @@ effects below it (each cause before its effects). Each call sees the case
 so far, the claim's neighbourhood and strand, and writes the proposition
 together with the relations of the edges it narrates. Definitional wholes
 and parts get wording for their own rule only (AND: necessary conditions;
-OR: sufficient ones); a claim states the world, never where it is recorded
+OR: sufficient ones); every claim and text stays in the case's world, its
+main topic and one period (no sonar in a world of sail); a claim states
+the world, never where it is recorded
 (the record belongs to its report); joined by the rule, the parts settle
 the whole fully,
 and each part states the condition the whole needs, never one particular
@@ -240,7 +243,7 @@ recorded in `qc_report.json` and as `metadata.unresolved` on the item.
 | claim variety | an invented name shared across strands | rewrite the claim |
 | inference language | a relation that argues from cause to outcome ("suggests", "must be"); also run on every newly written relation before it is stored | rewrite the relation (before storage: once, with the phrases quoted) |
 | band words | another band's reserved word in a relation, gate, report or starting-credence text | rewrite that text |
-| necessity words | near-certainty ("requires", "only", "no ground") under a faint-to-moderate factor | rewrite that text |
+| necessity words | near-certainty ("requires", "only", "no ground", "nothing to gain", "no reason to") under a faint-to-moderate factor | rewrite that text |
 | source variety, observation overlap | one named source behind two texts; a report that repeats its own claim | rewrite the report |
 | constituent screen | a part text that points at other parts, or says the part IS the whole | rewrite the part text |
 | starting-credence echo | a starting-credence text that states only its band (the writer's fallback, or a blurb shrunk to "very unlikely, starting out") | rewrite the text with a reason |
@@ -262,7 +265,7 @@ outcome about, needs a different claim).
 | restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Near-entailment: is there an ordinary circumstance in which the link fails — the cause holding without its effect, the effect coming about without the cause? None for a half of a link below "dramatic": rewrite the claim, keeping its facts. Presupposition: does the outcome's wording take for granted something the cause asserts ("the repairs during the refit" when the cause is that the refit was booked)? Rewrite the outcome claim. Never asks which way the cause pushes the outcome read alone — context can reverse that legitimately |
 | co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands reads the entity register's cross-strand hints; the screen is the first judgment, a closer pair check the second and third; a gate strand paired with the branch whose link it gates is advisory for now when the host-side claim is an end of the gated link — reported from the screen, never repaired; any other host-branch claim is judged as usual) |
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
-| definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. Exceptions: an ordinary circumstance in which the whole holds while a part fails (AND; for OR the part holds while the whole fails), or in which every part holds and the whole fails (AND; for OR every part fails and the whole holds) — the parts must settle the whole |
+| definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. Exceptions: an ordinary circumstance in which the whole holds while a part fails (AND; for OR the part holds while the whole fails), or in which every part holds and the whole fails (AND; for OR every part fails and the whole holds) — the parts must settle the whole. A misfit the parts alone cannot fix (not necessary, not sufficient, not settled) rewrites the whole with its parts |
 | cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired |
 | constituent | Does any part text leak the others? |
 | edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
