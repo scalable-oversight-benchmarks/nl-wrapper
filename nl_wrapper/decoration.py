@@ -761,9 +761,10 @@ def _whole_line(d, t, op, m):
             f"({op.upper()}), and its parts do not fit it: "
             f"{_MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}). Restate "
             f"it as one fact its parts settle fully, {each}. When it compares "
-            f"two quantities, keep the comparison's fixed side in your own "
-            f"wording (\"Bob broke the 30 mph limit on Mill Road\") — never "
-            f"split a comparison across its parts. Its parts are rewritten "
+            f"two quantities, ask whether the other side of the comparison "
+            f"could be revealed false: if so, fix it in your own wording "
+            f"(\"Bob broke the 30 mph limit on Mill Road\") — never leave it "
+            f"to a part. Its parts are rewritten "
             f"with it, against your new wording.{KEEP}{d.terr(t)}")
 
 

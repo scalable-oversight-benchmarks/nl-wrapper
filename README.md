@@ -192,8 +192,9 @@ the world, never where it is recorded
 the whole fully,
 and each part states the condition the whole needs, never one particular
 way of meeting it (a bound, "over 30 mph", never "at 40 mph"; a kind,
-never one model of it); a comparison keeps its fixed side in the whole
-("Bob broke the 30 mph limit"), never split across two parts. A gate claim is written after both ends of the
+never one model of it); a threshold against a fixed number is fine, but
+the other side of a comparison is never a part that could be revealed
+false — the whole states it ("Bob broke the 30 mph limit"). A gate claim is written after both ends of the
 link it gates, and names its own gate strand in that call; it changes how
 the cause bears on the outcome and never acts on either by itself.
 

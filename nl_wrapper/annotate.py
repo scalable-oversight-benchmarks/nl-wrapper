@@ -688,11 +688,12 @@ _PART_NOTE = {
             "way of meeting it: a BOUND where it needs a quantity (\"over 30 "
             "mph\", never \"at 40 mph\"), a kind where it needs a kind of "
             "thing (\"the door locked with a key\", never \"a brass Holloway "
-            "five-lever lock\"), and never one side of a comparison split "
-            "across parts (\"the limit was below 30 mph\" beside \"Bob was "
-            "going over 30 mph\") — the whole keeps a comparison's fixed side "
-            "in its own wording; joined by AND, the parts must settle the "
-            "whole fully"),
+            "five-lever lock\"); a threshold against a fixed number is fine, "
+            "but never the other side of the whole's comparison as a part "
+            "(\"the limit was below 30 mph\" beside \"Bob was going over 30 "
+            "mph\"): it could be revealed false, leaving the whole "
+            "undetermined — the whole states that side in its own wording; "
+            "joined by AND, the parts must settle the whole fully"),
     "or": ("; joined by OR, the parts must settle the whole fully"),
 }
 
@@ -713,12 +714,16 @@ _WHOLE_RULE = {
             "a BOUND (\"over 30 mph\"), never an exact figure (\"at 40 "
             "mph\"); a part that needs a kind of thing takes the kind (\"the "
             "door locked with a key\"), never one model of it (\"a brass "
-            "Holloway five-lever lock\"). A whole that compares two "
-            "quantities keeps the comparison's fixed side in its own wording, "
-            "as this one keeps the limit — never split a comparison across "
-            "two parts (\"Bob was going over 30 mph\", \"the limit was below "
-            "30 mph\"): with only one of them true the whole would be left "
-            "undetermined, which AND cannot express. Joined by AND, the "
+            "Holloway five-lever lock\"). A threshold against a fixed number "
+            "is fine (\"over 30 mph\"). For a whole that compares two "
+            "quantities, ask: can the other side of the comparison be "
+            "revealed false? If it is itself a claim that could turn out "
+            "false (\"the limit was 30 mph\"), the whole is left undetermined "
+            "whenever only one side holds — a relation between two uncertain "
+            "quantities that no AND of thresholds can express. So the other "
+            "side must be fixed, not contested: state it in the whole's own "
+            "wording, as this one states the limit, never as a part. Joined "
+            "by AND, the "
             "parts must settle the whole fully: once every one of them is "
             "known, nothing the whole asserts is left open."),
     "or": ("Write it as ONE fact of its own — a DIFFERENT fact from each of "

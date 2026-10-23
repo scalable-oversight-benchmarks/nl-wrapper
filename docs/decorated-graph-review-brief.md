@@ -103,10 +103,13 @@ Three consequences shape every expectation below:
   way of meeting what the whole needs — an exact figure where a bound
   would do ("at 40 mph" where "over 30 mph" would do), one named design
   or model where any of a kind would do — leaves the whole able to hold
-  with the part false: flag it. So does a comparison split across two
-  parts ("over 30 mph" beside "a limit below 30 mph"): with one of them
-  true and the other false the whole is left undetermined, which AND
-  cannot express. A part's text says what the part
+  with the part false: flag it. A threshold against a fixed number is
+  fine ("over 30 mph"). For a whole that compares two quantities, ask
+  whether the other side of the comparison can be revealed false: if it
+  is a part that could turn out false ("over 30 mph" beside "a limit
+  below 30 mph"), the whole is left undetermined whenever only one side
+  holds — a relation between two uncertain quantities that no AND of
+  thresholds can express. Flag it. A part's text says what the part
   is a condition FOR ("could not have happened unless …", "on its own
   guarantees …"), never that the part IS the whole or a clue to it. It
   talks about that part and the whole, nothing more, and never hints at

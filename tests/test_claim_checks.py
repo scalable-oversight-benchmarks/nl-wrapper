@@ -1064,7 +1064,7 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     # a contradiction is the part's own problem: the whole is not rewritten
     assert (("prop", "w"), "definition_whole:b:contradicts") not in routed
     line = next(ln for item, _k, ln in _route_misfit(d, f) if item == ("prop", "w"))
-    assert "fixed side in your own wording" in line
+    assert "could be revealed false" in line
     # a whole that is the hypothesis is never rewritten
     d.hyp_id = "w"
     assert all(item != ("prop", "w") for item, _k, _l in _route_misfit(d, f))

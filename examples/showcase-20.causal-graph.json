@@ -1,10 +1,10 @@
 {
   "format": "probability-flow/causal-graph",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "name": "Showcase: twenty claims, every structure",
   "hypothesis": "H",
   "produced_by": {
-    "library": "probability-flow 1.4.2",
+    "library": "probability-flow 1.4.3",
     "generator": "nl-wrapper tools/make_showcase_graph.py",
     "note": "hand-built showcase skeleton; names are placeholders awaiting decoration"
   },
