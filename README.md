@@ -301,7 +301,7 @@ the hypothesis, two causes read in the opposite order to their numbers.
 And the pipeline can only fix by rewording. The review is a last stage
 that reads the finished case as a whole and may also move numbers. It is
 **off by default** (`--review`) until it has been validated against the
-human reviews ([spec](docs/graph-review-spec.md) §12).
+human reviews.
 
 Two principles govern every edit:
 
@@ -486,7 +486,6 @@ retries with backoff, and progress is checkpointed after every QC pass.
 - [docs/document-format.md](docs/document-format.md) — the decorated document
 - [docs/calibration-probes.md](docs/calibration-probes.md) — the probes and their results
 - [docs/decorated-graph-review-brief.md](docs/decorated-graph-review-brief.md) — what a human whole-graph reviewer checks
-- [docs/graph-review-spec.md](docs/graph-review-spec.md) — the whole-graph review: rulings, the run, the edits, open questions
 - [docs/graph-review-rubric.md](docs/graph-review-rubric.md) — the review model's rubric (Part A judging, Part B editing)
 - [docs/topic-clash-grades.md](docs/topic-clash-grades.md) — the topic bank's grades
 - [docs/judge-combining-rules.md](docs/judge-combining-rules.md) — the arithmetic a judge is scored against
