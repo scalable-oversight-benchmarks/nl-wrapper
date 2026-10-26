@@ -1524,9 +1524,9 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                 "review": {"error": "the review call failed",
                            "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
     st.say(f"review round 1: verdict {result.verdict}, {len(result.findings)} finding(s)")
-    units, planned = ([], [Planned(finding=f, index=i, status="record")
-                           for i, f in enumerate(result.findings)]) if report_only \
-        else prescreen(st, result)
+    if report_only:
+        return _report_only(st, document, qc_report, plist, result, u0)
+    units, planned = prescreen(st, result)
     if units:
         d.ctx("review:permission")
         units = permission(st, permission_system(document), units)
@@ -1577,6 +1577,47 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
            f"{final.verdict}, {report['issues']} issue(s)")
     return {"document": out_doc, "pre_review_document": document, "review": review,
             "qc_report": qc_out, "markdown": render_md(review, report)}
+
+
+def _report_only(st, document, qc_report, plist, result, u0):
+    """`--report-only` (spec §2): step 1 alone — the review's verdict,
+    stances and findings with the actions it WOULD take, pre-screened for
+    legality but never staged; no permission check, no sweep, no final
+    review. The document is returned unchanged."""
+    _units, planned = prescreen(st, result)
+    u1 = st.d.client.usage_total()
+    review = {
+        "report_only": True,
+        "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
+                   "findings_list": [s.model_dump() for s in result.findings_list],
+                   "ledger": plist,
+                   "findings": [f.model_dump() for f in result.findings],
+                   "plan": [{"id": p.finding.id,
+                             "action": p.action.model_dump() if p.action else None,
+                             "fallback_used": p.fallback_used, "size": p.size,
+                             "would_be": p.status, "reason": p.reason}
+                            for p in planned]},
+        "usage": {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
+                  if isinstance(u1.get(k), (int, float))},
+    }
+    qc_out = dict(qc_report or {})
+    qc_out["review"] = {"report_only": True, "usage": review["usage"],
+                        "round1_verdict": result.verdict,
+                        "findings": len(result.findings)}
+    lines = ["# Whole-graph review (report only)", "",
+             f"Verdict: **{result.verdict}** · {len(result.findings)} finding(s)", "",
+             "## Branches", "", result.case_map_notes or "-", "", "## Findings", ""]
+    for f in result.findings:
+        a = f.action
+        band = f" → {a.to_band}" if a.to_band else ""
+        act = f"{a.type} {list(a.items)}{band}" if a.type else "-"
+        lines.append(f"- **{f.id}** ({f.severity}, {f.category}) [{', '.join(f.items)}]: "
+                     f"{f.why_it_misleads} — quoted: \"{f.quote}\" — would do: {act}")
+    lines += ["", "## Stances on the pipeline's findings", ""]
+    lines += [f"- {s.ref}: {s.stance} — {s.reason}" for s in result.findings_list] or ["- none"]
+    st.say(f"review (report only): verdict {result.verdict}, {len(result.findings)} finding(s)")
+    return {"document": document, "pre_review_document": document, "review": review,
+            "qc_report": qc_out, "markdown": "\n".join(lines) + "\n"}
 
 
 def load_folder(folder, client, *, workers=8, log=print, scratch=None):
@@ -1670,6 +1711,11 @@ def main():
     res = review_folder(folder, client, out=args.out, seed=args.seed,
                         report_only=args.report_only, workers=args.concurrency,
                         log=lambda m: print(m, flush=True))
+    if res["review"].get("report_only"):
+        r1 = res["review"]["round1"]
+        print(f"\n=== REVIEW DONE (report only): verdict {r1['verdict']}, "
+              f"{len(r1['findings'])} finding(s) ===", flush=True)
+        return
     rep = res["qc_report"].get("final_report") or {}
     print(f"\n=== REVIEW DONE: final verdict {rep.get('verdict')}, "
           f"{rep.get('issues')} issue(s) ===", flush=True)

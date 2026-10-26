@@ -235,10 +235,19 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
 def test_report_only_changes_nothing(plain_run, tmp_path):
     from nl_wrapper import pipeline
     doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
-    res = R.review_folder(plain_run, _client(doc), out=tmp_path / "ro",
+    from nl_wrapper import pipeline
+    from nl_wrapper.client import LLMClient
+    calls, base = [], pipeline.oracle_mock(json.loads(doc))
+
+    def counting(kind, **kw):
+        calls.append(kind)
+        return base(kind, **kw)
+    client = LLMClient(mock=counting)
+    res = R.review_folder(plain_run, client, out=tmp_path / "ro",
                           report_only=True, log=lambda *_: None)
-    assert json.loads(res["document"])["metadata"]["review"]["edits"] == []
-    assert _credences(res["document"]) == _credences(doc)
+    assert res["document"] == doc                      # untouched
+    assert res["review"]["report_only"] and res["review"]["round1"]["plan"]
+    assert calls == ["review"]                         # step 1 alone: one call
 
 
 @needs_pf
