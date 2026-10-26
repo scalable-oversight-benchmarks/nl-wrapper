@@ -1217,3 +1217,36 @@ def test_link_accounts_that_assume_opposite_things_rewrite_both():
     routed = {(item, kind) for item, kind, _l in _route_link_consistency(d, f)}
     assert routed == {(("reason", ("x", "z")), "conflict:h"),
                       (("reason", ("h", "z")), "conflict:x")}
+
+
+def test_observation_direction_against_the_reports_number():
+    """Read as stated with its own claim, the observation must point the
+    way its number does (a broad slick against a "thin sheen" claim points
+    down; a number that raises the claim then mismatches). A confirmed
+    mismatch rewrites the observation; "neither" is advisory only."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import decoration, qc
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import ObservationIndependence
+
+    def judge(*verdicts):
+        seq = iter(verdicts)
+        return LLMClient(mock=lambda kind, schema, system, user: next(seq))
+
+    down = ObservationIndependence(bears_beyond=False, points="less likely",
+                                   points_why="a broad slick is no thin sheen")
+    f = qc.check_observation(judge(down, down), "n3", "A thin sheen", "obs", {},
+                             factor=3.0)
+    assert f["kind"] == "direction_mismatch" and f["confirmed"]
+    assert (f["points"], f["number_points"]) == ("less likely", "likelier")
+    ((item, kind, line),) = decoration._route_observation(
+        SimpleNamespace(owner={"n3": "c1"}, glossary={}), f)
+    assert item == ("evidence", "n3") and kind == "observation_direction"
+    assert "broad slick" in line
+    # agreeing with the number passes; "neither" is recorded, never repaired
+    assert qc.check_observation(judge(down), "n3", "c", "obs", {}, factor=0.3) is None
+    flat = ObservationIndependence(bears_beyond=False, points="neither")
+    f = qc.check_observation(judge(flat, flat), "n3", "c", "obs", {}, factor=3.0)
+    assert f["kind"] == "reads_neutral" and f["advisory"]
+    assert "DIRECTION" in qc.OBSERVATION_GATE_SYSTEM

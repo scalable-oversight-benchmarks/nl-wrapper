@@ -136,8 +136,10 @@ def test_prescreen_refuses_illegal_and_contradictory_edits(plain_run, tmp_path):
     assert by["F4"].status == "record" and "hypothesis" in by["F4"].reason
     assert by["F5"].status == "proposal" and "cluster" in by["F5"].reason
     assert by["F6"].status == "proposal" and "fewer than two" in by["F6"].reason
-    assert by["F7"].status == "proposal" and by["F7"].reason == "legal proposal"
-    assert units == []
+    f7 = [p for p in planned if p.finding.id == "F7"]
+    assert f7[0].status == "proposal" and f7[0].reason == "legal proposal"
+    assert f7[1].action.type == "regen_gate_text"       # always tried first
+    assert [[p.finding.id for p in u] for u in units] == [["F7"]]
 
 
 @needs_pf
@@ -218,8 +220,10 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
         assert (out / f).exists(), f
     new = json.loads(res["document"])
     edits = new["metadata"]["review"]["edits"]
-    assert {e["action"] for e in edits} >= {"flip_sign", "shift_weight", "swap_weights",
-                                            "shift_report", "flip_report"}
+    done = {a["type"] for e in edits for a in e["actions"]}
+    assert done >= {"flip_sign", "shift_weight", "swap_weights", "shift_report",
+                    "flip_report", "rewrite_claim", "regen_relation"}
+    assert all(e["findings"] and "texts" in e for e in edits)       # full records
     # R2: no edit moved any claim's starting credence
     assert _credences(res["document"]) == _credences(res["pre_review_document"])
     plan = {p["id"]: p for p in res["review"]["round1"]["plan"]}
@@ -271,3 +275,251 @@ def test_every_review_kind_is_routable():
     from nl_wrapper.client import TASK_KINDS
     kinds = {k for ks in TASK_KINDS.values() for k in ks}
     assert {"review", "review_permission", "review_edit"} <= kinds
+
+
+@needs_pf
+def test_a_gate_deletion_is_always_preceded_by_a_gate_text_rewrite(plain_run, tmp_path):
+    """User, 2026-10-26: whatever the reviewer's fallback, a delete_gate
+    proposal comes with an executed rewrite of that gate's text."""
+    st = _state(plain_run, tmp_path)
+    g, _s, t = next(iter(st.d.gate_keys))
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="delete_gate", items=[g])),     # no fallback
+        _finding(2, "major", ReviewAction(type="delete_gate", items=[g]),
+                 ReviewAction(type="record")),                                 # record fallback
+    ])
+    _units, planned = R.prescreen(st, res)
+    for fid in ("F1", "F2"):
+        mine = [p for p in planned if p.finding.id == fid]
+        assert [p.status for p in mine] == ["proposal", "pending"], fid
+        assert mine[1].action.type == "regen_gate_text" and mine[1].action.items == [g, t]
+
+
+# ── the 2026-10-26 review's bugs ────────────────────────────────────────────
+
+def _cur(st, s_, t):
+    return R.link_band(st.d.emap[(s_, t)])
+
+
+@needs_pf
+def test_an_errored_permission_check_refuses_the_edit(plain_run, tmp_path, monkeypatch):
+    st = _state(plain_run, tmp_path)
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "critical", ReviewAction(type="flip_sign", items=["A0", "A1"]))])
+    units, _ = R.prescreen(st, res)
+    real = st.d.client.structured
+
+    def boom(**kw):
+        if kw["kind"] == "review_permission":
+            raise RuntimeError("judge down")
+        return real(**kw)
+    monkeypatch.setattr(st.d.client, "structured", boom)
+    left = R.permission(st, "sys", units)
+    assert left == [[]] and units[0][0].status == "refused"
+    assert "no verdict" in units[0][0].reason
+
+
+def test_a_permission_verdict_has_no_permissive_defaults():
+    from pydantic import ValidationError
+
+    from nl_wrapper.schemas import PermissionVerdict
+    with pytest.raises(ValidationError):
+        PermissionVerdict(reason="silent")
+
+
+@needs_pf
+def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    whole, parts = next(iter(st.d.parts_of.items()))
+    leaf = next(n["id"] for n in st.d.graph["nodes"]
+                if n["id"] not in st.d.parts_of and R._whole_of(st.d, n["id"]) is None
+                and n["id"] != st.d.hyp_id)
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "critical", ReviewAction(type="rewrite_claim", items=[whole])),
+        _finding(2, "major", ReviewAction(type="rewrite_claim", items=[parts[0]])),
+        _finding(3, "minor", ReviewAction(type="rewrite_claim", items=[leaf])),
+    ])
+    _units, planned = R.prescreen(st, res)
+    by = {p.finding.id: p for p in planned}
+    assert by["F1"].action.type == by["F2"].action.type == "rewrite_definition"
+    assert by["F3"].status == "record" and "critical or major" in by["F3"].reason
+    era = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[ReviewFinding(
+        id="E1", severity="major", category="era", items=[leaf],
+        action=ReviewAction(type="rewrite_claim", items=[leaf]))]))[1][0]
+    assert era.status == "record" and "era" in era.reason
+
+
+@needs_pf
+def test_a_flip_and_a_rewrite_on_one_link_rewrite_it_once(plain_run, tmp_path, monkeypatch):
+    st = _state(plain_run, tmp_path)
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "critical", ReviewAction(type="flip_sign", items=["A0", "A1"])),
+        _finding(2, "major", ReviewAction(type="regen_relation", items=["A0", "A1"],
+                                          rationale="name the mill")),
+    ])
+    units, _ = R.prescreen(st, res)
+    assert len(units) == 1
+    calls = []
+    real = st.d.write_relations
+
+    def spy(cid, keys, feedback=None, **kw):
+        calls.append((set(keys), feedback))
+        return real(cid, keys, feedback=feedback, **kw)
+    monkeypatch.setattr(st.d, "write_relations", spy)
+    monkeypatch.setattr(R, "fix_relation_direction",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("no fix")))
+    assert R.execute_unit(st, units[0])
+    assert calls and calls[0][0] == {("A0", "A1")} and "name the mill" in calls[0][1]
+
+
+@needs_pf
+def test_an_errored_definition_check_fails_the_unit(plain_run, tmp_path, monkeypatch):
+    st = _state(plain_run, tmp_path)
+    whole = next(iter(st.d.parts_of))
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "critical", ReviewAction(type="rewrite_definition", items=[whole]))])
+    units, _ = R.prescreen(st, res)
+    real = R._recheck
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], True) if g == "definition"
+                        else real(st_, g, k))
+    doc0 = st.doc
+    assert R.execute_unit(st, units[0]) is False
+    assert "no verdict" in units[0][0].reason and st.doc == doc0
+
+
+@needs_pf
+def test_a_rewrite_that_turns_a_link_around_fails_the_unit(plain_run, tmp_path, monkeypatch):
+    st = _state(plain_run, tmp_path)
+    leaf = "K"                                   # a plain claim of the showcase
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="rewrite_claim", items=[leaf]))])
+    units, _ = R.prescreen(st, res)
+    gl0 = dict(st.d.glossary)
+    real = R._recheck
+
+    def fake(st_, g, k):
+        if g == "edge":
+            return (["-"], [{"kind": "direction", "note": "reads the other way"}], False)
+        return real(st_, g, k)
+    monkeypatch.setattr(R, "_recheck", fake)
+    assert R.execute_unit(st, units[0]) is False
+    assert "other way" in units[0][0].reason and st.d.glossary == gl0
+
+
+@needs_pf
+def test_a_gate_follows_a_shifted_link(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    g, s_, t = next(k for k in st.d.gate_keys if R.link_band(st.d.emap[(k[1], k[2])]) < 6)
+    res = ReviewResult(verdict="not_ready", findings=[_finding(
+        1, "major", ReviewAction(type="shift_weight", items=[s_, t],
+                                 to_band=R.BAND_NAMES[_cur(st, s_, t) + 1]))])
+    units, _ = R.prescreen(st, res)
+    assert R.execute_unit(st, units[0])
+    assert ("edge", (g, t)) in st.fitted and ("edge", (s_, t)) in st.fitted
+
+
+def test_the_ledger_drops_scale_only_warnings_and_folds_the_rest():
+    def w(check, note, items):
+        return {"ref": "?", "check": check, "status": "warning", "items": items,
+                "note": note, "record_only": False}
+    entries = [
+        w("blurb_variety", "blurbs share the wording 'is unlikely at the' — sources", ["n1", "n3"]),
+        w("blurb_variety", "blurbs share the wording 'from the barrow bank' — sources", ["n15"]),
+        w("blurb_variety", "blurbs share the wording 'the meridian's loss' — sources", ["n18"]),
+        {"ref": "?", "check": "edge_gate", "status": "residual", "items": ["a->b"],
+         "note": "off", "record_only": False},
+    ]
+    out = R._tidy_ledger(entries)
+    assert [p["ref"] for p in out] == ["P1", "P2"]
+    bv = next(p for p in out if p["check"] == "blurb_variety")
+    assert bv["note"].startswith("2 warnings") and set(bv["items"]) == {"n15", "n18"}
+
+
+def test_compose_flags_are_read_off_the_document():
+    def item(t, f, desc, **kw):
+        return {"id": kw.get("id", "x"), "description": desc,
+                "metadata": {"decorations": {"template": t, "fuzzy": f}}}
+    doc = {"hypothesis": "h",
+           "variables": [item("T.", "F.", "F.", id="a")],
+           "edges": [item("T.", "F.", "T. F.")]}
+    assert R.infer_compose(doc) == {"credence_template": False, "credence_reason": True,
+                                    "relation_template": True, "relation_reason": True}
+
+
+@needs_pf
+def test_missing_stances_get_one_follow_up(plain_run, tmp_path):
+    from nl_wrapper.schemas import FindingStance
+    st = _state(plain_run, tmp_path)
+    plist = [{"ref": "P1", "check": "x", "status": "residual", "items": [], "note": "n",
+              "record_only": False},
+             {"ref": "P2", "check": "x", "status": "residual", "items": [], "note": "n",
+              "record_only": False}]
+    res = ReviewResult(verdict="not_ready",
+                       findings_list=[FindingStance(ref="P1", stance="dismiss")])
+    left = R._complete_stances(st, res, st.doc, plist, R.legality(st.d))
+    assert left == [] and {s.ref for s in res.findings_list} == {"P1", "P2"}
+
+
+def test_the_prompt_starts_at_part_a():
+    assert R.rubric("A").startswith("# Part A") and "Draft 1" not in R.rubric("AB")
+
+
+# ── one rewrite per element per round, informed by every finding ────────────
+
+@needs_pf
+def test_a_minor_recorded_finding_reaches_the_rewrite_of_its_element(plain_run, tmp_path,
+                                                                     monkeypatch):
+    st = _state(plain_run, tmp_path)
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="regen_relation", items=["A0", "A1"],
+                                          rationale="name the mill")),
+        ReviewFinding(id="F2", severity="minor", category="prose", items=["A0->A1"],
+                      why_it_misleads="'since' where 'though' is meant",
+                      action=ReviewAction(type="record")),
+    ])
+    units, planned = R.prescreen(st, res)
+    R.build_notes(st, planned)
+    seen = []
+    real = st.d.write_relations
+
+    def spy(cid, keys, feedback=None, **kw):
+        seen.append(feedback)
+        return real(cid, keys, feedback=feedback, **kw)
+    monkeypatch.setattr(st.d, "write_relations", spy)
+    assert R.execute_unit(st, units[0])
+    fb = seen[0]
+    assert "[MAJOR]" in fb and "name the mill" in fb
+    assert "[MINOR]" in fb and "though" in fb
+
+
+@needs_pf
+def test_a_flip_and_its_gate_rewrite_share_one_unit_and_one_write(plain_run, tmp_path,
+                                                                   monkeypatch):
+    st = _state(plain_run, tmp_path)
+    g, s_, t = next(iter(st.d.gate_keys))
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "critical", ReviewAction(type="flip_sign", items=[s_, t])),
+        _finding(2, "major", ReviewAction(type="regen_gate_text", items=[g, t])),
+    ])
+    units, planned = R.prescreen(st, res)
+    assert len(units) == 1
+    R.build_notes(st, planned)
+    gate_writes = []
+    real = R._regen_gate
+    monkeypatch.setattr(R, "_regen_gate", lambda st_, key, note: (gate_writes.append(note),
+                                                                   real(st_, key, note))[1])
+    monkeypatch.setattr(R, "fix_gate_direction",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("second write")))
+    assert R.execute_unit(st, units[0])
+    assert len(gate_writes) == 1 and "[CRITICAL]" in gate_writes[0]
+
+
+@needs_pf
+def test_a_second_rewrite_of_one_element_in_a_round_fails(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    st.written.add(("link", "A0", "A1"))          # rewritten by an earlier unit
+    res = ReviewResult(verdict="not_ready", findings=[
+        _finding(1, "major", ReviewAction(type="regen_relation", items=["A0", "A1"]))])
+    units, _ = R.prescreen(st, res)
+    assert R.execute_unit(st, units[0]) is False
+    assert "already rewritten this round" in units[0][0].reason

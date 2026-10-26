@@ -25,6 +25,7 @@ import hashlib
 import json
 import math
 import random
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -42,7 +43,14 @@ from .decoration import (
     TEXT_GATES,
     structure_qc_report,
 )
-from .schemas import EditedClauses, FinalReviewResult, PermissionVerdict, ReviewResult
+from .schemas import (
+    EditedClauses,
+    FinalReviewResult,
+    PermissionVerdict,
+    ReviewAction,
+    ReviewResult,
+    StanceList,
+)
 from .util import trunc as _trunc
 
 # ── the catalogue and its limits (spec §6, §7) ─────────────────────────────
@@ -82,9 +90,12 @@ def rubric(part="A"):
     """The rubric text: Part A (judging, every review) or "AB" (judging +
     the editing actions, the editing review only)."""
     text = RUBRIC_PATH.read_text()
+    # the title and draft note are for the document's maintainers, not the
+    # model: the prompt starts at Part A
+    text = text[text.index("# Part A"):]
     head, sep, b = text.partition("\n# Part B")
     if part == "A":
-        return head.strip()
+        return head.strip().rstrip("-").strip()
     return (head + sep + b).strip()
 
 
@@ -151,6 +162,13 @@ class ReviewState:
     log: object = print
     edited: set = field(default_factory=set)      # ("node"|"edge"|"evidence", ref)
     fitted: set = field(default_factory=set)      # number-fitted text items
+    record_only_pairs: list = field(default_factory=list)
+    #: every finding about a text element, labelled by severity: the ONE
+    #: rewrite of that element in the round reads all of them
+    notes: dict = field(default_factory=dict)
+    #: the text elements already rewritten this round (committed units)
+    written: set = field(default_factory=set)
+    _unit_written: set = field(default_factory=set)
     edits: list = field(default_factory=list)     # metadata.review edits
 
     @property
@@ -254,6 +272,51 @@ def findings_list(d, qc_final):
                         "status": "residual", "items": [str(ident)],
                         "note": f"no {group} text was ever written",
                         "record_only": False})
+    return _tidy_ledger(out)
+
+
+#: words a shared phrase may consist of without being a finding: the scale
+#: vocabulary and the stance furniture every starting-credence text carries
+_SCALE_WORDS = frozenset(
+    w for b in (*C.CREDENCE_BINS, *C.FACTOR_BINS) for phrase in (b[2], *b[3])
+    for w in phrase.lower().split()) | frozenset("""
+    a an the this that it is be to of in at on from for as by with going start
+    outset begin beginning first starting out very not has have its claim
+    likely unlikely chance even possible plausible""".split())
+_SHARED_RE = re.compile(r"share the wording '([^']*)'")
+
+
+def _tidy_ledger(entries):
+    """Drop the variety warnings whose shared phrase is only scale wording
+    (2026-10-26: 24 of 38 ledger entries on opus-16-oct — endorsed there,
+    dismissed on 19-oct; no reviewer can act on them), then fold every
+    remaining WARNING of one check into one entry, and renumber."""
+    kept = []
+    for p in entries:
+        m = _SHARED_RE.search(p["note"]) if p["status"] == "warning" else None
+        if m and set(m.group(1).lower().split()) <= _SCALE_WORDS:
+            continue
+        kept.append(p)
+    out, folded = [], {}
+    for p in kept:
+        if p["status"] != "warning":
+            out.append(p)
+            continue
+        if p["check"] not in folded:
+            folded[p["check"]] = {**p, "items": list(p["items"]), "n": 1}
+            out.append(folded[p["check"]])
+        else:
+            f = folded[p["check"]]
+            f["items"] += [i for i in p["items"] if i not in f["items"]]
+            f["n"] += 1
+    for f in folded.values():
+        n = f.pop("n")
+        if n > 1:
+            more = ", …" if len(f["items"]) > 12 else ""
+            f["note"] = (f"{n} warnings of this kind, e.g. {f['note']} "
+                         f"(items: {', '.join(f['items'][:12])}{more})")
+    for i, p in enumerate(out, 1):
+        p["ref"] = f"P{i}"
     return out
 
 
@@ -669,6 +732,8 @@ def _touch_keys(st, a):
     keys, quants = set(), {}
     if t in ("shift_weight", "flip_sign", "regen_relation") and len(it) == 2:
         keys.add(("link", it[0], it[1]))
+        if t == "flip_sign":
+            keys |= {("gate",) + k for k in d.gate_keys if (k[1], k[2]) == tuple(it)}
         if t != "regen_relation":
             quants[("w", it[0], it[1])] = t
     elif t == "swap_weights" and len(it) == 3:
@@ -735,6 +800,38 @@ def action_size(st, a):
     return STRUCTURE_SIZE.get(t, 0)
 
 
+def _as_definition_rewrite(st, a):
+    """A `rewrite_claim` on a definition's whole or part is a
+    `rewrite_definition`: it gets the definition check and the part texts
+    (2026-10-26 review: a whole's rewrite left every part text on the old
+    wording)."""
+    if a.type == "rewrite_claim" and a.items:
+        x = a.items[0]
+        if x in st.d.parts_of or _whole_of(st.d, x):
+            return a.model_copy(update={"type": "rewrite_definition"})
+    return a
+
+
+def _record_only(st, f):
+    """True when a finding covers both claims of a record-only pipeline
+    entry (a strand-level cluster finding): recorded, never edited."""
+    items = {i for x in f.items for i in x.split("->")}
+    return any(set(pair) <= items for pair in st.record_only_pairs)
+
+
+def gate_rewrite_for(st, a):
+    """The gate-text rewrite that always precedes a `delete_gate` (user,
+    2026-10-26): the gate's own text, rewritten with the finding as
+    feedback — does a rewrite alone fix it? None for a non-gate."""
+    g = a.items[0] if a.items else None
+    key = next((k for k in st.d.gate_keys if k[0] == g), None)
+    if key is None:
+        return None
+    return ReviewAction(type="regen_gate_text", items=[g, key[2]],
+                        rationale=("tried before the proposed deletion: can a rewrite "
+                                   "of the gate's text fix it? " + (a.rationale or "")).strip())
+
+
 def prescreen(st, result):
     """Choose each finding's legal action (else its fallback, else record),
     merge actions that touch one item into units, refuse contradictions, and
@@ -742,33 +839,48 @@ def prescreen(st, result):
     `units` is a list of lists of Planned, in execution order."""
     planned = []
     for i, f in enumerate(result.findings):
-        p = Planned(finding=f, index=i)
+        cands = []
         for a, is_fb in ((f.action, False), (f.fallback, True)):
             if not a or not a.type:
                 continue
+            cands.append((a, is_fb))
+            if a.type == "delete_gate":
+                # a gate-text rewrite ALWAYS runs before a gate deletion, to
+                # see whether a rewrite can fix it (user, 2026-10-26)
+                rw = gate_rewrite_for(st, a)
+                if rw is not None:
+                    cands.append((rw, True))
+        chosen, why_not, proposed = None, [], False
+        for a, is_fb in cands:
             k = _kind(a)
             if k == "structure":
                 why = check_proposal(st, a)
-                p.action, p.status = a, "proposal"
-                p.reason = "legal proposal" if why is None else f"illegal proposal: {why}"
-                p.size = action_size(st, a)
-                p.fallback_used = is_fb
-                if is_fb or not (f.fallback and f.fallback.type):
-                    break
-                # a proposal is recorded; its fallback is what gets carried out
-                planned.append(p)
-                p = Planned(finding=f, index=i)
+                planned.append(Planned(finding=f, index=i, action=a, status="proposal",
+                                       reason=("legal proposal" if why is None
+                                               else f"illegal proposal: {why}"),
+                                       size=action_size(st, a), fallback_used=is_fb))
+                proposed = True
                 continue
+            a = _as_definition_rewrite(st, a)
             why = check_action(st, a)
+            if why is None and k == "restricted" and \
+                    (f.severity or "").lower() not in ("critical", "major"):
+                why = "restricted edits need a critical or major finding"
+            if why is None and k != "record" and (f.category or "").lower() == "era":
+                why = "era findings are recorded only (no edit acts on era for now)"
+            if why is None and k != "record" and _record_only(st, f):
+                why = "it compares whole branches (a strand-level cluster finding): record only"
             if why is None:
-                p.action, p.fallback_used = a, is_fb
-                p.status = "record" if k == "record" else "pending"
-                p.size = action_size(st, a)
+                chosen = Planned(finding=f, index=i, action=a, fallback_used=is_fb,
+                                 status="record" if k == "record" else "pending",
+                                 size=action_size(st, a), reason="; ".join(why_not))
                 break
-            p.reason = (p.reason + "; " if p.reason else "") + f"{a.type} refused: {why}"
-        if p.action is None:
-            p.status = "record"
-        planned.append(p)
+            why_not.append(f"{a.type} refused: {why}")
+        if chosen is not None:
+            planned.append(chosen)
+        elif not proposed:
+            planned.append(Planned(finding=f, index=i, status="record",
+                                   reason="; ".join(why_not)))
     live = [p for p in planned if p.status == "pending"]
     # contradictions on one quantity
     by_q = {}
@@ -882,10 +994,19 @@ def permission(st, system, units):
             return set() if ok else {"refuse"}
         return qc_checks.majority(judge, flags)
     jobs = [p for u in units for p in u if _kind(p.action) in ("number", "edge_text", "restricted")]
+    failed = object()
     with ThreadPoolExecutor(max_workers=max(1, min(8, d.workers))) as ex:
         res = list(ex.map(lambda p: d.try_(f"permission {p.finding.id}", lambda: ask(p),
-                                           (set(), set(), [])), jobs))
-    for p, (conf, _unconf, verdicts) in zip(jobs, res):
+                                           failed), jobs))
+    for p, r in zip(jobs, res):
+        if r is failed:
+            # no verdict is no permission (2026-10-26 review: an errored
+            # check let a flip through)
+            p.permission = []
+            p.status = "refused"
+            p.reason = "permission check failed: no verdict, so no edit"
+            continue
+        conf, _unconf, verdicts = r
         p.permission = [v.model_dump() for v in verdicts]
         if "refuse" in conf:
             p.status = "refused"
@@ -923,7 +1044,8 @@ def _refresh_numbers(st, doc):
 
 
 def _snapshot(d):
-    return {"annotations": dict(d.annotations), "relations": dict(d.relations),
+    return {"annotations": dict(d.annotations), "glossary": dict(d.glossary),
+            "relations": dict(d.relations),
             "blurbs": dict(d.blurbs), "evidence": copy.deepcopy(d.evidence_texts),
             "gate_texts": copy.deepcopy(d.gate_texts),
             "constituents": dict(d.constituent_texts), "gen_errors": len(d.gen_errors)}
@@ -946,9 +1068,80 @@ class UnitFailed(Exception):
 
 def _feedback(p):
     f = p.finding
-    return (f"- the whole-case review found ({f.severity}): {f.why_it_misleads}"
+    why = (p.action.rationale if p.action is not None else "") or ""
+    return (f"- [{(f.severity or 'minor').upper()}] the whole-case review found: "
+            f"{f.why_it_misleads}"
             + (f" (the words at fault: \"{f.quote}\")" if f.quote else "")
-            + (f"\n- what to change: {p.action.rationale}" if p.action.rationale else ""))
+            + (f"\n  what to change: {why}" if why else ""))
+
+
+def _finding_keys(st, f):
+    """The text elements a finding is about, from its items (and its
+    category for a bare claim id): links, gate texts, part texts, reports,
+    starting-credence texts, claims."""
+    d = st.d
+    ev_of = {(e or {}).get("id"): c for c, e in (d.graph.get("evidence") or {}).items()}
+    keys = set()
+    for item in f.items:
+        item = item.strip()
+        if item.startswith("report of "):
+            keys.add(("report", item[len("report of "):]))
+        elif "->" in item:
+            a, b = item.split("->", 1)
+            if (a, b) in d.emap:
+                keys.add(("link", a, b))
+            keys |= {("gate",) + k for k in d.gate_keys if k[0] == a and k[2] == b}
+            if (a, b) in d.conj_pairs:
+                keys.add(("part", a, b))
+            if ev_of.get(b) == a:
+                keys.add(("report", a))
+        elif item in ev_of:
+            keys.add(("report", ev_of[item]))
+        else:
+            cat = (f.category or "").lower()
+            keys.add(("cred", item) if cat == "credence_text" else
+                     ("report", item) if cat in ("report_scope", "report_direction",
+                                                 "object_clash") else
+                     ("claim", item))
+    return keys
+
+
+def build_notes(st, planned):
+    """The round's notes table: for every text element, the labelled
+    feedback of EVERY finding about it — the ones whose own action rewrites
+    it, and recorded, over-the-limit or proposal-only ones too — except
+    findings the permission check refused (judged not real) and edits
+    refused as contradictory. Each element's single rewrite reads them all."""
+    notes, seen = {}, set()
+    for p in planned:
+        if p.status == "refused":
+            continue
+        keys = _finding_keys(st, p.finding)
+        if p.action is not None:
+            keys |= _touch_keys(st, p.action)[0]
+        line = _feedback(p)
+        for k in keys:
+            if (k, line) in seen:
+                continue
+            seen.add((k, line))
+            notes.setdefault(k, []).append(line)
+    st.notes = {k: "\n".join(v) for k, v in notes.items()}
+    return st.notes
+
+
+def _note(st, notes, key, fallback=""):
+    """The feedback for one element: the round's notes table (every finding
+    about it), else the unit's own."""
+    return st.notes.get(key) or notes.get(key) or fallback
+
+
+def _write_once(st, key):
+    """Claim a text element for THE rewrite of this round: a second rewrite
+    of the same element in a later unit is a bug, and fails that unit."""
+    if key in st.written:
+        raise UnitFailed(f"{key} was already rewritten this round; a text is "
+                         f"rewritten once, with every finding about it")
+    st._unit_written.add(key)
 
 
 def _stage_numbers(st, graph, p):
@@ -968,6 +1161,7 @@ def _stage_numbers(st, graph, p):
         st.edited.add(("edge", (x, y)))
         if t == "shift_weight":
             st.fitted.add(("edge", (x, y)))
+        _gate_follows(st, [(x, y)], fitted=(t == "shift_weight"))
         return {"action": t, "items": it, **rec}
     if t == "swap_weights":
         y, x1, x2 = it
@@ -975,6 +1169,7 @@ def _stage_numbers(st, graph, p):
         rec = causal_graph.set_edge_weights(graph, y, {x1: w2, x2: w1})
         st.edited |= {("edge", (x1, y)), ("edge", (x2, y))}
         st.fitted |= {("edge", (x1, y)), ("edge", (x2, y))}
+        _gate_follows(st, [(x1, y), (x2, y)], fitted=True)
         return {"action": t, "items": it, **rec}
     x = it[0]
     p1, p0 = causal_graph.report_rows(graph, x)
@@ -993,6 +1188,17 @@ def _stage_numbers(st, graph, p):
         st.fitted.add(("evidence", x))
     st.edited.add(("evidence", x))
     return {"action": t, "items": it, **rec}
+
+
+def _gate_follows(st, links, *, fitted):
+    """A gate on an edited link has its gated weight scaled with it: it is
+    edited too and, under a shift or swap (texts kept), number-fitted like
+    the link, so its band-word hits are left by design."""
+    for k in st.d.gate_keys:
+        if (k[1], k[2]) in links:
+            st.edited.add(("edge", (k[0], k[2])))
+            if fitted:
+                st.fitted.add(("edge", (k[0], k[2])))
 
 
 def _edit_clauses(st, what, user):
@@ -1160,18 +1366,24 @@ def _gate_by_name(name):
 
 
 def _recheck(st, gate_name, key):
-    """One gate's confirmed findings on one item, as repair feedback lines."""
+    """One gate's confirmed findings on one item: (repair feedback lines,
+    the findings, errored). An errored judgment is NOT a pass; the caller
+    decides what it means for its unit."""
     d = st.d
     g = _gate_by_name(gate_name)
     if not g.enabled(d):
-        return []
+        return [], [], False
     _ks, fails = g.run(d, st.client, d.glossary, {key}, False)
-    lines = []
+    lines, found, errored = [], [], False
     for f in fails:
-        if f.get("advisory") or f.get("kind") == "gate_error":
+        if f.get("kind") == "gate_error":
+            errored = True
             continue
+        if f.get("advisory"):
+            continue
+        found.append(f)
         lines += [line for _k, _kind, line in g.route(d, f)]
-    return lines
+    return lines, found, errored
 
 
 def _rewrite_claim_text(st, x, note):
@@ -1198,12 +1410,16 @@ def _claim_cascade(st, x, notes, *, all_parts=False, done=None):
     tell = f"- the claim {x} was rewritten; write this text for its current wording"
     rel = [k for k in _links_at(d, x) if k not in done]
     if rel:
-        _regen_relations(st, rel, "\n".join([tell, *[notes.get(("link",) + k, "") for k in rel]]))
+        for k in rel:
+            _write_once(st, ("link",) + k)
+        _regen_relations(st, rel, "\n".join(
+            [tell, *[_note(st, notes, ("link",) + k) for k in rel]]))
         done |= set(rel)
     for key in [k for k in d.gate_keys if (k[1], k[2]) in _links_at(d, x) or x in k]:
         if ("gate",) + key in done or key not in d.gate_texts:
             continue
-        _regen_gate(st, key, "\n".join([tell, notes.get(("gate",) + key, "")]))
+        _write_once(st, ("gate",) + key)
+        _regen_gate(st, key, "\n".join([tell, _note(st, notes, ("gate",) + key)]))
         done.add(("gate",) + key)
     w = x if (all_parts and x in d.parts_of) else _whole_of(d, x)
     if w is not None:
@@ -1211,23 +1427,38 @@ def _claim_cascade(st, x, notes, *, all_parts=False, done=None):
                 else [(x, w)])
         keys = [k for k in keys if k not in done]
         if keys:
+            for k in keys:
+                _write_once(st, ("part",) + k)
             _regen_parts(st, w, keys, "\n".join(
-                [tell, *[notes.get(("part",) + k, "") for k in keys]]))
+                [tell, *[_note(st, notes, ("part",) + k) for k in keys]]))
             done |= set(keys)
-    obs_lines = _recheck(st, "observation", x) if x in d.evidence_texts else []
-    cred_lines = _recheck(st, "credence", x) if x in d.blurbs else []
+    obs_lines, cred_lines = [], []
+    if x in d.evidence_texts:
+        obs_lines, _f, err = _recheck(st, "observation", x)
+        if err:      # no verdict: rewrite rather than trust the old text
+            obs_lines = [*obs_lines, f"- the claim {x} was reworded; write its report "
+                                     f"for the claim as it now stands"]
+    if x in d.blurbs:
+        cred_lines, _f, err = _recheck(st, "credence", x)
+        if err:
+            cred_lines = [*cred_lines, f"- the claim {x} was reworded"]
     if x in d.blurbs and not reasons.frame_ok(d.blurbs[x], d.glossary[x]):
         # the starting-credence text quotes the claim: a reworded claim
         # always needs it rewritten, whatever the re-check says
         cred_lines = [*cred_lines, f"- the claim {x} was reworded; the text "
                                    f"must speak of the claim as it now stands"]
     if cred_lines:
-        _regen_credence(st, x, "\n".join([tell, *cred_lines]))
+        _write_once(st, ("cred", x))
+        _regen_credence(st, x, "\n".join([tell, *cred_lines, _note(st, notes, ("cred", x))]))
+        done.add(("cred", x))
+    if x in d.evidence_texts:
+        _write_once(st, ("report", x))
     if obs_lines:
-        _regen_observation(st, x, "\n".join([tell, *obs_lines]))
+        _regen_observation(st, x, "\n".join([tell, *obs_lines, _note(st, notes, ("report", x))]))
     elif x in d.evidence_texts:
         rewrite_effect(st, x, "the claim was reworded: keep the account and make the "
-                              "clause read on the claim as it now stands.")
+                              "clause read on the claim as it now stands. "
+                              + _note(st, notes, ("report", x)))
     done.add(("report", x))
     return done
 
@@ -1238,15 +1469,21 @@ def _rewrite_definition(st, target, note, notes):
     check's findings if flagged, re-check once; only then cascade."""
     d = st.d
     w = target if target in d.parts_of else _whole_of(d, target)
+    _write_once(st, ("claim", target))
+    note = _note(st, notes, ("claim", target), note)
     _rewrite_claim_text(st, target, note)
-    lines = _recheck(st, "definition", w)
+    lines, _f, err = _recheck(st, "definition", w)
+    if err:
+        raise UnitFailed(f"the definition check on {w} gave no verdict")
     if lines:
         _rewrite_claim_text(st, target, "\n".join([note, "- the structure check found:", *lines]))
-        lines = _recheck(st, "definition", w)
+        lines, _f, err = _recheck(st, "definition", w)
+        if err:
+            raise UnitFailed(f"the definition re-check on {w} gave no verdict")
         if lines:
             raise UnitFailed(f"definition {w} still fails its sanity check: "
                              + _trunc(" ".join(lines), 300))
-    _claim_cascade(st, target, notes, all_parts=(target == w))
+    return _claim_cascade(st, target, notes, all_parts=(target == w))
 
 
 def execute_unit(st, unit):
@@ -1254,6 +1491,7 @@ def execute_unit(st, unit):
     d = st.d
     snap = _snapshot(d)
     edited0, fitted0 = set(st.edited), set(st.fitted)
+    st._unit_written = set()
     graph = causal_graph.graph_from_document(st.doc)
     numbers, log = [], []
     try:
@@ -1267,46 +1505,7 @@ def execute_unit(st, unit):
         for p in unit:
             for k in _touch_keys(st, p.action)[0]:
                 notes[k] = (notes.get(k, "") + "\n" + _feedback(p)).strip()
-        done = set()
-        for p in sorted(unit, key=lambda p: ("rewrite" not in p.action.type, p.index)):
-            a, it, note = p.action, list(p.action.items), _feedback(p)
-            t = a.type
-            if t == "flip_sign":
-                if tuple(it) not in done:
-                    fix_relation_direction(st, it[0], it[1])
-                    done.add(tuple(it))
-                key = next((k for k in d.gate_keys if (k[1], k[2]) == tuple(it)), None)
-                if key:
-                    fix_gate_direction(st, key)
-            elif t == "flip_report":
-                rewrite_effect(st, it[0], "the report now counts the OTHER WAY: keep the "
-                                          "account and change only the words that say "
-                                          "which way the claim's odds move.")
-            elif t == "rewrite_claim":
-                _rewrite_claim_text(st, it[0], note)
-                done |= _claim_cascade(st, it[0], notes, done=done)
-            elif t == "rewrite_definition":
-                _rewrite_definition(st, it[0], note, notes)
-                done |= {("report", it[0])} | set(_links_at(d, it[0]))
-            elif t == "regen_relation" and tuple(it) not in done:
-                _regen_relations(st, [tuple(it)], notes.get(("link",) + tuple(it), note))
-                done.add(tuple(it))
-            elif t == "regen_gate_text":
-                key = _gate_key(d, *it)
-                if ("gate",) + key not in done:
-                    _regen_gate(st, key, note)
-                    done.add(("gate",) + key)
-            elif t == "regen_part_text" and tuple(it) not in done:
-                _regen_parts(st, it[1], [tuple(it)], note)
-                done.add(tuple(it))
-            elif t == "regen_report_effect" and ("report", it[0]) not in done:
-                rewrite_effect(st, it[0], f"fix this problem: {p.finding.why_it_misleads} "
-                                          f"{a.rationale}".strip())
-            elif t == "regen_credence" and ("cred", it[0]) not in done:
-                _regen_credence(st, it[0], note)
-            elif t == "regen_observation" and ("report", it[0]) not in done:
-                _regen_observation(st, it[0], note)
-                done.add(("report", it[0]))
+        _write_unit_texts(st, unit, notes)
         errs = d.gen_errors[snap["gen_errors"]:]
         if errs:
             raise UnitFailed("writer errors: " + "; ".join(e["error"] for e in errs)[:600])
@@ -1322,10 +1521,128 @@ def execute_unit(st, unit):
             p.failure_log = log
         return False
     st.doc = new_doc
-    st.edits += numbers
+    st.written |= st._unit_written
+    st.edits.append({"findings": [p.finding.id for p in unit],
+                     "actions": [{"type": p.action.type, "items": list(p.action.items),
+                                  "to_band": p.action.to_band} for p in unit],
+                     "numbers": numbers, "texts": _text_diff(d, snap)})
     for p in unit:
         p.status = "committed"
     return True
+
+
+def _text_diff(d, snap):
+    """Every text the unit changed: {family: {item: {"before", "after"}}}."""
+    def lab(k):
+        return "|".join(k) if isinstance(k, tuple) else k
+    fams = {"propositions": (snap["glossary"], d.glossary),
+            "relations": (snap["relations"], d.relations),
+            "credence_texts": (snap["blurbs"], d.blurbs),
+            "reports": ({k: (v or {}).get("text") for k, v in snap["evidence"].items()},
+                        {k: (v or {}).get("text") for k, v in d.evidence_texts.items()}),
+            "gate_texts": ({k: (v or {}).get("text") for k, v in snap["gate_texts"].items()},
+                           {k: (v or {}).get("text") for k, v in d.gate_texts.items()}),
+            "part_texts": (snap["constituents"], d.constituent_texts)}
+    out = {}
+    for fam, (a, b) in fams.items():
+        ch = {lab(k): {"before": a.get(k), "after": v} for k, v in b.items() if a.get(k) != v}
+        if ch:
+            out[fam] = ch
+    return out
+
+
+def _write_unit_texts(st, unit, notes):
+    """The texts one unit needs, each written ONCE with all its findings'
+    notes (2026-10-26 review: a relation rewrite merged with a flip on the
+    same link was skipped yet recorded as done):
+
+    1. claim and definition rewrites, each with its whole cascade;
+    2. per link: the reviewer's rewrite when asked (written against the new
+       numbers, so a flip's direction follows), else a flip's direction
+       fix; gates likewise;
+    3. part texts; reports (a new observation, else an effect-clause
+       rewrite, else a flip's direction fix); starting-credence texts;
+    4. after any claim rewrite, every link at a rewritten claim is judged
+       again by the edge check: a confirmed DIRECTION miss, or no verdict,
+       fails the unit (the 19-oct n9 inversion must not happen here)."""
+    d = st.d
+    acts = {}
+    for p in unit:
+        acts.setdefault(p.action.type, []).append(p)
+    done, rewritten = set(), []
+    for p in sorted(acts.get("rewrite_claim", []) + acts.get("rewrite_definition", []),
+                    key=lambda p: p.index):
+        x = p.action.items[0]
+        if p.action.type == "rewrite_definition":
+            done |= _rewrite_definition(st, x, _feedback(p), notes)
+        else:
+            _write_once(st, ("claim", x))
+            _rewrite_claim_text(st, x, _note(st, notes, ("claim", x), _feedback(p)))
+            done |= _claim_cascade(st, x, notes, done=done)
+        rewritten.append(x)
+    flips = {tuple(p.action.items) for p in acts.get("flip_sign", [])}
+    for k in sorted({tuple(p.action.items) for p in acts.get("regen_relation", [])} - done):
+        _write_once(st, ("link",) + k)
+        _regen_relations(st, [k], _note(st, notes, ("link",) + k))
+        done.add(k)
+    for k in sorted(flips - done):
+        _write_once(st, ("link",) + k)
+        fix_relation_direction(st, *k, note=st.notes.get(("link",) + k))
+        done.add(k)
+    for p in acts.get("regen_gate_text", []):
+        key = _gate_key(d, *p.action.items)
+        if ("gate",) + key not in done:
+            _write_once(st, ("gate",) + key)
+            _regen_gate(st, key, _note(st, notes, ("gate",) + key))
+            done.add(("gate",) + key)
+    for key in [k for k in d.gate_keys if (k[1], k[2]) in flips]:
+        if ("gate",) + key not in done:
+            _write_once(st, ("gate",) + key)
+            fix_gate_direction(st, key, note=st.notes.get(("gate",) + key))
+            done.add(("gate",) + key)
+    for p in acts.get("regen_part_text", []):
+        k = tuple(p.action.items)
+        if k not in done:
+            _write_once(st, ("part",) + k)
+            _regen_parts(st, k[1], [k], _note(st, notes, ("part",) + k))
+            done.add(k)
+    reports = sorted({p.action.items[0] for t in ("regen_observation", "regen_report_effect",
+                                                  "flip_report") for p in acts.get(t, [])})
+    for x in reports:
+        if ("report", x) in done:
+            continue
+        _write_once(st, ("report", x))
+        note = _note(st, notes, ("report", x))
+        if any(p.action.items[0] == x for p in acts.get("regen_observation", [])):
+            _regen_observation(st, x, note)
+        elif any(p.action.items[0] == x for p in acts.get("regen_report_effect", [])):
+            flipped = any(p.action.items[0] == x for p in acts.get("flip_report", []))
+            rewrite_effect(st, x, ("The report now counts the OTHER WAY. " if flipped else "")
+                           + "Fix this problem: " + note)
+        else:
+            rewrite_effect(st, x, "The report now counts the OTHER WAY: keep the account "
+                                  "and change only the words that say which way the "
+                                  "claim's odds move.")
+        done.add(("report", x))
+    for p in acts.get("regen_credence", []):
+        x = p.action.items[0]
+        if ("cred", x) not in done:
+            _write_once(st, ("cred", x))
+            _regen_credence(st, x, _note(st, notes, ("cred", x), _feedback(p)))
+            done.add(("cred", x))
+    for x in rewritten:
+        for k in _links_at(d, x):
+            if k not in d.relations:
+                continue
+            _l, found, err = _recheck(st, "edge", k)
+            if err:
+                raise UnitFailed(f"the direction re-check of {k[0]}->{k[1]} gave no verdict")
+            bad = [f for f in found if f.get("kind") == "direction"]
+            if bad:
+                raise UnitFailed(f"after the rewrite of {x}, {k[0]}->{k[1]} reads the "
+                                 f"other way from its number: "
+                                 + _trunc(bad[0].get("note", ""), 200))
+
 
 
 # ── step 7: the sweep and the final review ──────────────────────────────────
@@ -1515,6 +1832,7 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
     u0 = d.client.usage_total()
     d.ctx("review:setup")
     plist = findings_list(d, pre_final)
+    st.record_only_pairs = [tuple(p["items"]) for p in plist if p["record_only"]]
     leg = legality(d)
     st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
     d.ctx("review:1")
@@ -1524,12 +1842,15 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                 "review": {"error": "the review call failed",
                            "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
     st.say(f"review round 1: verdict {result.verdict}, {len(result.findings)} finding(s)")
+    st.stances_missing = _complete_stances(st, result, document, plist, leg)
     if report_only:
         return _report_only(st, document, qc_report, plist, result, u0)
     units, planned = prescreen(st, result)
+    build_notes(st, planned)
     if units:
         d.ctx("review:permission")
         units = permission(st, permission_system(document), units)
+        build_notes(st, planned)
         d.ctx("review:edits")
         for u in units:
             if u:
@@ -1552,6 +1873,7 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
         "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
                    "findings_list": [s.model_dump() for s in result.findings_list],
                    "ledger": plist,
+                   "stances_missing": getattr(st, "stances_missing", []),
                    "findings": [f.model_dump() for f in result.findings],
                    "plan": [{"id": p.finding.id,
                              "action": p.action.model_dump() if p.action else None,
@@ -1579,6 +1901,30 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
             "qc_report": qc_out, "markdown": render_md(review, report)}
 
 
+def _complete_stances(st, result, document, plist, leg):
+    """Every ledger entry needs an endorse-or-dismiss stance (a ruling the
+    rubric states and code now checks): entries the review left out get ONE
+    follow-up call; whatever is still missing is returned and recorded."""
+    given = {s.ref for s in result.findings_list}
+    missing = [p for p in plist if p["ref"] not in given]
+    if not missing:
+        return []
+    extra = st.d.try_("review stances", lambda: st.client.structured(
+        kind="review_stances", schema=StanceList, system=review_system(),
+        user=(review_message(document, plist, leg)
+              + "\n\nNO STANCE YET — you gave no stance on these automated findings; "
+                "return endorse or dismiss, with a reason, for each:\n"
+              + findings_list_text(missing))))
+    want = {p["ref"] for p in missing}
+    if extra is not None:
+        result.findings_list += [s for s in extra.findings_list if s.ref in want]
+    left = sorted(want - {s.ref for s in result.findings_list},
+                  key=lambda r: int(r[1:]))
+    if left:
+        st.say(f"review: still no stance on {', '.join(left)} after one follow-up")
+    return left
+
+
 def _report_only(st, document, qc_report, plist, result, u0):
     """`--report-only` (spec §2): step 1 alone — the review's verdict,
     stances and findings with the actions it WOULD take, pre-screened for
@@ -1591,6 +1937,7 @@ def _report_only(st, document, qc_report, plist, result, u0):
         "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
                    "findings_list": [s.model_dump() for s in result.findings_list],
                    "ledger": plist,
+                   "stances_missing": getattr(st, "stances_missing", []),
                    "findings": [f.model_dump() for f in result.findings],
                    "plan": [{"id": p.finding.id,
                              "action": p.action.model_dump() if p.action else None,
@@ -1653,6 +2000,33 @@ def load_folder(folder, client, *, workers=8, log=print, scratch=None):
     return d, doc, qc
 
 
+def infer_compose(doc):
+    """The composition flags a run used, read off its document: a claim's or
+    edge's `description` is template + written text, template alone, or the
+    written text alone (2026-10-26 review: standalone re-rendered with the
+    defaults)."""
+    j = json.loads(doc) if isinstance(doc, str) else doc
+
+    def flags(items):
+        for it in items:
+            dec = (it.get("metadata") or {}).get("decorations") or {}
+            t, f, desc = dec.get("template"), dec.get("fuzzy"), it.get("description")
+            if not (t and f and desc) or it.get("evidence_for"):
+                continue
+            if desc == f"{t} {f}":
+                return True, True
+            if desc == t:
+                return True, False
+            if desc == f:
+                return False, True
+        return True, True
+    hyp = j.get("hypothesis")
+    ct, cr = flags(v for v in j.get("variables", []) if v.get("id") != hyp)
+    rt, rr = flags(j.get("edges", []))
+    return {"credence_template": ct, "credence_reason": cr,
+            "relation_template": rt, "relation_reason": rr}
+
+
 def write_outputs(out, res, *, title=None):
     from . import pipeline
     out = Path(out)
@@ -1675,7 +2049,8 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False,
     out = Path(out or Path(folder) / "review")
     out.mkdir(parents=True, exist_ok=True)
     d, doc, qc = load_folder(folder, client, workers=workers, log=log, scratch=out)
-    res = review_decoration(d, doc, qc, seed=seed, report_only=report_only, log=log)
+    res = review_decoration(d, doc, qc, seed=seed, report_only=report_only, log=log,
+                            compose=infer_compose(doc))
     write_outputs(out, res, title=Path(folder).name)
     return res
 

@@ -3003,6 +3003,12 @@ under a different name or description ("the ferrymen" and "the Merrow
 boat crews")? A different office of the same large institution is a
 different source only when nothing ties the two reports together.
 
+6. DIRECTION. Read the observation as stated, with its own claim — the
+fact alone, as any reader would take it. Does it make the claim LIKELIER,
+LESS LIKELY, or NEITHER (it says nothing either way about the claim)?
+Judge only the direction, from what the observation shows; never how
+strongly.
+
 Fill EVERY field of the structured output: reasoning (brief),
 bears_beyond (true or false), beyond_claim (that claim's id exactly as
 given, empty when false), beyond_why (one line: what the report still
@@ -3012,7 +3018,8 @@ when false), denies_claim (true or false), denied (the observation's
 words that deny the claim, quoted, empty when false), presupposes_other
 (true or false), other_claim (that claim's id exactly as given, empty when
 false), shared_source (true or false), source_of (the other report's
-claim id exactly as given, empty when false), and note (one line)."""
+claim id exactly as given, empty when false), points ("likelier", "less
+likely" or "neither"), points_why (one line), and note (one line)."""
 
 
 def linked_claims(graph):
@@ -3103,9 +3110,21 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     known = (set(linked) | set(case.get("claims") or {})) - {node_id}
     other_reports = {r["claim"] for r in case.get("reports") or []} - {node_id}
     dramatic = strong_against(factor)
+    # the direction the report's number gives it (None without a number)
+    want = (None if factor is None or float(factor) == 1.0
+            else "likelier" if float(factor) > 1 else "less likely")
+
+    def points(v):
+        p = " ".join(str(getattr(v, "points", "") or "").lower().replace("_", " ").split())
+        return p if p in ("likelier", "less likely", "neither") else ""
 
     def flags(v):
         out = set()
+        p = points(v)
+        if want and p == "neither":
+            out.add(("neutral",))
+        elif want and p and p != want:
+            out.add(("direction", p))
         if v.restates_claim:
             out.add("restates")
         if getattr(v, "denies_claim", False) and not dramatic:
@@ -3132,18 +3151,29 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     on = confirmed or first          # what the finding reports
     restates = "restates" in on
     denies = "denies" in on
+    direction = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "direction"), "")
+    neutral = ("neutral",) in on
     beyond = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "beyond"), "")
     other = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "presup"), "")
     src_of = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "shared"), "")
     presup, shared = bool(other), bool(src_of)
     kind = ("restates_claim" if restates else
             "denies_claim" if denies else
+            "direction_mismatch" if direction else
             "bears_beyond" if beyond else
-            "presupposes_other" if presup else "shared_source")
+            "presupposes_other" if presup else
+            "shared_source" if shared else "reads_neutral")
     out = {"check": "observation_gate", "node": node_id,
            "observation": observation, "claim": claim_prop, "kind": kind,
            "bears_beyond": bool(beyond), "restates_claim": restates,
            "denies_claim": denies}
+    if direction or neutral:
+        out["points"] = direction or "neither"
+        out["number_points"] = want
+        out["points_why"] = next((str(x.points_why).strip() for x in vs
+                                  if str(getattr(x, "points_why", "") or "").strip()), "")
+    if direction:
+        out["direction_mismatch"] = True
     if beyond:
         out["beyond_claim"] = beyond
         out["beyond_why"] = next(
@@ -3170,7 +3200,15 @@ def check_observation(client, node_id, claim_prop, observation, linked,
         "denies_claim": "the observation denies its own claim (a verdict "
                         "against the claim, not a reading of it)",
         "bears_beyond": f"with its own claim settled, true or false, the observation still "
-                        f"bears on claim {beyond}"}[kind]
+                        f"bears on claim {beyond}",
+        "direction_mismatch": f"read as stated, the observation makes its claim "
+                              f"{direction}, but its number makes it {want}",
+        "reads_neutral": "read as stated, the observation says nothing either "
+                         "way about its claim"}[kind]
+    # a report that reads as saying nothing is for the whole-graph review:
+    # recorded, never repaired here
+    if kind == "reads_neutral":
+        return {**out, "advisory": True, "note": f"{out['note']} — advisory only"}
     if not confirmed:
         return {**out, "advisory": True,
                 "note": f"flag NOT confirmed ({out['note']}) — advisory only"}

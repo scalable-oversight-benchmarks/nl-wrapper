@@ -1263,7 +1263,14 @@ def oracle_mock(graph):
             return _mock_review_plan(user)
         if kind == "review_permission":
             from .schemas import PermissionVerdict
-            return PermissionVerdict(reason="mock: permitted")
+            return PermissionVerdict(defect_real=True, edit_fixes_it=True,
+                                     creates_problem=False, sign_mismatch_clear=True,
+                                     reason="mock: permitted")
+        if kind == "review_stances":
+            from .schemas import FindingStance, StanceList
+            refs = re.findall(r"^(P\d+) ", user.split("NO STANCE YET", 1)[-1], flags=re.M)
+            return StanceList(findings_list=[FindingStance(ref=r, stance="endorse",
+                                                           reason="mock") for r in refs])
         if kind == "review_edit":
             return _mock_review_edit(user)
         raise ValueError(kind)

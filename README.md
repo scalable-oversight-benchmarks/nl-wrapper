@@ -285,7 +285,7 @@ outcome about, needs a different claim).
 | gate text | Which factors does it convey while the gate holds? Which change does it describe, and does the gate's condition produce it? |
 | credence | Which probability does the starting-credence text convey? Does it rest on another claim's content, or invent a fact of the case (the setting and every claim are in the judge's prompt; the setting is fair ground)? |
 | evidence | Which factor does the report convey for its claim? |
-| observation | Screening off: with its own claim settled true or false, would the report still change the view of any other claim, the hypothesis included? Does it presuppose or contradict another claim, share another report's source, or re-assert or deny its own claim? A report "dramatic" or stronger against its claim may read as a denial |
+| observation | Screening off: with its own claim settled true or false, would the report still change the view of any other claim, the hypothesis included? Does it presuppose or contradict another claim, share another report's source, or re-assert or deny its own claim? A report "dramatic" or stronger against its claim may read as a denial  Direction: read as stated with its claim, does the observation point the way its number does? ("neither" is advisory)|
 
 A factor check passes within one band of the numbers, in the right
 direction; a confirmed miss reports the median of its missing judgments.
@@ -315,11 +315,11 @@ Two principles govern every edit:
 
 | Step | Calls | What happens |
 |---|---|---|
-| set-up | 0 | Save the pre-review document; re-run the screens on the final text; number every residual and advisory the pipeline left (P1, P2, …); compute which edits are legal where |
+| set-up | 0 | Save the pre-review document; re-run the screens on the final text; number every residual and advisory the pipeline left (P1, P2, …) — variety warnings made only of scale wording are dropped and each check's remaining warnings folded into one entry; compute which edits are legal where |
 | review | 1 | One model reads the whole graph JSON with the [rubric](docs/graph-review-rubric.md) (Parts A and B) and the pipeline's findings. It returns a verdict, a stance on every P entry, and findings — each with ONE edit and an optional fallback |
 | pre-screen | 0 | Refuse what is illegal (taking the fallback), merge edits that touch one item, refuse contradictory edits on one number, admit within the limits by priority |
-| permission | 1–3 per edit | A second opinion on each edit (the majority rule); a refused edit is recorded |
-| stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over |
+| permission | 1–3 per edit | A second opinion on each edit (the majority rule); a refused edit is recorded, and so is one whose check errored — no verdict, no edit |
+| stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over. After a claim rewrite every link at the claim is judged again: a link that now reads the other way from its number, or a check that errors, fails the edit. Each text is rewritten at most ONCE in the round, with every finding about it — labelled critical / major / minor, recorded and over-the-limit ones included — as its feedback |
 | sweep ∥ final review | ~150 + 1 | In parallel and independently: every pipeline check once over the whole new graph, and a fresh review that sees only the new graph and Part A of the rubric |
 | report | 0 | Round-1 findings fixed / persisting / not attempted; regressions (edited items newly flagged); spill-over (untouched items newly flagged); band words left by design |
 
@@ -330,8 +330,15 @@ Two principles govern every edit:
 | number edits (preferred; ≤ 10) | `shift_weight` (a link to a band at most 2 steps away), `swap_weights` (two same-direction causes of one outcome), `shift_report`, `flip_sign`, `flip_report` | The number is set near the band's median, with seeded noise inside the band. Every weight edit moves the outcome's baseline so its **starting credence does not change** (checked to 1e-9). The written text is kept, band words included; templates and numeric texts follow the new number. Flips only on a clear sign mismatch between the text, read with its claims, and the number; their direction words are then fixed. Allowed on the hypothesis's links too |
 | edge texts (no limit) | `regen_relation`, `regen_gate_text`, `regen_part_text`, `regen_report_effect` | Through the pipeline's own writers, the finding as feedback |
 | restricted (≤ 5) | `regen_credence`, `regen_observation`, `rewrite_claim`, `rewrite_definition` | Texts other texts were written against: critical or major findings only, never on the hypothesis. A claim rewrite rewrites every edge text around it and re-checks its starting-credence text and report in the same step; a definition rewrite is sanity-checked (the definition check) and fixed again before its cascade |
-| structure (proposals only) | `add_edge`, `delete_edge`, `delete_node`, `delete_part`, `delete_gate` | Checked for legality and recorded with the findings each would resolve — never carried out yet |
+| structure (proposals only) | `add_edge`, `delete_edge`, `delete_node`, `delete_part`, `delete_gate` | Checked for legality and recorded with the findings each would resolve — never carried out yet. A proposed `delete_gate` always comes with a rewrite of that gate's text, which is carried out |
 | `record` | | No edit; the finding is reported |
+
+Enforced in code, not only asked of the reviewer: restricted edits only on
+critical or major findings; a `rewrite_claim` on a definition's whole or part
+becomes a `rewrite_definition`; findings that compare whole branches, and
+era findings, are recorded only; a stance on every automated finding (one
+follow-up call for any left out); flips only past the permission check's
+sign question.
 
 Priority within a limit: severity, then the smaller change (counted from
 the graph: a number or an edge text is 1, a claim-side text 3, a rewrite's

@@ -331,6 +331,10 @@ class ObservationIndependence(BaseModel):
     #                         hypothesis included)? (screening off)
     beyond_claim: str = ""  # that claim's id, when true
     beyond_why: str = ""    # one line: what it still shows about it
+    # read as stated, with its claim, which way the observation points:
+    # "likelier" / "less likely" / "neither" (empty: not answered)
+    points: str = ""
+    points_why: str = ""
     restates_claim: bool = False  # does the observation merely re-assert
                                   # its OWN claim (an instrument wrapper on
                                   # the claim's content)? Defaults to pass.
@@ -529,12 +533,18 @@ class FinalReviewResult(BaseModel):
 
 
 class PermissionVerdict(BaseModel):
-    """The permission check on one proposed edit (step 3)."""
-    defect_real: bool = True
-    edit_fixes_it: bool = True
-    creates_problem: bool = False
-    sign_mismatch_clear: bool = True   # flips only; True otherwise
+    """The permission check on one proposed edit (step 3). Every field is
+    REQUIRED: a missing answer must never read as permission."""
+    defect_real: bool
+    edit_fixes_it: bool
+    creates_problem: bool
+    sign_mismatch_clear: bool          # flips only; answer true otherwise
     reason: str = ""
+
+
+class StanceList(BaseModel):
+    """The editing review's stances on automated findings it left out."""
+    findings_list: List[FindingStance] = []
 
 
 class EditedClauses(BaseModel):

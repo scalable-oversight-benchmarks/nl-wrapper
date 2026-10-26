@@ -623,7 +623,7 @@ TASK_KINDS = {
     "gate_effect_gate": ("qc_gate_effect",),
     # the whole-graph review (stage 4): the review calls, the permission
     # check per edit, and the minimal text edits
-    "review": ("review", "review_permission", "review_edit"),
+    "review": ("review", "review_permission", "review_edit", "review_stances"),
 }
 
 

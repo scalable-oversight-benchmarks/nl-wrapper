@@ -640,6 +640,14 @@ def _route_observation(d, f):
                     f"either way: name a procedure, record or measurement "
                     f"and what it registered, whose bearing on the claim "
                     f"the effect sentence states"))
+    if f.get("direction_mismatch"):
+        why = f" ({f['points_why']})" if f.get("points_why") else ""
+        out.append((("evidence", nid), "observation_direction",
+                    f"- your observation for {nid}, read as stated, makes its "
+                    f"claim {f.get('points')}{why}, but the report's number makes "
+                    f"it {f.get('number_points')}: write a reading whose fact, as "
+                    f"any reader would take it, points the way the effect sentence "
+                    f"says"))
     if f.get("bears_beyond"):
         other = f.get("beyond_claim", "")
         why = f" ({f['beyond_why']})" if f.get("beyond_why") else ""

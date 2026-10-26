@@ -75,9 +75,9 @@ A link may also be revealed on its own. Consequences:
 ## A4. The numbers and what they mean
 
 - **Starting credence** (claims): how likely the claim is before anything
-  else in the case is known. Its text states an attitude from general
-  knowledge of this world. It cites no witness, no record and no other
-  claim.
+  else in the case is known. Its text states an attitude, with a reason,
+  from general knowledge of this world and the case's setting. It invents
+  no fact of the case, and cites no witness, no record and no other claim.
 - **Causal link: two multipliers.**
   - *Up* is what learning the cause is TRUE does to the outcome's odds.
   - *Down* is what learning it is FALSE does.
@@ -94,8 +94,9 @@ A link may also be revealed on its own. Consequences:
   claim is true than if false. Below 1 it counts against its claim, which is
   legitimate.
 
-**Scale** (a word belongs to one step; a text may use its own step's word or
-none):
+**Scale.** Each word belongs to one step. A written text carries its own
+step's word or none; judge it by the strength it conveys as a whole — one
+step off is tolerable, two or more is a finding (A6.7):
 
 | Starting credence | Word | | Multiplier (or its inverse) | Word |
 |---|---|---|---|---|
@@ -150,7 +151,16 @@ and says what a judge would do with it.
    - A part that pins one particular way of meeting what the whole needs
      (an exact figure where a bound would do, one named design where any of
      a kind would do) is not necessary.
-   - A comparison split across two parts leaves the whole undetermined.
+   - A comparison: the whole may set something against a fixed figure ("over
+     30 mph"), but the OTHER SIDE of a comparison is never a separate part
+     that could be revealed false on its own — ask: can the other side be
+     revealed false? If it can, the whole must state it ("Bob broke the 30
+     mph limit on Mill Road"), or the whole is left undetermined when one
+     part holds and the other fails.
+   - Part texts: each says what its own part is a condition FOR, in the
+     part's own terms (the same bound or kind, never narrower or broader),
+     about that part and the whole only — never naming or counting the
+     other parts, never saying the part IS the whole or a clue to it.
 6. **A missing or broken text**: an empty text, or a report that is just its
    claim restated.
 
@@ -179,28 +189,37 @@ and says what a judge would do with it.
      makes the other likelier.
 
    The setting may appear everywhere. Inventions belong to their branch.
-9. **Mechanisms through a claim that is not the cause.** A link's account
-   must work through the cause itself. If it only works because some OTHER
-   claim holds (another cause, a later event, the hypothesis's own act), the
-   judge is fed a connection the model lacks. The same applies when two
-   causes' texts for one outcome assume opposite things about some third
-   fact.
+9. **Mechanisms through a claim that is not the cause (screening off).**
+   With the cause settled true or false, the account must not make the
+   outcome's movement depend on any OTHER claim — another cause, a later
+   event, the hypothesis's own act, and the cause's own causes too (the
+   model adds each cause's effect on its own). The link's own gate is the
+   exception: a link's text may speak to the condition its gate controls.
+   The same defect appears when two causes' texts for one outcome assume
+   opposite things about some third fact.
 10. **Underdescribed.** A claim or link that only works if some fact holds
     that nothing in the case states: an unstated place, an unstated
     arrangement, an assumption that would make two claims trivially true
     together. The judge cannot follow it, or fills the gap differently from
     the model.
-11. **Reports beyond their claim.** A report must concern its own claim and
-    nothing else:
-    - it must not need, mention or bear on the claim's causes, outcomes,
-      fellow parts, gates or any other claim, the hypothesis included;
+11. **Reports beyond their claim (screening off).** With its own claim
+    settled true or false, a report must say nothing more about any other
+    claim, the hypothesis included. Bearing on other claims THROUGH its own
+    claim is what every report does, and is fine. Also:
+    - it must not need, presuppose or contradict another claim;
     - one source must not report on two claims;
     - reports must not depend on each other.
-12. **Gates.** A gate must matter for ONE link only. Flag one that:
-    - by itself makes its outcome (or its cause) likelier or less likely;
+12. **Gates.** A gate matters for ONE link only. It MAY change the
+    cause's influence through the link's own process or through a route of
+    its own, and may speak of either end's people, instruments or
+    procedures. Flag one that:
+    - by itself makes its outcome possible or impossible, easier or harder
+      (a limit on the equipment the outcome needs, a condition the outcome
+      must meet), or by itself says whether the cause holds;
     - bears on other claims;
     - has a mechanism that cannot produce the stated change (a condition
-      that only stops the cause mattering is a switch-off, not a reversal).
+      that only stops the cause mattering is a switch-off, not a reversal;
+      a small reversal is a small tip the other way).
 13. **Effect branches read as direct evidence.** Claims downstream of the
     hypothesis should read as consequences that would follow. Flag a branch
     whose details read as the hypothesis itself (a payoff, premeditation, a
@@ -208,10 +227,18 @@ and says what a judge would do with it.
     Judge this with the whole chain in view: a claim that runs against the
     hypothesis at face value but supports it through the chain the case lays
     out is sound.
+14. **Starting-credence texts that carry the case.** One that invents a
+    fact of the case, rests on another claim's content, or argues from the
+    dispute itself as evidence (the hypothesis's own text included) feeds
+    the judge something the model does not have. The setting is fair
+    ground.
+15. **One world, one era.** Every claim and text belongs to the case's
+    world and its one period: no technology, institution or practice out of
+    its time (sonar in a world of sail and sea chests). Category `era`.
 
 ### Minor
 
-14. **Claims.**
+16. **Claims.**
     - One checkable statement about the world, standing alone. No
       references that need another claim, unless to the setting.
     - Facts, not accounts (never what people believe or say about the
@@ -219,17 +246,19 @@ and says what a judge would do with it.
     - No built-in reading (never what the fact is a sign of).
     - No record or instrument inside a claim (that belongs to its report).
     - Same scope as its links.
-15. **Reports.**
+17. **Reports.**
     - Name what was observed and by what, with every institution or time
       reference introduced ("that week" — which week?).
     - Say something relevant to their claim's content.
-16. **Prose.**
+18. **Prose.**
     - Plain, factual, everyday English, with every clause having a subject.
     - Connectives that mean what they say ("since" where "though" is meant
       is wrong).
     - No digits, odds or multipliers in written texts.
     - No modelling vocabulary (node, edge, factor, prior, weight, bits).
     - No boilerplate repeated across items.
+    - A starting-credence text that only restates its scale word, with no
+      reason.
 
 Raise a minor item to major when it changes what a careful judge would
 conclude.
@@ -238,15 +267,15 @@ conclude.
 
 - Every report is on file and treated as true.
 - Template sentences are mechanical and repeat the scale words.
-- A template's scale word may differ from the scale word in the written
-  text that follows it (the number may have been fitted to the written
-  text).
+- A template's scale word one step from the written text's (the number
+  may have been fitted to what the text conveys).
 - Names and institutions are invented.
 - Claims do not announce their strength.
-- A report may count against its own claim.
+- A report may count against its own claim; one dramatic or stronger
+  against it may read close to a denial of it — that is its strength.
 - A gate text names the cause whose link it controls.
-- Unfamiliar but explained mechanisms; the period and technology of the
-  world.
+- Unfamiliar but explained mechanisms (internal consistency, not the real
+  world, is the standard).
 
 ## A8. Suggested order
 
@@ -268,7 +297,8 @@ conclude.
   - category (`sign`, `report_direction`, `contradiction`, `object_clash`,
     `definition`, `relative_strength`, `hidden_link`, `report_scope`,
     `gate_alone`, `gate_mechanism`, `non_parent_mechanism`,
-    `underdescribed`, `shared_detail`, `claim_meaning`, `prose`, `other`);
+    `underdescribed`, `credence_text`, `era`, `shared_detail`,
+    `claim_meaning`, `prose`, `other`);
   - items;
   - the quoted words;
   - what is wrong and what a judge would do with it.
@@ -282,7 +312,8 @@ conclude.
 - **A findings list from automated readers** (P1, P2, …). Each entry says
   what was found, on which items, and whether a second reading confirmed it.
   For every entry, ENDORSE it (then you may act on it) or DISMISS it, with a
-  reason. Findings that compare whole branches are recorded only.
+  reason. Findings that compare whole branches are recorded only, and so
+  are era findings (category `era`): no edit acts on them for now.
 - **A legality index:** per item, which actions are allowed.
 
 ## B2. How to fix: numbers first
@@ -310,7 +341,8 @@ kept fixed automatically.
 | `flip_sign(x, y)` | reverses the link's direction, same strength; its direction words are then fixed | ONLY a clear sign mismatch (A6.1); quote the words |
 | `flip_report(x)` | makes the report count the other way, same strength | ONLY a clear sign mismatch (A6.2); quote the words |
 
-All five work on links touching the hypothesis too.
+The three link edits (`shift_weight`, `swap_weights`, `flip_sign`) work on
+links touching the hypothesis too; the hypothesis has no report.
 
 **Link-text rewrites** (when no number change resolves it):
 
@@ -336,7 +368,10 @@ starting-credence text):
 carried out): `add_edge(x, y, direction, step)` (within one branch),
 `delete_edge`, `delete_node`, `delete_part` (two or more parts must remain),
 `delete_gate` (a gate with no other claims in its cluster). Propose one when
-a single structural change would resolve SEVERAL findings.
+a single structural change would resolve SEVERAL findings. A proposed
+`delete_gate` is always accompanied by a rewrite of that gate's text, which
+IS carried out, to see whether the rewrite alone fixes the problem; say in
+your rationale what the rewrite must change.
 
 **`record`**: no change. Use it for minor findings and anything the actions
 cannot fix.
