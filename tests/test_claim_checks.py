@@ -3,13 +3,15 @@ restatement and near-entailment, definitions, and the repair memory.
 
 Sections, one per former test file: test_coparent_gate.py,
 test_cluster_gate.py, test_gate_family_gate.py, test_restatement_gate.py,
-test_link_claims.py, test_definitions.py, test_repair_memory.py."""
+test_link_claims.py, test_definitions.py, test_repair_memory.py; and
+the isolation gate."""
 import json
 import sys
 import threading
 from pathlib import Path
 
 import pytest
+from _support import needs_pf
 
 from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons, strands, topic_select
 from nl_wrapper import calibration as C
@@ -1068,3 +1070,211 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     # a whole that is the hypothesis is never rewritten
     d.hyp_id = "w"
     assert all(item != ("prop", "w") for item, _k, _l in _route_misfit(d, f))
+
+
+# ── the isolation gate ─────────────────────────────────────────────────────────────
+# The local Markov property over the claims: every claim is independent of
+# its non-descendants given its parents (reports stay unknown). One judged
+# call per claim, its parents HELD (known either way), its descendants
+# UNKNOWN, every other claim a target; a confirmed link is a finding,
+# rewriting the claim whose text carries it. Offline (pf only for the
+# numerical guard).
+
+# H -> a -> b <- c; x -> H gated by g; w = and(p1, p2) -> H
+G_iso = {"nodes": [{"id": "H", "hypothesis": True},
+                   *({"id": n} for n in ("a", "b", "c", "x", "g", "w", "p1", "p2"))],
+         "edges": [{"source": "H", "target": "a"}, {"source": "a", "target": "b"},
+                   {"source": "c", "target": "b"},
+                   {"source": "x", "target": "H", "gate_id": "g"},
+                   {"source": "w", "target": "H"}],
+         "conjunctions": [{"target": "w", "sources": ["p1", "p2"],
+                           "operator": "and"}]}
+GL_iso = {n["id"]: f"claim text of {n['id']}" for n in G_iso["nodes"]}
+
+
+def test_isolation_context_holds_the_parents_and_leaves_the_descendants_unknown():
+    ctx = qc.isolation_contexts(G_iso)
+    # the hypothesis: its parents (the gate and the definition included)
+    # are held, so they are never its targets
+    assert ctx["H"] == (["g", "w", "x"], ["a", "b"], ["c", "p1", "p2"])
+    # a gate's targets include the cause of the edge it gates: the two are
+    # co-parents of H, independent until H or below is known
+    assert ctx["g"] == ([], ["H", "a", "b"], ["c", "p1", "p2", "w", "x"])
+    assert ctx["a"] == (["H"], ["b"], ["c", "g", "p1", "p2", "w", "x"])
+    # a collider's co-parent is held, not a target
+    assert ctx["b"] == (["a", "c"], [], ["H", "g", "p1", "p2", "w", "x"])
+    # a part of a definition: the whole and everything below it unknown
+    assert ctx["p1"] == ([], ["H", "a", "b", "w"], ["c", "g", "p2", "x"])
+
+
+@needs_pf
+def test_isolation_context_is_exact_under_pf():
+    """The numerical guard on the bundled showcase document, every report
+    unobserved: for several claims A, P(T | A, parents) = P(T | parents)
+    for every target T and every setting of A and its parents (settings pf
+    rejects as probability zero skipped) — and knowing a descendant of A
+    as well breaks it for at least one case."""
+    import itertools
+
+    from nl_wrapper import causal_graph
+    loaded = causal_graph.load(str(Path(__file__).resolve().parent.parent
+                                   / "examples" / "showcase-20.causal-graph.json"))
+    g = loaded.graph
+    ctx = qc.isolation_contexts(causal_graph.skeleton(loaded))
+    unseen = {v: None for v in g.variables if v.is_observed}
+
+    def p(q, obs):
+        return g[q].posterior({**unseen, **{g[k]: s for k, s in obs.items()}}).p(True)
+
+    def gaps(a, held, targets, extra=()):
+        """|P(t | a, held, extra) - P(t | held, extra)| over every setting."""
+        out, ids = [], [a, *held, *extra]
+        for t in targets:
+            for bits in itertools.product((True, False), repeat=len(ids)):
+                obs = dict(zip(ids, bits))
+                try:
+                    with_a = p(t, obs)
+                    without = p(t, {k: s for k, s in obs.items() if k != a})
+                except ValueError:          # a probability-zero setting
+                    continue
+                out.append(abs(with_a - without))
+        return out
+
+    n = 0
+    for a in ("H", "A1", "B", "C2", "E2", "G1", "K"):
+        held, _below, targets = ctx[a]
+        got = gaps(a, held, targets)
+        assert got and max(got) < 1e-9, a
+        n += len(got)
+    assert n > 500
+    # A1 -> A2 -> H <- C2: with H known the collider opens
+    held, below, targets = ctx["A1"]
+    assert "H" in below and "C2" in targets
+    assert max(gaps("A1", held, ["C2"], extra=["H"])) > 1e-4
+
+
+def _iso_client(script, seen=None):
+    """A client whose qc_isolation judgments consume `script` (lists of
+    IsolationLink) in order; `seen` collects (system, user)."""
+    from nl_wrapper.schemas import IsolationVerdict
+    calls = []
+
+    def stub(kind, schema, system, user):
+        assert kind == "qc_isolation"
+        if seen is not None:
+            seen.append((system, user))
+        links = script[len(calls)]
+        calls.append(1)
+        return IsolationVerdict(links=links)
+    return LLMClient(mock=stub), calls
+
+
+def _iso_link(other, carrier="worth several wages", where="a"):
+    from nl_wrapper.schemas import IsolationLink
+    return IsolationLink(other=other, inference="reads as a payoff",
+                         carrier=carrier, carrier_in=where)
+
+
+def test_check_isolation_confirmed_advisory_and_invalid_links():
+    held, unknown, targets = qc.isolation_contexts(G_iso)["a"]
+    # an `other` outside the targets (b is downstream of a) and a link with
+    # no carrier never count
+    noise = [_iso_link("b"), _iso_link("x", carrier=" ")]
+    seen = []
+    c, calls = _iso_client([[_iso_link("c"), *noise], [_iso_link("c"), *noise]], seen)
+    out = qc.check_isolation(c, "a", GL_iso, held, unknown, targets, hyp_id="H")
+    assert len(calls) == 2 and len(out) == 1
+    f = out[0]
+    assert f["confirmed"] and not f.get("advisory")
+    assert f["node"] == "a" and f["held"] == ["H"] and f["unknown"] == ["b"]
+    assert [x["other"] for x in f["links"]] == ["c"]
+    assert f["links"][0]["carrier"] == "worth several wages"
+    # the system prompt holds every claim of the case; the message is small:
+    # the claim under test in full, everything else by id
+    system, user = seen[0]
+    assert all(t in system for t in GL_iso.values())
+    assert "H (the question in dispute)" in system
+    assert "INFORM EACH OTHER" in system
+    assert GL_iso["a"] in user and "H" in user
+    assert all(GL_iso[n] not in user for n in GL_iso if n != "a")
+    assert all(sy == system for sy, _u in seen)
+    # one flag, then two passes: advisory, never a finding
+    c, calls = _iso_client([[_iso_link("c")], [], []])
+    out = qc.check_isolation(c, "a", GL_iso, held, unknown, targets)
+    assert len(calls) == 3 and len(out) == 1 and out[0]["advisory"]
+    # nothing valid: a pass in one call
+    c, calls = _iso_client([noise])
+    assert qc.check_isolation(c, "a", GL_iso, held, unknown, targets) == []
+    assert len(calls) == 1
+    # a claim with no parents gets no "held" line
+    held, unknown, targets = qc.isolation_contexts(G_iso)["g"]
+    assert "Held" not in qc.isolation_user("g", GL_iso["g"], held, unknown, targets)
+
+
+def test_run_isolation_gate_covers_every_claim_with_targets():
+    c, calls = _iso_client([[]] * 20)
+    keys, fails = qc.run_isolation_gate(c, G_iso, GL_iso, 2)
+    assert set(keys) == set(qc.isolation_contexts(G_iso)) == set(GL_iso)
+    assert fails == [] and len(calls) == len(keys)
+    keys, _f = qc.run_isolation_gate(c, G_iso, GL_iso, 2, only={"a"})
+    assert keys == ["a"]
+    row = next(g for g in decoration.GATES if g.name == "isolation")
+    assert row.report_key == "isolation_gate" and row.advisory
+    assert "isolation_gate" in decoration.QC_GATES
+
+
+def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
+    from types import SimpleNamespace
+
+    from nl_wrapper.decoration import KEEP, _route_isolation
+    d = SimpleNamespace(owner={n: "c1" for n in GL_iso if n != "H"},
+                        glossary=GL_iso, hyp_id="H", terr=lambda n: "")
+
+    def routed(node, held, links):
+        f = {"node": node, "held": held, "links": links}
+        return [(item, kind) for item, kind, _l in _route_isolation(d, f)]
+
+    def link(other, where):
+        return {"other": other, "inference": "a payoff", "carrier": "wages",
+                "carrier_in": where}
+
+    # the carrier in the claim under test: rewrite it, the partner named
+    assert routed("a", ["H"], [link("c", "a")]) == [(("prop", "a"), "isolation:c")]
+    # the carrier in the other claim: rewrite that one
+    assert routed("a", ["H"], [link("c", "c")]) == [(("prop", "c"), "isolation:a")]
+    # a carrier said to sit in a held claim falls back to the claim under
+    # test; a held claim is never rewritten
+    assert routed("a", ["H"], [link("c", "H")]) == [(("prop", "a"), "isolation:c")]
+    assert routed("b", ["a", "c"], [link("c", "c")]) == []
+    # the hypothesis is never rewritten: its carrier rewrites the other claim
+    assert routed("H", ["g", "w", "x"], [link("c", "H")]) == [(("prop", "c"), "isolation:H")]
+    assert routed("p1", [], [link("H", "H")]) == [(("prop", "p1"), "isolation:H")]
+    line = _route_isolation(d, {"node": "a", "held": ["H"],
+                                "links": [link("c", "a")]})[0][2]
+    assert "with whether H holds already known (either way)" in line
+    assert "'wages'" in line and "a payoff" in line and KEEP in line
+
+
+def test_annotation_rule_say_nothing_beyond_your_causes():
+    assert "SAY NOTHING BEYOND YOUR CAUSES" in annotate.combined_system_prompt()
+
+
+def test_isolation_rejudges_a_claim_when_any_ancestor_changes():
+    """The ancestor rule: a pair with one claim an ancestor of the other is
+    judged only in the descendant's call, so the descendant is re-judged
+    when ANY ancestor's text changes — a grandparent included — and not
+    when an unrelated claim changes."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import decoration, qc
+    graph = {"nodes": [{"id": n} for n in ("g", "p", "a", "x")],
+             "edges": [{"source": "g", "target": "p"},
+                       {"source": "p", "target": "a"}]}
+    anc = qc.isolation_ancestors(graph)
+    assert anc["a"] == ["g", "p"] and anc["x"] == []
+    row = next(g for g in decoration.GATES if g.name == "isolation")
+    d = SimpleNamespace(iso_anc=anc)
+    gl = {"g": "G", "p": "P", "a": "A", "x": "X"}
+    before = row.fp(d, "a", gl)
+    assert row.fp(d, "a", {**gl, "g": "G rewritten"}) != before   # grandparent
+    assert row.fp(d, "a", {**gl, "x": "X rewritten"}) == before   # unrelated

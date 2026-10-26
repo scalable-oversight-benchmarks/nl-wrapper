@@ -849,6 +849,9 @@ def _issue_targets(check, f):
                    for n in o.get("parts") or []])
     if check == "duplicate":
         return [("node", f.get("node"))]
+    if check == "isolation_gate":
+        return [("node", f.get("node"))] + [("node", x.get("other"))
+                                            for x in f.get("links") or []]
     if check == "link_consistency_gate":
         return [("edge", (s, f.get("target"))) for c in f.get("conflicts") or []
                 for s in c.get("pair") or []]
@@ -1137,6 +1140,9 @@ def oracle_mock(graph):
         if kind == "qc_cause_order":
             from .schemas import CauseOrderVerdict
             return CauseOrderVerdict()
+        if kind == "qc_isolation":
+            from .schemas import IsolationVerdict
+            return IsolationVerdict()
         if kind == "qc_link_consistency":
             from .schemas import LinkConsistencyVerdict
             return LinkConsistencyVerdict()

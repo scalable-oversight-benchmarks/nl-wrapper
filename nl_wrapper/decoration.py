@@ -883,6 +883,45 @@ def _route_link_consistency(d, f):
     return out
 
 
+def _route_isolation(d, f):
+    """A claim and a non-descendant that inform each other beyond the
+    claim's causes: a smallest-change rewrite of the claim whose text
+    carries the link (`carrier_in`; the claim under test by default) —
+    never a held claim, never the hypothesis (a carrier in the hypothesis
+    rewrites the other claim). The kind names the partner, so trading one
+    link for another is a trade."""
+    a, out = f["node"], []
+    held = list(f.get("held") or ())
+    hyp = getattr(d, "hyp_id", None)
+    known = (f"with whether {', '.join(held)} "
+             f"{'holds' if len(held) == 1 else 'hold'} already known "
+             f"(either way), " if held else "even with nothing else known, ")
+    for x in f.get("links") or []:
+        o = x["other"]
+        nn = x.get("carrier_in") if x.get("carrier_in") in (a, o) else a
+        if nn == hyp:
+            nn = o if nn == a else a
+        partner = o if nn == a else a
+        if nn == hyp or nn in held or nn not in d.owner:
+            continue
+        out.append((("prop", nn), f"isolation:{partner}",
+                    f"- {known}your proposition for {nn} still tells a "
+                    f"reader something about {partner} "
+                    f"({d.glossary.get(partner, '')!r}): {x.get('inference', '')} "
+                    f"— carried by {x.get('carrier', '')!r}. The case links "
+                    f"the two only through the claims around them; change only "
+                    f"the words that carry it, so your claim says nothing about "
+                    f"{partner} beyond that.{KEEP}{d.terr(nn)}"))
+    return out
+
+
+def _run_isolation(d, cl, gl, only, prime):
+    """The isolation gate's run over the claims' fixed contexts."""
+    return qc_checks.run_isolation_gate(cl, d.graph, gl, d.workers,
+                                        only=only, prime=prime,
+                                        contexts=d.iso_ctx)
+
+
 def _route_constituent(d, f):
     t = f["whole"]
     if t not in d.owner:
@@ -1020,6 +1059,25 @@ NODE_GATES = (
               (c, gl.get(c)) for c in d.cause_ids.get(k, ()))),
           route=lambda d, f: [], advisory=True,
           enabled=lambda d: bool(d.cause_pairs)),
+    # each claim against every claim that is neither its cause nor
+    # downstream of it, its causes known either way: by the local Markov
+    # property they must not inform each other (qc.isolation_contexts). The
+    # fingerprint is the claim, its causes and the claims its latest
+    # judgment linked it to
+    _Gate("isolation", "isolation gate", "claims",
+          "decorate:2g-isolation-gate",
+          run=_run_isolation,
+          universe=lambda d, gl: {a for a, (held, _u, _t) in d.iso_ctx.items()
+                                  if a in gl and all(p in gl for p in held)},
+          fkey=lambda f: f.get("node"),
+          # the ANCESTOR RULE: a claim is re-judged when its own text or any
+          # ancestor's changes — a pair with one claim an ancestor of the
+          # other is judged only in the descendant's call, so every pair is
+          # re-judged whenever either of its texts changes
+          fp=lambda d, k, gl: (gl.get(k), tuple(
+              (a, gl.get(a)) for a in d.iso_anc.get(k, ()))),
+          route=_route_isolation, advisory=True,
+          enabled=lambda d: bool(d.iso_ctx)),
 )
 
 TEXT_GATES = (
@@ -1411,6 +1469,11 @@ class Decoration:
                                      if e["target"] == t
                                      and qc_checks.link_strength_band(e) is not None})
                           for t in self.cause_pairs}
+        # the isolation gate's context per claim (held causes, unknown
+        # descendants, targets), and the partners its latest judgment of
+        # each claim linked it to (part of the claim's fingerprint)
+        self.iso_ctx = qc_checks.isolation_contexts(graph)
+        self.iso_anc = qc_checks.isolation_ancestors(graph)
         self.ufam = qc_checks.gate_families(graph)
         self.linked_of = qc_checks.linked_claims(graph)
         # cluster-gate membership is fixed once annotation is done; texts

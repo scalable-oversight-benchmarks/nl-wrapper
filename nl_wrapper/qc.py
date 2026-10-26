@@ -1471,6 +1471,20 @@ def _hypothesis_of(graph):
     return pf_core.hypothesis_id(graph.get("nodes") or [])
 
 
+def claim_links(graph):
+    """Every directed (parent, child) link between claims: each causal
+    edge, each conjunction part -> its whole, and each gate -> the target
+    of the edge it gates (the gate sits in that target's CPD). Reports are
+    not skeleton nodes, so none appears."""
+    links = [(e["source"], e["target"]) for e in graph["edges"]]
+    for c in graph.get("conjunctions") or []:
+        links += [(s, c["target"]) for s in c["sources"]]
+    for e in graph["edges"]:
+        for uc in _edge_gates(e):
+            links.append((uc, e["target"]))
+    return links
+
+
 def _evidence_geometry(props, graph):
     """The directed link structure the pair-exemption rules run on: `links`
     (every causal edge, conjunction links, gate links), `reach` (nodes
@@ -1496,12 +1510,7 @@ def _evidence_geometry(props, graph):
     hypothesis itself is never one of `props`, but it takes part in the
     reach and ancestry computation."""
     hyp = _hypothesis_of(graph)
-    links = [(e["source"], e["target"]) for e in graph["edges"]]
-    for c in graph.get("conjunctions") or []:
-        links += [(s, c["target"]) for s in c["sources"]]
-    for e in graph["edges"]:
-        for uc in _edge_gates(e):
-            links.append((uc, e["target"]))
+    links = claim_links(graph)
     conj_pairs = {frozenset((a, b)) for g in graph.get("conjunctions") or []
                   for a in g["sources"] for b in g["sources"] if a != b}
 
@@ -3964,6 +3973,224 @@ def run_cause_order_gate(client, graph, glossary, workers, only=None,
             {"check": "cause_order_gate", "target": t},
             lambda: check_cause_order(client, t, glossary[t], causes, pairs,
                                       bands=bands.get(t, {}))))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for r in res.values():          # a list of failures, or a gate_error dict
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
+
+
+# ── blind gate: a claim says nothing beyond its causes (isolation) ─────────
+# The local Markov property: every claim is independent of its
+# non-descendants given its parents. Over the CLAIMS (reports stay unknown:
+# the check runs in the claim phase, before any report exists), for each
+# claim A: its parents P are HELD (known either way), its descendants D stay
+# UNKNOWN, and every other claim is a target. The model makes A and every
+# target independent in that context, so a judge that finds them informing
+# each other has found a link the graph lacks: words in one text that hint
+# at the other's outcome (handoff 2026-10-26, s145 opus-19-oct: n14's
+# transfers "worth several months' wages apiece" read as a payoff for the
+# scuttling once n13 was settled). One call per claim, all its targets at
+# once; each (A, target) pair decided by `majority`. A confirmed link is a
+# finding (rewrite the claim whose text carries it); an unconfirmed one is
+# advisory.
+
+ISOLATION_GATE_SYSTEM = """\
+You are checking one claim of a fictional case file against the case's
+other claims. THE CASE'S CLAIMS, after these instructions, are every claim
+of the case file; one of them is the question in dispute. NONE of them is
+known to be true: each is a claim the case puts forward, which may or may
+not hold. Do not read the list as a record of what happened.
+
+Each entry names the CLAIM UNDER TEST and may name:
+- HELD claims: suppose you already know whether each of these holds,
+  either way — it may be true or it may be false; you know which, but
+  nothing here tells you. These are what the case puts forward as
+  bringing the claim under test about.
+- claims to ASSUME NOTHING about: each may or may not hold. These are what
+  the claim under test, in the case, brings about.
+- the CLAIMS TO CHECK: every other claim, by id. Nothing is known about
+  any of them either.
+
+The question: with the held claims known either way and NOTHING known
+about any other claim — no claim of the case is known to be true — do the
+claim under test and ANY claim to check INFORM EACH OTHER? They do when
+learning that one of them holds (or fails) would change, for a careful
+reader, how likely the other is, because of what their WORDS say: a
+detail in either text that hints at the other's outcome, at a motive, a
+deed, a payoff or a verdict the other is about, or that one is a
+consequence or a sign of the other. The link may sit in either text.
+
+Report only a link a careful reader would actually ACT ON — one that
+would change how they bet on the other claim — and the exact words that
+carry it. Never count what any two claims of one case share by design:
+the same setting, place, period, people, vessel or institution, the same
+subject or theme, or a connection that runs only through the held claims.
+A "little something" between two claims of one story is not a link. Most
+claims inform none of the claims to check: when in doubt, report nothing.
+
+Fill EVERY field of the structured output: reasoning (brief) and links —
+one entry per claim to check that the claim under test informs or is
+informed by, each with other (that claim's id exactly as listed),
+inference (one line: what a careful reader would infer about the one from
+the other), carrier (the words that carry it, quoted exactly from one of
+the two texts) and carrier_in (the id of the claim whose text holds those
+words: the claim under test's or the other's). Leave links empty when
+nothing links them."""
+
+
+def _descendants(children, a):
+    out, stack = set(), [a]
+    while stack:
+        for y in children.get(stack.pop(), ()):
+            if y not in out:
+                out.add(y)
+                stack.append(y)
+    return out
+
+
+def isolation_ancestors(graph):
+    """{claim id: sorted ancestor ids} over the claims (`claim_links`): a
+    pair with one claim an ancestor of the other is judged only in the
+    descendant's call, so a claim is re-judged whenever ANY ancestor's text
+    changes — not only a parent's."""
+    nodes = [n["id"] for n in graph["nodes"]]
+    par = {n: set() for n in nodes}
+    for s, t in claim_links(graph):
+        if s in par and t in par and s != t:
+            par[t].add(s)
+    return {a: sorted(_descendants(par, a)) for a in nodes}
+
+
+def isolation_contexts(graph):
+    """{claim id: (held, unknown, targets)} over the claims (`claim_links`;
+    reports are left out, so they stay unknown): `held` = the claim's
+    parents, `unknown` = its descendants, `targets` = every other claim —
+    neither a parent, nor a descendant, nor the claim itself. Each a
+    sorted list. By the local Markov property the claim is independent of
+    every target given its parents, whatever its descendants do. A claim
+    with no targets is left out."""
+    nodes = [n["id"] for n in graph["nodes"]]
+    par, ch = {n: set() for n in nodes}, {n: set() for n in nodes}
+    for s, t in claim_links(graph):
+        if s in par and t in par and s != t:
+            par[t].add(s)
+            ch[s].add(t)
+    out = {}
+    for a in nodes:
+        held, below = par[a], _descendants(ch, a)
+        targets = [n for n in nodes if n != a and n not in held and n not in below]
+        if targets:
+            out[a] = (sorted(held), sorted(below), sorted(targets))
+    return out
+
+
+def isolation_case_system(glossary, hyp_id=None):
+    """The isolation gate's system prompt: the instructions, then THE CASE'S
+    CLAIMS — every claim, the question in dispute marked — the same for
+    every claim of one pass (the cached prefix)."""
+    from .describe import quote
+    lines = [ISOLATION_GATE_SYSTEM, "", "THE CASE'S CLAIMS", ""]
+    lines += [f"  - {nid}"
+              + (" (the question in dispute)" if nid == hyp_id else "")
+              + f": {quote(p)}" for nid, p in glossary.items()]
+    return "\n".join(lines)
+
+
+def isolation_user(node_id, prop, held, unknown, targets):
+    """One entry: the claim under test in full, everything else by id (the
+    case's claims are in the system prompt)."""
+    from .describe import quote
+    lines = [f"The claim under test, {node_id}: {quote(prop)}"]
+    if held:
+        lines.append(f"Held — you know whether each holds, either way: "
+                     f"{', '.join(held)}")
+    if unknown:
+        lines.append(f"Assume nothing about these (each may or may not "
+                     f"hold): {', '.join(unknown)}")
+    lines += [f"The claims to check: {', '.join(targets)}", "",
+              ("With the held claims known either way and nothing known "
+               "about any other claim" if held else
+               "With nothing known about any other claim")
+              + f", consider every claim to check in turn: do {node_id} and "
+              f"any of them inform each other?"]
+    return "\n".join(lines)
+
+
+def check_isolation(client, node_id, glossary, held, unknown, targets,
+                    system=None, hyp_id=None):
+    """Blind-judge one claim against every target at once (`held`, `unknown`,
+    `targets`: one `isolation_contexts` row). A link counts only when it
+    names a target and quotes a carrier; each (claim, target) pair is
+    decided by `majority`. Returns [] on pass, else one entry for the
+    confirmed links (a finding) and/or one for the unconfirmed (advisory),
+    each listing its links with the held and unknown claims."""
+    from .schemas import IsolationVerdict
+    system = system or isolation_case_system(glossary, hyp_id)
+    user = isolation_user(node_id, glossary[node_id], held, unknown, targets)
+    tset = set(targets)
+
+    def links(v):
+        out = {}
+        for x in v.links or []:
+            o, carrier = x.other.strip(), x.carrier.strip()
+            if o not in tset or not carrier:
+                continue
+            where = x.carrier_in.strip()
+            if where not in (node_id, o):
+                # unnamed (or misnamed): the text the words come from
+                low = carrier.lower().strip("\"'“”‘’")
+                where = (o if low and low in str(glossary.get(o, "")).lower()
+                         and low not in str(glossary[node_id]).lower()
+                         else node_id)
+            out.setdefault(o, {"other": o, "inference": x.inference.strip(),
+                               "carrier": carrier, "carrier_in": where})
+        return out
+
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_isolation", schema=IsolationVerdict,
+                                     system=system, user=user),
+        lambda v: set(links(v)))
+    first = links(vs[0])
+    if not first:
+        return []
+    out = []
+    for done in (True, False):
+        rows = [r for o, r in sorted(first.items()) if (o in confirmed) == done]
+        if not rows:
+            continue
+        flag = {"confirmed": True} if done else {"advisory": True}
+        tag = "" if done else "NOT confirmed — advisory only: "
+        ctx = (f"with {', '.join(held)} known either way, " if held else "")
+        out.append({"check": "isolation_gate", "node": node_id,
+                    "held": list(held), "unknown": list(unknown), **flag,
+                    "links": rows,
+                    "note": tag + ctx + "; ".join(
+                        f"{node_id} informs {r['other']} ({r['inference']}): "
+                        f"{r['carrier']!r} in {r['carrier_in']}" for r in rows)})
+    return out
+
+
+def run_isolation_gate(client, graph, glossary, workers, only=None,
+                       prime=True, contexts=None):
+    """Gate every claim with targets against them (`check_isolation`), one
+    system prompt for the whole pass. `only` restricts to the given claim
+    ids; `contexts` is `isolation_contexts(graph)` when the caller already
+    has it. Returns (checked claims, failures)."""
+    contexts = contexts if contexts is not None else isolation_contexts(graph)
+    hyp = _hypothesis_of(graph)
+    system = isolation_case_system(glossary, hyp)
+    jobs = {}
+    for a, (held, unknown, targets) in contexts.items():
+        if a not in glossary or (only is not None and a not in only):
+            continue
+        targets = [t for t in targets if t in glossary]
+        if not targets:
+            continue
+        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets: _guard(
+            {"check": "isolation_gate", "node": a},
+            lambda: check_isolation(client, a, glossary, held, unknown, targets,
+                                    system=system, hyp_id=hyp)))
     res = _pmap(jobs, workers, prime=prime)
     fails = []
     for r in res.values():          # a list of failures, or a gate_error dict

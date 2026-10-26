@@ -279,6 +279,7 @@ outcome about, needs a different claim).
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
 | definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. Exceptions: an ordinary circumstance in which the whole holds while a part fails (AND; for OR the part holds while the whole fails), or in which every part holds and the whole fails (AND; for OR every part fails and the whole holds) — the parts must settle the whole. A misfit the parts alone cannot fix (not necessary, not sufficient, not settled) rewrites the whole with its parts |
 | cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired |
+| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link: a smallest-change rewrite of the claim whose text carries it — never a held cause, never the hypothesis |
 | constituent | Does any part text leak the others? |
 | edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
 | link consistency | Read together, do any two of one outcome's link texts assume opposite things about the same unstated fact? Both texts are rewritten |
@@ -296,8 +297,8 @@ direction; a confirmed miss reports the median of its missing judgments.
 
 Every check above looks at one item or one pair. Some defects only show
 with the whole case in view: a gate that acts on its own, a report that
-bears on other claims, an effect branch that reads as direct evidence of
-the hypothesis, two causes read in the opposite order to their numbers.
+bears on other claims, a claim far from the hypothesis that reads as its
+motive or payoff, two causes read in the opposite order to their numbers.
 And the pipeline can only fix by rewording. The review is a last stage
 that reads the finished case as a whole and may also move numbers. It is
 **off by default** (`--review`) until it has been validated against the

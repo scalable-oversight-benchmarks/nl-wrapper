@@ -617,6 +617,7 @@ TASK_KINDS = {
     "constituent_gate": ("qc_constituent",),
     "definition_gate": ("qc_definition",),
     "cause_order_gate": ("qc_cause_order",),
+    "isolation_gate": ("qc_isolation",),
     "link_consistency_gate": ("qc_link_consistency",),
     "credence_gate": ("qc_credence",),
     "entity_register": ("entity_register",),

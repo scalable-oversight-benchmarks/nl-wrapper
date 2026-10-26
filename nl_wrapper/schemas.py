@@ -427,6 +427,23 @@ class CauseOrderVerdict(BaseModel):
     reasoning: str = ""
 
 
+class IsolationLink(BaseModel):
+    """One claim the claim under test informs (or is informed by) beyond
+    its held causes."""
+    other: str              # the other claim's id exactly as listed
+    inference: str = ""     # what a careful reader would infer, one line
+    carrier: str = ""       # the quoted words that carry it
+    carrier_in: str = ""    # the id of the claim whose text holds them
+
+
+class IsolationVerdict(BaseModel):
+    """The isolation gate's verdict (qc.ISOLATION_GATE_SYSTEM): with the
+    claim's causes known either way and nothing else known, every claim to
+    check that it and the claim under test inform each other."""
+    links: List[IsolationLink] = []
+    reasoning: str = ""
+
+
 class LinkConflict(BaseModel):
     """Two of one outcome's link accounts that assume opposite things about
     the same unstated fact."""

@@ -379,6 +379,17 @@ Rules for propositions:
       BAD:  "A remote-vehicle survey of the harbour bed found the anchor."
             (in a world of sailing ships)
       GOOD: "A diver working from the harbour launch found the anchor."
+  - SAY NOTHING BEYOND YOUR CAUSES. Your claim must tell a reader NOTHING
+    about any other claim — the question in dispute above all — beyond
+    what the claims that bring it about already say. No detail that hints
+    at an outcome, a motive, a deed or a verdict the graph does not link it
+    to: the reader takes every word as evidence.
+      BAD:  "The baker paid off his flour merchant in full the week
+            before the fire."  (beside "The bakery fire was set
+            deliberately", it reads as a man settling accounts before a
+            planned blaze)
+      GOOD: "The baker settled his flour account at the quarter-day
+            reckoning."
   - UNIQUE across the whole graph in BOTH wording AND meaning — two
     propositions that are merely rephrasings of the same point are NOT unique.
     Self-contained (don't rely on other nodes' wording).

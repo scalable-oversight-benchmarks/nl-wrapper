@@ -246,7 +246,7 @@ def test_mock_pipeline_flags():
     assert sum("relation_template" in e for e in gold["edges"]) == n_def
     assert sum("credence_template" in n for n in gold["nodes"]) == n_eligible
     for gate in ("negation", "dangling", "verdict", "coparent_gate",
-                 "edge_gate"):
+                 "isolation_gate", "edge_gate"):
         assert qc_rep["pass-1"][gate]["failures"] == [], gate
     # a clean run: each phase judged once and found nothing to repair
     for phase in ("claims", "texts"):
@@ -887,6 +887,9 @@ def test_hypothesis_gets_a_generated_starting_credence_blurb():
     # stance); the observation gate covers every claim's fact on file
     cov = res["qc"]["final"]["coverage"]
     assert cov["observation_gate"]["items"] == len(i) - 1   # H has no evidence
+    # every claim has a non-descendant beyond its causes: each is judged
+    # by the isolation gate
+    assert cov["isolation_gate"] == {"items": len(i), "unjudged_final": []}
     assert res["qc"]["final"]["issues"] == 0
     # the written document carries it as the hypothesis's description
     g2 = pf.CausalGraph.from_json(res["document"])
