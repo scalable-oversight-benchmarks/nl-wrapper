@@ -528,7 +528,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
-        hypothesis=None, evidence_observed="true"):
+        hypothesis=None, evidence_observed="true", review=False, review_seed=0):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
     gold graph.
 
@@ -566,7 +566,15 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     outcome each virtual-evidence node's text is written for — "true" (the
     game's rule: a claim's report is on file and observed positive on its
     reveal; the default), "document" (the outcome the document records),
-    or "none" (unknown: the text covers both outcomes)."""
+    or "none" (unknown: the text covers both outcomes).
+
+    `review=True` (CLI `--review`) runs STAGE 4, the whole-graph review
+    (docs/graph-review-spec.md), on the finished decoration: one review,
+    one round of edits, then a sweep of every check over the new graph in
+    parallel with a fresh final review. The result's `document` is then the
+    reviewed one; `document_pre_review`, `qc_pre_review`, `review` and
+    `review_markdown` carry the rest. `review_seed` seeds the noise of the
+    numbers a band shift sets."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
     if fuzzy and not (relation_template or relation_reason):
@@ -654,6 +662,23 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
             setting=getattr(p["topic"], "world", None))
     p["rep"].stage(f"Stage 3 · decorate "
                    f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
+    review_out, document_pre, qc_pre = None, document, qc_report
+    if review and document is not None and fuzzy and qc:
+        from .review import review_decoration
+        review_out = review_decoration(
+            extras["decoration"], document, qc_report, seed=review_seed,
+            compose={"credence_template": credence_template,
+                     "credence_reason": credence_reason,
+                     "relation_template": relation_template,
+                     "relation_reason": relation_reason},
+            evidence_observed=evidence_observed, log=log)
+        document, qc_report = review_out["document"], review_out["qc_report"]
+        rep4 = (qc_report or {}).get("final_report") or {}
+        p["rep"].stage("Stage 4 · whole-graph review", [
+            f"final verdict: {rep4.get('verdict')}, issues {rep4.get('issues')}"])
+        if p.get("save_ckpt"):
+            d4 = extras["decoration"]
+            p["save_ckpt"]("reviewed", d4.relations, d4.blurbs, extras=d4.extras())
     usage = client.usage_total()
     if hasattr(client, "usage_by_model"):        # per-task routing active
         usage["by_model"] = client.usage_by_model()
@@ -661,11 +686,16 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         f"totals: {usage['calls']} calls, {usage['in']:,}+{usage['out']:,} "
         f"tokens, ${usage['cost']:.4f}",
     ])
-    return {"topic": p["topic"], "hypothesis_negated": p["negate_hypothesis"],
-            "semantics": C.SEMANTICS,
-            "glossary": glossary, "gold": gold,
-            "document": document,
-            "qc": qc_report, "usage": usage}
+    out = {"topic": p["topic"], "hypothesis_negated": p["negate_hypothesis"],
+           "semantics": C.SEMANTICS,
+           "glossary": glossary, "gold": gold,
+           "document": document,
+           "qc": qc_report, "usage": usage}
+    if review_out is not None:
+        out.update({"document_pre_review": document_pre, "qc_pre_review": qc_pre,
+                    "review": review_out.get("review"),
+                    "review_markdown": review_out.get("markdown")})
+    return out
 
 
 def refuse_unsupported_definitions(defs):
@@ -1186,8 +1216,12 @@ def oracle_mock(graph):
             # oracle hands back the node's canonical text (tests that need
             # a genuinely different rewrite stub this kind themselves)
             nid = re.search(r"proposition for (\S+)\s+ONLY", user).group(1)
+            # a repair asked for by the whole-graph review gets a visibly
+            # different text (the review refuses a rewrite that changed nothing)
+            text = (f"claim {nid} holds, as revised" if "whole-case review" in user
+                    else prop(nid))
             return NodeAnnotationWithFactors(
-                propositions=[NodeProp(node_id=nid, proposition=prop(nid))],
+                propositions=[NodeProp(node_id=nid, proposition=text)],
                 reasons=[])
         if kind in ("annotate_edges", "annotate_edges_uc"):
             # combined node+edge call: one proposition plus a reason pair
@@ -1221,8 +1255,119 @@ def oracle_mock(graph):
             return NodeAnnotationWithFactors(
                 propositions=[NodeProp(node_id=nid, proposition=prop(nid))],
                 reasons=rs)
+        if kind == "review":
+            from .schemas import FinalReviewResult
+            if schema is FinalReviewResult:
+                return FinalReviewResult(verdict="ready", case_map_notes="mock",
+                                         findings=[])
+            return _mock_review_plan(user)
+        if kind == "review_permission":
+            from .schemas import PermissionVerdict
+            return PermissionVerdict(reason="mock: permitted")
+        if kind == "review_edit":
+            return _mock_review_edit(user)
         raise ValueError(kind)
     return stub
+
+
+def _mock_review_plan(user):
+    """The oracle's editing review: a fixed plan read off the legality index
+    that exercises every executable action (flips, shifts, a swap, an edge
+    rewrite, a claim rewrite, a gate proposal with its fallback, a record)."""
+    import re
+
+    from .schemas import FindingStance, ReviewAction, ReviewFinding, ReviewResult
+    idx = user.split("LEGALITY INDEX:", 1)[-1]
+    links = re.findall(r"^  (\S+)->(\S+): (promotes|inhibits), (\w+); (.*)$", idx, flags=re.M)
+    reports = re.findall(r"^  report of (\S+): [^,]+, (\w+)$", idx, flags=re.M)
+    claims = re.findall(r"^  (\S+): branch [^;]*; claim; ", idx, flags=re.M)
+    gates = re.findall(r"^  (\S+) on (\S+)->(\S+); cluster ", idx, flags=re.M)
+    refs = re.findall(r"^(P\d+) ", user.split("AUTOMATED READERS' FINDINGS", 1)[-1], flags=re.M)
+    names = [b[2] for b in C.FACTOR_BINS]
+
+    def near(band):
+        i = names.index(band)
+        return names[i + 1] if i + 1 < len(names) else names[i - 1]
+    used, out = set(), []
+
+    def add(sev, cat, items, action, fallback=None):
+        out.append(ReviewFinding(id=f"F{len(out) + 1}", severity=sev, category=cat,
+                                 items=items, quote="(mock)", why_it_misleads="(mock)",
+                                 action=action, fallback=fallback or ReviewAction()))
+    free = [lk for lk in links]
+    for s, t, _d, band, rest in free:
+        if (s, t) in used:
+            continue
+        used.add((s, t))
+        add("critical", "sign", [f"{s}->{t}"], ReviewAction(type="flip_sign", items=[s, t]))
+        break
+    for s, t, _d, band, rest in free:
+        if (s, t) in used:
+            continue
+        used.add((s, t))
+        add("major", "relative_strength", [f"{s}->{t}"],
+            ReviewAction(type="shift_weight", items=[s, t], to_band=near(band)))
+        break
+    for s, t, _d, band, rest in free:
+        m = re.search(r"swap_weights with (\S+?)[;,]", rest + ";")
+        if (s, t) in used or not m or (m.group(1), t) in used:
+            continue
+        used |= {(s, t), (m.group(1), t)}
+        add("major", "relative_strength", [f"{s}->{t}", f"{m.group(1)}->{t}"],
+            ReviewAction(type="swap_weights", items=[t, s, m.group(1)]))
+        break
+    for s, t, _d, band, rest in free:
+        if (s, t) in used:
+            continue
+        used.add((s, t))
+        add("major", "non_parent_mechanism", [f"{s}->{t}"],
+            ReviewAction(type="regen_relation", items=[s, t]))
+        break
+    if reports:
+        add("major", "relative_strength", [reports[0][0]],
+            ReviewAction(type="shift_report", items=[reports[0][0]],
+                         to_band=near(reports[0][1])))
+    if len(reports) > 1:
+        add("critical", "report_direction", [reports[1][0]],
+            ReviewAction(type="flip_report", items=[reports[1][0]]))
+    busy = {x for k in used for x in k} | {r[0] for r in reports[:2]}
+    for c in claims:
+        if c not in busy:
+            add("major", "claim_meaning", [c], ReviewAction(type="rewrite_claim", items=[c]))
+            break
+    if gates:
+        g, _s, t = gates[0]
+        add("major", "gate_alone", [g], ReviewAction(type="delete_gate", items=[g]),
+            ReviewAction(type="regen_gate_text", items=[g, t]))
+    add("minor", "prose", [], ReviewAction(type="record"))
+    return ReviewResult(verdict="not_ready", case_map_notes="mock",
+                        findings_list=[FindingStance(ref=r, stance="endorse", reason="mock")
+                                       for r in refs],
+                        findings=out)
+
+
+def _mock_review_edit(user):
+    """The oracle's minimal edit: a flipped link's clauses trade places (at
+    q = 0.5 the new up factor is the old down factor and vice versa), a
+    flipped report's factor marker is inverted; anything else is kept."""
+    import re
+
+    from .schemas import EditedClauses
+    m1 = re.search(r"^  if_true(?: \([^)]*\))?: (.*)$", user, flags=re.M)
+    m2 = re.search(r"^  if_false(?: \([^)]*\))?: (.*)$", user, flags=re.M)
+    if m1 and m2:
+        a, b = m1.group(1), m2.group(1)
+        if "reversed" in user:
+            return EditedClauses(if_true=b.replace("absent", "holding"),
+                                 if_false=a.replace("holding", "absent"))
+        return EditedClauses(if_true=a, if_false=b)
+    m = re.search(r'^  effect \("Given this, …"\): (.*)$', user, flags=re.M)
+    eff = m.group(1) if m else "the record moves the claim's odds"
+    if "OTHER WAY" in user:
+        f = re.search(r"factor ([0-9.eE+-]+)", eff)
+        if f:
+            eff = eff.replace(f.group(0), f"factor {1.0 / float(f.group(1))!r}")
+    return EditedClauses(effect=eff)
 
 
 def _mock_factor_clause(factor, when_true):
@@ -1393,6 +1538,16 @@ def main():
     ap.add_argument("--log", dest="log_path", default=None,
                     help="write full inputs/outputs to this CSV (default: a "
                          "new <out>/api_log_<YYYYMMDD-HHMMSS>.csv per run)")
+    ap.add_argument("--review", action=argparse.BooleanOptionalAction,
+                    default=False,
+                    help="stage 4, the whole-graph review: one review of the "
+                         "whole decorated graph, one round of edits (numbers "
+                         "first), then every check over the new graph and a "
+                         "fresh final review (docs/graph-review-spec.md). "
+                         "Default off")
+    ap.add_argument("--review-seed", type=int, default=0,
+                    help="seed of the noise in the numbers a review band "
+                         "shift sets (default 0)")
     ap.add_argument("--env-file", default=None,
                     help="load credentials (e.g. ANTHROPIC_API_KEY) from "
                          "this KEY=VALUE file before running")
@@ -1473,16 +1628,28 @@ def main():
               checkpoint_path=checkpoint_path, resume=args.resume,
               log=stream,
               hypothesis=args.hypothesis,
-              evidence_observed=args.evidence_observed)
+              evidence_observed=args.evidence_observed,
+              review=args.review, review_seed=args.review_seed)
 
     written_qc = []
     if res.get("qc") is not None:
-        (out / "qc_report.json").write_text(json.dumps(res["qc"], indent=2))
+        (out / "qc_report.json").write_text(json.dumps(res["qc"], indent=2, default=str))
         written_qc = ["qc_report.json"]
     if res.get("document") is not None:
         # the decorated document (pf's writer), the main output
         (out / DOCUMENT_FILE).write_text(res["document"])
         written = [DOCUMENT_FILE, *written_qc]
+        if res.get("review") is not None:
+            (out / "decorated-causal-graph.pre-review.json").write_text(
+                res["document_pre_review"])
+            (out / "qc_report.pre-review.json").write_text(
+                json.dumps(res["qc_pre_review"], indent=2, default=str))
+            (out / "review.json").write_text(
+                json.dumps(res["review"], indent=2, default=str))
+            if res.get("review_markdown"):
+                (out / "review.md").write_text(res["review_markdown"])
+            written += ["decorated-causal-graph.pre-review.json",
+                        "qc_report.pre-review.json", "review.json", "review.md"]
         try:
             causal_graph.render_png(res["document"], out / "causal-graph.png",
                                     title=out.name)

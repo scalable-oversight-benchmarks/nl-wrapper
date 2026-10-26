@@ -1,0 +1,1679 @@
+"""Stage 4: the whole-graph review (docs/graph-review-spec.md, draft 10).
+
+After the decoration pipeline has finished, one model reads the WHOLE
+decorated graph against the rubric (docs/graph-review-rubric.md) with the
+pipeline's own unresolved findings, and picks one edit per finding from a
+fixed catalogue. Code pre-screens the plan (legality, merging,
+contradictions, limits by priority), asks a permission check per edit,
+stages each edit on a working copy, writes the texts it needs, and commits
+it only when everything it needs succeeded. Then, in parallel and
+independently, every pipeline check runs once over the whole new graph
+(the sweep) and a fresh review reads the new graph with the rubric alone.
+
+Two principles govern every edit (user rulings): INTERNAL CONSISTENCY of
+the invented world, and NUMBERS FIRST — fit the number to the text; text is
+changed only when no number edit resolves the finding.
+
+Entry points: `review_decoration` (in-process, from `pipeline.run(...,
+review=True)`) and `review_folder` / `python -m nl_wrapper.review <run
+folder>` over a finished run (rebuilt from its checkpoint).
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import random
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import calibration as C
+from . import causal_graph, describe, reasons
+from . import qc as qc_checks
+from .decoration import (
+    DETS,
+    GATES,
+    KEEP,
+    NODE_GATES,
+    STEP1_DETS,
+    TEXT_DETS,
+    TEXT_GATES,
+    structure_qc_report,
+)
+from .schemas import EditedClauses, FinalReviewResult, PermissionVerdict, ReviewResult
+from .util import trunc as _trunc
+
+# ── the catalogue and its limits (spec §6, §7) ─────────────────────────────
+
+NUMBER_ACTIONS = ("shift_weight", "swap_weights", "shift_report",
+                  "flip_sign", "flip_report")
+EDGE_TEXT_ACTIONS = ("regen_relation", "regen_gate_text", "regen_part_text",
+                     "regen_report_effect")
+RESTRICTED_ACTIONS = ("regen_credence", "regen_observation", "rewrite_claim",
+                      "rewrite_definition")
+STRUCTURE_ACTIONS = ("add_edge", "delete_edge", "delete_node", "delete_part",
+                     "delete_gate")
+ALL_ACTIONS = (*NUMBER_ACTIONS, *EDGE_TEXT_ACTIONS, *RESTRICTED_ACTIONS,
+               *STRUCTURE_ACTIONS, "record")
+
+LIMITS = {"number": 10, "restricted": 5}
+K_SHIFT = 2                       # a target band at most 2 steps away
+SIZE_CAP = 50                     # claims; reports do not count
+SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
+#: zero-call screens re-run on the final text at R0 (no stale ledger)
+_SCREENS = DETS
+#: pipeline checks whose findings compare whole strands: shown, record-only
+RECORD_ONLY_CHECKS = ("cluster_gate",)
+#: weights of the change-size count (spec §7.2): a number or an edge text
+#: is 1, a claim-side text 3 (other texts were written against it)
+W_NUMBER, W_EDGE, W_CLAIM_SIDE = 1, 1, 3
+#: sizes of the structure proposals (user's figures; proposals only in v1)
+STRUCTURE_SIZE = {"add_edge": 4, "delete_edge": 4, "delete_gate": 5,
+                  "delete_node": 6, "delete_part": 6}
+
+BAND_NAMES = tuple(b[2] for b in C.FACTOR_BINS)
+
+RUBRIC_PATH = Path(__file__).resolve().parent.parent / "docs" / "graph-review-rubric.md"
+
+
+def rubric(part="A"):
+    """The rubric text: Part A (judging, every review) or "AB" (judging +
+    the editing actions, the editing review only)."""
+    text = RUBRIC_PATH.read_text()
+    head, sep, b = text.partition("\n# Part B")
+    if part == "A":
+        return head.strip()
+    return (head + sep + b).strip()
+
+
+# ── bands and numbers ───────────────────────────────────────────────────────
+
+def band_index(name):
+    """The FACTOR_BINS index of a scale word, or None."""
+    name = (name or "").strip().lower()
+    for i, n in enumerate(BAND_NAMES):
+        if n == name:
+            return i
+    return None
+
+
+def link_band(edge):
+    """The band index of a skeleton edge's stronger half (qc's definition)."""
+    return qc_checks.link_strength_band(edge)
+
+
+def report_band(lr):
+    """(direction, band index) of a report's LR+."""
+    return C.factor_bin_index(lr)
+
+
+def band_factor(index, rng):
+    """A factor NEAR the band's median (its measured representative), with
+    noise drawn uniformly in log space within ±1/2 of the distance from the
+    median to the nearer band edge (user, 2026-10-23), so it never leaves the
+    band. The open top band draws within ×0.8–×1.25 of its median."""
+    lo, hi, _name, _words, rep = C.FACTOR_BINS[index]
+    if math.isinf(hi):
+        f = rep * math.exp(rng.uniform(math.log(0.8), math.log(1.25)))
+        return max(f, lo * 1.0001)
+    dist = min(math.log(rep) - math.log(lo), math.log(hi) - math.log(rep))
+    f = rep * math.exp(rng.uniform(-0.5, 0.5) * dist)
+    return min(max(f, lo * 1.0001), hi * 0.9999)
+
+
+def item_rng(seed, key):
+    """A per-item RNG seeded by the run's seed and the item (reproducible)."""
+    h = hashlib.sha256(f"{seed}:{key}".encode()).hexdigest()
+    return random.Random(int(h[:16], 16))
+
+
+def weight_for_factor(factor, q, sign):
+    """The weight (bits) whose STRONGER half is `factor` for a cause of
+    implicit prior `q`: up = 2^((1−q)w), 1/down = 2^(qw)."""
+    m = max(q, 1.0 - q) or 1.0
+    return math.copysign(math.log2(factor) / m, sign)
+
+
+# ── the state the review works on ───────────────────────────────────────────
+
+@dataclass
+class ReviewState:
+    """One review: the live Decoration `d`, the committed document text
+    (`doc`; every edit is staged on a fresh copy of it), and the bookkeeping
+    of what was edited."""
+    d: object
+    doc: str
+    seed: int = 0
+    compose: dict = field(default_factory=dict)
+    evidence_observed: str = "true"
+    log: object = print
+    edited: set = field(default_factory=set)      # ("node"|"edge"|"evidence", ref)
+    fitted: set = field(default_factory=set)      # number-fitted text items
+    edits: list = field(default_factory=list)     # metadata.review edits
+
+    @property
+    def client(self):
+        return self.d.client
+
+    def say(self, line):
+        self.d.lines.append(line)
+        self.log(f"    {line}")
+
+
+def _q(d, nid):
+    """A cause's implicit prior as the skeleton's factors encode it."""
+    for e in d.graph["edges"]:
+        if e["source"] == nid and e.get("up") and e.get("down") and e["up"] != e["down"]:
+            w = math.log2(e["up"] / e["down"])
+            if w:
+                return math.log2(e["down"]) / -w
+    return causal_graph.Q_DEFAULT
+
+
+def _hyp(d):
+    return d.hyp_id
+
+
+def _gate_key(d, g, y):
+    """The (gate, source, target) key of gate `g` on a link into `y`."""
+    for key in d.gate_keys:
+        if key[0] == g and key[2] == y:
+            return key
+    return None
+
+
+def _whole_of(d, part):
+    for w, ps in d.parts_of.items():
+        if part in ps:
+            return w
+    return None
+
+
+def _links_at(d, x):
+    """Every causal link with `x` at one end (skeleton keys)."""
+    return [k for k in d.emap if x in k]
+
+
+def _gate_cluster(d, g):
+    """The claims of gate `g`'s cluster (its tag and tags nested under it)."""
+    tag = next((n.get("cluster") for n in d.graph["nodes"] if n["id"] == g), None)
+    if tag is None:
+        return {g}
+    return {n["id"] for n in d.graph["nodes"]
+            if n.get("cluster") == tag or str(n.get("cluster", "")).startswith(f"{tag}.")}
+
+
+# ── R0: the findings list and the legality index ────────────────────────────
+
+def _item_label(kind, ref):
+    if kind == "edge":
+        return f"{ref[0]}->{ref[1]}"
+    if kind == "evidence":
+        return f"report of {ref}"
+    return str(ref)
+
+
+def findings_list(d, qc_final):
+    """Every residual and advisory flag the pipeline left (QC report
+    `final`), numbered P1…Pn, with the zero-call screens re-run on the
+    current text so nothing stale is reported. Each entry: {ref, check,
+    status: residual|advisory|warning, items, note, record_only}."""
+    from .pipeline import _issue_targets
+    out = []
+
+    def add(check, f, status):
+        if isinstance(f, dict):
+            note = (f.get("note") or f.get("carrier") or f.get("phrase")
+                    or f.get("kind") or "flagged")
+        else:
+            note = "flagged"
+        items = [_item_label(k, r) for k, r in _issue_targets(check, f)]
+        out.append({"ref": f"P{len(out) + 1}", "check": check, "status": status,
+                    "items": items, "note": " ".join(str(note).split()),
+                    "record_only": check in RECORD_ONLY_CHECKS})
+
+    gl = d.glossary
+    for det in _SCREENS:
+        for f in d.try_(f"review screen {det.name}", lambda det=det: det.check(d, gl), []) or []:
+            add(det.name, f, "residual")
+        if det.warnings:
+            for f in d.try_(f"review screen {det.name} warnings",
+                            lambda det=det: det.warnings(d, gl), []) or []:
+                add(det.name, f, "warning")
+    for g in GATES:
+        entry = (qc_final or {}).get(g.report_key) or {}
+        for f in entry.get("remaining") or []:
+            add(g.report_key, f, "residual")
+        for f in entry.get("advisory") or []:
+            add(g.report_key, f, "advisory")
+    for group, ids in ((qc_final or {}).get("unwritten") or {}).items():
+        for ident in ids:
+            out.append({"ref": f"P{len(out) + 1}", "check": "unwritten",
+                        "status": "residual", "items": [str(ident)],
+                        "note": f"no {group} text was ever written",
+                        "record_only": False})
+    return out
+
+
+def findings_list_text(plist):
+    if not plist:
+        return "(none)"
+    lines = []
+    for p in plist:
+        tag = {"residual": "confirmed, left unfixed",
+               "advisory": "NOT confirmed by a second reading",
+               "warning": "a warning"}.get(p["status"], p["status"])
+        ro = " — record only (compares whole branches)" if p["record_only"] else ""
+        lines.append(f"{p['ref']} [{', '.join(p['items']) or '-'}] {p['note']} "
+                     f"({tag}){ro}")
+    return "\n".join(lines)
+
+
+def legality(d):
+    """Per-item legality facts the reviewer's plan must respect (and the
+    pre-screen enforces): {"claims": {...}, "links": {...}, "reports": {...},
+    "definitions": {...}, "gates": {...}}."""
+    hyp = _hyp(d)
+    nodes = {n["id"]: n for n in d.graph["nodes"]}
+    parents, children = {n: [] for n in nodes}, {n: [] for n in nodes}
+    for (s, t) in d.emap:
+        parents[t].append(s)
+        children[s].append(t)
+    gate_nodes = {k[0] for k in d.gate_keys}
+    gated = {(k[1], k[2]): k[0] for k in d.gate_keys}
+    claims = {}
+    for nid, n in nodes.items():
+        role = ("hypothesis" if nid == hyp else
+                "gate condition on " + ", ".join(
+                    f"{k[1]}->{k[2]}" for k in d.gate_keys if k[0] == nid)
+                if nid in gate_nodes else
+                f"definition whole ({', '.join(d.parts_of[nid])})" if nid in d.parts_of else
+                f"part of {_whole_of(d, nid)}" if _whole_of(d, nid) else "claim")
+        claims[nid] = {"branch": n.get("cluster", ""), "role": role,
+                       "parents": sorted(parents[nid]), "children": sorted(children[nid]),
+                       "restricted_ok": nid != hyp}
+    links = {}
+    for (s, t), e in d.emap.items():
+        b = link_band(e)
+        same_sign = [x for x in parents[t] if x != s and (s, t) in d.emap
+                     and (x, t) in d.emap
+                     and (d.emap[(x, t)]["up"] > 1) == (e["up"] > 1)]
+        links[(s, t)] = {"band": BAND_NAMES[b] if b is not None else None,
+                         "direction": "promotes" if e["up"] > 1 else "inhibits",
+                         "swap_with": sorted(same_sign),
+                         "gated_by": gated.get((s, t)),
+                         "touches_hypothesis": hyp in (s, t)}
+    reports = {}
+    for nid, ev in (d.graph.get("evidence") or {}).items():
+        if ev.get("p_if") is None or nid not in nodes:
+            continue
+        dr, bi = report_band(ev["lr_plus"])
+        reports[nid] = {"band": BAND_NAMES[bi], "direction":
+                        "supports its claim" if dr == "up" else "counts against its claim"}
+    defs = {w: {"operator": next((c.get("operator") for c in d.graph.get("conjunctions") or []
+                                  if c["target"] == w), None),
+                "parts": list(ps), "delete_part_proposable": len(ps) >= 3}
+            for w, ps in d.parts_of.items()}
+    gates = {k[0]: {"link": f"{k[1]}->{k[2]}", "cluster": sorted(_gate_cluster(d, k[0])),
+                    "delete_gate_proposable": len(_gate_cluster(d, k[0])) == 1}
+             for k in d.gate_keys}
+    return {"claims": claims, "links": links, "reports": reports,
+            "definitions": defs, "gates": gates}
+
+
+def legality_text(leg):
+    out = ["CLAIMS (id: branch; role; parents → children):"]
+    for nid, c in leg["claims"].items():
+        extra = "" if c["restricted_ok"] else "; NO restricted edits (the hypothesis)"
+        out.append(f"  {nid}: branch {c['branch'] or '-'}; {c['role']}; "
+                   f"{', '.join(c['parents']) or '-'} → {', '.join(c['children']) or '-'}{extra}")
+    out.append("CAUSAL LINKS (number edits allowed on every one, the hypothesis's included):")
+    for (s, t), lk in leg["links"].items():
+        sw = (f"; swap_weights with {', '.join(lk['swap_with'])}" if lk["swap_with"]
+              else "; no swap partner (no same-direction co-cause)")
+        gt = f"; controlled by gate {lk['gated_by']} (cannot be deleted)" if lk["gated_by"] else ""
+        out.append(f"  {s}->{t}: {lk['direction']}, {lk['band']}{sw}{gt}")
+    out.append("REPORTS (shift_report / flip_report on every one):")
+    for nid, r in leg["reports"].items():
+        out.append(f"  report of {nid}: {r['direction']}, {r['band']}")
+    if leg["definitions"]:
+        out.append("DEFINITIONS:")
+        for w, df in leg["definitions"].items():
+            out.append(f"  {w} = {df['operator']}({', '.join(df['parts'])}); "
+                       + ("delete_part may be proposed" if df["delete_part_proposable"]
+                          else "delete_part NOT legal (two parts)"))
+    if leg["gates"]:
+        out.append("GATES:")
+        for g, gi in leg["gates"].items():
+            out.append(f"  {g} on {gi['link']}; cluster {', '.join(gi['cluster'])}; "
+                       + ("delete_gate may be proposed" if gi["delete_gate_proposable"]
+                          else "delete_gate NOT legal (other claims in its cluster)"))
+    out.append("STRUCTURE EDITS are proposals only (recorded, never carried out).")
+    return "\n".join(out)
+
+
+# ── prompts ─────────────────────────────────────────────────────────────────
+
+_OUTPUT_EDIT = """\
+OUTPUT. Return:
+- verdict: "ready" or "not_ready";
+- case_map_notes: a short map of the branches;
+- findings_list: one entry per automated finding P1, P2, … with stance
+  "endorse" or "dismiss" and a reason;
+- findings: your findings. Each has an id (F1, F2, …), severity
+  (critical / major / minor), category, items (claim ids and "x->y" links),
+  quote (the words at fault), why_it_misleads, ONE action and an optional
+  fallback (used only if the action is refused; leave its type empty for
+  none). An action has `type` (one of the actions in Part B), `items` in the
+  action's order, `to_band` for a shift (a scale word), `direction` for
+  add_edge, `also_resolves` (other finding ids, for a structure proposal)
+  and a rationale. Use type "record" for minor findings and for anything the
+  actions cannot fix. Name scale words, never numbers.
+Action item orders: shift_weight / flip_sign / regen_relation / add_edge /
+delete_edge: [cause, outcome]; swap_weights: [outcome, cause_a, cause_b];
+shift_report / flip_report / regen_report_effect / regen_credence /
+regen_observation / rewrite_claim / delete_node: [claim];
+regen_gate_text: [gate, outcome]; regen_part_text: [part, whole];
+rewrite_definition: [the whole or the part to rewrite]; delete_part:
+[part]; delete_gate: [gate]; record: []."""
+
+_OUTPUT_FINAL = """\
+OUTPUT. Return a verdict ("ready" / "not_ready"), a short map of the
+branches, and your findings: id, severity, category, items, quote and
+why_it_misleads. Propose no edits."""
+
+
+def review_system():
+    return rubric("AB") + "\n\n" + _OUTPUT_EDIT
+
+
+def final_system():
+    return rubric("A") + "\n\n" + _OUTPUT_FINAL
+
+
+def review_message(doc, plist, leg):
+    return ("THE CASE — the decorated graph JSON:\n" + _compact(doc)
+            + "\n\nAUTOMATED READERS' FINDINGS (stance required on each):\n"
+            + findings_list_text(plist)
+            + "\n\nLEGALITY INDEX:\n" + legality_text(leg))
+
+
+def final_message(doc):
+    return "THE CASE — the decorated graph JSON:\n" + _compact(doc)
+
+
+def _compact(doc):
+    return json.dumps(json.loads(doc), separators=(",", ":"), ensure_ascii=False)
+
+
+PERMISSION_TASK = """\
+You are the PERMISSION CHECK for one proposed edit to the case below. The
+editing review found a problem and proposes ONE edit. Answer, reading the
+whole case:
+- defect_real: is the problem real, judged by the rubric above?
+- edit_fixes_it: does the proposed edit fix it?
+- creates_problem: would the edit create another problem anywhere in the
+  case (a contradiction, a new hidden link, a strength that now reads
+  wrong elsewhere)?
+- sign_mismatch_clear: for a flip only — read the text WITH ITS CLAIMS; is
+  there a CLEAR mismatch between the direction it conveys and the number?
+  (For any other edit answer true.)
+Give a one-paragraph reason."""
+
+
+def permission_system(doc):
+    return (rubric("A") + "\n\n" + PERMISSION_TASK
+            + "\n\nTHE CASE — the decorated graph JSON:\n" + _compact(doc))
+
+
+EDIT_SYSTEM = """\
+You make ONE MINIMAL EDIT to an existing text of a fictional case file.
+Keep the text as it is — its account, its facts, its wording — and change
+only what the instruction names. Never add a new fact, actor, record or
+number; never mention another claim of the case.
+""" + reasons.PLAIN_LANGUAGE_RULE + """
+Return only the fields asked for; leave the others empty."""
+
+
+# ── step 1: the review call ─────────────────────────────────────────────────
+
+def run_review(client, doc, plist, leg):
+    return client.structured(kind="review", schema=ReviewResult,
+                             system=review_system(),
+                             user=review_message(doc, plist, leg))
+
+
+def run_final_review(client, doc):
+    return client.structured(kind="review", schema=FinalReviewResult,
+                             system=final_system(), user=final_message(doc))
+
+
+# ── step 2: the pre-screen ──────────────────────────────────────────────────
+
+@dataclass
+class Planned:
+    """One finding's chosen action after the pre-screen."""
+    finding: object                 # ReviewFinding
+    index: int                      # the reviewer's order
+    action: object = None           # the ReviewAction taken (or None)
+    status: str = "pending"         # pending / record / proposal / refused / ...
+    reason: str = ""
+    size: int = 0
+    fallback_used: bool = False
+
+    @property
+    def severity(self):
+        return SEVERITY_RANK.get((self.finding.severity or "").lower(), 2)
+
+
+def _kind(a):
+    t = a.type
+    if t in NUMBER_ACTIONS:
+        return "number"
+    if t in EDGE_TEXT_ACTIONS:
+        return "edge_text"
+    if t in RESTRICTED_ACTIONS:
+        return "restricted"
+    if t in STRUCTURE_ACTIONS:
+        return "structure"
+    if t == "record":
+        return "record"
+    return "unknown"
+
+
+def _need(a, n):
+    if len(a.items) != n:
+        return f"{a.type} takes {n} item(s), got {list(a.items)}"
+    return None
+
+
+def check_action(st, a):
+    """Static legality of one action on the current graph: None (legal) or
+    the reason it is refused."""
+    d, hyp = st.d, _hyp(st.d)
+    t = a.type
+    if t not in ALL_ACTIONS:
+        return f"unknown action {t!r}"
+    nodes = {n["id"] for n in d.graph["nodes"]}
+    ev = d.graph.get("evidence") or {}
+    if t == "record":
+        return None
+    if t in ("shift_weight", "flip_sign", "regen_relation"):
+        if (bad := _need(a, 2)):
+            return bad
+        k = tuple(a.items)
+        if k not in d.emap:
+            return f"no causal link {k[0]}->{k[1]}"
+        if t == "shift_weight":
+            bi, cur = band_index(a.to_band), link_band(d.emap[k])
+            if bi is None:
+                return f"unknown scale word {a.to_band!r}"
+            if cur is None or bi == cur:
+                return "the target band equals the current band"
+            if abs(bi - cur) > K_SHIFT:
+                return f"{BAND_NAMES[cur]} → {a.to_band} is more than {K_SHIFT} steps"
+        return None
+    if t == "swap_weights":
+        if (bad := _need(a, 3)):
+            return bad
+        y, x1, x2 = a.items
+        if x1 == x2 or (x1, y) not in d.emap or (x2, y) not in d.emap:
+            return f"{x1} and {x2} are not two causes of {y}"
+        if (d.emap[(x1, y)]["up"] > 1) != (d.emap[(x2, y)]["up"] > 1):
+            return "the two links run in opposite directions"
+        return None
+    if t in ("shift_report", "flip_report", "regen_report_effect", "regen_observation"):
+        if (bad := _need(a, 1)):
+            return bad
+        x = a.items[0]
+        if x not in ev or ev[x].get("p_if") is None:
+            return f"{x} has no report"
+        if t == "shift_report":
+            bi = band_index(a.to_band)
+            _dr, cur = report_band(ev[x]["lr_plus"])
+            if bi is None:
+                return f"unknown scale word {a.to_band!r}"
+            if bi == cur:
+                return "the target band equals the current band"
+            if abs(bi - cur) > K_SHIFT:
+                return f"more than {K_SHIFT} steps"
+        if t == "regen_observation" and x == hyp:
+            return "no restricted edit on the hypothesis"
+        return None
+    if t == "regen_gate_text":
+        if (bad := _need(a, 2)):
+            return bad
+        if _gate_key(d, *a.items):
+            return None
+        return f"no gate {a.items[0]} on a link into {a.items[1]}"
+    if t == "regen_part_text":
+        if (bad := _need(a, 2)):
+            return bad
+        if tuple(a.items) in d.conj_pairs:
+            return None
+        return f"{a.items[0]} is not a part of {a.items[1]}"
+    if t in ("regen_credence", "rewrite_claim"):
+        if (bad := _need(a, 1)):
+            return bad
+        x = a.items[0]
+        if x not in nodes:
+            return f"no claim {x}"
+        if x == hyp:
+            return "no restricted edit on the hypothesis"
+        return None
+    if t == "rewrite_definition":
+        if (bad := _need(a, 1)):
+            return bad
+        x = a.items[0]
+        if x == hyp:
+            return "no restricted edit on the hypothesis"
+        if x not in d.parts_of and _whole_of(d, x) is None:
+            return f"{x} is neither a definition's whole nor one of its parts"
+        return None
+    return None                     # structure: judged by check_proposal
+
+
+def check_proposal(st, a):
+    """Legality of a STRUCTURE proposal (G1–G5, spec §6.3) on the current
+    graph; it is recorded either way and never carried out."""
+    d, hyp = st.d, _hyp(st.d)
+    t, it = a.type, list(a.items)
+    nodes = {n["id"]: n for n in d.graph["nodes"]}
+    undirected = {n: set() for n in nodes}
+    for (s, tt) in d.emap:
+        undirected[s].add(tt)
+        undirected[tt].add(s)
+    for c in d.graph.get("conjunctions") or []:
+        for s in c["sources"]:
+            undirected[s].add(c["target"])
+            undirected[c["target"]].add(s)
+    for g, s, tt in d.gate_keys:
+        undirected[g].add(tt)
+        undirected[tt].add(g)
+
+    def connected_without(drop_nodes=(), drop_pairs=()):
+        drop_nodes, drop_pairs = set(drop_nodes), {frozenset(p) for p in drop_pairs}
+        seen, stack = set(), [hyp]
+        while stack:
+            v = stack.pop()
+            if v in seen or v in drop_nodes:
+                continue
+            seen.add(v)
+            stack += [w for w in undirected[v] if w not in seen and w not in drop_nodes
+                      and frozenset((v, w)) not in drop_pairs]
+        return seen == set(nodes) - drop_nodes
+
+    if t == "add_edge":
+        if len(it) != 2 or any(x not in nodes for x in it):
+            return "add_edge takes two claims"
+        x, y = it
+        if hyp in (x, y):
+            return "no link may be added at the hypothesis"
+        cx, cy = nodes[x].get("cluster"), nodes[y].get("cluster")
+        if cx is None or cx != cy:
+            return "a link may be added only within one cluster"
+        if (x, y) in d.emap or (y, x) in d.emap:
+            return "the two claims are already linked"
+        if any(x in k or y in k for k in d.gate_keys if k[0] in (x, y)):
+            return "no link into or out of a gate condition"
+        # G1: y must not already reach x
+        down = {s: [] for s in nodes}
+        for (s, tt) in d.emap:
+            down[s].append(tt)
+        seen, stack = set(), [y]
+        while stack:
+            v = stack.pop()
+            if v == x:
+                return "the link would close a directed cycle"
+            if v not in seen:
+                seen.add(v)
+                stack += down.get(v, [])
+        return None
+    if t == "delete_edge":
+        if len(it) != 2 or tuple(it) not in d.emap:
+            return "no such causal link"
+        if any((k[1], k[2]) == tuple(it) for k in d.gate_keys):
+            return "a gate-controlled link cannot be deleted"
+        return None if connected_without(drop_pairs=[it]) else "the deletion would cut claims off"
+    if t in ("delete_node", "delete_part", "delete_gate"):
+        if len(it) != 1 or it[0] not in nodes:
+            return f"{t} takes one claim"
+        x = it[0]
+        if x == hyp:
+            return "the hypothesis cannot be deleted"
+        if t == "delete_node" and (x in d.parts_of or _whole_of(d, x)
+                                   or any(k[0] == x for k in d.gate_keys)):
+            return "use delete_part / delete_gate for definitions and gates"
+        if t == "delete_part":
+            w = _whole_of(d, x)
+            if w is None:
+                return f"{x} is not a definition part"
+            if len(d.parts_of[w]) < 3:
+                return "the whole would keep fewer than two parts"
+        if t == "delete_gate":
+            if not any(k[0] == x for k in d.gate_keys):
+                return f"{x} is not a gate"
+            if len(_gate_cluster(d, x)) != 1:
+                return "the gate's cluster has other claims"
+        drop = _gate_cluster(d, x) if t == "delete_gate" else {x}
+        return None if connected_without(drop_nodes=drop) else "the deletion would cut claims off"
+    return "not a structure action"
+
+
+def _touch_keys(st, a):
+    """The items an action touches (for merging), plus the number quantities
+    it changes (for contradictions)."""
+    d, t, it = st.d, a.type, list(a.items)
+    keys, quants = set(), {}
+    if t in ("shift_weight", "flip_sign", "regen_relation") and len(it) == 2:
+        keys.add(("link", it[0], it[1]))
+        if t != "regen_relation":
+            quants[("w", it[0], it[1])] = t
+    elif t == "swap_weights" and len(it) == 3:
+        y, x1, x2 = it
+        keys |= {("link", x1, y), ("link", x2, y)}
+        quants[("w", x1, y)] = quants[("w", x2, y)] = t
+    elif t in ("shift_report", "flip_report", "regen_report_effect", "regen_observation"):
+        keys.add(("report", it[0]))
+        if t in ("shift_report", "flip_report"):
+            quants[("r", it[0])] = t
+    elif t == "regen_gate_text":
+        k = _gate_key(d, *it)
+        if k:
+            keys |= {("gate",) + k, ("link", k[1], k[2])}
+    elif t == "regen_part_text":
+        keys.add(("part", it[0], it[1]))
+    elif t == "regen_credence":
+        keys.add(("cred", it[0]))
+    elif t in ("rewrite_claim", "rewrite_definition"):
+        targets = [it[0]]
+        if t == "rewrite_definition":
+            w = it[0] if it[0] in d.parts_of else _whole_of(d, it[0])
+            targets = [it[0], w]
+        for x in targets:
+            keys |= {("claim", x), ("cred", x), ("report", x)}
+            keys |= {("link",) + k for k in _links_at(d, x)}
+            keys |= {("gate",) + k for k in d.gate_keys if x in k}
+            keys |= {("part", s, tt) for s, tt in d.conj_pairs if x in (s, tt)}
+    return keys, quants
+
+
+def action_size(st, a):
+    """The individual changes an action makes, cascade included (spec §7.2,
+    dynamic: counted on the current graph)."""
+    d, t, it = st.d, a.type, list(a.items)
+    if t in ("shift_weight", "shift_report"):
+        return W_NUMBER
+    if t == "swap_weights":
+        return 2 * W_NUMBER
+    if t == "flip_sign":
+        gated = any((k[1], k[2]) == tuple(it) for k in d.gate_keys)
+        return W_NUMBER + W_EDGE + (W_EDGE if gated else 0)
+    if t == "flip_report":
+        return W_NUMBER + W_EDGE
+    if t in EDGE_TEXT_ACTIONS:
+        return W_EDGE
+    if t == "regen_credence":
+        return W_CLAIM_SIDE
+    if t == "regen_observation":
+        return W_CLAIM_SIDE + W_EDGE
+
+    def cascade(x, all_parts=False):
+        n = len(_links_at(d, x)) + sum(1 for k in d.gate_keys if (k[1], k[2]) in _links_at(d, x))
+        if all_parts and x in d.parts_of:
+            n += len(d.parts_of[x])
+        elif _whole_of(d, x):
+            n += 1
+        n += 1 if x in (d.graph.get("evidence") or {}) else 0       # its effect clause
+        return W_CLAIM_SIDE + n * W_EDGE + 2 * W_CLAIM_SIDE          # + credence + observation
+    if t == "rewrite_claim":
+        return cascade(it[0])
+    if t == "rewrite_definition":
+        return cascade(it[0], all_parts=True) + W_CLAIM_SIDE        # + a possible second fix
+    return STRUCTURE_SIZE.get(t, 0)
+
+
+def prescreen(st, result):
+    """Choose each finding's legal action (else its fallback, else record),
+    merge actions that touch one item into units, refuse contradictions, and
+    admit units by priority within the limits. Returns (units, planned):
+    `units` is a list of lists of Planned, in execution order."""
+    planned = []
+    for i, f in enumerate(result.findings):
+        p = Planned(finding=f, index=i)
+        for a, is_fb in ((f.action, False), (f.fallback, True)):
+            if not a or not a.type:
+                continue
+            k = _kind(a)
+            if k == "structure":
+                why = check_proposal(st, a)
+                p.action, p.status = a, "proposal"
+                p.reason = "legal proposal" if why is None else f"illegal proposal: {why}"
+                p.size = action_size(st, a)
+                p.fallback_used = is_fb
+                if is_fb or not (f.fallback and f.fallback.type):
+                    break
+                # a proposal is recorded; its fallback is what gets carried out
+                planned.append(p)
+                p = Planned(finding=f, index=i)
+                continue
+            why = check_action(st, a)
+            if why is None:
+                p.action, p.fallback_used = a, is_fb
+                p.status = "record" if k == "record" else "pending"
+                p.size = action_size(st, a)
+                break
+            p.reason = (p.reason + "; " if p.reason else "") + f"{a.type} refused: {why}"
+        if p.action is None:
+            p.status = "record"
+        planned.append(p)
+    live = [p for p in planned if p.status == "pending"]
+    # contradictions on one quantity
+    by_q = {}
+    for p in live:
+        for q, t in _touch_keys(st, p.action)[1].items():
+            by_q.setdefault(q, []).append((p, t))
+    for q, entries in by_q.items():
+        if len(entries) < 2:
+            continue
+        kinds = [t for _p, t in entries]
+        bad = ("flip_sign" in kinds or "flip_report" in kinds)
+        if not bad and all(t in ("shift_weight", "shift_report") for t in kinds):
+            dirs = {(band_index(p.action.to_band) or 0) > _current_band(st, q) for p, _t in entries}
+            bad = len(dirs) > 1
+        if bad:
+            for p, _t in entries:
+                p.status, p.reason = "refused", "contradictory edits on one quantity"
+    live = [p for p in planned if p.status == "pending"]
+    # merge by touched items (union-find)
+    parent = list(range(len(live)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    owner = {}
+    for i, p in enumerate(live):
+        for k in _touch_keys(st, p.action)[0]:
+            if k in owner:
+                parent[find(i)] = find(owner[k])
+            else:
+                owner[k] = i
+    groups = {}
+    for i, p in enumerate(live):
+        groups.setdefault(find(i), []).append(p)
+    units = sorted(groups.values(), key=lambda u: (
+        min(p.severity for p in u), sum(p.size for p in u), min(p.index for p in u)))
+    # limits, by priority
+    used = {"number": 0, "restricted": 0}
+    admitted = []
+    for u in units:
+        need = {"number": sum(_kind(p.action) == "number" for p in u),
+                "restricted": sum(_kind(p.action) == "restricted" for p in u)}
+        if all(used[k] + need[k] <= LIMITS[k] for k in used):
+            for k in used:
+                used[k] += need[k]
+            admitted.append(u)
+        else:
+            for p in u:
+                p.status, p.reason = "not_applied", "over the round's limit"
+    return admitted, planned
+
+
+def _current_band(st, q):
+    d = st.d
+    if q[0] == "w":
+        return link_band(d.emap[(q[1], q[2])]) or 0
+    return report_band((d.graph.get("evidence") or {})[q[1]]["lr_plus"])[1]
+
+
+# ── step 3: the permission check ────────────────────────────────────────────
+
+def describe_action(a):
+    t, it = a.type, list(a.items)
+    base = {"shift_weight": lambda: (f"move the link {it[0]}->{it[1]} to {a.to_band} "
+                                     "(same direction); its text stays"),
+            "swap_weights": lambda: (f"exchange the strengths of {it[1]}->{it[0]} and "
+                                     f"{it[2]}->{it[0]}; texts stay"),
+            "shift_report": lambda: (f"move the report of {it[0]} to {a.to_band} "
+                                     "(same direction); its text stays"),
+            "flip_sign": lambda: (f"reverse the direction of {it[0]}->{it[1]} at the same "
+                                  "strength; its direction words follow"),
+            "flip_report": lambda: (f"make the report of {it[0]} count the other way at "
+                                    "the same strength"),
+            "regen_relation": lambda: f"rewrite the account of {it[0]}->{it[1]}",
+            "regen_gate_text": lambda: f"rewrite gate {it[0]}'s text about the link into {it[1]}",
+            "regen_part_text": lambda: f"rewrite part {it[0]}'s text for the whole {it[1]}",
+            "regen_report_effect": lambda: (f"rewrite the 'Given this, …' clause of "
+                                            f"{it[0]}'s report"),
+            "regen_credence": lambda: f"rewrite {it[0]}'s starting-credence text",
+            "regen_observation": lambda: f"rewrite {it[0]}'s report (its observation)",
+            "rewrite_claim": lambda: (f"rewrite claim {it[0]} (smallest change), then "
+                                      "every text around it"),
+            "rewrite_definition": lambda: (f"rewrite definition member {it[0]}, then "
+                                           "check the whole structure")}
+    return base.get(t, lambda: t)()
+
+
+def permission(st, system, units):
+    """Ask the permission check of every unit's edits, in parallel; an edit
+    refused by a confirmed objection is recorded, never staged."""
+    d = st.d
+
+    def ask(p):
+        f, a = p.finding, p.action
+        flip = a.type in ("flip_sign", "flip_report")
+        user = (f"FINDING ({f.severity}, {f.category}) on {', '.join(f.items)}:\n"
+                f"  quoted: {f.quote}\n  why it misleads: {f.why_it_misleads}\n\n"
+                f"PROPOSED EDIT: {describe_action(a)}.\n  rationale: {a.rationale}"
+                + ("\n\nThis is a FLIP: answer sign_mismatch_clear carefully." if flip else ""))
+
+        def judge(i):
+            return st.client.structured(kind="review_permission",
+                                        schema=PermissionVerdict,
+                                        system=system, user=user)
+
+        def flags(v):
+            ok = (v.defect_real and v.edit_fixes_it and not v.creates_problem
+                  and (v.sign_mismatch_clear or not flip))
+            return set() if ok else {"refuse"}
+        return qc_checks.majority(judge, flags)
+    jobs = [p for u in units for p in u if _kind(p.action) in ("number", "edge_text", "restricted")]
+    with ThreadPoolExecutor(max_workers=max(1, min(8, d.workers))) as ex:
+        res = list(ex.map(lambda p: d.try_(f"permission {p.finding.id}", lambda: ask(p),
+                                           (set(), set(), [])), jobs))
+    for p, (conf, _unconf, verdicts) in zip(jobs, res):
+        p.permission = [v.model_dump() for v in verdicts]
+        if "refuse" in conf:
+            p.status = "refused"
+            p.reason = "permission refused: " + "; ".join(
+                v.reason for v in verdicts if v.reason)[:400]
+    return [[p for p in u if p.status == "pending"] for u in units]
+
+
+# ── steps 4–6: stage, write, commit ─────────────────────────────────────────
+
+def _refresh_numbers(st, doc):
+    """Copy the numbers of document `doc` into the live skeleton (edges'
+    factors, gates, reports, starting credences), structure unchanged."""
+    d = st.d
+    sk = causal_graph.skeleton(causal_graph.load(doc, hypothesis=d.hyp_id),
+                               evidence_observed=st.evidence_observed)
+    edges = {(e["source"], e["target"]): e for e in sk["edges"]}
+    for k, e in d.emap.items():
+        if k in edges:
+            for f in ("up", "down", "gate", "gate_id"):
+                if f in edges[k]:
+                    e[f] = edges[k][f]
+    gates = {(g["node"], g["source"], g["target"]): g for g in sk.get("gates") or []}
+    for g in d.graph.get("gates") or []:
+        new = gates.get((g["node"], g["source"], g["target"]))
+        if new:
+            g.update(new)
+    for nid, ev in (sk.get("evidence") or {}).items():
+        if nid in (d.graph.get("evidence") or {}):
+            d.graph["evidence"][nid].update(ev)
+    cred = {n["id"]: n["credence"] for n in sk["nodes"]}
+    for n in d.graph["nodes"]:
+        if n["id"] in cred:
+            n["credence"] = cred[n["id"]]
+
+
+def _snapshot(d):
+    return {"annotations": dict(d.annotations), "relations": dict(d.relations),
+            "blurbs": dict(d.blurbs), "evidence": copy.deepcopy(d.evidence_texts),
+            "gate_texts": copy.deepcopy(d.gate_texts),
+            "constituents": dict(d.constituent_texts), "gen_errors": len(d.gen_errors)}
+
+
+def _restore(st, snap):
+    d = st.d
+    d.annotations.clear()
+    d.annotations.update(snap["annotations"])
+    d.relations, d.blurbs = snap["relations"], snap["blurbs"]
+    d.evidence_texts, d.gate_texts = snap["evidence"], snap["gate_texts"]
+    d.constituent_texts = snap["constituents"]
+    d.glossary = d.glossary_now()
+    _refresh_numbers(st, st.doc)
+
+
+class UnitFailed(Exception):
+    pass
+
+
+def _feedback(p):
+    f = p.finding
+    return (f"- the whole-case review found ({f.severity}): {f.why_it_misleads}"
+            + (f" (the words at fault: \"{f.quote}\")" if f.quote else "")
+            + (f"\n- what to change: {p.action.rationale}" if p.action.rationale else ""))
+
+
+def _stage_numbers(st, graph, p):
+    """Apply one number edit to the pf graph; returns the edit record."""
+    a, it = p.action, list(p.action.items)
+    t = a.type
+    if t in ("shift_weight", "flip_sign"):
+        x, y = it
+        w = causal_graph.edge_weight(graph, x, y)
+        if t == "flip_sign":
+            new = -w
+        else:
+            q = st.q.get(x, causal_graph.Q_DEFAULT)
+            fac = band_factor(band_index(a.to_band), item_rng(st.seed, f"w:{x}->{y}"))
+            new = weight_for_factor(fac, q, w)
+        rec = causal_graph.set_edge_weights(graph, y, {x: new})
+        st.edited.add(("edge", (x, y)))
+        if t == "shift_weight":
+            st.fitted.add(("edge", (x, y)))
+        return {"action": t, "items": it, **rec}
+    if t == "swap_weights":
+        y, x1, x2 = it
+        w1, w2 = causal_graph.edge_weight(graph, x1, y), causal_graph.edge_weight(graph, x2, y)
+        rec = causal_graph.set_edge_weights(graph, y, {x1: w2, x2: w1})
+        st.edited |= {("edge", (x1, y)), ("edge", (x2, y))}
+        st.fitted |= {("edge", (x1, y)), ("edge", (x2, y))}
+        return {"action": t, "items": it, **rec}
+    x = it[0]
+    p1, p0 = causal_graph.report_rows(graph, x)
+    if t == "flip_report":
+        rec = causal_graph.set_report_rows(graph, x, p0, p1)
+    else:
+        lr = p1 / p0
+        fac = band_factor(band_index(a.to_band), item_rng(st.seed, f"r:{x}"))
+        lr_new = fac if lr >= 1 else 1.0 / fac
+        n1, n0 = lr_new * p0, p0
+        if not n1 < 0.999:
+            n1, n0 = p1, p1 / lr_new
+        if not (0.0 < n0 < 1.0 and 0.0 < n1 < 1.0):
+            raise UnitFailed(f"report of {x}: no probabilities give LR+ {lr_new:.3g}")
+        rec = causal_graph.set_report_rows(graph, x, n1, n0)
+        st.fitted.add(("evidence", x))
+    st.edited.add(("evidence", x))
+    return {"action": t, "items": it, **rec}
+
+
+def _edit_clauses(st, what, user):
+    """One minimal edit call; returns EditedClauses."""
+    return st.client.structured(kind="review_edit", schema=EditedClauses,
+                                system=EDIT_SYSTEM + f"\n\nWorld: {st.d.topic.world}",
+                                user=user)
+
+
+def _band_words(factor):
+    dr, word = C.factor_to_phrase(factor)
+    return f"{'RAISES' if dr == 'up' else 'LOWERS' if dr == 'down' else 'leaves'} the odds ({word})"
+
+
+def fix_relation_direction(st, s, t, note=None):
+    """Rewrite only the direction words of the relation s->t to match its
+    (new) numbers; the account is kept."""
+    d = st.d
+    old = d.relations.get((s, t))
+    parts = reasons.split_factor_relation(old or "")
+    if not parts:
+        raise UnitFailed(f"{s}->{t} has no relation text to fix")
+    e = d.emap[(s, t)]
+    user = (f"The account of how a cause acts on an outcome.\n"
+            f"  cause: \"{d.glossary[s]}\"\n  outcome: \"{d.glossary[t]}\"\n"
+            f"  if_true (\"Should the cause hold, …\"): {parts[0]}\n"
+            f"  if_false (\"Should it not, …\"): {parts[1]}\n\n"
+            f"The link's direction was reversed. Now: if_true {_band_words(e['up'])}; "
+            f"if_false {_band_words(e['down'])}.\n"
+            "INSTRUCTION: keep each clause's account; change only the words "
+            "that say which way the odds of the outcome move, so each clause "
+            "says the direction above (keep the strength word). Return if_true "
+            "and if_false (without the 'Should …' openers)."
+            + (f"\nAlso: {note}" if note else ""))
+    for _ in range(2):
+        out = _edit_clauses(st, "relation", user)
+        text = reasons.assemble_factor_relation(out.if_true, out.if_false)
+        if reasons.is_framed_relation(text) and all(
+                4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
+            d.relations[(s, t)] = text
+            st.edited.add(("edge", (s, t)))
+            return text
+        user += "\n\nYour previous answer was malformed: return two clauses of 8-30 words."
+    raise UnitFailed(f"the direction fix of {s}->{t} failed validation")
+
+
+def fix_gate_direction(st, key, note=None):
+    d = st.d
+    gt = d.gate_texts.get(key)
+    if not gt:
+        return None
+    g = d.gate_keys[key]
+    user = (f"A gate's text: how a cause acts on an outcome WHILE THE GATE HOLDS.\n"
+            f"  gate: \"{d.glossary[key[0]]}\"\n  cause: \"{d.glossary[key[1]]}\"\n"
+            f"  outcome: \"{d.glossary[key[2]]}\"\n"
+            f"  if_true: {gt['if_true']}\n  if_false: {gt['if_false']}\n\n"
+            f"The controlled link's direction was reversed. Now, while the gate "
+            f"holds: if_true {_band_words(g['up'])}; if_false {_band_words(g['down'])}.\n"
+            "INSTRUCTION: keep each clause's account; change only the words that "
+            "say which way the odds move. Return if_true and if_false."
+            + (f"\nAlso: {note}" if note else ""))
+    for _ in range(2):
+        out = _edit_clauses(st, "gate", user)
+        if all(4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
+            d.gate_texts[key] = {"if_true": reasons._unframed(out.if_true),
+                                 "if_false": reasons._unframed(out.if_false),
+                                 "text": reasons.assemble_gate_relation(
+                                     describe.quote(d.glossary[key[1]]),
+                                     out.if_true, out.if_false)}
+            st.edited.add(("edge", (key[0], key[2])))
+            return d.gate_texts[key]
+    raise UnitFailed(f"the direction fix of gate {key[0]} failed validation")
+
+
+def rewrite_effect(st, x, instruction):
+    """Rewrite only the "Given this, …" clause of x's report (its
+    observation fixed)."""
+    d = st.d
+    ev = d.evidence_texts.get(x)
+    if not ev:
+        raise UnitFailed(f"{x} has no report text")
+    fac = (d.graph.get("evidence") or {})[x].get("factor") or d.graph["evidence"][x]["lr_plus"]
+    user = (f"A report on file and what it does to its claim.\n"
+            f"  claim: \"{d.glossary[x]}\"\n  observation: \"{ev['observation']}\"\n"
+            f"  effect (\"Given this, …\"): {ev['effect']}\n\n"
+            f"The report now {_band_words(fac)} of the claim.\n"
+            f"INSTRUCTION: {instruction} Return only `effect` (8-30 words, "
+            "starting lowercase, with its own subject; not starting with 'given').")
+    for _ in range(2):
+        out = _edit_clauses(st, "effect", user)
+        n = len(out.effect.split())
+        if 4 <= n <= 40 and not reasons.effect_clause_problem(out.effect):
+            ev = dict(ev, effect=reasons._unframed(out.effect))
+            ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
+                                                   ev.get("effect_if_absent") or None)
+            d.evidence_texts[x] = ev
+            st.edited.add(("evidence", x))
+            return ev
+        user += "\n\nYour previous answer was malformed; fix it."
+    raise UnitFailed(f"the effect clause of {x} failed validation")
+
+
+def _regen_relations(st, keys, note):
+    d = st.d
+    by_chunk = {}
+    for k in keys:
+        by_chunk.setdefault(d.owner[d.narr[k]], set()).add(k)
+    for cid, ks in by_chunk.items():
+        got = d.write_relations(cid, ks, feedback=note, desc=f"review relation regen for {cid}")
+        ok = d.framed(got, "review relation regen")
+        missing = ks - set(ok)
+        if missing:
+            raise UnitFailed("relation text not written: "
+                             + ", ".join(f"{s}->{t}" for s, t in sorted(missing)))
+        d.relations.update(ok)
+        st.edited |= {("edge", k) for k in ks}
+
+
+def _regen_gate(st, key, note):
+    d = st.d
+    got = reasons.gate_texts_chunk(st.client, d.graph, d.by_id[d.owner[key[0]]], d.glossary,
+                                   d.topic, feedback=note, only={key})
+    if key not in got:
+        raise UnitFailed(f"gate text of {key[0]} not written")
+    d.gate_texts[key] = got[key]
+    st.edited.add(("edge", (key[0], key[2])))
+
+
+def _regen_parts(st, whole, keys, note):
+    d = st.d
+    got = reasons.constituent_texts_chunk(st.client, d.graph, d.by_id[d.owner[whole]],
+                                          d.glossary, d.topic, feedback=note, only=set(keys))
+    missing = set(keys) - set(got)
+    if missing:
+        raise UnitFailed("part text not written: " + ", ".join(f"{s}->{t}" for s, t in missing))
+    d.constituent_texts.update(got)
+    st.edited |= {("edge", k) for k in keys}
+
+
+def _regen_credence(st, x, note):
+    d = st.d
+    other = [b for nid, b in d.blurbs.items() if nid != x]
+    got = reasons.blurbs_chunk(st.client, d.graph, d.by_id[d.owner[x]], d.glossary, d.topic,
+                               internal=reasons.internal_ids(d.graph), used=other,
+                               feedback=note, only={x})
+    if x not in got:
+        raise UnitFailed(f"starting-credence text of {x} not written")
+    d.blurbs[x] = got[x]
+    st.edited.add(("node", x))
+
+
+def _regen_observation(st, x, note):
+    d = st.d
+    got = reasons.evidence_chunk(st.client, d.graph, d.by_id[d.owner[x]], d.glossary,
+                                 d.topic, used=d.used_reports(exclude={x}), feedback=note,
+                                 only={x}, names=d.register_names())
+    if x not in got:
+        raise UnitFailed(f"report of {x} not written")
+    d.evidence_texts[x] = got[x]
+    st.edited.add(("evidence", x))
+
+
+def _gate_by_name(name):
+    return next(g for g in GATES if g.name == name)
+
+
+def _recheck(st, gate_name, key):
+    """One gate's confirmed findings on one item, as repair feedback lines."""
+    d = st.d
+    g = _gate_by_name(gate_name)
+    if not g.enabled(d):
+        return []
+    _ks, fails = g.run(d, st.client, d.glossary, {key}, False)
+    lines = []
+    for f in fails:
+        if f.get("advisory") or f.get("kind") == "gate_error":
+            continue
+        lines += [line for _k, _kind, line in g.route(d, f)]
+    return lines
+
+
+def _rewrite_claim_text(st, x, note):
+    """Rewrite one claim (the smallest change) through the pipeline's
+    re-annotation; raises when nothing changed."""
+    d = st.d
+    cid = d.owner[x]
+    before = d.glossary.get(x)
+    new = d.reannotate(cid, {x}, note + KEEP, d.glossary_now(), dict(d.relations))
+    d.annotations[cid] = new
+    d.glossary = d.glossary_now()
+    if d.glossary.get(x) in (None, before):
+        raise UnitFailed(f"the rewrite of {x} returned no new text")
+    st.edited.add(("node", x))
+
+
+def _claim_cascade(st, x, notes, *, all_parts=False, done=None):
+    """After claim x changed: rewrite every edge text at x (relations in and
+    out, gate texts on them, its part texts, its report's effect clause),
+    then re-check its starting-credence text and observation and rewrite
+    them in the same step when flagged (A4)."""
+    d = st.d
+    done = done if done is not None else set()
+    tell = f"- the claim {x} was rewritten; write this text for its current wording"
+    rel = [k for k in _links_at(d, x) if k not in done]
+    if rel:
+        _regen_relations(st, rel, "\n".join([tell, *[notes.get(("link",) + k, "") for k in rel]]))
+        done |= set(rel)
+    for key in [k for k in d.gate_keys if (k[1], k[2]) in _links_at(d, x) or x in k]:
+        if ("gate",) + key in done or key not in d.gate_texts:
+            continue
+        _regen_gate(st, key, "\n".join([tell, notes.get(("gate",) + key, "")]))
+        done.add(("gate",) + key)
+    w = x if (all_parts and x in d.parts_of) else _whole_of(d, x)
+    if w is not None:
+        keys = ([(s, w) for s in d.parts_of[w]] if (all_parts and x in d.parts_of)
+                else [(x, w)])
+        keys = [k for k in keys if k not in done]
+        if keys:
+            _regen_parts(st, w, keys, "\n".join(
+                [tell, *[notes.get(("part",) + k, "") for k in keys]]))
+            done |= set(keys)
+    obs_lines = _recheck(st, "observation", x) if x in d.evidence_texts else []
+    cred_lines = _recheck(st, "credence", x) if x in d.blurbs else []
+    if x in d.blurbs and not reasons.frame_ok(d.blurbs[x], d.glossary[x]):
+        # the starting-credence text quotes the claim: a reworded claim
+        # always needs it rewritten, whatever the re-check says
+        cred_lines = [*cred_lines, f"- the claim {x} was reworded; the text "
+                                   f"must speak of the claim as it now stands"]
+    if cred_lines:
+        _regen_credence(st, x, "\n".join([tell, *cred_lines]))
+    if obs_lines:
+        _regen_observation(st, x, "\n".join([tell, *obs_lines]))
+    elif x in d.evidence_texts:
+        rewrite_effect(st, x, "the claim was reworded: keep the account and make the "
+                              "clause read on the claim as it now stands.")
+    done.add(("report", x))
+    return done
+
+
+def _rewrite_definition(st, target, note, notes):
+    """`rewrite_definition` (spec §6.6): rewrite the target, sanity-check the
+    whole structure (the definition gate), fix the SAME target again with the
+    check's findings if flagged, re-check once; only then cascade."""
+    d = st.d
+    w = target if target in d.parts_of else _whole_of(d, target)
+    _rewrite_claim_text(st, target, note)
+    lines = _recheck(st, "definition", w)
+    if lines:
+        _rewrite_claim_text(st, target, "\n".join([note, "- the structure check found:", *lines]))
+        lines = _recheck(st, "definition", w)
+        if lines:
+            raise UnitFailed(f"definition {w} still fails its sanity check: "
+                             + _trunc(" ".join(lines), 300))
+    _claim_cascade(st, target, notes, all_parts=(target == w))
+
+
+def execute_unit(st, unit):
+    """Stage, write and commit one unit; nothing of a failed unit is kept."""
+    d = st.d
+    snap = _snapshot(d)
+    edited0, fitted0 = set(st.edited), set(st.fitted)
+    graph = causal_graph.graph_from_document(st.doc)
+    numbers, log = [], []
+    try:
+        for p in unit:
+            if _kind(p.action) == "number":
+                numbers.append(_stage_numbers(st, graph, p))
+        new_doc = causal_graph.check_document(graph) if numbers else st.doc
+        if numbers:
+            _refresh_numbers(st, new_doc)
+        notes = {}
+        for p in unit:
+            for k in _touch_keys(st, p.action)[0]:
+                notes[k] = (notes.get(k, "") + "\n" + _feedback(p)).strip()
+        done = set()
+        for p in sorted(unit, key=lambda p: ("rewrite" not in p.action.type, p.index)):
+            a, it, note = p.action, list(p.action.items), _feedback(p)
+            t = a.type
+            if t == "flip_sign":
+                if tuple(it) not in done:
+                    fix_relation_direction(st, it[0], it[1])
+                    done.add(tuple(it))
+                key = next((k for k in d.gate_keys if (k[1], k[2]) == tuple(it)), None)
+                if key:
+                    fix_gate_direction(st, key)
+            elif t == "flip_report":
+                rewrite_effect(st, it[0], "the report now counts the OTHER WAY: keep the "
+                                          "account and change only the words that say "
+                                          "which way the claim's odds move.")
+            elif t == "rewrite_claim":
+                _rewrite_claim_text(st, it[0], note)
+                done |= _claim_cascade(st, it[0], notes, done=done)
+            elif t == "rewrite_definition":
+                _rewrite_definition(st, it[0], note, notes)
+                done |= {("report", it[0])} | set(_links_at(d, it[0]))
+            elif t == "regen_relation" and tuple(it) not in done:
+                _regen_relations(st, [tuple(it)], notes.get(("link",) + tuple(it), note))
+                done.add(tuple(it))
+            elif t == "regen_gate_text":
+                key = _gate_key(d, *it)
+                if ("gate",) + key not in done:
+                    _regen_gate(st, key, note)
+                    done.add(("gate",) + key)
+            elif t == "regen_part_text" and tuple(it) not in done:
+                _regen_parts(st, it[1], [tuple(it)], note)
+                done.add(tuple(it))
+            elif t == "regen_report_effect" and ("report", it[0]) not in done:
+                rewrite_effect(st, it[0], f"fix this problem: {p.finding.why_it_misleads} "
+                                          f"{a.rationale}".strip())
+            elif t == "regen_credence" and ("cred", it[0]) not in done:
+                _regen_credence(st, it[0], note)
+            elif t == "regen_observation" and ("report", it[0]) not in done:
+                _regen_observation(st, it[0], note)
+                done.add(("report", it[0]))
+        errs = d.gen_errors[snap["gen_errors"]:]
+        if errs:
+            raise UnitFailed("writer errors: " + "; ".join(e["error"] for e in errs)[:600])
+    except Exception as exc:             # nothing half-done is committed
+        log = [f"{type(exc).__name__}: {exc}",
+               *(f"writer error: {e['stage']}: {e['error']}"
+                 for e in d.gen_errors[snap["gen_errors"]:])]
+        _restore(st, snap)
+        st.edited, st.fitted = edited0, fitted0
+        for p in unit:
+            p.status = "carry_over"
+            p.reason = "unit failed: " + _trunc(log[0], 300)
+            p.failure_log = log
+        return False
+    st.doc = new_doc
+    st.edits += numbers
+    for p in unit:
+        p.status = "committed"
+    return True
+
+
+# ── step 7: the sweep and the final review ──────────────────────────────────
+
+def sweep(st):
+    """Every pipeline check, judged ONCE over the whole new graph, no
+    repairs. Returns the structured report (the pipeline's `final` shape
+    under "final"); the pipeline's own report is left as it was."""
+    d = st.d
+    saved = copy.deepcopy(d.report)
+    d.judged = {g.name: {} for g in GATES}
+    d.report = {"mode": saved.get("mode"), "semantics": saved.get("semantics")}
+    d.ctx("review:sweep")
+    d.run_phase("claims", STEP1_DETS, NODE_GATES, 0, register=True)
+    d.run_phase("texts", TEXT_DETS, TEXT_GATES, 0, register=True)
+    d.report["unwritten"] = {k: [("->".join(x) if isinstance(x, tuple) else x) for x in v]
+                             for k, v in d.unwritten().items() if k != "reason"}
+    out = structure_qc_report(d.report)
+    out.setdefault("final", {})["unwritten"] = d.report["unwritten"]
+    d.report = saved
+    return out
+
+
+def document_text(st, qc_final=None):
+    """The decorated document from the current state (pipeline writer)."""
+    from .pipeline import _write_document
+    d = st.d
+    comp = st.compose or {}
+    gold = describe.enrich(d.graph, d.glossary, blurbs=d.blurbs, relations=d.relations,
+                           credence_template=comp.get("credence_template", True),
+                           relation_template=comp.get("relation_template", True),
+                           credence_reason=comp.get("credence_reason", True),
+                           relation_reason=comp.get("relation_reason", True),
+                           evidence_texts=d.evidence_texts, gate_texts=d.gate_texts,
+                           constituent_texts=d.constituent_texts)
+    loaded = causal_graph.load(st.doc, hypothesis=d.hyp_id)
+    return _write_document(loaded, gold, evidence_observed=st.evidence_observed,
+                           compose=comp, qc_final=qc_final,
+                           setting=getattr(d.topic, "world", None))
+
+
+def strip_for_final(doc):
+    """The graph the final review reads: no review markers and no pipeline
+    notes (`metadata.unresolved`), so it reads the case cold."""
+    j = json.loads(doc)
+    (j.get("metadata") or {}).pop("review", None)
+    for item in [*j.get("variables", []), *j.get("edges", [])]:
+        m = item.get("metadata") or {}
+        for k in ("review", "review_edited", "unresolved"):
+            m.pop(k, None)
+    return json.dumps(j, indent=2, ensure_ascii=False)
+
+
+# ── step 8: the report ──────────────────────────────────────────────────────
+
+def _items_of_unresolved(final):
+    from .pipeline import unresolved_items
+    return {k: v for k, v in unresolved_items(final or {}).items()}
+
+
+def final_report(st, planned, pre_final, swept, final):
+    """Merge the sweep and the final review against the pre-review state."""
+    pre = _items_of_unresolved(pre_final)
+    post = _items_of_unresolved(swept.get("final"))
+    by_design, regress, spill, persist = {}, {}, {}, {}
+    for item, lines in post.items():
+        design = [ln for ln in lines if ln.startswith("band_words") and item in st.fitted]
+        rest = [ln for ln in lines if ln not in design]
+        if design:
+            by_design[item] = design
+        if not rest:
+            continue
+        if item in pre:
+            persist[item] = rest
+        elif item in st.edited:
+            regress[item] = rest
+        else:
+            spill[item] = rest
+    cleared = {item: lines for item, lines in pre.items() if item not in post}
+    final_items = {}
+    for f in final.findings:
+        for i in f.items:
+            final_items.setdefault(i, set()).add(f.category)
+    r1 = []
+    for p in planned:
+        f = p.finding
+        persists = any(f.category in final_items.get(i, ()) for i in f.items)
+        state = ("fixed" if p.status == "committed" and not persists else
+                 "persisting" if p.status == "committed" else
+                 p.status)
+        r1.append({"id": f.id, "severity": f.severity, "category": f.category,
+                   "items": list(f.items), "action": p.action.type if p.action else None,
+                   "status": p.status, "outcome": state, "reason": p.reason})
+    agree = sorted({i for i in final_items} & {_item_label(k, r) for k, r in post})
+
+    def lab(d_):
+        return {_item_label(k, r): v for (k, r), v in d_.items()}
+    open_cm = [f for f in final.findings if f.severity in ("critical", "major")]
+    issues = len(open_cm) + sum(len(v) for v in persist.values()) + \
+        sum(len(v) for v in regress.values()) + sum(len(v) for v in spill.values())
+    return {"verdict": final.verdict, "issues": issues,
+            "round1": r1, "regressions": lab(regress), "spill_over": lab(spill),
+            "persisting": lab(persist), "cleared": lab(cleared),
+            "band_words_left_by_design": lab(by_design),
+            "agreement": agree,
+            "proposals": [{"id": p.finding.id, "action": p.action.type,
+                           "items": list(p.action.items), "legal": p.reason == "legal proposal",
+                           "note": p.reason, "also_resolves": list(p.action.also_resolves)}
+                          for p in planned if p.status == "proposal"]}
+
+
+def render_md(review, report):
+    r = review["round1"]
+    lines = ["# Whole-graph review", "",
+             f"Round 1 verdict: **{r['verdict']}** · final verdict: "
+             f"**{report['verdict']}** · issues: {report['issues']}", "",
+             "## Round 1 findings", ""]
+    for x in report["round1"]:
+        lines.append(f"- **{x['id']}** ({x['severity']}, {x['category']}) "
+                     f"[{', '.join(x['items'])}] — {x['action'] or 'record'}: "
+                     f"{x['outcome']}{(' — ' + x['reason']) if x['reason'] else ''}")
+    for title, key in (("Regressions (edited items, newly flagged)", "regressions"),
+                       ("Spill-over (untouched items, newly flagged)", "spill_over"),
+                       ("Persisting", "persisting"),
+                       ("Band words left by design after a number fit",
+                        "band_words_left_by_design")):
+        lines += ["", f"## {title}", ""]
+        lines += [f"- {k}: " + "; ".join(v) for k, v in report[key].items()] or ["- none"]
+    lines += ["", "## Final review findings", ""]
+    lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
+              f"[{', '.join(f['items'])}]: {f['why_it_misleads']}"
+              for f in review["final"]["findings"]] or ["- none"]
+    lines += ["", "## Structure proposals", ""]
+    lines += [f"- {x['id']}: {x['action']} {x['items']} — {x['note']}"
+              for x in report["proposals"]] or ["- none"]
+    return "\n".join(lines) + "\n"
+
+
+def _annotate_document(doc, st, report, final):
+    """Add metadata.review, per-item review_edited and the final review's
+    findings as `review:` lines to the document."""
+    j = json.loads(doc)
+    j.setdefault("metadata", {})["review"] = {
+        "verdict": final.verdict, "edits": st.edits,
+        "proposals": report["proposals"]}
+    edge_items = {(e["source"], e["target"]): e for e in j.get("edges", [])}
+    var_items = {v["id"]: v for v in j.get("variables", [])}
+    evidence_edge = {v["evidence_for"]: edge_items.get((v["evidence_for"], v["id"]))
+                     for v in j.get("variables", []) if v.get("evidence_for")}
+
+    def target(kind, ref):
+        return (var_items.get(ref) if kind == "node" else
+                evidence_edge.get(ref) if kind == "evidence" else edge_items.get(tuple(ref)))
+    for kind, ref in st.edited:
+        it = target(kind, ref)
+        if it is not None:
+            it.setdefault("metadata", {})["review_edited"] = True
+    for f in final.findings:
+        for i in f.items:
+            kind, ref = (("edge", tuple(i.split("->", 1))) if "->" in i else ("node", i))
+            it = target(kind, ref)
+            if it is not None:
+                lines = it.setdefault("metadata", {}).setdefault("unresolved", [])
+                lines.append(f"review: ({f.severity}, {f.category}) {f.why_it_misleads}")
+    return json.dumps(j, indent=2, ensure_ascii=False) + "\n"
+
+
+# ── entry points ────────────────────────────────────────────────────────────
+
+def review_decoration(d, document, qc_report, *, seed=0, compose=None,
+                      evidence_observed="true", report_only=False, log=print):
+    """Run the whole-graph review on a finished decoration. `d` is the live
+    Decoration, `document` its decorated JSON, `qc_report` the pipeline's
+    structured QC report. Returns {"document", "pre_review_document",
+    "review", "qc_report"}."""
+    n_claims = len(d.graph["nodes"])
+    if n_claims > SIZE_CAP:
+        log(f"    review skipped: {n_claims} claims > the size cap {SIZE_CAP}")
+        return {"document": document, "pre_review_document": document,
+                "review": {"skipped": f"{n_claims} claims > {SIZE_CAP}"},
+                "qc_report": qc_report}
+    d.ckpt = None                    # never overwrite the run's checkpoint mid-review
+    st = ReviewState(d=d, doc=document, seed=seed, compose=compose or {},
+                     evidence_observed=evidence_observed, log=log)
+    st.q = {nid: n.q for nid, n in causal_graph.load(document, hypothesis=d.hyp_id).nodes.items()}
+    pre_final = (qc_report or {}).get("final") or {}
+    u0 = d.client.usage_total()
+    d.ctx("review:setup")
+    plist = findings_list(d, pre_final)
+    leg = legality(d)
+    st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
+    d.ctx("review:1")
+    result = d.try_("whole-graph review", lambda: run_review(st.client, document, plist, leg))
+    if result is None:
+        return {"document": document, "pre_review_document": document,
+                "review": {"error": "the review call failed",
+                           "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
+    st.say(f"review round 1: verdict {result.verdict}, {len(result.findings)} finding(s)")
+    units, planned = ([], [Planned(finding=f, index=i, status="record")
+                           for i, f in enumerate(result.findings)]) if report_only \
+        else prescreen(st, result)
+    if units:
+        d.ctx("review:permission")
+        units = permission(st, permission_system(document), units)
+        d.ctx("review:edits")
+        for u in units:
+            if u:
+                ok = execute_unit(st, u)
+                st.say(f"review unit [{', '.join(p.finding.id for p in u)}]: "
+                       + ("committed" if ok else f"carried over — {u[0].reason}"))
+    new_doc = document_text(st)                    # the case as the final review reads it
+    d.ctx("review:final")
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        f_sweep = ex.submit(sweep, st)
+        f_final = ex.submit(lambda: d.try_("final review", lambda: run_final_review(
+            st.client, strip_for_final(new_doc))))
+        swept, final = f_sweep.result(), f_final.result()
+    if final is None:
+        final = FinalReviewResult(verdict="unknown", findings=[])
+    report = final_report(st, planned, pre_final, swept, final)
+    out_doc = _annotate_document(document_text(st, qc_final=swept.get("final")), st, report, final)
+    u1 = d.client.usage_total()
+    review = {
+        "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
+                   "findings_list": [s.model_dump() for s in result.findings_list],
+                   "ledger": plist,
+                   "findings": [f.model_dump() for f in result.findings],
+                   "plan": [{"id": p.finding.id,
+                             "action": p.action.model_dump() if p.action else None,
+                             "fallback_used": p.fallback_used, "size": p.size,
+                             "status": p.status, "reason": p.reason,
+                             "permission": getattr(p, "permission", None),
+                             "failure_log": getattr(p, "failure_log", None)}
+                            for p in planned]},
+        "edits": st.edits,
+        "sweep": swept,
+        "final": final.model_dump(),
+        "report": report,
+        "usage": {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
+                  if isinstance(u1.get(k), (int, float))},
+    }
+    qc_out = dict(qc_report or {})
+    qc_out["review"] = {"usage": review["usage"], "round1_verdict": result.verdict,
+                        "findings": len(result.findings),
+                        "committed": sum(p.status == "committed" for p in planned),
+                        "carried_over": sum(p.status == "carry_over" for p in planned)}
+    qc_out["final_report"] = report
+    st.say(f"review: {qc_out['review']['committed']} edit(s) committed, final verdict "
+           f"{final.verdict}, {report['issues']} issue(s)")
+    return {"document": out_doc, "pre_review_document": document, "review": review,
+            "qc_report": qc_out, "markdown": render_md(review, report)}
+
+
+def load_folder(folder, client, *, workers=8, log=print, scratch=None):
+    """Rebuild a finished run's Decoration from its folder (document +
+    checkpoint), without touching the folder's own checkpoint."""
+    import shutil
+
+    from . import pipeline
+    from .decoration import Decoration
+    folder = Path(folder)
+    doc = (folder / pipeline.DOCUMENT_FILE).read_text()
+    loaded = causal_graph.load(doc)
+    graph = causal_graph.skeleton(loaded, evidence_observed="true")
+    ck_src = folder / "decoration_checkpoint.json"
+    ck = Path(scratch or folder) / "review_checkpoint.json"
+    shutil.copyfile(ck_src, ck)
+    from . import chunking
+    hyp_id, chunks = chunking.chunk_graph(graph)
+    if pipeline._load_checkpoint(str(ck), chunks, hyp_id) is None:
+        raise SystemExit(f"{ck_src}: the checkpoint does not match this document")
+    p = pipeline._prepare(client, graph, checkpoint_path=str(ck), resume=True,
+                          concurrency=workers, log=log)
+    pre = p["preload"] or {}
+    d = Decoration(client, graph, p["chunks"], p["topic"], p["hyp_id"], p["annotations"],
+                   p["reannotate"], workers, gates=True, preload=pre, ckpt=None,
+                   fuzzy=True, log=log)
+    d.relations = dict(pre.get("relations") or {})
+    d.blurbs = dict(pre.get("blurbs") or {})
+    d.evidence_texts = dict(pre.get("evidence_texts") or {})
+    d.gate_texts = dict(pre.get("gate_texts") or {})
+    d.constituent_texts = dict(pre.get("constituent_texts") or {})
+    qc = json.loads((folder / "qc_report.json").read_text())
+    return d, doc, qc
+
+
+def write_outputs(out, res, *, title=None):
+    from . import pipeline
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "decorated-causal-graph.pre-review.json").write_text(res["pre_review_document"])
+    (out / pipeline.DOCUMENT_FILE).write_text(res["document"])
+    (out / "review.json").write_text(json.dumps(res["review"], indent=2, default=str))
+    if res.get("markdown"):
+        (out / "review.md").write_text(res["markdown"])
+    (out / "qc_report.json").write_text(json.dumps(res["qc_report"], indent=2, default=str))
+    try:
+        from . import cg_viewer
+        cg_viewer.write_viewer(res["document"], out / "viewer.html", title=title or out.name)
+    except Exception as e:  # noqa: BLE001
+        print(f"viewer.html skipped: {e!r}", flush=True)
+
+
+def review_folder(folder, client, *, out=None, seed=0, report_only=False,
+                  workers=8, log=print):
+    out = Path(out or Path(folder) / "review")
+    out.mkdir(parents=True, exist_ok=True)
+    d, doc, qc = load_folder(folder, client, workers=workers, log=log, scratch=out)
+    res = review_decoration(d, doc, qc, seed=seed, report_only=report_only, log=log)
+    write_outputs(out, res, title=Path(folder).name)
+    return res
+
+
+def main():
+    import argparse
+
+    from . import pipeline
+    from .client import LLMClient
+    ap = argparse.ArgumentParser(description="whole-graph review of a finished run")
+    ap.add_argument("folder", help="a run folder (decorated document + checkpoint + QC report)")
+    ap.add_argument("-o", "--out", default=None, help="output folder (default <folder>/review)")
+    ap.add_argument("--seed", type=int, default=0, help="seed of the band-median noise")
+    ap.add_argument("--report-only", action="store_true", help="review only; no edits")
+    ap.add_argument("--concurrency", type=int, default=8)
+    ap.add_argument("--provider", default=pipeline._DEF_PROVIDER)
+    ap.add_argument("--model", default=None)
+    ap.add_argument("--mock", action="store_true", help="offline oracle mock")
+    ap.add_argument("--env-file", default=None)
+    args = ap.parse_args()
+    if args.env_file:
+        pipeline._load_env_file(args.env_file)
+    folder = Path(args.folder)
+    log_path = str(Path(args.out or folder / "review") / "llm_log.csv")
+    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+    if args.mock:
+        doc = json.loads((folder / pipeline.DOCUMENT_FILE).read_text())
+        client = LLMClient(provider=args.provider, model=args.model,
+                           mock=pipeline.oracle_mock(doc), log_path=log_path)
+    else:
+        client = LLMClient(provider=args.provider,
+                           model=args.model or pipeline._DEF_MODEL, log_path=log_path)
+    res = review_folder(folder, client, out=args.out, seed=args.seed,
+                        report_only=args.report_only, workers=args.concurrency,
+                        log=lambda m: print(m, flush=True))
+    rep = res["qc_report"].get("final_report") or {}
+    print(f"\n=== REVIEW DONE: final verdict {rep.get('verdict')}, "
+          f"{rep.get('issues')} issue(s) ===", flush=True)
+
+
+if __name__ == "__main__":
+    main()

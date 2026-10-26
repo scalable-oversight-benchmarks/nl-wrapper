@@ -2515,6 +2515,8 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         f"${d_claims['cost'] + d_gen['cost'] + d_texts['cost']:.4f}")
     d.checkpoint("decorated")
     if extras_out is not None:
+        # the live state, for the whole-graph review (stage 4)
+        extras_out["decoration"] = d
         extras_out.update({"evidence_texts": dict(d.evidence_texts),
                            "gate_texts": dict(d.gate_texts),
                            "constituent_texts": dict(d.constituent_texts)})

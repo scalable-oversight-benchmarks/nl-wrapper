@@ -589,7 +589,9 @@ def test_default_distribution_and_kind_effort(monkeypatch):
         ("anthropic", "claude-opus-5")
     assert KIND_EFFORT == {"topic": "high", "branches": "high",
                            "subtopic_audit": "high",
-                           "annotate_edges_uc": "high"}
+                           "annotate_edges_uc": "high",
+                           "review": "high"}          # the big review call (2026-10-26)
+    assert effort_for("review_permission") == effort_for("review_edit") == "medium"
     assert effort_for("annotate_edges") == "medium"
     assert effort_for("qc_coparents", "low") == "low"
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")

@@ -591,7 +591,11 @@ KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
                # the GATE CLAIM's annotation call, which also names its
                # gate strand; every other annotation call runs at the
                # client's default (medium)
-               "annotate_edges_uc": "high"}
+               "annotate_edges_uc": "high",
+               # the whole-graph review: ONE call reads the entire case and
+               # answers with every finding and its edit (user, 2026-10-26);
+               # its permission checks and text edits stay at the default
+               "review": "high"}
 
 
 def effort_for(kind, default="medium"):
@@ -617,6 +621,9 @@ TASK_KINDS = {
     "credence_gate": ("qc_credence",),
     "entity_register": ("entity_register",),
     "gate_effect_gate": ("qc_gate_effect",),
+    # the whole-graph review (stage 4): the review calls, the permission
+    # check per edit, and the minimal text edits
+    "review": ("review", "review_permission", "review_edit"),
 }
 
 

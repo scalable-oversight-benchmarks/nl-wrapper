@@ -465,3 +465,81 @@ class EntityRegister(BaseModel):
     reasoning: str = ""
     entities: List[Entity] = []
     conflicts: List[EntityConflict] = []
+
+
+# ── the whole-graph review (docs/graph-review-spec.md) ───────────────────
+class ReviewAction(BaseModel):
+    """One edit from the review's catalogue (docs/graph-review-rubric.md,
+    Part B). `items` are ids in the action's own order:
+    shift_weight / flip_sign / regen_relation / add_edge / delete_edge:
+    [cause, outcome]; swap_weights: [outcome, cause_a, cause_b];
+    shift_report / flip_report / regen_report_effect / regen_credence /
+    regen_observation / rewrite_claim / delete_node: [claim];
+    regen_gate_text: [gate, outcome]; regen_part_text: [part, whole];
+    rewrite_definition: [whole or part]; delete_part: [part];
+    delete_gate: [gate]; record: []. An empty `type` means no action."""
+    type: str = ""
+    items: List[str] = []
+    to_band: str = ""       # shift_weight / shift_report / add_edge: the
+    #                         target scale word (faint … overwhelming)
+    direction: str = ""     # add_edge: "promotes" or "inhibits"
+    also_resolves: List[str] = []   # structure proposals: other finding ids
+    rationale: str = ""
+
+
+class ReviewFinding(BaseModel):
+    id: str
+    severity: str           # critical / major / minor
+    category: str = "other"
+    items: List[str] = []   # claim ids and "x->y" links
+    quote: str = ""
+    why_it_misleads: str = ""
+    action: ReviewAction = ReviewAction()
+    fallback: ReviewAction = ReviewAction()   # used ONLY if `action` is refused
+
+
+class FindingStance(BaseModel):
+    ref: str                # "P3"
+    stance: str             # endorse / dismiss
+    reason: str = ""
+
+
+class ReviewResult(BaseModel):
+    """The editing review (step 1)."""
+    verdict: str            # ready / not_ready
+    case_map_notes: str = ""
+    findings_list: List[FindingStance] = []
+    findings: List[ReviewFinding] = []
+
+
+class FinalReviewFinding(BaseModel):
+    id: str
+    severity: str
+    category: str = "other"
+    items: List[str] = []
+    quote: str = ""
+    why_it_misleads: str = ""
+
+
+class FinalReviewResult(BaseModel):
+    """The final review (step 7b): judging only."""
+    verdict: str
+    case_map_notes: str = ""
+    findings: List[FinalReviewFinding] = []
+
+
+class PermissionVerdict(BaseModel):
+    """The permission check on one proposed edit (step 3)."""
+    defect_real: bool = True
+    edit_fixes_it: bool = True
+    creates_problem: bool = False
+    sign_mismatch_clear: bool = True   # flips only; True otherwise
+    reason: str = ""
+
+
+class EditedClauses(BaseModel):
+    """A minimal rewrite of one text's clauses (direction fixes, effect
+    clauses). Unused fields stay empty."""
+    if_true: str = ""
+    if_false: str = ""
+    effect: str = ""

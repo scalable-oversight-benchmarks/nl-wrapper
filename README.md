@@ -16,6 +16,10 @@ The decorated document is what the reveal game reads: claims are revealed
 one at a time with their reports, and a judge has to reach the model's
 answer from the text alone.
 
+An optional last stage, the **whole-graph review** (`--review`), reads the
+finished case as a whole, fixes what it can (fitting numbers to the text
+first), and re-checks the result ([below](#whole-graph-review)).
+
 ---
 
 ## Contents
@@ -26,6 +30,7 @@ answer from the text alone.
 - [The numbers and the words](#the-numbers-and-the-words)
 - [How decoration runs](#how-decoration-runs)
 - [Quality control](#quality-control)
+- [Whole-graph review](#whole-graph-review)
 - [Command line](#command-line)
 - [Models and providers](#models-and-providers)
 - [Decorating many graphs](#decorating-many-graphs)
@@ -126,6 +131,12 @@ could not fix carries `metadata.unresolved`, one line per issue.
 | `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations) |
 | `decoration_checkpoint.json` | progress checkpoint (`--resume`) |
 | `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to |
+
+With `--review`, the folder also holds `decorated-causal-graph.pre-review.json`
+and `qc_report.pre-review.json` (the pipeline's output before the review),
+`review.json` and `review.md`; `decorated-causal-graph.json` is then the
+reviewed document and `qc_report.json` gains `review` and `final_report`
+([Whole-graph review](#whole-graph-review)).
 
 ---
 
@@ -281,6 +292,82 @@ direction; a confirmed miss reports the median of its missing judgments.
 
 ---
 
+## Whole-graph review
+
+Every check above looks at one item or one pair. Some defects only show
+with the whole case in view: a gate that acts on its own, a report that
+bears on other claims, an effect branch that reads as direct evidence of
+the hypothesis, two causes read in the opposite order to their numbers.
+And the pipeline can only fix by rewording. The review is a last stage
+that reads the finished case as a whole and may also move numbers. It is
+**off by default** (`--review`) until it has been validated against the
+human reviews ([spec](docs/graph-review-spec.md) §12).
+
+Two principles govern every edit:
+
+- **Internal consistency.** The invented world must not contradict itself.
+  Real-world knowledge is not the standard: an unfamiliar mechanism is fine
+  if the case explains it.
+- **Numbers first.** Fit the number to the text; change text only when no
+  number edit resolves the finding.
+
+**How it runs**, after the pipeline has finished:
+
+| Step | Calls | What happens |
+|---|---|---|
+| set-up | 0 | Save the pre-review document; re-run the screens on the final text; number every residual and advisory the pipeline left (P1, P2, …); compute which edits are legal where |
+| review | 1 | One model reads the whole graph JSON with the [rubric](docs/graph-review-rubric.md) (Parts A and B) and the pipeline's findings. It returns a verdict, a stance on every P entry, and findings — each with ONE edit and an optional fallback |
+| pre-screen | 0 | Refuse what is illegal (taking the fallback), merge edits that touch one item, refuse contradictory edits on one number, admit within the limits by priority |
+| permission | 1–3 per edit | A second opinion on each edit (the majority rule); a refused edit is recorded |
+| stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over |
+| sweep ∥ final review | ~150 + 1 | In parallel and independently: every pipeline check once over the whole new graph, and a fresh review that sees only the new graph and Part A of the rubric |
+| report | 0 | Round-1 findings fixed / persisting / not attempted; regressions (edited items newly flagged); spill-over (untouched items newly flagged); band words left by design |
+
+**The edits** (the reviewer names a target band, never a raw number):
+
+| Kind | Actions | Notes |
+|---|---|---|
+| number edits (preferred; ≤ 10) | `shift_weight` (a link to a band at most 2 steps away), `swap_weights` (two same-direction causes of one outcome), `shift_report`, `flip_sign`, `flip_report` | The number is set near the band's median, with seeded noise inside the band. Every weight edit moves the outcome's baseline so its **starting credence does not change** (checked to 1e-9). The written text is kept, band words included; templates and numeric texts follow the new number. Flips only on a clear sign mismatch between the text, read with its claims, and the number; their direction words are then fixed. Allowed on the hypothesis's links too |
+| edge texts (no limit) | `regen_relation`, `regen_gate_text`, `regen_part_text`, `regen_report_effect` | Through the pipeline's own writers, the finding as feedback |
+| restricted (≤ 5) | `regen_credence`, `regen_observation`, `rewrite_claim`, `rewrite_definition` | Texts other texts were written against: critical or major findings only, never on the hypothesis. A claim rewrite rewrites every edge text around it and re-checks its starting-credence text and report in the same step; a definition rewrite is sanity-checked (the definition check) and fixed again before its cascade |
+| structure (proposals only) | `add_edge`, `delete_edge`, `delete_node`, `delete_part`, `delete_gate` | Checked for legality and recorded with the findings each would resolve — never carried out yet |
+| `record` | | No edit; the finding is reported |
+
+Priority within a limit: severity, then the smaller change (counted from
+the graph: a number or an edge text is 1, a claim-side text 3, a rewrite's
+whole cascade included), then the reviewer's order. Above 50 claims
+(reports excluded) the review is skipped.
+
+**Running it**:
+
+```bash
+# as the last stage of a run
+python -m nl_wrapper <document.json> -o out/run --review
+
+# on a finished run folder (never modified; writes <folder>/review/)
+python -m nl_wrapper.review out/run [-o out/run/review] [--report-only] [--seed N] [--mock]
+```
+
+`--report-only` reviews without editing — how past runs are replayed for
+validation. `--seed` / `--review-seed` seeds the noise in the numbers a
+shift sets. The standalone path rebuilds the run from its checkpoint (a
+copy; the run's own checkpoint is never written) and makes no planning or
+annotation calls.
+
+**What changes in the outputs.** The reviewed document carries
+`metadata.review` (verdict, every edit with its numbers before and after —
+the generator's numbers stay recoverable — and the structure proposals);
+edited items carry `metadata.review_edited`; the final review's findings
+and the sweep's issues join `metadata.unresolved`. `review.json` holds
+everything: the round-1 result and plan (pre-screen, permission, commit or
+failure log per edit), the edits, the sweep, the final review and the
+report; `review.md` is the readable digest.
+
+**Cost**, a 20-claim graph: roughly 180 calls and 25–30 minutes on top of
+the pipeline. The review call is one long call at high effort.
+
+---
+
 ## Command line
 
 ```
@@ -312,6 +399,8 @@ python -m nl_wrapper <document.json> [options]
   --concurrency N           parallel calls per wave (default 8)
   --batch                   provider batch APIs (half price, slower)
   --resume                  continue from <out>/decoration_checkpoint.json
+  --review                  the whole-graph review as a last stage (default off)
+  --review-seed N           seed of the noise in the numbers a review shift sets
   --mock                    offline oracle, no API key
   --env-file PATH           credentials from a KEY=VALUE file
   --log PATH                call-log path
@@ -333,7 +422,8 @@ structured output, reasoning effort, prompt caching, retries with backoff,
 usage and cost, and the CSV log. `run(..., models={...})` or `--models`
 routes any task (`client.TASK_KINDS`) to another model; per-model spend
 appears in the QC report. Planning calls think at high effort, everything
-else at the run's effort.
+else at the run's effort, except the whole-graph review's main call
+(`review`), which also thinks at high effort.
 
 Any object with the same `structured()` / `text()` surface can stand in
 for the client, so other backends plug in without changing the pipeline.
@@ -372,14 +462,15 @@ retries with backoff, and progress is checkpointed after every QC pass.
 
 | Module | Role |
 |---|---|
-| `pipeline` | `run()` (stages 1–3, returns data) and the CLI; the oracle mock; the input checks; writing the document |
-| `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back |
+| `pipeline` | `run()` (stages 1–3, and the review with `review=True`; returns data) and the CLI; the oracle mock; the input checks; writing the document |
+| `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back, and the review's number edits (weights with the compensating baseline, report rows) |
 | `topic_select`, `topics`, `strands` | stage 1: debate, strand plan, audit; the topic bank |
 | `chunking`, `pf_core` | graph structure: chunks, strands, narrators, cones, gate clusters, the definition filter |
 | `annotate` | stage 2: one claim per call with its relations; claim repair |
 | `reasons` | relation, starting-credence, report, gate and part-text writers |
 | `gating` | gate effects and their wording |
 | `decoration` | stages 3–5: every screen and check as a table row, the two QC phases (judge, merged repair, re-judge), generation, repair routing |
+| `review` | the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the final review, the report; the standalone CLI |
 | `qc` | the screens and judged checks |
 | `calibration` | bands, reserved words, implied conditionals |
 | `describe` | templates and numeric sentences |
@@ -394,7 +485,9 @@ retries with backoff, and progress is checkpointed after every QC pass.
 
 - [docs/document-format.md](docs/document-format.md) — the decorated document
 - [docs/calibration-probes.md](docs/calibration-probes.md) — the probes and their results
-- [docs/decorated-graph-review-brief.md](docs/decorated-graph-review-brief.md) — what a whole-graph reviewer checks
+- [docs/decorated-graph-review-brief.md](docs/decorated-graph-review-brief.md) — what a human whole-graph reviewer checks
+- [docs/graph-review-spec.md](docs/graph-review-spec.md) — the whole-graph review: rulings, the run, the edits, open questions
+- [docs/graph-review-rubric.md](docs/graph-review-rubric.md) — the review model's rubric (Part A judging, Part B editing)
 - [docs/topic-clash-grades.md](docs/topic-clash-grades.md) — the topic bank's grades
 - [docs/judge-combining-rules.md](docs/judge-combining-rules.md) — the arithmetic a judge is scored against
 
