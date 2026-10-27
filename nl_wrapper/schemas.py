@@ -531,7 +531,7 @@ class EntityRegister(BaseModel):
 
 # ── the whole-graph review (docs/graph-review-spec.md) ───────────────────
 class ReviewAction(BaseModel):
-    """One edit from the review's catalogue (docs/graph-review-rubric.md,
+    """One edit from the review's catalogue (nl_wrapper/graph-review-rubric.md,
     Part B). `items` are ids in the action's own order:
     shift_weight / flip_sign / regen_relation / add_edge / delete_edge:
     [cause, outcome]; swap_weights: [outcome, cause_a, cause_b];

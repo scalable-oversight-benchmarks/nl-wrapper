@@ -30,6 +30,9 @@ nl-wrapper = "nl_wrapper.pipeline:main"
 [tool.setuptools]
 packages = ["nl_wrapper"]
 
+[tool.setuptools.package-data]
+nl_wrapper = ["graph-review-rubric.md"]
+
 # same lint contract as probability-flow
 [tool.ruff]
 line-length = 100

@@ -1,7 +1,7 @@
 """Stage 4: the whole-graph review (docs/graph-review-spec.md, draft 10).
 
 After the decoration pipeline has finished, one model reads the WHOLE
-decorated graph against the rubric (docs/graph-review-rubric.md) with the
+decorated graph against the rubric (nl_wrapper/graph-review-rubric.md) with the
 pipeline's own unresolved findings, and picks one edit per finding from a
 fixed catalogue. Code pre-screens the plan (legality, merging,
 contradictions, limits by priority), asks a permission check per edit,
@@ -83,7 +83,7 @@ STRUCTURE_SIZE = {"add_edge": 4, "delete_edge": 4, "delete_gate": 5,
 
 BAND_NAMES = tuple(b[2] for b in C.FACTOR_BINS)
 
-RUBRIC_PATH = Path(__file__).resolve().parent.parent / "docs" / "graph-review-rubric.md"
+RUBRIC_PATH = Path(__file__).resolve().parent / "graph-review-rubric.md"
 
 
 def rubric(part="A"):

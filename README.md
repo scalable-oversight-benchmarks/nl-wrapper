@@ -70,7 +70,7 @@ python -m nl_wrapper out/gen/gen-7.causal-graph.json -o out/run \
 `GROQ_API_KEY` with `--provider groq`); it is read for credentials only.
 `--topic` pins the debate (hypothesis, world) from the bundled topic bank
 (`nl_wrapper/topics.py`, 50 topics graded by how much real-world knowledge
-fights the numbers: [docs/topic-clash-grades.md](docs/topic-clash-grades.md)).
+fights the numbers).
 Without it, the model invents a debate.
 
 ---
@@ -106,7 +106,7 @@ definition is still decorated, with a warning recorded as `input_warnings`.
 ## What gets written
 
 Everything is written into the input document itself, through pf's own
-writer, ids untouched ([docs/document-format.md](docs/document-format.md)):
+writer, ids untouched:
 
 | Item | Its text |
 |---|---|
@@ -168,8 +168,8 @@ Every number becomes a **band word**:
 | | | | 7.94 – 15.81 | dramatic |
 | | | | above 15.81 | overwhelming |
 
-The factor bands were cut from how the production judge reads each word
-([docs/calibration-probes.md](docs/calibration-probes.md)). Every band word,
+The factor bands were cut from how the production judge reads each word.
+Every band word,
 its variants and its adverb are **reserved** for their band: a text may
 use its own band's words or none, never another band's. No text ever
 contains a number, and no writer prompt names one. Writers also see each
@@ -321,7 +321,7 @@ Two principles govern every edit:
 | Step | Calls | What happens |
 |---|---|---|
 | set-up | 0 | Save the pre-review document; re-run the screens on the final text; number every residual and advisory the pipeline left (P1, P2, …) — variety warnings made only of scale wording are dropped and each check's remaining warnings folded into one entry; compute which edits are legal where |
-| review | 1 | One model reads the whole graph JSON with the [rubric](docs/graph-review-rubric.md) (Parts A and B) and the pipeline's findings. It returns a verdict, a stance on every P entry, and findings — each with ONE edit and an optional fallback |
+| review | 1 | One model reads the whole graph JSON with the [rubric](nl_wrapper/graph-review-rubric.md) (Parts A and B) and the pipeline's findings. It returns a verdict, a stance on every P entry, and findings — each with ONE edit and an optional fallback |
 | pre-screen | 0 | Refuse what is illegal (taking the fallback), merge edits that touch one item, refuse contradictory edits on one number, admit within the limits by priority |
 | permission | 1–3 per edit | A second opinion on each edit (the majority rule); a refused edit is recorded, and so is one whose check errored — no verdict, no edit |
 | stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over. After a claim rewrite every link at the claim is judged again: a link that now reads the other way from its number, or a check that errors, fails the edit. Each text is rewritten at most ONCE in the round, with every finding about it — labelled critical / major / minor, recorded and over-the-limit ones included — as its feedback |
@@ -462,7 +462,7 @@ retries with backoff, and progress is checkpointed after every QC pass.
 | `tools/generate_cg.py` | graphs from pf's generator (presets, seeds, the definition filter) |
 | `tools/decorate_set.py` | decorate a set under one budget |
 | `tools/graph_viewer.py` | write `viewer.html` for a document or run folder |
-| `tools/probe_calibration.py` | do the band words decode back to their numbers? Synthetic, run, word and composed-text probes ([docs/calibration-probes.md](docs/calibration-probes.md)) |
+| `tools/probe_calibration.py` | do the band words decode back to their numbers? Synthetic, run, word and composed-text probes |
 | `tools/measure_ranking.py` | does a claim's strongest link read strongest? |
 | `tools/measure_calibration.py` | judged-versus-gold calibration of one run's QC calls |
 | `tools/probe_limits.py` | the API rate limits and a recommended `--budget` |
@@ -495,15 +495,9 @@ retries with backoff, and progress is checkpointed after every QC pass.
 
 ## Docs
 
-- [docs/document-format.md](docs/document-format.md) — the decorated document
-- [docs/calibration-probes.md](docs/calibration-probes.md) — the probes and their results
-- [docs/decorated-graph-review-brief.md](docs/decorated-graph-review-brief.md) — what a human whole-graph reviewer checks
-- [docs/graph-review-rubric.md](docs/graph-review-rubric.md) — the review model's rubric (Part A judging, Part B editing)
-- [docs/topic-clash-grades.md](docs/topic-clash-grades.md) — the topic bank's grades
-- [docs/judge-combining-rules.md](docs/judge-combining-rules.md) — the arithmetic a judge is scored against
-
-Historical docs, kept for the record and out of date, are in
-[docs/archive/](docs/archive/README.md).
+The review model's rubric (Part A judging, Part B editing) is
+[nl_wrapper/graph-review-rubric.md](nl_wrapper/graph-review-rubric.md).
+The design docs are kept outside the repository.
 
 ---
 
