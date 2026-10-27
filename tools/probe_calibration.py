@@ -40,7 +40,7 @@ kind (qc.CREDENCE_GATE_SYSTEM, schemas.CredenceEstimate, "qc_credence").
 Outputs in -o: probe_results.json (config, per-group stats, every item and
 every vote), probe_summary.md (tables, bias, band confusion, the WORST
 items individually), llm_log.csv (the client's call log).
-See docs/calibration-probes.md.
+See the calibration-probes design doc.
 """
 import argparse
 import importlib

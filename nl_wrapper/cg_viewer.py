@@ -10,7 +10,7 @@ links as dotted lines into a definitional whole). Click any node, edge,
 gate, constituent link or evidence node to read its decorated text in the
 side panel — the starting-credence blurb, the two-factor relation, the
 gated pair, the part's role, the observation and its two likelihoods — with
-the numbers the text has to land (judge doc: docs/judge-combining-rules.md)
+the numbers the text has to land (the judge-combining-rules design doc)
 and pf's enumerator posteriors
 under the document's recorded observations and with nothing observed.
 

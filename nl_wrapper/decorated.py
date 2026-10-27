@@ -1,4 +1,4 @@
-"""Reading a decorated causal-graph document (docs/document-format.md).
+"""Reading a decorated causal-graph document (the document-format design doc).
 
 `read(document)` gathers, per claim, causal edge, gate, constitutive part and
 evidence node, the text the document carries — names, descriptions and

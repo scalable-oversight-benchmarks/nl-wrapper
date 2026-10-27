@@ -20,7 +20,7 @@ strongly a knowledgeable reader's real-world domain knowledge (physics,
 medicine, ecology, …) would fight the arbitrary generator-drawn numbers the
 decoration must convey. Low = invented people/institutions where any
 mechanism reads naturally; high = hard science or medicine with well-known
-mechanisms. Grades and reasons: docs/topic-clash-grades.md.
+mechanisms. Grades and reasons: the topic-clash-grades design doc.
 
 Usage:
     from nl_wrapper.topics import TOPICS, pick, by_category, categories
@@ -649,7 +649,7 @@ def pick(seed=None, *, category=None, max_clash=None):
     (the mapping other tools reproduce). `category` and `max_clash`
     narrow the pool first (`max_clash="low"` = only topics whose domain
     knowledge does not fight the graph's numbers; see
-    docs/topic-clash-grades.md); an empty pool raises ValueError."""
+    the topic-clash-grades design doc); an empty pool raises ValueError."""
     if category is None and max_clash is None:
         return random.Random(seed).choice(TOPICS)
     pool = TOPICS if category is None else by_category(category)
@@ -677,7 +677,7 @@ def main():
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--max-clash", choices=CLASH_LEVELS, default=None,
                     help="only topics whose real-world-knowledge clash grade "
-                         "is at most this (see docs/topic-clash-grades.md)")
+                         "is at most this")
     args = ap.parse_args()
 
     if args.category:

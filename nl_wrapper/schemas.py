@@ -549,7 +549,7 @@ class EntityRegister(BaseModel):
     conflicts: List[EntityConflict] = []
 
 
-# ── the whole-graph review (docs/graph-review-spec.md) ───────────────────
+# ── the whole-graph review (graph-review spec) ───────────────────────────
 class ReviewAction(BaseModel):
     """One edit from the review's catalogue (nl_wrapper/graph-review-rubric.md,
     Part B). `items` are ids in the action's own order:

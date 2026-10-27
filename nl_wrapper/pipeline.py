@@ -591,7 +591,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     or "none" (unknown: the text covers both outcomes).
 
     `review=True` (CLI `--review`) runs STAGE 4, the whole-graph review
-    (docs/graph-review-spec.md), on the finished decoration: one review,
+    (the graph-review spec), on the finished decoration: one review,
     one round of edits, then a sweep of every check over the new graph in
     parallel with a fresh final review. The result's `document` is then the
     reviewed one; `document_pre_review`, `qc_pre_review`, `review` and
@@ -828,7 +828,7 @@ def preflight_report(bad):
 def _write_document(loaded, gold, evidence_observed=None, compose=None,
                     log=None, qc_final=None, setting=None):
     """The decorated 1.x document, written through pf's writer in the
-    decoration format (docs/document-format.md). `qc_final` (the QC
+    decoration format (the document-format design doc). `qc_final` (the QC
     report's `final` section) marks every item whose text shipped with an
     unresolved issue. `setting` (the topic's world line) is stated in the
     hypothesis's text — where a reader sees it — and kept as the
@@ -1601,7 +1601,7 @@ def main():
                     help="stage 4, the whole-graph review: one review of the "
                          "whole decorated graph, one round of edits (numbers "
                          "first), then every check over the new graph and a "
-                         "fresh final review (docs/graph-review-spec.md). "
+                         "fresh final review. "
                          "Default off")
     ap.add_argument("--review-seed", type=int, default=0,
                     help="seed of the noise in the numbers a review band "

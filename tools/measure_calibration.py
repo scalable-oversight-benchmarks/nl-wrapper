@@ -10,7 +10,7 @@ text is a claim's name; the numbers come from pf through the adapter,
 (log2 judged/gold). Positive = the judge read the text as stronger than
 gold. Use it after a run to decide whether the factor bands or the
 prompts need re-cutting (the bands are left alone until the numbers say
-otherwise — see docs/cpt-schema-mode-spec.md §7f).
+otherwise — see design spec §7f).
 
     python tools/measure_calibration.py runs/<run>/<graph-stem>
 

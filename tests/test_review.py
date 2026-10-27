@@ -1,4 +1,4 @@
-"""The whole-graph review (stage 4, docs/graph-review-spec.md): the number
+"""The whole-graph review (stage 4, the graph-review spec): the number
 arithmetic, the pre-screen's rules, stage-then-commit, and the review end to
 end on the oracle mock."""
 import hashlib

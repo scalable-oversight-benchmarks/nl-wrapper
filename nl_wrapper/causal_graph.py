@@ -5,8 +5,8 @@ format "probability-flow/causal-graph"). Everything else in nl-wrapper sees the
 plain records below; it imports probability-flow lazily, so the rest of the
 package runs without it.
 
-What it does (spec: docs/cpt-schema-mode-spec.md §4, numbers:
-docs/judge-combining-rules.md):
+What it does (design spec §4; numbers: the judge-combining-rules
+design doc):
 
 - `load(...)` reads a document with pf's own reader (one reader — the format's
   strict-key rule, the evidence-name convention and the definitional-label
@@ -586,7 +586,7 @@ def render_png(document, out_path, *, title=None):
     return str(out_path)
 
 
-# ── number edits (the whole-graph review, docs/graph-review-spec.md §6, §10) ──
+# ── number edits (the whole-graph review, graph-review spec §6, §10) ──
 #
 # Every edit goes through pf's public API on a pf `CausalGraph` and keeps the
 # edited outcome's STARTING CREDENCE fixed (R2): the baseline is moved by

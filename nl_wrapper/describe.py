@@ -256,7 +256,7 @@ def constituent_template(operator, s, t, leak=0.0):
 
 
 # ── the decorated document: per-item {numeric, template, fuzzy} ─────────────
-# (user design, 2026-10-13; docs/document-format.md). `template` states an
+# (user design, 2026-10-13; the document-format design doc). `template` states an
 # item's numbers in band words, `numeric` is the same sentence with the band
 # words replaced by the exact numbers, `fuzzy` is the model-written text. A
 # claim's template never restates its proposition (the proposition is the

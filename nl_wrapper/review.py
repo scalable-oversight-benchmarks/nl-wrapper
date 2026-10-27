@@ -1,4 +1,4 @@
-"""Stage 4: the whole-graph review (docs/graph-review-spec.md, draft 10).
+"""Stage 4: the whole-graph review (graph-review spec, draft 10).
 
 After the decoration pipeline has finished, one model reads the WHOLE
 decorated graph against the rubric (nl_wrapper/graph-review-rubric.md) with the
