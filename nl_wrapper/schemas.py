@@ -17,10 +17,13 @@ class SlotEntry(BaseModel):
 
 
 class BranchHint(BaseModel):
-    """One strand of the plan: its territory and one entry per slot."""
+    """One strand of the plan: one entry per slot."""
     branch_id: str          # the strand's label (its head node id)
-    domain: str             # the strand's territory (label + one line)
     slots: List[SlotEntry] = []   # one planned entry per slot of the strand
+    # the strand's TERRITORY (a theme every slot sat in) — retired
+    # 2026-10-27: it pulled a strand's slots toward one object, and only
+    # the entries are checked. Read from old topics, never asked.
+    domain: SkipJsonSchema[str] = ""
     # pre-slot plans (checkpoints before 2026-10-27): an unkeyed ladder of
     # entries — read from old checkpoints, never asked of the model (every
     # schema field is REQUIRED in a structured answer)
@@ -28,18 +31,17 @@ class BranchHint(BaseModel):
 
 
 class GateHint(BaseModel):
-    """One GATE STRAND: the gated link it belongs to, its territory, and
-    one entry per slot."""
+    """One GATE STRAND: the gated link it belongs to, and one entry per
+    slot."""
     # Planned at stage 1 with every strand (2026-10-27): the plan must
     # cover every gate. Gate hints sit on `Topic.gate_hints`; their gate
     # clusters are strands for the cluster gate and the claim writer's
     # strand-mates.
     edge: str               # "source->target" exactly as given in the prompt
-    gate_domain: str  # the gating condition's separate channel (the gate
-                             # may remove, weaken, strengthen or reverse
-                             # the link)
     slots: List[SlotEntry] = []   # planned at stage 1 (2026-10-27): one
                                   # entry per slot of the gate strand
+    # the gate strand's territory — retired with BranchHint.domain
+    gate_domain: SkipJsonSchema[str] = ""
 
 
 class TopicCore(BaseModel):
@@ -51,8 +53,8 @@ class TopicCore(BaseModel):
 
 
 class BranchPlan(BaseModel):
-    """The plan, written as a whole: every strand's territory and one entry
-    per slot, and every gate strand's."""
+    """The plan, written as a whole: one entry per slot of every strand
+    and every gate strand."""
     branch_hints: List[BranchHint]
     gate_strands: List[GateHint] = []
 
@@ -80,8 +82,8 @@ class SubtopicOverlap(BaseModel):
 
 
 class ArgumentativeEntry(BaseModel):
-    """A territory or entry of the plan that states a conclusion, a reading
-    of the facts or an argument instead of subject matter."""
+    """An entry of the plan that states a conclusion, a reading of the
+    facts or an argument instead of subject matter."""
     strand: str             # the strand label exactly as given
     entry: str              # the entry's words, quoted
     note: str = ""          # one line
@@ -111,12 +113,11 @@ class SubtopicAudit(BaseModel):
 
 
 class ShapeAudit(BaseModel):
-    """The audit of each strand as a whole: one-object strands and
-    argumentative territories."""
+    """The audit of each strand as a whole: strands whose entries read one
+    object."""
     # kind "subtopic_audit" (SHAPE_AUDIT_SYSTEM), the shape phase only
     reasoning: str
     one_object: List[PlanFlag] = []
-    argumentative: List[ArgumentativeEntry] = []
 
 
 class EntryAudit(BaseModel):

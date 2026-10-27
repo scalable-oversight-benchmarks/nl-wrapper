@@ -9,33 +9,19 @@ from . import qc as qc_checks
 def strand_map(graph, topic):
     """(strands, node2strand).
 
-    `strands` — [{label, domain, rungs}] in stable order: the branches,
-    then one specialized strand per gated edge for its GATE NODE
-    cluster (the side-debate arguing that the source -> target inference
-    does not carry). The gated edge's own evidence stays a normal part
-    of its host branch — arguing for/against its target under the
-    branch's domain and ladder. `rungs` are a branch's planned
-    sub-findings: related but distinct sub-topics of ONE strand with no
-    hierarchy or order among them (gate node strands are already
-    rung-grained and carry none). `node2strand` — nid -> its strand's
-    label."""
-    hints = list(getattr(topic, "branch_hints", None) or [])
-    dom_by_branch = {h.branch_id: h.domain for h in hints}
-    # slot-keyed entries ("n12: …") from a slot plan; the unkeyed ladder of
-    # a pre-slot plan otherwise
-    subs = {h.branch_id: ([f"{e.node_id}: {e.entry}" for e in h.slots]
-                          if getattr(h, "slots", None)
-                          else list(getattr(h, "subtopics", []) or []))
-            for h in hints}
+    `strands` — [{label, side}] in stable order: the branches the plan
+    covers, then one strand per planned gate strand for its GATE NODE
+    cluster (the side-debate on how the gated link operates). The gated
+    edge's own evidence stays a normal part of its host branch.
+    `node2strand` — nid -> its strand's label."""
+    planned = {h.branch_id for h in getattr(topic, "branch_hints", None) or []}
     node2strand = {}
     strands = []
     for b in chunking.top_level_branches(graph):
         bid = b["branch_id"]
-        if bid not in dom_by_branch:
+        if bid not in planned:
             continue
-        strands.append({"label": bid, "domain": dom_by_branch[bid],
-                        "rungs": subs.get(bid, []),
-                        "side": b.get("side", "up")})
+        strands.append({"label": bid, "side": b.get("side", "up")})
         for nid in b["cone"]:
             node2strand[nid] = bid
     for u in getattr(topic, "gate_hints", []) or []:
@@ -43,10 +29,7 @@ def strand_map(graph, topic):
                   if f"{e['source']}->{e['target']}" == u.edge), None)
         if e is None:
             continue
-        strands.append({"label": f"{u.edge}/gate",
-                        "domain": u.gate_domain,
-                        "rungs": [f"{x.node_id}: {x.entry}"
-                                  for x in getattr(u, "slots", []) or []]})
+        strands.append({"label": f"{u.edge}/gate", "side": "gate"})
         for uc in pf_core.edge_gates(e):
             for nid in chunking.gate_cluster(graph, uc):
                 node2strand[nid] = f"{u.edge}/gate"

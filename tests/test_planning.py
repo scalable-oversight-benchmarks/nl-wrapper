@@ -205,16 +205,14 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
     assert logged[1].startswith("plan written (first plan): 6 slot entr(ies) "
                                 "across 2 strand(s) and 1 gate strand(s)")
     assert logged[2] == "shape check started: each strand audited as a whole"
-    assert logged[3] == ("shape check: 0 one-object strand(s), 0 argumentative "
-                         "territor(ies)")
+    assert logged[3] == "shape check: 0 one-object strand(s)"
     assert logged[4] == ("plan check 0 started: 7 slot(s) to judge in parallel, "
                          "the entries' wording audited beside them")
     assert "replanning" in logged[5]
     assert logged[6].startswith("replan 1 started: 1 finding(s), assigned to 1 slot(s)")
     assert logged[7].startswith("plan written (replan 1)")
     assert logged[8].startswith("plan check 1 started: 2 slot(s) to judge")
-    assert rounds[0]["shape"] == {"one_object": 0, "argumentative": 0,
-                                  "reshaped": False}
+    assert rounds[0]["shape"] == {"one_object": 0, "reshaped": False}
 
 
 def test_open_plan_findings_become_notes_for_the_claim_writer():
@@ -251,13 +249,14 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
 
 
 def test_shape_findings_are_reshaped_before_any_slot_is_judged():
-    """SHAPE FIRST: the shape audit alone judges the first plan; a one-object
-    strand and an argumentative TERRITORY go to one shape replan, which
-    rewrites those strands' territories and all their slots and nothing
-    else — before any slot call — and the reshaped plan is audited once
-    more. Entry-level findings (an argumentative entry, a cross-reference)
-    are the ENTRY audit's, beside each slot check: the shape audit's copies
-    of them are dropped, and the slot replan takes them, one slot each."""
+    """SHAPE FIRST: the shape audit alone judges the first plan; a
+    one-object strand goes to one shape replan, which rewrites all that
+    strand's slots and nothing else — before any slot call — and the
+    reshaped plan is audited once more. Entry-level findings (an
+    argumentative entry, a cross-reference) are the ENTRY audit's, beside
+    each slot check: the shape audit's copies of them are dropped, and the
+    slot replan takes them, one slot each. No territory is asked for,
+    shown or merged."""
     from nl_wrapper.schemas import ArgumentativeEntry, PlanFlag
     asks, calls = [], []
 
@@ -284,8 +283,6 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged():
         if system == topic_select.SHAPE_AUDIT_SYSTEM:
             if calls.count("branches_replan"):     # the reshaped plan is sound
                 return SubtopicAudit(reasoning="")
-            flags["argumentative"].append(ArgumentativeEntry(
-                strand="a1", entry="the verdict itself", note="a conclusion"))
         else:
             assert system == topic_select.ENTRY_AUDIT_SYSTEM
         return SubtopicAudit(reasoning="", **flags)
@@ -296,18 +293,18 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged():
     assert calls.index("branches_replan") < calls.index("plan_isolation")
     shape_fb = asks[1]
     assert "THE PLAN'S SHAPE was audited before any slot was checked" in shape_fb
-    assert "[a1] territory now: 'dA'" in shape_fb
-    assert "reads as successive states of one object: one ledger's states" in shape_fb
-    assert "'the verdict itself' is argumentative: a conclusion" in shape_fb
+    assert "\n[a1]\n    - reads as successive states of one object: one " \
+           "ledger's states" in shape_fb
     assert "points at" not in shape_fb and "grain weighbridge' is arg" not in shape_fb
-    # strand a1 changed — its territory and both its slots — and of the
-    # rest only b1 and a2, each for its entry-level finding
+    assert "territory" not in shape_fb and "dA" not in shape_fb
+    # strand a1 changed — both its slots — and of the rest only b1 and a2,
+    # each for its entry-level finding; no territory is merged
     ent = slots.entries_of(plan)
     assert ent["a1"] == "new a lighthouse lamp" and ent["a2"].startswith("new ")
     assert ent["b2"] == "a mill's gearing" and ent["u1"] == "a scale-testing rule"
-    assert {h.branch_id: h.domain for h in plan.branch_hints} == {"a1": "new", "b1": "dB"}
-    assert rounds[0]["shape"] == {"one_object": 1, "argumentative": 1,
-                                  "reshaped": True, "strands": ["a1"], "left": 0}
+    assert {h.branch_id: h.domain for h in plan.branch_hints} == {"a1": "dA", "b1": "dB"}
+    assert rounds[0]["shape"] == {"one_object": 1, "reshaped": True,
+                                  "strands": ["a1"], "left": 0}
     # the slot round never sees a strand's shape: the entry audit's
     # one-object strand is dropped; its replan takes the entry-level findings
     assert rounds[0]["one_object"] == 0
@@ -336,6 +333,65 @@ def test_an_audit_label_written_as_the_plan_shows_it_still_counts():
     _arg, obj, _x, unconf = topic_select.audit_plan(
         LLMClient(mock=stub), slots.sketch(G), "rc", _slot_plan(), "shape")
     assert [x.where for x in obj] == ["a1"] and unconf == 0
+
+
+def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
+    """Stage 1 saves its state after every step: a run that dies in the
+    first replan resumes there — no first plan, no shape check, no check 0
+    again — and the resumed replan sees the same findings; the re-check
+    judges only the slots the replan changed (check 0's fingerprints were
+    kept). A state for another graph, or no resume, starts fresh."""
+    from nl_wrapper import topic_select as ts
+    path = str(tmp_path / "stage1_state.json")
+
+    def stub(dies):
+        calls = []
+
+        def answer(kind, schema, system, user):
+            calls.append((kind, system))
+            if kind == "branches":
+                return _slot_plan()
+            if kind == "branches_replan":
+                if dies:
+                    raise RuntimeError("session ended")
+                return _slot_plan("a lighthouse lamp")
+            if kind == "plan_isolation":
+                head = user.split("\n", 1)[0]
+                if "under test, a1:" in head and "Karvel" in head:
+                    return IsolationVerdict(links=[IsolationLink(
+                        other="b2", inference="one ledger keeps both",
+                        carrier="Karvel ledger", carrier_in="a1")])
+                return IsolationVerdict()
+            return SubtopicAudit(reasoning="")
+        return answer, calls
+
+    seed = {"hypothesis": "rc", "hypothesis_neg": "not rc", "world": "w", "tone": "t"}
+    dying, _c1 = stub(True)
+    with pytest.raises(RuntimeError):
+        ts.select_topic(LLMClient(mock=dying), G, seed_topic=seed, max_rounds=2,
+                        state_path=path)
+    saved = json.loads(Path(path).read_text())
+    assert saved["next"] == {"rnd": 0, "do": "replan"} and len(saved["checked"]) == 1
+    assert saved["core"]["hypothesis"] == "rc" and saved["shape"]["stage"] == "done"
+
+    answer, calls = stub(False)
+    topic = ts.select_topic(LLMClient(mock=answer), G, seed_topic=seed,
+                            max_rounds=2, state_path=path, resume=True)
+    kinds = [k for k, _s in calls]
+    assert "branches" not in kinds and kinds.count("branches_replan") == 1
+    assert not any(s == ts.SHAPE_AUDIT_SYSTEM for _k, s in calls)
+    assert kinds.count("plan_isolation") == 2      # a1 and the hypothesis only
+    assert [r["round"] for r in topic.subtopic_rounds] == [0, 1]
+    assert topic.subtopic_rounds[0]["changed_slots"] == ["a1"]
+    assert slots.entries_of(topic)["a1"] == "a lighthouse lamp"
+    # no resume, or a state for another graph: stage 1 starts fresh
+    fresh, calls = stub(False)
+    ts.select_topic(LLMClient(mock=fresh), G, seed_topic=seed, max_rounds=2,
+                    state_path=path)
+    assert [k for k, _s in calls].count("branches") == 1
+    other = {**G, "nodes": [*G["nodes"], {"id": "z9", "credence": 0.5}],
+             "edges": [*G["edges"], {"source": "z9", "target": "a1", "lr": 2.0}]}
+    assert ts.PlanState(path, ts.PlanState.graph_key(other), resume=True).resumed is False
 
 
 def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note():
@@ -977,8 +1033,10 @@ def test_planner_rules_cover_the_patterns_behind_plan_findings():
                  "THROUGH THE PARENT, THROUGH THE CHILD", "DIFFERENT KIND of factor",
                  "ONE OBJECT, SEVERAL SLOTS", "QUESTION'S OWN OBJECT",
                  "A STORY ACROSS SLOTS", "EACH SLOT'S ROLE IS BINDING",
-                 "A TERRITORY IS A SETTING, NOT A THEME", "BEFORE YOU RETURN"):
+                 "A STRAND IS NOT A THEME", "BEFORE YOU RETURN"):
         assert rule in sysp, rule
+    # no territory: retired 2026-10-27 (it pulled a strand toward one object)
+    assert "territor" not in sysp.lower() and "domain" not in sysp
 
 
 def test_every_slot_carries_its_role():
@@ -1032,7 +1090,7 @@ def test_plan_findings_go_to_the_carrier_and_a_kept_hub_is_watched():
     assert "'the Karvel ledger' in a1" in asg["by_slot"]["a1"][0]
     assert asg["hubs"] == {s: {"b1": 3} for s in ("a1", "a2", "u2")}
     fb, allowed, _ = topic_select._plan_feedback(_found(pairs=hub), plan, sk)
-    assert allowed[0] == {"a1", "a2", "u2"}
+    assert allowed == {"a1", "a2", "u2"}
     assert fb.count("WATCH b1: it sits in 3 of this check's linked pairs") == 3
 
 
@@ -1231,8 +1289,7 @@ def test_the_plan_check_example_tool_reads_the_prompts_example():
     assert set(ent) == {"m", "r", "k", "x", "c", "z", "g"}
     assert ent["k"].startswith("The town council's riverside boat park")
     assert all(alt[n] for n in ent)
-    doms = {h.branch_id: h.domain for h in plan.branch_hints}
-    assert doms["m"] == "a coach's dismissal"
+    assert all(not h.domain for h in plan.branch_hints)       # no territories
     assert tool.main(["--mock", "--runs", "1"]) == 0
     # a prompt whose example lacks a slot of the graph is refused
     with pytest.raises(ValueError, match="slots"):

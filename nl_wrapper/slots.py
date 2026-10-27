@@ -199,7 +199,7 @@ def sketch_lines(sk):
     lines = ["THE CASE'S SLOTS — every claim the case will hold, by strand. "
              f"{sk['hyp']} is the hypothesis (its text is fixed; it is not "
              f"planned). What it is about — its disputed document, act, sum "
-             f"or body — is the case's centre, not any strand's territory: at "
+             f"or body — is the case's centre, not any strand's subject: at "
              f"most one consequence slot reads it directly."]
     for s in sk["strands"]:
         lines += ["", f"[{s['label']}] {side.get(s['side'], side['up'])}"]

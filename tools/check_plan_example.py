@@ -1,8 +1,8 @@
 """Run the stage-1 plan check on the planner prompt's own WORKED EXAMPLE.
 
 The example in `topic_select.BRANCH_SYSTEM` (the Corran four) is written to
-pass THE TEST at every slot. This tool reads its hypothesis, territories,
-entries and if_false lines straight out of the prompt, lays them on the
+pass THE TEST at every slot. This tool reads its hypothesis, entries and
+if_false lines straight out of the prompt, lays them on the
 example's graph (`EXAMPLE_GRAPH`, the shape its slot lines describe) and
 judges the plan with the real plan check — one isolation call per slot plus
 the entry audit (`topic_select.check_plan`), and the shape audit
@@ -41,18 +41,15 @@ PRODUCTION_CLIENT = "claude_code_harness.nl_client:ClaudeCodeClient"
 
 
 def parse_example(system):
-    """(hypothesis, {slot: (entry, if_false)}, {strand label: territory}) read
-    out of the planner prompt's WORKED EXAMPLE."""
+    """(hypothesis, {slot: (entry, if_false)}) read out of the planner
+    prompt's WORKED EXAMPLE."""
     text = " ".join(system.split())
     start = text.index("A WORKED EXAMPLE")
     text = text[start:text.index("Every slot passes THE TEST", start)]
     hypothesis = re.search(r'Hypothesis: "([^"]+)"', text).group(1)
     entries = {m.group(1): (m.group(2), m.group(3)) for m in re.finditer(
         r'\b([a-z]) \([^)]*\): "([^"]+)" If it fails: "([^"]+)"', text)}
-    territories = {m.group(1): m.group(2).strip() for m in re.finditer(
-        r'\[([\w>-]+(?:/gate)?)\] (?:CAUSE strand|EFFECT strand|GATE STRAND) — '
-        r'(.+?) (?=[a-z] \()', text)}
-    return hypothesis, entries, territories
+    return hypothesis, entries
 
 
 def example_plan(system=None):
@@ -60,7 +57,7 @@ def example_plan(system=None):
     Raises ValueError when the prompt's slots and EXAMPLE_GRAPH disagree."""
     from nl_wrapper import slots, topic_select
     from nl_wrapper.schemas import BranchHint, BranchPlan, GateHint, SlotEntry
-    hypothesis, entries, territories = parse_example(
+    hypothesis, entries = parse_example(
         system or topic_select.BRANCH_SYSTEM)
     sk = slots.sketch(EXAMPLE_GRAPH)
     want = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
@@ -73,11 +70,9 @@ def example_plan(system=None):
                 for n in ids]
     plan = BranchPlan(
         branch_hints=[BranchHint(branch_id=s["label"],
-                                 domain=territories.get(s["label"], s["label"]),
                                  slots=slot_entries(s["slots"]))
                       for s in sk["strands"]],
         gate_strands=[GateHint(edge=g["edge"],
-                               gate_domain=territories.get(g["label"], g["label"]),
                                slots=slot_entries(g["slots"]))
                       for g in sk["gates"]])
     err = topic_select._plan_error(plan, sk)

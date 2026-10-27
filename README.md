@@ -129,7 +129,8 @@ could not fix carries `metadata.unresolved`, one line per issue.
 | `decorated-causal-graph.json` | the decorated document |
 | `qc_report.json` | `final` (what ships still flagged), `pass-1` (every check's first judgment and its residual), `planning` / `claims` / `texts` (each QC phase's passes: findings, repairs, reverts, changes, residuals), input warnings, spend |
 | `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations) |
-| `decoration_checkpoint.json` | progress checkpoint (`--resume`) |
+| `decoration_checkpoint.json` | progress checkpoint (`--resume`): the topic as soon as stage 1 ends, then every generated text and judgment |
+| `stage1_state.json` | stage 1's working state, saved after every planning step, so `--resume` continues a plan it was in the middle of |
 | `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to |
 
 With `--review`, the folder also holds `decorated-causal-graph.pre-review.json`
@@ -182,15 +183,15 @@ false"), so they can pick claims that fit the link.
 ## How decoration runs
 
 **Stage 1 — plan.** Pick or invent the debate (hypothesis, world), then
-plan the case as a whole in one call: every **strand** (and every gate
-strand) gets a territory, and every claim of the graph — a **slot** — gets
-one entry, the subject matter its claim will be written from. The planner
+plan the case as a whole in one call: every claim of the graph — a
+**slot**, grouped by **strand** and gate strand — gets one entry, the
+subject matter its claim will be written from (a strand has no theme of
+its own: its slots share only what their links need). The planner
 sees each slot's links, its role (what it may carry, and through which
 slots it reaches the hypothesis) and what it must tell a reader nothing
 about once its causes are known. A **shape audit** first judges each
-strand as a whole (one built on a single object, an argumentative
-territory); a flagged strand is rewritten once — its territory and every
-slot — and audited again. The **plan check** then judges every slot's
+strand as a whole (one whose entries read a single object); a flagged
+strand is rewritten once — every slot of it — and audited again. The **plan check** then judges every slot's
 entry against the entries it must stay independent of (one call per slot,
 in parallel), beside an audit of the entries' wording (argumentative
 entries, entries pointing at unlinked slots). Each finding goes to ONE
@@ -205,7 +206,7 @@ notes.
 the causes above it first (each outcome before its causes), then the
 effects below it (each cause before its effects). Each call sees the case
 so far, the claim's neighbourhood, its own planned material and plan notes
-(never another slot's entry or a strand's territory) and which claims share
+(never another slot's entry) and which claims share
 its strand, and writes the proposition together with the relations of the
 edges it narrates; claim repairs are steered back to the same planned
 material. Definitional wholes
@@ -404,6 +405,8 @@ python -m nl_wrapper <document.json> [options]
 
   -o, --out DIR             output directory (default llm_out/)
   --topic ID                pin the debate from the topic bank
+  --topic-file JSON         skip stage 1: this debate and plan (a topic JSON,
+                            or a checkpoint holding one) for this graph
   --seed N                  pick a bank topic deterministically
   --world TEXT, --tone TEXT hints for an invented debate
   --negate-hypothesis / --no-negate-hypothesis
@@ -428,6 +431,7 @@ python -m nl_wrapper <document.json> [options]
   --concurrency N           parallel calls per wave (default 8)
   --batch                   provider batch APIs (half price, slower)
   --resume                  continue from <out>/decoration_checkpoint.json
+                            (and stage1_state.json): nothing is planned twice
   --review                  the whole-graph review as a last stage (default off)
   --review-seed N           seed of the noise in the numbers a review shift sets
   --mock                    offline oracle, no API key

@@ -547,6 +547,73 @@ def test_checkpoint_resume_skips_generation(tmp_path):
     assert res["glossary"]
 
 
+STAGE1_KINDS = frozenset(TASK_KINDS["topic"])
+
+
+def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
+    """Stage 1's topic reaches the checkpoint (stage "planned") before any
+    claim is written: a run that dies in annotation resumes with that topic
+    and makes no stage-1 call — it annotates everything afresh."""
+    ckpt = str(tmp_path / "decoration_checkpoint.json")
+    base = pipeline.oracle_mock(GRAPH)
+
+    def dies_annotating(kind, schema, system, user):
+        if kind == "annotate_edges":
+            raise RuntimeError("session ended")
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    with pytest.raises(RuntimeError):
+        pipeline.run(LLMClient(mock=dies_annotating), GRAPH,
+                     checkpoint_path=ckpt, log=lambda *a, **k: None)
+    data = json.loads(Path(ckpt).read_text())
+    assert data["stage"] == "planned" and data["annotations"] == {}
+    planned = data["topic"]
+
+    def no_stage1(kind, schema, system, user):
+        assert kind not in STAGE1_KINDS, f"resume planned again: {kind}"
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=no_stage1), GRAPH, checkpoint_path=ckpt,
+                       resume=True, log=lambda *a, **k: None)
+    assert res["hypothesis_negated"] == data["negate_hypothesis"]
+    assert json.loads(Path(ckpt).read_text())["topic"] == planned
+    assert len(res["glossary"]) == len(GRAPH["nodes"])
+
+
+def test_a_given_topic_skips_stage_1(tmp_path):
+    """`topic=` (CLI `--topic-file`: a topic JSON or a checkpoint holding
+    one) decorates with that debate and plan — no stage-1 call — and a
+    topic that does not plan exactly this graph's claims is refused."""
+    ckpt = str(tmp_path / "decoration_checkpoint.json")
+    base = pipeline.oracle_mock(GRAPH)
+    pipeline.run(LLMClient(mock=base), GRAPH, checkpoint_path=ckpt, qc=False,
+                 log=lambda *a, **k: None)
+    topic = pipeline.read_topic_file(ckpt)                 # a checkpoint
+    plain = tmp_path / "topic.json"
+    plain.write_text(json.dumps(topic.model_dump()))
+    assert pipeline.read_topic_file(plain) == topic        # a topic JSON
+
+    def no_stage1(kind, schema, system, user):
+        assert kind not in STAGE1_KINDS, f"stage 1 ran: {kind}"
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=no_stage1), GRAPH, topic=topic, qc=False,
+                       log=lambda *a, **k: None)
+    assert res["glossary"]["hypothesis"] == topic.hypothesis
+    short = topic.model_copy(deep=True)
+    short.branch_hints[0].slots.pop()
+    with pytest.raises(ValueError, match="does not fit this graph: no planned entry"):
+        pipeline.run(LLMClient(mock=no_stage1), GRAPH, topic=short, qc=False,
+                     log=lambda *a, **k: None)
+    # the framing of a given topic: a bank topic's own wording decides
+    from nl_wrapper import topics
+    t0 = topics.TOPICS[0]
+    neg = topic.model_copy(update={"hypothesis": t0["hypothesis_neg"]})
+    assert pipeline._topic_framing(neg) is True
+    assert pipeline._topic_framing(topic.model_copy(
+        update={"hypothesis": t0["hypothesis"]}), given=True) is False
+
+
 # ── from test_model_routing.py ─────────────────────────────────────────────────────
 # Per-task model routing: DEFAULT_MODELS distribution, ModelRouter
 # dispatch by call kind, spec sharing, usage aggregation, and run(models=)

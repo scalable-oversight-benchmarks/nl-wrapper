@@ -211,6 +211,8 @@ def _load_checkpoint(path, chunks, hyp_id):
         data["negate_hypothesis"] = data.pop("negate_root")
     if "root_claim" in (data.get("topic") or {}):
         data["topic"]["hypothesis"] = data["topic"].pop("root_claim")
+    if data.get("stage") == "planned" and not data.get("annotations"):
+        return data                   # stage 1 done: the topic resumes alone
     if set(data.get("annotations", {})) != {c["id"] for c in chunks}:
         return None
     covered = {nid for a in data["annotations"].values()
@@ -333,15 +335,67 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, ann_kwargs=None,
     return annotations, len(order)
 
 
+def _topic_framing(topic, given=None):
+    """Whether a given topic's hypothesis is the negation framing: a bank
+    topic's own wording decides; else `given`; else whether it says
+    "not"."""
+    from . import topics
+    for t in topics.TOPICS:
+        if topic.hypothesis == t.get("hypothesis_neg"):
+            return True
+        if topic.hypothesis == t.get("hypothesis"):
+            return False
+    if given is not None:
+        return bool(given)
+    return " not " in f" {topic.hypothesis.lower()} "
+
+
+def _check_topic_fits(topic, graph):
+    """A given topic must plan exactly this graph's slots (raises
+    ValueError otherwise): a plan for another graph would leave claims
+    without material, or plan claims that are not there."""
+    from . import slots
+    sk = slots.sketch(graph)
+    want = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
+    have = set(slots.entries_of(topic))
+    if have != want:
+        raise ValueError(
+            "the topic does not fit this graph: "
+            + (f"no planned entry for {', '.join(sorted(want - have, key=slots._nat))}"
+               if want - have else "")
+            + ("; " if want - have and have - want else "")
+            + (f"entries for slots it does not have: "
+               f"{', '.join(sorted(have - want, key=slots._nat))}"
+               if have - want else ""))
+
+
+def read_topic_file(path):
+    """A `Topic` from a JSON file: a topic itself (a stage-1 replay's
+    topic.json) or a decoration checkpoint holding one."""
+    import json
+
+    from .schemas import Topic
+    data = json.loads(Path(path).read_text())
+    if "topic" in data and "hypothesis" not in data:
+        data = data["topic"]
+    return Topic(**data)
+
+
 def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
              tone_hint=None, concurrency=8,
              min_node_words=None,
              max_node_words=None,
              negate_hypothesis=None, checkpoint_path=None, resume=False,
-             log=print, planning_rounds=QC_ROUNDS_DEFAULT[0]):
+             log=print, planning_rounds=QC_ROUNDS_DEFAULT[0], topic=None):
     """The front half of the pipeline: chunk the graph, pick (or resume)
     the topic and hypothesis framing (stage 1), annotate (stage 2), and
-    wire checkpointing. Returns the working set `run` decorates."""
+    wire checkpointing. Returns the working set `run` decorates.
+
+    Stage 1 saves its working state after every step beside the checkpoint
+    (`stage1_state.json`, `topic_select.PlanState`) and the finished topic
+    into the checkpoint itself (stage "planned") before any annotation, so
+    `resume` never plans twice. `topic` (a `Topic`) skips stage 1: the
+    debate and plan are taken as given (`--topic-file`)."""
     from .schemas import ChunkAnnotation, NodeProp
     ann_kwargs = {
                   "min_words": min_node_words, "max_words": max_node_words}
@@ -350,12 +404,23 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     by_id = {c["id"]: c for c in chunks}
     ck = (_load_checkpoint(checkpoint_path, chunks, hyp_id)
           if (resume and checkpoint_path) else None)
+    annotated = ck is not None and bool(ck.get("annotations"))
+    state_path = (str(Path(checkpoint_path).with_name("stage1_state.json"))
+                  if checkpoint_path else None)
     # Hypothesis framing (a judge-bias control): None flips a 50/50 coin —
     # deterministic when the caller has seeded the module RNG (--seed) or
     # passes an explicit bool per graph (make_benchmark). A resumed run
-    # keeps the checkpointed framing.
+    # keeps the checkpointed framing (or stage 1's saved one); a given
+    # topic carries its own.
+    saved = (topic_select.PlanState(state_path, topic_select.PlanState.graph_key(graph),
+                                    resume=True).d["core"]
+             if ck is None and topic is None and resume and state_path else None)
     if ck is not None:
         negate_hypothesis = ck["negate_hypothesis"]
+    elif topic is not None:
+        negate_hypothesis = _topic_framing(topic, negate_hypothesis)
+    elif saved is not None:
+        negate_hypothesis = saved["negate_hypothesis"]
     elif negate_hypothesis is None:
         negate_hypothesis = random.random() < 0.5
     negate_hypothesis = bool(negate_hypothesis)
@@ -369,6 +434,10 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     if ck is not None:
         from .schemas import Topic
         topic = Topic(**ck["topic"])
+        source = f"resumed from checkpoint (stage {ck['stage']!r})"
+    elif topic is not None:
+        _check_topic_fits(topic, graph)
+        source = "given topic (stage 1 skipped)"
     else:
         topic = topic_select.select_topic(client, graph,
                                           seed_topic=seed_topic,
@@ -377,25 +446,31 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
                                           negate_hypothesis=negate_hypothesis,
                                           max_rounds=planning_rounds,
                                           log=lambda m: log(f"    {m}"),
-                                          workers=concurrency)
+                                          workers=concurrency,
+                                          state_path=state_path, resume=resume)
+        source = "bank topic" if seed_topic else "model-invented"
+    if not annotated and checkpoint_path:
+        # stage 1's result survives a crash in stage 2
+        _write_checkpoint(checkpoint_path, "planned", topic, negate_hypothesis,
+                          {}, None, None)
     rep.stage("Stage 1 · topic + strand plan", [
         f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges → "
         f"{len(chunks)} chunks ({n_main} main, {n_gate_chunks} gate)",
-        f"source: {'bank topic' if seed_topic else 'model-invented'}",
+        f"source: {source}",
         f"hypothesis framing: {'negation' if negate_hypothesis else 'affirmative'}",
         f"hypothesis: {_trunc(topic.hypothesis, 120)}",
         f"world: {_trunc(topic.world, 110)}",
         f"tone:  {topic.tone}",
         "strand plan:",
         *(line for h in topic.branch_hints
-          for line in (f"  {h.branch_id}: {_trunc(h.domain, 80)}",
+          for line in (f"  [{h.branch_id}]",
                        *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
                          for e in getattr(h, "slots", []) or []),
                        *(f"    - {_trunc(s, 76)}"
                          for s in (getattr(h, "subtopics", []) or [])
                          if not getattr(h, "slots", None)))),
         *(line for g in getattr(topic, "gate_hints", []) or []
-          for line in (f"  {g.edge}/gate: {_trunc(g.gate_domain, 76)}",
+          for line in (f"  [{g.edge}/gate]",
                        *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
                          for e in getattr(g, "slots", []) or []))),
         *(["plan check: " + " → ".join(
@@ -413,7 +488,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     ])
 
     # ── Stage 2: annotate (one node per call, hypothesis outward) ──
-    if ck is not None:
+    if annotated:
         annotations = {cid: ChunkAnnotation(
             theme=a["theme"],
             propositions=[NodeProp(node_id=nid, proposition=p)
@@ -494,7 +569,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
 
     save_ckpt("annotated", relations=reason_seed or None)
     preload = None
-    if ck is not None:
+    if annotated:
         preload = {"relations": {tuple(k.split("->", 1)): v
                                   for k, v in (ck.get("relations") or {}).items()},
                    "blurbs": dict(ck.get("blurbs") or {}),
@@ -515,9 +590,11 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
-        hypothesis=None, evidence_observed="true", review=False, review_seed=0):
+        hypothesis=None, evidence_observed="true", review=False, review_seed=0,
+        topic=None):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
-    gold graph.
+    gold graph. `topic` (a `Topic`, e.g. `read_topic_file`) skips stage 1:
+    the debate and its plan are used as given.
 
     INPUT. A probability-flow 1.x causal-graph document
     (`format: "probability-flow/causal-graph"`) is loaded through
@@ -598,7 +675,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                  min_node_words=min_node_words,
                  max_node_words=max_node_words, negate_hypothesis=negate_hypothesis,
                  checkpoint_path=checkpoint_path, resume=resume, log=log,
-                 planning_rounds=limits[0])
+                 planning_rounds=limits[0], topic=topic)
     # reasons + blurbs are always generated (and gated) — the four
     # fuzzy-composition flags only choose what `fuzzy` is composed from,
     # while the enriched gold stores the `*_template` variant and the raw
@@ -1200,13 +1277,12 @@ def oracle_mock(graph, plan_gates=True):
             return BranchPlan(
                 branch_hints=[
                     BranchHint(branch_id=s["label"],
-                               domain=f"domain {s['label']}",
                                slots=[SlotEntry(node_id=n, entry=f"sub {n}",
                                                 if_false=f"not sub {n}")
                                       for n in s["slots"]])
                     for s in sk["strands"]],
                 gate_strands=[
-                    GateHint(edge=g["edge"], gate_domain=f"gate domain {g['edge']}",
+                    GateHint(edge=g["edge"],
                              slots=[SlotEntry(node_id=n, entry=f"sub {n}",
                                               if_false=f"not sub {n}")
                                     for n in g["slots"]])
@@ -1540,8 +1616,16 @@ def main():
                          "present and matching this graph: annotation, "
                          "reason pairs, and blurbs are reused; only missing "
                          "pieces regenerate (gates re-run). The checkpoint "
-                         "is always written as a run progresses, so a "
-                         "crashed or rate-limited run loses only judging")
+                         "is always written as a run progresses — stage "
+                         "1's working state after every step, its topic "
+                         "before annotation — so a crashed or rate-limited "
+                         "run never plans twice and loses only judging")
+    ap.add_argument("--topic-file", default=None, metavar="JSON",
+                    help="skip stage 1: decorate with this debate and plan "
+                         "— a topic JSON (a stage-1 replay's topic.json) or "
+                         "a decoration checkpoint holding one. It must plan "
+                         "exactly this graph's claims. Overrides --topic / "
+                         "--seed")
     ap.add_argument("--mock", action="store_true",
                     help="offline oracle mock (no API key needed)")
     ap.add_argument("--log", dest="log_path", default=None,
@@ -1578,7 +1662,8 @@ def main():
     if bad:
         raise SystemExit(preflight_report(bad))
     seed_topic = None
-    if args.topic or args.seed is not None:
+    given = read_topic_file(args.topic_file) if args.topic_file else None
+    if given is None and (args.topic or args.seed is not None):
         from . import topics
         if args.topic:
             seed_topic = topics.get(args.topic)
@@ -1636,7 +1721,7 @@ def main():
               models=models,
               checkpoint_path=checkpoint_path, resume=args.resume,
               log=stream,
-              hypothesis=args.hypothesis,
+              hypothesis=args.hypothesis, topic=given,
               evidence_observed=args.evidence_observed,
               review=args.review, review_seed=args.review_seed)
 

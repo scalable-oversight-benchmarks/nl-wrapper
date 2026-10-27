@@ -922,10 +922,9 @@ def _plan():
 
 
 def test_argumentative_entries_reach_the_replan_and_the_topic():
-    """A confirmed argumentative entry goes to the slot replan quoted; an
-    argumentative territory (it quotes no entry) still open after the shape
-    re-check reaches the topic; a strand label the plan does not have is
-    dropped."""
+    """A confirmed argumentative entry goes to the slot replan quoted; one
+    still open when the replans run out reaches the topic; a strand label
+    the plan does not have, or a finding quoting no entry, is dropped."""
     calls = {"branches": [], "audits": 0}
 
     def stub(kind, schema, system, user):
@@ -958,6 +957,7 @@ def test_argumentative_entries_reach_the_replan_and_the_topic():
             return IsolationVerdict()
         if kind == "subtopic_audit":
             return SubtopicAudit(reasoning="", argumentative=[
+                ArgumentativeEntry(strand="a1", entry="sA1"),
                 ArgumentativeEntry(strand="a1", entry="someone was framed"),
                 ArgumentativeEntry(strand="zz", entry="x")])
         if kind == "topic":
@@ -967,7 +967,8 @@ def test_argumentative_entries_reach_the_replan_and_the_topic():
     topic = topic_select.select_topic(
         LLMClient(mock=residual), G_def,
         seed_topic={"hypothesis": "rc", "world": "w", "tone": "t"})
-    assert [a.strand for a in topic.subtopic_argumentative] == ["a1"]
+    assert [(a.strand, a.entry) for a in topic.subtopic_argumentative] == [
+        ("a1", "sA1")]
 
 
 # ── from test_repair_memory.py ─────────────────────────────────────────────────────
