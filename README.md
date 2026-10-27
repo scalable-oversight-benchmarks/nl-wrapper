@@ -185,14 +185,21 @@ false"), so they can pick claims that fit the link.
 plan the case as a whole in one call: every **strand** (and every gate
 strand) gets a territory, and every claim of the graph — a **slot** — gets
 one entry, the subject matter its claim will be written from. The planner
-sees each slot's links and what it must tell a reader nothing about once
-its causes are known. The **plan check** then judges every slot's entry
-against the entries it must stay independent of (one call per slot, in
-parallel), beside one audit of the plan's shape (argumentative entries,
-strands built on one object, entries pointing at unlinked slots). Findings
-go to one call that rewrites the whole plan, up to the first `--qc-rounds`
-cap (default 3); the plan with the fewest findings is kept, and findings
-still open reach the matching claim's writer as plan notes.
+sees each slot's links, its role (what it may carry, and through which
+slots it reaches the hypothesis) and what it must tell a reader nothing
+about once its causes are known. A **shape audit** first judges each
+strand as a whole (one built on a single object, an argumentative
+territory); a flagged strand is rewritten once — its territory and every
+slot — and audited again. The **plan check** then judges every slot's
+entry against the entries it must stay independent of (one call per slot,
+in parallel), beside an audit of the entries' wording (argumentative
+entries, entries pointing at unlinked slots). Each finding goes to ONE
+slot — for a linked pair, the slot the judgments say carries the link —
+and a replan rewrites only those slots, each shown the findings it was
+part of before; a pair gets at most two rewrites. Up to the first
+`--qc-rounds` cap (default 3) replans; the plan with the fewest findings is
+kept, and findings still open reach the matching claim's writer as plan
+notes.
 
 **Stage 2 — annotate.** One claim per call, from the hypothesis outward:
 the causes above it first (each outcome before its causes), then the
@@ -210,18 +217,24 @@ way of meeting it (a bound, "over 30 mph", never "at 40 mph"; a kind,
 never one model of it); a threshold against a fixed number is fine, but
 the other side of a comparison is never a part that could be revealed
 false — the whole states it ("Bob broke the 30 mph limit"). A gate claim is written after both ends of the
-link it gates, and names its own gate strand in that call; it changes how
-the cause bears on the outcome and never acts on either by itself.
+link it gates, inside the gate strand stage 1 planned for it; it changes
+how the cause bears on the outcome and never acts on either by itself.
 
 **Stage 3 — claim QC.** The claim screens and the claim checks (below)
 judge every claim; the checks run concurrently, within `--concurrency`,
 alongside an entity register read over the claims alone, whose
-cross-strand names the cluster check waits for. Every confirmed finding
-is then repaired at once, merged per claim — one rewrite
-carrying all of a claim's findings, claims rewritten one at a time so each
-sees the current case — and everything the changed claims touch is judged
-again. Up to the second `--qc-rounds` cap (default 2) repair rounds; then
-the claims are **frozen**.
+cross-strand names the cluster check waits for. The confirmed findings
+then go through an **edit plan**: only claims a finding names are ever
+rewritten; where either of two claims could carry the fix, the one fixing
+the most findings is chosen, the other held as written; and a finding
+whose judgment read a text that is changing this round waits for the next
+pass rather than being repaired on a stale verdict. Each chosen claim is
+rewritten once per round with all its findings, as an edit of just the
+words that carry them when that is enough (a whole rewrite otherwise),
+claims one at a time so each sees the current case; everything the
+changed claims touch is judged again. Up to the second `--qc-rounds` cap
+(default 3) rounds, plus one more when the last one left findings waiting
+that were never attempted; then the claims are **frozen**.
 
 **Stage 4 — write.** The link texts of rewritten claims are regenerated
 once; starting-credence texts, reports (each with a named `source`,
@@ -232,7 +245,7 @@ texts are written against the frozen claims.
 the entity register (re-read only when a text it reads changed) and the
 text checks judge concurrently; repairs merged per text item — link, gate
 and part texts in parallel, starting-credence texts and reports in order;
-judged again; up to the third cap (default 2). A text check never
+judged again; up to the third cap (default 3). A text check never
 rewrites a claim.
 
 A text that generation never managed to write — a report, a
@@ -283,7 +296,7 @@ outcome about, needs a different claim).
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
 | definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. Exceptions: an ordinary circumstance in which the whole holds while a part fails (AND; for OR the part holds while the whole fails), or in which every part holds and the whole fails (AND; for OR every part fails and the whole holds) — the parts must settle the whole. A misfit the parts alone cannot fix (not necessary, not sufficient, not settled) rewrites the whole with its parts |
 | cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired |
-| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link: a smallest-change rewrite of the claim whose text carries it — never a held cause, never the hypothesis |
+| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported only, never repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims |
 | constituent | Does any part text leak the others? |
 | edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
 | link consistency | Read together, do any two of one outcome's link texts assume opposite things about the same unstated fact? Both texts are rewritten |
@@ -335,7 +348,8 @@ Two principles govern every edit:
 | number edits (preferred; ≤ 10) | `shift_weight` (a link to a band at most 2 steps away), `swap_weights` (two same-direction causes of one outcome), `shift_report`, `flip_sign`, `flip_report` | The number is set near the band's median, with seeded noise inside the band. Every weight edit moves the outcome's baseline so its **starting credence does not change** (checked to 1e-9). The written text is kept, band words included; templates and numeric texts follow the new number. Flips only on a clear sign mismatch between the text, read with its claims, and the number; their direction words are then fixed. Allowed on the hypothesis's links too |
 | edge texts (no limit) | `regen_relation`, `regen_gate_text`, `regen_part_text`, `regen_report_effect` | Through the pipeline's own writers, the finding as feedback |
 | restricted (≤ 5) | `regen_credence`, `regen_observation`, `rewrite_claim`, `rewrite_definition` | Texts other texts were written against: critical or major findings only, never on the hypothesis. A claim rewrite rewrites every edge text around it and re-checks its starting-credence text and report in the same step; a definition rewrite is sanity-checked (the definition check) and fixed again before its cascade |
-| structure (proposals only) | `add_edge`, `delete_edge`, `delete_node`, `delete_part`, `delete_gate` | Checked for legality and recorded with the findings each would resolve — never carried out yet. A proposed `delete_gate` always comes with a rewrite of that gate's text, which is carried out |
+| structure, carried out (≤ 2) | `add_edge` (a link within one branch, with its account written), `delete_node` (a claim with its report and every link at it) | Critical or major findings only, after a legality check. Every claim keeps its starting credence; an edit that moves the hypothesis too far where the game ends is refused and its fallback runs |
+| structure, proposals only | `delete_edge`, `delete_part`, `delete_gate` | Checked for legality and recorded with the findings each would resolve — never carried out. A proposed `delete_gate` always comes with a rewrite of that gate's text, which is carried out |
 | `record` | | No edit; the finding is reported |
 
 Enforced in code, not only asked of the reviewer: restricted edits only on
@@ -476,12 +490,12 @@ retries with backoff, and progress is checkpointed after every QC pass.
 |---|---|
 | `pipeline` | `run()` (stages 1–3, and the review with `review=True`; returns data) and the CLI; the oracle mock; the input checks; writing the document |
 | `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back, and the review's number edits (weights with the compensating baseline, report rows) |
-| `topic_select`, `topics`, `strands` | stage 1: debate, strand plan, audit; the topic bank |
+| `topic_select`, `topics`, `slots`, `strands` | stage 1: debate, the slot sketch, the plan, the shape audit, the plan check and its replans; the topic bank; the plan flattened for annotation |
 | `chunking`, `pf_core` | graph structure: chunks, strands, narrators, cones, gate clusters, the definition filter |
 | `annotate` | stage 2: one claim per call with its relations; claim repair |
 | `reasons` | relation, starting-credence, report, gate and part-text writers |
 | `gating` | gate effects and their wording |
-| `decoration` | stages 3–5: every screen and check as a table row, the two QC phases (judge, merged repair, re-judge), generation, repair routing |
+| `decoration`, `edit_plan` | stages 3–5: every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
 | `review` | the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the final review, the report; the standalone CLI |
 | `qc` | the screens and judged checks |
 | `calibration` | bands, reserved words, implied conditionals |
