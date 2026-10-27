@@ -80,8 +80,8 @@ def cluster_strands(graph):
     main cluster (its causes of the hypothesis, their upstream cones, side
     outcomes, and any effects of the hypothesis grown in the same
     structure), "<cluster>.<i>" for a gate's closed sub-graph inside it.
-    One strand per integer tag; gate sub-clusters are left out (they are
-    minted as their own strands at annotation, as before). Returns None
+    One strand per integer tag; gate sub-clusters are left out (each is
+    its own gate strand, planned at stage 1). Returns None
     when any non-hypothesis node lacks a tag (fall back to the
     d-separation strands). Each strand: {branch_id (the first head by
     id), heads (the cluster's parents and children of the hypothesis),

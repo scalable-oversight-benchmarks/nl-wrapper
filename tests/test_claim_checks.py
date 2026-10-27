@@ -629,6 +629,18 @@ class _D:
         return ""
 
 
+def test_a_repair_is_anchored_to_the_claims_planned_material():
+    """The repair feedback steers a rewrite back to the claim's stage-1 slot
+    entry — never to its strand's territory (user, 2026-10-27)."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import decoration
+    d = SimpleNamespace(planned={"n4": "the Pier 9 outturn book"})
+    assert decoration.Decoration.terr(d, "n4") == (
+        " Stay with this claim's planned material: 'the Pier 9 outturn book'.")
+    assert decoration.Decoration.terr(d, "n9") == ""
+
+
 def test_entailment_rewrites_the_narrated_claim_keeping_its_facts():
     f = {"kind": "entailed", "source": "n0", "target": "n15", "note": "n",
          "halves": [{"half": "true", "combination": "X holds, and Y does not."}]}

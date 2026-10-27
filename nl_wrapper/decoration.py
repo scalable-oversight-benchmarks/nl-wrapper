@@ -23,7 +23,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from . import annotate, causal_graph, chunking, edit_plan, gating, reasons, strands
+from . import annotate, causal_graph, chunking, edit_plan, gating, reasons, slots, strands
 from . import calibration as C
 from . import qc as qc_checks
 from .client import warm_wait
@@ -1784,12 +1784,12 @@ class Decoration:
                        for sp in strands.cluster_pairs(
                            graph, self.topic, {n["id"]: "" for n in graph["nodes"]},
                            self.hyp_id)}
-        # strand map: repair-feedback territory and the cross-strand
-        # criterion of the prop-variety net; the topic's shared furniture
-        # is exempt from the variety nets
+        # strand membership: the cross-strand criterion of the prop-variety
+        # net; each claim's planned material anchors its repairs; the
+        # topic's shared furniture is exempt from the variety nets
         self.pv_exempt = (self.topic.hypothesis, self.topic.world)
-        sm_strands, self.n2s = strands.strand_map(graph, self.topic)
-        self.sm_dom = {s["label"]: s["domain"] for s in sm_strands}
+        _sm, self.n2s = strands.strand_map(graph, self.topic)
+        self.planned = slots.entries_of(self.topic)
 
     # ── small shared helpers ────────────────────────────────────────────
     def ctx(self, label):
@@ -1857,11 +1857,12 @@ class Decoration:
                 + C.factor_phrase(e["up"], e["down"], "the outcome"))
 
     def terr(self, nid):
-        """Repair-feedback anchor: a flagged node's rewrite is steered back
-        inside its PLANNED strand territory instead of re-inventing at
-        random."""
-        d = self.sm_dom.get(self.n2s.get(nid))
-        return (f" Stay inside this node's own strand territory: {d!r}."
+        """Repair-feedback anchor: a flagged claim's rewrite is steered back
+        to its stage-1 slot entry — the material the plan check vetted —
+        instead of re-inventing at random (its strand's territory, the old
+        anchor, pulled rewrites toward its strand-mates' subject)."""
+        d = self.planned.get(nid)
+        return (f" Stay with this claim's planned material: {d!r}."
                 if d else "")
 
     def pv_check(self, gl):

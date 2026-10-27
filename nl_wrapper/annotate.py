@@ -21,7 +21,6 @@ from . import calibration as C
 from . import chunking, gating, pf_core
 from .schemas import (
     ChunkAnnotation,
-    GateHint,
     NodeAnnotationWithFactors,
     PassageEdits,
 )
@@ -431,12 +430,11 @@ def combined_system_prompt():
             + _reasons.combined_edge_block() + "\n\n" + _CASE_RULES)
 
 
-def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
-                 strand_map=None):
-    """The run-stable context appended to the system prompt: world, tone,
-    the hypothesis, the length bound, and the stage-1 STRAND MAP. It must be
-    byte-identical for every call of a run, so minted gate node strands
-    never enter it (they ride in the per-call tails).
+def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None):
+    """The run-stable context appended to the system prompt: world, the
+    hypothesis and the length bound. It must be byte-identical for every
+    call of a run. No stage-1 strand map (user, 2026-10-27): each call
+    carries only its own claim's planned material, in its per-call tail.
 
     Measured on the Claude Code harness path (2026-08-26): the CLI's
     one-turn sessions cache the system prefix reliably but NEVER the user
@@ -458,21 +456,6 @@ def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
         else:
             bound = f"at most {max_words} words"
         ctx.append(f"LENGTH: every proposition must be {bound} long.")
-    if strand_map:
-        ctx += ["", "STRAND MAP — the plan behind the case. Each "
-                "strand is one independent line of causation acting on "
-                "the hypothesis — or, for a strand marked EFFECT, one "
-                "independent line of the hypothesis's consequences — "
-                "with its own territory; no strand may "
-                "draw on another's. The entries under a strand are its "
-                "planned MATERIALS, one per claim (keyed by id): each "
-                "claim is written in its own entry's realm, never from "
-                "another claim's material; the skeleton, the claim rules "
-                "and the case ledger always rule."]
-        for s in strand_map:
-            tag = " (EFFECT strand)" if s.get("side") == "down" else ""
-            ctx.append(f"  [{s['label']}]{tag} {s['domain']}")
-            ctx += [f"      * {r}" for r in s.get("rungs") or []]
     return "\n" + "\n".join(ctx)
 
 
@@ -956,7 +939,10 @@ def planned_material_lines(topic, nid):
             "if it describes a report, record, finding or measurement, state "
             "the underlying fact (reports are the evidence channel's "
             "territory); if it reads as a conclusion, state the plain fact. "
-            "Never take material planned for another claim.")
+            "Stay with this material: the plan was checked so that each "
+            "claim's material tells nothing about the claims it must stay "
+            "apart from, so a claim that wanders off its material can collide "
+            "with claims not yet written.")
     notes = (getattr(topic, "slot_notes", None) or {}).get(nid) or []
     if notes:
         lines.append("PLAN NOTES — the plan check found these in your "
@@ -966,78 +952,42 @@ def planned_material_lines(topic, nid):
     return lines
 
 
-def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
-                  other_domains=None):
-    """The YOUR STRAND block (the node's own strand label + domain, the
-    branch strands to stay out of, and the gate node strands minted so
-    far), or the DOMAINS TO AVOID fallback fed by `other_domains`. A
-    minted gate node strand is resolved here at node time, because a
-    mint can land mid-chunk, after the pipeline's per-chunk strand
-    snapshot."""
-    tail = []
-    ns = (node_strands or {}).get(nid)
-    if ns is None and strand_map:
-        reg = {h.edge: h.gate_domain
-               for h in getattr(topic, "gate_hints", []) or []}
-        for e in graph["edges"]:
-            mkey = f"{e['source']}->{e['target']}"
-            if mkey not in reg:
-                continue
-            ucs = pf_core.edge_gates(e)
-            if any(nid == uc or nid in
-                   chunking.gate_cluster(graph, uc) for uc in ucs):
-                ns = {"label": f"{mkey}/gate",
-                      "domain": reg[mkey],
-                      "avoid": [s["label"] for s in strand_map]}
-                break
-        if ns is None:
-            # a gate claim names its own strand in this very call (see NAME
-            # THE GATE STRAND): it takes the strand's label now, and the
-            # same avoid lists every named strand gets
-            mkey = next((f"{e['source']}->{e['target']}" for e in graph["edges"]
-                         if nid in pf_core.edge_gates(e)
-                         and f"{e['source']}->{e['target']}" not in reg), None)
-            if mkey is not None:
-                ns = {"label": f"{mkey}/gate",
-                      "domain": "named by you in this call (see NAME THE "
-                                "GATE STRAND)",
-                      "avoid": [s["label"] for s in strand_map]}
-    if ns:
-        tail.append("")
-        tail.append(f"YOUR STRAND: [{ns['label']}] — {ns['domain']}")
-        tail += planned_material_lines(topic, nid)
-        if ns.get("avoid"):
-            tail.append("Ground this node inside your strand's "
-                        "territory. Do NOT draw on the other "
-                        "strands' territories or materials — in "
-                        "particular: "
-                        + ", ".join(f"[{a}]" for a in ns["avoid"])
-                        + ". Never reuse a place, institution, register, "
-                          "instrument or person that a claim of another "
-                          "strand invented (see STRAND-LOCAL INVENTIONS).")
-        minted_now = [(f"{h.edge}/gate", h.gate_domain)
-                      for h in getattr(topic, "gate_hints", [])
-                      or []]
-        am = [(lb, d) for lb, d in minted_now if lb != ns["label"]]
-        if am:
-            tail.append("Also avoid the gate node strand(s) named "
-                        "during annotation:")
-            tail += [f"  - [{lb}] {d}" for lb, d in am]
+def _strand_lines(graph, nid, topic):
+    """The node's YOUR PLANNED MATERIAL block — its stage-1 slot entry, the
+    one guideline it writes from — and which claims share its strand: the
+    only ones it may share an invented name with (STRAND-LOCAL
+    INVENTIONS). No strand map and no territory (user, 2026-10-27): a
+    writer that saw every other slot's material and its strand's theme
+    drifted toward both, and only the entries were checked for links."""
+    from .slots import _nat
+    from .strands import strand_map
+    _strands, n2s = strand_map(graph, topic)
+    lab, mates = n2s.get(nid), set()
+    if lab is not None:
+        mates = {n for n, x in n2s.items() if x == lab}
     else:
-        doms = (other_domains.get(nid)
-                if isinstance(other_domains, dict) else other_domains)
-        if doms:
-            tail.append("")
-            tail.append("DOMAINS TO AVOID — other strands of this "
-                        "case already occupy these territories; keep "
-                        "this node's grounding out of all of them:")
-            tail += [f"  - {d}" for d in doms]
+        # a gate stage 1 left unplanned (a topic from before gates were
+        # planned): its strand is still its gate cluster
+        for e in graph["edges"]:
+            for uc in pf_core.edge_gates(e):
+                cl = set(chunking.gate_cluster(graph, uc)) | {uc}
+                if nid in cl:
+                    lab, mates = "gate", mates | cl
+    mates.discard(nid)
+    tail = [""] + planned_material_lines(topic, nid)
+    if lab is not None:
+        tail.append(
+            "YOUR STRAND'S OTHER CLAIMS: "
+            + (", ".join(sorted(mates, key=_nat)) if mates else "none")
+            + " — with the claims joined to yours by a link, the only claims "
+              "you may share an invented place, institution, register, "
+              "instrument or person with. Never reuse one that a claim of "
+              "any other strand invented (see STRAND-LOCAL INVENTIONS).")
     return tail
 
 
 def annotate_chunk_with_edges(client, graph, chunk, topic, *,
-                              other_domains=None, strand_map=None,
-                              node_strands=None, hypothesis=None,
+                              hypothesis=None,
                               hyp_id=None, case_props=None,
                               case_reasons=None,
                               min_words=None, max_words=None):
@@ -1056,20 +1006,15 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
 
     Layout is cache-shaped for the harness path, which caches the SYSTEM
     prompt across its one-turn sessions but never the user message: all
-    run-stable context — world, tone, bounds, hypothesis, and the STRAND
-    MAP when `strand_map` is given (the stage-1 plan as shared
-    background: every strand's label, territory, and its planned entries
-    keyed by claim) — is appended to the
+    run-stable context — world, bounds, hypothesis — is appended to the
     system prompt. The USER message carries only the immutability header,
     THE CASE SO FAR — an append-only ledger of every written claim
     (id-keyed) and every written inference (edge id, LR effect, link
     text) in the order written — and the per-call tail: YOUR NODE (role,
     neighbourhood: what it acts on, fellow causes and the independence
-    demand, gating relations, what will later feed it), YOUR STRAND
-    (`node_strands`: the node's own strand label + domain and the labels
-    of the strands to stay out of; falls back to the DOMAINS TO AVOID
-    note fed by `other_domains` — a plain list applied to every node, or
-    a {node_id: [domains]} dict), and YOUR EDGES (the edges to write,
+    demand, gating relations, what will later feed it), YOUR PLANNED
+    MATERIAL (its stage-1 slot entry and plan notes) with the claims of
+    its strand (`_strand_lines`), and YOUR EDGES (the edges to write,
     orientation spelled out).
 
     Returns (ChunkAnnotation with theme="" — nothing consumes the theme —
@@ -1078,17 +1023,15 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     reports the edge unreasoned; step 3 / healing regenerate it); a
     proposition that fails twice raises ValueError."""
     from . import reasons as _reasons
-    from .schemas import NodeAnnotationWithFactors, NodeAnnotationWithFactorsUC
+    from .schemas import NodeAnnotationWithFactors
     sysp = combined_system_prompt() + _run_context(
         topic, hypothesis=hypothesis, min_words=min_words,
-        max_words=max_words, strand_map=strand_map)
+        max_words=max_words)
     geo = _Geometry(graph)
     prefix = [_CASE_HEADER]
-    # the relation contract: (clause labels, assembler, schemas)
+    # the relation contract: (clause labels, assembler)
     labels = ("if_true", "if_false")
     assemble = _reasons.assemble_factor_relation
-    schema_plain, schema_uc = (NodeAnnotationWithFactors,
-                               NodeAnnotationWithFactorsUC)
     ask_clauses = ("if_true: what this cause turning out TRUE does to "
                    "the odds of its outcome; if_false: what it turning "
                    "out FALSE does to them — each landing its stated "
@@ -1109,11 +1052,9 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         pairs = [e for e in geo.narrated.get(nid, ())
                  if geo.other(e, nid) in case]
 
-        # ── YOUR NODE + YOUR STRAND / DOMAINS TO AVOID + YOUR EDGES ──
+        # ── YOUR NODE + YOUR PLANNED MATERIAL + YOUR EDGES ──
         tail = ([""] + _neighbourhood_lines(graph, chunk, nid, case, geo)
-                + _strand_lines(graph, nid, topic, node_strands=node_strands,
-                                strand_map=strand_map,
-                                other_domains=other_domains))
+                + _strand_lines(graph, nid, topic))
         if pairs:
             tail.append("")
             tail.append("YOUR EDGES — write the RELATION (two clauses) "
@@ -1128,53 +1069,16 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         else:
             ask = (f"Return the proposition for {nid} ONLY — one entry, "
                    f"keyed to exactly {nid}.")
-
-        # ── the GATE CLAIM names its own strand (user, 2026-10-16) ──
-        # A gate claim is ordered after both ends of the link it gates
-        # (and the link's text), so its own call names the gate strand's
-        # territory with the whole link in view; the claims of its strand
-        # (its causes) are written after it, inside that territory. The
-        # call runs at high effort — client.KIND_EFFORT["annotate_edges_uc"].
-        minted_keys = {h.edge for h in
-                       getattr(topic, "gate_hints", []) or []}
-        mint = []
-        for e in graph["edges"]:
-            mkey = f"{e['source']}->{e['target']}"
-            ucs = pf_core.edge_gates(e)
-            if nid in ucs and mkey not in minted_keys:
-                mint.append((mkey, ucs, gating.gate_effect(e)))
-        if mint:
-            tail.append("")
-            tail.append(gating.mint_header([eff for _, _, eff in mint]))
-            for mkey, ucs, eff in mint:
-                tail.append(gating.mint_item(mkey, ucs, eff))
-            ask += (" Also return one gate_domains entry per "
-                    "link listed above, keyed by the exact edge "
-                    "key shown.")
         tail += ["", ask]
 
         user = "\n".join(prefix + _ledger(case, case_lr) + tail)
         want_pairs = {(e["source"], e["target"]): e for e in pairs}
         pair_ok, prop_err = {}, "no attempt"
-        mint_ok = {}
         for _attempt in range(2):
-            ann = client.structured(
-                kind="annotate_edges_uc" if mint else "annotate_edges",
-                schema=schema_uc if mint else schema_plain,
-                system=sysp, user=user)
+            ann = client.structured(kind="annotate_edges",
+                                    schema=NodeAnnotationWithFactors,
+                                    system=sysp, user=user)
             errs = []
-            for mkey, _ucs, _eff in mint:
-                if mkey in mint_ok:
-                    continue
-                got_d = next((d.gate_domain for d in
-                              getattr(ann, "gate_domains", [])
-                              if d.edge == mkey
-                              and d.gate_domain.strip()), None)
-                if got_d is None:
-                    errs.append(f"missing gate_domains entry for "
-                                f"edge key \"{mkey}\"")
-                else:
-                    mint_ok[mkey] = got_d.strip()
             if nid not in kept:
                 p = next((q for q in ann.propositions
                           if q.node_id == nid), None)
@@ -1232,13 +1136,6 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         case[nid] = kept[nid].proposition
         lr_texts.update(pair_ok)             # failed pairs stay absent
         case_lr.update(pair_ok)
-        # commit the named gate strand to the topic's registry (the gate
-        # claim's own causes are written after it, inside it); a
-        # persistently missing name degrades soft: the gate strand simply
-        # stays strand-less
-        for mkey, dom in mint_ok.items():
-            topic.gate_hints.append(
-                GateHint(edge=mkey, gate_domain=dom))
     # theme "" by design: nothing downstream consumes the chunk theme, so
     # the combined call does not ask for one (see NodeAnnotationWithFactors)
     return (ChunkAnnotation(theme="",
@@ -1249,14 +1146,13 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
 # ── QC repair: one flagged node, rewritten against the same ledger ─────────
 
 def _repair_context(graph, chunk, nid, topic, *, case_props, case_reasons,
-                    strand_map, node_strands, other_domains, hypothesis,
-                    min_words, max_words):
+                    hypothesis, min_words, max_words):
     """(system prompt, context lines, case) shared by every claim repair:
     the annotation call's system prompt and run-stable context, THE CASE SO
-    FAR minus this node, its neighbourhood and its strand."""
+    FAR minus this node, its neighbourhood and its planned material."""
     sysp = combined_system_prompt() + _run_context(
         topic, hypothesis=hypothesis, min_words=min_words,
-        max_words=max_words, strand_map=strand_map)
+        max_words=max_words)
     geo = _Geometry(graph)
     case = {k: v for k, v in case_props.items() if k != nid}
     case_lr = {k: v for k, v in (case_reasons or {}).items()
@@ -1265,9 +1161,7 @@ def _repair_context(graph, chunk, nid, topic, *, case_props, case_reasons,
              + case_ledger_lines(graph, case, case_lr)
              + [""] + _neighbourhood_lines(graph, chunk, nid, case, geo,
                                            repair=True)
-             + _strand_lines(graph, nid, topic, node_strands=node_strands,
-                             strand_map=strand_map,
-                             other_domains=other_domains))
+             + _strand_lines(graph, nid, topic))
     return sysp, lines, case
 
 
@@ -1314,8 +1208,7 @@ def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
 
 
 def edit_node(client, graph, chunk, nid, topic, *, current, feedback,
-              case_props, case_reasons=None, strand_map=None,
-              node_strands=None, other_domains=None, hypothesis=None,
+              case_props, case_reasons=None, hypothesis=None,
               min_words=None, max_words=None):
     """Repair ONE node's proposition by a PASSAGE EDIT: the same context as
     `repair_node`, but the model returns replacements for exact passages of
@@ -1326,8 +1219,7 @@ def edit_node(client, graph, chunk, nid, topic, *, current, feedback,
     ValueError when both attempts fail."""
     sysp, lines, case = _repair_context(
         graph, chunk, nid, topic, case_props=case_props,
-        case_reasons=case_reasons, strand_map=strand_map,
-        node_strands=node_strands, other_domains=other_domains,
+        case_reasons=case_reasons,
         hypothesis=hypothesis, min_words=min_words, max_words=max_words)
     lines = (lines
              + ["", f"PASSAGE EDIT — the proposition for {nid} currently "
@@ -1365,14 +1257,13 @@ def edit_node(client, graph, chunk, nid, topic, *, current, feedback,
 
 
 def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
-                case_props, case_reasons=None, strand_map=None,
-                node_strands=None, other_domains=None, hypothesis=None,
+                case_props, case_reasons=None, hypothesis=None,
                 min_words=None, max_words=None):
     """Rewrite ONE node's proposition after a QC finding. The prompt is the
     annotation call's own: the same system prompt and run-stable context,
     THE CASE SO FAR (every proposition and relation except this node's,
-    under the immutability header), the node's neighbourhood and strand,
-    then a TARGETED REPAIR block quoting the current text and the finding.
+    under the immutability header), the node's neighbourhood and planned
+    material, then a TARGETED REPAIR block quoting the current text and the finding.
     Only the proposition is asked for — the relations touching the node
     are regenerated by step 3 / healing once the new text stands. Two
     attempts with the deterministic error quoted back; the new text must
@@ -1380,8 +1271,7 @@ def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
     proposition; raises ValueError when both attempts fail."""
     sysp, lines, case = _repair_context(
         graph, chunk, nid, topic, case_props=case_props,
-        case_reasons=case_reasons, strand_map=strand_map,
-        node_strands=node_strands, other_domains=other_domains,
+        case_reasons=case_reasons,
         hypothesis=hypothesis, min_words=min_words, max_words=max_words)
     lines = (lines
              + ["", f"TARGETED REPAIR — the proposition for {nid} currently "

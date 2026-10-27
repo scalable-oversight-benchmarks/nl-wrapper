@@ -33,7 +33,6 @@ from .decoration import (
     decorate,
     structure_qc_report,
 )
-from .strands import gate_domain_maps, node_strands_for, strand_map
 from .util import trunc as _trunc
 
 # CLI defaults derive from the model distribution (see
@@ -256,8 +255,8 @@ def _chunk_levels(chunks, before):
     return level
 
 
-def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
-                     ann_kwargs=None, seed=None):
+def _annotate_serial(client, graph, chunks, topic, hyp_id, ann_kwargs=None,
+                     seed=None):
     """Annotate the chunks ONE AT A TIME from the hypothesis outward —
     cause side first (a chunk comes after every chunk its edges point
     into), then the effect side (a chunk comes after every chunk whose
@@ -313,31 +312,17 @@ def _annotate_serial(client, graph, chunks, topic, hyp_id, node2domain,
     annotations = {hyp_cid: ChunkAnnotation(
         theme="hypothesis", propositions=[NodeProp(node_id=hyp_id,
                                              proposition=topic.hypothesis)])}
-    # the stage-1 plan, flattened: the BRANCH strand map goes into every
-    # call's run-stable (cached) prefix — it must stay byte-identical for
-    # the whole run, so gate node strands (minted mid-run at the attacked
-    # edge's source-node call) never enter it; they ride in the per-call
-    # tails instead, with their domain text inline.
-    base_strands, _ = strand_map(graph, topic)
-    branch_labels = {s["label"] for s in base_strands}
     for c in order:
-        # the call for a gated edge's source node also MINTS the
-        # gate node strand's domain (appended to topic.gate_hints
-        # inside annotate_chunk_with_edges)
+        # an unplanned gate's claim names its strand in its own call
+        # (appended to topic.gate_hints inside annotate_chunk_with_edges)
         ann, rs = annotate.annotate_chunk_with_edges(
             client, graph, c, topic,
-            strand_map=base_strands or None,
-            node_strands=node_strands_for(graph, topic, c, branch_labels)
-            or None,
             hypothesis=topic.hypothesis, hyp_id=hyp_id,
             case_props=dict(known),
             case_reasons=dict(seed if seed is not None else {}), **ak)
         if seed is not None:
             seed.update(rs)
         annotations[c["id"]] = ann
-        # minted gate node domains flow into node2domain (in place: the
-        # repair closures share this dict)
-        node2domain.update(gate_domain_maps(graph, topic))
         # extend `known` in the chunk's CALL order (not own-order): the
         # next chunk's case ledger must be an append-only extension of
         # this chunk's last call, or the cache prefix breaks at every
@@ -393,17 +378,6 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
                                           max_rounds=planning_rounds,
                                           log=lambda m: log(f"    {m}"),
                                           workers=concurrency)
-    # map every node to its top-level evidence strand's sub-topic domain, so
-    # each chunk inherits the domain of the branch it belongs to; gate
-    # refinement then re-maps each gated edge's source cone and
-    # gate node cluster to their own paired sub-topics (see
-    # `strands.gate_domain_maps`)
-    dom_by_branch = {h.branch_id: h.domain for h in topic.branch_hints}
-    node2domain = {nid: dom_by_branch[b["branch_id"]]
-                   for b in chunking.top_level_branches(graph)
-                   if b["branch_id"] in dom_by_branch for nid in b["cone"]}
-    uc_overrides = gate_domain_maps(graph, topic)
-    node2domain.update(uc_overrides)
     rep.stage("Stage 1 · topic + strand plan", [
         f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges → "
         f"{len(chunks)} chunks ({n_main} main, {n_gate_chunks} gate)",
@@ -439,8 +413,6 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     ])
 
     # ── Stage 2: annotate (one node per call, hypothesis outward) ──
-    base_strands, _ = strand_map(graph, topic)
-    branch_labels = {s["label"] for s in base_strands}
     if ck is not None:
         annotations = {cid: ChunkAnnotation(
             theme=a["theme"],
@@ -454,7 +426,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     else:
         _setctx("annotate")
         annotations, n = _annotate_serial(
-            client, graph, chunks, topic, hyp_id, node2domain, ann_kwargs,
+            client, graph, chunks, topic, hyp_id, ann_kwargs,
             seed=reason_seed)
         mode_line = (f"annotated {n} chunk(s) one node per call, hypothesis "
                      f"outward, props + outgoing relations together")
@@ -482,9 +454,6 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
             fb = feedback.get(nid, "") if isinstance(feedback, dict) else feedback
             kw = dict(current=props[nid], feedback=fb, case_props=case,
                       case_reasons=case_reasons,
-                      strand_map=base_strands or None,
-                      node_strands=node_strands_for(graph, topic, c,
-                                                    branch_labels) or None,
                       hypothesis=topic.hypothesis, **ann_kwargs)
             if (modes or {}).get(nid) == "passage":
                 try:
@@ -513,10 +482,6 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         mode_line,
         f"annotated {len(chunks)} chunks → {len(glossary) - 1} node "
         f"propositions",
-        *(f"minted gate node strand {h.edge}: "
-          f"{_trunc(h.gate_domain, 66)}"
-          for h in getattr(topic, "gate_hints", []) or []
-          if not getattr(h, "slots", None)),      # planned ones: stage 1's log
         *(f"e.g. {_trunc(s, 80)}" for s in sample),
     ])
 
@@ -1056,7 +1021,7 @@ def oracle_mock(graph, plan_gates=True):
     """An oracle that derives correct outputs from the graph, so the whole
     decoration orchestration (topic, annotation, reasons, blurbs, gates)
     runs offline end to end. `plan_gates=False` leaves the gate strands out
-    of the stage-1 plan, so annotation mints them (the fallback path)."""
+    of the stage-1 plan (a topic from before gates were planned)."""
     import re
 
     if causal_graph.detect_schema(graph) == causal_graph.SCHEMA_CAUSAL_GRAPH:
@@ -1081,7 +1046,6 @@ def oracle_mock(graph, plan_gates=True):
         GateText,
         IndependenceVerdict,
         NodeAnnotationWithFactors,
-        NodeAnnotationWithFactorsUC,
         NodeBlurb,
         NodeEvidence,
         NodeProp,
@@ -1272,15 +1236,12 @@ def oracle_mock(graph, plan_gates=True):
             last = cur.split()[-1]
             return PassageEdits(edits=[PassageEdit(old=last,
                                                    new=f"{last}, as revised")])
-        if kind in ("annotate_edges", "annotate_edges_uc"):
+        if kind == "annotate_edges":
             # combined node+edge call: one proposition plus a reason pair
             # per edge under YOUR EDGES (same gold-marker clauses as the
             # edge_reasons stub, so the gate plumbing round-trips). Only
             # the YOUR EDGES block is parsed — the case ledger lists
             # already-written edges in the same "edge eN [s -> t]" shape.
-            # The _uc variant additionally mints one gate domain per
-            # requested edge key.
-            from .schemas import GateHint
             nid = re.search(r"proposition for (\S+)\s+ONLY", user).group(1)
             # split on the block HEADER, not the phrase: the YOUR NODE lines
             # say "see YOUR EDGES" too, and a gated edge listed
@@ -1291,16 +1252,6 @@ def oracle_mock(graph, plan_gates=True):
                      re.findall(r"edge \S+ \[(\S+) -> (\S+)\]", tail)
                      if (s2, t2) in efac]
             rs = _factor_reasons(pairs)
-            if kind == "annotate_edges_uc":
-                keys = re.findall(r'return key "([^"]+)"', user)
-                return NodeAnnotationWithFactorsUC(
-                    propositions=[NodeProp(node_id=nid,
-                                           proposition=prop(nid))],
-                    reasons=rs,
-                    gate_domains=[
-                        GateHint(edge=k,
-                                     gate_domain=f"uc domain {k}")
-                        for k in keys])
             return NodeAnnotationWithFactors(
                 propositions=[NodeProp(node_id=nid, proposition=prop(nid))],
                 reasons=rs)

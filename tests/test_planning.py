@@ -22,7 +22,6 @@ from nl_wrapper import (
     qc,
     reasons,
     slots,
-    strands,
     topic_select,
     topics,
 )
@@ -34,7 +33,6 @@ from nl_wrapper.schemas import (
     IsolationLink,
     IsolationVerdict,
     SubtopicAudit,
-    Topic,
 )
 
 # ── from test_topics.py ────────────────────────────────────────────────────────────
@@ -223,7 +221,7 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
     """A pair still flagged when the replans run out stays on the kept plan
     and reaches both slots' annotation calls as PLAN NOTES, under YOUR
     PLANNED MATERIAL; the planned gate strand becomes the topic's gate hint
-    (annotation mints nothing)."""
+    (annotation names no strand)."""
     def stub(kind, schema, system, user):
         if kind in ("branches", "branches_replan"):
             return _slot_plan()
@@ -246,6 +244,10 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
     assert "YOUR PLANNED MATERIAL: 'the Karvel ledger'" in lines
     assert "state the underlying fact" in lines
     assert "PLAN NOTES" in lines and "one ledger keeps both" in lines
+    # the writer sees no other slot's entry: the note quotes the partner's
+    assert '— b2\'s planned material: "a mill\'s gearing"' in lines
+    assert "a1's planned material: 'the Karvel ledger'" in "\n".join(
+        annotate.planned_material_lines(topic, "b2"))
 
 
 def test_shape_findings_are_reshaped_before_any_slot_is_judged():
@@ -363,68 +365,50 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note():
         "[b1]": ["[b1] reads as successive states of one object: one mill's states"]}
 
 
-def test_gate_domain_maps():
-    topic = Topic(hypothesis="rc", world="w", tone="t",
-                  branch_hints=[{"branch_id": "a1", "domain": "dA"},
-                                {"branch_id": "b1", "domain": "dB"}],
-                  gate_hints=[{"edge": "b1->hypothesis", "gate_domain": "dU"}])
-    # ONLY the gate node cluster is re-mapped: the gated edge's own
-    # evidence (b1, b2) stays a normal part of its host branch
-    assert strands.gate_domain_maps(G, topic) == {"u1": "dU", "u2": "dU"}
-    # no hints -> no-op
-    t0 = Topic(hypothesis="rc", world="w", tone="t",
-               branch_hints=[{"branch_id": "a1", "domain": "dA"}])
-    assert strands.gate_domain_maps(G, t0) == {}
-
-
-def test_pipeline_per_node_avoid_lists():
+def test_claim_writers_see_only_their_own_planned_material():
+    """No strand map and no territory (user, 2026-10-27): each claim call
+    carries its own slot entry — no other slot's entry, no strand domain —
+    and the ids of its strand-mates (the only claims it may share an
+    invented name with). Every claim, the gate claim included, is one
+    ordinary `annotate_edges` call: stage 1 plans every gate strand, and a
+    topic from before that (`plan_gates=False`) just leaves the gate claim
+    without planned material — nothing names a strand mid-run."""
+    import re
     graph = json.loads((Path(__file__).resolve().parent.parent /
                         "examples" / "example-graph.json").read_text())
-    # the gate strand left to annotation: the mint path
-    base = pipeline.oracle_mock(graph, plan_gates=False)
-    prompts = {}
-    lock = threading.Lock()
+    for plan_gates in (True, False):
+        base = pipeline.oracle_mock(graph, plan_gates=plan_gates)
+        prompts, kinds = {}, set()
+        lock = threading.Lock()
 
-    def stub(kind, schema, system, user):
-        if kind in ("annotate_edges", "annotate_edges_uc"):
-            nid = user.rsplit("proposition for ", 1)[1].split()[0]
-            with lock:
-                prompts.setdefault(nid, (kind, system, user))
-        return base(kind=kind, schema=schema, system=system, user=user)
+        def stub(kind, schema, system, user, base=base, prompts=prompts,
+                 kinds=kinds):
+            kinds.add(kind)
+            if kind == "annotate_edges":
+                nid = user.rsplit("proposition for ", 1)[1].split()[0]
+                with lock:
+                    prompts.setdefault(nid, (system, user))
+            return base(kind=kind, schema=schema, system=system, user=user)
 
-    pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
-                 qc=False)
-
-    def tail(u):
-        return u.split("YOUR STRAND", 1)[1]
-
-    # node-1 (the source of the gated node-1 -> hypothesis edge) does not
-    # name the gate strand; the GATE CLAIM node-5 does, in its own call, at
-    # the high-effort kind (user, 2026-10-16)
-    k1, s1, p1 = prompts["node-1"]
-    assert k1 == "annotate_edges" and "NAME THE GATE STRAND" not in p1
-    k5, s5, u5 = prompts["node-5"]
-    assert k5 == "annotate_edges_uc"
-    assert "NAME THE GATE STRAND" in u5
-    assert 'return key "node-1->hypothesis"' in u5
-    # the cached SYSTEM map holds BRANCHES only (rungs included) — named
-    # gate strands must never enter it (cache stability), and the user
-    # message carries no static map at all
-    assert "STRAND MAP — the plan behind the case" in s1
-    assert "* node-1: sub node-1" in s1
-    assert "/gate" not in s1 and "/gate" not in s5
-    assert "STRAND MAP — the plan behind the case" not in p1
-    # the gate claim takes its strand's label on its own turn and is
-    # steered out of every branch, the host included
-    p5 = tail(u5)
-    assert p5.startswith(": [node-1->hypothesis/gate] — named by you")
-    assert "[node-1]" in p5
-    # a claim written after the gate claim sees the named strand inline in
-    # its avoid block
-    _, _, u3 = prompts["node-3"]
-    p3 = tail(u3)
-    assert "named during annotation" in p3
-    assert "[node-1->hypothesis/gate] uc domain node-1->hypothesis" in p3
+        pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
+                     qc=False)
+        assert not any(k.startswith("annotate_edges_") for k in kinds)
+        assert len(prompts) == len(graph["nodes"]) - 1
+        for nid, (system, user) in prompts.items():
+            assert "STRAND MAP" not in system + user, nid
+            assert "NAME THE GATE STRAND" not in user, nid
+            # no territory: the mock's strand and gate-strand domains
+            assert not re.search(r"(gate )?domain node-", system + user), nid
+            assert set(re.findall(r"sub (node-\d+)", system + user)) <= {nid}, nid
+        u1 = prompts["node-1"][1]
+        assert ("YOUR PLANNED MATERIAL: 'sub node-1' (if it fails: "
+                "'not sub node-1')") in u1
+        assert "YOUR STRAND'S OTHER CLAIMS: node-2, node-3, node-4 — " in u1
+        # the gate claim node-5: its planned material when stage 1 planned
+        # its strand; its gate cluster as strand-mates either way
+        u5 = prompts["node-5"][1]
+        assert ("YOUR PLANNED MATERIAL: 'sub node-5'" in u5) == plan_gates
+        assert "YOUR STRAND'S OTHER CLAIMS:" in u5
 
 
 # ── from test_chunking.py ──────────────────────────────────────────────────────────
@@ -592,8 +576,7 @@ UC_DOWN = "node-23"                          # gates hypothesis -> node-20
 
 
 def _recording(kinds, prompts=None, graph=GRAPH):
-    # gate strands left to annotation: these tests cover the mint path
-    base = pipeline.oracle_mock(graph, plan_gates=False)
+    base = pipeline.oracle_mock(graph)
 
     def stub(kind, schema, system, user):
         kinds.append(kind)
@@ -688,8 +671,7 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
                  log=lambda *a, **k: None)
-    ann = [(k, u) for k, _, u in prompts
-           if k in ("annotate_edges", "annotate_edges_uc")]
+    ann = [(k, u) for k, _, u in prompts if k == "annotate_edges"]
     calls = [re.search(r"proposition for (\S+)\s+ONLY", u).group(1)
              for _, u in ann]
     # the order: every cause-side claim before any effect, parents first
@@ -711,17 +693,15 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     tail = call("node-21").split("YOUR EDGES", 1)[1]
     pairs = set(re.findall(r"edge \S+ \[(\S+) -> (\S+)\]", tail))
     assert pairs == {("node-20", "node-21"), ("node-22", "node-21")}
-    # the head effect writes hypothesis -> node-20; the gate strand is
-    # named at the gate claim's own call, after both ends exist
+    # the head effect writes hypothesis -> node-20; the gate claim is
+    # written after both ends exist, from its planned material, in an
+    # ordinary call (no strand to name: stage 1 planned it)
     u20 = call("node-20")
     assert "[hypothesis -> node-20]" in u20.split("YOUR EDGES", 1)[1]
-    assert "NAME THE GATE STRAND" not in u20
     u23 = call("node-23")
-    assert "NAME THE GATE STRAND" in u23 and 'return key "hypothesis->node-20"' in u23
     assert '- node-20: "' in u23                  # both ends already written
-    kind_of = {nid: k for nid in ("node-20", "node-23")
-               for k, u in ann if f"proposition for {nid} ONLY" in u}
-    assert kind_of == {"node-20": "annotate_edges", "node-23": "annotate_edges_uc"}
+    assert "YOUR PLANNED MATERIAL: 'sub node-23'" in u23
+    assert "NAME THE GATE STRAND" not in u23 and "gate_domains" not in u23
     # a co-cause root: its edge into the effect is written at the effect
     assert "YOUR EDGES" not in call("node-22")
 
@@ -951,9 +931,6 @@ def test_gating_helpers_follow_the_effect():
     assert gating.effect_of(g, "G2") == "strengthened"
     assert gating.effect_of(g, "nobody") is None
     assert gating.gate_effect({"gate": {"effect": "bogus"}}) == "removed"
-    item = gating.mint_item("C->H", ["G2"], "strengthened")
-    assert "gated by G2" in item and "strengthens the link (strengthened)" in item
-    assert 'return key "C->H"' in item
     assert gating.judge_role("reversed") == "   (gate — reverses the link while it holds)"
     rep = gating.repair_line("G3", "H", "E", "shares a witness", "reversed")
     assert "gates the H -> E causal link (reversed" in rep

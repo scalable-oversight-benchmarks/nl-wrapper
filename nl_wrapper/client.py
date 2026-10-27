@@ -590,11 +590,9 @@ DEFAULT_MODELS = {
 # A stage-1 REPLAN ("branches_replan") is deliberately absent: it fixes
 # named findings against a full previous plan, and at "high" a Pier 9 replan
 # reasoned for 62k tokens and 887 s (2026-10-27) — it runs at the default.
+# Every annotation call, the gate claim's included, runs at the default too:
+# stage 1 plans each gate strand, so no annotation call names one any more.
 KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
-               # the GATE CLAIM's annotation call, which also names its
-               # gate strand; every other annotation call runs at the
-               # client's default (medium)
-               "annotate_edges_uc": "high",
                # the whole-graph review: ONE call reads the entire case and
                # answers with every finding and its edit (user, 2026-10-26);
                # its permission checks and text edits stay at the default
@@ -610,8 +608,7 @@ def effort_for(kind, default="medium"):
 TASK_KINDS = {
     "topic": ("topic", "branches", "branches_replan", "subtopic_audit",
               "plan_isolation"),
-    "annotate": ("annotate_edges", "annotate_edges_uc", "annotate_repair",
-                 "annotate_edit"),
+    "annotate": ("annotate_edges", "annotate_repair", "annotate_edit"),
     "reasons": ("edge_reasons", "gate_texts", "constituent_texts"),
     "blurbs": ("prior_blurbs", "evidence"),
     "edge_gate": ("qc_factors",),

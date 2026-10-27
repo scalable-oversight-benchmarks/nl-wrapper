@@ -1,6 +1,7 @@
-"""The stage-1 plan flattened for annotation, repair and the cluster gate:
-strands (branches + minted gate node strands), their domains, and the
-strand-pair jobs the cluster gate screens."""
+"""The stage-1 plan's strands as the later stages read them: which strand
+each claim belongs to (the claim writer's strand-mates, the prop-variety
+net's cross-strand criterion), and the strand-pair jobs the cluster gate
+screens."""
 from . import chunking, pf_core
 from . import qc as qc_checks
 
@@ -18,13 +19,14 @@ def strand_map(graph, topic):
     hierarchy or order among them (gate node strands are already
     rung-grained and carry none). `node2strand` — nid -> its strand's
     label."""
-    dom_by_branch = {h.branch_id: h.domain for h in topic.branch_hints}
+    hints = list(getattr(topic, "branch_hints", None) or [])
+    dom_by_branch = {h.branch_id: h.domain for h in hints}
     # slot-keyed entries ("n12: …") from a slot plan; the unkeyed ladder of
     # a pre-slot plan otherwise
     subs = {h.branch_id: ([f"{e.node_id}: {e.entry}" for e in h.slots]
                           if getattr(h, "slots", None)
                           else list(getattr(h, "subtopics", []) or []))
-            for h in topic.branch_hints}
+            for h in hints}
     node2strand = {}
     strands = []
     for b in chunking.top_level_branches(graph):
@@ -51,51 +53,9 @@ def strand_map(graph, topic):
     return strands, node2strand
 
 
-def gate_domain_maps(graph, topic):
-    """{nid: gate_domain} for every gate node cluster
-    (`topic.gate_hints`). Those nodes were previously domainless —
-    gate node links are not feed edges, so they sit in no branch cone;
-    merged into `node2domain` the gate node domains join the sub-topic
-    pool, so every branch (the host included) is steered out of them and
-    vice versa. The gated edge's own evidence keeps its host branch's
-    domain — it argues for/against its target like any branch node."""
-    hints = {h.edge: h for h in getattr(topic, "gate_hints", []) or []}
-    if not hints:
-        return {}
-    overrides = {}
-    for e in graph["edges"]:
-        ucs = pf_core.edge_gates(e)
-        h = hints.get(f"{e['source']}->{e['target']}") if ucs else None
-        if h is None:
-            continue
-        for uc in ucs:
-            for nid in chunking.gate_cluster(graph, uc):
-                overrides[nid] = h.gate_domain
-    return overrides
-
-
-def node_strands_for(graph, topic, chunk, branch_labels):
-    """Per-node strand anchors for one chunk's calls: the node's own strand
-    label + domain and the BRANCH labels to stay out of (minted gate node
-    strands are resolved at node time inside annotate — a mint can land
-    mid-chunk, after this per-chunk snapshot)."""
-    strands, n2s = strand_map(graph, topic)   # + minted-so-far
-    dom = {s["label"]: s["domain"] for s in strands}
-    out = {}
-    for nid in chunk["own"]:
-        lab = n2s.get(nid)
-        if lab is None or lab not in dom:
-            continue
-        out[nid] = {"label": lab, "domain": dom[lab],
-                    "avoid": [s["label"] for s in strands
-                              if s["label"] != lab
-                              and s["label"] in branch_labels]}
-    return out
-
-
 def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
     """Strand-pair jobs for the cluster gate: every pair of strands from
-    the strand map (branches + minted gate node strands) whose members
+    the strand map (branches + the planned gate strands) whose members
     are annotated. Cross-branch (and uc x other-strand) pairs meet only
     at the hypothesis, so the hypothesis is the meet. A gate node strand
     with its OWN HOST branch is included too — the gate-family gate judges

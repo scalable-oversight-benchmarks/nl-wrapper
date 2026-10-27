@@ -30,10 +30,10 @@ class BranchHint(BaseModel):
 class GateHint(BaseModel):
     """One GATE STRAND: the gated link it belongs to, its territory, and
     one entry per slot."""
-    # Planned at stage 1 with every strand (2026-10-27); a gate the plan
-    # missed is minted during annotation (no slots then). Gate hints sit on
-    # `Topic.gate_hints` and join the strand map, so every strand and the
-    # gate strand are steered out of each other.
+    # Planned at stage 1 with every strand (2026-10-27): the plan must
+    # cover every gate. Gate hints sit on `Topic.gate_hints`; their gate
+    # clusters are strands for the cluster gate and the claim writer's
+    # strand-mates.
     edge: str               # "source->target" exactly as given in the prompt
     gate_domain: str  # the gating condition's separate channel (the gate
                              # may remove, weaken, strengthen or reverse
@@ -133,8 +133,7 @@ class Topic(BaseModel):
     world: str              # setting / who is debating / what's at stake
     tone: str
     branch_hints: List[BranchHint]
-    gate_hints: List[GateHint] = []   # the gate strands: planned at stage 1
-                                      # (slots), or minted at annotation
+    gate_hints: List[GateHint] = []   # the gate strands, planned at stage 1
     subtopic_overlaps: List[SubtopicOverlap] = []   # audit residuals after
                                                     # the last repair round
     subtopic_argumentative: List[ArgumentativeEntry] = []   # argumentative
@@ -190,10 +189,6 @@ class NodeAnnotationWithFactors(BaseModel):
     clauses are indexed by the cause's truth (EdgeFactors)."""
     propositions: List[NodeProp]     # exactly one entry: the asked node
     reasons: List[EdgeFactors]       # one per listed inference (may be [])
-
-
-class NodeAnnotationWithFactorsUC(NodeAnnotationWithFactors):
-    gate_domains: List[GateHint]
 
 
 class PassageEdit(BaseModel):

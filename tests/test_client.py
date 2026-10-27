@@ -589,10 +589,9 @@ def test_default_distribution_and_kind_effort(monkeypatch):
         ("anthropic", "claude-opus-5")
     assert KIND_EFFORT == {"topic": "high", "branches": "high",
                            "subtopic_audit": "high",
-                           "annotate_edges_uc": "high",
                            "review": "high"}          # the big review call (2026-10-26)
     assert effort_for("review_permission") == effort_for("review_edit") == "medium"
-    assert effort_for("annotate_edges") == "medium"
+    assert effort_for("annotate_edges") == "medium"     # gate claims too
     assert effort_for("qc_coparents", "low") == "low"
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     c = LLMClient(mock=lambda **k: "x", provider="anthropic",
@@ -655,7 +654,7 @@ def test_run_routes_gates_to_override_clients():
 def test_task_kinds_cover_all_decoration_kinds():
     """Every decoration-path call kind is claimable by some task name."""
     covered = {k for kinds in TASK_KINDS.values() for k in kinds}
-    assert {"topic", "branches", "annotate_edges", "annotate_edges_uc",
+    assert {"topic", "branches", "annotate_edges",
             "annotate_repair", "edge_reasons", "prior_blurbs"} <= covered
     # every judge kind the package calls is routable (a missing one would
     # silently fall through to the default client)

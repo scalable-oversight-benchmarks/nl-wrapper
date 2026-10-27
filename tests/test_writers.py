@@ -34,8 +34,7 @@ N_DEFEAS = len(GRAPH["edges"])
 
 
 def _recording(kinds, prompts=None, systems=None):
-    # gate strands left to annotation: these tests cover the mint path
-    base = pipeline.oracle_mock(GRAPH, plan_gates=False)
+    base = pipeline.oracle_mock(GRAPH)
 
     def stub(kind, schema, system, user):
         kinds.append(kind)
@@ -48,18 +47,15 @@ def _recording(kinds, prompts=None, systems=None):
 
 
 def test_combined_seeds_all_edge_reasons():
-    """run() annotates every non-hypothesis node in exactly one call
-    (`annotate_edges`, or `annotate_edges_uc` for a gated edge's source),
-    writing its proposition and outgoing relations together; with the
-    oracle (no repairs) NO separate edge-reason generation happens."""
+    """run() annotates every non-hypothesis node in exactly one
+    `annotate_edges` call — the gate claim's included (stage 1 plans its
+    strand, so no call names one) — writing its proposition and outgoing
+    relations together; with the oracle (no repairs) NO separate
+    edge-reason generation happens."""
     kinds = []
     res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
                        log=lambda *a, **k: None)
-    n_uc_src = len({(e["source"], e["target"]) for e in GRAPH["edges"]
-                    if e.get("gate_id") or e.get("gate_ids")})
-    assert kinds.count("annotate_edges_uc") == n_uc_src
-    assert (kinds.count("annotate_edges") + n_uc_src
-            == len(GRAPH["nodes"]) - 1)
+    assert kinds.count("annotate_edges") == len(GRAPH["nodes"]) - 1
     assert "annotate" not in kinds and "plan" not in kinds
     assert kinds.count("edge_reasons") == 0
     assert res["qc"]["final"]["unreasoned_edges"] == []
@@ -90,7 +86,7 @@ def test_prefix_is_stable_and_ledger_append_only():
         assert b[:len(a)] == a, "ledger is not append-only"
         assert len(b) > len(a)
     sys_ann = [s for k, s in systems if k == "annotate_edges"]
-    assert all("IMMUTABLE" in s and "STRAND MAP" in s and "World: " in s
+    assert all("IMMUTABLE" in s and "World: " in s and "STRAND MAP" not in s
                for s in sys_ann)
     assert not any("IMMUTABLE" in u or "STRAND MAP" in u or "World: " in u
                    for u in users)
@@ -123,7 +119,7 @@ def test_topdown_order_and_edges_per_call():
     assert "[node-7 -> node-6]" not in tail6
     assert "[node-6 -> hypothesis]" in tail6
     # a gate node's call carries the gated inference's written link text
-    all_ann = [u for k, u in prompts if k in ("annotate_edges", "annotate_edges_uc")]
+    all_ann = [u for k, u in prompts if k == "annotate_edges"]
     uc_edges = {e["gate_id"]: e for e in GRAPH["edges"] if e.get("gate_id")}
     assert uc_edges, "example graph should carry a gate node"
     for uc, e in uc_edges.items():

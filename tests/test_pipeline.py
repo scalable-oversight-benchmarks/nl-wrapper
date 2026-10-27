@@ -307,7 +307,7 @@ def _single_node_stub(base, first, fixed, nid="node-1", extra=None,
             out = extra(kind, schema, system, user)
             if out is not None:
                 return out
-        if kind in ("annotate_edges", "annotate_edges_uc") and first:
+        if kind == "annotate_edges" and first:
             out = base(kind=kind, schema=schema, system=system, user=user)
             return out.model_copy(update={"propositions": [
                 NodeProp(node_id=nid, proposition=first)]})
@@ -571,7 +571,7 @@ def test_gate_and_generation_failures_are_not_fatal():
 
     def stub_for(always):
         def stub(kind, schema, system, user):
-            if kind in ("annotate_edges", "annotate_edges_uc"):
+            if kind == "annotate_edges":
                 # no seeds: every relation must come from generation
                 out = base(kind=kind, schema=schema, system=system, user=user)
                 return out.model_copy(update={"reasons": []})
@@ -680,7 +680,7 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
 
     def stub(kind, schema, system, user):
         out = base(kind=kind, schema=schema, system=system, user=user)
-        if kind in ("annotate_edges", "annotate_edges_uc") and \
+        if kind == "annotate_edges" and \
                 "proposition for node-1 ONLY" in user:
             out = out.model_copy(update={"propositions": [
                 NodeProp(node_id="node-1", proposition=bad)]})
@@ -691,6 +691,9 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
     res = pipeline.run(LLMClient(mock=stub), GRAPH, **NOLOG)
     assert len(repairs) == 1
     assert "cannot resolve" in repairs[0] and "rules on a causal question" in repairs[0]
+    # the rewrite sees its own planned material, never a strand map
+    assert "YOUR PLANNED MATERIAL: 'sub node-1'" in repairs[0]
+    assert "STRAND MAP" not in repairs[0]
     first = res["qc"]["claims"]["rounds"][0]
     assert first["findings"] == {"dangling": 1, "verdict": 1}
     assert first["items"] == 1                      # one item, both findings

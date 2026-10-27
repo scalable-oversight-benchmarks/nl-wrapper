@@ -196,42 +196,6 @@ def side_debate_line(effects):
             f"register or person from another strand")
 
 
-def mint_header(effects):
-    """The NAME THE GATE NODE STRAND(S) paragraph; `effects` are the
-    effects of the links being minted."""
-    return ("NAME THE GATE STRAND — the claim you write in this call is "
-            "a GATE on the causal link(s) below (both ends and the link's "
-            "text are already in the case): it heads its own gate strand, "
-            "whose claims set out a condition under which the cause's "
-            "influence on the outcome CHANGES — each link below says how "
-            "(switched off, weakened, strengthened or reversed) — arguing "
-            "neither for nor against either endpoint. Write this claim "
-            "inside that strand, and for each link return one "
-            "`gate_domains` entry — a short noun-phrase label plus a "
-            "one-line description of the territory your claim and the "
-            "claims written after it for its causes draw on. It must be "
-            "about HOW that link operates, yet draw through a channel "
-            "DISJOINT from every strand in the STRAND MAP — their domains "
-            "AND their planned materials — and from the grounding of the "
-            "link's own two claims: different records, different "
-            "instruments, different people. It must NOT be another discretionary action by an "
-            "actor or institution whose conduct any strand reads (one "
-            "actor's decisions all flow from one underlying assessment "
-            "and would rise and fall together); prefer definitional, "
-            "procedural, technical, or third-party conditions. Name "
-            "SUBJECT MATTER (a procedure, record, arrangement, "
-            "condition), never a conclusion, a reading of the facts, "
-            "or what people say about the case.")
-
-
-def mint_item(mkey, ucs, effect):
-    """One minted-link bullet under the header."""
-    effect = effect or "removed"
-    return (f"  - the {mkey} link, gated by {', '.join(ucs)} — while the "
-            f"gate holds it {verb(effect)} the link ({effect}) (return "
-            f"key \"{mkey}\")")
-
-
 def repair_line(nid, s, t, note, effect):
     """The gate-gate repair feedback for a dependent gate head."""
     effect = effect or "removed"

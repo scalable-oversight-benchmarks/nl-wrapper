@@ -608,17 +608,22 @@ def _pair_line(sk, a, b, f):
             f"in {name(f.get('carrier_in', u))})")
 
 
-def finding_lines(findings, sk):
+def finding_lines(findings, sk, plan=None):
     """{slot id, or "[strand label]": [lines]} — each finding phrased
     against the sketch's requirement, attached to every slot it names (a
     strand-level finding under its bracketed label: a strand's label is
-    also its head slot's id). The claim writer's plan notes."""
+    also its head slot's id). The claim writer's plan notes: the writer
+    sees no other slot's entry, so a pair's note on one slot quotes the
+    partner's planned material (from `plan`)."""
+    ent = slots.entries_of(plan) if plan is not None else {}
     out = {}
     for (a, b), f in findings["pairs"].items():
         line = _pair_line(sk, a, b, f)
-        for n in (a, b):
+        for n, o in ((a, b), (b, a)):
             if n != sk["hyp"]:
-                out.setdefault(n, []).append(line)
+                out.setdefault(n, []).append(
+                    line + (f" — {o}'s planned material: {ent[o]!r}"
+                            if ent.get(o) else ""))
     for x in findings["argumentative"]:
         out.setdefault(f"[{x.strand}]", []).append(
             f"[{x.strand}] {x.entry!r} is argumentative: {x.note}")
@@ -1029,7 +1034,7 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
         max_rounds=max_rounds, log=log, workers=workers)
     sk = slots.sketch(graph)
     ids = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
-    lines = finding_lines(found, sk)
+    lines = finding_lines(found, sk, plan)
     notes = {k: list(v) for k, v in lines.items() if k in ids}
     # a strand-level note (one-object, argumentative) reaches every slot of
     # that strand

@@ -174,7 +174,7 @@ def test_cross_branch_collision_repairs_the_later_claim():
         if kind == "annotate_repair":
             fb_calls.append(user)
         out = base(kind=kind, schema=schema, system=system, user=user)
-        if kind in ("annotate_edges", "annotate_edges_uc"):
+        if kind == "annotate_edges":
             # inject a cross-branch entity collision on the first pass:
             # node-1 (one branch cone) and node-9 (another) both cite the
             # invented Karvel Ledger

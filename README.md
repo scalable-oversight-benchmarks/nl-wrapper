@@ -204,8 +204,11 @@ notes.
 **Stage 2 — annotate.** One claim per call, from the hypothesis outward:
 the causes above it first (each outcome before its causes), then the
 effects below it (each cause before its effects). Each call sees the case
-so far, the claim's neighbourhood and strand, and writes the proposition
-together with the relations of the edges it narrates. Definitional wholes
+so far, the claim's neighbourhood, its own planned material and plan notes
+(never another slot's entry or a strand's territory) and which claims share
+its strand, and writes the proposition together with the relations of the
+edges it narrates; claim repairs are steered back to the same planned
+material. Definitional wholes
 and parts get wording for their own rule only (AND: necessary conditions;
 OR: sufficient ones); every claim and text stays in the case's world, its
 main topic and one period (no sonar in a world of sail); a claim states
