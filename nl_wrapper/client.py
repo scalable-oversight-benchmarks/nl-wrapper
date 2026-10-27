@@ -587,6 +587,9 @@ DEFAULT_MODELS = {
 # sub-topic planning) is a handful of calls whose output steers every
 # downstream annotation, gate, and avoid-list — it thinks at "high".
 # Every other call runs at the client's own default effort ("medium").
+# A stage-1 REPLAN ("branches_replan") is deliberately absent: it fixes
+# named findings against a full previous plan, and at "high" a Pier 9 replan
+# reasoned for 62k tokens and 887 s (2026-10-27) — it runs at the default.
 KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
                # the GATE CLAIM's annotation call, which also names its
                # gate strand; every other annotation call runs at the
@@ -605,8 +608,10 @@ def effort_for(kind, default="medium"):
 # task name -> the call `kind`s it covers. Kinds not listed under any task
 # route to the default client.
 TASK_KINDS = {
-    "topic": ("topic", "branches", "subtopic_audit"),
-    "annotate": ("annotate_edges", "annotate_edges_uc", "annotate_repair"),
+    "topic": ("topic", "branches", "branches_replan", "subtopic_audit",
+              "plan_isolation"),
+    "annotate": ("annotate_edges", "annotate_edges_uc", "annotate_repair",
+                 "annotate_edit"),
     "reasons": ("edge_reasons", "gate_texts", "constituent_texts"),
     "blurbs": ("prior_blurbs", "evidence"),
     "edge_gate": ("qc_factors",),

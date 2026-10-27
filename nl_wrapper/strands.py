@@ -19,7 +19,11 @@ def strand_map(graph, topic):
     rung-grained and carry none). `node2strand` — nid -> its strand's
     label."""
     dom_by_branch = {h.branch_id: h.domain for h in topic.branch_hints}
-    subs = {h.branch_id: list(getattr(h, "subtopics", []) or [])
+    # slot-keyed entries ("n12: …") from a slot plan; the unkeyed ladder of
+    # a pre-slot plan otherwise
+    subs = {h.branch_id: ([f"{e.node_id}: {e.entry}" for e in h.slots]
+                          if getattr(h, "slots", None)
+                          else list(getattr(h, "subtopics", []) or []))
             for h in topic.branch_hints}
     node2strand = {}
     strands = []
@@ -38,7 +42,9 @@ def strand_map(graph, topic):
         if e is None:
             continue
         strands.append({"label": f"{u.edge}/gate",
-                        "domain": u.gate_domain, "rungs": []})
+                        "domain": u.gate_domain,
+                        "rungs": [f"{x.node_id}: {x.entry}"
+                                  for x in getattr(u, "slots", []) or []]})
         for uc in pf_core.edge_gates(e):
             for nid in chunking.gate_cluster(graph, uc):
                 node2strand[nid] = f"{u.edge}/gate"

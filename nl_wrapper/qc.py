@@ -4033,10 +4033,11 @@ Fill EVERY field of the structured output: reasoning (brief) and links —
 one entry per claim to check that the claim under test informs or is
 informed by, each with other (that claim's id exactly as listed),
 inference (one line: what a careful reader would infer about the one from
-the other), carrier (the words that carry it, quoted exactly from one of
-the two texts) and carrier_in (the id of the claim whose text holds those
-words: the claim under test's or the other's). Leave links empty when
-nothing links them."""
+the other), carrier (the FEWEST words that carry it — a name, a phrase, a
+figure — quoted exactly from one of the two texts; quote a whole claim only
+when the link is that claim's whole subject, not any words in it) and
+carrier_in (the id of the claim whose text holds those words: the claim
+under test's or the other's). Leave links empty when nothing links them."""
 
 
 def _descendants(children, a):
@@ -4085,40 +4086,42 @@ def isolation_contexts(graph):
     return out
 
 
-def isolation_case_system(glossary, hyp_id=None):
+def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S CLAIMS"):
     """The isolation gate's system prompt: the instructions, then THE CASE'S
     CLAIMS — every claim, the question in dispute marked — the same for
-    every claim of one pass (the cached prefix)."""
+    every claim of one pass (the cached prefix). `intro` / `heading`: the
+    plan check's own (PLAN_ISOLATION_SYSTEM)."""
     from .describe import quote
-    lines = [ISOLATION_GATE_SYSTEM, "", "THE CASE'S CLAIMS", ""]
+    lines = [intro or ISOLATION_GATE_SYSTEM, "", heading, ""]
     lines += [f"  - {nid}"
               + (" (the question in dispute)" if nid == hyp_id else "")
               + f": {quote(p)}" for nid, p in glossary.items()]
     return "\n".join(lines)
 
 
-def isolation_user(node_id, prop, held, unknown, targets):
+def isolation_user(node_id, prop, held, unknown, targets, noun="claim"):
     """One entry: the claim under test in full, everything else by id (the
-    case's claims are in the system prompt)."""
+    case's claims are in the system prompt). `noun`: "entry" for the plan
+    check."""
     from .describe import quote
-    lines = [f"The claim under test, {node_id}: {quote(prop)}"]
+    lines = [f"The {noun} under test, {node_id}: {quote(prop)}"]
     if held:
         lines.append(f"Held — you know whether each holds, either way: "
                      f"{', '.join(held)}")
     if unknown:
         lines.append(f"Assume nothing about these (each may or may not "
                      f"hold): {', '.join(unknown)}")
-    lines += [f"The claims to check: {', '.join(targets)}", "",
-              ("With the held claims known either way and nothing known "
-               "about any other claim" if held else
-               "With nothing known about any other claim")
-              + f", consider every claim to check in turn: do {node_id} and "
+    lines += [f"The {noun}s to check: {', '.join(targets)}", "",
+              (f"With the held {noun}s known either way and nothing known "
+               f"about any other {noun}" if held else
+               f"With nothing known about any other {noun}")
+              + f", consider every {noun} to check in turn: do {node_id} and "
               f"any of them inform each other?"]
     return "\n".join(lines)
 
 
 def check_isolation(client, node_id, glossary, held, unknown, targets,
-                    system=None, hyp_id=None):
+                    system=None, hyp_id=None, kind="qc_isolation", noun="claim"):
     """Blind-judge one claim against every target at once (`held`, `unknown`,
     `targets`: one `isolation_contexts` row). A link counts only when it
     names a target and quotes a carrier; each (claim, target) pair is
@@ -4127,7 +4130,8 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
     each listing its links with the held and unknown claims."""
     from .schemas import IsolationVerdict
     system = system or isolation_case_system(glossary, hyp_id)
-    user = isolation_user(node_id, glossary[node_id], held, unknown, targets)
+    user = isolation_user(node_id, glossary[node_id], held, unknown, targets,
+                          noun=noun)
     tset = set(targets)
 
     def links(v):
@@ -4148,12 +4152,21 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
         return out
 
     confirmed, _u, vs = majority(
-        lambda _i: client.structured(kind="qc_isolation", schema=IsolationVerdict,
+        lambda _i: client.structured(kind=kind, schema=IsolationVerdict,
                                      system=system, user=user),
         lambda v: set(links(v)))
     first = links(vs[0])
     if not first:
         return []
+    # where each judgment that raised a link put its carrier: the repair
+    # changes the claim the judgments agree on, and either on a split
+    every = [links(v) for v in vs]
+    for o, row in first.items():
+        votes = {}
+        for ls in every:
+            if o in ls:
+                votes[ls[o]["carrier_in"]] = votes.get(ls[o]["carrier_in"], 0) + 1
+        row["votes"] = votes
     out = []
     for done in (True, False):
         rows = [r for o, r in sorted(first.items()) if (o in confirmed) == done]
@@ -4196,6 +4209,76 @@ def run_isolation_gate(client, graph, glossary, workers, only=None,
     for r in res.values():          # a list of failures, or a gate_error dict
         fails += r if isinstance(r, list) else ([r] if r else [])
     return list(jobs), fails
+
+
+PLAN_ISOLATION_SYSTEM = """\
+You are checking the PLAN of a fictional debate's case before any claim is
+written. Each ENTRY below is the subject matter one claim of the case will
+be written from — a place, object, record, procedure, arrangement,
+condition, act or event; one of them is the question in dispute itself. NONE
+of them is known to be true: each claim may or may not hold.
+
+Each request names the ENTRY UNDER TEST and may name:
+- HELD entries: suppose you already know whether the claim written from
+  each holds, either way. These are what the plan puts forward as bringing
+  the entry under test about.
+- entries to ASSUME NOTHING about: what the entry under test, in the plan,
+  brings about.
+- the ENTRIES TO CHECK: every other entry, by id.
+
+The question: with the held entries known either way and NOTHING known
+about any other entry, do the entry under test and ANY entry to check
+INFORM EACH OTHER? They do when learning that one of them holds (or fails)
+would change, for a careful reader, how likely the other is — because both
+draw on the same person, office, object, record, event or mechanism, one is
+a step, consequence or sign of the other, or either hints at the other's
+outcome, a motive, a payoff or a verdict. The link may sit in either entry.
+
+Report only a link a careful reader would actually ACT ON. Never count what
+every entry of one case shares by design — its world, its period, and the
+bare names the question in dispute itself uses (its people, its disputed
+document or object, as names) — nor a connection that runs only through the
+held entries. Two entries that both examine, record, measure or handle the
+SAME document, object, quantity or body ARE linked, the question's own
+disputed object included. When in doubt, report nothing.
+
+Fill EVERY field: reasoning (brief) and links — one per entry to check that
+the entry under test informs or is informed by, each with other (its id
+exactly as listed), inference (one line: what a reader would infer about the
+one from the other), carrier (the FEWEST words that carry it, quoted exactly
+from one of the two entries) and carrier_in (the id of the entry holding
+those words). Leave links empty when nothing links them."""
+
+
+def run_plan_isolation(client, graph, entries, workers, only=None):
+    """The PLAN CHECK: every slot's entry against every entry it must not
+    inform (`isolation_contexts` — its parents held, its descendants
+    unknown), one call per slot, ALL IN PARALLEL (no call changes any
+    text), one cached system prompt; each pair decided by `majority`.
+    `entries` {slot: entry} includes the hypothesis's text. `only`: the
+    slots to judge. Returns ({slot: failures}, judged slots)."""
+    contexts = isolation_contexts(graph)
+    hyp = _hypothesis_of(graph)
+    system = isolation_case_system(entries, hyp, intro=PLAN_ISOLATION_SYSTEM,
+                                   heading="THE PLAN'S ENTRIES")
+    jobs = {}
+    for a, (held, unknown, targets) in contexts.items():
+        if a not in entries or (only is not None and a not in only):
+            continue
+        targets = [t for t in targets if t in entries]
+        held = [h for h in held if h in entries]
+        if not targets:
+            continue
+        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets: _guard(
+            {"check": "plan_isolation", "node": a},
+            lambda: check_isolation(client, a, entries, held, unknown, targets,
+                                    system=system, hyp_id=hyp,
+                                    kind="plan_isolation", noun="entry")))
+    res = _pmap(jobs, workers, prime=True)
+    out = {}
+    for a, r in res.items():
+        out[a] = r if isinstance(r, list) else ([r] if r else [])
+    return out, list(jobs)
 
 
 def constituent_gate_system(op):

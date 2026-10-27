@@ -6,6 +6,7 @@ test_cluster_gate.py, test_gate_family_gate.py, test_restatement_gate.py,
 test_link_claims.py, test_definitions.py, test_repair_memory.py; and
 the isolation gate."""
 import json
+import re
 import sys
 import threading
 from pathlib import Path
@@ -15,6 +16,7 @@ from _support import needs_pf
 
 from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons, strands, topic_select
 from nl_wrapper import calibration as C
+from nl_wrapper import edit_plan as EP
 from nl_wrapper.client import LLMClient
 from nl_wrapper.decoration import _route_definition, _route_restatement
 from nl_wrapper.schemas import (
@@ -25,6 +27,8 @@ from nl_wrapper.schemas import (
     CouplingVerdict,
     DefinitionVerdict,
     IndependenceVerdict,
+    NodeAnnotationWithFactors,
+    NodeProp,
     PartOverlap,
     RestatementVerdict,
     StrandScreen,
@@ -355,7 +359,8 @@ def test_pipeline_cluster_gate_runs_and_repairs():
         if kind == "qc_coupling" and "node-2" in user and "node-7" in user:
             return CouplingVerdict(coupled=True, carrier="one archive",
                                    note="same archive vouches twice")
-        if kind == "annotate_repair":
+        # a cluster finding names a shared thing: a passage edit
+        if kind in ("annotate_repair", "annotate_edit"):
             fb.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 
@@ -897,38 +902,45 @@ G_def = {"nodes": [{"id": n, "hypothesis": n == "hypothesis"}
 
 def _plan():
     return BranchPlan(branch_hints=[
-        {"branch_id": "a1", "domain": "dA", "subtopics": ["sA1"]},
-        {"branch_id": "b1", "domain": "dB", "subtopics": ["sB1"]}])
+        {"branch_id": "a1", "domain": "dA",
+         "slots": [{"node_id": "a1", "entry": "sA1"}]},
+        {"branch_id": "b1", "domain": "dB",
+         "slots": [{"node_id": "b1", "entry": "the log made up in advance"}]}])
 
 
-def test_argumentative_entries_trigger_one_literal_repair():
-    """A confirmed argumentative entry triggers one literal repair with
-    the entry quoted; at the topic level, residual entries reach the
-    topic and entries on unknown strands drop."""
+def test_argumentative_entries_reach_the_replan_and_the_topic():
+    """A confirmed argumentative entry goes to the replan quoted; one still
+    open at the end reaches the topic; a strand label the plan does not have
+    is dropped."""
     calls = {"branches": [], "audits": 0}
 
     def stub(kind, schema, system, user):
+        if kind == "plan_isolation":
+            from nl_wrapper.schemas import IsolationVerdict
+            return IsolationVerdict()
         if kind == "subtopic_audit":
             calls["audits"] += 1
-            # the first plan's audit flags it twice (confirmed); the
-            # repaired plan's audit is clean
             argued = ([ArgumentativeEntry(strand="b1", entry="the log made up in advance",
-                                          note="a conclusion")]
+                                          note="a conclusion"),
+                       ArgumentativeEntry(strand="zz", entry="x")]
                       if calls["audits"] <= 2 else [])
-            return SubtopicAudit(reasoning="", overlaps=[], argumentative=argued)
-        calls["branches"].append((system, user))
+            return SubtopicAudit(reasoning="", argumentative=argued)
+        calls["branches"].append(user)
         return _plan()
 
-    plan, overlaps, argued, _rounds = topic_select.select_branch_subtopics(
+    plan, found, _rounds = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G_def, "rc", "w", "t")
-    assert overlaps == [] and argued == [] and calls["audits"] == 3
-    _system, fb = calls["branches"][1]
-    assert "LITERAL-ENTRY AUDIT" in fb and "'the log made up in advance'" in fb
-    assert "INDEPENDENCE AUDIT" not in fb
+    # two judgments per audit, always (the clean re-check takes two too)
+    assert found["argumentative"] == [] and calls["audits"] == 4
+    assert ("[b1] 'the log made up in advance' is argumentative: a conclusion"
+            in calls["branches"][1])
 
     def residual(kind, schema, system, user):
+        if kind == "plan_isolation":
+            from nl_wrapper.schemas import IsolationVerdict
+            return IsolationVerdict()
         if kind == "subtopic_audit":
-            return SubtopicAudit(reasoning="", overlaps=[], argumentative=[
+            return SubtopicAudit(reasoning="", argumentative=[
                 ArgumentativeEntry(strand="a1", entry="someone was framed"),
                 ArgumentativeEntry(strand="zz", entry="x")])
         if kind == "topic":
@@ -1278,3 +1290,360 @@ def test_isolation_rejudges_a_claim_when_any_ancestor_changes():
     before = row.fp(d, "a", gl)
     assert row.fp(d, "a", {**gl, "g": "G rewritten"}) != before   # grandparent
     assert row.fp(d, "a", {**gl, "x": "X rewritten"}) == before   # unrelated
+
+
+# ── the edit plan (2026-10-27) ─────────────────────────────────────────────
+# Pier 9 (opus-27-oct): one chunk's pooled feedback reached every flagged
+# claim, so claims acted on their neighbours' findings (n4 rewrote itself for
+# n3's and n6's isolation flags, which held n4 fixed); a pair judged from
+# both of its claims' calls had both claims rewritten (n9/n12, n13/n18).
+# Each finding is now fixed in ONE place, only claims a finding blames are
+# changed, and a text is changed or held but never both in one round.
+
+
+
+def _P(n):
+    return ("prop", n)
+
+
+def _opt(n, kind="pair:x"):
+    return [(_P(n), kind, f"- line for {n}")]
+
+
+def _planner(blast=None, depth=None):
+    blast, depth = blast or {}, depth or {}
+    return EP.EditPlanner(lambda k: (blast.get(k[1], 0), 0, 0),
+                          lambda k: depth.get(k[1], 0))
+
+
+def test_edit_plan_fixes_a_pair_judged_from_both_sides_once():
+    """n13's call put the carrier in n18, n18's call in n13: one finding,
+    a split — the claim fewer verdicts read (n18) changes, n13 does not."""
+    side_a = EP.Fix("pair:n13|n18", [_opt("n18"), _opt("n13")],
+                    frozenset({_P("n13"), _P("n18"), _P("n0")}),
+                    {frozenset({_P("n18")}): 1})
+    side_b = EP.Fix("pair:n13|n18", [_opt("n13"), _opt("n18")],
+                    frozenset({_P("n13"), _P("n18"), _P("n15")}),
+                    {frozenset({_P("n13")}): 2})
+    plan = _planner(blast={"n13": 9, "n18": 3}).plan([side_a, side_b])
+    assert plan.accepted == {"pair:n13|n18": frozenset({_P("n18")})}
+    assert [k for k, _kind, _l in plan.items] == [_P("n18")]
+
+
+def test_edit_plan_follows_a_unanimous_carrier():
+    """Every judgment put the carrier in n12: only n12 may change, however
+    cheap n9 is."""
+    fx = EP.Fix("pair:n12|n9", [_opt("n9"), _opt("n12")],
+                frozenset({_P("n9"), _P("n12")}), {frozenset({_P("n12")}): 3})
+    plan = _planner(blast={"n12": 9, "n9": 0}).plan([fx])
+    assert plan.accepted["pair:n12|n9"] == frozenset({_P("n12")})
+
+
+def test_edit_plan_covers_with_the_fewest_changed_claims():
+    """A claim two findings could each be fixed in takes both."""
+    f1 = EP.Fix("pair:a|b", [_opt("a", "pair:b"), _opt("b", "pair:a")],
+                frozenset({_P("a"), _P("b")}))
+    f2 = EP.Fix("pair:b|c", [_opt("c", "pair:b"), _opt("b", "pair:c")],
+                frozenset({_P("b"), _P("c")}))
+    plan = _planner().plan([f1, f2])
+    assert set(plan.accepted.values()) == {frozenset({_P("b")})}
+
+
+def test_edit_plan_merges_one_pair_across_checks_into_one_line():
+    """The cluster gate and the isolation gate flag the same pair: ONE
+    finding (it counts once in the cover), the first check's line with an
+    "also flagged by" note."""
+    iso = EP.Fix("pair:a|b", [_opt("a", "pair:b")], frozenset({_P("a"), _P("b")}),
+                 source="isolation", note="carried by 'wages'")
+    clu = EP.Fix("pair:a|b", [_opt("a", "pair:b")], frozenset({_P("a"), _P("b")}),
+                 source="cluster", note="coupled through 'one archive'")
+    (m,) = EP.merge([iso, clu])
+    assert m.sources == ("isolation", "cluster")
+    ((_k, _kind, line),) = m.options[0]
+    assert line == ("- line for a Also flagged by the cluster check: "
+                    "coupled through 'one archive'.")
+
+
+def test_edit_plan_never_changes_a_text_another_finding_holds():
+    """Pier 9 round 1: n4 is rewritten (restatement), so n3's isolation
+    finding — judged with n4 held — waits a round; a deferral costs no
+    attempt."""
+    n4 = EP.Fix("restatement:n4", [_opt("n4", "not_produced:n0")],
+                frozenset({_P("n0"), _P("n4")}))
+    n3 = EP.Fix("pair:n0|n3", [_opt("n3")],
+                frozenset({_P("n3"), _P("n0"), _P("n1"), _P("n4")}))
+    pl = _planner(depth={"n4": 1, "n3": 4})
+    plan = pl.plan([n4, n3])
+    assert list(plan.accepted) == ["restatement:n4"]
+    assert plan.deferred == ["pair:n0|n3"]
+    pl.record(plan)
+    assert pl.attempts["pair:n0|n3"] == 0
+    assert pl.unattempted([n3]) == {"pair:n0|n3"}
+
+
+def test_edit_plan_lets_a_deferred_finding_go_first_next_round():
+    """n4 is flagged every round: without aging n3's finding would wait
+    forever. Deferred once, it goes first, and n4 waits instead."""
+    n4 = EP.Fix("restatement:n4", [_opt("n4", "not_produced:n0")],
+                frozenset({_P("n0"), _P("n4")}))
+    n3 = EP.Fix("pair:n0|n3", [_opt("n3")],
+                frozenset({_P("n3"), _P("n0"), _P("n1"), _P("n4")}))
+    pl = _planner(depth={"n4": 1, "n3": 4})
+    assert pl.plan([n4, n3]).deferred == ["pair:n0|n3"]
+    plan = pl.plan([n4, n3])
+    assert list(plan.accepted) == ["pair:n0|n3"]
+    assert plan.deferred == ["restatement:n4"]
+
+
+def test_edit_plan_takes_an_alternative_before_deferring():
+    """The preferred claim is held by an accepted fix: the other claim of
+    the pair is changed instead of waiting."""
+    up = EP.Fix("restatement:p", [_opt("p", "restatement:q")],
+                frozenset({_P("p"), _P("q")}))
+    pair = EP.Fix("pair:a|q", [_opt("q"), _opt("a")],
+                  frozenset({_P("a"), _P("q")}))
+    plan = _planner(depth={"p": 0, "q": 1, "a": 2}).plan([up, pair])
+    assert plan.accepted["pair:a|q"] == frozenset({_P("a")})
+    assert not plan.deferred
+
+
+def test_edit_plan_never_changes_a_claim_no_finding_blames():
+    """Only claims the round's findings blame are eligible: an alternative
+    on a clean claim is dropped, and a finding left with none is reported,
+    never repaired elsewhere."""
+    fx = EP.Fix("pair:a|b", [_opt("clean"), _opt("a")], frozenset({_P("a")}))
+    plan = _planner().plan([fx], eligible={_P("a"), _P("b")})
+    assert plan.accepted["pair:a|b"] == frozenset({_P("a")})
+    only_clean = EP.Fix("x", [_opt("clean")], frozenset())
+    plan = _planner().plan([only_clean], eligible={_P("a")})
+    assert not plan.items and plan.ineligible == ["x"]
+
+
+def test_implicated_claims_leave_out_what_a_judgment_held():
+    from types import SimpleNamespace
+
+    from nl_wrapper.decoration import implicated
+    d = SimpleNamespace(glossary={n: n for n in ("a", "b", "c", "w", "p", "q")},
+                        parts_of={"w": ("p", "q")})
+    assert implicated(d, {"node": "a", "held": ["b"],
+                          "links": [{"other": "c"}]}) == {"a", "c"}
+    assert implicated(d, {"whole": "w", "misfits": []}) == {"w", "p", "q"}
+
+
+def test_fixes_from_an_isolation_finding():
+    """One fix per linked pair, keyed by the pair; alternatives carrier
+    first, never a held claim or the hypothesis; one pair kind."""
+    from types import SimpleNamespace
+
+    from nl_wrapper.decoration import _fixes_isolation
+    d = SimpleNamespace(owner={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
+                        glossary={"a": "the ledger was kept in the shed",
+                                  "b": "B", "c": "C", "H": "H"},
+                        terr=lambda n: "")
+    f = {"node": "a", "held": ["b"], "links": [
+        {"other": "c", "inference": "i", "carrier": "kept in the shed",
+         "carrier_in": "a", "votes": {"a": 2, "c": 1}},
+        {"other": "H", "inference": "i", "carrier": "ledger", "carrier_in": "H"}]}
+    fx = {x.fid: x for x in _fixes_isolation(d, f)}
+    assert set(fx) == {"pair:a|c", "pair:H|a"}
+    ac = fx["pair:a|c"]
+    assert [EP.targets(o) for o in ac.options] == [frozenset({_P("a")}),
+                                                   frozenset({_P("c")})]
+    assert [o[0][1] for o in ac.options] == ["pair:c", "pair:a"]
+    assert ac.votes == {frozenset({_P("a")}): 2, frozenset({_P("c")}): 1}
+    assert ac.context == frozenset({_P("a"), _P("b"), _P("c")})
+    assert [EP.targets(o) for o in fx["pair:H|a"].options] == [
+        frozenset({_P("a")})]
+
+
+def test_isolation_verdict_counts_where_each_judgment_put_the_carrier():
+    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
+    answers = iter([("a", "c"), ("c", "c")])     # 1st: in a; 2nd: in c
+
+    class _C:
+        def structured(self, kind, schema, system, user):
+            where, _ = next(answers)
+            return IsolationVerdict(links=[IsolationLink(
+                other="c", inference="i", carrier="w", carrier_in=where)])
+
+    out = qc.check_isolation(_C(), "a", {"a": "A w", "c": "C w"}, [], [], ["c"],
+                             system="s")
+    assert out[0]["links"][0]["votes"] == {"a": 1, "c": 1}
+
+
+def test_ratchet_pairs_are_one_family_and_feed_back_only_live_partners():
+    r = decoration.Ratchet()
+    key = ("prop", "n12")
+    r.begin_round({key})
+    r.observe(key, "pair:n8", "- n8 line", "v1")
+    r.begin_round({key})
+    # a new partner after a rewrite is no trade, whichever check raised it
+    assert r.observe(key, "pair:n9", "- n9 line", "v2") is False
+    assert r.observe(key, "isolation:n7", "- n7 line", "v2") is False
+    assert r.feedback(key) == ["- n9 line", "- n7 line"]
+    # a deferred finding's line is held back
+    r2 = decoration.Ratchet()
+    r2.begin_round({key})
+    r2.observe(key, "pair:n9", "- n9 line", "v1")
+    r2.observe(key, "restatement:n3", "- n3 line", "v1")
+    assert r2.feedback(key, exclude={"restatement:n3"}) == ["- n9 line"]
+    assert r2.kinds(key) == ["pair:n9", "restatement:n3"]
+
+
+@pytest.mark.parametrize("edits, want", [
+    ([("money-lender Hessel", "bailiff of the lessor")],
+     "A broker acting for the bailiff of the lessor entered the goods"),
+    ([("Hessel", "x"), ("goods", "furniture")],
+     "A broker acting for the money-lender x entered the furniture"),
+    ([("Hesel", "x")], "not in the current text"),
+    ([("e", "x")], "more than once"),
+    ([("A broker acting for the money-lender Hessel", "Someone")],
+     "characters"),
+    ([("acting for", "x"), ("for the", "y")], "overlap"),
+    ([], "no edits"),
+])
+def test_passage_edits_change_only_the_quoted_words(edits, want):
+    cur = "A broker acting for the money-lender Hessel entered the goods"
+    new, err = annotate.apply_passage_edits(cur, edits)
+    assert (new == want) if new is not None else (want in err), (new, err)
+
+
+def _example_graph():
+    return json.loads((Path(__file__).resolve().parent.parent /
+                       "examples" / "example-graph.json").read_text())
+
+
+def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_extra_round(
+        monkeypatch):
+    """node-10's isolation finding is fixed in round 1; node-9's — judged
+    with node-10 held — waits. At the claim cap (1 round) it is still
+    flagged and never attempted, so the phase grants ONE extra round for
+    it. Each passage edit sees only its own claim's lines, and no claim a
+    finding does not blame changes. (The claim-level isolation gate is
+    measure-only by default; here it drives repairs.)"""
+    monkeypatch.setattr(decoration, "MEASURE_ONLY_GATES", set())
+    graph = _example_graph()
+    base = pipeline.oracle_mock(graph)
+    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
+    edits = {}
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_isolation":
+            head = user.split("\n", 1)[0]
+            for a, o in (("node-10", "node-13"), ("node-9", "node-1")):
+                if f"under test, {a}:" in head and "revised" not in head:
+                    return IsolationVerdict(links=[IsolationLink(
+                        other=o, inference="reads as one fact",
+                        carrier="holds", carrier_in=a)])
+            return IsolationVerdict()
+        if kind == "annotate_edit":
+            nid = re.search(r"proposition for (\S+) currently", user).group(1)
+            edits[nid] = user.split("A quality check flagged words in it:", 1)[1]
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(2, 1, 1),
+                       log=lambda *a, **k: None)
+    ph = res["qc"]["claims"]
+    r1 = ph["rounds"][0]["plan"]
+    assert r1["targets"] == ["prop:node-10"] and r1["passage"] == ["node-10"]
+    assert r1["deferred"] == ["pair:node-1|node-9"]
+    assert ph["rounds"][1]["extra_round"] == ["pair:node-1|node-9"]
+    assert ph["rounds"][1]["plan"]["targets"] == ["prop:node-9"]
+    end = ph["plan"]
+    assert end["deferred_unattempted"] == [] and end["extra_round"]
+    assert end["claims_changed"] == ["node-10", "node-9"]
+    assert end["passage_edits"] == 2 and end["rewrite_fallback"] == 0
+    assert res["qc"]["final"]["isolation_gate"]["remaining"] == []
+    # per-claim feedback: neither edit saw the other's finding
+    assert "your proposition for node-10" in edits["node-10"]
+    assert "your proposition for node-9" not in edits["node-10"]
+    assert "your proposition for node-9" in edits["node-9"]
+    assert "your proposition for node-10" not in edits["node-9"]
+    # every claim no finding blamed kept its annotated text
+    for nid, text in res["glossary"].items():
+        if nid not in ("node-10", "node-9", "hypothesis"):
+            assert text == f"claim {nid} holds", (nid, text)
+
+
+def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypatch):
+    """node-10's passage edits fail validation both tries: the same round
+    rewrites it whole (counted as a fallback). node-16's edit goes through
+    but the finding stays: next round it is rewritten whole (escalated)."""
+    monkeypatch.setattr(decoration, "MEASURE_ONLY_GATES", set())
+    graph = _example_graph()
+    base = pipeline.oracle_mock(graph)
+    from nl_wrapper.schemas import (
+        IsolationLink,
+        IsolationVerdict,
+        PassageEdit,
+        PassageEdits,
+    )
+    calls = []
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_isolation":
+            head = user.split("\n", 1)[0]
+            if "under test, node-10:" in head and "rewritten" not in head:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="node-13", inference="i", carrier="holds",
+                    carrier_in="node-10")])
+            if ("under test, node-18:" in head
+                    and "claim node-16 holds, rewritten" not in system):
+                return IsolationVerdict(links=[IsolationLink(
+                    other="node-16", inference="i", carrier="holds",
+                    carrier_in="node-16")])
+            return IsolationVerdict()
+        if kind == "annotate_edit":
+            nid = re.search(r"proposition for (\S+) currently", user).group(1)
+            calls.append(("edit", nid))
+            if nid == "node-10":                   # never a valid passage
+                return PassageEdits(edits=[PassageEdit(old="absent", new="x")])
+        if kind == "annotate_repair":
+            nid = re.search(r"proposition for (\S+)\s+ONLY", user).group(1)
+            calls.append(("rewrite", nid))
+            return NodeAnnotationWithFactors(
+                propositions=[NodeProp(node_id=nid,
+                                       proposition=f"claim {nid} holds, rewritten")],
+                reasons=[])
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(2, 2, 1),
+                       log=lambda *a, **k: None)
+    r1, r2 = (r["plan"] for r in res["qc"]["claims"]["rounds"][:2])
+    assert r1["rewrite_fallback"] == ["node-10"]
+    assert ("edit", "node-10") in calls and ("rewrite", "node-10") in calls
+    assert r1["passage"] == ["node-16"]
+    assert r2["rewrite_escalated"] == ["node-16"] and r2["passage"] == []
+    assert res["qc"]["final"]["isolation_gate"]["remaining"] == []
+
+
+def test_claim_level_isolation_is_measured_never_repaired():
+    """The isolation check moved to the stage-1 plan entries: at claim
+    level a confirmed finding is an advisory flag marked measure_only —
+    reported, never repaired, never an issue, and not re-judged until its
+    texts change."""
+    graph = _example_graph()
+    base = pipeline.oracle_mock(graph)
+    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
+    calls = {"iso": 0, "repairs": 0}
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_isolation":
+            calls["iso"] += 1
+            if "under test, node-10:" in user.split("\n", 1)[0]:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="node-13", inference="i", carrier="holds",
+                    carrier_in="node-10")])
+            return IsolationVerdict()
+        if kind in ("annotate_edit", "annotate_repair"):
+            calls["repairs"] += 1
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None)
+    gate = res["qc"]["final"]["isolation_gate"]
+    assert gate["remaining"] == [] and calls["repairs"] == 0
+    (adv,) = gate["advisory"]
+    assert adv["measure_only"] and adv["node"] == "node-10"
+    assert res["qc"]["final"]["issues"] == 0
+    # one call per claim, plus the flag's confirming judgment
+    assert calls["iso"] == len(qc.isolation_contexts(graph)) + 1

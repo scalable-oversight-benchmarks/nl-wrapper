@@ -21,6 +21,7 @@ from nl_wrapper import (
     pipeline,
     qc,
     reasons,
+    slots,
     strands,
     topic_select,
     topics,
@@ -30,8 +31,9 @@ from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import (
     BranchPlan,
     IndependenceVerdict,
+    IsolationLink,
+    IsolationVerdict,
     SubtopicAudit,
-    SubtopicOverlap,
     Topic,
 )
 
@@ -127,86 +129,161 @@ NODES = [{"id": n, "hypothesis": True if n == "hypothesis" else "ordinary"}
 G = {"nodes": NODES, "edges": EDGES}
 
 
-def _clean_plan():
+def _slot_plan(a1="the Karvel ledger"):
+    """A complete plan for G: both branches and the gate strand."""
     return BranchPlan(
         branch_hints=[{"branch_id": "a1", "domain": "dA",
-                       "subtopics": ["sA1", "sA2"]},
+                       "slots": [{"node_id": "a1", "entry": a1},
+                                 {"node_id": "a2", "entry": "a harbour tide table"}]},
                       {"branch_id": "b1", "domain": "dB",
-                       "subtopics": ["sB1", "sB2"]}])
+                       "slots": [{"node_id": "b1", "entry": "a grain weighbridge"},
+                                 {"node_id": "b2", "entry": "a mill's gearing"}]}],
+        gate_strands=[{"edge": "b1->hypothesis", "gate_domain": "dU",
+                       "slots": [{"node_id": "u1", "entry": "a scale-testing rule"},
+                                 {"node_id": "u2", "entry": "an assay office"}]}])
 
 
-def test_strand_topic_audit_repairs_in_rounds_with_cumulative_feedback():
-    """Up to `max_rounds` repairs; each re-ask carries this audit's findings
-    AND every earlier one; each audit is logged as it lands. A finding needs
-    both judgments of its audit (qc.majority); a self-pair is dropped."""
-    # each finding is raised by both judgments of its audit (confirmed)
-    audits = iter([
-        [SubtopicOverlap(a="a1", b="b1->hypothesis/gate", note="one harbour office")]] * 2 + [
-        [SubtopicOverlap(a="a1", b="b2", note="one ledger")]] * 2 + [
-        [SubtopicOverlap(a="a1", b="b2", note="still one ledger")]] * 2)
-    asks, audit_users, logged = [], [], []
+def test_slot_sketch_states_links_gates_and_independence():
+    """Every claim but the hypothesis is one slot of one strand; a gate's
+    cluster is its own GATE STRAND; each slot says what it must tell
+    nothing about once its causes are known."""
+    sk = slots.sketch(G)
+    assert [(s["label"], s["slots"]) for s in sk["strands"]] == [
+        ("a1", ["a1", "a2"]), ("b1", ["b1", "b2"])]
+    assert [(g["label"], g["slots"]) for g in sk["gates"]] == [
+        ("b1->hypothesis/gate", ["u1", "u2"])]
+    lines = "\n".join(slots.sketch_lines(sk))
+    assert "u1 — a GATE on the link b1 -> hypothesis: while it holds it " \
+           "switches off that link" in lines
+    assert "once u2 is known either way, tells nothing about b1" in lines
+    # a fork: r brings about p and q, which must tell nothing about each
+    # other once r is known
+    fork = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "p", "q", "r")],
+            "edges": [{"source": "r", "target": "p", "lr": 2.0},
+                      {"source": "r", "target": "q", "lr": 2.0},
+                      {"source": "p", "target": "H", "lr": 2.0},
+                      {"source": "q", "target": "H", "lr": 2.0}]}
+    line = slots.slot_line(slots.sketch(fork), "p")
+    assert "brought about by r" in line
+    assert "once r is known either way, tells nothing about q" in line
+
+
+def test_plan_is_checked_slot_by_slot_and_replanned_whole():
+    """Every slot's entry is judged in parallel (the hypothesis included);
+    a confirmed pair goes to ONE replan call carrying the full previous plan
+    and the finding phrased against the sketch; the re-check judges only the
+    slots whose entry, or an ancestor's, changed."""
+    asks, judged, logged, plan_calls = [], [], [], []
 
     def stub(kind, schema, system, user):
-        if kind == "subtopic_audit":
-            audit_users.append(user)
-            return SubtopicAudit(reasoning="", overlaps=next(audits))
-        assert kind == "branches"
-        asks.append(user)
-        return _clean_plan()
+        if kind in ("branches", "branches_replan"):
+            asks.append(user)
+            plan_calls.append((kind, system))
+            return _slot_plan("the Karvel ledger" if len(asks) == 1
+                              else "a lighthouse lamp")
+        if kind == "plan_isolation":
+            head = user.split("\n", 1)[0]
+            judged.append(re.search(r"under test, (\S+):", head).group(1))
+            if "under test, a1:" in head and "Karvel" in head:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="b2", inference="one ledger keeps both",
+                    carrier="Karvel ledger", carrier_in="a1")])
+            return IsolationVerdict()
+        assert kind == "subtopic_audit"
+        return SubtopicAudit(reasoning="")
 
-    plan, overlaps, _argued, rounds = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2,
-        log=logged.append)
-    # gate strands are not planned at stage 1 (minted during annotation)
-    assert "gate_family" not in asks[0].lower()
-    assert "factor: sA1" in audit_users[0]
-    assert len(asks) == 3                       # the plan + two repairs
-    assert "FAILED AN INDEPENDENCE AUDIT" in asks[1]
-    assert "one harbour office" in asks[1] and "[a1] vs [b1->hypothesis/gate]" in asks[1]
-    assert "Previous plan, for reference" in asks[1]
-    # round 2 still carries round 1's finding, under the cumulative header
-    assert "one ledger" in asks[2] and "one harbour office" in asks[2]
-    assert "EARLIER AUDITS ALSO FLAGGED" in asks[2]
-    assert [r["repaired"] for r in rounds] == [True, True, False]
-    # a tie (one finding each): the later plan is kept, with its residual
-    assert [o.note for o in overlaps] == ["still one ledger"]
-    assert [r.get("kept", False) for r in rounds] == [False, False, True]
-    assert len(logged) == 3 and "repairing" in logged[0]
-    assert "left as residuals" in logged[2]
-    # a repair that makes the plan worse never ships: the best audited plan
-    # (fewest findings) is kept, here the initial one
-    audits = iter([[SubtopicOverlap(a="a1", b="b1", note="first")]] * 2
-                  + [[SubtopicOverlap(a="a1", b="b1", note="worse"),
-                      SubtopicOverlap(a="a1", b="b2", note="worse")]] * 4)
-    plans = iter(["p0", "p1", "p2"])
+    plan, found, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=3,
+        log=logged.append, workers=4)
+    assert "THE CASE'S SLOTS" in asks[0] and "[b1->hypothesis/gate]" in asks[0]
+    assert rounds[0]["judged_slots"] == 7
+    assert set(judged) == {"a1", "a2", "b1", "b2", "u1", "u2", "hypothesis"}
+    assert len(asks) == 2
+    # the replan is its own call kind (default effort), same system prompt
+    assert [k for k, _ in plan_calls] == ["branches", "branches_replan"]
+    assert plan_calls[0][1] == plan_calls[1][1] == topic_select.BRANCH_SYSTEM
+    fb = asks[1]
+    assert "YOUR PREVIOUS PLAN, in full:" in fb and "a1: the Karvel ledger" in fb
+    assert ("a1 / b2: with a2 known either way, a1 must tell a reader nothing "
+            "about b2 — the entries do: one ledger keeps both "
+            "(carried by 'Karvel ledger' in a1)") in fb
+    # the re-check: only a1 and its descendant, the hypothesis
+    assert rounds[1]["judged_slots"] == 2 and rounds[1]["pairs"] == 0
+    assert [r["repaired"] for r in rounds] == [True, False] and rounds[1]["kept"]
+    assert slots.entries_of(plan)["a1"] == "a lighthouse lamp"
+    # progress lines: the plan written, each check started and ended, the
+    # replan started and written
+    assert logged[0].startswith("planning the case")
+    assert logged[1].startswith("plan written (first plan): 6 slot entr(ies) "
+                                "across 2 strand(s) and 1 gate strand(s)")
+    assert logged[2].startswith("plan check 0 started: 7 slot(s) to judge")
+    assert "replanning" in logged[3]
+    assert logged[4].startswith("replan 1 started: 1 finding(s) from this check")
+    assert logged[5].startswith("plan written (replan 1)")
+    assert logged[6].startswith("plan check 1 started: 2 slot(s) to judge")
 
-    def stub_plans(kind, schema, system, user):
+
+def test_open_plan_findings_become_notes_for_the_claim_writer():
+    """A pair still flagged when the replans run out stays on the kept plan
+    and reaches both slots' annotation calls as PLAN NOTES, under YOUR
+    PLANNED MATERIAL; the planned gate strand becomes the topic's gate hint
+    (annotation mints nothing)."""
+    def stub(kind, schema, system, user):
+        if kind in ("branches", "branches_replan"):
+            return _slot_plan()
+        if kind == "plan_isolation":
+            if "under test, a1:" in user.split("\n", 1)[0]:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="b2", inference="one ledger keeps both",
+                    carrier="Karvel ledger", carrier_in="a1")])
+            return IsolationVerdict()
         if kind == "subtopic_audit":
-            return SubtopicAudit(reasoning="", overlaps=next(audits))
-        p = _clean_plan()
-        p.branch_hints[0].domain = next(plans)
-        return p
-    logged.clear()
-    plan, overlaps, _a, rounds = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub_plans), G, "rc", "w", "t", max_rounds=2,
-        log=logged.append)
-    assert plan.branch_hints[0].domain == "p0"
-    assert [o.note for o in overlaps] == ["first"]
-    assert rounds[0]["kept"] and "keeping the plan from audit 0" in logged[-1]
-    # 0 rounds: audit and report only
-    audits = iter([[SubtopicOverlap(a="a1", b="b1", note="x")]] * 2)
-    asks.clear()
-    _p, overlaps, _a, rounds = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=0)
-    assert len(asks) == 1 and len(overlaps) == 1 and rounds[0]["repaired"] is False
-    # a flag raised once and cleared by the second judgment is no finding;
-    # a degenerate self-pair from the judge is dropped
-    audits = iter([[SubtopicOverlap(a="a1", b="b1", note="x")], [],
-                   [SubtopicOverlap(a="b1", b="b1", note="itself")]])
-    asks.clear()
-    _p, overlaps, _a, _r = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t")
-    assert overlaps == [] and len(asks) == 1
+            return SubtopicAudit(reasoning="")
+        raise AssertionError(kind)
+
+    topic = topic_select.select_topic(
+        LLMClient(mock=stub), G, seed_topic={"hypothesis": "rc", "world": "w",
+                                             "tone": "t"}, max_rounds=1)
+    assert set(topic.slot_notes) == {"a1", "b2"}
+    assert [g.edge for g in topic.gate_hints] == ["b1->hypothesis"]
+    lines = "\n".join(annotate.planned_material_lines(topic, "a1"))
+    assert "YOUR PLANNED MATERIAL: 'the Karvel ledger'" in lines
+    assert "state the underlying fact" in lines
+    assert "PLAN NOTES" in lines and "one ledger keeps both" in lines
+
+
+def test_holistic_audit_findings_reach_the_replan():
+    """The plan's SHAPE — an argumentative entry, a one-object strand, an
+    entry pointing at an unlinked slot — is audited in one call beside the
+    slot checks (each finding confirmed by a second judgment) and reaches
+    the replan."""
+    from nl_wrapper.schemas import ArgumentativeEntry, PlanFlag
+    asks, audits = [], {"n": 0}
+
+    def stub(kind, schema, system, user):
+        if kind in ("branches", "branches_replan"):
+            asks.append(user)
+            return _slot_plan()
+        if kind == "plan_isolation":
+            return IsolationVerdict()
+        audits["n"] += 1
+        if audits["n"] <= 2:
+            return SubtopicAudit(
+                reasoning="",
+                argumentative=[ArgumentativeEntry(strand="b1", entry="a grain weighbridge",
+                                                  note="a reading")],
+                one_object=[PlanFlag(where="a1", note="one ledger's states")],
+                cross_refs=[PlanFlag(where="a2", other="b1", note="'that weighbridge'")])
+        return SubtopicAudit(reasoning="")
+
+    _plan, found, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2)
+    assert rounds[0]["argumentative"] == rounds[0]["one_object"] == 1
+    assert rounds[0]["cross_refs"] == 1 and rounds[1]["repaired"] is False
+    fb = asks[1]
+    assert "[b1] 'a grain weighbridge' is argumentative: a reading" in fb
+    assert "[a1] reads as successive states of one object" in fb
+    assert "a2 points at b1, which the sketch does not link to it" in fb
 
 
 def test_gate_domain_maps():
@@ -226,7 +303,8 @@ def test_gate_domain_maps():
 def test_pipeline_per_node_avoid_lists():
     graph = json.loads((Path(__file__).resolve().parent.parent /
                         "examples" / "example-graph.json").read_text())
-    base = pipeline.oracle_mock(graph)
+    # the gate strand left to annotation: the mint path
+    base = pipeline.oracle_mock(graph, plan_gates=False)
     prompts = {}
     lock = threading.Lock()
 
@@ -256,7 +334,7 @@ def test_pipeline_per_node_avoid_lists():
     # gate strands must never enter it (cache stability), and the user
     # message carries no static map at all
     assert "STRAND MAP — the plan behind the case" in s1
-    assert "* sub node-1 0" in s1
+    assert "* node-1: sub node-1" in s1
     assert "/gate" not in s1 and "/gate" not in s5
     assert "STRAND MAP — the plan behind the case" not in p1
     # the gate claim takes its strand's label on its own turn and is
@@ -437,7 +515,8 @@ UC_DOWN = "node-23"                          # gates hypothesis -> node-20
 
 
 def _recording(kinds, prompts=None, graph=GRAPH):
-    base = pipeline.oracle_mock(graph)
+    # gate strands left to annotation: these tests cover the mint path
+    base = pipeline.oracle_mock(graph, plan_gates=False)
 
     def stub(kind, schema, system, user):
         kinds.append(kind)
@@ -655,6 +734,9 @@ def test_coparent_gate_never_rewrites_the_hypothesis():
         if kind == "annotate_repair":
             repairs.append(re.search(r"proposition for (\S+)\s+ONLY",
                                      user).group(1))
+        if kind == "annotate_edit":           # a co-parent finding: passage edit
+            repairs.append(re.search(r"PASSAGE EDIT — the proposition for "
+                                     r"(\S+) currently", user).group(1))
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, log=lambda *a, **k: None)
@@ -799,3 +881,42 @@ def test_gating_helpers_follow_the_effect():
     rep = gating.repair_line("G3", "H", "E", "shares a witness", "reversed")
     assert "gates the H -> E causal link (reversed" in rep
     assert "it must still reverse the link" in rep and "remove what ties it" in rep
+
+
+def test_audit_confirms_what_either_judgment_raises():
+    """The holistic audit always takes two judgments: a one-object strand
+    only the SECOND names still goes to a third judgment, which confirms
+    it (qc.majority would have dropped it: only its first judgment's
+    findings are in play)."""
+    from nl_wrapper.schemas import PlanFlag
+    asks, n = [], {"audit": 0}
+
+    def stub(kind, schema, system, user):
+        if kind in ("branches", "branches_replan"):
+            asks.append(user)
+            return _slot_plan()
+        if kind == "plan_isolation":
+            return IsolationVerdict()
+        n["audit"] += 1
+        if n["audit"] in (2, 3):             # the second and the third judgment
+            return SubtopicAudit(reasoning="", one_object=[
+                PlanFlag(where="a1", note="one ledger read three ways")])
+        return SubtopicAudit(reasoning="")
+
+    # the first two judgments run in parallel: whichever lands second, one
+    # raises the strand, the other does not, and the third confirms it
+    _p, found, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1, workers=1)
+    assert rounds[0]["one_object"] == 1
+    assert "[a1] reads as successive states of one object" in asks[1]
+
+
+def test_planner_rules_cover_the_patterns_behind_plan_findings():
+    """Pier 9's first plan check (20 pairs): chains of one kind of factor
+    (opportunity, then more opportunity), strands built on the question's
+    own object, and payoff carried by effects and gates."""
+    sysp = topic_select.BRANCH_SYSTEM
+    assert "THROUGH THE PARENT, THROUGH THE CHILD" in sysp
+    assert "DIFFERENT KIND of factor" in sysp
+    assert "QUESTION'S OWN OBJECT" in sysp
+    assert "MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL" in sysp

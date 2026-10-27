@@ -164,6 +164,13 @@ def test_cross_branch_collision_repairs_the_later_claim():
     state = {"injected": set()}
 
     def stub(kind, schema, system, user):
+        # a shared entity is a passage-edit finding: only the shared name
+        # is replaced
+        if kind == "annotate_edit":
+            from nl_wrapper.schemas import PassageEdit, PassageEdits
+            fb_calls.append(user)
+            return PassageEdits(edits=[PassageEdit(old="Karvel Ledger",
+                                                   new="Ostmark day-book")])
         if kind == "annotate_repair":
             fb_calls.append(user)
         out = base(kind=kind, schema=schema, system=system, user=user)

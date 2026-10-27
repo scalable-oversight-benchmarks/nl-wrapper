@@ -182,13 +182,17 @@ false"), so they can pick claims that fit the link.
 ## How decoration runs
 
 **Stage 1 — plan.** Pick or invent the debate (hypothesis, world), then
-plan one **strand** per independent branch of the graph: a subject-matter
-domain and a ladder of sub-topics. An audit checks every pair of strands
-for hidden overlap, and every entry for argumentative wording (a
-conclusion like "someone was framed" instead of subject matter); findings
-are repaired, with the feedback accumulating across rounds, up to the
-first `--qc-rounds` cap (default 2), each round logged as it lands; the
-audited plan with the fewest findings is kept (on a tie, the later one).
+plan the case as a whole in one call: every **strand** (and every gate
+strand) gets a territory, and every claim of the graph — a **slot** — gets
+one entry, the subject matter its claim will be written from. The planner
+sees each slot's links and what it must tell a reader nothing about once
+its causes are known. The **plan check** then judges every slot's entry
+against the entries it must stay independent of (one call per slot, in
+parallel), beside one audit of the plan's shape (argumentative entries,
+strands built on one object, entries pointing at unlinked slots). Findings
+go to one call that rewrites the whole plan, up to the first `--qc-rounds`
+cap (default 3); the plan with the fewest findings is kept, and findings
+still open reach the matching claim's writer as plan notes.
 
 **Stage 2 — annotate.** One claim per call, from the hypothesis outward:
 the causes above it first (each outcome before its causes), then the
@@ -390,7 +394,7 @@ python -m nl_wrapper <document.json> [options]
   --hypothesis ID           the debated variable, for a document that names none
   --qc / --no-qc            judged checks and repair (default on; screens always run)
   --qc-rounds R1,R2,R3      repair-round caps: strand-topic audit, claims,
-                            texts (default 2,2,2; 0 = judge and report only;
+                            texts (default 3,3,3; 0 = judge and report only;
                             N = N,N,N)
   --mode fuzzy|nonfuzzy     full decoration (default), or propositions only
   --evidence-observed true|document|none

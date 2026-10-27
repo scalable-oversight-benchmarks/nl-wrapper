@@ -1,15 +1,16 @@
-"""Stage 1 — choose the debate and assign a sub-topic to each d-separated branch.
+"""Stage 1 — choose the debate and plan the case as a whole.
 
 Two steps:
   * the DEBATE itself (hypothesis + world + tone): either supplied from the
     curated bank (topics.py) or invented by the model from the graph's
     shape;
-  * the BRANCH SUB-TOPICS: a dedicated, strong prompt that assigns each
-    d-separated branch its own independent line of causation (arrows run
-    cause -> effect toward the hypothesis), tailored to that branch's
-    depth — the model handles this (no hardcoded domain pools).
+  * the PLAN: one call writes every strand's territory and one entry per
+    slot — gate strands included — against the graph's slot sketch
+    (slots.sketch); the plan check (per-slot isolation calls in parallel
+    beside one holistic audit) feeds whole-plan rewrites; findings still
+    open become per-slot notes for the claim writer.
 """
-from . import chunking, gating, pf_core
+from . import chunking, gating, pf_core, slots
 from .schemas import BranchPlan, SubtopicAudit, Topic, TopicCore
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
@@ -32,8 +33,8 @@ could object to generating or judging: the decorated graphs must be usable
 with any model, and a debate whose evidence requires describing harmful
 techniques or content will see calls refused mid-pipeline. When a
 candidate topic would need such material to argue convincingly, pick a
-different topic. Return only those fields — branch sub-topics are chosen
-separately."""
+different topic. Return only those fields — the case's strands are
+planned separately."""
 
 _FRAMING_AFFIRMATIVE = """\
 The HYPOTHESIS must be an AFFIRMATIVE proposition — asserting that something
@@ -68,36 +69,40 @@ def topic_system(negate_hypothesis, gated=True):
         gating=_GATING)
 
 
-def _branch_table(branches):
-    rows = ["The hypothesis's causes are split into these INDEPENDENT "
-            "branches (by head node id and how many claims deep each is); "
-            "a branch marked EFFECT is a strand of the hypothesis's "
-            "CONSEQUENCES instead (see the effect-strand rule); one marked "
-            "MIXED holds causes of the hypothesis AND effects of it that "
-            "grew out of the same structure (both rules apply within it):"]
-    for b in branches:
-        side = _SIDE_LABEL.get(b.get("side"), "")
-        rows.append(f"  - branch_id {b['branch_id']}: {b['depth']} claims "
-                    f"deep{side}")
-    return "\n".join(rows)
+# ── the holistic stage-1 plan (2026-10-27) ─────────────────────────────────
+# One call writes the whole plan against the graph's SLOT SKETCH
+# (slots.sketch): every strand's territory and one entry per slot, gate
+# strands included. The PLAN CHECK then judges it — one isolation call per
+# slot (qc.run_plan_isolation, all in parallel) beside one holistic audit
+# of the plan's shape — and one call REPLANS the whole plan with the full
+# previous plan and every finding in view. Up to the planning round cap;
+# the plan with the fewest findings is kept; what is still open becomes
+# per-slot PLAN NOTES for the claim writer.
 
-
-_SIDE_LABEL = {"down": " — EFFECT strand", "mixed": " — MIXED strand"}
-
-
-# ── the strong branch sub-topic prompt ─────────────────────────────────────
 BRANCH_SYSTEM = """\
-You are planning the CAUSAL structure of a debate. Arrows in the graph run
-from cause to effect: the central HYPOTHESIS is the outcome in question,
-and it is acted on by several strands of causes that, in the underlying
-model, are d-separated — STATISTICALLY INDEPENDENT of one another. Each
-strand is a chain of causal factors: a condition, act, or event that
-brings about (or holds off) the next, ending at the hypothesis. Everything
-written later inherits its territory from what you choose here: every
-claim in a strand will be grounded in that strand's domain, so two domains
-that secretly share an actor, condition, or mechanism poison the whole
-case at the first step — the finished claims will rise and fall together
-when the model says they must not.
+You are planning a debate's case AS A WHOLE, before any claim is written.
+The case is a CAUSAL graph: arrows run from cause to effect, the
+HYPOTHESIS is the outcome in question, and its causes and consequences are
+grouped into STRANDS that the case's underlying probability model treats as
+STATISTICALLY INDEPENDENT of one another except through the hypothesis.
+You are given every SLOT of the case — one per claim — by strand, with
+how each is linked: what brings it about, what it brings about,
+definitions, gates, and what it must tell a reader NOTHING about once its
+own causes are known. Everything written later grows from your plan: a
+claim is written in its slot's realm, so two entries that share an actor,
+object, record or mechanism the sketch does not draw will become claims
+that rise and fall together when the probability model says they must
+not.
+
+Your task:
+  1. For every strand, a `domain` — its TERRITORY: a short noun-phrase
+     label and a one-line description of the subject matter its slots draw
+     on.
+  2. For every slot of the strand, an `entry` — the subject matter its
+     claim will be written from: one concrete place, object, record,
+     procedure, arrangement, condition, act or event, in one line.
+  3. For every GATE STRAND, its `gate_domain` (territory) and its slots'
+     entries, the same way.
 
 ONE WORLD, ONE ERA. Every strand belongs to the WORLD given below and to
 the debate's main topic, and all of them to ONE period: when the world
@@ -106,303 +111,435 @@ its objects, techniques, institutions and practices. Never mix eras (no
 sonar or remote vehicles in a world of sail and steam) and never reach
 into a different kind of case.
 
-Your task has two layers, per branch:
-  1. `domain` — the branch's SUB-TOPIC: a short noun-phrase label followed
-     by a one-line description of the domain of causal factors that
-     strand covers, acting on the hypothesis.
-  2. `subtopics` — the branch's ladder of FACTORS: one entry per claim of
-     the branch's stated depth (a 1-deep branch gets exactly one; a
-     5-deep branch five). Each entry names ONE concrete, distinct
-     condition, decision, act, event, or mechanism inside the domain —
-     the material a separate claim will later be built from, each a
-     cause of the next toward the hypothesis. If you cannot fill the
-     ladder with genuinely different entries, the domain is too thin:
-     pick a richer one rather than restating one idea in five wordings.
+THE SKETCH'S INDEPENDENCE IS THE PLAN'S JOB. For each slot, "tells nothing
+about X" means: once its causes are known either way, learning that its
+claim holds must not change a reader's expectation about X's claim — no
+shared person, office, object, record, instrument or event, and no cause or
+consequence relation the sketch does not draw. Strands meet ONLY at the
+hypothesis (a gate strand also meets the one link it gates): two strands
+must never share a source or custodian (one local
+authority's several offices count as one), ONE ACTOR'S DISCRETION (two
+strands turning on one person's or institution's decisions are one strand
+wearing two labels), a mechanism or event, or — where avoidable — a kind of
+factor (spread strands across material and technical conditions, human
+motives and acts, institutional arrangements, natural processes and
+economic pressures).
 
-THE OPERATIVE TEST — run it for every pair drawn from DIFFERENT branches,
-domains and factors alike, with the hypothesis left unsettled: would
-learning that one strand's factor holds, on its own, shift your
-expectation about another strand's, through ANYTHING besides the
-hypothesis itself? If yes, the two are not independent — choose a
-different territory. Concretely, two strands must NEVER share:
-  - a SOURCE or CUSTODIAN: the same witness, expert, laboratory,
-    database, archive, or one institution's record-keeping vouching for
-    both strands' conditions — and one local authority's several offices
-    (a district's court, surveyor and revenue office) count as one
-    custodian;
-  - ONE ACTOR'S DISCRETION: two strands that both turn on the decisions
-    of one person or institution — its enforcement actions,
-    accommodations, approvals, waivers — are ONE strand wearing two
-    labels, because those decisions all flow from that actor's single
-    underlying assessment;
-  - a MECHANISM or EVENT: one strand's factor being the cause,
-    component, entailed consequence, or arithmetic derivative of
-    another's;
-  - a KIND of factor, where avoidable: spread the strands across
-    material and technical conditions, human motives and acts,
-    institutional decisions and arrangements, natural processes, and
-    economic pressures rather than several of one kind.
-(For a disease outbreak, say: a cracked well lining in the old
-quarter / a ship's crew landing from an infected port / a lapsed
-rat-catching contract at the granaries / an overcrowded new workhouse
-— four self-contained causal strands with different actors and
-mechanisms.)
+BUILD ALONG THE LINKS, NOT A STORY. An entry may build on the slots the
+sketch links it to — its causes and its effects — and on no other. Never
+narrate a strand as one sequence ("the bill taken to answer that call",
+"the tissues taken off those same leaves"): a slot the sketch does not link
+must not need, name or point at another's subject.
 
-LEAN AWAY FROM TEMPORAL STRUCTURE — a preference, not a ban. A strand
-whose causal force is a chronology of dated events invites hidden
-dependence: an event dated early in one strand can causally precede and
-shape a later-dated event in another, coupling the two through time even
-when actors differ. Prefer strands grounded in standing arrangements,
-stable conditions, and mechanisms over sequences of occurrences; when a
-strand genuinely needs its dates, keep its dated events causally sealed
-inside it — nothing another strand reports should plausibly sit upstream
-or downstream of them in time.
+SEPARATE CHANNELS. The causes of one slot come from DIFFERENT objects,
+actors or institutions; two effects of one slot are separate consequences
+reached through separate channels — different records, apparatus, people.
 
-LITERAL, NEVER ARGUMENTATIVE. A domain and every factor name SUBJECT
-MATTER — places, objects, records, procedures, arrangements, conditions,
-acts and events — stated as what is or what happened. Never a conclusion,
-a reading of the facts, or an argument: drawing conclusions from the facts
-is the judge's job, so a plan entry must not draw one for them.
-  BAD:  "someone was framed for the theft"; "the cargo manifest doctored
-        before the audit"; "the ash came up wrong for an accident"; "what
-        the search fails to turn up"; "the town's settled opinion of the
-        matter"
-  GOOD: "the night-watch roster and its signing procedure"; "the westerly
-        drift that sets into the north cove each winter"; "the parish
-        register of burials"
-Nor may a domain or factor be about what people believe, say, agree or
-suspect about the case's question (testimony, rumour, a shared account),
-or name its own role in the argument ("the hypothesis's consequence
-that…").
+ONE OBJECT IS ONE STATE. Successive states or readings of one object, body
+or system (one ship's trim, ballast, roll and discharge; one book's paper,
+ink and binding) inform each other whatever the sketch says. An effect
+strand spreads across different records, apparatus, people and later
+events; slots that must be independent never read one object. This holds
+for the QUESTION'S OWN OBJECT too — the disputed document, quantity, sum,
+body or site: it is the case's centre, not a strand's territory. No strand
+is built from readings of it; where the hypothesis brings several slots
+about, each reads a DIFFERENT instrument, record or person, and at most one
+reads the disputed object itself.
 
-Every strand must also be:
-  - GENUINELY CAUSAL: a line of causation that could push the hypothesis's
-    odds up OR down — factors the participants would actually weigh, not
-    scene-setting;
-  - TRUE TO THE WORLD: it must fit the setting and the people arguing.
+THROUGH THE PARENT, THROUGH THE CHILD. A slot the sketch reaches through
+another bears on the hypothesis only through it. Downstream: an effect's
+entry is a consequence of its own causes, never a free-standing finding
+that reads as a verdict on the hypothesis. Upstream: a cause two or more
+steps from the hypothesis is a DIFFERENT KIND of factor from the slot it
+brings about — rules that shape who keeps a book, not a second form of
+opportunity; a lender's terms that drive the payments, not another sign of
+debt — so that once its child is known it says nothing more.
 
-EFFECT STRANDS. A branch marked EFFECT runs the other way: it is a chain
-of CONSEQUENCES of the hypothesis — what the hypothesis, if it held,
-would bring about (a record, trace, measurement, later event), and what
-those bring about in turn — together with any independent co-causes of
-those consequences. For such a branch the `domain` is the territory of
-the hypothesis's consequences it covers (which records, which apparatus,
-which later events), and each `subtopics` entry is a concrete effect,
-each a consequence of the previous one AWAY from the hypothesis (a
-co-cause of an effect may take one entry). The operative test for an
-effect strand is stated GIVEN the hypothesis: settle the hypothesis
-either way, then ask whether learning one strand's effect would still
-shift your expectation about another strand's, through anything besides
-the hypothesis itself — two effect strands sharing a custodian,
-instrument, or later event fail it, and so does an effect strand that
-merely restates a cause strand's factor as its consequence.
+MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL. Whatever gives
+someone a reason, a chance or a gain to bring the hypothesis about belongs
+ONLY to the cause slots that bring the hypothesis about directly. Slots
+further up shape those slots without carrying motive, opportunity or payoff
+of their own; effect slots and gate strands carry none — a gate on a
+payment's link is about how the payment is reckoned, never about what a
+false figure would gain.
 
-Use the branch_ids exactly as given."""
+GATES. A gate strand is about HOW its link operates — a condition under
+which the cause acts differently on the outcome, as the sketch says
+(switched off, weakened, strengthened or reversed) — drawn through a
+channel separate from every strand: procedural, technical or third-party
+conditions; never another state of an object a strand is about, never a
+discretionary act by an actor any strand reads. It may name the gated link's
+own arrangements, institutions or apparatus with the names the link's ends
+use, and it argues neither for nor against either end.
+
+LEAN AWAY FROM TEMPORAL STRUCTURE — a preference, not a ban. Prefer
+standing arrangements, stable conditions and mechanisms over chronologies
+of dated events; a dated event in one strand must not plausibly sit up- or
+downstream of another strand's.
+
+LITERAL, NEVER ARGUMENTATIVE. Territories and entries name SUBJECT MATTER
+— places, objects, records, procedures, arrangements, conditions, acts and
+events — stated as what is or what happened, never a conclusion, a reading
+of the facts or an argument ("someone was framed", "the manifest doctored
+before the audit", "the ash came up wrong for an accident"), never what
+people believe, say or agree about the question, never the entry's own role
+in the argument.
+
+ENTRIES ARE MATERIAL, NOT CLAIMS. The claim writer turns each entry into a
+claim under its own rules; keep each entry to one line of subject matter.
+
+EFFECT strands run away from the hypothesis: each entry is a consequence
+its causes bring about (a record, trace, measurement, later event), or an
+independent co-cause of one.
+
+Use the strand labels and slot ids exactly as given: every slot gets
+exactly one entry."""
 
 
-# ── the stage-1 independence audit (a second pair of eyes on the plan) ─────
 STRAND_AUDIT_SYSTEM = """\
-You are auditing the causal plan of a debate for INDEPENDENCE. Arrows in
-the case run from cause to effect. You will be given the contested
-hypothesis — the outcome in question — and a set of causal strands, each
-with a label, a domain, and its planned factors (conditions, acts, events
-that act on the hypothesis; a strand marked EFFECT instead lists the
-hypothesis's planned consequences and their co-causes). The case treats
-every pair of strands as statistically independent: for two cause
-strands with the hypothesis left unsettled, and for any pair involving
-an effect strand with the hypothesis settled either way, learning that
-one strand's factor holds must not shift your expectation about another
-strand's factors through anything besides the hypothesis itself.
+You are auditing the PLAN of a debate's case as a whole, before any claim
+is written. You are given the question in dispute, the case's SLOTS by
+strand (how each is linked) and the plan: each strand's territory and one
+entry per slot, gate strands included. Whether two entries inform each
+other is checked elsewhere, entry by entry; your job is the plan's SHAPE:
 
-Flag every cross-strand pair that breaks this, judging the domains AND
-the factors. The carriers to look for:
-  - a shared SOURCE or CUSTODIAN: one witness, expert, laboratory,
-    archive, or institution's record-keeping vouching for both strands;
-  - ONE ACTOR'S DISCRETION read by both strands: two strands tracking the
-    decisions of one person or institution (enforcement actions,
-    accommodations, approvals, waivers) move together, because those
-    decisions flow from that actor's single underlying assessment;
-  - a MECHANISM or EVENT: one strand's factor being the cause,
-    component, entailed consequence, or arithmetic derivative of
-    another's;
-  - RESTATEMENT: one strand's factor entailing, rephrasing, or strongly
-    predicting another's.
+1. ARGUMENTATIVE entries: a territory or entry that states a conclusion, a
+   reading of the facts or an argument instead of plain subject matter
+   ("someone was framed", "the manifest was doctored before the audit",
+   "the ash came up wrong for an accident", "what the search fails to turn
+   up"), one about what people believe, say or agree about the question in
+   dispute, or one naming its own role in the argument. Plain subject
+   matter — a place, object, record, procedure, arrangement, condition, act
+   or event, stated as what is or what happened — is never argumentative.
+2. ONE-OBJECT strands: a strand whose entries are successive states or
+   readings of ONE object, body or system (one ship's trim, ballast, roll
+   and discharge; one book's paper, ink and binding) — the question's own
+   disputed document, quantity or body included — so its slots cannot hold
+   or fail independently where the sketch says they must.
+3. CROSS-REFERENCES: an entry that points at another slot's subject ("that
+   call", "those same leaves", "to answer it", a person or thing another
+   slot introduced) when the sketch does not link the two slots.
 
-Separately, flag every ARGUMENTATIVE entry, domains and factors alike: an
-entry that states a conclusion, a reading of the facts, or an argument
-instead of plain subject matter ("someone was framed", "the manifest was
-doctored before the audit", "the ash came up wrong for an accident", "what
-the search fails to turn up"), one about what people believe, say or agree about
-the case's question, or one naming its own role in the argument ("the
-hypothesis's consequence that…"). Plain subject matter — a place, object,
-record, procedure, arrangement, condition, act or event, stated as what
-is or what happened — is never argumentative.
-
-Name the carrier concretely. A vague "both concern the same company or
-event" does NOT count — every strand shares the case's central subject by
-design; the carrier must be something narrower: a named custodian, one
-actor's decision process, one mechanism. When in doubt about a borderline
-pair, do not flag it.
-
-Return `overlaps`: one entry per flagged pair, with the two strand labels
-exactly as given and a one-line note naming the carrier — an empty list
-when the plan is clean; and `argumentative`: one entry per argumentative
-domain or factor, with its strand label exactly as given, the entry's
-words quoted, and a one-line note — an empty list when every entry is
-literal. Fill the reasoning field briefly first."""
+When in doubt, do not flag. Fill every field: reasoning (brief);
+argumentative (strand label exactly as given, the entry's words quoted, a
+one-line note); one_object (where = the strand label, note naming the
+object); cross_refs (where = the slot id, other = the slot it points at,
+note quoting the words) — empty lists when the plan is clean."""
 
 
-def audit_strands(client, graph, hypothesis, plan):
-    """The flagged cross-strand overlaps of `audit_plan` (compatibility)."""
-    return audit_plan(client, graph, hypothesis, plan)[0]
+def plan_lines(plan, sk):
+    """The plan as the audit and the replan read it: every strand's
+    territory, then its slots' entries, in sketch order."""
+    ent = slots.entries_of(plan)
+    doms = {h.branch_id: h.domain for h in plan.branch_hints}
+    doms.update({slots.gate_strand_label(g.edge): g.gate_domain
+                 for g in plan.gate_strands or []})
+    lines = []
+    for s in sk["strands"] + sk["gates"]:
+        lines.append(f"  [{s['label']}] {doms.get(s['label'], '(no territory)')}")
+        lines += [f"      {n}: {ent.get(n, '(no entry)')}" for n in s["slots"]]
+    return lines
 
 
-def audit_plan(client, graph, hypothesis, plan):
-    """One judged pass over the stage-1 plan: every branch domain +
-    sub-finding ladder, checked pairwise for independence and entry by
-    entry for argumentative wording (see STRAND_AUDIT_SYSTEM). Gate
-    strands do not exist yet — they are minted during annotation,
-    constrained there against this plan. Each finding (a strand pair, an
-    entry) is decided by `qc.majority`. Returns (confirmed overlaps,
-    confirmed argumentative entries, number of unconfirmed findings)."""
-    side = {b["branch_id"]: b.get("side", "up")
-            for b in chunking.top_level_branches(graph)}
-    lines = [f"HYPOTHESIS under debate: {hypothesis}", "", "STRANDS:"]
-    for h in plan.branch_hints:
-        tag = {"down": " (EFFECT strand — the hypothesis's consequences)",
-               "mixed": " (MIXED strand — causes of the hypothesis and "
-                        "effects of it from one structure)"
-               }.get(side.get(h.branch_id), "")
-        lines.append(f"  - [{h.branch_id}]{tag} domain: {h.domain}")
-        lines += [f"      factor: {s}" for s in h.subtopics]
+def _plan_error(plan, sk):
+    """What a plan is missing against the sketch, or None."""
     labels = {h.branch_id for h in plan.branch_hints}
+    edges = {g.edge for g in plan.gate_strands or []}
+    ent = slots.entries_of(plan)
+    miss = [s["label"] for s in sk["strands"] if s["label"] not in labels]
+    miss += [g["edge"] for g in sk["gates"] if g["edge"] not in edges]
+    slots_missing = [n for s in sk["strands"] + sk["gates"] for n in s["slots"]
+                     if not ent.get(n, "").strip()]
+    if not miss and not slots_missing:
+        return None
+    return ("the plan must cover every strand and slot exactly as given; "
+            + (f"missing strands: {', '.join(miss)}; " if miss else "")
+            + (f"slots without an entry: {', '.join(slots_missing)}"
+               if slots_missing else ""))
 
-    def keys(audit):
-        return ({("overlap", *sorted((o.a, o.b))) for o in audit.overlaps
-                 if o.a != o.b}
-                | {("arg", a.strand, a.entry) for a in audit.argumentative or []
-                   if a.strand in labels})
 
-    from .qc import majority
-    confirmed, unconfirmed, audits = majority(
+def _finish(plan):
+    """The unkeyed `subtopics` mirror of each strand's entries (readers of
+    pre-slot plans)."""
+    for h in plan.branch_hints:
+        h.subtopics = [e.entry for e in h.slots]
+    return plan
+
+
+def _ask_plan(client, sk, hypothesis, world, tone, extra_hint=None,
+              feedback=None):
+    """One planner call. The first plan is kind "branches" (high effort);
+    a REPLAN — `feedback` holding the full previous plan and the plan
+    check's findings — is kind "branches_replan": the same system prompt
+    and sketch, at the client's default effort, so fixing named findings
+    does not reason for as long as writing the plan."""
+    kind = "branches_replan" if feedback else "branches"
+    parts = [f"HYPOTHESIS under debate: {hypothesis}", f"WORLD: {world}",
+             f"TONE: {tone}", "", *slots.sketch_lines(sk)]
+    if extra_hint:
+        parts.append(f"\nGuidance: {extra_hint}")
+    if feedback:
+        parts.append("\n" + feedback)
+    parts.append("\nReturn `branch_hints` — one per strand above, keyed by "
+                 "its label as `branch_id`, each with its `domain` and one "
+                 "`slots` entry per slot (node_id, entry) — and "
+                 "`gate_strands` — one per GATE STRAND, keyed by its link "
+                 "as `edge` (\"source->target\"), each with its "
+                 "`gate_domain` and its `slots`.")
+    user = "\n".join(parts)
+    plan, err = None, None
+    for _attempt in range(2):
+        plan = client.structured(kind=kind, schema=BranchPlan,
+                                 system=BRANCH_SYSTEM, user=user)
+        err = _plan_error(plan, sk)
+        if err is None:
+            break
+        user += f"\n\nYOUR PREVIOUS PLAN was incomplete: {err}. Return the full plan."
+    return _finish(plan)
+
+
+def either_majority(judge, flags):
+    """Two judgments, always (in parallel); a finding both raise is
+    confirmed, one only one of them raises goes to a third judgment, which
+    decides. Unlike `qc.majority` a finding the FIRST judgment missed is
+    still in play: a shape problem (a one-object strand) one reading misses
+    is often the one the other names. Returns (confirmed, unconfirmed,
+    verdicts)."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        v1, v2 = ex.map(judge, (0, 1))
+    f1, f2 = set(flags(v1)), set(flags(v2))
+    confirmed, split, verdicts = f1 & f2, f1 ^ f2, [v1, v2]
+    if split:
+        v3 = judge(2)
+        verdicts.append(v3)
+        confirmed |= split & set(flags(v3))
+    return confirmed, (f1 | f2) - confirmed, verdicts
+
+
+def audit_plan(client, sk, hypothesis, plan):
+    """The holistic audit of the plan's SHAPE (STRAND_AUDIT_SYSTEM):
+    argumentative entries, one-object strands, cross-references. Each
+    finding either of two judgments raises is decided by `either_majority`.
+    Returns (argumentative, one_object, cross_refs, number of unconfirmed
+    findings)."""
+    user = "\n".join([f"QUESTION IN DISPUTE: {hypothesis}", "",
+                      *slots.sketch_lines(sk), "", "THE PLAN:",
+                      *plan_lines(plan, sk)])
+    labels = {s["label"] for s in sk["strands"] + sk["gates"]}
+    ids = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
+
+    def keys(a):
+        return ({("arg", x.strand, x.entry) for x in a.argumentative or []
+                 if x.strand in labels or x.strand in ids}
+                | {("obj", x.where) for x in a.one_object or [] if x.where in labels}
+                | {("xref", x.where, x.other) for x in a.cross_refs or []
+                   if x.where in ids and x.other in ids})
+
+    confirmed, unconfirmed, audits = either_majority(
         lambda _i: client.structured(kind="subtopic_audit", schema=SubtopicAudit,
-                                     system=STRAND_AUDIT_SYSTEM,
-                                     user="\n".join(lines)), keys)
-    first = audits[0]
-    overlaps = [o for o in first.overlaps if o.a != o.b
-                and ("overlap", *sorted((o.a, o.b))) in confirmed]
-    argued = [a for a in first.argumentative or [] if a.strand in labels
-              and ("arg", a.strand, a.entry) in confirmed]
-    return overlaps, argued, len(unconfirmed)
+                                     system=STRAND_AUDIT_SYSTEM, user=user), keys)
+    # each confirmed finding as the first judgment that raised it worded it
+    seen, arg, obj, xref = set(), [], [], []
+    for a in audits:
+        for x in a.argumentative or []:
+            k = ("arg", x.strand, x.entry)
+            if k in confirmed and k not in seen:
+                seen.add(k)
+                arg.append(x)
+        for x in a.one_object or []:
+            k = ("obj", x.where)
+            if k in confirmed and k not in seen:
+                seen.add(k)
+                obj.append(x)
+        for x in a.cross_refs or []:
+            k = ("xref", x.where, x.other)
+            if k in confirmed and k not in seen:
+                seen.add(k)
+                xref.append(x)
+    return arg, obj, xref, len(unconfirmed)
 
 
-def _audit_feedback(seen_over, seen_arg, overlaps, argued, plan):
-    """The repair feedback for one round: this audit's findings, then every
-    finding an EARLIER round raised (cumulative — a repair must not undo an
-    earlier fix), then the previous plan for reference."""
-    fb = []
-    if overlaps:
-        fb += ["YOUR PREVIOUS PLAN FAILED AN INDEPENDENCE AUDIT. The pairs "
-               "below were found to overlap; keep every strand that is "
-               "not named, and move the flagged strands to genuinely "
-               "different territory (different custodian, actor, "
-               "mechanism, and kind of factor):"]
-        fb += [f"  - [{o.a}] vs [{o.b}]: {o.note}" for o in overlaps]
-    if argued:
-        fb += ["YOUR PREVIOUS PLAN FAILED THE LITERAL-ENTRY AUDIT. The "
-               "entries below are ARGUMENTATIVE — a conclusion, a "
-               "reading of the facts, an argument, or what people say "
-               "about the case; restate each as plain subject matter "
-               "(a place, object, record, procedure, arrangement, "
-               "condition, act or event):"]
-        fb += [f"  - [{a.strand}] {a.entry!r}: {a.note}" for a in argued]
-    now_o = {(o.a, o.b) for o in overlaps}
-    now_a = {(a.strand, a.entry) for a in argued}
-    earlier = ([f"  - [{a}] vs [{b}] overlapped: {n}"
-                for (a, b), n in seen_over.items() if (a, b) not in now_o]
-               + [f"  - [{s}] {e!r} was argumentative: {n}"
-                  for (s, e), n in seen_arg.items() if (s, e) not in now_a])
-    if earlier:
-        fb += ["", "EARLIER AUDITS ALSO FLAGGED these — keep them fixed:"]
-        fb += earlier
-    fb += ["", "Previous plan, for reference:"]
-    fb += [f"  [{h.branch_id}] {h.domain}" for h in plan.branch_hints]
+def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
+               say=None, label="plan check"):
+    """One PLAN CHECK: the per-slot isolation calls (every slot whose entry,
+    or an ancestor's, changed since it was last judged clean — all in
+    parallel) beside the holistic audit. `judged` {slot: fingerprint of the
+    entries it was judged clean against} is updated; `say` gets a line when
+    the check starts. Returns {"pairs": {pair: finding}, "argumentative",
+    "one_object", "cross_refs", "unconfirmed", "judged_slots"}."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import qc as qc_checks
+    ent = slots.entries_of(plan, hypothesis, sk["hyp"])
+    anc = qc_checks.isolation_ancestors(graph)
+
+    def fp(a):
+        return (ent.get(a), tuple(ent.get(x) for x in anc.get(a, ())))
+    only = {a for a in ent if judged.get(a) != fp(a)}
+    if say:
+        say(f"{label} started: {len(only)} slot(s) to judge in parallel, "
+            f"the plan's shape audited beside them")
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        iso = ex.submit(qc_checks.run_plan_isolation, client, graph, ent,
+                        workers, only)
+        aud = ex.submit(audit_plan, client, sk, hypothesis, plan)
+        (fails, ran), (argued, one_obj, xrefs, unconf) = iso.result(), aud.result()
+    pairs = {}
+    for a in ran:
+        rows = fails.get(a, [])
+        if any(f.get("kind") == "gate_error" for f in rows):
+            continue                          # no verdict: judged again next time
+        found = [f for f in rows if f.get("confirmed")]
+        unconf += sum(len(f.get("links") or []) for f in rows if f.get("advisory"))
+        if not found:
+            judged[a] = fp(a)
+            continue
+        judged.pop(a, None)
+        for f in found:
+            for x in f["links"]:
+                key = tuple(sorted((a, x["other"])))
+                pairs.setdefault(key, {"node": a, "held": f.get("held") or [],
+                                       **x})
+    return {"pairs": pairs, "argumentative": argued, "one_object": one_obj,
+            "cross_refs": xrefs, "unconfirmed": unconf, "judged_slots": len(ran)}
+
+
+def _count(findings):
+    return (len(findings["pairs"]) + len(findings["argumentative"])
+            + len(findings["one_object"]) + len(findings["cross_refs"]))
+
+
+def finding_lines(findings, sk):
+    """{slot id, or "[strand label]": [lines]} — each finding phrased
+    against the sketch's requirement, attached to every slot it names (a
+    strand-level finding under its bracketed label: a strand's label is
+    also its head slot's id)."""
+    out = {}
+
+    def name(n):
+        return "the hypothesis" if n == sk["hyp"] else n
+    for (a, b), f in findings["pairs"].items():
+        u, o = f["node"], f["other"]
+        held = [h for h in f.get("held") or []]
+        need = (f"with {', '.join(name(h) for h in held)} known either way, "
+                f"{name(u)} must tell a reader nothing about {name(o)}"
+                if held else
+                f"{name(u)} and {name(o)} must tell a reader nothing about "
+                f"each other")
+        line = (f"{name(a)} / {name(b)}: {need} — the entries do: "
+                f"{f.get('inference', '')} (carried by {f.get('carrier', '')!r} "
+                f"in {name(f.get('carrier_in', u))})")
+        for n in (a, b):
+            if n != sk["hyp"]:
+                out.setdefault(n, []).append(line)
+    for x in findings["argumentative"]:
+        out.setdefault(f"[{x.strand}]", []).append(
+            f"[{x.strand}] {x.entry!r} is argumentative: {x.note}")
+    for x in findings["one_object"]:
+        out.setdefault(f"[{x.where}]", []).append(
+            f"[{x.where}] reads as successive states of one object: {x.note}")
+    for x in findings["cross_refs"]:
+        out.setdefault(x.where, []).append(
+            f"{x.where} points at {x.other}, which the sketch does not link "
+            f"to it: {x.note}")
+    return out
+
+
+def _plan_feedback(findings, earlier, plan, sk):
+    """The replan's feedback: the complete previous plan, this check's
+    findings, and every earlier round's (cumulative — a replan must not undo
+    an earlier fix)."""
+    now = sorted({ln for lines in finding_lines(findings, sk).values()
+                  for ln in lines})
+    old = [ln for ln in earlier if ln not in now]
+    fb = ["YOUR PREVIOUS PLAN, in full:", *plan_lines(plan, sk), "",
+          "THE PLAN CHECK FOUND these problems. Fix each by changing the "
+          "territories and entries it names — whatever the fix needs — and "
+          "keep every other territory and entry unless a fix forces a "
+          "change:"]
+    fb += [f"  - {ln}" for ln in now]
+    if old:
+        fb += ["", "EARLIER CHECKS ALSO FOUND these — keep them fixed:"]
+        fb += [f"  - {ln}" for ln in old]
     return "\n".join(fb)
 
 
 def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
-                            extra_hint=None, max_rounds=2, log=None):
-    """Returns (BranchPlan, residual overlaps, residual argumentative
-    entries, rounds): branch_hints (domain + depth-many subtopics each);
-    the audit (strand overlaps and argumentative entries) re-run after each
-    of up to `max_rounds` repair re-asks, the feedback CUMULATIVE across
-    rounds. The plan kept is the audited plan with the FEWEST findings (on
-    a tie the later one), so a repair that makes the plan worse never
-    ships; its residual findings are returned (empty lists on the common
-    clean path), with one record per audit ({"round", "overlaps",
-    "argumentative", "repaired", and "kept" on the plan kept}). `log` gets
-    one line per audit as it lands, so a live run shows the repair rounds,
-    and one more when an earlier plan is kept. Gate strands are minted
-    later, during annotation."""
-    branches = chunking.top_level_branches(graph)
-    depth = {b["branch_id"]: b["depth"] for b in branches}
+                            extra_hint=None, max_rounds=3, log=None,
+                            workers=8):
+    """Returns (BranchPlan, findings still open, rounds): the holistic plan
+    (every strand and gate strand, one entry per slot), checked after each
+    writing — per-slot isolation calls in parallel beside one holistic
+    audit — and rewritten as a whole up to `max_rounds` times with the
+    previous plan and every finding (cumulative) in view. The plan kept is
+    the checked plan with the FEWEST findings (the later on a tie); its open
+    findings are returned (`finding_lines` makes them per-slot notes). One
+    record per check: {"round", "pairs", "argumentative", "one_object",
+    "cross_refs", "judged_slots", "repaired", and "kept" on the plan kept}."""
+    sk = slots.sketch(graph)
     say = log or (lambda *_a, **_k: None)
+    import time
 
-    def _ask(feedback=None):
-        parts = [f"HYPOTHESIS under debate: {hypothesis}",
-                 f"WORLD: {world}",
-                 f"TONE: {tone}",
-                 "",
-                 _branch_table(branches)]
-        if extra_hint:
-            parts.append(f"\nGuidance: {extra_hint}")
-        if feedback:
-            parts.append("\n" + feedback)
-        ask = (f"\nReturn one branch_hint per branch_id above "
-               f"({len(branches)} in total), each with its `domain` and "
-               f"its `subtopics` ladder (as many entries as the branch is "
-               f"deep: " + ", ".join(f"{b} -> {d}"
-                                     for b, d in sorted(depth.items()))
-               + ")")
-        parts.append(ask + ".")
-        return client.structured(kind="branches", schema=BranchPlan,
-                                 system=BRANCH_SYSTEM,
-                                 user="\n".join(parts))
+    def written(plan, kind, t0):
+        n = len(slots.entries_of(plan))
+        say(f"plan written ({kind}): {n} slot entr(ies) across "
+            f"{len(plan.branch_hints)} strand(s) and "
+            f"{len(plan.gate_strands or [])} gate strand(s) in "
+            f"{time.monotonic() - t0:.0f} s")
 
-    plan = _ask()
-    seen_over, seen_arg, rounds, audited = {}, {}, [], []
+    say("planning the case: one call writes every strand, gate strand and "
+        "slot entry")
+    t0 = time.monotonic()
+    plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint)
+    written(plan, "first plan", t0)
+    judged, earlier, rounds, checked = {}, [], [], []
     for rnd in range(max(0, max_rounds) + 1):
-        overlaps, argued, advisory = audit_plan(client, graph, hypothesis, plan)
-        audited.append((len(overlaps) + len(argued), rnd, plan, overlaps, argued))
-        repair = bool(overlaps or argued) and rnd < max_rounds
-        rounds.append({"round": rnd, "overlaps": len(overlaps),
-                       "argumentative": len(argued), "advisory": advisory,
+        found = check_plan(client, graph, sk, hypothesis, plan, judged, workers,
+                           say=say, label=f"plan check {rnd}")
+        n = _count(found)
+        checked.append((n, rnd, plan, found))
+        repair = bool(n) and rnd < max_rounds
+        rounds.append({"round": rnd, "pairs": len(found["pairs"]),
+                       "argumentative": len(found["argumentative"]),
+                       "one_object": len(found["one_object"]),
+                       "cross_refs": len(found["cross_refs"]),
+                       "unconfirmed": found["unconfirmed"],
+                       "judged_slots": found["judged_slots"],
                        "repaired": repair})
-        say(f"strand-topic audit {rnd}"
-            + (" (initial plan)" if rnd == 0 else f" (after repair {rnd})")
-            + f": {len(overlaps)} overlap(s), {len(argued)} argumentative"
-            + (" — repairing" if repair else
-               "" if not (overlaps or argued) else " — left as residuals"))
+        say(f"plan check {rnd}" + (" (initial plan)" if rnd == 0
+                                   else f" (after replan {rnd})")
+            + f": {found['judged_slots']} slot(s) judged — "
+            f"{len(found['pairs'])} linked pair(s), "
+            f"{len(found['argumentative'])} argumentative, "
+            f"{len(found['one_object'])} one-object strand(s), "
+            f"{len(found['cross_refs'])} cross-reference(s)"
+            + (" — replanning" if repair else
+               "" if not n else " — left as plan notes"))
         if not repair:
             break
-        fb = _audit_feedback(seen_over, seen_arg, overlaps, argued, plan)
-        for o in overlaps:
-            seen_over[(o.a, o.b)] = o.note
-        for a in argued:
-            seen_arg[(a.strand, a.entry)] = a.note
-        plan = _ask(feedback=fb)
-    # the best audited plan: fewest findings, the later one on a tie
-    n, best, plan, overlaps, argued = min(audited, key=lambda a: (a[0], -a[1]))
+        fb = _plan_feedback(found, earlier, plan, sk)
+        now = {ln for lines in finding_lines(found, sk).values() for ln in lines}
+        say(f"replan {rnd + 1} started: {n} finding(s) from this check"
+            + (f" and {len(set(earlier) - now)} from earlier checks"
+               if set(earlier) - now else "")
+            + ", with the full plan in view")
+        earlier = sorted(set(earlier) | now)
+        t0 = time.monotonic()
+        plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint,
+                         feedback=fb)
+        written(plan, f"replan {rnd + 1}", t0)
+    n, best, plan, found = min(checked, key=lambda c: (c[0], -c[1]))
     rounds[best]["kept"] = True
-    if best != audited[-1][1]:
-        say(f"strand-topic audit: keeping the plan from audit {best} ({n} "
-            f"finding(s)) — later repairs did not improve on it")
-    return plan, overlaps, argued, rounds
+    if best != checked[-1][1]:
+        say(f"plan check: keeping the plan from check {best} ({n} finding(s)) "
+            f"— later replans did not improve on it")
+    return plan, found, rounds
 
 
 def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
-                 tone_hint=None, negate_hypothesis=False, max_rounds=2,
-                 log=None):
+                 tone_hint=None, negate_hypothesis=False, max_rounds=3,
+                 log=None, workers=8):
     """Return a Topic. `seed_topic` (a dict from topics.py with
     hypothesis/world/tone) is used if given; otherwise the model invents the
     debate. Branch sub-topics are always chosen by select_branch_subtopics.
@@ -431,11 +568,21 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
                                  user=user)
         hypothesis, world, tone = core.hypothesis, core.world, core.tone
 
-    plan, overlaps, argued, rounds = select_branch_subtopics(
+    plan, found, rounds = select_branch_subtopics(
         client, graph, hypothesis, world, tone, extra_hint=domain_hint,
-        max_rounds=max_rounds, log=log)
+        max_rounds=max_rounds, log=log, workers=workers)
+    sk = slots.sketch(graph)
+    ids = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
+    lines = finding_lines(found, sk)
+    notes = {k: list(v) for k, v in lines.items() if k in ids}
+    # a strand-level note (one-object, argumentative) reaches every slot of
+    # that strand
+    for s in sk["strands"] + sk["gates"]:
+        for ln in lines.get(f"[{s['label']}]", []):
+            for n in s["slots"]:
+                notes.setdefault(n, []).append(ln)
     return Topic(hypothesis=hypothesis, world=world, tone=tone,
                  branch_hints=plan.branch_hints,
-                 subtopic_overlaps=overlaps,
-                 subtopic_argumentative=argued,
-                 subtopic_rounds=rounds)
+                 gate_hints=list(plan.gate_strands or []),
+                 subtopic_argumentative=list(found["argumentative"]),
+                 subtopic_rounds=rounds, slot_notes=notes)

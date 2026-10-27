@@ -112,7 +112,7 @@ def main():
     ap.add_argument("--qc-rounds", type=pipeline.qc_round_limits,
                     default=pipeline.QC_ROUNDS_DEFAULT, metavar="R1,R2,R3",
                     help="repair-round caps: strand-topic audit, claims, "
-                         "texts (default 2,2,2)")
+                         "texts (default 3,3,3)")
     ap.add_argument("--min-node-text-length", type=int, default=8)
     ap.add_argument("--max-node-text-length", type=int, default=30)
     ap.add_argument("--concurrency", type=int, default=8,

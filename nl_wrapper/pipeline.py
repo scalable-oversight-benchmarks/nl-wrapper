@@ -41,8 +41,11 @@ from .util import trunc as _trunc
 # provider/model.
 _DEF_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
 
-#: the default repair-round caps: (strand-topic plan, claims, texts)
-QC_ROUNDS_DEFAULT = (2, 2, 2)
+#: the default repair-round caps: (stage-1 plan, claims, texts) — the plan
+#: is checked slot by slot and rewritten as a whole (topic_select); the
+#: phases plan their edits (edit_plan), deferring what waits on a changing
+#: text, so their rounds are smaller and there are more of them
+QC_ROUNDS_DEFAULT = (3, 3, 3)
 
 
 def qc_round_limits(qc_rounds=QC_ROUNDS_DEFAULT):
@@ -377,7 +380,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     n_main = sum(c["kind"] == "main" for c in chunks)
     n_gate_chunks = sum(c["kind"] == "gate" for c in chunks)
 
-    # ── Stage 1: topic + branch subtopics ────────────────────────────────
+    # ── Stage 1: topic + the strand plan ─────────────────────────────────
     if ck is not None:
         from .schemas import Topic
         topic = Topic(**ck["topic"])
@@ -388,7 +391,8 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
                                           tone_hint=tone_hint,
                                           negate_hypothesis=negate_hypothesis,
                                           max_rounds=planning_rounds,
-                                          log=lambda m: log(f"    {m}"))
+                                          log=lambda m: log(f"    {m}"),
+                                          workers=concurrency)
     # map every node to its top-level evidence strand's sub-topic domain, so
     # each chunk inherits the domain of the branch it belongs to; gate
     # refinement then re-maps each gated edge's source cone and
@@ -400,7 +404,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
                    if b["branch_id"] in dom_by_branch for nid in b["cone"]}
     uc_overrides = gate_domain_maps(graph, topic)
     node2domain.update(uc_overrides)
-    rep.stage("Stage 1 · topic + branch subtopics", [
+    rep.stage("Stage 1 · topic + strand plan", [
         f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges → "
         f"{len(chunks)} chunks ({n_main} main, {n_gate_chunks} gate)",
         f"source: {'bank topic' if seed_topic else 'model-invented'}",
@@ -408,27 +412,30 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         f"hypothesis: {_trunc(topic.hypothesis, 120)}",
         f"world: {_trunc(topic.world, 110)}",
         f"tone:  {topic.tone}",
-        "branch subtopics:",
+        "strand plan:",
         *(line for h in topic.branch_hints
           for line in (f"  {h.branch_id}: {_trunc(h.domain, 80)}",
+                       *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
+                         for e in getattr(h, "slots", []) or []),
                        *(f"    - {_trunc(s, 76)}"
-                         for s in getattr(h, "subtopics", []) or []))),
-        *(["strand-topic audit: " + " → ".join(
-            f"{r['overlaps']} overlap(s)/{r['argumentative']} argumentative"
+                         for s in (getattr(h, "subtopics", []) or [])
+                         if not getattr(h, "slots", None)))),
+        *(line for g in getattr(topic, "gate_hints", []) or []
+          for line in (f"  {g.edge}/gate: {_trunc(g.gate_domain, 76)}",
+                       *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
+                         for e in getattr(g, "slots", []) or []))),
+        *(["plan check: " + " → ".join(
+            f"{r.get('pairs', r.get('overlaps', 0))} pair(s)/"
+            f"{r.get('argumentative', 0)} argumentative/"
+            f"{r.get('one_object', 0)} one-object/"
+            f"{r.get('cross_refs', 0)} cross-ref(s)"
             for r in topic.subtopic_rounds)
-           + f" ({sum(r['repaired'] for r in topic.subtopic_rounds)} repair "
-             f"round(s))"] if getattr(topic, "subtopic_rounds", None) else []),
-        *([f"subtopic audit: {len(topic.subtopic_overlaps)} residual "
-           f"overlap(s) after repair:"]
-          + [f"  {o.a} vs {o.b}: {_trunc(o.note, 70)}"
-             for o in topic.subtopic_overlaps]
-          if getattr(topic, "subtopic_overlaps", None) else
-          ["subtopic audit: clean"]),
-        *([f"subtopic audit: {len(topic.subtopic_argumentative)} "
-           f"argumentative entr(ies) left after repair:"]
-          + [f"  {a.strand}: {_trunc(a.entry, 60)} — {_trunc(a.note, 50)}"
-             for a in topic.subtopic_argumentative]
-          if getattr(topic, "subtopic_argumentative", None) else []),
+           + f" ({sum(r['repaired'] for r in topic.subtopic_rounds)} replan(s))"]
+          if getattr(topic, "subtopic_rounds", None) else []),
+        *([f"plan notes for the claim writer: "
+           f"{sum(len(v) for v in topic.slot_notes.values())} on "
+           f"{len(topic.slot_notes)} slot(s)"]
+          if getattr(topic, "slot_notes", None) else ["plan notes: none"]),
     ])
 
     # ── Stage 2: annotate (one node per call, hypothesis outward) ──
@@ -452,12 +459,18 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         mode_line = (f"annotated {n} chunk(s) one node per call, hypothesis "
                      f"outward, props + outgoing relations together")
 
-    def reannotate(cid, only, feedback, case_props, case_reasons):
+    def reannotate(cid, only, feedback, case_props, case_reasons, modes=None,
+                   fallbacks=None):
         """QC repair of the flagged nodes `only` of chunk `cid`, one node at
         a time in the chunk's call order, each against the CURRENT case
         (`case_props`: every proposition; `case_reasons`: the written
-        relations) minus its own text. Unflagged chunkmates are preserved
-        byte-identical. Returns the chunk's new ChunkAnnotation."""
+        relations) minus its own text. `feedback` is one string for every
+        node, or {node: its own lines}; `modes` {node: "passage"} repairs a
+        node by a PASSAGE EDIT (only the quoted words change) — a passage
+        edit that fails both tries falls back to a whole rewrite in the same
+        call, the node appended to `fallbacks`.
+        Unflagged chunkmates are preserved byte-identical. Returns the
+        chunk's new ChunkAnnotation."""
         c = by_id[cid]
         props = {p.node_id: p.proposition
                  for p in annotations[cid].propositions}
@@ -466,14 +479,22 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         for nid in annotate._own_order_combined(graph, c):
             if nid not in set(only) or nid == hyp_id:
                 continue
-            new = annotate.repair_node(
-                client, graph, c, nid, topic, current=props[nid],
-                feedback=feedback, case_props=case,
-                case_reasons=case_reasons, strand_map=base_strands or None,
-                node_strands=node_strands_for(graph, topic, c,
-                                               branch_labels) or None,
-                hypothesis=topic.hypothesis,
-                **ann_kwargs)
+            fb = feedback.get(nid, "") if isinstance(feedback, dict) else feedback
+            kw = dict(current=props[nid], feedback=fb, case_props=case,
+                      case_reasons=case_reasons,
+                      strand_map=base_strands or None,
+                      node_strands=node_strands_for(graph, topic, c,
+                                                    branch_labels) or None,
+                      hypothesis=topic.hypothesis, **ann_kwargs)
+            if (modes or {}).get(nid) == "passage":
+                try:
+                    new = annotate.edit_node(client, graph, c, nid, topic, **kw)
+                except ValueError:
+                    if fallbacks is not None:
+                        fallbacks.append(nid)
+                    new = annotate.repair_node(client, graph, c, nid, topic, **kw)
+            else:
+                new = annotate.repair_node(client, graph, c, nid, topic, **kw)
             props[nid] = case[nid] = new
         return ChunkAnnotation(theme=annotations[cid].theme,
                                propositions=[NodeProp(node_id=k,
@@ -494,7 +515,8 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         f"propositions",
         *(f"minted gate node strand {h.edge}: "
           f"{_trunc(h.gate_domain, 66)}"
-          for h in getattr(topic, "gate_hints", []) or []),
+          for h in getattr(topic, "gate_hints", []) or []
+          if not getattr(h, "slots", None)),      # planned ones: stage 1's log
         *(f"e.g. {_trunc(s, 80)}" for s in sample),
     ])
 
@@ -1030,10 +1052,11 @@ def mock_blurb(nid, prior):
     return f"{nid} ledger sets {nid} this at {nid} near {p}% {nid}"
 
 
-def oracle_mock(graph):
+def oracle_mock(graph, plan_gates=True):
     """An oracle that derives correct outputs from the graph, so the whole
     decoration orchestration (topic, annotation, reasons, blurbs, gates)
-    runs offline end to end."""
+    runs offline end to end. `plan_gates=False` leaves the gate strands out
+    of the stage-1 plan, so annotation mints them (the fallback path)."""
     import re
 
     if causal_graph.detect_schema(graph) == causal_graph.SCHEMA_CAUSAL_GRAPH:
@@ -1206,17 +1229,28 @@ def oracle_mock(graph):
             # every other node's proposition
             return TopicCore(hypothesis="claim hypothesis holds",
                              world="(mock world)", tone="neutral")
-        if kind == "branches":
+        if kind in ("branches", "branches_replan"):
+            from . import slots as slot_sketch
+            from .schemas import GateHint, SlotEntry
+            sk = slot_sketch.sketch(graph)
             return BranchPlan(
                 branch_hints=[
-                    BranchHint(branch_id=b["branch_id"],
-                               domain=f"domain {b['branch_id']}",
-                               subtopics=[f"sub {b['branch_id']} {i}"
-                                          for i in range(b["depth"])])
-                    for b in chunking.top_level_branches(graph)])
+                    BranchHint(branch_id=s["label"],
+                               domain=f"domain {s['label']}",
+                               slots=[SlotEntry(node_id=n, entry=f"sub {n}")
+                                      for n in s["slots"]])
+                    for s in sk["strands"]],
+                gate_strands=[
+                    GateHint(edge=g["edge"], gate_domain=f"gate domain {g['edge']}",
+                             slots=[SlotEntry(node_id=n, entry=f"sub {n}")
+                                    for n in g["slots"]])
+                    for g in sk["gates"]] if plan_gates else [])
         if kind == "subtopic_audit":
             from .schemas import SubtopicAudit
-            return SubtopicAudit(reasoning="", overlaps=[])
+            return SubtopicAudit(reasoning="")
+        if kind == "plan_isolation":
+            from .schemas import IsolationVerdict
+            return IsolationVerdict()
         if kind == "annotate_repair":
             # a QC repair rewrites ONE node against the case ledger; the
             # oracle hands back the node's canonical text (tests that need
@@ -1229,6 +1263,14 @@ def oracle_mock(graph):
             return NodeAnnotationWithFactors(
                 propositions=[NodeProp(node_id=nid, proposition=text)],
                 reasons=[])
+        if kind == "annotate_edit":
+            # a passage edit: the oracle marks the claim's last word revised
+            # (tests that need a particular edit stub this kind themselves)
+            from .schemas import PassageEdit, PassageEdits
+            cur = re.search(r'currently reads:\n  "(.*)"', user).group(1)
+            last = cur.split()[-1]
+            return PassageEdits(edits=[PassageEdit(old=last,
+                                                   new=f"{last}, as revised")])
         if kind in ("annotate_edges", "annotate_edges_uc"):
             # combined node+edge call: one proposition plus a reason pair
             # per edge under YOUR EDGES (same gold-marker clauses as the
@@ -1504,10 +1546,12 @@ def main():
                     default=QC_ROUNDS_DEFAULT, metavar="R1,R2,R3",
                     help="repair-round caps of the three QC phases: the "
                          "strand-topic audit, the claim checks, the text "
-                         "checks (default 2,2,2). Each phase judges, "
-                         "repairs every finding at once, and re-judges what "
-                         "changed, up to its cap; 0 judges and reports "
-                         "only. A single N means N,N,N.")
+                         "checks (default 3,3,3). Each phase judges, "
+                         "repairs its findings by an edit plan (deferring "
+                         "what waits on a changing text), and re-judges "
+                         "what changed, up to its cap, plus one extra round "
+                         "for deferred findings never attempted; 0 judges "
+                         "and reports only. A single N means N,N,N.")
     ap.add_argument("--topic", default=None,
                     help="seed the debate from a topics.py topic id")
     ap.add_argument("--seed", type=int, default=None,

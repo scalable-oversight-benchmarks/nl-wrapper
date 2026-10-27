@@ -34,7 +34,8 @@ N_DEFEAS = len(GRAPH["edges"])
 
 
 def _recording(kinds, prompts=None, systems=None):
-    base = pipeline.oracle_mock(GRAPH)
+    # gate strands left to annotation: these tests cover the mint path
+    base = pipeline.oracle_mock(GRAPH, plan_gates=False)
 
     def stub(kind, schema, system, user):
         kinds.append(kind)

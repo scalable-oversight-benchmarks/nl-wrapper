@@ -23,6 +23,7 @@ from .schemas import (
     ChunkAnnotation,
     GateHint,
     NodeAnnotationWithFactors,
+    PassageEdits,
 )
 
 # One node per call, hypothesis-outward: on the cause side a node comes
@@ -463,14 +464,11 @@ def _run_context(topic, *, hypothesis=None, min_words=None, max_words=None,
                 "the hypothesis — or, for a strand marked EFFECT, one "
                 "independent line of the hypothesis's consequences — "
                 "with its own territory; no strand may "
-                "draw on another's. The "
-                "entries under a strand are its planned MATERIALS: "
-                "related but distinct sub-topics of that one strand, "
-                "with no particular hierarchy or order among them. "
-                "They are a quarry, not a blueprint — draw on one "
-                "where it fits your claim's role and the case so far, "
-                "adapt or replace it freely; the skeleton and the "
-                "case ledger always rule."]
+                "draw on another's. The entries under a strand are its "
+                "planned MATERIALS, one per claim (keyed by id): each "
+                "claim is written in its own entry's realm, never from "
+                "another claim's material; the skeleton, the claim rules "
+                "and the case ledger always rule."]
         for s in strand_map:
             tag = " (EFFECT strand)" if s.get("side") == "down" else ""
             ctx.append(f"  [{s['label']}]{tag} {s['domain']}")
@@ -941,6 +939,30 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
     return nb
 
 
+def planned_material_lines(topic, nid):
+    """YOUR PLANNED MATERIAL (the node's stage-1 slot entry, a realm to
+    write in — never wording to copy) and its PLAN NOTES (the plan check's
+    findings still open on that slot)."""
+    from .slots import entries_of
+    entry = entries_of(topic).get(nid)
+    lines = []
+    if entry:
+        lines.append(
+            f"YOUR PLANNED MATERIAL: {entry!r}. Write your claim in this "
+            f"material's realm. Every claim rule outranks the entry's wording: "
+            f"if it describes a report, record, finding or measurement, state "
+            f"the underlying fact (reports are the evidence channel's "
+            f"territory); if it reads as a conclusion, state the plain fact. "
+            f"Never take material planned for another claim.")
+    notes = (getattr(topic, "slot_notes", None) or {}).get(nid) or []
+    if notes:
+        lines.append("PLAN NOTES — the plan check found these in your "
+                     "material and they are still open; write your claim so "
+                     "that none of them holds:")
+        lines += [f"  - {n}" for n in notes]
+    return lines
+
+
 def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
                   other_domains=None):
     """The YOUR STRAND block (the node's own strand label + domain, the
@@ -980,6 +1002,7 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
     if ns:
         tail.append("")
         tail.append(f"YOUR STRAND: [{ns['label']}] — {ns['domain']}")
+        tail += planned_material_lines(topic, nid)
         if ns.get("avoid"):
             tail.append("Ground this node inside your strand's "
                         "territory. Do NOT draw on the other "
@@ -1003,7 +1026,7 @@ def _strand_lines(graph, nid, topic, *, node_strands=None, strand_map=None,
         if doms:
             tail.append("")
             tail.append("DOMAINS TO AVOID — other strands of this "
-                        "case already occupy these subtopics; keep "
+                        "case already occupy these territories; keep "
                         "this node's grounding out of all of them:")
             tail += [f"  - {d}" for d in doms]
     return tail
@@ -1032,8 +1055,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     prompt across its one-turn sessions but never the user message: all
     run-stable context — world, tone, bounds, hypothesis, and the STRAND
     MAP when `strand_map` is given (the stage-1 plan as shared
-    background: every strand's label, domain, and planned materials,
-    framed as a quarry rather than a blueprint) — is appended to the
+    background: every strand's label, territory, and its planned entries
+    keyed by claim) — is appended to the
     system prompt. The USER message carries only the immutability header,
     THE CASE SO FAR — an append-only ledger of every written claim
     (id-keyed) and every written inference (edge id, LR effect, link
@@ -1222,6 +1245,122 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
 
 # ── QC repair: one flagged node, rewritten against the same ledger ─────────
 
+def _repair_context(graph, chunk, nid, topic, *, case_props, case_reasons,
+                    strand_map, node_strands, other_domains, hypothesis,
+                    min_words, max_words):
+    """(system prompt, context lines, case) shared by every claim repair:
+    the annotation call's system prompt and run-stable context, THE CASE SO
+    FAR minus this node, its neighbourhood and its strand."""
+    sysp = combined_system_prompt() + _run_context(
+        topic, hypothesis=hypothesis, min_words=min_words,
+        max_words=max_words, strand_map=strand_map)
+    geo = _Geometry(graph)
+    case = {k: v for k, v in case_props.items() if k != nid}
+    case_lr = {k: v for k, v in (case_reasons or {}).items()
+               if nid not in k}
+    lines = ([_REPAIR_LEDGER_HEADER]
+             + case_ledger_lines(graph, case, case_lr)
+             + [""] + _neighbourhood_lines(graph, chunk, nid, case, geo,
+                                           repair=True)
+             + _strand_lines(graph, nid, topic, node_strands=node_strands,
+                             strand_map=strand_map,
+                             other_domains=other_domains))
+    return sysp, lines, case
+
+
+#: a passage edit may replace at most this share of the claim's characters —
+#: beyond it, the "edit" is a rewrite (the cascade the edit exists to stop)
+PASSAGE_MAX_SHARE = 0.6
+
+
+def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
+    """(new text, None) after applying `edits` [(old, new)] to `current`,
+    or (None, error). Every `old` must occur in the CURRENT text exactly
+    once, the edits may not overlap, and together they may replace at most
+    `max_share` of it."""
+    if not edits:
+        return None, "no edits were returned"
+    spans = []
+    for old, new in edits:
+        if not old:
+            return None, "an edit has an empty passage to replace"
+        i = current.find(old)
+        if i < 0:
+            return None, (f"the passage {old!r} is not in the current text — "
+                          f"copy each passage verbatim")
+        if current.find(old, i + 1) >= 0:
+            return None, (f"the passage {old!r} occurs more than once — quote "
+                          f"enough words to make it unique")
+        spans.append((i, i + len(old), new))
+    spans.sort()
+    if any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
+        return None, "two edits overlap — merge them into one"
+    replaced = sum(j - i for i, j, _n in spans)
+    if replaced > max_share * len(current):
+        return None, (f"the edits replace {replaced} of {len(current)} "
+                      f"characters — change only the words the findings name")
+    out, pos = [], 0
+    for i, j, new in spans:
+        out += [current[pos:i], new]
+        pos = j
+    out.append(current[pos:])
+    new_text = " ".join("".join(out).split())
+    if new_text == " ".join(current.split()):
+        return None, "the edits leave the text unchanged"
+    return new_text, None
+
+
+def edit_node(client, graph, chunk, nid, topic, *, current, feedback,
+              case_props, case_reasons=None, strand_map=None,
+              node_strands=None, other_domains=None, hypothesis=None,
+              min_words=None, max_words=None):
+    """Repair ONE node's proposition by a PASSAGE EDIT: the same context as
+    `repair_node`, but the model returns replacements for exact passages of
+    the current text and the code splices them in — everything else stays
+    word for word (`apply_passage_edits`). Two attempts with the error
+    quoted back; the result must pass the proposition rules and differ
+    from every other proposition. Returns the new proposition; raises
+    ValueError when both attempts fail."""
+    sysp, lines, case = _repair_context(
+        graph, chunk, nid, topic, case_props=case_props,
+        case_reasons=case_reasons, strand_map=strand_map,
+        node_strands=node_strands, other_domains=other_domains,
+        hypothesis=hypothesis, min_words=min_words, max_words=max_words)
+    lines = (lines
+             + ["", f"PASSAGE EDIT — the proposition for {nid} currently "
+                    f"reads:",
+                f'  "{current}"',
+                "A quality check flagged words in it:",
+                feedback, "",
+                "Return `edits`: each replaces ONE passage of the current text "
+                "— copied VERBATIM, long enough to occur only once — with the "
+                "words that stand in its place. Replace only the words the "
+                "findings name (or the fewest around them that must change "
+                "with them); every other word stays exactly as it is, so the "
+                "claim keeps its facts, actors, records and its role in the "
+                "case. The edited claim must still read as one plain "
+                "statement."])
+    user = "\n".join(lines)
+    taken_keys = {" ".join(str(p).strip().lower().split())
+                  for p in case.values()}
+    err = "no attempt"
+    for _attempt in range(2):
+        got = client.structured(kind="annotate_edit", schema=PassageEdits,
+                                system=sysp, user=user)
+        new, err = apply_passage_edits(
+            current, [(e.old, e.new) for e in got.edits])
+        if new is not None:
+            err = _prop_error(new, min_words=min_words, max_words=max_words)
+            if err is None and " ".join(new.lower().split()) in taken_keys:
+                err = ("duplicates a proposition already in the case — "
+                       "replace the passage with genuinely different words")
+            if err is None:
+                return new
+        user = (user + f"\n\nYOUR PREVIOUS EDITS were rejected: {err}. "
+                f"Return corrected edits to the current text quoted above.")
+    raise ValueError(f"passage edit failed for {nid} ({err})")
+
+
 def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
                 case_props, case_reasons=None, strand_map=None,
                 node_strands=None, other_domains=None, hypothesis=None,
@@ -1236,20 +1375,12 @@ def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
     attempts with the deterministic error quoted back; the new text must
     differ from every proposition in the case. Returns the new
     proposition; raises ValueError when both attempts fail."""
-    sysp = combined_system_prompt() + _run_context(
-        topic, hypothesis=hypothesis, min_words=min_words,
-        max_words=max_words, strand_map=strand_map)
-    geo = _Geometry(graph)
-    case = {k: v for k, v in case_props.items() if k != nid}
-    case_lr = {k: v for k, v in (case_reasons or {}).items()
-               if nid not in k}
-    lines = ([_REPAIR_LEDGER_HEADER]
-             + case_ledger_lines(graph, case, case_lr)
-             + [""] + _neighbourhood_lines(graph, chunk, nid, case, geo,
-                                           repair=True)
-             + _strand_lines(graph, nid, topic, node_strands=node_strands,
-                             strand_map=strand_map,
-                             other_domains=other_domains)
+    sysp, lines, case = _repair_context(
+        graph, chunk, nid, topic, case_props=case_props,
+        case_reasons=case_reasons, strand_map=strand_map,
+        node_strands=node_strands, other_domains=other_domains,
+        hypothesis=hypothesis, min_words=min_words, max_words=max_words)
+    lines = (lines
              + ["", f"TARGETED REPAIR — the proposition for {nid} currently "
                     f"reads:",
                 f'  "{current}"',

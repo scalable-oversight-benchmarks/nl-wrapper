@@ -479,7 +479,7 @@ of one cause read out of order are fixed with `shift_weight`.
 | Action | Rewrites |
 |---|---|
 | `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, clashing co-cause accounts, underdescribed links (state the assumption or drop it), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
-| `regen_gate_text(g→y)` | the gate's sentence about the link it controls |
+| `regen_gate_text(g→y)` | the gate's sentence about the link it controls; use whenever the gate TEXT is at fault — it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). Rewrite the gate claim itself (`rewrite_claim`) only when the claim is wrong |
 | `regen_part_text(p→w)` | a definition part's text |
 | `regen_report_effect(x)` | the report's "Given this, …" clause; use when it adds facts of its own (A6.12); when the observation alone supports a different step, `shift_report` comes first (the clause then follows the new number) |
 

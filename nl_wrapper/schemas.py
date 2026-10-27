@@ -1,52 +1,59 @@
 """Pydantic schemas for the structured LLM stages (used with the client's
 structured() / orchestral Agent.structured). Kept simple — no numeric/length
 constraints, which structured outputs don't support."""
-from typing import List
+from typing import Dict, List
 
 from pydantic import BaseModel
+from pydantic.json_schema import SkipJsonSchema
 
 
 # ── Stage 1: topic / world ────────────────────────────────────────────────
+class SlotEntry(BaseModel):
+    """One slot of the plan: the subject matter the claim for `node_id`
+    will be written from."""
+    node_id: str
+    entry: str
+
+
 class BranchHint(BaseModel):
-    branch_id: str          # the branch's head node id (from the prompt)
-    domain: str             # sub-topic for this d-separated branch
-                            # (short label + one-line description)
-    subtopics: List[str] = []   # the branch's ladder of distinct
-                                # sub-findings, one per claim of depth —
-                                # a forcing function for genuine depth and
-                                # the surface the stage-1 audit checks
+    """One strand of the plan: its territory and one entry per slot."""
+    branch_id: str          # the strand's label (its head node id)
+    domain: str             # the strand's territory (label + one line)
+    slots: List[SlotEntry] = []   # one planned entry per slot of the strand
+    # pre-slot plans (checkpoints before 2026-10-27): an unkeyed ladder of
+    # entries — read from old checkpoints, never asked of the model (every
+    # schema field is REQUIRED in a structured answer)
+    subtopics: SkipJsonSchema[List[str]] = []
 
 
 class GateHint(BaseModel):
-    """A specialized sub-topic for one gated edge's GATE NODE
-    cluster — the side-debate arguing that the source -> target inference
-    does not carry. MINTED DURING ANNOTATION, not at stage 1: the attacked
-    edge's source-node call names it (at high effort) once the inference's
-    actual text exists, so the domain fits what really landed there. The
-    gated edge's own evidence needs no refinement: it stays a normal
-    part of its host branch. Minted domains accumulate on
-    `Topic.gate_hints` (checkpointed with the topic) and join the
-    sub-topic pool, so every branch and the gate node strand are steered
-    out of each other (an edge with several gate nodes shares one)."""
+    """One GATE STRAND: the gated link it belongs to, its territory, and
+    one entry per slot."""
+    # Planned at stage 1 with every strand (2026-10-27); a gate the plan
+    # missed is minted during annotation (no slots then). Gate hints sit on
+    # `Topic.gate_hints` and join the strand map, so every strand and the
+    # gate strand are steered out of each other.
     edge: str               # "source->target" exactly as given in the prompt
     gate_domain: str  # the gating condition's separate channel (the gate
                              # may remove, weaken, strengthen or reverse
                              # the link)
+    slots: List[SlotEntry] = []   # planned at stage 1 (2026-10-27): one
+                                  # entry per slot of the gate strand
 
 
 class TopicCore(BaseModel):
-    """The debate itself, without per-branch structure (may also come from
-    the curated bank in topics.py)."""
+    """The debate itself: the contested hypothesis, the world and the
+    tone."""
     hypothesis: str         # the contested proposition (the hypothesis node)
     world: str              # setting / who is debating / what's at stake
     tone: str
 
 
 class BranchPlan(BaseModel):
-    """Sub-topics for the graph's d-separated branches (chosen per graph).
-    Undercutter strands are NOT planned here — they are minted during
-    annotation, once the gated inference's text exists."""
+    """The plan, written as a whole: every strand's territory and one entry
+    per slot, and every gate strand's."""
     branch_hints: List[BranchHint]
+    gate_strands: List[GateHint] = []
 
 
 class CoupledPair(BaseModel):
@@ -72,17 +79,33 @@ class SubtopicOverlap(BaseModel):
 
 
 class ArgumentativeEntry(BaseModel):
-    """One stage-1 plan entry (a domain or factor) that states a conclusion,
-    a reading of the facts or an argument instead of subject matter."""
+    """A territory or entry of the plan that states a conclusion, a reading
+    of the facts or an argument instead of subject matter."""
     strand: str             # the strand label exactly as given
     entry: str              # the entry's words, quoted
     note: str = ""          # one line
 
 
+class PlanFlag(BaseModel):
+    """A strand (`where` = its label) read as one object's successive
+    states, or a slot (`where` = its id) whose entry points at an unlinked
+    slot (`other`)."""
+    where: str
+    other: str = ""
+    note: str = ""
+
+
 class SubtopicAudit(BaseModel):
+    """The audit of the plan's shape: argumentative entries, one-object
+    strands and cross-references."""
+    # kind "subtopic_audit"; independence between slots is the per-slot plan
+    # check's (kind "plan_isolation"). `overlaps` (the retired cross-strand
+    # question) is never asked of the model.
     reasoning: str
-    overlaps: List[SubtopicOverlap]
+    overlaps: SkipJsonSchema[List[SubtopicOverlap]] = []
     argumentative: List[ArgumentativeEntry] = []
+    one_object: List[PlanFlag] = []
+    cross_refs: List[PlanFlag] = []
 
 
 class Topic(BaseModel):
@@ -90,15 +113,18 @@ class Topic(BaseModel):
     world: str              # setting / who is debating / what's at stake
     tone: str
     branch_hints: List[BranchHint]
-    gate_hints: List[GateHint] = []   # the minted-at-annotation
-                                              # gate node-strand registry
+    gate_hints: List[GateHint] = []   # the gate strands: planned at stage 1
+                                      # (slots), or minted at annotation
     subtopic_overlaps: List[SubtopicOverlap] = []   # audit residuals after
                                                     # the last repair round
     subtopic_argumentative: List[ArgumentativeEntry] = []   # argumentative
                                                     # entries left after it
-    # one record per audit of the strand plan: {"round", "overlaps",
-    # "argumentative", "repaired"} (topic_select.select_branch_subtopics)
+    # one record per audit of the strand plan (topic_select.
+    # select_branch_subtopics)
     subtopic_rounds: List[dict] = []
+    # plan findings still open at the end of stage 1, per slot: handed to
+    # that claim's annotation call (and its repairs) as PLAN NOTES
+    slot_notes: Dict[str, List[str]] = {}
 
 
 # ── Stage 2: per-chunk annotation ─────────────────────────────────────────
@@ -148,6 +174,20 @@ class NodeAnnotationWithFactors(BaseModel):
 
 class NodeAnnotationWithFactorsUC(NodeAnnotationWithFactors):
     gate_domains: List[GateHint]
+
+
+class PassageEdit(BaseModel):
+    """One replacement inside a claim: `old` copied verbatim from the
+    current text, `new` the words that stand in its place."""
+    old: str
+    new: str
+
+
+class PassageEdits(BaseModel):
+    """A passage-edit repair (annotate.edit_node): the claim's text changes
+    only where an edit replaces a passage."""
+    edits: List[PassageEdit]
+    reasoning: str = ""
 
 
 class NodeBlurb(BaseModel):
@@ -428,18 +468,19 @@ class CauseOrderVerdict(BaseModel):
 
 
 class IsolationLink(BaseModel):
-    """One claim the claim under test informs (or is informed by) beyond
-    its held causes."""
-    other: str              # the other claim's id exactly as listed
+    """One text to check that the text under test informs, or is informed
+    by, beyond its held causes."""
+    other: str              # the other text's id exactly as listed
     inference: str = ""     # what a careful reader would infer, one line
     carrier: str = ""       # the quoted words that carry it
     carrier_in: str = ""    # the id of the claim whose text holds them
 
 
 class IsolationVerdict(BaseModel):
-    """The isolation gate's verdict (qc.ISOLATION_GATE_SYSTEM): with the
-    claim's causes known either way and nothing else known, every claim to
-    check that it and the claim under test inform each other."""
+    """With the held texts known either way and nothing else known, every
+    text to check that the text under test and it inform each other."""
+    # the claim-level isolation gate (qc.ISOLATION_GATE_SYSTEM) and the
+    # stage-1 plan check (qc.PLAN_ISOLATION_SYSTEM)
     links: List[IsolationLink] = []
     reasoning: str = ""
 

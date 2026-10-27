@@ -250,7 +250,7 @@ def stage1_count_line(n_branch, n_uc, gated, n_effect=0, n_mixed=0):
     """The stage-1 structure line handed to the topic call: `n_branch`
     cause strands acting on the hypothesis, `n_effect` strands of its
     consequences, `n_mixed` strands holding both, `n_uc` gate strands."""
-    parts = [f"{n_branch} independent causal branches acting on it"]
+    parts = [f"{n_branch} independent strands of causes acting on it"]
     if n_effect:
         parts.append(f"{n_effect} independent strands of its consequences")
     if n_mixed:

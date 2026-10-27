@@ -23,7 +23,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from . import annotate, causal_graph, chunking, gating, reasons, strands
+from . import annotate, causal_graph, chunking, edit_plan, gating, reasons, strands
 from . import calibration as C
 from . import qc as qc_checks
 from .client import warm_wait
@@ -82,45 +82,74 @@ class Ratchet:
     so the writer must fix them all at once instead of oscillating. An item
     a later judgment stops flagging is healed and forgotten. A phase's
     round cap (--qc-rounds) is the parking rule: what is still flagged
-    after its last round ships as a residual."""
+    after its last round ships as a residual.
+
+    Pair kinds ("pair:<partner>", and the isolation route's
+    "isolation:<partner>") name their partner, but the judges re-read every
+    pair each pass, so the partner set shifts on its own: a flag on a new
+    partner is no trade (one family per claim), and only this round's pair
+    lines are fed back — a partner no longer flagged is healed, and its line
+    quotes words the claim may no longer hold."""
 
     def __init__(self):
-        # key -> {"baseline": text, "notes": {kind: line}}
+        # key -> {"baseline": text, "notes": {kind: line}, "now": {kinds}}
         self._items = {}
+
+    #: the families whose partner set shifts pass to pass
+    VOLATILE = ("pair", "isolation")
+
+    @classmethod
+    def family(cls, kind):
+        head = kind.split(":", 1)[0]
+        return "pair" if head in cls.VOLATILE and ":" in kind else kind
 
     def begin_round(self, flagged_keys):
         """Forget items the latest judgment no longer flags (healed)."""
         self._items = {k: v for k, v in self._items.items()
                        if k in flagged_keys}
+        for v in self._items.values():
+            v["now"] = set()
 
     def observe(self, key, kind, line, current_text):
         """Record one finding. Returns True when the standing text should be
         reverted to the original: the item was already tracked, its text has
-        been rewritten since first flagged, and this violation is a NEW kind
-        — i.e. the rewrite traded one violation for another."""
+        been rewritten since first flagged, and this violation is of a NEW
+        family — i.e. the rewrite traded one violation for another."""
         it = self._items.get(key)
         if it is None:
             self._items[key] = {"baseline": current_text,
-                                "notes": {kind: line}, "reverted": False}
+                                "notes": {kind: line}, "reverted": False,
+                                "now": {kind}}
             return False
-        revert = (kind not in it["notes"]
+        revert = (self.family(kind) not in {self.family(k) for k in it["notes"]}
                   and current_text is not None
                   and current_text != it["baseline"])
         it["notes"][kind] = line
+        it.setdefault("now", set()).add(kind)
         it["reverted"] = it.get("reverted", False) or revert
         return revert
 
     def baseline(self, key):
         return self._items[key]["baseline"]
 
-    def feedback(self, key):
+    def kinds(self, key, exclude=()):
+        """The kinds `feedback(key, exclude)` carries."""
+        it = self._items[key]
+        now = it.get("now", set())
+        return [kind for kind in it["notes"] if kind not in exclude
+                and (self.family(kind) != "pair" or kind in now)]
+
+    def feedback(self, key, exclude=()):
         """The item's full accumulated feedback: one crafted line per
         distinct finding, from every check that flagged it, this round and
         the phase's earlier rounds; once a repair has traded violations
-        (and the text was reverted), under a fix-all-at-once header."""
+        (and the text was reverted), under a fix-all-at-once header.
+        `exclude`: kinds whose findings wait this round (deferred — their
+        verdict is stale); isolation lines from earlier rounds are left
+        out."""
         it = self._items[key]
-        notes = list(it["notes"].values())
-        if len(notes) == 1 or not it.get("reverted"):
+        notes = [it["notes"][kind] for kind in self.kinds(key, exclude)]
+        if len(notes) <= 1 or not it.get("reverted"):
             return notes
         return (["- this item has been flagged for MULTIPLE distinct "
                  "problems across repair attempts (its text has been "
@@ -264,18 +293,22 @@ SHARED_INVENTION = ("if the shared thing is an invented place, institution, "
                     "office of the same body")
 
 
+def _prop_variety_item(d, f, nid, other):
+    what = "the entity" if f["kind"] == "shared_entity" else "the wording"
+    return (("prop", nid), "prop_variety",
+            f"- your proposition for {nid} shares {what} {f['phrase']!r} "
+            f"with an UNRELATED claim in another part of the case "
+            f"({d.glossary.get(other, '')!r}) — the two strands must be "
+            f"independent; replace that shared {what[4:]} with this claim's "
+            f"own — {SHARED_INVENTION}.{KEEP}{d.terr(nid)}")
+
+
 def _route_prop_variety(d, f):
     nid = d.repair_pick(f["nodes"])
     other = next(n for n in f["nodes"] if n != nid)
     if nid not in d.owner:
         return []
-    what = "the entity" if f["kind"] == "shared_entity" else "the wording"
-    return [(("prop", nid), "prop_variety",
-             f"- your proposition for {nid} shares {what} {f['phrase']!r} "
-             f"with an UNRELATED claim in another part of the case "
-             f"({d.glossary.get(other, '')!r}) — the two strands must be "
-             f"independent; replace that shared {what[4:]} with this claim's "
-             f"own — {SHARED_INVENTION}.{KEEP}{d.terr(nid)}")]
+    return [_prop_variety_item(d, f, nid, other)]
 
 
 def _route_stale_frame(d, nid):
@@ -323,14 +356,18 @@ def _route_blurb_variety(d, f):
              f"source, record, or witness at all")]
 
 
+def _coparent_item(d, f, nid):
+    return (("prop", nid), f"coparent:{f.get('target')}",
+            f"- {nid} reads as correlated with a co-parent cause of the "
+            f"same outcome ({f['note']}); remove what ties it to that "
+            f"cause — the shared thing named — so the two causes hold or "
+            f"fail independently.{KEEP}{d.terr(nid)}")
+
+
 def _route_coparent(d, f):
     # the most-bound offending channel keeps its text, the rest are
     # replaced; the hypothesis is never rewritten
-    return [(("prop", nid), f"coparent:{f.get('target')}",
-             f"- {nid} reads as correlated with a co-parent cause of the "
-             f"same outcome ({f['note']}); remove what ties it to that "
-             f"cause — the shared thing named — so the two causes hold or "
-             f"fail independently.{KEEP}{d.terr(nid)}")
+    return [_coparent_item(d, f, nid)
             for nid in d.repair_rest(f["offending"]) if nid in d.owner]
 
 
@@ -347,18 +384,22 @@ def _route_gate_family(d, f):
     return out
 
 
+def _cluster_item(d, f, late, keep):
+    return (("prop", late), f"cluster:{keep}",
+            f"- {late} reads as coupled with a claim in the independent "
+            f"strand [{f['strands'][0]}] ({d.glossary.get(keep, '')!r}) "
+            f"through {f.get('carrier', 'a shared factor')!r} "
+            f"({f['note']}); remove that shared thing so nothing but the "
+            f"case's central question connects the two — "
+            f"{SHARED_INVENTION}.{KEEP}{d.terr(late)}")
+
+
 def _route_cluster(d, f):
     late = d.repair_pick(f["nodes"])
     keep = next(x for x in f["nodes"] if x != late)
     if late not in d.owner:
         return []
-    return [(("prop", late), f"cluster:{keep}",
-             f"- {late} reads as coupled with a claim in the independent "
-             f"strand [{f['strands'][0]}] ({d.glossary.get(keep, '')!r}) "
-             f"through {f.get('carrier', 'a shared factor')!r} "
-             f"({f['note']}); remove that shared thing so nothing but the "
-             f"case's central question connects the two — "
-             f"{SHARED_INVENTION}.{KEEP}{d.terr(late)}")]
+    return [_cluster_item(d, f, late, keep)]
 
 
 #: the restatement check's exception COMBINATIONS (qc._EXCEPTIONS), as the
@@ -835,26 +876,31 @@ def _route_overlap(d, f):
     """Two parts of one whole that are not separate facts: rewrite the
     later-written part, changing only the named shared thing. The kind
     names the partner, so trading one overlap for another is a trade."""
-    t, out = f["whole"], []
+    out = []
     for o in f.get("overlaps") or []:
         late = d.repair_pick(o["parts"])
         keep = next(x for x in o["parts"] if x != late)
         if late not in d.owner:
             continue
-        designed = (f" (what both share through "
-                    f"{', '.join(o['shared_upstream'])} is by design and may "
-                    f"stay)" if o.get("shared_upstream") else "")
-        out.append((("prop", late), f"overlap:{keep}",
-                    f"- your proposition for {late} and the other part {keep} "
-                    f"of the definition {t} ({d.glossary.get(keep, '')!r}) are "
-                    f"not separate facts: they share {o.get('carrier')!r} "
-                    f"({o.get('note', '')}){designed}. The parts of a "
-                    f"definition hold or fail independently; change only that "
-                    f"shared thing — keep your claim's other facts, actors and "
-                    f"records, and keep it a genuine "
-                    f"{'necessary' if f.get('operator', 'and') == 'and' else 'sufficient'} "
-                    f"condition of the whole.{d.terr(late)}"))
+        out.append(_overlap_item(d, f, o, late, keep))
     return out
+
+
+def _overlap_item(d, f, o, late, keep):
+    t = f["whole"]
+    designed = (f" (what both share through "
+                f"{', '.join(o['shared_upstream'])} is by design and may "
+                f"stay)" if o.get("shared_upstream") else "")
+    return (("prop", late), f"overlap:{keep}",
+            f"- your proposition for {late} and the other part {keep} "
+            f"of the definition {t} ({d.glossary.get(keep, '')!r}) are "
+            f"not separate facts: they share {o.get('carrier')!r} "
+            f"({o.get('note', '')}){designed}. The parts of a "
+            f"definition hold or fail independently; change only that "
+            f"shared thing — keep your claim's other facts, actors and "
+            f"records, and keep it a genuine "
+            f"{'necessary' if f.get('operator', 'and') == 'and' else 'sufficient'} "
+            f"condition of the whole.{d.terr(late)}")
 
 
 def _route_definition(d, f):
@@ -871,16 +917,22 @@ def _route_link_consistency(d, f):
     for c in f.get("conflicts") or []:
         a, b = c["pair"]
         for s, o in ((a, b), (b, a)):
-            key = (s, t)
-            if key not in d.emap or d.narr.get(key) not in d.owner:
-                continue
-            out.append((("reason", key), f"conflict:{o}",
-                        f"- edge {s} -> {t}: your clauses and those of {o} -> "
-                        f"{t} assume opposite things about {c['fact']!r}; no "
-                        f"claim states it, so describe how {s} acts on {t} "
-                        f"without assuming it either way; "
-                        f"{d.must_read(d.emap[key])}"))
+            item = _conflict_item(d, t, c, s, o)
+            if item is not None:
+                out.append(item)
     return out
+
+
+def _conflict_item(d, t, c, s, o):
+    key = (s, t)
+    if key not in d.emap or d.narr.get(key) not in d.owner:
+        return None
+    return (("reason", key), f"conflict:{o}",
+            f"- edge {s} -> {t}: your clauses and those of {o} -> "
+            f"{t} assume opposite things about {c['fact']!r}; no "
+            f"claim states it, so describe how {s} acts on {t} "
+            f"without assuming it either way; "
+            f"{d.must_read(d.emap[key])}")
 
 
 def _route_isolation(d, f):
@@ -890,29 +942,42 @@ def _route_isolation(d, f):
     never a held claim, never the hypothesis (a carrier in the hypothesis
     rewrites the other claim). The kind names the partner, so trading one
     link for another is a trade."""
-    a, out = f["node"], []
-    held = list(f.get("held") or ())
-    hyp = getattr(d, "hyp_id", None)
+    out = []
+    for x in f.get("links") or []:
+        nn = _isolation_carrier(d, f, x)
+        if nn is not None:
+            out.append(_isolation_item(d, f, x, nn))
+    return out
+
+
+def _isolation_carrier(d, f, x):
+    """The claim a link's repair rewrites: the carrier's (`carrier_in`; the
+    claim under test by default), the other one when the carrier is the
+    hypothesis; None when that is held or not rewritable."""
+    a, o = f["node"], x["other"]
+    nn = x.get("carrier_in") if x.get("carrier_in") in (a, o) else a
+    if nn == getattr(d, "hyp_id", None):
+        nn = o if nn == a else a
+    if (nn == getattr(d, "hyp_id", None) or nn in (f.get("held") or ())
+            or nn not in d.owner):
+        return None
+    return nn
+
+
+def _isolation_item(d, f, x, nn):
+    a, held = f["node"], list(f.get("held") or ())
+    partner = x["other"] if nn == a else a
     known = (f"with whether {', '.join(held)} "
              f"{'holds' if len(held) == 1 else 'hold'} already known "
              f"(either way), " if held else "even with nothing else known, ")
-    for x in f.get("links") or []:
-        o = x["other"]
-        nn = x.get("carrier_in") if x.get("carrier_in") in (a, o) else a
-        if nn == hyp:
-            nn = o if nn == a else a
-        partner = o if nn == a else a
-        if nn == hyp or nn in held or nn not in d.owner:
-            continue
-        out.append((("prop", nn), f"isolation:{partner}",
-                    f"- {known}your proposition for {nn} still tells a "
-                    f"reader something about {partner} "
-                    f"({d.glossary.get(partner, '')!r}): {x.get('inference', '')} "
-                    f"— carried by {x.get('carrier', '')!r}. The case links "
-                    f"the two only through the claims around them; change only "
-                    f"the words that carry it, so your claim says nothing about "
-                    f"{partner} beyond that.{KEEP}{d.terr(nn)}"))
-    return out
+    return (("prop", nn), f"isolation:{partner}",
+            f"- {known}your proposition for {nn} still tells a "
+            f"reader something about {partner} "
+            f"({d.glossary.get(partner, '')!r}): {x.get('inference', '')} "
+            f"— carried by {x.get('carrier', '')!r}. The case links "
+            f"the two only through the claims around them; change only "
+            f"the words that carry it, so your claim says nothing about "
+            f"{partner} beyond that.{KEEP}{d.terr(nn)}")
 
 
 def _run_isolation(d, cl, gl, only, prime):
@@ -920,6 +985,200 @@ def _run_isolation(d, cl, gl, only, prime):
     return qc_checks.run_isolation_gate(cl, d.graph, gl, d.workers,
                                         only=only, prime=prime,
                                         contexts=d.iso_ctx)
+
+
+# ── fixes: a finding's alternative edits and the texts its judgment read ────
+# (`edit_plan` chooses among them; the routes above stay the single-choice
+# view the whole-graph review and the tests read)
+
+#: the finding kinds a PASSAGE EDIT repairs — each names a shared thing or
+#: quotes the words that carry it, so only those words change; every other
+#: claim finding gets a whole-claim rewrite (with KEEP). "pair" is the kind
+#: every pair finding takes in the edit plan, whichever check raised it
+PASSAGE_FAMILIES = ("pair", "isolation", "cluster", "coparent",
+                    "prop_variety", "overlap")
+
+
+def is_passage(kind):
+    return kind.split(":", 1)[0] in PASSAGE_FAMILIES
+
+
+#: the claim ids a failure names, under any of the field names checks use
+_ID_FIELDS = ("node", "nodes", "source", "target", "whole", "edge",
+              "offending", "held", "same_as")
+
+
+def _failure_claims(d, f, fields=_ID_FIELDS):
+    out = set()
+    for k in fields:
+        v = f.get(k)
+        for x in (v if isinstance(v, (list, tuple, set)) else [v]):
+            if isinstance(x, str) and x in d.glossary:
+                out.add(x)
+    return out
+
+
+def implicated(d, f):
+    """The claims a failure BLAMES — every claim it names except the ones
+    its judgment merely held fixed (isolation's `held`), plus an isolation
+    link's partners and a definition's parts. Only these are ever
+    rewritten: a claim no finding blames is never touched."""
+    out = _failure_claims(d, f, tuple(k for k in _ID_FIELDS if k != "held"))
+    out |= {x["other"] for x in f.get("links") or [] if x.get("other") in d.glossary}
+    if f.get("whole") in getattr(d, "parts_of", {}):
+        out |= set(d.parts_of[f["whole"]])
+    for o in f.get("overlaps") or []:
+        out |= set(o.get("parts") or ())
+    return out
+
+
+def _props(ids):
+    return frozenset(("prop", n) for n in ids)
+
+
+def _fid(name, items):
+    return name + ":" + ";".join(sorted(f"{pkey(k)}={kind}"
+                                        for k, kind, _l in items))
+
+
+def _pair_fid(a, b):
+    return f"pair:{'|'.join(sorted((a, b)))}"
+
+
+def _paired(item, partner):
+    """A pair finding's repair item under the plan's one kind per partner
+    ("pair:<partner>"), whichever check raised it."""
+    key, _kind, line = item
+    return (key, f"pair:{partner}", line)
+
+
+def _pair_options(d, nodes, item):
+    """The two single-claim alternatives of a pair finding, the route's
+    choice (`repair_pick`) first; `item(nid, other)`."""
+    first = d.repair_pick(list(nodes))
+    second = next(x for x in nodes if x != first)
+    return [[_paired(item(n, o), o)] for n, o in ((first, second), (second, first))
+            if n in d.owner]
+
+
+def _fixes_cluster(d, f):
+    a, b = f["nodes"][:2]
+    return [edit_plan.Fix(_pair_fid(a, b),
+                          _pair_options(d, (a, b),
+                                        lambda n, o: _cluster_item(d, f, n, o)),
+                          _props((a, b)), source="cluster",
+                          note=f"coupled through {f.get('carrier', 'a shared factor')!r}")]
+
+
+def _fixes_prop_variety(d, f):
+    a, b = f["nodes"][:2]
+    return [edit_plan.Fix(_pair_fid(a, b),
+                          _pair_options(d, (a, b),
+                                        lambda n, o: _prop_variety_item(d, f, n, o)),
+                          _props((a, b)), source="prop-variety",
+                          note=f"the two share {f.get('phrase', '')!r}")]
+
+
+def _fixes_coparent(d, f):
+    t, off = f.get("target"), list(f.get("offending") or ())
+    ctx = _props({t, *off, *d.mpt.get(t, ())} - {None})
+    if len(off) == 2:
+        return [edit_plan.Fix(_pair_fid(*off),
+                              _pair_options(d, off,
+                                            lambda n, _o: _coparent_item(d, f, n)),
+                              ctx, source="co-parent", note=f.get("note", ""))]
+    items = _route_coparent(d, f)
+    return ([edit_plan.Fix(_fid("coparent", items), [items], ctx,
+                           source="co-parent")] if items else [])
+
+
+def _fixes_definition(d, f):
+    t = f["whole"]
+    ctx = _props({t, *d.parts_of.get(t, ())})
+    if f.get("kind") == "part_overlap":
+        return [edit_plan.Fix(
+            _pair_fid(*o["parts"][:2]),
+            _pair_options(d, o["parts"][:2],
+                          lambda n, k, o=o: _overlap_item(d, f, o, n, k)), ctx,
+            source="definition", note=f"they share {o.get('carrier')!r}")
+            for o in f.get("overlaps") or []]
+    # a misfit: the whole and its parts are ONE group edit
+    items = _route_misfit(d, f)
+    return ([edit_plan.Fix(f"definition:{t}", [items], ctx,
+                           source="definition")] if items else [])
+
+
+def _fixes_isolation(d, f):
+    """One fix per linked pair, keyed by the PAIR — the pair judged from
+    both of its claims' calls, or by another check, is one finding.
+    Alternatives: the carrier's claim, then the other (never the hypothesis
+    or a held claim); votes: how many judgments put the carrier in each."""
+    a, out = f["node"], []
+    held = set(f.get("held") or ())
+    for x in f.get("links") or []:
+        o = x["other"]
+        nn = _isolation_carrier(d, f, x)
+        cands = [n for n in ([nn] if nn else []) + [a, o]
+                 if n not in held and n != getattr(d, "hyp_id", None)
+                 and n in d.owner]
+        opts = [[_paired(_isolation_item(d, f, x, n), o if n == a else a)]
+                for n in dict.fromkeys(cands)]
+        if not opts:
+            continue
+        raw = x.get("votes") or ({nn: 1} if nn else {})
+        votes = {frozenset({("prop", n)}): v for n, v in raw.items()}
+        out.append(edit_plan.Fix(_pair_fid(a, o), opts, _props({a, o, *held}),
+                                 votes, source="isolation",
+                                 note=f"carried by {x.get('carrier', '')!r}"))
+    return out
+
+
+def _fixes_link_consistency(d, f):
+    """One fix per conflict: rewrite ONE of the two link accounts (the
+    weaker link first), never both."""
+    t, out = f["target"], []
+    for c in f.get("conflicts") or []:
+        a, b = c["pair"]
+        opts = [[it] for it in (_conflict_item(d, t, c, a, b),
+                                _conflict_item(d, t, c, b, a)) if it]
+        if opts:
+            out.append(edit_plan.Fix(
+                f"link_consistency:{t}:{'|'.join(sorted((a, b)))}", opts,
+                frozenset({("reason", (a, t)), ("reason", (b, t))})
+                | _props({a, b, t}), source="link-consistency"))
+    return out
+
+
+_FIX_BUILDERS = {"cluster": _fixes_cluster, "prop_variety": _fixes_prop_variety,
+                 "coparent": _fixes_coparent, "definition": _fixes_definition,
+                 "isolation": _fixes_isolation,
+                 "link_consistency": _fixes_link_consistency}
+
+
+def fixes_of(d, name, route, f):
+    """A failure's Fixes: the check's own builder, else its route's items as
+    one edit judged against the claims the failure names."""
+    if name in _FIX_BUILDERS:
+        return _FIX_BUILDERS[name](d, f)
+    items = route(d, f)
+    if not items:
+        return []
+    return [edit_plan.Fix(_fid(name, items), [items],
+                          _props(_failure_claims(d, f))
+                          | frozenset(k for k, _kind, _l in items), source=name)]
+
+
+#: the claims each claim-gate item's judgment reads (its blast radius: a
+#: rewrite of any of them makes that verdict stale)
+_ITEM_CLAIMS = {
+    "coparent": lambda d, k: {k, *d.mpt.get(k, ())},
+    "cluster": lambda d, k: set(d.cl_ids.get(k, ())),
+    "restatement": lambda d, k: set(k),
+    "gate_family": lambda d, k: {*k, *d.ufam.get(k, ())},
+    "definition": lambda d, k: {k, *d.parts_of.get(k, ())},
+    "cause_order": lambda d, k: {k, *d.cause_ids.get(k, ())},
+    "isolation": lambda d, k: {k, *d.iso_anc.get(k, ())},
+}
 
 
 def _route_constituent(d, f):
@@ -1173,6 +1432,12 @@ TEXT_GATES = (
 )
 
 GATES = NODE_GATES + TEXT_GATES
+
+#: gates judged and REPORTED but never repaired: every confirmed finding is
+#: an advisory flag marked "measure_only" (user, 2026-10-27: the isolation
+#: check moved to the stage-1 plan entries — the claim-level gate measures
+#: what the plan check misses, without the churn its repairs caused)
+MEASURE_ONLY_GATES = {"isolation"}
 
 
 # ── the deterministic validators ────────────────────────────────────────────
@@ -1720,6 +1985,40 @@ class Decoration:
         return ((s, t, "the outcome it acts on") if n == s
                 else (t, s, "the cause it is an effect of"))
 
+    # ── the edit plan's cost order (see edit_plan) ──────────────────────
+    def blast_radius(self, gates, gl):
+        """{claim: how many claim-gate verdicts read its text} — the
+        judgments a rewrite of it would make stale."""
+        count = defaultdict(int)
+        for g in gates:
+            nodes = _ITEM_CLAIMS.get(g.name)
+            if nodes is None or not g.enabled(self):
+                continue
+            for k in g.universe(self, gl):
+                for n in nodes(self, k):
+                    count[n] += 1
+        return dict(count)
+
+    def plan_cost(self, key):
+        """One item's cost (lower is changed first): a claim's blast radius,
+        then its dependent texts, then the later-written; a link account
+        the weaker link first."""
+        group, ident = key
+        if group == "prop":
+            return (getattr(self, "_blast", {}).get(ident, 0),
+                    self.repair_cost(ident), -self._rank(ident))
+        if group == "reason":
+            band = qc_checks.link_strength_band(self.emap.get(ident) or {})
+            return (0, band if band is not None else 0, 0)
+        return (0, 0, 0)
+
+    def plan_depth(self, key):
+        """How far downstream an item sits (its claim's ancestor count):
+        upstream fixes are accepted first."""
+        group, ident = key
+        n = ident if group == "prop" else (ident[0] if group == "reason" else None)
+        return len(self.iso_anc.get(n, ())) if isinstance(n, str) else 0
+
     # ── regeneration primitives ─────────────────────────────────────────
     def case_block(self, exclude_nodes=(), exclude_edges=()):
         """Regeneration-time full-visibility ledger: the CURRENT case —
@@ -1732,18 +2031,23 @@ class Decoration:
               if k not in ex_e and k[0] not in ex_n and k[1] not in ex_n}
         return annotate.render_case_block(self.graph, case, lr)
 
-    def repair_chunks(self, fb_by_chunk, nodes_by_chunk):
+    def repair_chunks(self, fb_by_chunk, nodes_by_chunk, modes=None,
+                      fallbacks=None):
         """Rewrite FLAGGED NODES with QC feedback (targeted: the chunk's
         other propositions are preserved byte-identical), then re-enforce
         global uniqueness. A failed rewrite keeps the chunk's previous
         propositions. Each rewrite sees the current case ledger (minus the
-        text being rewritten)."""
+        text being rewritten). A chunk's feedback is {node: its own lines}
+        — no node is shown another's findings; `modes` {node: "passage"}
+        marks the nodes repaired by a passage edit (`fallbacks` collects
+        those rewritten whole when the edit failed)."""
         for cid, fb in fb_by_chunk.items():
             only = nodes_by_chunk.get(cid) or set(self.by_id[cid]["own"])
+            kw = {"modes": modes, "fallbacks": fallbacks} if modes else {}
             new = self.try_(f"re-annotation of {cid}",
                             lambda cid=cid, fb=fb, only=only:
                             self.reannotate(cid, only, fb, self.glossary_now(),
-                                            dict(self.relations)))
+                                            dict(self.relations), **kw))
             if new is not None:
                 self.annotations[cid] = new
         self.glossary = self.glossary_now()
@@ -1914,14 +2218,18 @@ class Decoration:
         return snap or None
 
     # ── the repair router ───────────────────────────────────────────────
-    def _apply(self, items, since=None):
+    def _apply(self, items, since=None, modes=None, fallbacks=None):
         """Route feedback to its repair channel, then rebuild the
         dependents of every rewritten proposition. `items` is an iterable
         of ((group, ident), feedback lines); `since` is the glossary
         snapshot the "rewritten" diff is taken against (default: now —
-        pass the round's opening snapshot when reverts preceded the call).
+        pass the round's opening snapshot when reverts preceded the call);
+        `modes` {node: "passage"} marks claims repaired by a passage edit;
+        `fallbacks` (a list) collects the claims whose passage edit failed
+        both tries and were rewritten whole in its place.
 
-        Propositions are rewritten first (targeted re-annotation).
+        Propositions are rewritten first (targeted re-annotation), each
+        with ITS OWN lines only.
         Then, for every proposition that changed: the relation of each of
         its edges is regenerated (the flagged relations join that wave
         with their feedback), its blurb and observation are rewritten for
@@ -1931,6 +2239,7 @@ class Decoration:
         Returns the per-channel record for the report."""
         fb = {g: defaultdict(list) for g in _ITEM_GROUPS}
         only = {g: defaultdict(set) for g in _ITEM_GROUPS}
+        own = defaultdict(lambda: defaultdict(list))    # cid -> nid -> lines
         for (group, ident), fb_lines in items:
             if group == "reason":
                 cid = self.owner[self.narr[ident]]
@@ -1942,11 +2251,15 @@ class Decoration:
                 cid = self.owner[ident]
             only[group][cid].add(ident)
             fb[group][cid].extend(fb_lines)
+            if group == "prop":
+                own[cid][ident].extend(fb_lines)
         before = since if since is not None else dict(self.glossary)
         if fb["prop"]:
-            self.repair_chunks({cid: "\n".join(dict.fromkeys(v))
-                                for cid, v in fb["prop"].items()},
-                               dict(only["prop"]))
+            self.repair_chunks({cid: {nid: "\n".join(dict.fromkeys(v))
+                                      for nid, v in per.items()}
+                                for cid, per in own.items()},
+                               dict(only["prop"]), modes=modes,
+                               fallbacks=fallbacks)
         changed = {nid for nid, p in self.glossary.items()
                    if before.get(nid) != p}
         # dependents of rewritten propositions
@@ -2086,6 +2399,10 @@ class Decoration:
                         futs[g.name] = ex.submit(run, g)
             results = [(g, futs[g.name].result()) for g in live]
         for g, (ks, fails) in results:
+            if g.name in MEASURE_ONLY_GATES:
+                for f in fails:
+                    if f.get("kind") != "gate_error" and not f.get("advisory"):
+                        f["advisory"] = f["measure_only"] = True
             self.mark_judged(g, ks, fails, gl, passed_only=True)
             fails, errs = _split_gate_errors(fails)
             fails, adv = _split_advisory(fails) if g.advisory else (fails, [])
@@ -2097,41 +2414,115 @@ class Decoration:
                 out[det.name] = det_entry(det)
         return out
 
-    def _repair_round(self, phase, res, dets, gates, ratchet):
-        """Repair every finding of one judgment, merged per item: the
-        repair memory accumulates each item's feedback across the phase and
-        reverts a rewrite that traded one violation for another. A text
-        phase never touches a claim (a claim item is dropped and
-        recorded)."""
-        flagged = []
+    def fixes(self, phase, res, dets, gates):
+        """(fixes, dropped): every finding of one judgment as edit-plan
+        Fixes. A text phase never touches a claim: claim alternatives are
+        dropped (and recorded), and a fix left with none is dropped."""
+        fixes = []
         for det in dets:
             for f in res.get(det.name, {}).get("failures", []):
-                flagged += det.route(self, f)
+                fixes += fixes_of(self, det.name, det.route, f)
         for g in gates:
             for f in res.get(g.report_key, {}).get("failures", []):
-                flagged += g.route(self, f)
-        dropped = []
+                fixes += fixes_of(self, g.name, g.route, f)
+        dropped = set()
         if phase == "texts":
-            dropped = sorted({pkey(k) for k, _, _ in flagged if k[0] == "prop"})
-            flagged = [x for x in flagged if x[0][0] != "prop"]
-        ratchet.begin_round({k for k, _, _ in flagged})
+            kept = []
+            for fx in fixes:
+                opts = []
+                for o in fx.options:
+                    dropped |= {pkey(k) for k, _, _ in o if k[0] == "prop"}
+                    o = [x for x in o if x[0][0] != "prop"]
+                    if o:
+                        opts.append(o)
+                if opts:
+                    fx.options = opts
+                    kept.append(fx)
+            fixes = kept
+        return fixes, sorted(dropped)
+
+    def blamed(self, res, dets, gates):
+        """The claim keys this judgment's findings blame (`implicated`) —
+        the only claims a repair round may change."""
+        out = set()
+        for name in [det.name for det in dets] + [g.report_key for g in gates]:
+            for f in res.get(name, {}).get("failures", []):
+                out |= implicated(self, f)
+        return _props(out)
+
+    def _repair_round(self, phase, res, dets, gates, ratchet, planner=None,
+                      only=None):
+        """Repair one judgment's findings by the round's EDIT PLAN
+        (`edit_plan`): each finding is fixed in one place, only claims a
+        finding blames are ever changed, a text is changed or held but never
+        both, and findings whose judged texts are changing wait (deferred).
+        Each repaired item gets only its own feedback; the repair memory
+        accumulates it across the phase and reverts a rewrite that traded
+        one violation for another. A claim whose findings are all pair
+        findings gets a PASSAGE EDIT; it is rewritten whole instead when the
+        edit fails both tries (same round), when an earlier passage edit for
+        the same finding did not clear it, or after a revert. `only`: repair
+        just these fids (an extra round's deferred work)."""
+        planner = planner or edit_plan.EditPlanner(self.plan_cost,
+                                                   self.plan_depth)
+        if not hasattr(planner, "passage_tried"):
+            planner.passage_tried = set()
+        fixes, dropped = self.fixes(phase, res, dets, gates)
+        merged = {fx.fid: fx for fx in edit_plan.merge(fixes)}
+        self._blast = (self.blast_radius(gates, self.glossary)
+                       if phase == "claims" else {})
+        eligible = (self.blamed(res, dets, gates) if phase == "claims" else None)
+        plan = planner.plan(fixes, only=only, eligible=eligible)
+        ratchet.begin_round({k for fx in merged.values()
+                             for o in fx.options for k, _, _ in o})
         reverted = []
-        for key, kind, line in flagged:
+        for key, kind, line in plan.items:
             if ratchet.observe(key, kind, line, self.text_of(key)):
                 reverted.append(key)
                 self._set_text(key, ratchet.baseline(key))
         if any(k[0] == "prop" for k in reverted):
             self.glossary = self.glossary_now()
-        routed = [(key, ratchet.feedback(key))
-                  for key in dict.fromkeys(k for k, _, _ in flagged)]
+        # the kinds each item must NOT act on this round: findings deferred
+        # (their verdicts are stale)
+        mine = defaultdict(set)
+        for key, kind, _l in plan.items:
+            mine[key].add(kind)
+        waiting = defaultdict(set)
+        for fid, fx in merged.items():
+            if fid in plan.accepted:
+                continue
+            for o in fx.options:
+                for key, kind, _l in o:
+                    waiting[key].add(kind)
+        keys = list(dict.fromkeys(k for k, _, _ in plan.items))
+        routed = [(key, ratchet.feedback(key, exclude=waiting[key] - mine[key]))
+                  for key in keys]
+        # escalation: a claim whose passage edit for a finding did not clear
+        # it is rewritten whole this time
+        escalated = sorted({k[1] for fid, ts in plan.accepted.items()
+                            if fid in planner.passage_tried
+                            for k in ts if k[0] == "prop"})
+        modes = {key[1]: "passage" for key in keys
+                 if key[0] == "prop" and key not in reverted
+                 and key[1] not in escalated
+                 and all(is_passage(k) for k in
+                         ratchet.kinds(key, exclude=waiting[key] - mine[key]))}
+        fallbacks = []
         before = {"propositions": dict(self.glossary),
                   "reasons": dict(self.relations),
                   "blurbs": dict(self.blurbs),
                   "evidence": {k: v.get("text") for k, v in self.evidence_texts.items()},
                   "gate_texts": {k: v.get("text") for k, v in self.gate_texts.items()},
                   "constituents": dict(self.constituent_texts)}
-        rec = (self._apply(routed) if phase == "claims"
-               else self._apply_texts(routed))
+        rec = (self._apply(routed, modes=modes, fallbacks=fallbacks)
+               if phase == "claims" else self._apply_texts(routed))
+        planner.record(plan)
+        for fid, ts in plan.accepted.items():
+            claims = [k[1] for k in ts if k[0] == "prop"]
+            if (claims and all(n in modes and n not in fallbacks
+                               and before["propositions"].get(n)
+                               != self.glossary.get(n) for n in claims)):
+                planner.passage_tried.add(fid)
         rec.pop("changed", None)
         after = {"propositions": self.glossary, "reasons": self.relations,
                  "blurbs": self.blurbs,
@@ -2151,25 +2542,52 @@ class Decoration:
                    for fam in before}
         out = {"repaired": rec, "items": len(routed),
                "reverted": sorted(pkey(k) for k in reverted),
-               "changes": {fam: c for fam, c in changes.items() if c}}
+               "changes": {fam: c for fam, c in changes.items() if c},
+               "plan": {"findings": len(merged),
+                        "targets": sorted(pkey(k) for k in keys),
+                        "passage": sorted(n for n in modes if n not in fallbacks),
+                        # whole rewrites: a passage edit that failed both tries
+                        # (cap or validation), a passage edit that did not
+                        # clear its finding, and every other rewrite
+                        "rewrite_fallback": sorted(fallbacks),
+                        "rewrite_escalated": escalated,
+                        "rewrite": sorted(k[1] for k in keys if k[0] == "prop"
+                                          and k[1] not in modes
+                                          and k[1] not in escalated),
+                        "deferred": sorted(plan.deferred),
+                        "ineligible": plan.ineligible,
+                        # gate overlap: findings more than one check raised
+                        "multi_check": {fid: sorted(fx.sources)
+                                        for fid, fx in sorted(merged.items())
+                                        if len(fx.sources) > 1}}}
         if dropped:
             out["claim_items_dropped"] = dropped
         return out
 
     def run_phase(self, phase, dets, gates, max_rounds, register=False):
         """One QC phase: judge → repair → judge … up to `max_rounds` repair
-        rounds. Records every pass under report["phases"][phase], each
+        rounds, each by the phase's edit plan (`edit_plan`). At the cap,
+        findings that were deferred and never attempted get ONE extra
+        repair round of their own. Records every pass under
+        report["phases"][phase] (with the plan at the end: findings deferred
+        and never attempted, and how each changed claim was changed), each
         check's first judgment and phase-end residual under its report key
         (the `pass-1` view), and returns the residuals."""
         gates = gates if self.gates else ()
         ratchet, rounds, first, last = Ratchet(), [], None, None
+        planner = edit_plan.EditPlanner(self.plan_cost, self.plan_depth)
         # each item's LATEST judgment decides whether it ships an advisory
         # flag: a re-judged item replaces (or clears) its earlier one
         adv_now = {}
+        # the EXTRA round: at the cap, findings deferred and never attempted
+        # get one more repair round of their own (once per phase)
+        cap, extra = max_rounds, None
 
         def _akey(k):
             return tuple(k) if isinstance(k, list) else k
-        for k in range(1, max_rounds + 2):
+        k = 0
+        while True:
+            k += 1
             self.ctx(f"{phase}:{k}")
             u = self.usage()
             res = self._judge_pass(dets, gates, self.glossary, first is None,
@@ -2195,7 +2613,13 @@ class Decoration:
             todo = (bool(found) or bool(errs)
                     or (phase == "texts" and bool(self.unwritten())))
             summary = ", ".join(f"{n} {c}" for n, c in found.items())
-            if not todo or k > max_rounds:
+            if todo and k > cap and extra is None and max_rounds > 0 and found:
+                waiting = planner.unattempted(self.fixes(phase, res, dets,
+                                                         gates)[0])
+                if waiting:
+                    extra, cap = waiting, cap + 1
+                    rec["extra_round"] = sorted(waiting)
+            if not todo or k > cap:
                 rec["usage"] = self.delta(u, self.usage())
                 rounds.append(rec)
                 self.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
@@ -2207,14 +2631,42 @@ class Decoration:
                      + (f" [{summary}]" if summary else "")
                      + f", {adv} advisory"
                      + (f", {errs} judge error(s)" if errs else "")
-                     + (" — repairing" if found or self.unwritten()
+                     + (f" — extra round for {len(extra)} deferred finding(s)"
+                        if k == cap and extra and cap > max_rounds else
+                        " — repairing" if found or self.unwritten()
                         else " — re-judging"))
             if found or (phase == "texts" and self.unwritten()):
                 self.ctx(f"{phase}:repair-{k}")
-                rec.update(self._repair_round(phase, res, dets, gates, ratchet))
+                rec.update(self._repair_round(
+                    phase, res, dets, gates, ratchet, planner,
+                    only=extra if cap > max_rounds and k == cap else None))
+                p = rec.get("plan") or {}
+                if p.get("targets"):
+                    self.say(f"{phase} plan {k}: {p['findings']} finding(s), "
+                             f"{len(p['targets'])} text(s) changed — "
+                             f"{len(p.get('passage', []))} passage edit(s), "
+                             f"{len(p.get('rewrite_fallback', []))} rewrite(s) "
+                             f"after a failed edit, "
+                             f"{len(p.get('rewrite_escalated', []))} escalated; "
+                             f"{len(p.get('deferred', []))} deferred")
             rec["usage"] = self.delta(u, self.usage())
             rounds.append(rec)
             self.checkpoint(f"{phase}:{k}")
+        final_fixes = (edit_plan.merge(self.fixes(phase, last, dets, gates)[0])
+                       if last else [])
+        plans = [r["plan"] for r in rounds if r.get("plan")]
+        plan_end = {
+            "deferred_unattempted": sorted(planner.unattempted(final_fixes)),
+            "extra_round": bool(extra),
+            # how each changed claim was changed, over the phase
+            "passage_edits": sum(len(p.get("passage", [])) for p in plans),
+            "rewrite_fallback": sum(len(p.get("rewrite_fallback", []))
+                                    for p in plans),
+            "rewrite_escalated": sum(len(p.get("rewrite_escalated", []))
+                                     for p in plans),
+            "rewrites": sum(len(p.get("rewrite", [])) for p in plans),
+            "claims_changed": sorted(k[1] for k in planner.changed
+                                     if k[0] == "prop")}
         residuals = {n: v["failures"] for n, v in last.items() if v["failures"]}
         for n, v in first.items():
             entry = {"checked": v["checked"], "failures": v["failures"],
@@ -2234,7 +2686,16 @@ class Decoration:
             self.report[n] = entry
         self.report.setdefault("phases", {})[phase] = {
             "repair_rounds": sum(1 for r in rounds if "repaired" in r),
-            "rounds": rounds, "residuals": residuals}
+            "rounds": rounds, "residuals": residuals, "plan": plan_end}
+        if plans:
+            self.say(f"{phase} plan at the end: "
+                     f"{len(plan_end['claims_changed'])} claim(s) changed "
+                     f"({plan_end['passage_edits']} passage edit(s), "
+                     f"{plan_end['rewrite_fallback']} rewrite(s) after a failed "
+                     f"edit, {plan_end['rewrite_escalated']} escalated, "
+                     f"{plan_end['rewrites']} other rewrite(s)); "
+                     f"{len(plan_end['deferred_unattempted'])} deferred "
+                     f"finding(s) never attempted")
         self.checkpoint(f"{phase}:done")
         return residuals
 
@@ -2513,7 +2974,7 @@ class Decoration:
 
 
 def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
-             workers, *, gates, qc_rounds=(2, 2), preload=None, ckpt=None,
+             workers, *, gates, qc_rounds=(3, 3), preload=None, ckpt=None,
              fuzzy=True, extras_out=None, log=None):
     """Stage 3 (see the module docstring), in two QC phases:
 
@@ -2605,8 +3066,10 @@ def structure_qc_report(report):
       - `pass-1` — every check's FIRST judgment (`failures`, `advisory`,
         `gate_errors`, `checked`) with its phase-end residual
         (`remaining`);
-      - `claims` / `texts` — each phase's passes (findings per check, what
-        was repaired, reverted and changed) and its residuals;
+      - `claims` / `texts` — each phase's passes (findings per check, the
+        round's edit plan, what was repaired, reverted and changed), its
+        residuals, and its plan at the end (findings deferred and never
+        attempted, how the changed claims were changed);
       - run metadata top-level."""
     final = {}
     for k in QC_DET:
