@@ -9,10 +9,11 @@ from pydantic.json_schema import SkipJsonSchema
 
 # ── Stage 1: topic / world ────────────────────────────────────────────────
 class SlotEntry(BaseModel):
-    """One slot of the plan: the subject matter the claim for `node_id`
-    will be written from."""
+    """One slot of the plan: the statement the claim for `node_id` will be
+    written from, and what holds instead when it fails."""
     node_id: str
-    entry: str
+    entry: str              # one statement that can hold or fail
+    if_false: str = ""      # what holds instead when it fails (one line)
 
 
 class BranchHint(BaseModel):
@@ -98,13 +99,32 @@ class PlanFlag(BaseModel):
 class SubtopicAudit(BaseModel):
     """The audit of the plan's shape: argumentative entries, one-object
     strands and cross-references."""
-    # kind "subtopic_audit"; independence between slots is the per-slot plan
-    # check's (kind "plan_isolation"). `overlaps` (the retired cross-strand
-    # question) is never asked of the model.
+    # RETIRED: the one audit before it was split into ShapeAudit (the shape
+    # phase) and EntryAudit (beside each slot check); test stubs still
+    # answer with it, as it carries every field of both. `overlaps` (the
+    # retired cross-strand question) is never asked of the model.
     reasoning: str
     overlaps: SkipJsonSchema[List[SubtopicOverlap]] = []
     argumentative: List[ArgumentativeEntry] = []
     one_object: List[PlanFlag] = []
+    cross_refs: List[PlanFlag] = []
+
+
+class ShapeAudit(BaseModel):
+    """The audit of each strand as a whole: one-object strands and
+    argumentative territories."""
+    # kind "subtopic_audit" (SHAPE_AUDIT_SYSTEM), the shape phase only
+    reasoning: str
+    one_object: List[PlanFlag] = []
+    argumentative: List[ArgumentativeEntry] = []
+
+
+class EntryAudit(BaseModel):
+    """The audit of each entry's wording: argumentative entries and
+    cross-references."""
+    # kind "subtopic_audit" (ENTRY_AUDIT_SYSTEM), beside every slot check
+    reasoning: str
+    argumentative: List[ArgumentativeEntry] = []
     cross_refs: List[PlanFlag] = []
 
 

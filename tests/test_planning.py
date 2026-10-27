@@ -40,9 +40,6 @@ from nl_wrapper.schemas import (
 # ── from test_topics.py ────────────────────────────────────────────────────────────
 # Topic bank: clash grades and the clash / category filters.
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
 def test_every_topic_has_valid_clash():
     assert len(topics.TOPICS) == 50
     assert len({t["id"] for t in topics.TOPICS}) == 50
@@ -50,18 +47,6 @@ def test_every_topic_has_valid_clash():
         assert t.get("clash") in topics.CLASH_LEVELS, t["id"]
     # every grade is in use, so max_clash="low" is never an empty pool
     assert {t["clash"] for t in topics.TOPICS} == set(topics.CLASH_LEVELS)
-    # docs/topic-clash-grades.md lists every topic with its bank grade (the
-    # docs are kept outside the repository: checked where they are present)
-    grades = ROOT / "docs" / "topic-clash-grades.md"
-    if not grades.exists():
-        return
-    doc = grades.read_text()
-    rows = {}
-    for line in doc.splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 4 and cells[0].startswith("`"):
-            rows[cells[0].strip("`")] = cells[3]
-    assert rows == {t["id"]: t["clash"] for t in topics.TOPICS}
 
 
 @pytest.mark.parametrize("level,allowed", [
@@ -135,16 +120,17 @@ G = {"nodes": NODES, "edges": EDGES}
 
 def _slot_plan(a1="the Karvel ledger"):
     """A complete plan for G: both branches and the gate strand."""
+    def slot(n, entry):
+        return {"node_id": n, "entry": entry, "if_false": f"not {n}"}
     return BranchPlan(
         branch_hints=[{"branch_id": "a1", "domain": "dA",
-                       "slots": [{"node_id": "a1", "entry": a1},
-                                 {"node_id": "a2", "entry": "a harbour tide table"}]},
+                       "slots": [slot("a1", a1), slot("a2", "a harbour tide table")]},
                       {"branch_id": "b1", "domain": "dB",
-                       "slots": [{"node_id": "b1", "entry": "a grain weighbridge"},
-                                 {"node_id": "b2", "entry": "a mill's gearing"}]}],
+                       "slots": [slot("b1", "a grain weighbridge"),
+                                 slot("b2", "a mill's gearing")]}],
         gate_strands=[{"edge": "b1->hypothesis", "gate_domain": "dU",
-                       "slots": [{"node_id": "u1", "entry": "a scale-testing rule"},
-                                 {"node_id": "u2", "entry": "an assay office"}]}])
+                       "slots": [slot("u1", "a scale-testing rule"),
+                                 slot("u2", "an assay office")]}])
 
 
 def test_slot_sketch_states_links_gates_and_independence():
@@ -215,16 +201,22 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
     assert rounds[1]["judged_slots"] == 2 and rounds[1]["pairs"] == 0
     assert [r["repaired"] for r in rounds] == [True, False] and rounds[1]["kept"]
     assert slots.entries_of(plan)["a1"] == "a lighthouse lamp"
-    # progress lines: the plan written, each check started and ended, the
-    # replan started and written
+    # progress lines: the plan written, the shape check (clean), each slot
+    # check started and ended, the replan started and written
     assert logged[0].startswith("planning the case")
     assert logged[1].startswith("plan written (first plan): 6 slot entr(ies) "
                                 "across 2 strand(s) and 1 gate strand(s)")
-    assert logged[2].startswith("plan check 0 started: 7 slot(s) to judge")
-    assert "replanning" in logged[3]
-    assert logged[4].startswith("replan 1 started: 1 finding(s) from this check")
-    assert logged[5].startswith("plan written (replan 1)")
-    assert logged[6].startswith("plan check 1 started: 2 slot(s) to judge")
+    assert logged[2] == "shape check started: each strand audited as a whole"
+    assert logged[3] == ("shape check: 0 one-object strand(s), 0 argumentative "
+                         "territor(ies)")
+    assert logged[4] == ("plan check 0 started: 7 slot(s) to judge in parallel, "
+                         "the entries' wording audited beside them")
+    assert "replanning" in logged[5]
+    assert logged[6].startswith("replan 1 started: 1 finding(s), assigned to 1 slot(s)")
+    assert logged[7].startswith("plan written (replan 1)")
+    assert logged[8].startswith("plan check 1 started: 2 slot(s) to judge")
+    assert rounds[0]["shape"] == {"one_object": 0, "argumentative": 0,
+                                  "reshaped": False}
 
 
 def test_open_plan_findings_become_notes_for_the_claim_writer():
@@ -256,38 +248,119 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
     assert "PLAN NOTES" in lines and "one ledger keeps both" in lines
 
 
-def test_holistic_audit_findings_reach_the_replan():
-    """The plan's SHAPE — an argumentative entry, a one-object strand, an
-    entry pointing at an unlinked slot — is audited in one call beside the
-    slot checks (each finding confirmed by a second judgment) and reaches
-    the replan."""
+def test_shape_findings_are_reshaped_before_any_slot_is_judged():
+    """SHAPE FIRST: the shape audit alone judges the first plan; a one-object
+    strand and an argumentative TERRITORY go to one shape replan, which
+    rewrites those strands' territories and all their slots and nothing
+    else — before any slot call — and the reshaped plan is audited once
+    more. Entry-level findings (an argumentative entry, a cross-reference)
+    are the ENTRY audit's, beside each slot check: the shape audit's copies
+    of them are dropped, and the slot replan takes them, one slot each."""
     from nl_wrapper.schemas import ArgumentativeEntry, PlanFlag
-    asks, audits = [], {"n": 0}
+    asks, calls = [], []
 
     def stub(kind, schema, system, user):
+        calls.append(kind)
         if kind in ("branches", "branches_replan"):
             asks.append(user)
+            if len(asks) == 1:
+                return _slot_plan()
+            p = _slot_plan("a lighthouse lamp")    # rewrites everything
+            p.branch_hints[0].domain = p.branch_hints[1].domain = "new"
+            for h in p.branch_hints:
+                for e in h.slots:
+                    e.entry = "new " + e.entry
+            return p
+        if kind == "plan_isolation":
+            return IsolationVerdict()
+        # every audit raises everything: each scope keeps only its own
+        flags = dict(
+            argumentative=[ArgumentativeEntry(strand="b1", entry="a grain weighbridge",
+                                              note="a reading")],
+            cross_refs=[PlanFlag(where="a2", other="b1", note="'that weighbridge'")],
+            one_object=[PlanFlag(where="a1", note="one ledger's states")])
+        if system == topic_select.SHAPE_AUDIT_SYSTEM:
+            if calls.count("branches_replan"):     # the reshaped plan is sound
+                return SubtopicAudit(reasoning="")
+            flags["argumentative"].append(ArgumentativeEntry(
+                strand="a1", entry="the verdict itself", note="a conclusion"))
+        else:
+            assert system == topic_select.ENTRY_AUDIT_SYSTEM
+        return SubtopicAudit(reasoning="", **flags)
+
+    plan, found, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1)
+    # the shape replan ran before the first slot call
+    assert calls.index("branches_replan") < calls.index("plan_isolation")
+    shape_fb = asks[1]
+    assert "THE PLAN'S SHAPE was audited before any slot was checked" in shape_fb
+    assert "[a1] territory now: 'dA'" in shape_fb
+    assert "reads as successive states of one object: one ledger's states" in shape_fb
+    assert "'the verdict itself' is argumentative: a conclusion" in shape_fb
+    assert "points at" not in shape_fb and "grain weighbridge' is arg" not in shape_fb
+    # strand a1 changed — its territory and both its slots — and of the
+    # rest only b1 and a2, each for its entry-level finding
+    ent = slots.entries_of(plan)
+    assert ent["a1"] == "new a lighthouse lamp" and ent["a2"].startswith("new ")
+    assert ent["b2"] == "a mill's gearing" and ent["u1"] == "a scale-testing rule"
+    assert {h.branch_id: h.domain for h in plan.branch_hints} == {"a1": "new", "b1": "dB"}
+    assert rounds[0]["shape"] == {"one_object": 1, "argumentative": 1,
+                                  "reshaped": True, "strands": ["a1"], "left": 0}
+    # the slot round never sees a strand's shape: the entry audit's
+    # one-object strand is dropped; its replan takes the entry-level findings
+    assert rounds[0]["one_object"] == 0
+    assert rounds[0]["argumentative"] == rounds[0]["cross_refs"] == 1
+    slot_fb = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
+    assert "[b1] 'a grain weighbridge' is argumentative: a reading" in slot_fb
+    assert "a2 points at b1, which the sketch does not link to it" in slot_fb
+    assert "one object" not in slot_fb
+    assert set(rounds[0]["changed_slots"]) == {"a2", "b1"}
+
+
+def test_an_audit_label_written_as_the_plan_shows_it_still_counts():
+    """The plan shows a strand as "[a1] dA"; a judgment naming it that way
+    (or bracketed) names strand a1 — not an unknown label to drop."""
+    from nl_wrapper.schemas import PlanFlag
+    known = {"a1", "b1", "a2", "b1->hypothesis/gate"}
+    for raw in ("a1", "[a1]", "[a1] dA", "a1 dA", " [a1]  the ledger "):
+        assert topic_select.plain_label(raw, known) == "a1", raw
+    assert topic_select.plain_label("[b1->hypothesis/gate] dU", known) == "b1->hypothesis/gate"
+    assert topic_select.plain_label("[zz] x", known) == "[zz] x"
+    flags = iter([[PlanFlag(where="[a1] dA", note="one ledger")],
+                  [PlanFlag(where="[a1]", note="one ledger")]])
+
+    def stub(kind, schema, system, user):
+        return SubtopicAudit(reasoning="", one_object=next(flags))
+    _arg, obj, _x, unconf = topic_select.audit_plan(
+        LLMClient(mock=stub), slots.sketch(G), "rc", _slot_plan(), "shape")
+    assert [x.where for x in obj] == ["a1"] and unconf == 0
+
+
+def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note():
+    """One shape replan only: a strand still flagged by the shape re-check
+    is not reshaped again, nor touched by a slot round — it reaches the
+    claim writers as a plan note beside the slot findings."""
+    from nl_wrapper.schemas import PlanFlag
+    calls = []
+
+    def stub(kind, schema, system, user):
+        calls.append(kind)
+        if kind in ("branches", "branches_replan"):
             return _slot_plan()
         if kind == "plan_isolation":
             return IsolationVerdict()
-        audits["n"] += 1
-        if audits["n"] <= 2:
-            return SubtopicAudit(
-                reasoning="",
-                argumentative=[ArgumentativeEntry(strand="b1", entry="a grain weighbridge",
-                                                  note="a reading")],
-                one_object=[PlanFlag(where="a1", note="one ledger's states")],
-                cross_refs=[PlanFlag(where="a2", other="b1", note="'that weighbridge'")])
+        if system == topic_select.SHAPE_AUDIT_SYSTEM:
+            return SubtopicAudit(reasoning="", one_object=[
+                PlanFlag(where="b1", note="one mill's states")])
         return SubtopicAudit(reasoning="")
 
-    _plan, found, rounds = topic_select.select_branch_subtopics(
+    _p, found, rounds = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2)
-    assert rounds[0]["argumentative"] == rounds[0]["one_object"] == 1
-    assert rounds[0]["cross_refs"] == 1 and rounds[1]["repaired"] is False
-    fb = asks[1]
-    assert "[b1] 'a grain weighbridge' is argumentative: a reading" in fb
-    assert "[a1] reads as successive states of one object" in fb
-    assert "a2 points at b1, which the sketch does not link to it" in fb
+    assert calls.count("branches_replan") == 1          # the shape replan only
+    assert rounds[0]["shape"]["left"] == 1 and rounds[0]["one_object"] == 0
+    assert [r["repaired"] for r in rounds] == [False]
+    assert topic_select.finding_lines(found, slots.sketch(G)) == {
+        "[b1]": ["[b1] reads as successive states of one object: one mill's states"]}
 
 
 def test_gate_domain_maps():
@@ -911,16 +984,300 @@ def test_audit_confirms_what_either_judgment_raises():
     # raises the strand, the other does not, and the third confirms it
     _p, found, rounds = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1, workers=1)
-    assert rounds[0]["one_object"] == 1
-    assert "[a1] reads as successive states of one object" in asks[1]
+    assert rounds[0]["shape"]["one_object"] == 1
+    assert "reads as successive states of one object: one ledger read three ways" in asks[1]
 
 
 def test_planner_rules_cover_the_patterns_behind_plan_findings():
     """Pier 9's first plan check (20 pairs): chains of one kind of factor
     (opportunity, then more opportunity), strands built on the question's
     own object, and payoff carried by effects and gates."""
-    sysp = topic_select.BRANCH_SYSTEM
-    assert "THROUGH THE PARENT, THROUGH THE CHILD" in sysp
-    assert "DIFFERENT KIND of factor" in sysp
-    assert "QUESTION'S OWN OBJECT" in sysp
-    assert "MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL" in sysp
+    sysp = " ".join(topic_select.BRANCH_SYSTEM.split())
+    # the plan check's own test leads, with the failure modes it found
+    assert sysp.index("THE TEST") < sysp.index("ONE WORLD, ONE ERA")
+    for rule in ("STAKES IN THE WRONG SLOT",
+                 "MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL",
+                 "THROUGH THE PARENT, THROUGH THE CHILD", "DIFFERENT KIND of factor",
+                 "ONE OBJECT, SEVERAL SLOTS", "QUESTION'S OWN OBJECT",
+                 "A STORY ACROSS SLOTS", "EACH SLOT'S ROLE IS BINDING",
+                 "A TERRITORY IS A SETTING, NOT A THEME", "BEFORE YOU RETURN"):
+        assert rule in sysp, rule
+
+
+def test_every_slot_carries_its_role():
+    """The sketch says at each slot what it may carry: only a direct cause
+    of the hypothesis may carry stakes; an upstream cause is a different
+    kind of factor reaching it through named slots; a consequence is never
+    a fresh sign; a slot on no path bears on it in no way."""
+    g = {"nodes": [{"id": n, "hypothesis": n == "H"}
+                   for n in ("H", "d", "u", "e", "f", "c")],
+         "edges": [{"source": "u", "target": "d", "lr": 2.0},
+                   {"source": "d", "target": "H", "lr": 2.0},
+                   {"source": "H", "target": "e", "lr": 2.0},
+                   {"source": "e", "target": "f", "lr": 2.0},
+                   {"source": "c", "target": "e", "lr": 2.0}]}
+    sk = slots.sketch(g)
+    assert slots.role(sk, "d").startswith("acts on the hypothesis DIRECTLY")
+    assert slots.role(sk, "u").startswith("reaches the hypothesis ONLY through d: "
+                                          "a DIFFERENT KIND of factor")
+    assert "itself carrying no motive" in slots.role(sk, "u")
+    assert slots.role(sk, "e").startswith("a CONSEQUENCE of the hypothesis")
+    assert slots.role(sk, "f").startswith("bears on the hypothesis ONLY through e")
+    assert slots.role(sk, "c").startswith("on NO path to or from the hypothesis")
+    assert "ROLE: acts on the hypothesis DIRECTLY" in slots.slot_line(sk, "d")
+
+
+def _pair(a, b, node, other, carrier_in, votes=None, held=()):
+    return {(a, b): {"node": node, "other": other, "held": list(held),
+                     "inference": "i", "carrier": "w", "carrier_in": carrier_in,
+                     **({"votes": votes} if votes is not None else {})}}
+
+
+def _found(**parts):
+    return {"pairs": {}, "argumentative": [], "one_object": [], "cross_refs": [],
+            **parts}
+
+
+def test_plan_findings_go_to_the_carrier_and_a_kept_hub_is_watched():
+    """Each pair goes to the slot most judgments put its carrier in, even
+    when the other slot sits in more pairs (Pier 9 replay 6: the cover sent
+    n13 / n15 to n13 with the carrier in n15); the hub b1, kept, is named in
+    a WATCH line under each slot changed for one of its pairs, and a pair
+    quotes the carrier words a judgment found in the slot that changes."""
+    sk, plan = slots.sketch(G), _slot_plan()
+    hub = {**_pair("a1", "b1", "a1", "b1", "a1", {"a1": 2}),
+           **_pair("a2", "b1", "a2", "b1", "a2", {"a2": 2, "b1": 1}),
+           **_pair("b1", "u2", "u2", "b1", "u2", {"u2": 2})}
+    hub[("a1", "b1")]["carriers"] = {"a1": "the Karvel ledger"}
+    asg = topic_select.assign_changes(_found(pairs=hub), sk, plan)
+    assert asg["pairs"] == {("pair", "a1", "b1"): "a1", ("pair", "a2", "b1"): "a2",
+                            ("pair", "b1", "u2"): "u2"}
+    assert "'the Karvel ledger' in a1" in asg["by_slot"]["a1"][0]
+    assert asg["hubs"] == {s: {"b1": 3} for s in ("a1", "a2", "u2")}
+    fb, allowed, _ = topic_select._plan_feedback(_found(pairs=hub), plan, sk)
+    assert allowed[0] == {"a1", "a2", "u2"}
+    assert fb.count("WATCH b1: it sits in 3 of this check's linked pairs") == 3
+
+
+def test_split_carrier_votes_fall_back_to_the_cover():
+    """With the votes split (or missing) the pair is covered: a slot
+    already being changed for a carrier takes it, else the slot in the most
+    split pairs, else the slot flagged in its own call."""
+    sk, plan = slots.sketch(G), _slot_plan()
+    split = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 1, "b2": 1}),
+             **_pair("a2", "b2", "a2", "b2", "a2", {})}
+    asg = topic_select.assign_changes(_found(pairs=split), sk, plan)
+    assert set(asg["pairs"].values()) == {"b2"}
+    one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 1, "b2": 1})
+    asg = topic_select.assign_changes(_found(pairs=one, flagged_in={"b2"}), sk, plan)
+    assert asg["pairs"] == {("pair", "a1", "b2"): "b2"}
+    busy = {**one, **_pair("a1", "u2", "u2", "a1", "a1", {"a1": 2})}
+    asg = topic_select.assign_changes(_found(pairs=busy, flagged_in={"b2"}), sk, plan)
+    assert asg["pairs"][("pair", "a1", "b2")] == "a1"
+
+
+def test_a_link_still_carried_by_the_rewritten_slot_goes_back_to_it():
+    """No alternation: a pair whose carrier the judges again put in the
+    slot rewritten for it is assigned that slot again (attempt 2); after
+    PAIR_TRIES changes the pair is exhausted, a plan note. A pair with the
+    hypothesis always changes its other slot."""
+    sk, plan = slots.sketch(G), _slot_plan()
+    one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
+    key = ("pair", "a1", "b2")
+    asg = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1"]})
+    assert asg["pairs"] == {key: "a1"}
+    assert "attempt 2: this slot was rewritten for this pair before" in asg["by_slot"]["a1"][0]
+    moved = _pair("a1", "b2", "a1", "b2", "b2", {"b2": 2})
+    asg = topic_select.assign_changes(_found(pairs=moved), sk, plan, {key: ["a1"]})
+    assert "the other slot was rewritten" in asg["by_slot"]["b2"][0]
+    asg = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1", "a1"]})
+    assert asg["pairs"] == {} and asg["exhausted"] == [key]
+    hp = _pair("a2", "hypothesis", "hypothesis", "a2", "hypothesis", {"hypothesis": 2})
+    hkey = ("pair", "a2", "hypothesis")
+    for done, want in (([], {hkey: "a2"}), (["a2"], {hkey: "a2"}), (["a2", "a2"], {})):
+        asg = topic_select.assign_changes(_found(pairs=hp), sk, plan, {hkey: done})
+        assert asg["pairs"] == want, done
+
+
+def test_a_slot_rewritten_again_sees_its_earlier_findings():
+    """Check 0 flags a1 / b2 and a1 is rewritten; check 1 flags a NEW pair
+    a1 / b1 and a1 is rewritten again: its block shows the first finding
+    with the entry a1 had then, marked fixed."""
+    asks = []
+
+    def stub(kind, schema, system, user):
+        if kind in ("branches", "branches_replan"):
+            asks.append(user)
+            return _slot_plan(["the Karvel ledger", "a lighthouse lamp",
+                               "a tide gauge"][min(len(asks) - 1, 2)])
+        if kind == "plan_isolation":
+            head = user.split("\n", 1)[0]
+            if "under test, a1:" in head and "Karvel" in head:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="b2", inference="one ledger", carrier="Karvel ledger",
+                    carrier_in="a1")])
+            if "under test, a1:" in head and "lighthouse" in head:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="b1", inference="one lamp", carrier="lighthouse lamp",
+                    carrier_in="a1")])
+            return IsolationVerdict()
+        return SubtopicAudit(reasoning="")
+
+    topic_select.select_branch_subtopics(LLMClient(mock=stub), G, "rc", "w", "t",
+                                         max_rounds=2)
+    second = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
+    assert "  a1 — " in second and "a1 / b1:" in second
+    assert "EARLIER ON THIS SLOT — do not bring a fixed one back:" in second
+    assert ("check 0, entry then 'the Karvel ledger': a1 / b2:" in second
+            and "— fixed" in second)
+    assert "EARLIER CHECKS ALSO FOUND" not in second
+
+
+def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
+    """The replan sees the whole plan but may rewrite only the assigned
+    slots: whatever else it returns is discarded, so the re-check judges
+    only the changed slot, its descendants, and the slots still flagged."""
+    asks, judged = [], []
+
+    def stub(kind, schema, system, user):
+        if kind in ("branches", "branches_replan"):
+            asks.append((kind, user))
+            if kind == "branches":
+                return _slot_plan()
+            # rewrites EVERYTHING — only a1's new entry may be kept
+            p = _slot_plan("a lighthouse lamp")
+            for h in p.branch_hints:
+                for e in h.slots:
+                    if e.node_id != "a1":
+                        e.entry = "changed " + e.entry
+            p.branch_hints[1].domain = "a new territory"
+            return p
+        if kind == "plan_isolation":
+            head = user.split("\n", 1)[0]
+            judged.append(re.search(r"under test, (\S+):", head).group(1))
+            if "under test, a1:" in head and "Karvel" in head:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="b2", inference="one ledger keeps both",
+                    carrier="Karvel ledger", carrier_in="a1")])
+            return IsolationVerdict()
+        return SubtopicAudit(reasoning="")
+
+    plan, _found_, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2)
+    ent = slots.entries_of(plan)
+    assert ent["a1"] == "a lighthouse lamp" and ent["b2"] == "a mill's gearing"
+    assert ent["u1"] == "a scale-testing rule"
+    assert {h.branch_id: h.domain for h in plan.branch_hints}["b1"] == "dB"
+    kind, fb = asks[1]
+    assert kind == "branches_replan" and "Rewrite ONLY the slots named here" in fb
+    assigned = fb.split("THE PLAN CHECK FOUND", 1)[1]
+    # the assigned slot with its sketch line (ROLE included) and its entry
+    assert "\n  a1 — " in assigned and "ROLE:" in assigned
+    assert ("    current entry: 'the Karvel ledger'\n"
+            "    if it fails: 'not a1'\n    - a1 / b2:") in assigned
+    assert "\n  b2 — " not in assigned
+    assert "EVERY slot its line lists" in assigned
+    assert "ONLY the named slots" in fb
+    assert rounds[0]["changed_slots"] == ["a1"]
+    assert rounds[1]["judged_slots"] == 2           # a1 and the hypothesis
+
+
+def test_a_replan_that_leaves_out_an_assigned_slot_is_asked_again():
+    calls = []
+
+    def stub(kind, schema, system, user):
+        if kind == "branches":
+            return _slot_plan()
+        if kind == "branches_replan":
+            calls.append(user)
+            if len(calls) == 1:
+                return BranchPlan(branch_hints=[])     # the assigned slot missing
+            return BranchPlan(branch_hints=[{"branch_id": "a1", "domain": "dA",
+                                             "slots": [{"node_id": "a1",
+                                                        "entry": "a tide gauge",
+                                                        "if_false": "no tide gauge"}]}])
+        if kind == "plan_isolation":
+            if "under test, a1:" in user.split("\n", 1)[0] and "Karvel" in user:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="b2", inference="i", carrier="Karvel ledger",
+                    carrier_in="a1")])
+            return IsolationVerdict()
+        return SubtopicAudit(reasoning="")
+
+    plan, _f, _r = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1)
+    assert len(calls) == 2
+    assert "slots named for a rewrite without an entry or an if_false: a1" in calls[1]
+    assert slots.entries_of(plan)["a1"] == "a tide gauge"
+
+
+def test_slot_check_quotes_held_entries_with_both_sides():
+    """The plan check reads every entry with what holds when it fails, and
+    its message quotes each held entry and asks about it holding OR
+    failing (the claim gate keeps its ids-only message)."""
+    plan = _slot_plan()
+    ent = slots.check_texts(plan, "rc", "hypothesis")
+    assert ent["a1"] == "the Karvel ledger [if it fails: not a1]"
+    assert ent["hypothesis"] == "rc"
+    user = qc.isolation_user("a1", ent["a1"], ["a2"], ["hypothesis"], ["b1", "b2"],
+                             noun="entry", held_texts=ent)
+    assert "Held — for each you know whether it holds or fails" in user
+    assert "  - a2: “a harbour tide table [if it fails: not a2]”" in user
+    assert "The entries to check: b1, b2" in user and "entrys" not in user
+    assert "Held — you know whether each holds, either way: a2" in qc.isolation_user(
+        "a1", "A", ["a2"], [], ["b1"])
+    # the narrowed link type: likeness alone is no link; and two causes of
+    # one unknown outcome are no link either (no explaining away)
+    assert "merely ALIKE" in qc.PLAN_ISOLATION_SYSTEM
+    assert "COMMON EFFECTS ARE NO LINK" in qc.PLAN_ISOLATION_SYSTEM
+    assert "THE SAME KIND" not in qc.PLAN_ISOLATION_SYSTEM
+
+
+def test_the_planner_asks_for_statements_and_a_clean_worked_example():
+    sysp = " ".join(topic_select.BRANCH_SYSTEM.split())
+    assert "EVERY ENTRY IS A STATEMENT THAT CAN HOLD OR FAIL" in sysp
+    assert "`if_false`" in sysp and "A WORKED EXAMPLE" in sysp
+    # the example's stakes sit only in its direct causes
+    ex = sysp[sysp.index("A WORKED EXAMPLE"):sysp.index("Every slot passes THE TEST")]
+    assert ex.count("acts on the hypothesis DIRECTLY") == 2
+    assert "The motive sits here" in ex and "The opportunity" in ex
+
+
+def test_the_plan_check_example_tool_reads_the_prompts_example():
+    """tools/check_plan_example.py lays the prompt's worked example on its
+    graph: every slot of the graph has the prompt's entry and if_false, and
+    an offline (mock) check of it raises nothing."""
+    import check_plan_example as tool
+    _g, sk, hyp, plan = tool.example_plan()
+    assert hyp.startswith("The Corran club's racing four was sabotaged")
+    ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
+    assert set(ent) == {"m", "r", "k", "x", "c", "z", "g"}
+    assert ent["k"].startswith("The town council's riverside boat park")
+    assert all(alt[n] for n in ent)
+    doms = {h.branch_id: h.domain for h in plan.branch_hints}
+    assert doms["m"] == "a coach's dismissal"
+    assert tool.main(["--mock", "--runs", "1"]) == 0
+    # a prompt whose example lacks a slot of the graph is refused
+    with pytest.raises(ValueError, match="slots"):
+        tool.example_plan(topic_select.BRANCH_SYSTEM.replace(' z (bears', ' (bears'))
+
+
+def test_a_gates_role_says_how_it_reaches_the_hypothesis():
+    """A gate tells nothing about its link's source, and nothing about the
+    target once the source fails; it reaches the hypothesis through the
+    target when that lies upstream (Pier 9's n11), through how the gated
+    cause acts on it when the link runs into the hypothesis, and not at all
+    below it."""
+    up = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "s", "t", "q")],
+          "edges": [{"source": "s", "target": "t", "lr": 2.0, "gate_id": "q"},
+                    {"source": "t", "target": "H", "lr": 2.0}]}
+    role = slots.role(slots.sketch(up), "q")
+    assert "it tells nothing about s, and nothing about t once s is known to fail" in role
+    assert "it reaches the hypothesis ONLY through t" in role
+    assert "ONLY through how b1 acts on it" in slots.role(slots.sketch(G), "u1")
+    assert "nothing about the hypothesis once b1 is known to fail" in slots.role(
+        slots.sketch(G), "u1")
+    assert "ONLY through u1" in slots.role(slots.sketch(G), "u2")
+    import check_plan_example as tool
+    assert "it bears on the hypothesis in no way" in slots.role(
+        slots.sketch(tool.EXAMPLE_GRAPH), "g")

@@ -903,15 +903,17 @@ G_def = {"nodes": [{"id": n, "hypothesis": n == "hypothesis"}
 def _plan():
     return BranchPlan(branch_hints=[
         {"branch_id": "a1", "domain": "dA",
-         "slots": [{"node_id": "a1", "entry": "sA1"}]},
+         "slots": [{"node_id": "a1", "entry": "sA1", "if_false": "not a1"}]},
         {"branch_id": "b1", "domain": "dB",
-         "slots": [{"node_id": "b1", "entry": "the log made up in advance"}]}])
+         "slots": [{"node_id": "b1", "entry": "the log made up in advance",
+                    "if_false": "not b1"}]}])
 
 
 def test_argumentative_entries_reach_the_replan_and_the_topic():
-    """A confirmed argumentative entry goes to the replan quoted; one still
-    open at the end reaches the topic; a strand label the plan does not have
-    is dropped."""
+    """A confirmed argumentative entry goes to the slot replan quoted; an
+    argumentative territory (it quotes no entry) still open after the shape
+    re-check reaches the topic; a strand label the plan does not have is
+    dropped."""
     calls = {"branches": [], "audits": 0}
 
     def stub(kind, schema, system, user):
@@ -920,18 +922,21 @@ def test_argumentative_entries_reach_the_replan_and_the_topic():
             return IsolationVerdict()
         if kind == "subtopic_audit":
             calls["audits"] += 1
+            if system == topic_select.SHAPE_AUDIT_SYSTEM:
+                return SubtopicAudit(reasoning="")
             argued = ([ArgumentativeEntry(strand="b1", entry="the log made up in advance",
                                           note="a conclusion"),
                        ArgumentativeEntry(strand="zz", entry="x")]
-                      if calls["audits"] <= 2 else [])
+                      if calls["audits"] <= 4 else [])
             return SubtopicAudit(reasoning="", argumentative=argued)
         calls["branches"].append(user)
         return _plan()
 
     plan, found, _rounds = topic_select.select_branch_subtopics(
         LLMClient(mock=stub), G_def, "rc", "w", "t")
-    # two judgments per audit, always (the clean re-check takes two too)
-    assert found["argumentative"] == [] and calls["audits"] == 4
+    # two judgments per audit, always: the shape check, then check 0's and
+    # the clean check 1's entry audits
+    assert found["argumentative"] == [] and calls["audits"] == 6
     assert ("[b1] 'the log made up in advance' is argumentative: a conclusion"
             in calls["branches"][1])
 

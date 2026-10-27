@@ -943,17 +943,20 @@ def planned_material_lines(topic, nid):
     """YOUR PLANNED MATERIAL (the node's stage-1 slot entry, a realm to
     write in — never wording to copy) and its PLAN NOTES (the plan check's
     findings still open on that slot)."""
-    from .slots import entries_of
+    from .slots import entries_of, if_false_of
     entry = entries_of(topic).get(nid)
+    alt = if_false_of(topic).get(nid)
     lines = []
     if entry:
         lines.append(
-            f"YOUR PLANNED MATERIAL: {entry!r}. Write your claim in this "
-            f"material's realm. Every claim rule outranks the entry's wording: "
-            f"if it describes a report, record, finding or measurement, state "
-            f"the underlying fact (reports are the evidence channel's "
-            f"territory); if it reads as a conclusion, state the plain fact. "
-            f"Never take material planned for another claim.")
+            f"YOUR PLANNED MATERIAL: {entry!r}"
+            + (f" (if it fails: {alt!r})" if alt else "")
+            + ". Write your claim in this "
+            "material's realm. Every claim rule outranks the entry's wording: "
+            "if it describes a report, record, finding or measurement, state "
+            "the underlying fact (reports are the evidence channel's "
+            "territory); if it reads as a conclusion, state the plain fact. "
+            "Never take material planned for another claim.")
     notes = (getattr(topic, "slot_notes", None) or {}).get(nid) or []
     if notes:
         lines.append("PLAN NOTES — the plan check found these in your "

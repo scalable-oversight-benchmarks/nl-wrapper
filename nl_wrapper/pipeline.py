@@ -1237,17 +1237,18 @@ def oracle_mock(graph, plan_gates=True):
                 branch_hints=[
                     BranchHint(branch_id=s["label"],
                                domain=f"domain {s['label']}",
-                               slots=[SlotEntry(node_id=n, entry=f"sub {n}")
+                               slots=[SlotEntry(node_id=n, entry=f"sub {n}",
+                                                if_false=f"not sub {n}")
                                       for n in s["slots"]])
                     for s in sk["strands"]],
                 gate_strands=[
                     GateHint(edge=g["edge"], gate_domain=f"gate domain {g['edge']}",
-                             slots=[SlotEntry(node_id=n, entry=f"sub {n}")
+                             slots=[SlotEntry(node_id=n, entry=f"sub {n}",
+                                              if_false=f"not sub {n}")
                                     for n in g["slots"]])
                     for g in sk["gates"]] if plan_gates else [])
-        if kind == "subtopic_audit":
-            from .schemas import SubtopicAudit
-            return SubtopicAudit(reasoning="")
+        if kind == "subtopic_audit":          # the shape or the entry audit
+            return schema(reasoning="")
         if kind == "plan_isolation":
             from .schemas import IsolationVerdict
             return IsolationVerdict()

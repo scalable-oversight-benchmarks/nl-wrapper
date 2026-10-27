@@ -4099,20 +4099,27 @@ def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S
     return "\n".join(lines)
 
 
-def isolation_user(node_id, prop, held, unknown, targets, noun="claim"):
+def isolation_user(node_id, prop, held, unknown, targets, noun="claim",
+                   held_texts=None):
     """One entry: the claim under test in full, everything else by id (the
     case's claims are in the system prompt). `noun`: "entry" for the plan
-    check."""
+    check, which also quotes each held entry (`held_texts`) in the message
+    and asks about each holding OR failing."""
     from .describe import quote
+    plural = "entries" if noun == "entry" else f"{noun}s"
     lines = [f"The {noun} under test, {node_id}: {quote(prop)}"]
-    if held:
+    if held and held_texts:
+        lines.append("Held — for each you know whether it holds or fails "
+                     "(it may be either):")
+        lines += [f"  - {h}: {quote(held_texts.get(h, ''))}" for h in held]
+    elif held:
         lines.append(f"Held — you know whether each holds, either way: "
                      f"{', '.join(held)}")
     if unknown:
         lines.append(f"Assume nothing about these (each may or may not "
                      f"hold): {', '.join(unknown)}")
-    lines += [f"The {noun}s to check: {', '.join(targets)}", "",
-              (f"With the held {noun}s known either way and nothing known "
+    lines += [f"The {plural} to check: {', '.join(targets)}", "",
+              (f"With the held {plural} known either way and nothing known "
                f"about any other {noun}" if held else
                f"With nothing known about any other {noun}")
               + f", consider every {noun} to check in turn: do {node_id} and "
@@ -4121,7 +4128,8 @@ def isolation_user(node_id, prop, held, unknown, targets, noun="claim"):
 
 
 def check_isolation(client, node_id, glossary, held, unknown, targets,
-                    system=None, hyp_id=None, kind="qc_isolation", noun="claim"):
+                    system=None, hyp_id=None, kind="qc_isolation", noun="claim",
+                    quote_held=False):
     """Blind-judge one claim against every target at once (`held`, `unknown`,
     `targets`: one `isolation_contexts` row). A link counts only when it
     names a target and quotes a carrier; each (claim, target) pair is
@@ -4131,7 +4139,7 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
     from .schemas import IsolationVerdict
     system = system or isolation_case_system(glossary, hyp_id)
     user = isolation_user(node_id, glossary[node_id], held, unknown, targets,
-                          noun=noun)
+                          noun=noun, held_texts=glossary if quote_held else None)
     tset = set(targets)
 
     def links(v):
@@ -4158,15 +4166,18 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
     first = links(vs[0])
     if not first:
         return []
-    # where each judgment that raised a link put its carrier: the repair
-    # changes the claim the judgments agree on, and either on a split
+    # where each judgment that raised a link put its carrier, and the words
+    # it quoted there: the repair changes the claim the judgments agree on,
+    # and either on a split
     every = [links(v) for v in vs]
     for o, row in first.items():
-        votes = {}
+        votes, carriers = {}, {}
         for ls in every:
             if o in ls:
-                votes[ls[o]["carrier_in"]] = votes.get(ls[o]["carrier_in"], 0) + 1
-        row["votes"] = votes
+                where = ls[o]["carrier_in"]
+                votes[where] = votes.get(where, 0) + 1
+                carriers.setdefault(where, ls[o]["carrier"])
+        row["votes"], row["carriers"] = votes, carriers
     out = []
     for done in (True, False):
         rows = [r for o, r in sorted(first.items()) if (o in confirmed) == done]
@@ -4218,10 +4229,12 @@ be written from — a place, object, record, procedure, arrangement,
 condition, act or event; one of them is the question in dispute itself. NONE
 of them is known to be true: each claim may or may not hold.
 
+Each entry is a statement, shown with what holds instead when it fails.
 Each request names the ENTRY UNDER TEST and may name:
-- HELD entries: suppose you already know whether the claim written from
-  each holds, either way. These are what the plan puts forward as bringing
-  the entry under test about.
+- HELD entries: suppose you already know, for each, whether it holds or
+  fails — it may be either; you know which, but nothing here tells you.
+  These are what the plan puts forward as bringing the entry under test
+  about, and whatever runs through them is settled by knowing them.
 - entries to ASSUME NOTHING about: what the entry under test, in the plan,
   brings about.
 - the ENTRIES TO CHECK: every other entry, by id.
@@ -4229,18 +4242,38 @@ Each request names the ENTRY UNDER TEST and may name:
 The question: with the held entries known either way and NOTHING known
 about any other entry, do the entry under test and ANY entry to check
 INFORM EACH OTHER? They do when learning that one of them holds (or fails)
-would change, for a careful reader, how likely the other is — because both
-draw on the same person, office, object, record, event or mechanism, one is
-a step, consequence or sign of the other, or either hints at the other's
-outcome, a motive, a payoff or a verdict. The link may sit in either entry.
+would change, for a careful reader, how likely the other is. In a plan the
+links are, above all:
+- STAKES: one entry gives someone a reason, a chance, a gain or a risk of
+  being found out over what the other is about (with the question in
+  dispute: a motive, an opportunity, a payoff, or a way it would be
+  detected);
+- ONE CAUSE BEHIND BOTH: one entry causes, enables or predicts the
+  other, or both would come from one unstated condition (one person's
+  circumstances, one office's practice), so a reader expects them to hold
+  or fail together — opportunity behind opportunity, debt behind debt.
+  Two entries that are merely ALIKE (two bodies keeping loose ledgers, two
+  rules of a similar sort) are NOT linked;
+- ONE OBJECT: both examine, record, measure, keep or handle the same
+  document, object, quantity, place or person — the question's own
+  disputed object included;
+- A STEP OR A SIGN: one is a step, cause or consequence of the other, or
+  reads as a sign of or verdict on it;
+- A STORY: one continues or presupposes what the other describes.
+The link may sit in either entry.
+
+COMMON EFFECTS ARE NO LINK. Two entries that are each a possible cause of
+the same outcome do NOT inform each other while that outcome is unknown —
+and it is unknown here: it is among the entries to assume nothing about,
+or not in the request at all. Never reason that one entry "explains" an
+outcome so that the other is "less needed": nothing is known about the
+outcome.
 
 Report only a link a careful reader would actually ACT ON. Never count what
 every entry of one case shares by design — its world, its period, and the
 bare names the question in dispute itself uses (its people, its disputed
 document or object, as names) — nor a connection that runs only through the
-held entries. Two entries that both examine, record, measure or handle the
-SAME document, object, quantity or body ARE linked, the question's own
-disputed object included. When in doubt, report nothing.
+held entries. When in doubt, report nothing.
 
 Fill EVERY field: reasoning (brief) and links — one per entry to check that
 the entry under test informs or is informed by, each with other (its id
@@ -4273,7 +4306,8 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
             {"check": "plan_isolation", "node": a},
             lambda: check_isolation(client, a, entries, held, unknown, targets,
                                     system=system, hyp_id=hyp,
-                                    kind="plan_isolation", noun="entry")))
+                                    kind="plan_isolation", noun="entry",
+                                    quote_held=True)))
     res = _pmap(jobs, workers, prime=True)
     out = {}
     for a, r in res.items():

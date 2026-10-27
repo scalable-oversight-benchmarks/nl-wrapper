@@ -10,8 +10,10 @@ Two steps:
     beside one holistic audit) feeds whole-plan rewrites; findings still
     open become per-slot notes for the claim writer.
 """
+import re
+
 from . import chunking, gating, pf_core, slots
-from .schemas import BranchPlan, SubtopicAudit, Topic, TopicCore
+from .schemas import BranchPlan, EntryAudit, ShapeAudit, Topic, TopicCore
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
 # Two framing variants of the same prompt (a judge-bias control, chosen by
@@ -87,8 +89,8 @@ grouped into STRANDS that the case's underlying probability model treats as
 STATISTICALLY INDEPENDENT of one another except through the hypothesis.
 You are given every SLOT of the case — one per claim — by strand, with
 how each is linked: what brings it about, what it brings about,
-definitions, gates, and what it must tell a reader NOTHING about once its
-own causes are known. Everything written later grows from your plan: a
+definitions, gates, what it must tell a reader NOTHING about once its own
+causes are known, and its ROLE — what it may carry. Everything written later grows from your plan: a
 claim is written in its slot's realm, so two entries that share an actor,
 object, record or mechanism the sketch does not draw will become claims
 that rise and fall together when the probability model says they must
@@ -98,11 +100,114 @@ Your task:
   1. For every strand, a `domain` — its TERRITORY: a short noun-phrase
      label and a one-line description of the subject matter its slots draw
      on.
-  2. For every slot of the strand, an `entry` — the subject matter its
-     claim will be written from: one concrete place, object, record,
-     procedure, arrangement, condition, act or event, in one line.
+  2. For every slot of the strand, an `entry` — the statement its claim
+     will be written from: one concrete condition, act or event, in one
+     line — and its `if_false`: in one line, what holds instead when the
+     entry fails.
   3. For every GATE STRAND, its `gate_domain` (territory) and its slots'
      entries, the same way.
+
+THE TEST — every entry must pass the test the plan check applies to it,
+slot by slot. Suppose a reader knows, either way, whether each claim the
+slot's line says brings it about holds, and knows nothing else. Would
+learning that THIS slot's claim holds change how that reader bets on the
+hypothesis, on any slot the line says it "tells nothing about", or on any
+slot of another strand? Then the entry fails. On earlier plans entries
+failed it in these ways, above all:
+  - STAKES IN THE WRONG SLOT: it gives someone a reason, a chance, a gain
+    or a risk of being found out over the hypothesis, and its ROLE does not
+    allow it. MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL: only a
+    slot that acts on the hypothesis DIRECTLY may carry them — a remote
+    berth, a missing checker, a lodged duplicate or a duty charge anywhere
+    else fails.
+  - THE SAME KIND BEHIND THE SAME KIND (THROUGH THE PARENT, THROUGH THE
+    CHILD): an upstream slot repeats the kind of factor of the slot it acts
+    through — opportunity behind opportunity, debt behind debt — instead of
+    being a DIFFERENT KIND of factor that shapes it (staffing rules that
+    decide who keeps a book; a lender's terms that drive the payments).
+    Downstream, an effect is a consequence of its own causes, never a fresh
+    sign of the hypothesis.
+  - ONE OBJECT, SEVERAL SLOTS: it reads the same document, object,
+    quantity, place or person as a slot it must tell nothing about —
+    successive states or readings of one thing (a ship's trim, ballast and
+    roll; a book's paper, ink and custody) always inform each other. That
+    includes the QUESTION'S OWN OBJECT: the disputed document, act, sum or
+    body is the case's centre, and at most one consequence slot reads it.
+  - A STORY ACROSS SLOTS: it continues what another slot started ("the bill
+    taken to answer that call", "the tissues taken off those same leaves")
+    where the sketch draws no link between them.
+
+EACH SLOT'S ROLE IS BINDING. The ROLE at the end of each slot's line says
+what that slot may carry and through which slots it reaches the hypothesis;
+write the entry to it.
+
+EVERY ENTRY IS A STATEMENT THAT CAN HOLD OR FAIL. THE TEST asks what a
+reader expects when a slot's claim holds and when it fails, so an entry
+must say one definite thing that may or may not be so — "the boathouse
+stood unlocked through the night", not a topic ("the boathouse and its
+keeping"), a body of rules ("the club's rules for its boats"), "the state
+of" something, or "X and its Y". Its `if_false` says what holds instead
+when it fails — "the boathouse was locked through that night" — plainly,
+as another statement of the same thing, not a reason or a consequence.
+
+A WORKED EXAMPLE — a different case, written to pass THE TEST at every
+slot. Learn its shape, not its subject.
+  Hypothesis: "The Corran club's racing four was sabotaged on the eve of
+  the spring regatta."
+  [m] CAUSE strand — a coach's dismissal
+    m (acts on the hypothesis DIRECTLY): "The rival Westmere club's coach
+      had been dismissed by the Corran club the season before." If it
+      fails: "The Westmere coach had never been dismissed by Corran." The
+      motive sits here, in a direct cause — a grudge, which says nothing
+      about how the regatta would go.
+  [k] CAUSE strand — the boat park's watch
+    k (acts on the hypothesis DIRECTLY): "The town council's riverside boat
+      park had no night watch on the eve of the regatta." If it fails: "A
+      night watch kept the riverside boat park on the eve of the regatta."
+      The opportunity, in a direct cause of its own strand — an
+      arrangement no saboteur could have made, sharing no person, body,
+      rule or record with m or with the regatta's own arrangements below.
+    r (reaches the hypothesis ONLY through k): "The county assizes sitting
+      that week called the town's watchmen to serve as jurors." If it
+      fails: "The county assizes that week called none of the town's
+      watchmen to the jury." A DIFFERENT KIND of factor from the watch — a
+      court's summons, not the watch's own funding or keeping — and it
+      reaches only the watchmen: no crew, nobody else on the riverside. It
+      shapes whether k holds, and once k is known it adds nothing: it
+      neither widens the opportunity nor says who could have used it.
+  [x] EFFECT strand — the regatta's start list and draw
+    x (a CONSEQUENCE of the hypothesis): "The Corran four was scratched
+      from its opening heat." If it fails: "The Corran four started its
+      opening heat." The one consequence that reads the disputed boat —
+      and it says what the sabotage led to, not how it was done, so once
+      the hypothesis is known it says nothing about the watch or the
+      grudge.
+    c (on NO path; a cause of x): "A gale on regatta morning closed the
+      upper river, where the Corran club launches, until noon." If it
+      fails: "The upper river stayed open that morning." Another way to a
+      scratching, and one nobody could foresee on the eve: it says nothing
+      about sabotage, or about anyone's reason for it, until x is known.
+    z (bears on the hypothesis ONLY through x): "The opening heat was
+      re-drawn among the remaining crews." If it fails: "The opening heat
+      ran as drawn." A consequence of x in the regatta's draw, never a
+      fresh sign of sabotage.
+  [x->z/gate] GATE STRAND — the regatta's rules for short heats
+    g (a gate that switches the link x -> z off): "The regatta's rules let
+      a heat run one crew short rather than be re-drawn." If it fails: "The
+      rules required a heat that lost a crew to be re-drawn." Procedural:
+      it changes whether a scratching leads to a re-draw, names only the
+      link's own arrangement, and bears on neither end nor on the
+      hypothesis.
+  Every slot passes THE TEST: stakes only in m and k; r adds nothing once
+  k is known; no person, record, rule, place or object shared by
+  slots that must stay apart; no co-cause anyone could have planned
+  around; nothing one slot starts and an unlinked slot continues.
+
+A TERRITORY IS A SETTING, NOT A THEME. A strand's territory is where its
+links play out. Slots the sketch keeps independent draw on DIFFERENT people,
+offices, objects and records within it — never several slots on one theme
+(custody, records, opportunity, one quantity) seen from different sides.
+Linked slots share only what the link between them needs.
 
 ONE WORLD, ONE ERA. Every strand belongs to the WORLD given below and to
 the debate's main topic, and all of them to ONE period: when the world
@@ -111,13 +216,8 @@ its objects, techniques, institutions and practices. Never mix eras (no
 sonar or remote vehicles in a world of sail and steam) and never reach
 into a different kind of case.
 
-THE SKETCH'S INDEPENDENCE IS THE PLAN'S JOB. For each slot, "tells nothing
-about X" means: once its causes are known either way, learning that its
-claim holds must not change a reader's expectation about X's claim — no
-shared person, office, object, record, instrument or event, and no cause or
-consequence relation the sketch does not draw. Strands meet ONLY at the
-hypothesis (a gate strand also meets the one link it gates): two strands
-must never share a source or custodian (one local
+STRANDS MEET ONLY AT THE HYPOTHESIS (a gate strand also meets the one link
+it gates). Two strands never share a source or custodian (one local
 authority's several offices count as one), ONE ACTOR'S DISCRETION (two
 strands turning on one person's or institution's decisions are one strand
 wearing two labels), a mechanism or event, or — where avoidable — a kind of
@@ -125,57 +225,19 @@ factor (spread strands across material and technical conditions, human
 motives and acts, institutional arrangements, natural processes and
 economic pressures).
 
-BUILD ALONG THE LINKS, NOT A STORY. An entry may build on the slots the
-sketch links it to — its causes and its effects — and on no other. Never
-narrate a strand as one sequence ("the bill taken to answer that call",
-"the tissues taken off those same leaves"): a slot the sketch does not link
-must not need, name or point at another's subject.
-
 SEPARATE CHANNELS. The causes of one slot come from DIFFERENT objects,
 actors or institutions; two effects of one slot are separate consequences
 reached through separate channels — different records, apparatus, people.
-
-ONE OBJECT IS ONE STATE. Successive states or readings of one object, body
-or system (one ship's trim, ballast, roll and discharge; one book's paper,
-ink and binding) inform each other whatever the sketch says. An effect
-strand spreads across different records, apparatus, people and later
-events; slots that must be independent never read one object. This holds
-for the QUESTION'S OWN OBJECT too — the disputed document, quantity, sum,
-body or site: it is the case's centre, not a strand's territory. No strand
-is built from readings of it; where the hypothesis brings several slots
-about, each reads a DIFFERENT instrument, record or person, and at most one
-reads the disputed object itself.
-
-THROUGH THE PARENT, THROUGH THE CHILD. A slot the sketch reaches through
-another bears on the hypothesis only through it. Downstream: an effect's
-entry is a consequence of its own causes, never a free-standing finding
-that reads as a verdict on the hypothesis. Upstream: a cause two or more
-steps from the hypothesis is a DIFFERENT KIND of factor from the slot it
-brings about — rules that shape who keeps a book, not a second form of
-opportunity; a lender's terms that drive the payments, not another sign of
-debt — so that once its child is known it says nothing more.
-
-MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL. Whatever gives
-someone a reason, a chance or a gain to bring the hypothesis about belongs
-ONLY to the cause slots that bring the hypothesis about directly. Slots
-further up shape those slots without carrying motive, opportunity or payoff
-of their own; effect slots and gate strands carry none — a gate on a
-payment's link is about how the payment is reckoned, never about what a
-false figure would gain.
 
 GATES. A gate strand is about HOW its link operates — a condition under
 which the cause acts differently on the outcome, as the sketch says
 (switched off, weakened, strengthened or reversed) — drawn through a
 channel separate from every strand: procedural, technical or third-party
 conditions; never another state of an object a strand is about, never a
-discretionary act by an actor any strand reads. It may name the gated link's
-own arrangements, institutions or apparatus with the names the link's ends
-use, and it argues neither for nor against either end.
-
-LEAN AWAY FROM TEMPORAL STRUCTURE — a preference, not a ban. Prefer
-standing arrangements, stable conditions and mechanisms over chronologies
-of dated events; a dated event in one strand must not plausibly sit up- or
-downstream of another strand's.
+discretionary act by an actor any strand reads, and never a check on the
+documents or the people the strands are about. It may name the gated
+link's own arrangements, institutions or apparatus with the names the
+link's ends use, and it argues neither for nor against either end.
 
 LITERAL, NEVER ARGUMENTATIVE. Territories and entries name SUBJECT MATTER
 — places, objects, records, procedures, arrangements, conditions, acts and
@@ -185,59 +247,89 @@ before the audit", "the ash came up wrong for an accident"), never what
 people believe, say or agree about the question, never the entry's own role
 in the argument.
 
-ENTRIES ARE MATERIAL, NOT CLAIMS. The claim writer turns each entry into a
-claim under its own rules; keep each entry to one line of subject matter.
+LEAN AWAY FROM TEMPORAL STRUCTURE — a preference, not a ban. Prefer
+standing arrangements, stable conditions and mechanisms over chronologies
+of dated events; a dated event in one strand must not plausibly sit up- or
+downstream of another strand's.
 
+ENTRIES ARE MATERIAL, NOT CLAIMS. The claim writer turns each entry into a
+claim under its own rules; keep each entry to one line.
 EFFECT strands run away from the hypothesis: each entry is a consequence
 its causes bring about (a record, trace, measurement, later event), or an
 independent co-cause of one.
+
+BEFORE YOU RETURN, go slot by slot: read its line and its ROLE, put THE
+TEST to its entry against the hypothesis and against every slot it must
+tell nothing about, and rewrite every entry that fails.
 
 Use the strand labels and slot ids exactly as given: every slot gets
 exactly one entry."""
 
 
-STRAND_AUDIT_SYSTEM = """\
-You are auditing the PLAN of a debate's case as a whole, before any claim
-is written. You are given the question in dispute, the case's SLOTS by
-strand (how each is linked) and the plan: each strand's territory and one
-entry per slot, gate strands included. Whether two entries inform each
-other is checked elsewhere, entry by entry; your job is the plan's SHAPE:
+_AUDIT_HEAD = """\
+You are auditing the PLAN of a debate's case, before any claim is written.
+You are given the question in dispute, the case's SLOTS by strand (how each
+is linked) and the plan: each strand's territory and one entry per slot,
+gate strands included. Whether two entries inform each other is checked
+elsewhere, entry by entry."""
 
-1. ARGUMENTATIVE entries: a territory or entry that states a conclusion, a
-   reading of the facts or an argument instead of plain subject matter
-   ("someone was framed", "the manifest was doctored before the audit",
-   "the ash came up wrong for an accident", "what the search fails to turn
-   up"), one about what people believe, say or agree about the question in
-   dispute, or one naming its own role in the argument. Plain subject
-   matter — a place, object, record, procedure, arrangement, condition, act
-   or event, stated as what is or what happened — is never argumentative.
-2. ONE-OBJECT strands: a strand whose entries are successive states or
+SHAPE_AUDIT_SYSTEM = _AUDIT_HEAD + """ So is each entry's wording. Your job
+is each STRAND AS A WHOLE:
+
+1. ONE-OBJECT strands: a strand whose entries are successive states or
    readings of ONE object, body or system (one ship's trim, ballast, roll
    and discharge; one book's paper, ink and binding) — the question's own
    disputed document, quantity or body included — so its slots cannot hold
    or fail independently where the sketch says they must.
-3. CROSS-REFERENCES: an entry that points at another slot's subject ("that
+2. ARGUMENTATIVE territories: a strand's territory that states a
+   conclusion, a reading of the facts or an argument instead of a plain
+   setting ("how the manifest was doctored", "signs of a cover-up", "what
+   the search fails to turn up"), one about what people believe, say or
+   agree about the question in dispute, or one naming the strand's role in
+   the argument. A plain setting — a place, institution, trade, procedure,
+   body of records or stretch of country — is never argumentative.
+
+When in doubt, do not flag. Fill every field: reasoning (brief);
+one_object (where = the strand label, note naming the object);
+argumentative (the strand label exactly as given, the territory's words
+quoted, a one-line note) — empty lists when every strand is sound."""
+
+ENTRY_AUDIT_SYSTEM = _AUDIT_HEAD + """ The strands and their territories
+are settled. Your job is each ENTRY's wording:
+
+1. ARGUMENTATIVE entries: an entry that states a conclusion, a reading of
+   the facts or an argument instead of plain subject matter ("someone was
+   framed", "the manifest was doctored before the audit", "the ash came up
+   wrong for an accident", "what the search fails to turn up"), one about
+   what people believe, say or agree about the question in dispute, or one
+   naming its own role in the argument. Plain subject matter — a place,
+   object, record, procedure, arrangement, condition, act or event, stated
+   as what is or what happened — is never argumentative.
+2. CROSS-REFERENCES: an entry that points at another slot's subject ("that
    call", "those same leaves", "to answer it", a person or thing another
    slot introduced) when the sketch does not link the two slots.
 
 When in doubt, do not flag. Fill every field: reasoning (brief);
-argumentative (strand label exactly as given, the entry's words quoted, a
-one-line note); one_object (where = the strand label, note naming the
-object); cross_refs (where = the slot id, other = the slot it points at,
-note quoting the words) — empty lists when the plan is clean."""
+argumentative (the label of the entry's strand exactly as given, the
+entry's words quoted, a one-line note); cross_refs (where = the slot id,
+other = the slot it points at, note quoting the words) — empty lists when
+every entry is clean."""
 
 
 def plan_lines(plan, sk):
     """The plan as the audit and the replan read it: every strand's
     territory, then its slots' entries, in sketch order."""
-    ent = slots.entries_of(plan)
+    ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
     doms = {h.branch_id: h.domain for h in plan.branch_hints}
     doms.update({slots.gate_strand_label(g.edge): g.gate_domain
                  for g in plan.gate_strands or []})
     lines = []
     for s in sk["strands"] + sk["gates"]:
         lines.append(f"  [{s['label']}] {doms.get(s['label'], '(no territory)')}")
-        lines += [f"      {n}: {ent.get(n, '(no entry)')}" for n in s["slots"]]
+        for n in s["slots"]:
+            lines.append(f"      {n}: {ent.get(n, '(no entry)')}")
+            if alt.get(n):
+                lines.append(f"          if it fails: {alt[n]}")
     return lines
 
 
@@ -245,17 +337,17 @@ def _plan_error(plan, sk):
     """What a plan is missing against the sketch, or None."""
     labels = {h.branch_id for h in plan.branch_hints}
     edges = {g.edge for g in plan.gate_strands or []}
-    ent = slots.entries_of(plan)
+    ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
     miss = [s["label"] for s in sk["strands"] if s["label"] not in labels]
     miss += [g["edge"] for g in sk["gates"] if g["edge"] not in edges]
     slots_missing = [n for s in sk["strands"] + sk["gates"] for n in s["slots"]
-                     if not ent.get(n, "").strip()]
+                     if not ent.get(n, "").strip() or not alt.get(n, "").strip()]
     if not miss and not slots_missing:
         return None
     return ("the plan must cover every strand and slot exactly as given; "
             + (f"missing strands: {', '.join(miss)}; " if miss else "")
-            + (f"slots without an entry: {', '.join(slots_missing)}"
-               if slots_missing else ""))
+            + (f"slots without an entry or an if_false: "
+               f"{', '.join(slots_missing)}" if slots_missing else ""))
 
 
 def _finish(plan):
@@ -267,12 +359,15 @@ def _finish(plan):
 
 
 def _ask_plan(client, sk, hypothesis, world, tone, extra_hint=None,
-              feedback=None):
-    """One planner call. The first plan is kind "branches" (high effort);
-    a REPLAN — `feedback` holding the full previous plan and the plan
-    check's findings — is kind "branches_replan": the same system prompt
-    and sketch, at the client's default effort, so fixing named findings
-    does not reason for as long as writing the plan."""
+              feedback=None, previous=None, allowed=None):
+    """One planner call. The first plan is kind "branches" (high effort) and
+    covers every strand and slot. A REPLAN — `feedback` holding the full
+    previous plan and the findings, each assigned to one slot — is kind
+    "branches_replan" (the same system prompt and sketch, at the client's
+    default effort) and returns ONLY the slots (and territories) `allowed`
+    = (slot ids, strand labels) names: they are merged onto `previous`, and
+    every other entry and territory is kept as written, whatever the model
+    returns (`merge_replan`)."""
     kind = "branches_replan" if feedback else "branches"
     parts = [f"HYPOTHESIS under debate: {hypothesis}", f"WORLD: {world}",
              f"TONE: {tone}", "", *slots.sketch_lines(sk)]
@@ -280,22 +375,68 @@ def _ask_plan(client, sk, hypothesis, world, tone, extra_hint=None,
         parts.append(f"\nGuidance: {extra_hint}")
     if feedback:
         parts.append("\n" + feedback)
-    parts.append("\nReturn `branch_hints` — one per strand above, keyed by "
-                 "its label as `branch_id`, each with its `domain` and one "
-                 "`slots` entry per slot (node_id, entry) — and "
-                 "`gate_strands` — one per GATE STRAND, keyed by its link "
-                 "as `edge` (\"source->target\"), each with its "
-                 "`gate_domain` and its `slots`.")
+    if allowed is None:
+        parts.append("\nReturn `branch_hints` — one per strand above, keyed by "
+                     "its label as `branch_id`, each with its `domain` and one "
+                     "`slots` entry per slot (node_id, entry, if_false) — and "
+                     "`gate_strands` — one per GATE STRAND, keyed by its link "
+                     "as `edge` (\"source->target\"), each with its "
+                     "`gate_domain` and its `slots`.")
+    else:
+        parts.append("\nReturn `branch_hints` only for the strands holding a "
+                     "slot or territory named above — each keyed by its label "
+                     "as `branch_id`, with its `domain` (rewritten only when "
+                     "its territory is named above; otherwise as it stands) "
+                     "and ONLY the named slots — and `gate_strands` the same "
+                     "way, keyed by `edge`.")
     user = "\n".join(parts)
     plan, err = None, None
     for _attempt in range(2):
         plan = client.structured(kind=kind, schema=BranchPlan,
                                  system=BRANCH_SYSTEM, user=user)
-        err = _plan_error(plan, sk)
+        err = (_plan_error(plan, sk) if allowed is None
+               else _replan_error(plan, allowed[0]))
         if err is None:
             break
-        user += f"\n\nYOUR PREVIOUS PLAN was incomplete: {err}. Return the full plan."
+        user += (f"\n\nYOUR PREVIOUS PLAN was incomplete: {err}. Return the "
+                 + ("full plan." if allowed is None else "named slots."))
+    if allowed is not None:
+        plan = merge_replan(previous, plan, sk, *allowed)
     return _finish(plan)
+
+
+def _replan_error(plan, slot_ids):
+    """The named slots a replan left without an entry or an if_false, or
+    None."""
+    ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
+    miss = sorted(n for n in slot_ids
+                  if not ent.get(n, "").strip() or not alt.get(n, "").strip())
+    return (f"slots named for a rewrite without an entry or an if_false: "
+            f"{', '.join(miss)}" if miss else None)
+
+
+def merge_replan(previous, replan, sk, slot_ids, territories):
+    """The previous plan with ONLY the named slots' entries and the named
+    strands' territories taken from the replan — every other entry and
+    territory exactly as it was."""
+    new, new_alt = slots.entries_of(replan), slots.if_false_of(replan)
+    doms = {h.branch_id: h.domain for h in replan.branch_hints}
+    doms.update({slots.gate_strand_label(g.edge): g.gate_domain
+                 for g in replan.gate_strands or []})
+    out = previous.model_copy(deep=True)
+    for h in list(out.branch_hints) + list(out.gate_strands or []):
+        label = (h.branch_id if hasattr(h, "branch_id")
+                 else slots.gate_strand_label(h.edge))
+        if label in territories and doms.get(label, "").strip():
+            if hasattr(h, "branch_id"):
+                h.domain = doms[label]
+            else:
+                h.gate_domain = doms[label]
+        for e in h.slots:
+            if e.node_id in slot_ids and new.get(e.node_id, "").strip():
+                e.entry = new[e.node_id]
+                e.if_false = new_alt.get(e.node_id, e.if_false)
+    return out
 
 
 def either_majority(judge, flags):
@@ -317,42 +458,79 @@ def either_majority(judge, flags):
     return confirmed, (f1 | f2) - confirmed, verdicts
 
 
-def audit_plan(client, sk, hypothesis, plan):
-    """The holistic audit of the plan's SHAPE (STRAND_AUDIT_SYSTEM):
-    argumentative entries, one-object strands, cross-references. Each
-    finding either of two judgments raises is decided by `either_majority`.
-    Returns (argumentative, one_object, cross_refs, number of unconfirmed
-    findings)."""
+def plain_label(s, known):
+    """A strand label or slot id as a judgment wrote it — bare, bracketed,
+    or followed by the territory ("[k] the boat park's watch") — reduced to
+    the label when one of `known` can be read off it; else unchanged."""
+    s = str(s or "").strip()
+    if s in known:
+        return s
+    m = re.match(r"\[([^\]]+)\]", s)
+    head = (m.group(1) if m else s.split(maxsplit=1)[0] if s else "").strip()
+    return head if head in known else s
+
+
+def audit_plan(client, sk, hypothesis, plan, scope="entries"):
+    """One holistic audit of the plan. `scope` "shape" (SHAPE_AUDIT_SYSTEM,
+    the shape phase): one-object strands and argumentative territories —
+    the findings about a strand as a whole. "entries" (ENTRY_AUDIT_SYSTEM,
+    beside every slot check): argumentative entries and cross-references —
+    each about one slot; an argumentative finding quoting no entry is not
+    this audit's and is dropped. Each finding either of two judgments raises
+    is decided by `either_majority`. Returns (argumentative, one_object,
+    cross_refs, number of unconfirmed findings) — the lists the other scope
+    asks for empty."""
     user = "\n".join([f"QUESTION IN DISPUTE: {hypothesis}", "",
                       *slots.sketch_lines(sk), "", "THE PLAN:",
                       *plan_lines(plan, sk)])
     labels = {s["label"] for s in sk["strands"] + sk["gates"]}
     ids = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
+    shape = scope == "shape"
+    schema, system = ((ShapeAudit, SHAPE_AUDIT_SYSTEM) if shape
+                      else (EntryAudit, ENTRY_AUDIT_SYSTEM))
+
+    def mine(x):                  # an argumentative finding of this scope
+        return ((x.strand in labels or x.strand in ids)
+                and (argument_slot(x, sk, plan) is None) == shape)
 
     def keys(a):
-        return ({("arg", x.strand, x.entry) for x in a.argumentative or []
-                 if x.strand in labels or x.strand in ids}
-                | {("obj", x.where) for x in a.one_object or [] if x.where in labels}
-                | {("xref", x.where, x.other) for x in a.cross_refs or []
-                   if x.where in ids and x.other in ids})
+        return ({("arg", x.strand, x.entry)
+                 for x in getattr(a, "argumentative", None) or [] if mine(x)}
+                | {("obj", x.where) for x in getattr(a, "one_object", None) or []
+                   if shape and x.where in labels}
+                | {("xref", x.where, x.other)
+                   for x in getattr(a, "cross_refs", None) or []
+                   if not shape and x.where in ids and x.other in ids})
 
-    confirmed, unconfirmed, audits = either_majority(
-        lambda _i: client.structured(kind="subtopic_audit", schema=SubtopicAudit,
-                                     system=STRAND_AUDIT_SYSTEM, user=user), keys)
+    known = labels | ids
+
+    def judge(_i):
+        a = client.structured(kind="subtopic_audit", schema=schema,
+                              system=system, user=user)
+        # the plan shows a strand as "[k] its territory": a judgment often
+        # names it so (Corran example, 2026-10-27: 5 of 7 one-object flags
+        # were dropped as unknown labels)
+        for x in getattr(a, "argumentative", None) or []:
+            x.strand = plain_label(x.strand, known)
+        for x in ((getattr(a, "one_object", None) or [])
+                  + (getattr(a, "cross_refs", None) or [])):
+            x.where, x.other = plain_label(x.where, known), plain_label(x.other, known)
+        return a
+    confirmed, unconfirmed, audits = either_majority(judge, keys)
     # each confirmed finding as the first judgment that raised it worded it
     seen, arg, obj, xref = set(), [], [], []
     for a in audits:
-        for x in a.argumentative or []:
+        for x in getattr(a, "argumentative", None) or []:
             k = ("arg", x.strand, x.entry)
             if k in confirmed and k not in seen:
                 seen.add(k)
                 arg.append(x)
-        for x in a.one_object or []:
+        for x in getattr(a, "one_object", None) or []:
             k = ("obj", x.where)
             if k in confirmed and k not in seen:
                 seen.add(k)
                 obj.append(x)
-        for x in a.cross_refs or []:
+        for x in getattr(a, "cross_refs", None) or []:
             k = ("xref", x.where, x.other)
             if k in confirmed and k not in seen:
                 seen.add(k)
@@ -362,16 +540,19 @@ def audit_plan(client, sk, hypothesis, plan):
 
 def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
                say=None, label="plan check"):
-    """One PLAN CHECK: the per-slot isolation calls (every slot whose entry,
-    or an ancestor's, changed since it was last judged clean — all in
-    parallel) beside the holistic audit. `judged` {slot: fingerprint of the
-    entries it was judged clean against} is updated; `say` gets a line when
-    the check starts. Returns {"pairs": {pair: finding}, "argumentative",
-    "one_object", "cross_refs", "unconfirmed", "judged_slots"}."""
+    """One PLAN CHECK, slot-level only: the per-slot isolation calls (every
+    slot whose entry, or an ancestor's, changed since it was last judged
+    clean — all in parallel) beside the ENTRY audit (`audit_plan` scope
+    "entries"). `judged` {slot: fingerprint of the entries it was judged
+    clean against} is updated; `say` gets a line when the check starts.
+    Returns {"pairs": {pair: finding}, "argumentative", "one_object" (always
+    empty: a strand's shape is the shape phase's), "cross_refs",
+    "unconfirmed", "judged_slots", "flagged_in" (the slots whose own call
+    raised a confirmed link)}."""
     from concurrent.futures import ThreadPoolExecutor
 
     from . import qc as qc_checks
-    ent = slots.entries_of(plan, hypothesis, sk["hyp"])
+    ent = slots.check_texts(plan, hypothesis, sk["hyp"])
     anc = qc_checks.isolation_ancestors(graph)
 
     def fp(a):
@@ -379,13 +560,13 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
     only = {a for a in ent if judged.get(a) != fp(a)}
     if say:
         say(f"{label} started: {len(only)} slot(s) to judge in parallel, "
-            f"the plan's shape audited beside them")
+            f"the entries' wording audited beside them")
     with ThreadPoolExecutor(max_workers=2) as ex:
         iso = ex.submit(qc_checks.run_plan_isolation, client, graph, ent,
                         workers, only)
-        aud = ex.submit(audit_plan, client, sk, hypothesis, plan)
+        aud = ex.submit(audit_plan, client, sk, hypothesis, plan, "entries")
         (fails, ran), (argued, one_obj, xrefs, unconf) = iso.result(), aud.result()
-    pairs = {}
+    pairs, flagged_in = {}, set()
     for a in ran:
         rows = fails.get(a, [])
         if any(f.get("kind") == "gate_error" for f in rows):
@@ -396,13 +577,15 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
             judged[a] = fp(a)
             continue
         judged.pop(a, None)
+        flagged_in.add(a)
         for f in found:
             for x in f["links"]:
                 key = tuple(sorted((a, x["other"])))
                 pairs.setdefault(key, {"node": a, "held": f.get("held") or [],
                                        **x})
     return {"pairs": pairs, "argumentative": argued, "one_object": one_obj,
-            "cross_refs": xrefs, "unconfirmed": unconf, "judged_slots": len(ran)}
+            "cross_refs": xrefs, "unconfirmed": unconf, "judged_slots": len(ran),
+            "flagged_in": flagged_in}
 
 
 def _count(findings):
@@ -410,26 +593,29 @@ def _count(findings):
             + len(findings["one_object"]) + len(findings["cross_refs"]))
 
 
+def _pair_line(sk, a, b, f):
+    def name(n):
+        return "the hypothesis" if n == sk["hyp"] else n
+    u, o = f["node"], f["other"]
+    held = list(f.get("held") or [])
+    need = (f"with {', '.join(name(h) for h in held)} known either way, "
+            f"{name(u)} must tell a reader nothing about {name(o)}"
+            if held else
+            f"{name(u)} and {name(o)} must tell a reader nothing about "
+            f"each other")
+    return (f"{name(a)} / {name(b)}: {need} — the entries do: "
+            f"{f.get('inference', '')} (carried by {f.get('carrier', '')!r} "
+            f"in {name(f.get('carrier_in', u))})")
+
+
 def finding_lines(findings, sk):
     """{slot id, or "[strand label]": [lines]} — each finding phrased
     against the sketch's requirement, attached to every slot it names (a
     strand-level finding under its bracketed label: a strand's label is
-    also its head slot's id)."""
+    also its head slot's id). The claim writer's plan notes."""
     out = {}
-
-    def name(n):
-        return "the hypothesis" if n == sk["hyp"] else n
     for (a, b), f in findings["pairs"].items():
-        u, o = f["node"], f["other"]
-        held = [h for h in f.get("held") or []]
-        need = (f"with {', '.join(name(h) for h in held)} known either way, "
-                f"{name(u)} must tell a reader nothing about {name(o)}"
-                if held else
-                f"{name(u)} and {name(o)} must tell a reader nothing about "
-                f"each other")
-        line = (f"{name(a)} / {name(b)}: {need} — the entries do: "
-                f"{f.get('inference', '')} (carried by {f.get('carrier', '')!r} "
-                f"in {name(f.get('carrier_in', u))})")
+        line = _pair_line(sk, a, b, f)
         for n in (a, b):
             if n != sk["hyp"]:
                 out.setdefault(n, []).append(line)
@@ -446,37 +632,271 @@ def finding_lines(findings, sk):
     return out
 
 
-def _plan_feedback(findings, earlier, plan, sk):
-    """The replan's feedback: the complete previous plan, this check's
-    findings, and every earlier round's (cumulative — a replan must not undo
-    an earlier fix)."""
-    now = sorted({ln for lines in finding_lines(findings, sk).values()
-                  for ln in lines})
-    old = [ln for ln in earlier if ln not in now]
+#: how many replans may change a slot for one pair before it is left as a
+#: plan note
+PAIR_TRIES = 2
+#: a slot KEPT while it sits in at least this many of a check's pairs is a
+#: hub: every slot changed for one of its pairs is warned off its subject
+HUB_PAIRS = 3
+
+
+def _finding_keys(findings):
+    """{key: line} for every finding — a pair by its two slots, an audit
+    finding by what it names — the identity the history and the per-pair
+    tries are kept under."""
+    out = {}
+    for (a, b), f in findings["pairs"].items():
+        out[("pair", a, b)] = f
+    for x in findings["argumentative"]:
+        out[("arg", x.strand, x.entry)] = x
+    for x in findings["one_object"]:
+        out[("obj", x.where)] = x
+    for x in findings["cross_refs"]:
+        out[("xref", x.where, x.other)] = x
+    return out
+
+
+def carrier_slot(f, pair, hyp):
+    """The slot of `pair` most of the judgments put the link's carrier in
+    (`votes`); None on a split or with no votes. A pair with the hypothesis
+    has one slot a replan can change, whatever the votes."""
+    if hyp in pair:
+        return pair[1] if pair[0] == hyp else pair[0]
+    votes = {n: v for n, v in (f.get("votes") or {}).items() if n in pair}
+    top = [n for n, v in votes.items() if v == max(votes.values())]
+    return top[0] if len(top) == 1 else None
+
+
+def argument_slot(x, sk, plan):
+    """The slot an argumentative finding is about — the one whose entry it
+    quotes, else the slot it names — or None: it is about a strand as a
+    whole (its territory)."""
+    members = {s["label"]: s["slots"] for s in sk["strands"] + sk["gates"]}
+    ent = slots.entries_of(plan)
+    quoted = str(x.entry).strip().lower()
+    hit = next((n for n in members.get(x.strand, [x.strand])
+                if quoted and (quoted in ent.get(n, "").lower()
+                               or ent.get(n, "").lower() in quoted)), None)
+    # a strand's label is also its head slot's id: read it as the strand
+    return hit or (x.strand if x.strand in ent and x.strand not in members
+                   else None)
+
+
+def assign_changes(findings, sk, plan, tried=None):
+    """Each finding of a slot check assigned to the ONE slot a replan may
+    change for it. Returns {"by_slot": {slot: [lines]}, "pairs": {pair key:
+    slot}, "exhausted": [pair keys], "hubs": {slot: {hub: pairs}}}.
+
+    A pair goes to the slot the judgments put its CARRIER in
+    (`carrier_slot`) — the words that make the link — every check afresh,
+    so a link still carried by the slot rewritten for it goes back to that
+    slot. Only pairs whose votes split (or are missing) are COVERED:
+    repeatedly the slot already being changed, else the one in the most of
+    them, takes all it sits in; ties go to a slot flagged in its own call,
+    then the slot fewer slots depend on, then the later id. A pair a slot
+    was changed for PAIR_TRIES times (`tried` {pair key: [slots changed]})
+    is EXHAUSTED — no longer replanned, a plan note for its claims. A slot
+    KEPT while in HUB_PAIRS or more pairs is a hub: `hubs` names it under
+    each slot changed for one of its pairs. An argumentative entry goes to
+    its slot (`argument_slot`), a cross-reference to the pointing slot."""
+    hyp, ctx, tried = sk["hyp"], sk["contexts"], tried or {}
+    own = findings.get("flagged_in") or set()
+    by_slot, chosen, exhausted = {}, {}, []
+
+    def below(n):
+        return len(ctx.get(n, ([], [], []))[1])
+    split = []
+    for (a, b), f in findings["pairs"].items():
+        key = ("pair", a, b)
+        if len(tried.get(key, [])) >= PAIR_TRIES:
+            exhausted.append(key)
+        elif (c := carrier_slot(f, (a, b), hyp)) is not None:
+            chosen[key] = c
+        else:
+            split.append(key)
+    while split:
+        count = {}
+        for key in split:
+            for n in key[1:]:
+                count[n] = count.get(n, 0) + 1
+        busy = set(chosen.values())
+        pick = min(count, key=lambda n: (n not in busy, -count[n], n not in own,
+                                         below(n), -slots._nat(n)[0]))
+        for key in [k for k in split if pick in k[1:]]:
+            chosen[key] = pick
+            split.remove(key)
+    for key, pick in chosen.items():
+        a, b = key[1:]
+        f = findings["pairs"][(a, b)]
+        if pick in (f.get("carriers") or {}):
+            # quote the words a judgment found in the slot that changes
+            f = {**f, "carrier": f["carriers"][pick], "carrier_in": pick}
+        done = tried.get(key, [])
+        again = ("" if not done else
+                 " — attempt 2: this slot was rewritten for this pair before "
+                 "and still carries the link" if pick in done else
+                 " — attempt 2: the other slot was rewritten for this pair "
+                 "before; the link is now carried here")
+        by_slot.setdefault(pick, []).append(_pair_line(sk, a, b, f) + again)
+    for x in findings["argumentative"]:
+        slot = argument_slot(x, sk, plan)
+        if slot is not None:
+            by_slot.setdefault(slot, []).append(
+                f"[{x.strand}] {x.entry!r} is argumentative: {x.note}")
+    for x in findings["cross_refs"]:
+        by_slot.setdefault(x.where, []).append(
+            f"{x.where} points at {x.other}, which the sketch does not link "
+            f"to it: {x.note}")
+    sits = {}
+    for a, b in findings["pairs"]:
+        for n in (a, b):
+            sits[n] = sits.get(n, 0) + 1
+    hubs = {}
+    for key, pick in chosen.items():
+        for h in key[1:]:
+            if (h not in (pick, hyp) and h not in by_slot
+                    and sits[h] >= HUB_PAIRS):
+                hubs.setdefault(pick, {})[h] = sits[h]
+    return {"by_slot": by_slot, "pairs": chosen, "exhausted": exhausted,
+            "hubs": hubs}
+
+
+def remember(history, findings, sk, plan, rnd):
+    """Add this check's findings to every slot they name: {slot: [{"round",
+    "key", "line", "entry"}]} — the entry as it stood when found, so a later
+    rewrite of the slot sees what wording failed."""
+    ent = slots.entries_of(plan)
+    keyed = _finding_keys(findings)
+    members = {s["label"]: s["slots"] for s in sk["strands"] + sk["gates"]}
+    for key, f in keyed.items():
+        if key[0] == "pair":
+            names, line = key[1:], _pair_line(sk, key[1], key[2], f)
+        elif key[0] == "arg":
+            names = members.get(key[1], [key[1]])
+            line = f"[{key[1]}] {key[2]!r} is argumentative: {f.note}"
+        elif key[0] == "obj":
+            names = members.get(key[1], [])
+            line = f"[{key[1]}] reads as successive states of one object: {f.note}"
+        else:
+            names = [key[1]]
+            line = (f"{key[1]} points at {key[2]}, which the sketch does not "
+                    f"link to it: {f.note}")
+        for n in names:
+            if n != sk["hyp"]:
+                history.setdefault(n, []).append(
+                    {"round": rnd, "key": key, "line": line, "entry": ent.get(n, "")})
+
+
+def _shape_feedback(shape, plan, sk):
+    """(feedback, (slot ids, strand labels)) for a SHAPE replan: the complete
+    previous plan and the shape audit's findings (argumentative
+    territories, one-object strands); each strand they name is rethought as
+    a whole — its territory and every one of its slots — and nothing else
+    changes."""
+    argued, one_obj = shape
+    notes = {}
+    for x in one_obj:
+        notes.setdefault(x.where, []).append(
+            f"reads as successive states of one object: {x.note}")
+    for x in argued:
+        notes.setdefault(x.strand, []).append(
+            f"{x.entry!r} is argumentative: {x.note}")
+    doms = {h.branch_id: h.domain for h in plan.branch_hints}
+    doms.update({slots.gate_strand_label(g.edge): g.gate_domain
+                 for g in plan.gate_strands or []})
     fb = ["YOUR PREVIOUS PLAN, in full:", *plan_lines(plan, sk), "",
-          "THE PLAN CHECK FOUND these problems. Fix each by changing the "
-          "territories and entries it names — whatever the fix needs — and "
-          "keep every other territory and entry unless a fix forces a "
-          "change:"]
-    fb += [f"  - {ln}" for ln in now]
-    if old:
-        fb += ["", "EARLIER CHECKS ALSO FOUND these — keep them fixed:"]
-        fb += [f"  - {ln}" for ln in old]
-    return "\n".join(fb)
+          "THE PLAN'S SHAPE was audited before any slot was checked, and these "
+          "strands need rethinking AS A WHOLE. For each, write a new "
+          "territory and a new entry (with its if_false) for EVERY one of its "
+          "slots. Every other strand, gate strand, territory and entry is "
+          "kept exactly as written, whatever you return."]
+    for label in sorted(notes, key=slots._nat):
+        fb += ["", f"[{label}] territory now: {doms.get(label, '')!r}",
+               *[f"    - {ln}" for ln in notes[label]], "    its slots:",
+               *[f"  {slots.slot_line(sk, n)}" for n in _strand_slots(sk, label)]]
+    fb += ["", "Each new entry must still play its slot's ROLE and pass THE "
+               "TEST against the hypothesis and EVERY slot its line lists — "
+               "the slots of the strands you keep as much as its own strand's."]
+    return ("\n".join(fb),
+            ({n for label in notes for n in _strand_slots(sk, label)}, set(notes)))
+
+
+def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
+    """(feedback, (slot ids, no strand labels), assignment) for a slot
+    replan: the complete previous plan; this check's slot-level findings,
+    EACH ASSIGNED TO ONE SLOT by `assign_changes` — the only slots the
+    replan may rewrite; under each of them a WATCH line for every kept hub
+    it was paired with, and its HISTORY — every finding it was part of in
+    earlier checks, with the entry it had then, marked fixed (do not bring
+    it back) or still open. Territories are never rewritten here: a
+    strand's shape is the shape phase's (`_shape_feedback`)."""
+    asg = assign_changes(findings, sk, plan, tried)
+    by_slot = asg["by_slot"]
+    current = set(_finding_keys(findings))
+    ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
+    fb = ["YOUR PREVIOUS PLAN, in full:", *plan_lines(plan, sk), "",
+          "THE PLAN CHECK FOUND these problems, each assigned to ONE slot. "
+          "Rewrite ONLY the slots named here; every other entry and every "
+          "territory is kept exactly as written, whatever you return — so "
+          "fix each problem inside the slot it is assigned to. For each "
+          "slot: its sketch line (with its ROLE), its current entry, what the "
+          "check found, and what earlier checks found on it."]
+    for n in sorted(by_slot, key=slots._nat):
+        fb += ["", slots.slot_line(sk, n),
+               f"    current entry: {ent.get(n, '')!r}",
+               f"    if it fails: {alt.get(n, '')!r}"]
+        fb += [f"    - {ln}" for ln in by_slot[n]]
+        for h, k in sorted(asg["hubs"].get(n, {}).items()):
+            fb.append(f"    WATCH {h}: it sits in {k} of this check's linked "
+                      f"pairs and is KEPT as written — its subject "
+                      f"({ent.get(h, '')!r}) is one several slots keep "
+                      f"reaching for. Write this slot so it neither names, "
+                      f"nor describes, nor depends on anything in it.")
+        past = [r for r in (history or {}).get(n, []) if r["round"] < rnd]
+        if past:
+            fb.append("    EARLIER ON THIS SLOT — do not bring a fixed one back:")
+            for r in past:
+                state = "still open" if r["key"] in current else "fixed"
+                fb.append(f"      - check {r['round']}, entry then "
+                          f"{r['entry']!r}: {r['line']} — {state}")
+    fb += ["", "Write each named slot a NEW entry that passes THE TEST against "
+               "the hypothesis and EVERY slot its line lists — not only the "
+               "slot named in its finding. Remove the words the finding quotes "
+               "as carried in that slot, and do not reach for the same thing "
+               "in other words, nor back to an entry an earlier check found: "
+               "the fix is a different subject that still plays the slot's "
+               "ROLE."]
+    return "\n".join(fb), (set(by_slot), set()), asg
+
+
+def _strand_slots(sk, label):
+    return next((s["slots"] for s in sk["strands"] + sk["gates"]
+                 if s["label"] == label), [])
 
 
 def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                             extra_hint=None, max_rounds=3, log=None,
                             workers=8):
     """Returns (BranchPlan, findings still open, rounds): the holistic plan
-    (every strand and gate strand, one entry per slot), checked after each
-    writing — per-slot isolation calls in parallel beside one holistic
-    audit — and rewritten as a whole up to `max_rounds` times with the
-    previous plan and every finding (cumulative) in view. The plan kept is
-    the checked plan with the FEWEST findings (the later on a tie); its open
-    findings are returned (`finding_lines` makes them per-slot notes). One
-    record per check: {"round", "pairs", "argumentative", "one_object",
-    "cross_refs", "judged_slots", "repaired", and "kept" on the plan kept}."""
+    (every strand and gate strand, one entry per slot), repaired in two
+    separate phases. SHAPE FIRST: the shape audit (`audit_plan` scope
+    "shape") judges each strand as a whole — one-object strands,
+    argumentative territories — and a strand it flags is rethought by one
+    shape replan (its territory and all its slots), audited once more; what
+    is left is a plan note. Then the SLOT rounds, which never see a strand's
+    shape: each check runs the per-slot isolation calls in parallel beside
+    the entry audit (argumentative entries, cross-references), and up to
+    `max_rounds` replans follow, each seeing the whole previous plan, this
+    check's findings each assigned to ONE slot (the slot carrying the link;
+    a cover only on split votes), and under each assigned slot every
+    finding it was part of before; only those slots change, never a
+    territory. The plan kept is the checked plan with the FEWEST slot
+    findings (the later on a tie); its open findings, with the shape
+    phase's, are returned (`finding_lines` makes them per-slot notes). One
+    record per slot check: {"round", "pairs", "argumentative", "one_object"
+    (0), "cross_refs", "judged_slots", "repaired", "shape" on check 0
+    ({"one_object", "argumentative", "reshaped", "strands", "left"}), and
+    "kept" on the plan kept}."""
     sk = slots.sketch(graph)
     say = log or (lambda *_a, **_k: None)
     import time
@@ -493,7 +913,32 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
     t0 = time.monotonic()
     plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint)
     written(plan, "first plan", t0)
-    judged, earlier, rounds, checked = {}, [], [], []
+    # SHAPE FIRST: the shape audit alone; a strand it finds wrong as a whole
+    # is rethought (territory and every slot) before any slot is judged, and
+    # the reshaped plan audited once more — what is left is a plan note
+    def shape_check(label):
+        say(f"{label} started: each strand audited as a whole")
+        argued, one_obj, _x, _u = audit_plan(client, sk, hypothesis, plan, "shape")
+        say(f"{label}: {len(one_obj)} one-object strand(s), {len(argued)} "
+            f"argumentative territor(ies)")
+        return argued, one_obj
+    shape = shape_check("shape check")
+    shaped = {"one_object": len(shape[1]), "argumentative": len(shape[0]),
+              "reshaped": bool(shape[0] or shape[1])}
+    if shaped["reshaped"]:
+        fb, allowed = _shape_feedback(shape, plan, sk)
+        shaped["strands"] = sorted(allowed[1], key=slots._nat)
+        say(f"shape replan started: {len(allowed[1])} strand(s) rethought — "
+            f"their territories and {len(allowed[0])} slot(s); every other "
+            f"entry kept")
+        t0 = time.monotonic()
+        plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint,
+                         feedback=fb, previous=plan, allowed=allowed)
+        written(plan, "shape replan", t0)
+        shape = shape_check("shape re-check")
+        shaped["left"] = len(shape[0]) + len(shape[1])
+    judged, rounds, checked = {}, [], []
+    tried, history = {}, {}       # per pair: slots changed; per slot: findings
     for rnd in range(max(0, max_rounds) + 1):
         found = check_plan(client, graph, sk, hypothesis, plan, judged, workers,
                            say=say, label=f"plan check {rnd}")
@@ -506,34 +951,45 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                        "cross_refs": len(found["cross_refs"]),
                        "unconfirmed": found["unconfirmed"],
                        "judged_slots": found["judged_slots"],
-                       "repaired": repair})
+                       "repaired": repair, **({"shape": shaped} if rnd == 0 else {})})
         say(f"plan check {rnd}" + (" (initial plan)" if rnd == 0
                                    else f" (after replan {rnd})")
             + f": {found['judged_slots']} slot(s) judged — "
             f"{len(found['pairs'])} linked pair(s), "
-            f"{len(found['argumentative'])} argumentative, "
-            f"{len(found['one_object'])} one-object strand(s), "
+            f"{len(found['argumentative'])} argumentative entr(ies), "
             f"{len(found['cross_refs'])} cross-reference(s)"
             + (" — replanning" if repair else
                "" if not n else " — left as plan notes"))
         if not repair:
             break
-        fb = _plan_feedback(found, earlier, plan, sk)
-        now = {ln for lines in finding_lines(found, sk).values() for ln in lines}
-        say(f"replan {rnd + 1} started: {n} finding(s) from this check"
-            + (f" and {len(set(earlier) - now)} from earlier checks"
-               if set(earlier) - now else "")
-            + ", with the full plan in view")
-        earlier = sorted(set(earlier) | now)
+        fb, allowed, asg = _plan_feedback(found, plan, sk, tried, history, rnd)
+        remember(history, found, sk, plan, rnd)
+        if not allowed[0]:
+            rounds[-1]["repaired"] = False
+            say(f"replan {rnd + 1} skipped: every open finding has had its "
+                f"tries — left as plan notes")
+            break
+        for key, slot in asg["pairs"].items():
+            tried.setdefault(key, []).append(slot)
+        say(f"replan {rnd + 1} started: {n} finding(s), assigned to "
+            f"{len(allowed[0])} slot(s)"
+            + (f"; {len(asg['exhausted'])} pair(s) out of tries, left as "
+               f"plan notes" if asg["exhausted"] else "")
+            + " — every other entry kept")
+        rounds[-1]["changed_slots"] = sorted(allowed[0], key=slots._nat)
+        rounds[-1]["exhausted"] = len(asg["exhausted"])
         t0 = time.monotonic()
         plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint,
-                         feedback=fb)
+                         feedback=fb, previous=plan, allowed=allowed)
         written(plan, f"replan {rnd + 1}", t0)
     n, best, plan, found = min(checked, key=lambda c: (c[0], -c[1]))
     rounds[best]["kept"] = True
     if best != checked[-1][1]:
         say(f"plan check: keeping the plan from check {best} ({n} finding(s)) "
             f"— later replans did not improve on it")
+    # what the shape phase left open travels with the slot findings as notes
+    found = {**found, "argumentative": list(found["argumentative"]) + shape[0],
+             "one_object": shape[1]}
     return plan, found, rounds
 
 
