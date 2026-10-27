@@ -1707,6 +1707,43 @@ class Decoration:
         self.claim_order = [nid for c in chunks for nid in c["own"]]
         self.by_id = {c["id"]: c for c in chunks}
         self.cidx = {c["id"]: i for i, c in enumerate(chunks)}
+        self.index_graph(graph)
+        # generated text families (filled in step 3)
+        self.relations, self.blurbs = {}, {}
+        self.evidence_texts, self.gate_texts, self.constituent_texts = {}, {}, {}
+        # per-item judgment bookkeeping: gate -> {item: fingerprint of the
+        # text as LAST SUCCESSFULLY judged} (a gate error marks nothing);
+        # a resume restores what every gate already signed off on
+        self.judged = {g.name: {} for g in GATES}
+        for check, items in (self.preload.get("judged") or {}).items():
+            if check in self.judged:
+                self.judged[check].update(items)
+        self.gen_errors = []
+        # the case's entity register (read in the text phase, re-read only
+        # when a text it reads changed) and the cluster-gate hints it yields
+        self.entity_register = None
+        self.entity_hints = {}
+        self._register_fp = None
+        self.report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
+                       "semantics": C.SEMANTICS}
+        self.lines = [f"number semantics: {C.SEMANTICS} — edges carry two "
+                      "q-corrected odds factors (up / down), node numbers are "
+                      "starting credences; evidence, gate and constituent "
+                      "text generated (probability-flow 1.x)"]
+        resumed = sum(len(v) for v in self.judged.values())
+        if resumed:
+            self.report["resumed"] = {
+                "stage": self.preload.get("stage"), "judged_items": resumed,
+                "previous_report": self.preload.get("report") or {}}
+        # stamp every logged LLM call with the stage/round it belongs to
+        self._setctx = getattr(client, "set_context", lambda *_: None)
+        self.glossary = self.glossary_now()
+
+    def index_graph(self, graph):
+        """Every structure-derived table, from `graph` (the skeleton): run
+        at construction and again after a structure edit of the
+        whole-graph review (the chunks and their owners are kept)."""
+        self.graph = graph
         self.emap = {(e["source"], e["target"]): e for e in graph["edges"]}
         # every edge is narrated (written, regenerated, repaired) at ONE
         # endpoint: the source on the cause side, the target on the effect
@@ -1745,44 +1782,14 @@ class Decoration:
         # change under repair, so membership is computed over IDS only
         self.cl_ids = {tuple(sp["key"]): sorted(set(sp["a"]) | set(sp["b"]))
                        for sp in strands.cluster_pairs(
-                           graph, topic, {n["id"]: "" for n in graph["nodes"]},
-                           hyp_id)}
+                           graph, self.topic, {n["id"]: "" for n in graph["nodes"]},
+                           self.hyp_id)}
         # strand map: repair-feedback territory and the cross-strand
         # criterion of the prop-variety net; the topic's shared furniture
         # is exempt from the variety nets
-        self.pv_exempt = (topic.hypothesis, topic.world)
-        sm_strands, self.n2s = strands.strand_map(graph, topic)
+        self.pv_exempt = (self.topic.hypothesis, self.topic.world)
+        sm_strands, self.n2s = strands.strand_map(graph, self.topic)
         self.sm_dom = {s["label"]: s["domain"] for s in sm_strands}
-        # generated text families (filled in step 3)
-        self.relations, self.blurbs = {}, {}
-        self.evidence_texts, self.gate_texts, self.constituent_texts = {}, {}, {}
-        # per-item judgment bookkeeping: gate -> {item: fingerprint of the
-        # text as LAST SUCCESSFULLY judged} (a gate error marks nothing);
-        # a resume restores what every gate already signed off on
-        self.judged = {g.name: {} for g in GATES}
-        for check, items in (self.preload.get("judged") or {}).items():
-            if check in self.judged:
-                self.judged[check].update(items)
-        self.gen_errors = []
-        # the case's entity register (read in the text phase, re-read only
-        # when a text it reads changed) and the cluster-gate hints it yields
-        self.entity_register = None
-        self.entity_hints = {}
-        self._register_fp = None
-        self.report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
-                       "semantics": C.SEMANTICS}
-        self.lines = [f"number semantics: {C.SEMANTICS} — edges carry two "
-                      "q-corrected odds factors (up / down), node numbers are "
-                      "starting credences; evidence, gate and constituent "
-                      "text generated (probability-flow 1.x)"]
-        resumed = sum(len(v) for v in self.judged.values())
-        if resumed:
-            self.report["resumed"] = {
-                "stage": self.preload.get("stage"), "judged_items": resumed,
-                "previous_report": self.preload.get("report") or {}}
-        # stamp every logged LLM call with the stage/round it belongs to
-        self._setctx = getattr(client, "set_context", lambda *_: None)
-        self.glossary = self.glossary_now()
 
     # ── small shared helpers ────────────────────────────────────────────
     def ctx(self, label):

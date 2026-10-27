@@ -66,7 +66,15 @@ STRUCTURE_ACTIONS = ("add_edge", "delete_edge", "delete_node", "delete_part",
 ALL_ACTIONS = (*NUMBER_ACTIONS, *EDGE_TEXT_ACTIONS, *RESTRICTED_ACTIONS,
                *STRUCTURE_ACTIONS, "record")
 
-LIMITS = {"number": 10, "restricted": 5}
+#: structure edits the review CARRIES OUT (2026-10-27); `delete_edge`,
+#: `delete_part` and `delete_gate` stay proposals (a delete_gate's gate-text
+#: rewrite runs)
+STRUCTURE_EXECUTED = ("add_edge", "delete_node")
+LIMITS = {"number": 10, "restricted": 5, "structure": 2}
+#: a structure edit keeps every starting credence (R2); the most it may move
+#: the hypothesis's full-reveal credence, in bits of log-odds — beyond it the
+#: unit fails (and the finding's other action is tried)
+STRUCTURE_MAX_SHIFT_BITS = 0.5
 K_SHIFT = 2                       # a target band at most 2 steps away
 SIZE_CAP = 50                     # claims; reports do not count
 SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
@@ -170,6 +178,8 @@ class ReviewState:
     written: set = field(default_factory=set)
     _unit_written: set = field(default_factory=set)
     edits: list = field(default_factory=list)     # metadata.review edits
+    #: how each rewritten claim was edited: "passage" or "whole"
+    claim_modes: dict = field(default_factory=dict)
 
     @property
     def client(self):
@@ -413,7 +423,9 @@ def legality_text(leg):
             out.append(f"  {g} on {gi['link']}; cluster {', '.join(gi['cluster'])}; "
                        + ("delete_gate may be proposed" if gi["delete_gate_proposable"]
                           else "delete_gate NOT legal (other claims in its cluster)"))
-    out.append("STRUCTURE EDITS are proposals only (recorded, never carried out).")
+    out.append("STRUCTURE EDITS: add_edge and delete_node are CARRIED OUT (critical or "
+               "major findings; legality is checked in code); delete_edge, delete_part "
+               "and delete_gate are proposals only.")
     return "\n".join(out)
 
 
@@ -525,6 +537,9 @@ class Planned:
     reason: str = ""
     size: int = 0
     fallback_used: bool = False
+    #: the finding's other legal candidates, tried in order when a structure
+    #: edit's unit fails (an add_edge chosen over a claim rewrite)
+    alts: list = field(default_factory=list)
 
     @property
     def severity(self):
@@ -638,9 +653,40 @@ def check_action(st, a):
     return None                     # structure: judged by check_proposal
 
 
+def _direction(a):
+    """An added link's direction, "promotes" or "inhibits" ("promoting",
+    "raises", … read the same way); "" when neither."""
+    w = (a.direction or "").strip().lower()
+    return ("promotes" if w.startswith(("promot", "rais", "increas", "+")) else
+            "inhibits" if w.startswith(("inhibit", "lower", "decreas", "-")) else "")
+
+
+def _parts_joined(d, edges):
+    """The definitions whose parts `edges` join by a directed path."""
+    down = {}
+    for e in edges:
+        down.setdefault(e["source"], []).append(e["target"])
+    out = set()
+    for w, ps in d.parts_of.items():
+        for p in ps:
+            seen, stack = set(), list(down.get(p, []))
+            while stack:
+                v = stack.pop()
+                if v in seen:
+                    continue
+                seen.add(v)
+                if v in ps:
+                    out.add(w)
+                stack += down.get(v, [])
+    return out
+
+
 def check_proposal(st, a):
-    """Legality of a STRUCTURE proposal (G1–G5, spec §6.3) on the current
-    graph; it is recorded either way and never carried out."""
+    """Legality of a STRUCTURE edit (G1–G5, spec §6.3) on the current
+    graph — carried out for `STRUCTURE_EXECUTED`, recorded for the rest —
+    plus, for the carried-out ones: an added link has a direction and a
+    scale word and ends at a claim with causal weights, and no gated link
+    is touched."""
     d, hyp = st.d, _hyp(st.d)
     t, it = a.type, list(a.items)
     nodes = {n["id"]: n for n in d.graph["nodes"]}
@@ -681,6 +727,15 @@ def check_proposal(st, a):
             return "the two claims are already linked"
         if any(x in k or y in k for k in d.gate_keys if k[0] in (x, y)):
             return "no link into or out of a gate condition"
+        if y in d.parts_of:
+            return "a definition's whole takes no causal link (its parts settle it)"
+        if not _direction(a):
+            return "add_edge needs direction \"promotes\" or \"inhibits\""
+        if band_index(a.to_band) is None:
+            return f"add_edge needs a scale word (got {a.to_band!r})"
+        edges = [*d.graph["edges"], {"source": x, "target": y}]
+        if _parts_joined(d, edges) - _parts_joined(d, d.graph["edges"]):
+            return "the link would join two parts of one definition"
         # G1: y must not already reach x
         down = {s: [] for s in nodes}
         for (s, tt) in d.emap:
@@ -709,6 +764,8 @@ def check_proposal(st, a):
         if t == "delete_node" and (x in d.parts_of or _whole_of(d, x)
                                    or any(k[0] == x for k in d.gate_keys)):
             return "use delete_part / delete_gate for definitions and gates"
+        if t == "delete_node" and any(x in (k[1], k[2]) for k in d.gate_keys):
+            return "the claim is an end of a gate-controlled link"
         if t == "delete_part":
             w = _whole_of(d, x)
             if w is None:
@@ -752,6 +809,16 @@ def _touch_keys(st, a):
         keys.add(("part", it[0], it[1]))
     elif t == "regen_credence":
         keys.add(("cred", it[0]))
+    elif t == "add_edge" and len(it) == 2:
+        keys |= {("link", it[0], it[1]), ("cred", it[1])}
+        quants[("w", it[0], it[1])] = t
+    elif t == "delete_node" and len(it) == 1:
+        x = it[0]
+        keys |= {("claim", x), ("cred", x), ("report", x)}
+        keys |= {("link",) + k for k in _links_at(d, x)}
+        keys |= {("cred", k[1]) for k in _links_at(d, x) if k[0] == x}
+        quants |= {("w",) + k: t for k in _links_at(d, x)}
+        quants[("r", x)] = t
     elif t in ("rewrite_claim", "rewrite_definition"):
         targets = [it[0]]
         if t == "rewrite_definition":
@@ -840,7 +907,14 @@ def prescreen(st, result):
     planned = []
     for i, f in enumerate(result.findings):
         cands = []
-        for a, is_fb in ((f.action, False), (f.fallback, True)):
+        pair = [(f.action, False), (f.fallback, True)]
+        if (f.fallback and f.fallback.type == "add_edge" and f.action
+                and f.action.type == "rewrite_claim"):
+            # a legal link is preferred over a claim rewrite (user,
+            # 2026-10-27): a rewrite's new words reach every claim it is
+            # held against; the rewrite stays as the runtime alternative
+            pair.reverse()
+        for a, is_fb in pair:
             if not a or not a.type:
                 continue
             cands.append((a, is_fb))
@@ -851,8 +925,24 @@ def prescreen(st, result):
                 if rw is not None:
                     cands.append((rw, True))
         chosen, why_not, proposed = None, [], False
-        for a, is_fb in cands:
+        for ci, (a, is_fb) in enumerate(cands):
             k = _kind(a)
+            if k == "structure" and a.type in STRUCTURE_EXECUTED:
+                why = check_proposal(st, a)
+                if why is None and (f.severity or "").lower() not in ("critical", "major"):
+                    why = "structure edits need a critical or major finding"
+                if why is None and (f.category or "").lower() == "era":
+                    why = "era findings are recorded only (no edit acts on era for now)"
+                if why is None and _record_only(st, f):
+                    why = "it compares whole branches (a strand-level cluster finding): record only"
+                if why is None:
+                    chosen = Planned(finding=f, index=i, action=a, fallback_used=is_fb,
+                                     size=action_size(st, a), reason="; ".join(why_not),
+                                     alts=[(b, fb) for b, fb in cands[ci + 1:]
+                                           if _kind(b) != "structure"])
+                    break
+                why_not.append(f"{a.type} refused: {why}")
+                continue
             if k == "structure":
                 why = check_proposal(st, a)
                 planned.append(Planned(finding=f, index=i, action=a, status="proposal",
@@ -891,7 +981,8 @@ def prescreen(st, result):
         if len(entries) < 2:
             continue
         kinds = [t for _p, t in entries]
-        bad = ("flip_sign" in kinds or "flip_report" in kinds)
+        bad = ("flip_sign" in kinds or "flip_report" in kinds
+               or any(t in STRUCTURE_EXECUTED for t in kinds))
         if not bad and all(t in ("shift_weight", "shift_report") for t in kinds):
             dirs = {(band_index(p.action.to_band) or 0) > _current_band(st, q) for p, _t in entries}
             bad = len(dirs) > 1
@@ -920,11 +1011,10 @@ def prescreen(st, result):
     units = sorted(groups.values(), key=lambda u: (
         min(p.severity for p in u), sum(p.size for p in u), min(p.index for p in u)))
     # limits, by priority
-    used = {"number": 0, "restricted": 0}
+    used = {"number": 0, "restricted": 0, "structure": 0}
     admitted = []
     for u in units:
-        need = {"number": sum(_kind(p.action) == "number" for p in u),
-                "restricted": sum(_kind(p.action) == "restricted" for p in u)}
+        need = {k: sum(_kind(p.action) == k for p in u) for k in used}
         if all(used[k] + need[k] <= LIMITS[k] for k in used):
             for k in used:
                 used[k] += need[k]
@@ -933,6 +1023,35 @@ def prescreen(st, result):
             for p in u:
                 p.status, p.reason = "not_applied", "over the round's limit"
     return admitted, planned
+
+
+def alternative_units(st, planned):
+    """A structure edit whose unit failed (over the impact limit, a refused
+    text, a direction miss) hands its finding to the next legal candidate —
+    typically the claim rewrite an add_edge was preferred over — as a unit
+    of its own, within what is left of the round's limits."""
+    used = {k: sum(p.status in ("committed", "pending") and _kind(p.action) == k
+                   for p in planned if p.action is not None) for k in LIMITS}
+    out = []
+    for p in list(planned):
+        if p.status != "carry_over" or _kind(p.action) != "structure" or not p.alts:
+            continue
+        for a, is_fb in p.alts:
+            a = _as_definition_rewrite(st, a)
+            k = _kind(a)
+            if check_action(st, a) is not None or k == "record":
+                continue
+            if k in used and used[k] >= LIMITS[k]:
+                continue
+            alt = Planned(finding=p.finding, index=p.index, action=a, fallback_used=is_fb,
+                          size=action_size(st, a),
+                          reason=f"after {p.action.type} failed: {_trunc(p.reason, 200)}")
+            planned.append(alt)
+            if k in used:
+                used[k] += 1
+            out.append([alt])
+            break
+    return out
 
 
 def _current_band(st, q):
@@ -966,7 +1085,12 @@ def describe_action(a):
             "rewrite_claim": lambda: (f"rewrite claim {it[0]} (smallest change), then "
                                       "every text around it"),
             "rewrite_definition": lambda: (f"rewrite definition member {it[0]}, then "
-                                           "check the whole structure")}
+                                           "check the whole structure"),
+            "add_edge": lambda: (f"ADD the causal link {it[0]}->{it[1]} ({_direction(a)}, "
+                                 f"{a.to_band}) and write its account; every starting "
+                                 "credence is kept"),
+            "delete_node": lambda: (f"DELETE claim {it[0]} with its report and every link "
+                                    "at it; every other starting credence is kept")}
     return base.get(t, lambda: t)()
 
 
@@ -993,7 +1117,8 @@ def permission(st, system, units):
                   and (v.sign_mismatch_clear or not flip))
             return set() if ok else {"refuse"}
         return qc_checks.majority(judge, flags)
-    jobs = [p for u in units for p in u if _kind(p.action) in ("number", "edge_text", "restricted")]
+    jobs = [p for u in units for p in u
+            if _kind(p.action) in ("number", "edge_text", "restricted", "structure")]
     failed = object()
     with ThreadPoolExecutor(max_workers=max(1, min(8, d.workers))) as ex:
         res = list(ex.map(lambda p: d.try_(f"permission {p.finding.id}", lambda: ask(p),
@@ -1044,7 +1169,11 @@ def _refresh_numbers(st, doc):
 
 
 def _snapshot(d):
-    return {"annotations": dict(d.annotations), "glossary": dict(d.glossary),
+    return {"chunks": {c["id"]: {k: list(c.get(k) or []) for k in ("own", "inputs")}
+                       for c in d.chunks},
+            "owner": dict(d.owner), "claim_order": list(d.claim_order),
+            "graph": d.graph,
+            "annotations": dict(d.annotations), "glossary": dict(d.glossary),
             "relations": dict(d.relations),
             "blurbs": dict(d.blurbs), "evidence": copy.deepcopy(d.evidence_texts),
             "gate_texts": copy.deepcopy(d.gate_texts),
@@ -1053,6 +1182,11 @@ def _snapshot(d):
 
 def _restore(st, snap):
     d = st.d
+    if d.graph is not snap["graph"]:                # a structure edit was staged
+        for c in d.chunks:
+            c.update(snap["chunks"][c["id"]])
+        d.owner, d.claim_order = snap["owner"], snap["claim_order"]
+        d.index_graph(snap["graph"])
     d.annotations.clear()
     d.annotations.update(snap["annotations"])
     d.relations, d.blurbs = snap["relations"], snap["blurbs"]
@@ -1064,6 +1198,78 @@ def _restore(st, snap):
 
 class UnitFailed(Exception):
     pass
+
+
+# ── structure edits (2026-10-27): pf first, then the live decoration ───────
+
+def _skeleton(st, doc):
+    return causal_graph.skeleton(causal_graph.load(doc, hypothesis=st.d.hyp_id),
+                                 evidence_observed=st.evidence_observed)
+
+
+def _stage_structure(st, graph, p):
+    """Apply one structure edit to the pf graph (every starting credence
+    kept, asserted in the adapter); returns the edit record."""
+    a, it = p.action, list(p.action.items)
+    if a.type == "add_edge":
+        x, y = it
+        fac = band_factor(band_index(a.to_band), item_rng(st.seed, f"w:{x}->{y}"))
+        bits = weight_for_factor(fac, st.q.get(x, causal_graph.Q_DEFAULT),
+                                 1 if _direction(a) == "promotes" else -1)
+        rec = causal_graph.add_link(graph, x, y, bits)
+    elif a.type == "delete_node":
+        rec = causal_graph.remove_claim(graph, it[0])
+    else:
+        raise UnitFailed(f"{a.type} is a proposal only")
+    return {"action": a.type, "items": it, **rec}
+
+
+def _structure_impact(st, old_doc, new_doc):
+    """How far the edit moves the hypothesis where the reveal game ends
+    (every claim revealed, the reports as observed); over
+    `STRUCTURE_MAX_SHIFT_BITS` the unit fails."""
+    hyp = st.d.hyp_id
+    h0 = causal_graph.full_reveal_credence(causal_graph.graph_from_document(old_doc), hyp)
+    h1 = causal_graph.full_reveal_credence(causal_graph.graph_from_document(new_doc), hyp)
+    shift = abs(causal_graph.logit2(h1) - causal_graph.logit2(h0))
+    if shift > STRUCTURE_MAX_SHIFT_BITS:
+        raise UnitFailed(f"the structure edit moves the hypothesis's full-reveal credence "
+                         f"{h0:.3f} -> {h1:.3f} ({shift:.2f} bits > "
+                         f"{STRUCTURE_MAX_SHIFT_BITS})")
+    return {"hypothesis_full_reveal": (h0, h1), "shift_bits": shift}
+
+
+def _drop_claim(st, x):
+    """A deleted claim leaves the live decoration: its chunk entry, its
+    proposition, starting-credence text, report and every link text at it."""
+    d = st.d
+    cid = d.owner.pop(x)
+    for c in d.chunks:
+        for k in ("own", "inputs"):
+            if x in (c.get(k) or []):
+                c[k] = [n for n in c[k] if n != x]
+    d.claim_order = [n for n in d.claim_order if n != x]
+    ann = d.annotations[cid]
+    d.annotations[cid] = ann.model_copy(update={"propositions": [
+        q for q in ann.propositions if q.node_id != x]})
+    d.relations = {k: v for k, v in d.relations.items() if x not in k}
+    d.blurbs = {k: v for k, v in d.blurbs.items() if k != x}
+    d.evidence_texts = {k: v for k, v in d.evidence_texts.items() if k != x}
+    st.edited.add(("node", x))
+
+
+def _apply_structure(st, new_doc, recs):
+    """The live decoration follows the committed-to-be document: texts of
+    what was deleted go, then every structure table is rebuilt from the
+    new skeleton (chunks and their owners kept)."""
+    d = st.d
+    for r in recs:
+        if r["action"] == "delete_node":
+            _drop_claim(st, r["items"][0])
+        elif r["action"] == "add_edge":
+            st.edited.add(("edge", tuple(r["items"])))
+    d.index_graph(_skeleton(st, new_doc))
+    d.glossary = d.glossary_now()
 
 
 def _feedback(p):
@@ -1386,18 +1592,27 @@ def _recheck(st, gate_name, key):
     return lines, found, errored
 
 
-def _rewrite_claim_text(st, x, note):
+def _rewrite_claim_text(st, x, note, *, passage=False):
     """Rewrite one claim (the smallest change) through the pipeline's
-    re-annotation; raises when nothing changed."""
+    re-annotation; raises when nothing changed. `passage`: a PASSAGE EDIT
+    (only the words the finding names change, spliced in code), rewritten
+    whole when the edit fails both tries — a claim rewrite reaches every
+    claim it is held against for isolation, so the least new content wins.
+    Which one ran is kept in `st.claim_modes`."""
     d = st.d
     cid = d.owner[x]
     before = d.glossary.get(x)
-    new = d.reannotate(cid, {x}, note + KEEP, d.glossary_now(), dict(d.relations))
+    fallbacks = []
+    kw = {"modes": {x: "passage"}, "fallbacks": fallbacks} if passage else {}
+    new = d.reannotate(cid, {x}, note + KEEP, d.glossary_now(), dict(d.relations), **kw)
     d.annotations[cid] = new
     d.glossary = d.glossary_now()
     if d.glossary.get(x) in (None, before):
         raise UnitFailed(f"the rewrite of {x} returned no new text")
     st.edited.add(("node", x))
+    st.claim_modes[x] = "passage" if passage and x not in fallbacks else "whole"
+    if passage and x in fallbacks:
+        st.say(f"{x}: the passage edit failed both tries; rewritten whole")
 
 
 def _claim_cascade(st, x, notes, *, all_parts=False, done=None):
@@ -1493,18 +1708,27 @@ def execute_unit(st, unit):
     edited0, fitted0 = set(st.edited), set(st.fitted)
     st._unit_written = set()
     graph = causal_graph.graph_from_document(st.doc)
-    numbers, log = [], []
+    numbers, structure, impact, log = [], [], None, []
+    notes = {}
+    for p in unit:
+        for k in _touch_keys(st, p.action)[0]:
+            notes[k] = (notes.get(k, "") + "\n" + _feedback(p)).strip()
+    st._struct_outcomes = {k[1] for p in unit if _kind(p.action) == "structure"
+                           for k in _touch_keys(st, p.action)[0] if k[0] == "cred"}
     try:
+        # structure first: the number edits then act on the new links
+        for p in unit:
+            if _kind(p.action) == "structure":
+                structure.append(_stage_structure(st, graph, p))
         for p in unit:
             if _kind(p.action) == "number":
                 numbers.append(_stage_numbers(st, graph, p))
-        new_doc = causal_graph.check_document(graph) if numbers else st.doc
-        if numbers:
+        new_doc = causal_graph.check_document(graph) if numbers or structure else st.doc
+        if structure:
+            impact = _structure_impact(st, st.doc, new_doc)
+            _apply_structure(st, new_doc, structure)
+        elif numbers:
             _refresh_numbers(st, new_doc)
-        notes = {}
-        for p in unit:
-            for k in _touch_keys(st, p.action)[0]:
-                notes[k] = (notes.get(k, "") + "\n" + _feedback(p)).strip()
         _write_unit_texts(st, unit, notes)
         errs = d.gen_errors[snap["gen_errors"]:]
         if errs:
@@ -1525,7 +1749,11 @@ def execute_unit(st, unit):
     st.edits.append({"findings": [p.finding.id for p in unit],
                      "actions": [{"type": p.action.type, "items": list(p.action.items),
                                   "to_band": p.action.to_band} for p in unit],
-                     "numbers": numbers, "texts": _text_diff(d, snap)})
+                     "numbers": numbers, "structure": structure, "impact": impact,
+                     "texts": _text_diff(d, snap),
+                     "claim_edits": {x: st.claim_modes[x] for p in unit
+                                     if p.action.type == "rewrite_claim"
+                                     for x in p.action.items[:1] if x in st.claim_modes}})
     for p in unit:
         p.status = "committed"
     return True
@@ -1577,9 +1805,23 @@ def _write_unit_texts(st, unit, notes):
             done |= _rewrite_definition(st, x, _feedback(p), notes)
         else:
             _write_once(st, ("claim", x))
-            _rewrite_claim_text(st, x, _note(st, notes, ("claim", x), _feedback(p)))
+            _rewrite_claim_text(st, x, _note(st, notes, ("claim", x), _feedback(p)),
+                                passage=True)
             done |= _claim_cascade(st, x, notes, done=done)
         rewritten.append(x)
+    # a new link's account, written against its number (a deleted claim's
+    # texts went with it)
+    added = [tuple(p.action.items) for p in acts.get("add_edge", [])]
+    for k in added:
+        if k in done:
+            continue
+        p = next(p for p in acts["add_edge"] if tuple(p.action.items) == k)
+        _write_once(st, ("link",) + k)
+        _regen_relations(st, [k], "\n".join([
+            f"- this causal link is NEW: {k[0]} {_direction(p.action)} {k[1]}; write its "
+            "account for its number, by its own mechanism",
+            _note(st, notes, ("link",) + k)]))
+        done.add(k)
     flips = {tuple(p.action.items) for p in acts.get("flip_sign", [])}
     for k in sorted({tuple(p.action.items) for p in acts.get("regen_relation", [])} - done):
         _write_once(st, ("link",) + k)
@@ -1630,6 +1872,26 @@ def _write_unit_texts(st, unit, notes):
             _write_once(st, ("cred", x))
             _regen_credence(st, x, _note(st, notes, ("cred", x), _feedback(p)))
             done.add(("cred", x))
+    # an outcome that gained or lost a cause keeps its number; its
+    # starting-credence text is judged again and rewritten when flagged
+    for y in sorted(getattr(st, "_struct_outcomes", ())):
+        if ("cred", y) in done or y not in d.blurbs or y not in d.glossary:
+            continue
+        lines, _f, err = _recheck(st, "credence", y)
+        if err:
+            lines = [f"- the causes of {y} changed; write its text for the case as it now stands"]
+        if lines:
+            _write_once(st, ("cred", y))
+            _regen_credence(st, y, "\n".join([*lines, _note(st, notes, ("cred", y))]))
+            done.add(("cred", y))
+    for k in added:
+        _l, found, err = _recheck(st, "edge", k)
+        if err:
+            raise UnitFailed(f"the direction check of the new link {k[0]}->{k[1]} gave no verdict")
+        bad = [f for f in found if f.get("kind") == "direction"]
+        if bad:
+            raise UnitFailed(f"the new link {k[0]}->{k[1]} reads the other way from its "
+                             "number: " + _trunc(bad[0].get("note", ""), 200))
     for x in rewritten:
         for k in _links_at(d, x):
             if k not in d.relations:
@@ -1775,6 +2037,12 @@ def render_md(review, report):
     lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
               f"[{', '.join(f['items'])}]: {f['why_it_misleads']}"
               for f in review["final"]["findings"]] or ["- none"]
+    lines += ["", "## Structure edits carried out", ""]
+    lines += [f"- {', '.join(e['findings'])}: {s['action']} {s['items']} — the hypothesis "
+              f"at full reveal {e['impact']['hypothesis_full_reveal'][0]:.3f} → "
+              f"{e['impact']['hypothesis_full_reveal'][1]:.3f} "
+              f"({e['impact']['shift_bits']:.2f} bits)"
+              for e in review.get("edits") or [] for s in e.get("structure") or []] or ["- none"]
     lines += ["", "## Structure proposals", ""]
     lines += [f"- {x['id']}: {x['action']} {x['items']} — {x['note']}"
               for x in report["proposals"]] or ["- none"]
@@ -1857,6 +2125,17 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                 ok = execute_unit(st, u)
                 st.say(f"review unit [{', '.join(p.finding.id for p in u)}]: "
                        + ("committed" if ok else f"carried over — {u[0].reason}"))
+        alts = alternative_units(st, planned)
+        if alts:
+            build_notes(st, planned)
+            d.ctx("review:permission")
+            alts = permission(st, permission_system(document), alts)
+            d.ctx("review:edits")
+            for u in alts:
+                if u:
+                    ok = execute_unit(st, u)
+                    st.say(f"review unit [{u[0].finding.id}, alternative {u[0].action.type}]: "
+                           + ("committed" if ok else f"carried over — {u[0].reason}"))
     new_doc = document_text(st)                    # the case as the final review reads it
     d.ctx("review:final")
     with ThreadPoolExecutor(max_workers=2) as ex:

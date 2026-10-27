@@ -123,7 +123,8 @@ def test_prescreen_refuses_illegal_and_contradictory_edits(plain_run, tmp_path):
                  ReviewAction(type="record")),
         # no restricted edit on the hypothesis
         _finding(4, "critical", ReviewAction(type="rewrite_claim", items=["H"])),
-        # structure: proposals, with their legality
+        # structure: an illegal carried-out edit is recorded with its reason;
+        # delete_part and delete_gate stay proposals
         _finding(5, "major", ReviewAction(type="add_edge", items=["A0", "B1"], to_band="weak",
                                           direction="promotes")),
         _finding(6, "major", ReviewAction(type="delete_part", items=["B1"])),
@@ -134,7 +135,7 @@ def test_prescreen_refuses_illegal_and_contradictory_edits(plain_run, tmp_path):
     assert by["F1"].status == by["F2"].status == "refused"
     assert by["F3"].action.type == "record" and "opposite directions" in by["F3"].reason
     assert by["F4"].status == "record" and "hypothesis" in by["F4"].reason
-    assert by["F5"].status == "proposal" and "cluster" in by["F5"].reason
+    assert by["F5"].status == "record" and "cluster" in by["F5"].reason
     assert by["F6"].status == "proposal" and "fewer than two" in by["F6"].reason
     f7 = [p for p in planned if p.finding.id == "F7"]
     assert f7[0].status == "proposal" and f7[0].reason == "legal proposal"
@@ -407,6 +408,31 @@ def test_a_rewrite_that_turns_a_link_around_fails_the_unit(plain_run, tmp_path, 
 
 
 @needs_pf
+def test_a_claim_rewrite_is_a_passage_edit_first(plain_run, tmp_path, monkeypatch):
+    """2026-10-27: a claim rewrite reaches every claim it is held against
+    for isolation, so only the words the finding names change; a passage
+    edit that fails both tries falls back to a whole rewrite."""
+    def run(edit_fails):
+        st = _state(plain_run, tmp_path)
+        before = st.d.glossary["K"]
+        res = ReviewResult(verdict="not_ready", findings=[
+            _finding(1, "major", ReviewAction(type="rewrite_claim", items=["K"]))])
+        units, _ = R.prescreen(st, res)
+        monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+        if edit_fails:
+            import nl_wrapper.annotate as A
+            monkeypatch.setattr(A, "edit_node", lambda *a, **k: (_ for _ in ()).throw(
+                ValueError("passage edit failed")))
+        assert R.execute_unit(st, units[0])
+        return st, before
+    st, before = run(edit_fails=False)
+    assert st.edits[-1]["claim_edits"] == {"K": "passage"}
+    assert st.d.glossary["K"].startswith(before.rsplit(" ", 1)[0])
+    st, _ = run(edit_fails=True)
+    assert st.edits[-1]["claim_edits"] == {"K": "whole"}
+
+
+@needs_pf
 def test_a_gate_follows_a_shifted_link(plain_run, tmp_path):
     st = _state(plain_run, tmp_path)
     g, s_, t = next(k for k in st.d.gate_keys if R.link_band(st.d.emap[(k[1], k[2])]) < 6)
@@ -523,3 +549,134 @@ def test_a_second_rewrite_of_one_element_in_a_round_fails(plain_run, tmp_path):
     units, _ = R.prescreen(st, res)
     assert R.execute_unit(st, units[0]) is False
     assert "already rewritten this round" in units[0][0].reason
+
+
+# ── structure edits, carried out (2026-10-27) ───────────────────────────────
+
+@needs_pf
+def test_structure_adapters_keep_every_starting_credence():
+    """Adding a link or removing a claim moves no starting credence (R2,
+    asserted in the adapters)."""
+    from nl_wrapper import causal_graph as cg
+
+    def fresh():
+        return cg.graph_from_document(SHOWCASE.read_text())
+    g = fresh()
+    c0 = cg._credences(g)
+    cg.add_link(g, "A0", "A2", 1.5)
+    cg.check_document(g)
+    assert cg.edge_weight(g, "A0", "A2") == pytest.approx(1.5)
+    assert cg._credences(g) == pytest.approx(c0)
+    g = fresh()
+    cg.remove_claim(g, "K")
+    cg.check_document(g)
+    assert cg._credences(g) == pytest.approx({n: c for n, c in c0.items() if n != "K"})
+
+
+def _legal(st, t, cands):
+    for items in cands:
+        a = ReviewAction(type=t, items=list(items), to_band="moderate", direction="promotes")
+        if R.check_proposal(st, a) is None:
+            return a
+    raise AssertionError(f"no legal {t} on the showcase")
+
+
+def _mock_new_links(st):
+    """The oracle mock knows the original document's links; a link the
+    review adds is written from its live numbers."""
+    import re
+
+    from nl_wrapper import pipeline
+    from nl_wrapper.schemas import ChunkEdgeFactors, EdgeFactors
+    real = st.d.client._mock
+
+    def mock(kind, schema, system, user):
+        pairs = list(zip(re.findall(r"source (\S+)", user), re.findall(r"target (\S+)", user)))
+        if kind == "edge_reasons":
+            e = st.d.emap
+            return ChunkEdgeFactors(reasons=[EdgeFactors(
+                source=a, target=b,
+                if_true=pipeline._mock_factor_clause(e[(a, b)]["up"], True),
+                if_false=pipeline._mock_factor_clause(e[(a, b)]["down"], False))
+                for a, b in pairs])
+        return real(kind=kind, schema=schema, system=system, user=user)
+    st.d.client._mock = mock
+
+
+def _run(st, finding):
+    units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[finding]))
+    R.build_notes(st, planned)
+    return units, planned
+
+
+@needs_pf
+def test_a_legal_add_edge_is_carried_out(plain_run, tmp_path):
+    from nl_wrapper import causal_graph as cg
+    st = _state(plain_run, tmp_path)
+    nodes = [n["id"] for n in st.d.graph["nodes"]]
+    a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes if x != y])
+    c0 = cg._credences(cg.graph_from_document(st.doc))
+    _mock_new_links(st)
+    units, planned = _run(st, _finding(1, "major", a))
+    assert planned[0].status == "pending" and len(units) == 1
+    assert R.execute_unit(st, units[0]), planned[0].reason
+    k = tuple(a.items)
+    assert k in st.d.emap and st.d.relations.get(k)
+    doc = R.document_text(st)
+    g = cg.graph_from_document(doc)
+    assert cg._credences(g) == pytest.approx(c0)
+    assert k[0] in {p.id for p in g[k[1]].parents}
+    rec = st.edits[-1]
+    assert rec["structure"][0]["action"] == "add_edge"
+    assert rec["impact"]["shift_bits"] <= R.STRUCTURE_MAX_SHIFT_BITS
+
+
+@needs_pf
+def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tmp_path,
+                                                                   monkeypatch):
+    """A legal link wins over a claim rewrite; over the impact limit its
+    unit fails, nothing is kept, and the rewrite runs as the alternative."""
+    st = _state(plain_run, tmp_path)
+    nodes = [n["id"] for n in st.d.graph["nodes"]]
+    a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes if x != y])
+    rw = ReviewAction(type="rewrite_claim", items=[a.items[1]])
+    f = _finding(1, "major", rw, fallback=a)
+    units, planned = _run(st, f)
+    assert planned[0].action.type == "add_edge"
+    assert [b.type for b, _fb in planned[0].alts] == ["rewrite_claim"]
+    monkeypatch.setattr(R, "STRUCTURE_MAX_SHIFT_BITS", -1.0)
+    graph0, doc0, emap0 = st.d.graph, st.doc, set(st.d.emap)
+    assert R.execute_unit(st, units[0]) is False
+    assert "full-reveal" in planned[0].reason
+    assert st.d.graph is graph0 and st.doc == doc0 and set(st.d.emap) == emap0
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    alts = R.alternative_units(st, planned)
+    assert [u[0].action.type for u in alts] == ["rewrite_claim"]
+    assert R.execute_unit(st, alts[0])
+
+
+@needs_pf
+def test_delete_node_is_carried_out_and_delete_edge_is_a_proposal(plain_run, tmp_path):
+    from nl_wrapper import causal_graph as cg
+    st = _state(plain_run, tmp_path)
+    c0 = cg._credences(cg.graph_from_document(st.doc))
+    a = _legal(st, "delete_edge", list(st.d.emap))
+    _units, planned = _run(st, _finding(1, "major", a))
+    assert planned[0].status == "proposal"
+    nodes = [n["id"] for n in st.d.graph["nodes"]]
+    b = _legal(st, "delete_node", [(x,) for x in nodes])
+    x = b.items[0]
+    units, _ = _run(st, _finding(2, "critical", b))
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert x not in st.d.glossary and x not in st.d.owner
+    assert not any(x in kk for kk in st.d.relations) and x not in st.d.evidence_texts
+    g = cg.graph_from_document(R.document_text(st))
+    c1 = cg._credences(g)
+    assert c1 == pytest.approx({n: c for n, c in c0.items() if n != x})
+
+
+def test_an_added_links_direction_reads_its_word_forms():
+    """2026-10-27 pier9 replay: the review wrote "promoting"."""
+    for w, want in (("promotes", "promotes"), ("promoting", "promotes"),
+                    ("Inhibiting", "inhibits"), ("lowers", "inhibits"), ("sideways", "")):
+        assert R._direction(ReviewAction(type="add_edge", direction=w)) == want

@@ -684,6 +684,106 @@ def set_edge_weights(graph, target, new_weights, *, keep_credence=True):
             "gates": gate_rec, "credence": (before, after)}
 
 
+def _claims(graph):
+    from probability_flow.evidence import Evidence
+    return [v for v in graph.variables if not isinstance(v, Evidence)]
+
+
+def _credences(graph):
+    return {v.id: starting_credence(graph, v) for v in _claims(graph)}
+
+
+def _same_credences(before, graph, what):
+    after = _credences(graph)
+    moved = {k: (before[k], after[k]) for k in after
+             if k in before and abs(after[k] - before[k]) > 1e-9}
+    if moved:
+        raise AssertionError(f"{what}: starting credences moved {moved}")
+
+
+def add_link(graph, source, target, bits):
+    """Add the causal link `source -> target` carrying `bits`. pf extends
+    the target's additive CPD at weight 0; the weight is then set through
+    `set_edge_weights`, whose baseline shift keeps the target's starting
+    credence. No other starting credence can move (every claim folds its
+    causes at their implicit priors), and that is asserted."""
+    before = _credences(graph)
+    _additive(graph, target)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        graph.add_edge(_var(graph, source), _var(graph, target))
+    rec = set_edge_weights(graph, target, {source: bits})
+    _same_credences(before, graph, f"adding {source} -> {target}")
+    return rec
+
+
+def _drop_compensated(graph, target, source):
+    """(target, its baseline before, after, the dropped weight) — the baseline
+    that keeps `target`'s starting credence once `source`'s weight is gone:
+    logit2(b') = logit2(b) + q·w."""
+    v, cpd = _additive(graph, target)
+    w = float(cpd.weight(_var(graph, source)))
+    b = float(cpd.baseline)
+    b_new = sigmoid2(logit2(b) + _q_of(_var(graph, source)) * w)
+    if not 0.0 < b_new < 1.0:
+        raise ValueError(f"{target}: the compensating baseline left (0, 1)")
+    return v, b, b_new, w
+
+
+def _settle(v, b_new):
+    """For an outcome of a removed claim: the compensated baseline, or —
+    when `v` has no cause left — a root whose prior is that same number
+    (with no parent the baseline IS the starting credence). True when `v`
+    became a root."""
+    from probability_flow.evidence import Evidence
+    if [p for p in v.parents if not isinstance(p, Evidence)]:
+        v.cpd.set_baseline(b_new)
+        return False
+    v.set_prior(b_new)
+    return True
+
+
+def remove_claim(graph, claim):
+    """Remove `claim` with its report and every link at it (pf
+    `remove_variable`); each of its outcomes keeps its starting credence
+    through the R2 baseline shift. Outcomes must be additive and the claim
+    no gate source or gated link's end — the review's legality check rules
+    those out first; this refuses them again."""
+    from probability_flow.evidence import Evidence
+    v = _var(graph, claim)
+    kids = [c for c in v.children if not isinstance(c, Evidence)]
+    for c in kids:
+        _vc, cpd = _additive(graph, c.id)
+        if any(gt.modulates is v or gt.source is v for gt in cpd.gates):
+            raise ValueError(f"{claim} is a gate source or a gated link's cause at {c.id}")
+    for p in v.parents:
+        if isinstance(p, Evidence):
+            continue
+        pc = graph._cpd(v)
+        if hasattr(pc, "gates") and any(gt.source is p for gt in pc.gates):
+            raise ValueError(f"{claim} is the outcome of a gated link")
+    before = _credences(graph)
+    comp = [_drop_compensated(graph, c.id, claim) for c in kids]
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        graph.remove_variable(v)
+    rec = {}
+    for vc, b, b_new, w in comp:
+        rec[vc.id] = {"baseline": (b, b_new), "weight": w, "now_root": _settle(vc, b_new)}
+    before.pop(claim, None)
+    _same_credences(before, graph, f"removing {claim}")
+    return {"outcomes": rec}
+
+
+def full_reveal_credence(graph, claim):
+    """P(`claim` true) with every claim revealed and every report as the
+    document observes it — where the reveal game ends."""
+    shown = _reveal().induce(graph, revealed=set(_claims(graph)))
+    return float(shown.by_id(claim).posterior().p(True))
+
+
 def report_rows(graph, claim):
     """(p_if, p_if_not) of `claim`'s virtual-evidence node."""
     v = _var(graph, claim)

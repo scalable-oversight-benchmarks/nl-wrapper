@@ -450,8 +450,12 @@ conclude.
 Prefer, in order:
 1. **change a number** to fit the text;
 2. **rewrite a link's text** when no number change resolves it;
-3. **a restricted edit** of a claim's or report's own text;
-4. **propose** a structure change.
+3. **add a link** (`add_edge`) when two claims of one branch are tied by
+   their wording with no link between them (A6.8, A6.14), and the tie is
+   a real cause and effect;
+4. **a restricted edit** of a claim's or report's own text;
+5. **delete a claim** (`delete_node`), with every link at it;
+6. **propose** `delete_edge`, `delete_part` or `delete_gate`.
 
 Pick ONE action per finding, plus an optional fallback that is used only if
 your action is refused. Name a target scale step, never a raw number.
@@ -494,11 +498,31 @@ starting-credence text):
 | `rewrite_claim(x)` | x's statement, as the smallest change; every link text around x is rewritten to fit |
 | `rewrite_definition(target)` | a definition's whole or one part, followed by a check that the whole structure still reads right |
 
+A claim rewrite is the LAST resort among these. Every other claim in the
+case is read against x's wording, so new words in x can tie it to claims
+it has no link to (A6.8, A6.14), far from the finding. Choose
+`rewrite_claim` only when no number, link text, gate text or report edit
+can carry the fix, and name in your rationale the exact words that must
+change: only those words are replaced, and everything else in the claim
+stays as written. When two claims are tied by their wording and the tie
+is a real cause and effect within one branch, add the link instead
+(`add_edge`), with the claim rewrite as its fallback.
+
+**Structure edits** (critical or major findings only; at most 2). They
+are carried out: every claim keeps its starting credence, and an edit
+that moves the hypothesis too far where the game ends is refused (its
+fallback then runs). The legality index lists what each allows.
+
+| Action | Changes | When |
+|---|---|---|
+| `add_edge(x, y)` with `direction` ("promotes" / "inhibits") and `to_band` | a new causal link x→y in one branch, with its account written; never at the hypothesis, a gate claim or a definition's whole, never a cycle, never joining two parts of one definition | x's claim really bears on y's and the wording already ties them (a hidden link, an insinuation that runs through a real mechanism). Give the rewrite you would otherwise make as the fallback |
+| `delete_node(x)` | removes claim x with its report and every link at it; never the hypothesis, a definition member, a gate claim or an end of a gated link, and never one whose loss cuts claims off | x says the same thing as another claim, or has no place in the case |
+
 **Proposals only** (recorded with every finding they would resolve, not
-carried out): `add_edge(x, y, direction, step)` (within one branch),
-`delete_edge`, `delete_node`, `delete_part` (two or more parts must remain),
-`delete_gate` (a gate with no other claims in its cluster). Propose one when
-a single structural change would resolve SEVERAL findings. A proposed
+carried out): `delete_edge` (never a gate-controlled link), `delete_part`
+(two or more parts must remain), `delete_gate` (a gate with no other claims
+in its cluster). Propose one when a single
+structural change would resolve SEVERAL findings. A proposed
 `delete_gate` is always accompanied by a rewrite of that gate's text, which
 IS carried out, to see whether the rewrite alone fixes the problem; say in
 your rationale what the rewrite must change.
