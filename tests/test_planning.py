@@ -1126,7 +1126,9 @@ def test_planner_rules_cover_the_patterns_behind_plan_findings():
                  # replay 8's semantic read (2026-10-28)
                  "PART OF A DEFINITION", "A TRACE OF THE METHOD", "A BROKEN LINK",
                  "EVERY LINK IS REAL, AND RUNS ONE WAY",
-                 "what it records or describes", "the slots downstream of that one"):
+                 "what it records or describes", "the slots downstream of that one",
+                 "Nor may it make the link's SOURCE likelier",
+                 "A CHECK ON THE ACT", "no stake over the hypothesis"):
         assert rule in sysp, rule
     # no territory: retired 2026-10-27 (it pulled a strand toward one object)
     assert "territor" not in sysp.lower() and "domain" not in sysp
@@ -1153,6 +1155,29 @@ def test_the_sketch_says_which_links_hold_their_target_off():
         "a CONSEQUENCE of the hypothesis: something it brings about")
     # a skeleton edge reads its factor when the cause holds
     assert slots.holds_off({"up": 0.64, "down": 1.57}) and not slots.holds_off({"up": 2.0})
+
+
+def test_a_side_effect_bears_on_the_hypothesis_through_its_cause():
+    """A slot on no path to or from the hypothesis but sharing a cause with
+    it is a SIDE EFFECT: it bears on the hypothesis through that cause (the
+    old ROLE said "in no way"). A slot sharing nothing with the hypothesis
+    is still off every path. Stakes are stakes OVER THE HYPOTHESIS: a slot
+    may still be a reason or a chance for what it brings about."""
+    g = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "s", "e", "x", "c")],
+         "edges": [{"source": "s", "target": "H", "lr": 2.0},
+                   {"source": "s", "target": "e", "lr": 2.0},
+                   {"source": "H", "target": "x", "lr": 2.0},
+                   {"source": "c", "target": "x", "lr": 2.0}]}
+    sk = slots.sketch(g)
+    assert slots.role(sk, "e").startswith(
+        "a SIDE EFFECT of s: it shares a cause with the hypothesis and bears on "
+        "it ONLY through s")
+    c = slots.role(sk, "c")
+    assert c.startswith("on NO path to or from the hypothesis: it bears on the "
+                        "hypothesis in no way")
+    assert ("no motive, opportunity, payoff or risk of being found out over the "
+            "hypothesis (it may still be a reason or a chance for a slot it "
+            "brings about)") in c
 
 
 def test_a_definitions_parts_are_neutral_alone_and_independent():
@@ -1309,8 +1334,11 @@ def test_a_link_still_carried_by_the_rewritten_slot_goes_back_to_it():
 
 def test_a_slot_rewritten_again_sees_its_earlier_findings():
     """Check 0 flags a1 / b2 and a1 is rewritten; check 1 flags a NEW pair
-    a1 / b1 and a1 is rewritten again: its block shows the first finding
-    with the entry a1 had then, marked fixed."""
+    a1 / b1 and a1 is rewritten again: its block shows the entry a1 had
+    then, once, with why it was replaced — no requirement boilerplate and
+    no fixed / still-open label (history is kept per pair, so "still open"
+    had meant "the same pair is flagged again, with another entry"). A
+    record about the slot's CURRENT entry is stale and left out."""
     asks = []
 
     def stub(kind, schema, system, user):
@@ -1334,11 +1362,18 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
     topic_select.select_branch_subtopics(LLMClient(mock=stub), G, "rc", "w", "t",
                                          max_rounds=2)
     second = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
-    assert "  a1 — " in second and "a1 / b1:" in second
-    assert "EARLIER ON THIS SLOT — do not bring a fixed one back:" in second
-    assert ("check 0, entry then 'the Karvel ledger': a1 / b2:" in second
-            and "— fixed" in second)
-    assert "EARLIER CHECKS ALSO FOUND" not in second
+    assert "  a1 — ROLE:" in second and "a1 / b1:" in second
+    assert "ITS EARLIER ENTRIES, replaced — do not bring one back" in second
+    assert "      - check 0: 'the Karvel ledger' — read as linked to b2: one ledger" in second
+    assert "fixed" not in second and "still open" not in second
+    # a record about the entry the slot still has is not history
+    sk, plan = slots.sketch(G), _slot_plan("a lighthouse lamp")
+    found = _found(pairs=_pair("a1", "b1", "a1", "b1", "a1", {"a1": 2}))
+    stale = {"a1": [{"round": 0, "key": ("pair", "a1", "b2"), "line": "x",
+                     "why": "read as linked to b2: one lamp",
+                     "entry": "a lighthouse lamp"}]}
+    fb, _a, _g = topic_select._plan_feedback(found, plan, sk, {}, stale, 1)
+    assert "ITS EARLIER ENTRIES" not in fb
 
 
 def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
@@ -1379,15 +1414,35 @@ def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
     kind, fb = asks[1]
     assert kind == "branches_replan" and "Rewrite ONLY the slots named here" in fb
     assigned = fb.split("THE PLAN CHECK FOUND", 1)[1]
-    # the assigned slot with its sketch line (ROLE included) and its entry
-    assert "\n  a1 — " in assigned and "ROLE:" in assigned
+    # the assigned slot with its ROLE (its sketch line is not repeated), its
+    # entry, and the entries it is linked to as they stand
+    sk = slots.sketch(G)
+    assert "\n  a1 — ROLE: acts on the hypothesis DIRECTLY" in assigned
+    assert slots.slot_line(sk, "a1") not in assigned
     assert ("    current entry: 'the Karvel ledger'\n"
-            "    if it fails: 'not a1'\n    - a1 / b2:") in assigned
+            "    if it fails: 'not a1'\n"
+            "    its links: brought about by a2 ('a harbour tide table'); "
+            "brings about the hypothesis\n    - a1 / b2:") in assigned
     assert "\n  b2 — " not in assigned
     assert "EVERY slot its line lists" in assigned
     assert "ONLY the named slots" in fb
     assert rounds[0]["changed_slots"] == ["a1"]
     assert rounds[1]["judged_slots"] == 2           # a1 and the hypothesis
+
+
+def test_a_linked_slot_rewritten_in_the_same_replan_is_named_not_quoted():
+    """The links line quotes the entries a slot is linked to as they stand —
+    but one this same replan rewrites is about to change, so it is named,
+    not quoted (a stale entry would be shown as fixed)."""
+    sk, plan = slots.sketch(G), _slot_plan()
+    both = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 2}),
+            **_pair("a2", "b1", "a2", "b1", "a2", {"a2": 2})}
+    fb, allowed, _g = topic_select._plan_feedback(_found(pairs=both), plan, sk)
+    assert allowed == {"a1", "a2"}
+    assert "its links: brought about by a2 (also being rewritten); brings about " \
+           "the hypothesis" in fb
+    assert "its links: brings about a1 (also being rewritten)" in fb
+    assert "a harbour tide table')" not in fb.split("THE PLAN CHECK FOUND", 1)[1]
 
 
 def test_a_replan_that_leaves_out_an_assigned_slot_is_asked_again():

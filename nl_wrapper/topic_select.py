@@ -115,7 +115,9 @@ failed it in these ways, above all:
     allow it. MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL: only a
     slot that acts on the hypothesis DIRECTLY may carry them — a remote
     berth, a missing checker, a lodged duplicate or a duty charge anywhere
-    else fails. That includes a PART OF A DEFINITION: the hypothesis hangs
+    else fails. A reason or a chance for what a slot brings about (why an
+    owner sold, why a master took to the boats) is that link's own material,
+    no stake over the hypothesis. That includes a PART OF A DEFINITION: the hypothesis hangs
     on the whole, so a part that carries a share of the stake still moves
     the bet when the whole fails — each part is neutral on its own, and the
     stake appears only in their combination.
@@ -135,6 +137,15 @@ failed it in these ways, above all:
     quantities in it): at most one consequence slot reads it, and no other
     slot reads it again; the slots downstream of that one may follow from
     what it reads.
+  - A CHECK ON THE ACT: a consequence or a slot off every path is a way the
+    act would be checked or caught — an audit, a recount, a survey, a call-in,
+    a settlement that sets figures against each other — or says whether it
+    was caught. A check that stood waiting reads as a reason not to act, and
+    being caught varies with the watch kept (an opportunity in another
+    slot): either way it tells about the hypothesis, or that slot, by a route
+    the sketch does not draw. A risk of being found out is a DIRECT cause's
+    material, as a deterrent; a consequence says what the act led to in the
+    world.
   - A TRACE OF THE METHOD: a consequence records HOW the act was done — an
     erasure, a hand, a tool, a route — and so varies with whatever made
     that method possible (an opportunity in another slot), telling about
@@ -257,7 +268,13 @@ conditions; never another state of an object a strand is about, never a
 discretionary act by an actor any strand reads, and never a check on the
 documents or the people the strands are about. It may name the gated
 link's own arrangements, institutions or apparatus with the names the
-link's ends use, and it argues neither for nor against either end.
+link's ends use, and it argues neither for nor against either end. Nor may
+it make the link's SOURCE likelier or less likely: a rule, custom or
+requirement that presupposes the source's condition, or would bring it
+about, tells about it (an approval needed before a procedure changes says
+something about whether it changed; a law requiring a register entry says
+something about the custom it regulates). A gate holds or fails whatever
+the source does.
 
 LITERAL, NEVER ARGUMENTATIVE. Entries name SUBJECT MATTER
 — places, objects, records, procedures, arrangements, conditions, acts and
@@ -826,6 +843,72 @@ def assign_changes(findings, sk, plan, tried=None):
             "hubs": hubs}
 
 
+def _why(sk, key, f, n):
+    """Why a finding cost slot `n` its entry, in a few words — what the
+    history shows (the full requirement is in the slot's line)."""
+    def name(x):
+        return "the hypothesis" if x == sk["hyp"] else x
+    if key[0] == "pair":
+        other = key[2] if n == key[1] else key[1]
+        return f"read as linked to {name(other)}: {_clip(f.get('inference', ''))}"
+    if key[0] == "link":
+        return f"its link with {name(key[2])} did not hold: {_clip(f.note)}"
+    if key[0] == "xref":
+        return f"pointed at {name(key[2])}: {_clip(f.note)}"
+    if key[0] == "obj":
+        return f"its strand read as one object: {_clip(f.note)}"
+    return f"argumentative: {_clip(f.note)}"
+
+
+def _clip(s, n=160):
+    """`s` cut at a word boundary to about `n` characters."""
+    s = " ".join(str(s or "").split())
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + " …"
+
+
+def _links_line(sk, plan, n, rewritten):
+    """The entries `n` is linked to, by kind and direction, as they stand:
+    a linked slot this same replan rewrites is named, not quoted (its entry
+    is about to change)."""
+    hyp, par, ch, off = sk["hyp"], sk["parents"], sk["children"], sk.get("off", set())
+    ent = slots.entries_of(plan)
+
+    def show(xs):
+        out = []
+        for x in sorted(xs, key=slots._nat):
+            if x == hyp:
+                out.append("the hypothesis")
+            elif x in rewritten:
+                out.append(f"{x} (also being rewritten)")
+            else:
+                out.append(f"{x} ({ent.get(x, '')!r})")
+        return "; ".join(out)
+    parts = set(sk["defs"].get(n, ("", []))[1])
+    wholes = {w for w, (_o, ps) in sk["defs"].items() if n in ps}
+    gate_of = {(s, t) for (s, t), ucs in sk["gated"].items() if n in ucs}
+    gated_in = {g for (_s, t), ucs in sk["gated"].items() if t == n for g in ucs}
+    causes = set(par.get(n, ())) - parts - gated_in
+    effects = set(ch.get(n, ())) - wholes - {t for _s, t in gate_of}
+    bits = []
+    if parts:
+        bits.append(f"made of its parts {show(parts)}")
+    if wholes:
+        bits.append(f"a part of {show(wholes)}")
+    for s, tt in sorted(gate_of):
+        bits.append(f"gates the link {s} -> {tt}: {show([s, tt])}")
+    if causes - {c for c in causes if (c, n) in off}:
+        bits.append(f"brought about by {show({c for c in causes if (c, n) not in off})}")
+    if {c for c in causes if (c, n) in off}:
+        bits.append(f"held off by {show({c for c in causes if (c, n) in off})}")
+    if {e for e in effects if (n, e) not in off}:
+        bits.append(f"brings about {show({e for e in effects if (n, e) not in off})}")
+    if {e for e in effects if (n, e) in off}:
+        bits.append(f"holds off {show({e for e in effects if (n, e) in off})}")
+    if gated_in:
+        bits.append(f"its link from a cause is gated by {show(gated_in)}")
+    return "    its links: " + "; ".join(bits) if bits else ""
+
+
 def remember(history, findings, sk, plan, rnd):
     """Add this check's findings to every slot they name: {slot: [{"round",
     "key", "line", "entry"}]} — the entry as it stood when found, so a later
@@ -851,7 +934,8 @@ def remember(history, findings, sk, plan, rnd):
         for n in names:
             if n != sk["hyp"]:
                 history.setdefault(n, []).append(
-                    {"round": rnd, "key": key, "line": line, "entry": ent.get(n, "")})
+                    {"round": rnd, "key": key, "line": line,
+                     "why": _why(sk, key, f, n), "entry": ent.get(n, "")})
 
 
 def _shape_feedback(one_obj, plan, sk):
@@ -895,26 +979,31 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
     """(feedback, slot ids, assignment) for a slot replan: the complete
     previous plan; this check's slot-level findings, EACH ASSIGNED TO ONE
     SLOT by `assign_changes` — the only slots the replan may rewrite;
-    under each of them a WATCH line for every kept hub it was paired with,
-    and its HISTORY — every finding it was part of in
-    earlier checks, with the entry it had then, marked fixed (do not bring
-    it back) or still open. A strand's shape is the shape phase's
-    (`_shape_feedback`)."""
+    under each of them its ROLE (its full line is in the sketch above), the
+    entries it is linked to as they stand (a linked slot rewritten in the
+    same replan named, not quoted), a WATCH line for every kept hub it was
+    paired with, and its earlier entries — each once, with why it was
+    replaced (records about its current entry are stale and left out). A
+    strand's shape is the shape phase's (`_shape_feedback`)."""
     asg = assign_changes(findings, sk, plan, tried)
     by_slot = asg["by_slot"]
-    current = set(_finding_keys(findings))
     ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
     fb = ["YOUR PREVIOUS PLAN, in full:", *plan_lines(plan, sk), "",
           "THE PLAN CHECK FOUND these problems, each assigned to ONE slot. "
           "Rewrite ONLY the slots named here; every other entry is kept "
           "exactly as written, whatever you return — so "
           "fix each problem inside the slot it is assigned to. For each "
-          "slot: its sketch line (with its ROLE), its current entry, what the "
-          "check found, and what earlier checks found on it."]
+          "slot: its ROLE (its full line is in THE CASE'S SLOTS above), its "
+          "current entry, the entries it is linked to as they stand (one "
+          "marked \"also being rewritten\" changes in this replan too: keep "
+          "the link with what you write for it), what the check found, and "
+          "the entries it had before."]
     for n in sorted(by_slot, key=slots._nat):
-        fb += ["", slots.slot_line(sk, n),
+        links = _links_line(sk, plan, n, set(by_slot))
+        fb += ["", f"  {n} — ROLE: {slots.role(sk, n)}",
                f"    current entry: {ent.get(n, '')!r}",
-               f"    if it fails: {alt.get(n, '')!r}"]
+               f"    if it fails: {alt.get(n, '')!r}",
+               *([links] if links else [])]
         fb += [f"    - {ln}" for ln in by_slot[n]]
         for h, k in sorted(asg["hubs"].get(n, {}).items()):
             fb.append(f"    WATCH {h}: it sits in {k} of this check's linked "
@@ -922,13 +1011,19 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
                       f"({ent.get(h, '')!r}) is one several slots keep "
                       f"reaching for. Write this slot so it neither names, "
                       f"nor describes, nor depends on anything in it.")
-        past = [r for r in (history or {}).get(n, []) if r["round"] < rnd]
-        if past:
-            fb.append("    EARLIER ON THIS SLOT — do not bring a fixed one back:")
-            for r in past:
-                state = "still open" if r["key"] in current else "fixed"
-                fb.append(f"      - check {r['round']}, entry then "
-                          f"{r['entry']!r}: {r['line']} — {state}")
+        # the entries this slot had before, each once with why it went; a
+        # record about the CURRENT entry is stale (this check's findings
+        # say what holds now)
+        gone = {}
+        for r in (history or {}).get(n, []):
+            if r["round"] < rnd and r["entry"] and r["entry"] != ent.get(n):
+                gone.setdefault(r["entry"], (r["round"], []))[1].append(
+                    r.get("why") or r["line"])
+        if gone:
+            fb.append("    ITS EARLIER ENTRIES, replaced — do not bring one back "
+                      "or reach for the same thing in other words:")
+            for e, (r0, whys) in sorted(gone.items(), key=lambda kv: kv[1][0]):
+                fb.append(f"      - check {r0}: {e!r} — " + "; ".join(dict.fromkeys(whys)))
     fb += ["", "Write each named slot a NEW entry that passes THE TEST against "
                "the hypothesis and EVERY slot its line lists — not only the "
                "slot named in its finding. Remove the words the finding quotes "
@@ -937,7 +1032,9 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
                "the fix is a different subject that still plays the slot's "
                "ROLE and keeps every link its line names real, in the "
                "direction the line gives — never a subject cut off from its "
-               "own causes or effects."]
+               "own causes or effects. It must still be what its causes bring "
+               "about and still act on what it brings about: a slot that "
+               "reaches the hypothesis through it stays covered only so."]
     return "\n".join(fb), set(by_slot), asg
 
 

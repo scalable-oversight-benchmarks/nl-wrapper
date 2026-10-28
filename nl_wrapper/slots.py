@@ -86,8 +86,13 @@ def _names(sk, ids, last="and"):
             if len(names) > 1 else "".join(names))
 
 
-#: what a slot may never carry unless it acts on the hypothesis directly
-_STAKES = "no motive, opportunity, payoff or risk of being found out"
+#: what a slot may never carry unless it acts on the hypothesis directly —
+#: stakes OVER THE HYPOTHESIS: a reason or a chance for something a slot
+#: brings about is that link's own material (a co-cause may be why a
+#: consequence happened)
+_STAKES = ("no motive, opportunity, payoff or risk of being found out over "
+           "the hypothesis (it may still be a reason or a chance for a slot "
+           "it brings about)")
 
 
 def role(sk, n):
@@ -168,6 +173,14 @@ def role(sk, n):
         return (f"bears on the hypothesis ONLY through {_names(sk, via)}: a "
                 f"consequence of {'it' if len(via) == 1 else 'them'} — never a "
                 f"fresh sign of the hypothesis; {_STAKES}")
+    # a SIDE EFFECT: no path to or from the hypothesis, but a cause it
+    # shares with it (it bears on the hypothesis through that cause)
+    shared = anc.get(n, set()) & up
+    if shared:
+        via = [p for p in par.get(n, ()) if p in up or anc.get(p, set()) & up]
+        return (f"a SIDE EFFECT of {_names(sk, via)}: it shares a cause with "
+                f"the hypothesis and bears on it ONLY through {_names(sk, via)} "
+                f"— never a sign of the hypothesis; {_STAKES}")
     return ("on NO path to or from the hypothesis: it bears on the hypothesis "
             f"in no way — {_STAKES}, nor any sign of it")
 
