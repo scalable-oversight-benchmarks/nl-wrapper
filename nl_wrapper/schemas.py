@@ -619,6 +619,17 @@ class PermissionVerdict(BaseModel):
     reason: str = ""
 
 
+class ClaimEditCheck(BaseModel):
+    """The check on one claim rewrite that brought in new words (review,
+    2026-10-28): what kind of edit it is, and which claims the new words tie
+    it to beyond the case's links. `kind` is REQUIRED: a missing answer must
+    never read as a harmless edit."""
+    kind: str                          # subtractive / substitutive / additive
+    new_content: str = ""              # additive: what the new words add
+    ties: List[str] = []               # claim ids
+    reason: str = ""
+
+
 class StanceList(BaseModel):
     """The editing review's stances on automated findings it left out."""
     findings_list: List[FindingStance] = []

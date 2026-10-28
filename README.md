@@ -349,19 +349,27 @@ Two principles govern every edit:
 
 | Kind | Actions | Notes |
 |---|---|---|
-| number edits (preferred; ≤ 10) | `shift_weight` (a link to a band at most 2 steps away), `swap_weights` (two same-direction causes of one outcome), `shift_report`, `flip_sign`, `flip_report` | The number is set near the band's median, with seeded noise inside the band. Every weight edit moves the outcome's baseline so its **starting credence does not change** (checked to 1e-9). The written text is kept, band words included; templates and numeric texts follow the new number. Flips only on a clear sign mismatch between the text, read with its claims, and the number; their direction words are then fixed. Allowed on the hypothesis's links too |
+| number edits (preferred; ≤ 10) | `shift_weight` (a link to a band at most 2 steps away), `swap_weights` (two same-direction causes of one outcome), `shift_report`, `flip_sign`, `flip_report` | Critical or major findings only. The number is set near the band's median, with seeded noise inside the band. Every weight edit moves the outcome's baseline so its **starting credence does not change** (checked to 1e-9). The written text is kept, band words included; templates and numeric texts follow the new number. Flips only on a clear sign mismatch between the text, read with its claims, and the number; their direction words are then fixed. Allowed on the hypothesis's links too. Held to the full-reveal limit below; over it, the text is fitted to the number instead (the reviewer's text fallback, else the link's account or the report's observation) |
 | edge texts (no limit) | `regen_relation`, `regen_gate_text`, `regen_part_text`, `regen_report_effect` | Through the pipeline's own writers, the finding as feedback |
-| restricted (≤ 5) | `regen_credence`, `regen_observation`, `rewrite_claim`, `rewrite_definition` | Texts other texts were written against: critical or major findings only, never on the hypothesis. A claim rewrite rewrites every edge text around it and re-checks its starting-credence text and report in the same step; a definition rewrite is sanity-checked (the definition check) and fixed again before its cascade |
-| structure, carried out (≤ 2) | `add_edge` (a link within one branch, with its account written), `delete_node` (a claim with its report and every link at it) | Critical or major findings only, after a legality check. Every claim keeps its starting credence; an edit that moves the hypothesis too far where the game ends is refused and its fallback runs |
+| restricted (≤ 5) | `regen_credence`, `regen_observation`, `rewrite_claim`, `rewrite_definition` | Texts other texts were written against: critical or major findings only, never on the hypothesis. A claim rewrite rewrites every edge text around it and re-checks its starting-credence text and report in the same step. It changes only the words at fault and may remove or replace words, never add content: when it brings in new words, one check (the majority rule) asks whether they add content or tie the claim to another beyond the case's links, and either fails the edit. A definition rewrite is sanity-checked (the definition check) and fixed again before its cascade |
+| structure, carried out (≤ 2) | `add_edge` (a link within one branch, with its account written; the outcome's other link accounts are judged again and rewritten when they lean on the new cause), `delete_node` (a claim with its report and every link at it) | Critical or major findings only, after a legality check. Every claim keeps its starting credence; held to the full-reveal limit below, and over it the fallback runs |
 | structure, proposals only | `delete_edge`, `delete_part`, `delete_gate` | Checked for legality and recorded with the findings each would resolve — never carried out. A proposed `delete_gate` always comes with a rewrite of that gate's text, which is carried out |
 | `record` | | No edit; the finding is reported |
 
-Enforced in code, not only asked of the reviewer: restricted edits only on
-critical or major findings; a `rewrite_claim` on a definition's whole or part
-becomes a `rewrite_definition`; findings that compare whole branches, and
-era findings, are recorded only; a stance on every automated finding (one
-follow-up call for any left out); flips only past the permission check's
-sign question.
+Enforced in code, not only asked of the reviewer: number and restricted
+edits only on critical or major findings; a `rewrite_claim` on a
+definition's whole or part becomes a `rewrite_definition`; findings that
+compare whole branches, era findings and insinuation findings are recorded
+only (the report counts the last two, to decide later whether they get
+edits); a stance on every automated finding (one follow-up call for any
+left out); flips only past the permission check's sign question.
+
+**The full-reveal limit.** The numbers are the answer key. Every number or
+structure edit is measured by the hypothesis's credence where the game
+ends (every claim revealed, the reports as observed): a unit may move it
+by at most 0.5 bits of log-odds, and so may the round's committed edits
+together, against the graph as the review found it. Over either, the unit
+fails.
 
 Priority within a limit: severity, then the smaller change (counted from
 the graph: a number or an edge text is 1, a claim-side text 3, a rewrite's

@@ -1349,6 +1349,9 @@ def oracle_mock(graph, plan_gates=True):
                                                            reason="mock") for r in refs])
         if kind == "review_edit":
             return _mock_review_edit(user)
+        if kind == "review_claim_edit":
+            from .schemas import ClaimEditCheck
+            return ClaimEditCheck(kind="substitutive", reason="mock: no new content")
         raise ValueError(kind)
     return stub
 

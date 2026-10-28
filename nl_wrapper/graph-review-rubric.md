@@ -302,10 +302,12 @@ and says what a judge would do with it.
     details read as the deed itself). The test: with the claims that
     connect it to the hypothesis settled, either way, would a careful
     reader still learn something about the hypothesis from its wording?
-    If so, the wording carries a link the model does not have. Judge this
-    with the whole chain in view: a claim that runs against the hypothesis
-    at face value but supports it through the chain the case lays out is
-    sound.
+    If so, the wording carries a link the model does not have. Only a push
+    or pull the graph does not model is insinuation: a claim moving the
+    hypothesis through the links the case draws, whichever way and however
+    far, is the model working, and is not a finding. Judge this with the
+    whole chain in view: a claim that runs against the hypothesis at face
+    value but supports it through the chain the case lays out is sound.
 15. **The text knows the truth.** No text reveals or presumes which claims
     are actually true: no link half saying the outcome happened or did
     not, no report concluding on the hypothesis rather than stating a
@@ -442,7 +444,8 @@ conclude.
   them by design rather than repairing them, and they are yours to judge.
   For every entry, ENDORSE it (then you may act on it) or DISMISS it, with a
   reason. Findings that compare whole branches are recorded only, and so
-  are era findings (category `era`): no edit acts on them for now.
+  are era findings (category `era`) and insinuation findings (category
+  `insinuation`): no edit acts on them for now. Report them all the same.
 - **A legality index:** per item, which actions are allowed.
 
 ## B2. How to fix: numbers first
@@ -451,8 +454,8 @@ Prefer, in order:
 1. **change a number** to fit the text;
 2. **rewrite a link's text** when no number change resolves it;
 3. **add a link** (`add_edge`) when two claims of one branch are tied by
-   their wording with no link between them (A6.8, A6.14), and the tie is
-   a real cause and effect;
+   their wording with no link between them (A6.8), and the tie is a real
+   cause and effect that a modest number can carry;
 4. **a restricted edit** of a claim's or report's own text;
 5. **delete a claim** (`delete_node`), with every link at it;
 6. **propose** `delete_edge`, `delete_part` or `delete_gate`.
@@ -462,9 +465,14 @@ your action is refused. Name a target scale step, never a raw number.
 
 ## B3. The actions
 
-**Number edits.** The written text is left as it is. The template and
-numeric texts follow the new number, and the claim's starting credence is
-kept fixed automatically.
+**Number edits** (critical or major findings only: a minor finding changes
+nothing a judge concludes, so the model never moves for it). The written
+text is left as it is. The template and numeric texts follow the new
+number, and the claim's starting credence is kept fixed automatically.
+The numbers are the answer key: an edit that moves the hypothesis too far
+where the game ends, alone or with the edits before it, is refused, and
+the text is fitted to the number instead (your fallback if it is a text
+edit, else the link's account or the report's observation is rewritten).
 
 | Action | What it does | When |
 |---|---|---|
@@ -482,7 +490,7 @@ of one cause read out of order are fixed with `shift_weight`.
 
 | Action | Rewrites |
 |---|---|
-| `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, clashing co-cause accounts, underdescribed links (state the assumption or drop it), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
+| `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, clashing co-cause accounts, underdescribed links (drop the assumption; state it only when it is about the link's own two claims or the setting, never a new fact of the case), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
 | `regen_gate_text(g→y)` | the gate's sentence about the link it controls; use whenever the gate TEXT is at fault — it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). Rewrite the gate claim itself (`rewrite_claim`) only when the claim is wrong |
 | `regen_part_text(p→w)` | a definition part's text |
 | `regen_report_effect(x)` | the report's "Given this, …" clause; use when it adds facts of its own (A6.12); when the observation alone supports a different step, `shift_report` comes first (the clause then follows the new number) |
@@ -504,18 +512,24 @@ it has no link to (A6.8, A6.14), far from the finding. Choose
 `rewrite_claim` only when no number, link text, gate text or report edit
 can carry the fix, and name in your rationale the exact words that must
 change: only those words are replaced, and everything else in the claim
-stays as written. When two claims are tied by their wording and the tie
-is a real cause and effect within one branch, add the link instead
-(`add_edge`), with the claim rewrite as its fallback.
+stays as written. A claim rewrite REMOVES words (a name, a qualifier, an
+insinuating detail) or REPLACES them with words in the same role (another
+name, plain words for a term of art); it never adds a fact, detail,
+person, place, time or record. A rewrite that brings in new words is
+checked: one that adds content, or whose new words tie the claim to
+another beyond the case's links, is refused. When two claims are tied by
+their wording and the tie is a real cause and effect within one branch,
+add the link instead (`add_edge`), with the claim rewrite as its fallback.
 
 **Structure edits** (critical or major findings only; at most 2). They
 are carried out: every claim keeps its starting credence, and an edit
-that moves the hypothesis too far where the game ends is refused (its
-fallback then runs). The legality index lists what each allows.
+that moves the hypothesis too far where the game ends, alone or with the
+edits before it, is refused (its fallback then runs). The legality index
+lists what each allows.
 
 | Action | Changes | When |
 |---|---|---|
-| `add_edge(x, y)` with `direction` ("promotes" / "inhibits") and `to_band` | a new causal link x→y in one branch, with its account written; never at the hypothesis, a gate claim or a definition's whole, never a cycle, never joining two parts of one definition | x's claim really bears on y's and the wording already ties them (a hidden link, an insinuation that runs through a real mechanism). Give the rewrite you would otherwise make as the fallback |
+| `add_edge(x, y)` with `direction` ("promotes" / "inhibits") and `to_band` | a new causal link x→y in one branch, with its account written; y's other link accounts are read again and rewritten when they lean on x; never at the hypothesis, a gate claim or a definition's whole, never a cycle, never joining two parts of one definition | x's claim makes y's likelier or less likely by a real process, the wording already ties them (a hidden link), and a modest number can carry the tie. NOT for an outcome that presupposes its cause, or one that is the cause reworded, its negation or its consequence by definition: no believable strength fits that (a close pairing, A6.7) — rewrite the claim, or delete it if it duplicates the other. Give the rewrite you would otherwise make as the fallback |
 | `delete_node(x)` | removes claim x with its report and every link at it; never the hypothesis, a definition member, a gate claim or an end of a gated link, and never one whose loss cuts claims off | x says the same thing as another claim, or has no place in the case |
 
 **Proposals only** (recorded with every finding they would resolve, not
@@ -527,7 +541,8 @@ structural change would resolve SEVERAL findings. A proposed
 IS carried out, to see whether the rewrite alone fixes the problem; say in
 your rationale what the rewrite must change.
 
-**`record`**: no change. Use it for minor findings and anything the actions
+**`record`**: no change. Use it for minor findings that no link-text
+rewrite fixes, the categories recorded only (B1), and anything the actions
 cannot fix.
 
 ## B4. Output (editing review)

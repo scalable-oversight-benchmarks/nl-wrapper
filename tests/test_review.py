@@ -148,17 +148,21 @@ def test_prescreen_admits_by_severity_then_size_within_the_limit(plain_run, tmp_
     st = _state(plain_run, tmp_path)
     links = [k for k, e in st.d.emap.items() if R.link_band(e) is not None][:12]
     findings = []
+    last = len(links) - 1
     for i, (s, t) in enumerate(links):
         cur = R.link_band(st.d.emap[(s, t)])
         target = R.BAND_NAMES[cur + 1 if cur < 6 else cur - 1]
-        findings.append(_finding(i, "minor" if i == 0 else "major",
-                                 ReviewAction(type="shift_weight", items=[s, t], to_band=target)))
+        sev = "minor" if i == 0 else "critical" if i == last else "major"
+        findings.append(_finding(i, sev, ReviewAction(type="shift_weight", items=[s, t],
+                                                      to_band=target)))
     units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=findings))
     admitted = [p for u in units for p in u]
     assert len(admitted) == R.LIMITS["number"] == 10
+    assert admitted[0].finding.id == f"F{last}"                    # the critical one first
+    # a minor finding never moves the model (2026-10-28)
+    assert planned[0].status == "record" and "critical or major" in planned[0].reason
     dropped = [p for p in planned if p.status == "not_applied"]
-    assert len(dropped) == len(links) - 10
-    assert any(p.finding.severity == "minor" for p in dropped)     # the minor one goes first
+    assert len(dropped) == len(links) - 1 - 10
 
 
 @needs_pf
@@ -628,7 +632,7 @@ def test_a_legal_add_edge_is_carried_out(plain_run, tmp_path):
     assert k[0] in {p.id for p in g[k[1]].parents}
     rec = st.edits[-1]
     assert rec["structure"][0]["action"] == "add_edge"
-    assert rec["impact"]["shift_bits"] <= R.STRUCTURE_MAX_SHIFT_BITS
+    assert rec["impact"]["shift_bits"] <= R.MODEL_MAX_SHIFT_BITS
 
 
 @needs_pf
@@ -644,7 +648,7 @@ def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tm
     units, planned = _run(st, f)
     assert planned[0].action.type == "add_edge"
     assert [b.type for b, _fb in planned[0].alts] == ["rewrite_claim"]
-    monkeypatch.setattr(R, "STRUCTURE_MAX_SHIFT_BITS", -1.0)
+    monkeypatch.setattr(R, "MODEL_MAX_SHIFT_BITS", -1.0)
     graph0, doc0, emap0 = st.d.graph, st.doc, set(st.d.emap)
     assert R.execute_unit(st, units[0]) is False
     assert "full-reveal" in planned[0].reason
@@ -680,3 +684,126 @@ def test_an_added_links_direction_reads_its_word_forms():
     for w, want in (("promotes", "promotes"), ("promoting", "promotes"),
                     ("Inhibiting", "inhibits"), ("lowers", "inhibits"), ("sideways", "")):
         assert R._direction(ReviewAction(type="add_edge", direction=w)) == want
+
+
+# ── the review's 2026-10-28 rulings ─────────────────────────────────────────
+
+@needs_pf
+def test_a_number_edit_over_the_impact_limit_fits_the_text_instead(plain_run, tmp_path,
+                                                                   monkeypatch):
+    """Every model edit is held to the full-reveal limit, not only structure
+    edits; a refused flip hands its finding to the link's account."""
+    st = _state(plain_run, tmp_path)
+    k = next(iter(st.d.relations))
+    w0 = dict(st.d.emap[k])
+    units, planned = _run(st, _finding(1, "critical", ReviewAction(
+        type="flip_sign", items=list(k))))
+    assert [b.type for b, _fb in planned[0].alts] == ["regen_relation"]
+    monkeypatch.setattr(R, "MODEL_MAX_SHIFT_BITS", -1.0)
+    assert R.execute_unit(st, units[0]) is False
+    assert "full-reveal" in planned[0].reason and st.d.emap[k] == w0
+    alts = R.alternative_units(st, planned)
+    assert [u[0].action.type for u in alts] == ["regen_relation"]
+    assert "KEEP the number" in alts[0][0].action.rationale
+    assert R.execute_unit(st, alts[0]) and st.d.emap[k] == w0
+
+
+@needs_pf
+def test_the_round_limit_counts_the_edits_already_committed(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    (s1, t1), (s2, t2) = [k for k in st.d.emap if R.link_band(st.d.emap[k]) is not None][:2]
+
+    def shift(i, s, t):
+        cur = R.link_band(st.d.emap[(s, t)])
+        return _run(st, _finding(i, "major", ReviewAction(
+            type="shift_weight", items=[s, t],
+            to_band=R.BAND_NAMES[cur + 1 if cur < 6 else cur - 1])))[0][0]
+    assert R.execute_unit(st, shift(1, s1, t1))
+    assert st.edits[-1]["impact"]["round_shift_bits"] <= R.MODEL_MAX_SHIFT_BITS
+    st.h_start = 0.001                   # as if earlier edits had moved it far
+    u = shift(2, s2, t2)
+    assert R.execute_unit(st, u) is False and "the round so far" in u[0].reason
+
+
+@needs_pf
+def test_insinuation_and_era_findings_are_recorded_only(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    findings = [ReviewFinding(id=f"F{i}", severity="major", category=cat, items=["K"],
+                              action=ReviewAction(type="rewrite_claim", items=["K"]))
+                for i, cat in enumerate(("insinuation", "era"))]
+    _units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=findings))
+    assert [p.status for p in planned] == ["record", "record"]
+    assert all("advisory" in p.reason for p in planned)
+
+
+def test_a_claim_rewrites_new_words():
+    assert R._new_words("The ferry crossed at dawn", "The ferry crossed") == []
+    assert R._new_words("the boat left the mill", "the boats left the granary") == ["granary"]
+    assert R._new_words("Ada signed it", "Ada had signed it") == []
+
+
+def _claim_edit_verdict(st, verdict):
+    real = st.d.client._mock
+    seen = []
+
+    def mock(kind, schema, system, user):
+        if kind == "review_claim_edit":
+            seen.append(user)
+            return verdict
+        return real(kind=kind, schema=schema, system=system, user=user)
+    st.d.client._mock = mock
+    return seen
+
+
+@needs_pf
+@pytest.mark.parametrize("verdict, fails", [
+    (dict(kind="substitutive"), None),
+    (dict(kind="additive", new_content="a second ferry"), "adds content"),
+    (dict(kind="substitutive", ties=["H"]), "ties it to H"),
+])
+def test_a_claim_rewrites_new_words_are_checked(plain_run, tmp_path, monkeypatch,
+                                                verdict, fails):
+    from nl_wrapper.schemas import ClaimEditCheck
+    st = _state(plain_run, tmp_path)
+    gl0 = dict(st.d.glossary)
+    seen = _claim_edit_verdict(st, ClaimEditCheck(**verdict))
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=["K"])))
+    ok = R.execute_unit(st, units[0])
+    assert seen and "NEW WORDS" in seen[0]
+    if fails is None:
+        assert ok and st.edits[-1]["claim_checks"]["K"]["kind"] == "substitutive"
+    else:
+        assert not ok and fails in units[0][0].reason and st.d.glossary == gl0
+
+
+@needs_pf
+def test_add_edge_rewrites_a_co_cause_account_that_leans_on_the_new_cause(
+        plain_run, tmp_path, monkeypatch):
+    st = _state(plain_run, tmp_path)
+    nodes = [n["id"] for n in st.d.graph["nodes"]]
+    has_cause = {t for _s, t in st.d.relations}
+    a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes
+                                if x != y and y in has_cause])
+    x, y = a.items
+    zs = sorted(z for z, t in st.d.relations if t == y)
+    _mock_new_links(st)
+
+    def fake(st_, g, k):
+        if g == "edge" and k == (zs[0], y):
+            return (["-"], [{"kind": "relies_on", "relies_on": [x]}], False)
+        return ([], [], False)
+    monkeypatch.setattr(R, "_recheck", fake)
+    written = []
+    real = R._regen_relations
+
+    def spy(st_, keys, note):
+        written.append((list(keys), note))
+        return real(st_, keys, note)
+    monkeypatch.setattr(R, "_regen_relations", spy)
+    units, _ = _run(st, _finding(1, "major", a))
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    keys = [k for ks, _n in written for k in ks]
+    assert (x, y) in keys and (zs[0], y) in keys
+    assert all((z, y) not in keys for z in zs[1:])          # not leaning: left alone
+    assert any(f"{x} is now a cause of {y}" in n for _ks, n in written)

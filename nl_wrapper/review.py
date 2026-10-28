@@ -44,6 +44,7 @@ from .decoration import (
     structure_qc_report,
 )
 from .schemas import (
+    ClaimEditCheck,
     EditedClauses,
     FinalReviewResult,
     PermissionVerdict,
@@ -71,10 +72,17 @@ ALL_ACTIONS = (*NUMBER_ACTIONS, *EDGE_TEXT_ACTIONS, *RESTRICTED_ACTIONS,
 #: rewrite runs)
 STRUCTURE_EXECUTED = ("add_edge", "delete_node")
 LIMITS = {"number": 10, "restricted": 5, "structure": 2}
-#: a structure edit keeps every starting credence (R2); the most it may move
-#: the hypothesis's full-reveal credence, in bits of log-odds — beyond it the
-#: unit fails (and the finding's other action is tried)
-STRUCTURE_MAX_SHIFT_BITS = 0.5
+#: every edit that changes the model (a number or structure edit) keeps
+#: every starting credence (R2); the most it may move the hypothesis's
+#: full-reveal credence, in bits of log-odds, measured per unit AND for the
+#: round so far against the graph as the review found it (user,
+#: 2026-10-28) — beyond it the unit fails and the finding's text edit is
+#: tried instead
+MODEL_MAX_SHIFT_BITS = 0.5
+#: categories the review records but never edits (user rulings: era
+#: 2026-10-26; insinuation 2026-10-28, advisory until we see how often it
+#: is raised)
+RECORD_ONLY_CATEGORIES = ("era", "insinuation")
 K_SHIFT = 2                       # a target band at most 2 steps away
 SIZE_CAP = 50                     # claims; reports do not count
 SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
@@ -180,6 +188,12 @@ class ReviewState:
     edits: list = field(default_factory=list)     # metadata.review edits
     #: how each rewritten claim was edited: "passage" or "whole"
     claim_modes: dict = field(default_factory=dict)
+    #: each rewritten claim's edit check: {"kind", "new_words"}
+    claim_checks: dict = field(default_factory=dict)
+    #: the hypothesis's full-reveal credence as the review found it, and
+    #: after the committed units (None until a model edit is measured)
+    h_start: float = None
+    h_now: float = None
 
     @property
     def client(self):
@@ -423,9 +437,14 @@ def legality_text(leg):
             out.append(f"  {g} on {gi['link']}; cluster {', '.join(gi['cluster'])}; "
                        + ("delete_gate may be proposed" if gi["delete_gate_proposable"]
                           else "delete_gate NOT legal (other claims in its cluster)"))
+    out.append("NUMBER EDITS: critical or major findings only.")
     out.append("STRUCTURE EDITS: add_edge and delete_node are CARRIED OUT (critical or "
                "major findings; legality is checked in code); delete_edge, delete_part "
                "and delete_gate are proposals only.")
+    out.append(f"EVERY NUMBER OR STRUCTURE EDIT may move the hypothesis's credence where "
+               f"the game ends by at most {MODEL_MAX_SHIFT_BITS} bits, alone and with the "
+               f"edits before it; beyond that it is refused and the text is fitted to "
+               f"the number instead.")
     return "\n".join(out)
 
 
@@ -444,7 +463,8 @@ OUTPUT. Return:
   none). An action has `type` (one of the actions in Part B), `items` in the
   action's order, `to_band` for a shift (a scale word), `direction` for
   add_edge, `also_resolves` (other finding ids, for a structure proposal)
-  and a rationale. Use type "record" for minor findings and for anything the
+  and a rationale. Use type "record" for minor findings no link-text
+  rewrite fixes, for era and insinuation findings, and for anything the
   actions cannot fix. Name scale words, never numbers.
 Action item orders: shift_weight / flip_sign / regen_relation / add_edge /
 delete_edge: [cause, outcome]; swap_weights: [outcome, cause_a, cause_b];
@@ -537,8 +557,9 @@ class Planned:
     reason: str = ""
     size: int = 0
     fallback_used: bool = False
-    #: the finding's other legal candidates, tried in order when a structure
-    #: edit's unit fails (an add_edge chosen over a claim rewrite)
+    #: the finding's other legal candidates, tried in order when a model
+    #: edit's unit fails (an add_edge chosen over a claim rewrite; a text
+    #: rewrite when a number edit moves the hypothesis too far)
     alts: list = field(default_factory=list)
 
     @property
@@ -811,6 +832,9 @@ def _touch_keys(st, a):
         keys.add(("cred", it[0]))
     elif t == "add_edge" and len(it) == 2:
         keys |= {("link", it[0], it[1]), ("cred", it[1])}
+        # the outcome's other link accounts: rewritten in this unit when
+        # they lean on the new cause
+        keys |= {("link", z, it[1]) for z, tt in d.relations if tt == it[1]}
         quants[("w", it[0], it[1])] = t
     elif t == "delete_node" and len(it) == 1:
         x = it[0]
@@ -899,6 +923,22 @@ def gate_rewrite_for(st, a):
                                    "of the gate's text fix it? " + (a.rationale or "")).strip())
 
 
+def _text_alternative(st, a):
+    """The text rewrite that fits the text to the number when a number edit
+    is refused for moving the hypothesis too far: a link's account, or a
+    report's observation. None for a swap (two links)."""
+    keep = ("the number edit was refused (it moved the hypothesis too far where the "
+            "game ends): KEEP the number and write the text so it conveys the "
+            "number's direction and strength. ")
+    if a.type in ("flip_sign", "shift_weight"):
+        return ReviewAction(type="regen_relation", items=list(a.items),
+                            rationale=keep + (a.rationale or ""))
+    if a.type in ("flip_report", "shift_report"):
+        return ReviewAction(type="regen_observation", items=list(a.items),
+                            rationale=keep + (a.rationale or ""))
+    return None
+
+
 def prescreen(st, result):
     """Choose each finding's legal action (else its fallback, else record),
     merge actions that touch one item into units, refuse contradictions, and
@@ -931,8 +971,8 @@ def prescreen(st, result):
                 why = check_proposal(st, a)
                 if why is None and (f.severity or "").lower() not in ("critical", "major"):
                     why = "structure edits need a critical or major finding"
-                if why is None and (f.category or "").lower() == "era":
-                    why = "era findings are recorded only (no edit acts on era for now)"
+                if why is None and (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
+                    why = f"{f.category} findings are recorded only (advisory for now)"
                 if why is None and _record_only(st, f):
                     why = "it compares whole branches (a strand-level cluster finding): record only"
                 if why is None:
@@ -953,17 +993,29 @@ def prescreen(st, result):
                 continue
             a = _as_definition_rewrite(st, a)
             why = check_action(st, a)
-            if why is None and k == "restricted" and \
+            if why is None and k in ("restricted", "number") and \
                     (f.severity or "").lower() not in ("critical", "major"):
-                why = "restricted edits need a critical or major finding"
-            if why is None and k != "record" and (f.category or "").lower() == "era":
-                why = "era findings are recorded only (no edit acts on era for now)"
+                # a minor finding changes nothing a judge concludes: the
+                # model never moves for prose (user, 2026-10-28)
+                why = f"{k} edits need a critical or major finding"
+            if why is None and k != "record" and \
+                    (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
+                why = f"{f.category} findings are recorded only (advisory for now)"
             if why is None and k != "record" and _record_only(st, f):
                 why = "it compares whole branches (a strand-level cluster finding): record only"
             if why is None:
+                alts = []
+                if k == "number":
+                    # over the impact limit, the text is fitted to the
+                    # number instead: the reviewer's text fallback, else
+                    # the matching text rewrite
+                    alts = [(b, fb) for b, fb in cands[ci + 1:]
+                            if _kind(b) not in ("number", "structure")]
+                    alts = alts or [(b, True) for b in [_text_alternative(st, a)] if b]
                 chosen = Planned(finding=f, index=i, action=a, fallback_used=is_fb,
                                  status="record" if k == "record" else "pending",
-                                 size=action_size(st, a), reason="; ".join(why_not))
+                                 size=action_size(st, a), reason="; ".join(why_not),
+                                 alts=alts)
                 break
             why_not.append(f"{a.type} refused: {why}")
         if chosen is not None:
@@ -1026,15 +1078,17 @@ def prescreen(st, result):
 
 
 def alternative_units(st, planned):
-    """A structure edit whose unit failed (over the impact limit, a refused
+    """A model edit whose unit failed (over the impact limit, a refused
     text, a direction miss) hands its finding to the next legal candidate —
-    typically the claim rewrite an add_edge was preferred over — as a unit
-    of its own, within what is left of the round's limits."""
+    the claim rewrite an add_edge was preferred over, or the text rewrite
+    that fits the text to a number that could not move — as a unit of its
+    own, within what is left of the round's limits."""
     used = {k: sum(p.status in ("committed", "pending") and _kind(p.action) == k
                    for p in planned if p.action is not None) for k in LIMITS}
     out = []
     for p in list(planned):
-        if p.status != "carry_over" or _kind(p.action) != "structure" or not p.alts:
+        if p.status != "carry_over" or not p.alts or \
+                _kind(p.action) not in ("structure", "number"):
             continue
         for a, is_fb in p.alts:
             a = _as_definition_rewrite(st, a)
@@ -1224,19 +1278,27 @@ def _stage_structure(st, graph, p):
     return {"action": a.type, "items": it, **rec}
 
 
-def _structure_impact(st, old_doc, new_doc):
-    """How far the edit moves the hypothesis where the reveal game ends
-    (every claim revealed, the reports as observed); over
-    `STRUCTURE_MAX_SHIFT_BITS` the unit fails."""
+def _model_impact(st, new_doc):
+    """How far a unit's model edits move the hypothesis where the reveal
+    game ends (every claim revealed, the reports as observed): the unit
+    alone, and the round so far against the graph as the review found it.
+    Over `MODEL_MAX_SHIFT_BITS` either way, the unit fails. The caller
+    records `h_now` on commit."""
     hyp = st.d.hyp_id
-    h0 = causal_graph.full_reveal_credence(causal_graph.graph_from_document(old_doc), hyp)
-    h1 = causal_graph.full_reveal_credence(causal_graph.graph_from_document(new_doc), hyp)
+    if st.h_start is None:
+        st.h_start = st.h_now = causal_graph.full_reveal_credence(
+            causal_graph.graph_from_document(st.doc), hyp)
+    h0, h1 = st.h_now, causal_graph.full_reveal_credence(
+        causal_graph.graph_from_document(new_doc), hyp)
     shift = abs(causal_graph.logit2(h1) - causal_graph.logit2(h0))
-    if shift > STRUCTURE_MAX_SHIFT_BITS:
-        raise UnitFailed(f"the structure edit moves the hypothesis's full-reveal credence "
-                         f"{h0:.3f} -> {h1:.3f} ({shift:.2f} bits > "
-                         f"{STRUCTURE_MAX_SHIFT_BITS})")
-    return {"hypothesis_full_reveal": (h0, h1), "shift_bits": shift}
+    total = abs(causal_graph.logit2(h1) - causal_graph.logit2(st.h_start))
+    for what, bits in (("the unit", shift), ("the round so far", total)):
+        if bits > MODEL_MAX_SHIFT_BITS:
+            raise UnitFailed(f"{what} moves the hypothesis's full-reveal credence "
+                             f"{(h0 if what == 'the unit' else st.h_start):.3f} -> "
+                             f"{h1:.3f} ({bits:.2f} bits > {MODEL_MAX_SHIFT_BITS})")
+    return {"hypothesis_full_reveal": (h0, h1), "shift_bits": shift,
+            "round_shift_bits": total}
 
 
 def _drop_claim(st, x):
@@ -1615,6 +1677,100 @@ def _rewrite_claim_text(st, x, note, *, passage=False):
         st.say(f"{x}: the passage edit failed both tries; rewritten whole")
 
 
+#: words that carry no content of their own: a rewrite that brings in only
+#: these (or none) removed words and needs no check
+_FUNCTION_WORDS = frozenset(
+    "a an the and or but nor of in on at to for from by with as into onto upon "
+    "than then that this these those it its is was were be been being are has "
+    "had have do did does not no any some each every all both either neither "
+    "which who whom whose there their they he she his her him them".split())
+_WORD_RE = re.compile(r"[a-z][a-z'-]*")
+
+
+def _new_words(before, after):
+    """The content words `after` has that `before` lacks (a plural and its
+    singular count as one word)."""
+    def norm(text):
+        return {w.rstrip("s") for w in _WORD_RE.findall((text or "").lower())
+                if w not in _FUNCTION_WORDS}
+    old = norm(before)
+    return sorted(w for w in norm(after) if w not in old)
+
+
+CLAIM_EDIT_SYSTEM = """\
+You check ONE EDIT to a claim of a fictional case file. Claims are yes/no
+statements about an invented world; they bear on each other ONLY through
+the links the case draws. Every other claim is read against this claim's
+wording, so new words in it can tie it to claims it has no link to.
+
+You get the claim before and after the edit, the new words, and every
+other claim of the case, with the ones linked to it directly marked.
+
+kind:
+- "subtractive": the edit only removed words;
+- "substitutive": the new words take the place of old ones in the same
+  role and say no more: another name for the same invented person, place
+  or record, plain words for a term of art, the same fact worded
+  differently;
+- "additive": the new words state anything the old claim did not: a fact,
+  detail, object, person, place, time, record or condition.
+new_content: for "additive", what the new words add.
+ties: the ids of claims the NEW words bear on beyond what the case's links
+carry: they name or share an object, person, place, record or event with
+that claim, presuppose what it states, or make it likelier or less likely
+by a route no drawn link gives. A directly linked claim bearing on this
+one the way its link says is not a tie. The case's setting (the
+hypothesis's own people, places and period) is shared ground, never a
+tie. Judge only what the edit changed: a tie the old wording already had
+is not this edit's.
+Give a one-paragraph reason."""
+
+
+def _check_claim_edit(st, x, before):
+    """A claim rewrite reaches every claim it is held against (user,
+    2026-10-27), so its NEW words are judged (user, 2026-10-28): one that
+    only removed words passes; one whose new words add content, or tie the
+    claim to another beyond the case's links, fails the unit (confirmed by
+    `qc.majority`; no verdict is a failure). Returns the record."""
+    d = st.d
+    after = d.glossary.get(x)
+    new = _new_words(before, after)
+    if not new:
+        return {"kind": "subtractive", "new_words": []}
+    linked = {k[0] if k[1] == x else k[1] for k in _links_at(d, x)}
+    linked |= {m for k in d.gate_keys if x in k for m in k}
+    linked |= {m for s, w in d.conj_pairs if x in (s, w) for m in (s, w)}
+    linked.discard(x)
+    others = {n: t for n, t in d.glossary.items() if n != x}
+    user = "\n".join([
+        f'THE CLAIM ({x}) BEFORE: "{before}"', f'AFTER: "{after}"',
+        f"NEW WORDS: {', '.join(new)}", "", "THE CASE'S OTHER CLAIMS:",
+        *(f"  - {n}{' (linked to it directly)' if n in linked else ''}: \"{t}\""
+          for n, t in others.items())])
+
+    def judge(_i):
+        return st.client.structured(kind="review_claim_edit", schema=ClaimEditCheck,
+                                    system=CLAIM_EDIT_SYSTEM, user=user)
+
+    def flags(v):
+        out = {"additive"} if (v.kind or "").strip().lower() == "additive" else set()
+        return out | {("tie", t) for t in v.ties if t in others}
+    res = d.try_(f"claim-edit check {x}", lambda: qc_checks.majority(judge, flags))
+    if res is None:
+        raise UnitFailed(f"the check of the rewrite of {x} gave no verdict")
+    conf, _unconf, verdicts = res
+    kind = "additive" if "additive" in conf else "substitutive"
+    ties = sorted(t for _f, t in (c for c in conf if isinstance(c, tuple)))
+    if kind == "additive":
+        raise UnitFailed(f"the rewrite of {x} adds content ("
+                         + _trunc(verdicts[0].new_content or verdicts[0].reason, 200)
+                         + "): a claim rewrite only removes or replaces words")
+    if ties:
+        raise UnitFailed(f"the rewrite of {x} ties it to {', '.join(ties)} beyond the "
+                         "case's links: " + _trunc(verdicts[0].reason, 200))
+    return {"kind": kind, "new_words": new}
+
+
 def _claim_cascade(st, x, notes, *, all_parts=False, done=None):
     """After claim x changed: rewrite every edge text at x (relations in and
     out, gate texts on them, its part texts, its report's effect clause),
@@ -1724,8 +1880,9 @@ def execute_unit(st, unit):
             if _kind(p.action) == "number":
                 numbers.append(_stage_numbers(st, graph, p))
         new_doc = causal_graph.check_document(graph) if numbers or structure else st.doc
+        if numbers or structure:
+            impact = _model_impact(st, new_doc)
         if structure:
-            impact = _structure_impact(st, st.doc, new_doc)
             _apply_structure(st, new_doc, structure)
         elif numbers:
             _refresh_numbers(st, new_doc)
@@ -1745,6 +1902,8 @@ def execute_unit(st, unit):
             p.failure_log = log
         return False
     st.doc = new_doc
+    if impact is not None:
+        st.h_now = impact["hypothesis_full_reveal"][1]
     st.written |= st._unit_written
     st.edits.append({"findings": [p.finding.id for p in unit],
                      "actions": [{"type": p.action.type, "items": list(p.action.items),
@@ -1753,7 +1912,10 @@ def execute_unit(st, unit):
                      "texts": _text_diff(d, snap),
                      "claim_edits": {x: st.claim_modes[x] for p in unit
                                      if p.action.type == "rewrite_claim"
-                                     for x in p.action.items[:1] if x in st.claim_modes}})
+                                     for x in p.action.items[:1] if x in st.claim_modes},
+                     "claim_checks": {x: st.claim_checks[x] for p in unit
+                                      if p.action.type == "rewrite_claim"
+                                      for x in p.action.items[:1] if x in st.claim_checks}})
     for p in unit:
         p.status = "committed"
     return True
@@ -1805,8 +1967,13 @@ def _write_unit_texts(st, unit, notes):
             done |= _rewrite_definition(st, x, _feedback(p), notes)
         else:
             _write_once(st, ("claim", x))
-            _rewrite_claim_text(st, x, _note(st, notes, ("claim", x), _feedback(p)),
-                                passage=True)
+            before = d.glossary.get(x)
+            _rewrite_claim_text(st, x, "\n".join([
+                _note(st, notes, ("claim", x), _feedback(p)),
+                "- remove or replace the words at fault; add no fact, detail, person, "
+                "place, time or record the claim does not already state"]), passage=True)
+            # judged before the cascade: a refused rewrite costs no link text
+            st.claim_checks[x] = _check_claim_edit(st, x, before)
             done |= _claim_cascade(st, x, notes, done=done)
         rewritten.append(x)
     # a new link's account, written against its number (a deleted claim's
@@ -1822,6 +1989,25 @@ def _write_unit_texts(st, unit, notes):
             "account for its number, by its own mechanism",
             _note(st, notes, ("link",) + k)]))
         done.add(k)
+    # the outcome's other causes: the model adds each cause's effect on its
+    # own, so an account that ran through the new cause's content still
+    # carries a link the model does not have (A6.10) — re-judged, and
+    # rewritten when it leans on the new cause (or the check gives no
+    # verdict)
+    for x, y in added:
+        for z in sorted(z for z, tt in d.relations if tt == y and z != x):
+            k = (z, y)
+            if k in done:
+                continue
+            _l, found, err = _recheck(st, "edge", k)
+            if not err and not any(x in (f.get("relies_on") or []) for f in found):
+                continue
+            _write_once(st, ("link",) + k)
+            _regen_relations(st, [k], "\n".join([
+                f"- {x} is now a cause of {y} in its own right (a new link); with {z} "
+                f"settled, this account must not run through anything {x} states",
+                _note(st, notes, ("link",) + k)]))
+            done.add(k)
     flips = {tuple(p.action.items) for p in acts.get("flip_sign", [])}
     for k in sorted({tuple(p.action.items) for p in acts.get("regen_relation", [])} - done):
         _write_once(st, ("link",) + k)
@@ -2010,6 +2196,13 @@ def final_report(st, planned, pre_final, swept, final):
             "persisting": lab(persist), "cleared": lab(cleared),
             "band_words_left_by_design": lab(by_design),
             "agreement": agree,
+            # how often the advisory categories are raised (insinuation:
+            # decides whether add_edge at the hypothesis is ever allowed)
+            "advisory": {cat: {"round1": len({p.finding.id for p in planned
+                                              if (p.finding.category or "").lower() == cat}),
+                               "final": sum((f.category or "").lower() == cat
+                                            for f in final.findings)}
+                         for cat in RECORD_ONLY_CATEGORIES},
             "proposals": [{"id": p.finding.id, "action": p.action.type,
                            "items": list(p.action.items), "legal": p.reason == "legal proposal",
                            "note": p.reason, "also_resolves": list(p.action.also_resolves)}
@@ -2037,12 +2230,17 @@ def render_md(review, report):
     lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
               f"[{', '.join(f['items'])}]: {f['why_it_misleads']}"
               for f in review["final"]["findings"]] or ["- none"]
-    lines += ["", "## Structure edits carried out", ""]
-    lines += [f"- {', '.join(e['findings'])}: {s['action']} {s['items']} — the hypothesis "
-              f"at full reveal {e['impact']['hypothesis_full_reveal'][0]:.3f} → "
+    lines += ["", "## Model edits carried out (the hypothesis at full reveal)", ""]
+    lines += [f"- {', '.join(e['findings'])}: "
+              + ", ".join(f"{a['type']} {a['items']}" for a in e["actions"])
+              + f" — {e['impact']['hypothesis_full_reveal'][0]:.3f} → "
               f"{e['impact']['hypothesis_full_reveal'][1]:.3f} "
-              f"({e['impact']['shift_bits']:.2f} bits)"
-              for e in review.get("edits") or [] for s in e.get("structure") or []] or ["- none"]
+              f"({e['impact']['shift_bits']:.2f} bits; the round "
+              f"{e['impact']['round_shift_bits']:.2f})"
+              for e in review.get("edits") or [] if e.get("impact")] or ["- none"]
+    lines += ["", "## Advisory categories (recorded, never edited)", ""]
+    lines += [f"- {cat}: {n['round1']} in round 1, {n['final']} in the final review"
+              for cat, n in report.get("advisory", {}).items()]
     lines += ["", "## Structure proposals", ""]
     lines += [f"- {x['id']}: {x['action']} {x['items']} — {x['note']}"
               for x in report["proposals"]] or ["- none"]
