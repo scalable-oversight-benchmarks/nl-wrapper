@@ -91,8 +91,9 @@ class ArgumentativeEntry(BaseModel):
 
 class PlanFlag(BaseModel):
     """A strand (`where` = its label) read as one object's successive
-    states, or a slot (`where` = its id) whose entry points at an unlinked
-    slot (`other`)."""
+    states; a slot (`where` = its id) whose entry points at an unlinked
+    slot (`other`); or a slot whose entry must change because a drawn link
+    to `other` does not hold."""
     where: str
     other: str = ""
     note: str = ""
@@ -110,6 +111,7 @@ class SubtopicAudit(BaseModel):
     argumentative: List[ArgumentativeEntry] = []
     one_object: List[PlanFlag] = []
     cross_refs: List[PlanFlag] = []
+    broken_links: List[PlanFlag] = []
 
 
 class ShapeAudit(BaseModel):
@@ -121,12 +123,13 @@ class ShapeAudit(BaseModel):
 
 
 class EntryAudit(BaseModel):
-    """The audit of each entry's wording: argumentative entries and
-    cross-references."""
-    # kind "subtopic_audit" (ENTRY_AUDIT_SYSTEM), beside every slot check
+    """The audit of each entry and each drawn link: cross-references, and
+    links the entries do not carry."""
+    # kind "subtopic_audit" (ENTRY_AUDIT_SYSTEM), beside every slot check;
+    # argumentative entries are no longer asked (2026-10-28)
     reasoning: str
-    argumentative: List[ArgumentativeEntry] = []
     cross_refs: List[PlanFlag] = []
+    broken_links: List[PlanFlag] = []
 
 
 class Topic(BaseModel):

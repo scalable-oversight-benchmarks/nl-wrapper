@@ -921,54 +921,33 @@ def _plan():
                     "if_false": "not b1"}]}])
 
 
-def test_argumentative_entries_reach_the_replan_and_the_topic():
-    """A confirmed argumentative entry goes to the slot replan quoted; one
-    still open when the replans run out reaches the topic; a strand label
-    the plan does not have, or a finding quoting no entry, is dropped."""
-    calls = {"branches": [], "audits": 0}
+def test_argumentative_entries_are_no_longer_audited():
+    """Neither audit asks for argumentative entries any more (2026-10-28:
+    none in eight slot checks; the planner's LITERAL rule and the claim
+    screens stand): an answer that still carries one is ignored — nothing
+    is replanned for it and nothing reaches the topic."""
+    from nl_wrapper.schemas import EntryAudit
+    assert "argumentative" not in EntryAudit.model_fields
+    assert "ARGUMENTATIVE" not in topic_select.ENTRY_AUDIT_SYSTEM
+    calls = {"branches": []}
 
     def stub(kind, schema, system, user):
         if kind == "plan_isolation":
             from nl_wrapper.schemas import IsolationVerdict
             return IsolationVerdict()
         if kind == "subtopic_audit":
-            calls["audits"] += 1
-            if system == topic_select.SHAPE_AUDIT_SYSTEM:
-                return SubtopicAudit(reasoning="")
-            argued = ([ArgumentativeEntry(strand="b1", entry="the log made up in advance",
-                                          note="a conclusion"),
-                       ArgumentativeEntry(strand="zz", entry="x")]
-                      if calls["audits"] <= 4 else [])
-            return SubtopicAudit(reasoning="", argumentative=argued)
+            return SubtopicAudit(reasoning="", argumentative=[
+                ArgumentativeEntry(strand="a1", entry="sA1", note="a conclusion")])
+        if kind == "topic":
+            raise AssertionError("bank topic expected")
         calls["branches"].append(user)
         return _plan()
 
-    plan, found, _rounds = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G_def, "rc", "w", "t")
-    # two judgments per audit, always: the shape check, then check 0's and
-    # the clean check 1's entry audits
-    assert found["argumentative"] == [] and calls["audits"] == 6
-    assert ("[b1] 'the log made up in advance' is argumentative: a conclusion"
-            in calls["branches"][1])
-
-    def residual(kind, schema, system, user):
-        if kind == "plan_isolation":
-            from nl_wrapper.schemas import IsolationVerdict
-            return IsolationVerdict()
-        if kind == "subtopic_audit":
-            return SubtopicAudit(reasoning="", argumentative=[
-                ArgumentativeEntry(strand="a1", entry="sA1"),
-                ArgumentativeEntry(strand="a1", entry="someone was framed"),
-                ArgumentativeEntry(strand="zz", entry="x")])
-        if kind == "topic":
-            raise AssertionError("bank topic expected")
-        return _plan()
-
     topic = topic_select.select_topic(
-        LLMClient(mock=residual), G_def,
+        LLMClient(mock=stub), G_def,
         seed_topic={"hypothesis": "rc", "world": "w", "tone": "t"})
-    assert [(a.strand, a.entry) for a in topic.subtopic_argumentative] == [
-        ("a1", "sA1")]
+    assert len(calls["branches"]) == 1                     # no replan
+    assert topic.subtopic_argumentative == [] and not topic.slot_notes
 
 
 # ── from test_repair_memory.py ─────────────────────────────────────────────────────

@@ -116,7 +116,7 @@ def run(args):
         found = topic_select.check_plan(client, graph, sk, hypothesis, plan, {},
                                         workers=args.concurrency)
         # the shape phase's audit too: a slot check never judges a strand's shape
-        argued, one_obj, _x, shape_unconf = topic_select.audit_plan(
+        argued, one_obj, _x, shape_unconf, _l = topic_select.audit_plan(
             client, sk, hypothesis, plan, "shape")
         found = {**found, "argumentative": found["argumentative"] + argued,
                  "one_object": one_obj,
@@ -126,13 +126,15 @@ def run(args):
         print(f"run {i}: {n} finding(s) — {len(found['pairs'])} linked pair(s), "
               f"{len(found['argumentative'])} argumentative, "
               f"{len(found['one_object'])} one-object, "
-              f"{len(found['cross_refs'])} cross-reference(s); "
+              f"{len(found['cross_refs'])} cross-reference(s), "
+              f"{len(found['broken_links'])} broken link(s); "
               f"{found['unconfirmed']} flag(s) not confirmed; "
               f"{found['judged_slots']} slot(s) judged")
         for (a, b), f in sorted(found["pairs"].items()):
             print(f"  {a} / {b} (judged in {f['node']}): {f.get('inference', '')} "
                   f"— carried by {f.get('carrier', '')!r} in {f.get('carrier_in')}")
-        for x in found["argumentative"] + found["one_object"] + found["cross_refs"]:
+        for x in (found["argumentative"] + found["one_object"] + found["cross_refs"]
+                  + found["broken_links"]):
             print(f"  audit: {json.dumps(x.model_dump())}")
     print(f"\n{args.runs - dirty} of {args.runs} run(s) clean")
     return dirty

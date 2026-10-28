@@ -18,10 +18,18 @@ def gate_strand_label(edge_key):
     return f"{edge_key}/gate"
 
 
+def holds_off(edge):
+    """Whether a causal link makes its target LESS likely: its factor when
+    the cause holds is below 1 (`up`; a hand-built edge's `lr`)."""
+    f = edge.get("up", edge.get("lr"))
+    return f is not None and f < 1
+
+
 def sketch(graph):
     """{"hyp": id, "strands": [{"label", "side", "slots"}], "gates":
     [{"label", "edge", "effect", "gates", "slots"}], "parents", "children",
     "defs": {whole: (operator, parts)}, "gated": {(s, t): [gate ids]},
+    "off": {(s, t)} (the causal links that hold their target off),
     "contexts": qc.isolation_contexts(graph)} — every claim but the
     hypothesis is in exactly one strand."""
     hyp = pf_core.hypothesis_id(graph["nodes"])
@@ -54,8 +62,9 @@ def sketch(graph):
                             "slots": cone})
     defs = {c["target"]: (c.get("operator") or "and", list(c["sources"]))
             for c in graph.get("conjunctions") or [] if c.get("operator")}
+    off = {(e["source"], e["target"]) for e in graph["edges"] if holds_off(e)}
     return {"hyp": hyp, "strands": strands, "gates": gates, "parents": par,
-            "children": ch, "defs": defs, "gated": gated,
+            "children": ch, "defs": defs, "gated": gated, "off": off,
             "contexts": qc_checks.isolation_contexts(graph),
             "ancestors": {n: set(a) for n, a in
                           qc_checks.isolation_ancestors(graph).items()}}
@@ -113,12 +122,33 @@ def role(sk, n):
                 f"except through its gate; {path(n)} — {_STAKES}")
     wholes = [w for w, (_o, ps) in sk["defs"].items() if n in ps]
     if wholes:
-        return (f"a condition of {_names(sk, wholes)}: it may carry part of "
-                f"what {_names(sk, wholes)} carries, and nothing beyond it")
+        w = wholes[0]
+        op, parts = sk["defs"][w]
+        others = [x for x in parts if x != n]
+        alone = (f"NEUTRAL on its own: what {_names(sk, [w])} carries appears "
+                 f"only when {_names(sk, others)} also "
+                 f"hold{'s' if len(others) == 1 else ''} — alone it gives no "
+                 f"one a reason, a chance or a gain, and while "
+                 f"{_names(sk, [w])} fails it says nothing about the hypothesis"
+                 if op == "and" else
+                 f"one of the interchangeable ways {_names(sk, [w])} can hold: "
+                 f"it tells exactly what {_names(sk, [w])} tells and no more, "
+                 f"so which part made {_names(sk, [w])} hold must not matter")
+        return (f"a condition of {_names(sk, wholes)}, {alone}; a fact about a "
+                f"different institution, arrangement or circumstance from "
+                f"{_names(sk, others)}'s, never {_names(sk, others, 'or')}'s "
+                f"reason or consequence")
+    whole = sk["defs"].get(n)
+    held = f" (its parts {_names(sk, whole[1])} only in combination)" if whole else ""
     if n in par.get(hyp, ()):
+        if (n, hyp) in sk.get("off", ()):
+            return ("acts on the hypothesis DIRECTLY, HOLDING IT OFF — one of "
+                    "the only slots that may carry a motive, an opportunity, a "
+                    "payoff or a risk of being found out, here as what tells "
+                    f"AGAINST it: a deterrent, an obstacle, a check{held}")
         return ("acts on the hypothesis DIRECTLY — one of the only slots that "
                 "may carry a motive, an opportunity, a payoff or a risk of "
-                "being found out")
+                f"being found out{held}")
     if n in up:
         via = [c for c in ch.get(n, ()) if c == hyp or c in up]
         return (f"reaches the hypothesis ONLY through {_names(sk, via)}: a "
@@ -126,6 +156,10 @@ def role(sk, n):
                 f"itself carrying {_STAKES}")
     if hyp in anc.get(n, set()):
         if hyp in par.get(n, ()):
+            if (hyp, n) in sk.get("off", ()):
+                return ("a CONSEQUENCE the hypothesis HOLDS OFF: something it "
+                        "makes LESS likely — what would come about were it "
+                        f"false — never a sign of or verdict on it; {_STAKES}")
             return ("a CONSEQUENCE of the hypothesis: something it brings about "
                     f"— never a sign of or verdict on it; {_STAKES}")
         # every cause linked to the hypothesis: its effects, and its causes
@@ -165,16 +199,25 @@ def slot_line(sk, n):
     gate_parents = {g for (_s, t), ucs in sk["gated"].items() if t == n for g in ucs}
     parts = set(sk["defs"][n][1]) if n in sk["defs"] else set()
     causes = set(par.get(n, ())) - gate_parents - parts
-    if causes:
-        bits.append(f"brought about by {_names(sk, causes)}")
+    off = sk.get("off", set())
+    up_c = {c for c in causes if (c, n) not in off}
+    if up_c:
+        bits.append(f"brought about by {_names(sk, up_c)}")
+    if causes - up_c:
+        bits.append(f"HELD OFF by {_names(sk, causes - up_c)} (made less "
+                    f"likely by {'it' if len(causes - up_c) == 1 else 'them'})")
     for (s, t), ucs in sk["gated"].items():
         if t == n:
             bits.append(f"its link from {s} is gated by {', '.join(ucs)}")
     wholes = {w for w, (_o, ps) in sk["defs"].items() if n in ps}
     gated_targets = {t for s, t in gate_of}
     effects = set(ch.get(n, ())) - wholes - gated_targets
-    if effects:
-        bits.append(f"brings about {_names(sk, effects)}")
+    up_e = {e for e in effects if (n, e) not in off}
+    if up_e:
+        bits.append(f"brings about {_names(sk, up_e)}")
+    if effects - up_e:
+        bits.append(f"HOLDS OFF {_names(sk, effects - up_e)} (makes "
+                    f"{'it' if len(effects - up_e) == 1 else 'them'} less likely)")
     held, _unknown, targets = sk["contexts"].get(n, ([], [], []))
     own = strand_of(sk)
     mine = own.get(n)
@@ -199,8 +242,10 @@ def sketch_lines(sk):
     lines = ["THE CASE'S SLOTS — every claim the case will hold, by strand. "
              f"{sk['hyp']} is the hypothesis (its text is fixed; it is not "
              f"planned). What it is about — its disputed document, act, sum "
-             f"or body — is the case's centre, not any strand's subject: at "
-             f"most one consequence slot reads it directly."]
+             f"or body, and what it records or describes — is the case's "
+             f"centre, not any strand's subject: at most one consequence slot "
+             f"reads it directly (slots downstream of that one may follow "
+             f"from what it reads)."]
     for s in sk["strands"]:
         lines += ["", f"[{s['label']}] {side.get(s['side'], side['up'])}"]
         lines += [slot_line(sk, n) for n in s["slots"]]

@@ -248,16 +248,19 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
         annotate.planned_material_lines(topic, "b2"))
 
 
-def test_shape_findings_are_reshaped_before_any_slot_is_judged():
+def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
     """SHAPE FIRST: the shape audit alone judges the first plan; a
     one-object strand goes to one shape replan, which rewrites all that
     strand's slots and nothing else — before any slot call — and the
-    reshaped plan is audited once more. Entry-level findings (an
-    argumentative entry, a cross-reference) are the ENTRY audit's, beside
+    reshaped plan is audited once more. Entry-level findings (a broken
+    link, a cross-reference) are the ENTRY audit's, beside
     each slot check: the shape audit's copies of them are dropped, and the
     slot replan takes them, one slot each. No territory is asked for,
     shown or merged."""
-    from nl_wrapper.schemas import ArgumentativeEntry, PlanFlag
+    # G's strands are each one cause and its effect (no two slots kept
+    # apart): let them be judged, as a strand with slots kept apart is
+    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
+    from nl_wrapper.schemas import PlanFlag
     asks, calls = [], []
 
     def stub(kind, schema, system, user):
@@ -276,8 +279,8 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged():
             return IsolationVerdict()
         # every audit raises everything: each scope keeps only its own
         flags = dict(
-            argumentative=[ArgumentativeEntry(strand="b1", entry="a grain weighbridge",
-                                              note="a reading")],
+            broken_links=[PlanFlag(where="b1", other="hypothesis",
+                                   note="no weighbridge sways the case")],
             cross_refs=[PlanFlag(where="a2", other="b1", note="'that weighbridge'")],
             one_object=[PlanFlag(where="a1", note="one ledger's states")])
         if system == topic_select.SHAPE_AUDIT_SYSTEM:
@@ -295,7 +298,7 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged():
     assert "THE PLAN'S SHAPE was audited before any slot was checked" in shape_fb
     assert "\n[a1]\n    - reads as successive states of one object: one " \
            "ledger's states" in shape_fb
-    assert "points at" not in shape_fb and "grain weighbridge' is arg" not in shape_fb
+    assert "points at" not in shape_fb and "no weighbridge" not in shape_fb
     assert "territory" not in shape_fb and "dA" not in shape_fb
     # strand a1 changed — both its slots — and of the rest only b1 and a2,
     # each for its entry-level finding; no territory is merged
@@ -308,17 +311,21 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged():
     # the slot round never sees a strand's shape: the entry audit's
     # one-object strand is dropped; its replan takes the entry-level findings
     assert rounds[0]["one_object"] == 0
-    assert rounds[0]["argumentative"] == rounds[0]["cross_refs"] == 1
+    assert rounds[0]["broken_links"] == rounds[0]["cross_refs"] == 1
     slot_fb = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
-    assert "[b1] 'a grain weighbridge' is argumentative: a reading" in slot_fb
+    assert ("b1 holds off the hypothesis in the sketch, but the entries carry "
+            "no such link: no weighbridge sways the case") in slot_fb
     assert "a2 points at b1, which the sketch does not link to it" in slot_fb
     assert "one object" not in slot_fb
     assert set(rounds[0]["changed_slots"]) == {"a2", "b1"}
 
 
-def test_an_audit_label_written_as_the_plan_shows_it_still_counts():
+def test_an_audit_label_written_as_the_plan_shows_it_still_counts(monkeypatch):
     """The plan shows a strand as "[a1] dA"; a judgment naming it that way
     (or bracketed) names strand a1 — not an unknown label to drop."""
+    # G's strands are each one cause and its effect (no two slots kept
+    # apart): let them be judged, as a strand with slots kept apart is
+    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
     from nl_wrapper.schemas import PlanFlag
     known = {"a1", "b1", "a2", "b1->hypothesis/gate"}
     for raw in ("a1", "[a1]", "[a1] dA", "a1 dA", " [a1]  the ledger "):
@@ -330,9 +337,46 @@ def test_an_audit_label_written_as_the_plan_shows_it_still_counts():
 
     def stub(kind, schema, system, user):
         return SubtopicAudit(reasoning="", one_object=next(flags))
-    _arg, obj, _x, unconf = topic_select.audit_plan(
+    _arg, obj, _x, unconf, _links = topic_select.audit_plan(
         LLMClient(mock=stub), slots.sketch(G), "rc", _slot_plan(), "shape")
     assert [x.where for x in obj] == ["a1"] and unconf == 0
+
+
+def test_a_replan_that_returns_a_named_slot_unchanged_is_asked_again(monkeypatch):
+    """Every slot a replan is told to rewrite must come back NEW: replay 8's
+    shape replan returned four of its strand's six slots word for word. One
+    re-ask, naming the unchanged slots; and the shape feedback says what a
+    fix is — separate kinds of thing, never another reading of the object."""
+    # G's strands are each one cause and its effect (no two slots kept
+    # apart): let them be judged, as a strand with slots kept apart is
+    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
+    from nl_wrapper.schemas import PlanFlag
+    asks = []
+
+    def stub(kind, schema, system, user):
+        if kind == "branches":
+            return _slot_plan()
+        if kind == "branches_replan":
+            asks.append(user)
+            p = _slot_plan()
+            for e in p.branch_hints[1].slots:
+                if len(asks) > 1 or e.node_id == "b1":    # b2 kept the first time
+                    e.entry = "new " + e.entry
+            return p
+        if kind == "plan_isolation":
+            return IsolationVerdict()
+        if system == topic_select.SHAPE_AUDIT_SYSTEM and not asks:
+            return SubtopicAudit(reasoning="", one_object=[
+                PlanFlag(where="b1", note="one mill's states")])
+        return SubtopicAudit(reasoning="")
+
+    plan, _f, _r = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=0)
+    assert len(asks) == 2
+    assert "slots returned unchanged: b2 — every slot named above must get a NEW entry" in asks[1]
+    assert slots.entries_of(plan)["b2"] == "new a mill's gearing"
+    assert "none may come back as it stands" in asks[0]
+    assert "never another record, reading, measurement or account" in " ".join(asks[0].split())
 
 
 def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
@@ -394,17 +438,59 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
     assert ts.PlanState(path, ts.PlanState.graph_key(other), resume=True).resumed is False
 
 
-def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note():
+def test_a_one_object_strand_needs_two_slots_kept_apart():
+    """A strand that is one cause and the effect it brings about keeps no
+    two slots apart, so it cannot be a one-object strand: the Corran
+    example's [k] (r -> k) was confirmed as "one watch roster" (2026-10-28)
+    and is now dropped; a strand with slots the sketch keeps apart is still
+    judged."""
+    from nl_wrapper.schemas import PlanFlag
+    g = {"nodes": [{"id": n, "hypothesis": n == "H"}
+                   for n in ("H", "r", "k", "x", "c", "z")],
+         "edges": [{"source": "r", "target": "k", "lr": 2.0},
+                   {"source": "k", "target": "H", "lr": 2.0},
+                   {"source": "H", "target": "x", "lr": 2.0},
+                   {"source": "c", "target": "x", "lr": 2.0},
+                   {"source": "x", "target": "z", "lr": 2.0}]}
+    sk = slots.sketch(g)
+    labels = {s["label"]: s["slots"] for s in sk["strands"]}
+    assert not topic_select.kept_apart(sk, labels["k"])
+    assert topic_select.kept_apart(sk, labels["x"])        # z tells nothing about c
+    plan = BranchPlan(branch_hints=[
+        {"branch_id": s["label"],
+         "slots": [{"node_id": n, "entry": f"e {n}", "if_false": f"not {n}"}
+                   for n in s["slots"]]} for s in sk["strands"]])
+
+    def stub(kind, schema, system, user):
+        return SubtopicAudit(reasoning="", one_object=[
+            PlanFlag(where="k", note="one watch roster"),
+            PlanFlag(where="x", note="one start list")])
+    _a, obj, _x, _u, _l = topic_select.audit_plan(
+        LLMClient(mock=stub), sk, "rc", plan, "shape")
+    assert [x.where for x in obj] == ["x"]
+    assert "A cause and the effect it\nbrings about may concern one arrangement" in \
+        topic_select.SHAPE_AUDIT_SYSTEM
+
+
+def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
     """One shape replan only: a strand still flagged by the shape re-check
     is not reshaped again, nor touched by a slot round — it reaches the
     claim writers as a plan note beside the slot findings."""
+    # G's strands are each one cause and its effect (no two slots kept
+    # apart): let them be judged, as a strand with slots kept apart is
+    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
     from nl_wrapper.schemas import PlanFlag
     calls = []
 
     def stub(kind, schema, system, user):
         calls.append(kind)
-        if kind in ("branches", "branches_replan"):
+        if kind == "branches":
             return _slot_plan()
+        if kind == "branches_replan":                    # rewrites b1's strand
+            p = _slot_plan()
+            for e in p.branch_hints[1].slots:
+                e.entry = "new " + e.entry
+            return p
         if kind == "plan_isolation":
             return IsolationVerdict()
         if system == topic_select.SHAPE_AUDIT_SYSTEM:
@@ -993,11 +1079,14 @@ def test_gating_helpers_follow_the_effect():
     assert "it must still reverse the link" in rep and "remove what ties it" in rep
 
 
-def test_audit_confirms_what_either_judgment_raises():
+def test_audit_confirms_what_either_judgment_raises(monkeypatch):
     """The holistic audit always takes two judgments: a one-object strand
     only the SECOND names still goes to a third judgment, which confirms
     it (qc.majority would have dropped it: only its first judgment's
     findings are in play)."""
+    # G's strands are each one cause and its effect (no two slots kept
+    # apart): let them be judged, as a strand with slots kept apart is
+    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
     from nl_wrapper.schemas import PlanFlag
     asks, n = [], {"audit": 0}
 
@@ -1033,10 +1122,87 @@ def test_planner_rules_cover_the_patterns_behind_plan_findings():
                  "THROUGH THE PARENT, THROUGH THE CHILD", "DIFFERENT KIND of factor",
                  "ONE OBJECT, SEVERAL SLOTS", "QUESTION'S OWN OBJECT",
                  "A STORY ACROSS SLOTS", "EACH SLOT'S ROLE IS BINDING",
-                 "A STRAND IS NOT A THEME", "BEFORE YOU RETURN"):
+                 "A STRAND IS NOT A THEME", "BEFORE YOU RETURN",
+                 # replay 8's semantic read (2026-10-28)
+                 "PART OF A DEFINITION", "A TRACE OF THE METHOD", "A BROKEN LINK",
+                 "EVERY LINK IS REAL, AND RUNS ONE WAY",
+                 "what it records or describes", "the slots downstream of that one"):
         assert rule in sysp, rule
     # no territory: retired 2026-10-27 (it pulled a strand toward one object)
     assert "territor" not in sysp.lower() and "domain" not in sysp
+
+
+def test_the_sketch_says_which_links_hold_their_target_off():
+    """A link whose factor is below 1 makes its target LESS likely: the
+    sketch says HELD OFF / HOLDS OFF on both ends and the ROLE of a
+    consequence the hypothesis holds off says so (Pier 9: hypothesis -> n4,
+    n19 -> n13 and n15 -> n14, all planned as if they brought it about)."""
+    g = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "a", "e", "c", "f")],
+         "edges": [{"source": "a", "target": "H", "lr": 0.5},
+                   {"source": "H", "target": "e", "lr": 0.5},
+                   {"source": "c", "target": "e", "lr": 2.0},
+                   {"source": "H", "target": "f", "lr": 2.0}]}
+    sk = slots.sketch(g)
+    assert sk["off"] == {("a", "H"), ("H", "e")}
+    e = slots.slot_line(sk, "e")
+    assert "brought about by c; HELD OFF by the hypothesis (made less likely by it)" in e
+    assert "ROLE: a CONSEQUENCE the hypothesis HOLDS OFF: something it makes LESS likely" in e
+    assert "HOLDS OFF the hypothesis (makes it less likely)" in slots.slot_line(sk, "a")
+    assert "acts on the hypothesis DIRECTLY, HOLDING IT OFF" in slots.role(sk, "a")
+    assert slots.role(sk, "f").startswith(
+        "a CONSEQUENCE of the hypothesis: something it brings about")
+    # a skeleton edge reads its factor when the cause holds
+    assert slots.holds_off({"up": 0.64, "down": 1.57}) and not slots.holds_off({"up": 2.0})
+
+
+def test_a_definitions_parts_are_neutral_alone_and_independent():
+    """The hypothesis hangs on a definition's whole, so a part carrying a
+    share of the stake moves the bet when the whole fails (Pier 9's n2 and
+    n5): an AND part is NEUTRAL on its own, an OR part one interchangeable
+    route, and either a fact about something other than its sister part's —
+    never its reason or consequence."""
+    def g(op):
+        return {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "w", "p", "q")],
+                "edges": [{"source": "w", "target": "H", "lr": 2.0}],
+                "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": op}]}
+    sk = slots.sketch(g("and"))
+    r = slots.role(sk, "p")
+    assert r.startswith("a condition of w, NEUTRAL on its own: what w carries appears "
+                        "only when q also holds")
+    assert "while w fails it says nothing about the hypothesis" in r
+    assert "never q's reason or consequence" in r
+    assert "(its parts p and q only in combination)" in slots.role(sk, "w")
+    r = slots.role(slots.sketch(g("or")), "p")
+    assert "one of the interchangeable ways w can hold" in r
+    assert "which part made w hold must not matter" in r
+
+
+def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
+    """The entry audit's third question: a drawn link the entries do not
+    carry (replay 8: n13 'notes made out at the shed office' is no
+    consequence of the forgery). Confirmed by both judgments it goes to the
+    slot that must change — never the hypothesis — phrased with the link's
+    direction; a link the sketch does not draw is dropped."""
+    from nl_wrapper.schemas import PlanFlag
+    sk, plan = slots.sketch(G), _slot_plan()
+    flags = [PlanFlag(where="hypothesis", other="a1", note="a ledger leads to no motive"),
+             PlanFlag(where="a2", other="b2", note="not linked at all")]
+
+    def stub(kind, schema, system, user):
+        assert system == topic_select.ENTRY_AUDIT_SYSTEM
+        return SubtopicAudit(reasoning="", broken_links=[x.model_copy() for x in flags])
+    _a, _o, _x, unconf, links = topic_select.audit_plan(
+        LLMClient(mock=stub), sk, "rc", plan, "entries")
+    assert [(x.where, x.other) for x in links] == [("a1", "hypothesis")] and unconf == 0
+    found = _found(broken_links=links)
+    asg = topic_select.assign_changes(found, sk, plan)
+    line = asg["by_slot"]["a1"][0]
+    assert line.startswith("a1 brings about the hypothesis in the sketch, but the entries "
+                           "carry no such link: a ledger leads to no motive")
+    assert "a1's entry must change so the link holds" in line
+    assert topic_select._count(found) == 1
+    assert topic_select.finding_lines(found, sk, plan) == {"a1": [line]}
+    assert "2. BROKEN LINKS" in topic_select.ENTRY_AUDIT_SYSTEM
 
 
 def test_every_slot_carries_its_role():
@@ -1113,23 +1279,30 @@ def test_split_carrier_votes_fall_back_to_the_cover():
 
 def test_a_link_still_carried_by_the_rewritten_slot_goes_back_to_it():
     """No alternation: a pair whose carrier the judges again put in the
-    slot rewritten for it is assigned that slot again (attempt 2); after
-    PAIR_TRIES changes the pair is exhausted, a plan note. A pair with the
+    slot rewritten for it is assigned that slot again (attempt 2 of 3);
+    after PAIR_TRIES (3) changes the pair is exhausted, a plan note. A pair with the
     hypothesis always changes its other slot."""
     sk, plan = slots.sketch(G), _slot_plan()
     one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
     key = ("pair", "a1", "b2")
     asg = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1"]})
     assert asg["pairs"] == {key: "a1"}
-    assert "attempt 2: this slot was rewritten for this pair before" in asg["by_slot"]["a1"][0]
+    assert topic_select.PAIR_TRIES == 3
+    assert ("attempt 2 of 3: this slot was rewritten for this pair before"
+            in asg["by_slot"]["a1"][0])
     moved = _pair("a1", "b2", "a1", "b2", "b2", {"b2": 2})
     asg = topic_select.assign_changes(_found(pairs=moved), sk, plan, {key: ["a1"]})
     assert "the other slot was rewritten" in asg["by_slot"]["b2"][0]
-    asg = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1", "a1"]})
+    asg = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1", "b2"]})
+    assert asg["pairs"] == {key: "a1"}
+    assert "attempt 3 of 3: the other slot was rewritten" in asg["by_slot"]["a1"][0]
+    asg = topic_select.assign_changes(_found(pairs=one), sk, plan,
+                                      {key: ["a1", "b2", "a1"]})
     assert asg["pairs"] == {} and asg["exhausted"] == [key]
     hp = _pair("a2", "hypothesis", "hypothesis", "a2", "hypothesis", {"hypothesis": 2})
     hkey = ("pair", "a2", "hypothesis")
-    for done, want in (([], {hkey: "a2"}), (["a2"], {hkey: "a2"}), (["a2", "a2"], {})):
+    for done, want in (([], {hkey: "a2"}), (["a2"], {hkey: "a2"}),
+                       (["a2", "a2"], {hkey: "a2"}), (["a2", "a2", "a2"], {})):
         asg = topic_select.assign_changes(_found(pairs=hp), sk, plan, {hkey: done})
         assert asg["pairs"] == want, done
 
