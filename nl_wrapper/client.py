@@ -77,6 +77,10 @@ LOG_FIELDS = [
     "output_kind", "input_tokens", "output_tokens",
     "cache_write_tokens", "cache_read_tokens", "cost", "duration_s",
     "system", "user", "output", "thinking",
+    # per-call accounting a backend may fill (the Claude Code harness does):
+    # the API-equivalent cost, the call's reasoning effort, its retries,
+    # timeouts and rate-limit waits, and the error a failed call raised
+    "notional_usd", "effort", "retries", "timeouts", "waited_s", "error",
 ]
 
 
@@ -612,7 +616,8 @@ TASK_KINDS = {
     "reasons": ("edge_reasons", "gate_texts", "constituent_texts"),
     "blurbs": ("prior_blurbs", "evidence"),
     "edge_gate": ("qc_factors",),
-    "evidence_gate": ("qc_evidence", "qc_observation"),
+    "mechanism_gate": ("qc_mechanism",),
+    "evidence_gate": ("qc_evidence", "qc_observation", "qc_screening"),
     "coparent_gate": ("qc_coparents", "qc_gate_family"),
     "coupling_gate": ("qc_coupling", "qc_cluster"),
     "restatement_gate": ("qc_restatement",),
@@ -620,6 +625,7 @@ TASK_KINDS = {
     "definition_gate": ("qc_definition",),
     "cause_order_gate": ("qc_cause_order",),
     "isolation_gate": ("qc_isolation",),
+    "plan_fidelity_gate": ("qc_plan_fidelity",),
     "link_consistency_gate": ("qc_link_consistency",),
     "credence_gate": ("qc_credence",),
     "entity_register": ("entity_register",),

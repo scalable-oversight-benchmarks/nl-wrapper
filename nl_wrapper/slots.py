@@ -98,7 +98,46 @@ _STAKES = ("no motive, opportunity, payoff or risk of being found out over "
 def role(sk, n):
     """A slot's ROLE in the case, from the graph: what its entry may carry
     and through which slots it reaches the hypothesis — the planner's
-    binding note for that slot."""
+    binding note for that slot. A definition's whole carries the
+    definition rule after its role (`_whole_rule`)."""
+    r = _role(sk, n)
+    return f"{r}; {_whole_rule(sk, n)}" if n in sk["defs"] else r
+
+
+def _whole_rule(sk, w):
+    """The whole's side of the definition rule (s145 opus-29-oct: both
+    planned wholes were judged unsettled by their parts, and Meridian's
+    final whole was a list of them)."""
+    op, parts = sk["defs"][w]
+    if op == "and":
+        return (f"a DEFINITION over {_names(sk, parts)} (AND): ONE fact of its "
+                f"own, never a list of them, that holds exactly when every one "
+                f"of them does — what it carries appears only in their "
+                f"combination, and once all of them are known nothing it "
+                f"asserts is left open (a comparison's other side, a date or a "
+                f"place it names is fixed in its own words, never left to a part)")
+    return (f"a DEFINITION over {_names(sk, parts)} (OR): ONE fact of its own, "
+            f"never a list of them, that any one of them guarantees and that "
+            f"cannot hold when none of them does")
+
+
+def _part_rule(sk, w, op):
+    """A part's side of the definition rule: the condition the whole needs,
+    never one way of meeting it (s145 opus-29-oct, stage 1's definition
+    check on both r10 plans: every part pinned one way — "used at every
+    port", "her sister's husband", "£20,000 under the deed", "under £2,000
+    at the Glamorgan Bank")."""
+    if op == "and":
+        return (f"it states a condition {_names(sk, [w])} needs, as "
+                f"{_names(sk, [w])} needs it — a bound where it needs a "
+                f"quantity, a kind where it needs a kind of thing — never one "
+                f"particular way of meeting it (one exact figure, one named "
+                f"bank or office, one route or relation)")
+    return (f"on its own it guarantees {_names(sk, [w])} — a full way for it "
+            f"to hold, never a step toward it")
+
+
+def _role(sk, n):
     hyp, par, ch, anc = sk["hyp"], sk["parents"], sk["children"], sk["ancestors"]
     gate_heads = {g for ucs in sk["gated"].values() for g in ucs}
     in_gate = {m for g in sk["gates"] for m in g["slots"]}
@@ -117,11 +156,19 @@ def role(sk, n):
         return f"it reaches the hypothesis ONLY {' and '.join(bits)}"
     if n in gate_heads:
         links = [(s, t) for (s, t), ucs in sk["gated"].items() if n in ucs]
+        # never a bar the outcome must clear: s145 opus-29-oct, both
+        # topics' reviews — Pier 9's "a call only where the deficiency
+        # exceeds a quarter of the fund" and Meridian's "every parcel lies
+        # in the open ground first" each acted on the outcome alone
         ends = "; ".join(f"it tells nothing about {_names(sk, [s])} (it "
                          f"neither presupposes, regulates nor rests on what "
                          f"{_names(sk, [s])} is about), and nothing about "
                          f"{_names(sk, [t])} once {_names(sk, [s])} is known "
-                         f"to fail" for s, t in links)
+                         f"to fail — never a bar {_names(sk, [t])} must clear "
+                         f"whatever brings it about (a rule, limit or "
+                         f"requirement on {_names(sk, [t])} itself acts on "
+                         f"{_names(sk, [t])} alone, not on the link)"
+                         for s, t in links)
         return (f"a gate: a condition on how its link operates, drawn from "
                 f"something its source is not about — {ends}; {path(n)} — "
                 f"{_STAKES}")
@@ -142,21 +189,20 @@ def role(sk, n):
                  f"one of the interchangeable ways {_names(sk, [w])} can hold: "
                  f"it tells exactly what {_names(sk, [w])} tells and no more, "
                  f"so which part made {_names(sk, [w])} hold must not matter")
-        return (f"a condition of {_names(sk, wholes)}, {alone}; a fact about a "
+        return (f"a condition of {_names(sk, wholes)}, {alone}; "
+                f"{_part_rule(sk, w, op)}; a fact about a "
                 f"different institution, arrangement or circumstance from "
                 f"{_names(sk, others)}'s, never {_names(sk, others, 'or')}'s "
                 f"reason or consequence")
-    whole = sk["defs"].get(n)
-    held = f" (its parts {_names(sk, whole[1])} only in combination)" if whole else ""
     if n in par.get(hyp, ()):
         if (n, hyp) in sk.get("off", ()):
             return ("acts on the hypothesis DIRECTLY, HOLDING IT OFF — one of "
                     "the only slots that may carry a motive, an opportunity, a "
                     "payoff or a risk of being found out, here as what tells "
-                    f"AGAINST it: a deterrent, an obstacle, a check{held}")
+                    "AGAINST it: a deterrent, an obstacle, a check")
         return ("acts on the hypothesis DIRECTLY — one of the only slots that "
                 "may carry a motive, an opportunity, a payoff or a risk of "
-                f"being found out{held}")
+                "being found out")
     if n in up:
         via = [c for c in ch.get(n, ()) if c == hyp or c in up]
         return (f"reaches the hypothesis ONLY through {_names(sk, via)}: a "

@@ -636,8 +636,13 @@ def test_a_repair_is_anchored_to_the_claims_planned_material():
 
     from nl_wrapper import decoration
     d = SimpleNamespace(planned={"n4": "the Pier 9 outturn book"})
-    assert decoration.Decoration.terr(d, "n4") == (
-        " Stay with this claim's planned material: 'the Pier 9 outturn book'.")
+    line = decoration.Decoration.terr(d, "n4")
+    assert line.startswith(
+        " Stay with this claim's planned material: 'the Pier 9 outturn book'")
+    # a drifted text goes back to its material; it leaves the material only
+    # for a problem in the material itself (s145 opus-29-oct)
+    assert "drifted from it, go back to it" in line
+    assert "a problem in the material itself" in line
     assert decoration.Decoration.terr(d, "n9") == ""
 
 
@@ -1081,6 +1086,67 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     assert all(item != ("prop", "w") for item, _k, _l in _route_misfit(d, f))
 
 
+def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
+    """s145 opus-29-oct (both topics): a part repaired in the same group as
+    its whole was told the whole's JUDGED wording — gone by the time the part
+    was written — and rewrote itself against it, off its planned material.
+    Its line now points at the whole's new wording and keeps the part as it
+    is when it fits; the whole's line names the parts' planned material. A
+    part whose whole is not rewritten keeps the quoting line (that whole's
+    text is current)."""
+    from types import SimpleNamespace
+
+    from nl_wrapper.decoration import _route_misfit
+    d = SimpleNamespace(owner={"w": "c1", "a": "c1", "b": "c1"},
+                        glossary={"w": "OLD WHOLE", "a": "A", "b": "B"},
+                        parts_of={"w": ["a", "b"]}, hyp_id="h",
+                        planned={"a": "the deed's £20,000", "b": "a balance under £2,000"},
+                        terr=lambda n: "",
+                        repair_pick=lambda ns: sorted(ns)[-1],
+                        nrole=lambda p, t: (t, p, "the part that helps define it"))
+    f = {"whole": "w", "operator": "and", "misfits": [
+        {"part": "a", "kind": "not_necessary", "note": "another deed"},
+        {"part": "*", "kind": "not_settled", "note": "a £40,000 balance"},
+        {"part": "b", "kind": "contradicts", "note": "x"}]}
+    lines = {(item, kind): ln for item, kind, ln in _route_misfit(d, f)}
+    for key in ((("prop", "a"), "definition:a:not_necessary"),
+                (("prop", "b"), "definition:*:not_settled")):
+        ln = lines[key]
+        assert "OLD WHOLE" not in ln
+        assert "NEW wording in THE CASE SO FAR" in ln
+        assert "If your text already fits it, keep it" in ln
+    assert "a £40,000 balance" in lines[(("prop", "b"), "definition:*:not_settled")]
+    whole = lines[(("prop", "w"), "definition_whole:a:not_necessary")]
+    assert "a: \"the deed's £20,000\"" in whole and "b: 'a balance under £2,000'" in whole
+    assert "rewritten after it" in whole
+    # a contradiction is no whole-level misfit: the member nrole picks (here
+    # the whole) gets the quoting line, naming the part — still current,
+    # as the whole is rewritten first
+    assert "its part b ('B')" in lines[(("prop", "w"), "definition:b:contradicts")]
+    # the hypothesis as the whole: nothing is rewritten with it, so the part
+    # lines quote its (current) wording
+    d.hyp_id = "w"
+    lines = {(item, kind): ln for item, kind, ln in _route_misfit(d, f)}
+    assert "OLD WHOLE" in lines[(("prop", "b"), "definition:*:not_settled")]
+
+
+def test_a_whole_is_repaired_before_its_parts():
+    """On the effect side the call order writes a definition's parts before
+    its whole; a repair puts the whole first, so a part rewritten with it
+    sees its new wording. Unflagged nodes are not repaired."""
+    from nl_wrapper import annotate
+    graph = {"nodes": [{"id": n} for n in ("h", "w", "a", "b", "z")],
+             "edges": [{"source": "h", "target": "a"}, {"source": "h", "target": "b"},
+                       {"source": "a", "target": "w"}, {"source": "b", "target": "w"}],
+             "conjunctions": [{"target": "w", "sources": ["a", "b"], "operator": "and"}]}
+    chunk = {"own": ["a", "b", "w", "z"]}
+    assert annotate.repair_order(graph, chunk, {"a", "w"})[0] == "w"
+    assert set(annotate.repair_order(graph, chunk, {"a", "w"})) == {"a", "w"}
+    # no whole flagged with its part: the call order stands
+    assert (annotate.repair_order(graph, chunk, {"a", "b"})
+            == [n for n in annotate._own_order_combined(graph, chunk) if n in "ab"])
+
+
 # ── the isolation gate ─────────────────────────────────────────────────────────────
 # The local Markov property over the claims: every claim is independent of
 # its non-descendants given its parents (reports stay unknown). One judged
@@ -1287,6 +1353,56 @@ def test_isolation_rejudges_a_claim_when_any_ancestor_changes():
     before = row.fp(d, "a", gl)
     assert row.fp(d, "a", {**gl, "g": "G rewritten"}) != before   # grandparent
     assert row.fp(d, "a", {**gl, "x": "X rewritten"}) == before   # unrelated
+
+
+def test_isolation_rejudges_a_claim_when_a_linked_partner_changes():
+    """s145 opus-29-oct, Pier 9: n15's advisory quoted an n13 three rewrites
+    old — the two are neither upstream of the other, so each is judged from
+    both sides, and n15's finding survived n13's rewrite. The partners a
+    claim's latest judgment linked it to are part of its fingerprint; a
+    gate error leaves the recorded partners as they were."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import decoration, qc
+    graph = {"nodes": [{"id": n} for n in ("a", "b", "x")], "edges": []}
+    d = SimpleNamespace(iso_anc=qc.isolation_ancestors(graph), iso_partners={},
+                        iso_ctx={}, graph=graph, workers=1)
+    row = next(g for g in decoration.GATES if g.name == "isolation")
+    gl = {"a": "A", "b": "B", "x": "X"}
+    calls = iter([(["a", "x"], [{"node": "a", "links": [{"other": "b"}]}]),
+                  (["a"], [{"node": "a", "kind": "gate_error"}])])
+    orig = qc.run_isolation_gate
+    qc.run_isolation_gate = lambda *a, **k: next(calls)
+    try:
+        decoration._run_isolation(d, None, gl, None, False)
+        assert d.iso_partners == {"a": ["b"], "x": []}
+        before = row.fp(d, "a", gl)
+        assert row.fp(d, "a", {**gl, "b": "B rewritten"}) != before   # partner
+        assert row.fp(d, "x", {**gl, "b": "B rewritten"}) == row.fp(d, "x", gl)
+        decoration._run_isolation(d, None, gl, None, False)
+        assert d.iso_partners["a"] == ["b"]                            # kept
+    finally:
+        qc.run_isolation_gate = orig
+
+
+def test_a_shared_invention_on_a_link_stays():
+    """s145 opus-29-oct, Pier 9: told to replace a shared institution with
+    "a new one", the gate on the tally society's rule swapped the tally
+    society for the Marrowgate weighers, and bound nothing on its link. The
+    line now keeps whatever the claim shares with a claim it is linked to —
+    for a gate, the ends of the link it gates."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import decoration
+    d = SimpleNamespace(linked_of={"n11": ["n10", "n8"]},
+                        gate_keys=[("n11", "n10", "n8")])
+    line = decoration.shared_invention(d, "n11")
+    assert line.startswith(decoration.SHARED_INVENTION)
+    assert "linked to (n10, n8 — for a gate, the cause and outcome" in line
+    assert "belongs to the link and stays" in line
+    d.gate_keys = []
+    assert "for a gate" not in decoration.shared_invention(d, "n11")
+    assert decoration.shared_invention(d, "n9") == decoration.SHARED_INVENTION
 
 
 # ── the edit plan (2026-10-27) ─────────────────────────────────────────────
@@ -1644,3 +1760,83 @@ def test_claim_level_isolation_is_measured_never_repaired():
     assert res["qc"]["final"]["issues"] == 0
     # one call per claim, plus the flag's confirming judgment
     assert calls["iso"] == len(qc.isolation_contexts(graph)) + 1
+
+
+# ── plan fidelity, measure only (2026-10-29) ────────────────────────────────
+# s145 opus-29-oct traced most review findings to claims that had left their
+# planned material; one judgment per claim measures that drift.
+
+def test_plan_fidelity_flags_a_claim_that_left_its_planned_fact():
+    from nl_wrapper import decoration, qc
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import PlanFidelityVerdict
+    seen = []
+    gone = PlanFidelityVerdict(verdict="departed", note="another body",
+                               changed=["the institution: the tally clerks' "
+                                        "society -> the Marrowgate weighers"])
+    verdicts = iter([gone, gone])
+
+    def stub(kind, schema, system, user):
+        seen.append((kind, user))
+        return next(verdicts)
+    f = qc.check_plan_fidelity(LLMClient(mock=stub), "n11",
+                               "the tally clerks' society's rule",
+                               "the Marrowgate weighers' rule", "no such rule")
+    assert f["confirmed"] and f["kind"] == "departed"
+    assert f["changed"][0].startswith("the institution:")
+    assert seen[0][0] == "qc_plan_fidelity" and "(if it fails:" in seen[0][1]
+    # a kept fact (same or adjusted) is no finding; one judgment
+    seen.clear()
+    verdicts = iter([PlanFidelityVerdict(verdict="adjusted")])
+    assert qc.check_plan_fidelity(LLMClient(mock=stub), "n2", "£20,000",
+                                  "£20,000 or more") is None
+    assert len(seen) == 1
+    # unconfirmed: advisory
+    verdicts = iter([gone, PlanFidelityVerdict(), PlanFidelityVerdict()])
+    f = qc.check_plan_fidelity(LLMClient(mock=stub), "n2", "a", "b")
+    assert f["advisory"] and "NOT confirmed" in f["note"]
+    # measured, never repaired; judged again when the claim or entry changes
+    row = next(g for g in decoration.GATES if g.name == "plan_fidelity")
+    assert "plan_fidelity" in decoration.MEASURE_ONLY_GATES
+    assert row.route(None, f) == []
+    from types import SimpleNamespace
+    d = SimpleNamespace(planned={"n2": "a"})
+    assert row.fp(d, "n2", {"n2": "b"}) != row.fp(d, "n2", {"n2": "b2"})
+
+
+def test_isolation_partners_survive_a_checkpoint():
+    """The partners a claim's latest isolation judgment linked it to are part
+    of its fingerprint; they are checkpointed beside the fingerprints, so a
+    resume does not re-judge every claim that had a finding."""
+    import json
+
+    from nl_wrapper import pipeline
+    from nl_wrapper.schemas import Topic
+    topic = Topic(hypothesis="h", world="w", tone="t", branch_hints=[])
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "ck.json"
+        pipeline._write_checkpoint(path, "claims:1", topic, False, {}, {}, {},
+                                   extras={"iso_partners": {"n15": ["n13"]},
+                                           "judged": {"isolation": {"n15": ("A", ())}}})
+        ck = json.loads(path.read_text())
+    extras = pipeline._checkpoint_extras(ck)
+    assert extras["iso_partners"] == {"n15": ["n13"]}
+    assert extras["judged"]["isolation"]["n15"] == ("A", ())
+    assert pipeline._checkpoint_extras({})["iso_partners"] == {}
+
+
+def test_plan_fidelity_is_off_unless_asked_for():
+    """One call per planned claim, only to measure drift: off by default,
+    covering nothing (coverage never reports it unjudged)."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import decoration
+    row = next(g for g in decoration.GATES if g.name == "plan_fidelity")
+    off = SimpleNamespace(planned={"n2": "a"})
+    assert not row.enabled(off) and row.universe(off, {"n2": "b"}) == set()
+    on = SimpleNamespace(planned={"n2": "a"}, plan_fidelity=True)
+    assert row.enabled(on) and row.universe(on, {"n2": "b"}) == {"n2"}
+    import inspect
+    assert inspect.signature(decoration.Decoration).parameters["plan_fidelity"].default is False

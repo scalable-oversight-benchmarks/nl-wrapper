@@ -615,6 +615,19 @@ def _own_order_combined(graph, chunk, down=None):
     return order
 
 
+def repair_order(graph, chunk, only):
+    """The flagged nodes `only` of `chunk` in the order they are repaired:
+    the chunk's call order, except that a definitional whole goes before its
+    parts repaired with it, so they fit its NEW wording (on the effect side
+    the call order writes the parts first). Repairs write no relations, so
+    the narrator order is free to bend."""
+    only = set(only)
+    wholes = {g["target"] for g in graph.get("conjunctions") or []
+              if g.get("operator") and only & set(g["sources"])}
+    return sorted((n for n in _own_order_combined(graph, chunk) if n in only),
+                  key=lambda n: n not in wholes)
+
+
 class _Geometry:
     """Per-graph edge maps the per-node prompt builders share. `down` is
     the effect side (the hypothesis's descendants); `narrated[n]` lists
@@ -923,9 +936,14 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
 
 
 def planned_material_lines(topic, nid):
-    """YOUR PLANNED MATERIAL (the node's stage-1 slot entry, a realm to
-    write in — never wording to copy) and its PLAN NOTES (the plan check's
-    findings still open on that slot)."""
+    """YOUR PLANNED MATERIAL (the node's stage-1 slot entry: the fact to
+    state, in the writer's own words — never wording to copy) and its PLAN
+    NOTES (the plan check's findings still open on that slot). The fact
+    binds where "the material's realm" did not: s145 opus-29-oct, writers
+    replaced vetted entries outright (Meridian's gate "the Lloyd's agent
+    held the vice-consular appointment" became an application rule that
+    acts on the outcome alone, and the n15 -> n14 link lost its
+    mechanism)."""
     from .slots import entries_of, if_false_of
     entry = entries_of(topic).get(nid)
     alt = if_false_of(topic).get(nid)
@@ -934,11 +952,14 @@ def planned_material_lines(topic, nid):
         lines.append(
             f"YOUR PLANNED MATERIAL: {entry!r}"
             + (f" (if it fails: {alt!r})" if alt else "")
-            + ". Write your claim in this "
-            "material's realm. Every claim rule outranks the entry's wording: "
-            "if it describes a report, record, finding or measurement, state "
-            "the underlying fact (reports are the evidence channel's "
-            "territory); if it reads as a conclusion, state the plain fact. "
+            + ". State this material's fact as your claim — the words are "
+            "yours, the fact is the plan's: keep what it asserts (its "
+            "actors, institutions, records and amounts) and depart from it "
+            "only where a claim rule requires. Every claim rule outranks the "
+            "entry's wording: if it describes a report, record, finding or "
+            "measurement, state the underlying fact (reports are the "
+            "evidence channel's territory); if it reads as a conclusion, "
+            "state the plain fact; then change only what the rule needs. "
             "Stay with this material: the plan was checked so that each "
             "claim's material tells nothing about the claims it must stay "
             "apart from, so a claim that wanders off its material can collide "

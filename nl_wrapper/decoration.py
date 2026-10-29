@@ -293,6 +293,25 @@ SHARED_INVENTION = ("if the shared thing is an invented place, institution, "
                     "office of the same body")
 
 
+def shared_invention(d, nid):
+    """SHARED_INVENTION for claim `nid`, with the things it must NOT replace:
+    whatever it shares with a claim it is linked to (`qc.linked_claims`; for
+    a gate, the ends of the link it gates) belongs to that link. s145
+    opus-29-oct, Pier 9: the gate on "one clerk per pier -> the tally
+    society bars helpers" swapped the tally society for "the Marrowgate
+    weighers", and the gate on the bank's credit swapped the Dunmore banks
+    for "the Teversall houses" — each then bound nothing on its link."""
+    linked = list((getattr(d, "linked_of", None) or {}).get(nid, ()))
+    if not linked:
+        return SHARED_INVENTION
+    ends = next((f" — for a gate, the cause and outcome of the link it gates"
+                 for k in getattr(d, "gate_keys", ()) if k[0] == nid), "")
+    return (f"{SHARED_INVENTION}. Never replace one your claim shares with a "
+            f"claim it is linked to ({', '.join(linked)}{ends}): that one "
+            f"belongs to the link and stays — change instead the words that "
+            f"tie your claim to the other claim")
+
+
 def _prop_variety_item(d, f, nid, other):
     what = "the entity" if f["kind"] == "shared_entity" else "the wording"
     return (("prop", nid), "prop_variety",
@@ -300,7 +319,7 @@ def _prop_variety_item(d, f, nid, other):
             f"with an UNRELATED claim in another part of the case "
             f"({d.glossary.get(other, '')!r}) — the two strands must be "
             f"independent; replace that shared {what[4:]} with this claim's "
-            f"own — {SHARED_INVENTION}.{KEEP}{d.terr(nid)}")
+            f"own — {shared_invention(d, nid)}.{KEEP}{d.terr(nid)}")
 
 
 def _route_prop_variety(d, f):
@@ -391,7 +410,7 @@ def _cluster_item(d, f, late, keep):
             f"through {f.get('carrier', 'a shared factor')!r} "
             f"({f['note']}); remove that shared thing so nothing but the "
             f"case's central question connects the two — "
-            f"{SHARED_INVENTION}.{KEEP}{d.terr(late)}")
+            f"{shared_invention(d, late)}.{KEEP}{d.terr(late)}")
 
 
 def _route_cluster(d, f):
@@ -530,6 +549,31 @@ def _route_edge(d, f):
 
 
 # the repair instruction shared by both relation-level direction failures
+def _route_mechanism(d, f):
+    """A link account about a fact NEAR one of its claims, or with no way
+    the cause brings the outcome about (the mechanism gate) -> regenerate
+    it with the judge's reading quoted. The claims are never rewritten
+    here: an account that needs a fact no claim states is left, if the
+    regeneration cannot do without it, to the whole-graph review."""
+    key = (f["source"], f["target"])
+    if key not in d.emap:
+        return []
+    bits = []
+    if f.get("nearby"):
+        bits.append("they work on a fact NEAR one of the claims instead of "
+                    f"the claim as stated ({f.get('nearby_why', '')})")
+    if f.get("missing"):
+        bits.append("they give no way the cause as stated brings the outcome "
+                    f"about ({f.get('missing_why', '')})")
+    return [(("reason", key), f"mechanism:{f.get('kind', 'mechanism')}",
+             f"- edge {key[0]} -> {key[1]}: a blind judge read your clauses "
+             f"as follows — {'; and '.join(bits)}. Rewrite them about the two "
+             f"claims exactly as stated — the cause's own object, party and "
+             f"step, and every part of the outcome — through a process the "
+             f"case states or a reader can take for granted; "
+             f"{d.must_read(d.emap[key])}")]
+
+
 _PRODUCTION = ("rewrite both clauses as PRODUCTION: how the cause, holding "
                "or not, brings the outcome about or holds it off through a "
                "process in the world — never what its truth would let a "
@@ -802,19 +846,51 @@ def _whole_line(d, t, op, m):
     """The repair line for a definitional whole whose parts do not fit it:
     restate it so the parts settle it (s145, four runs: rewriting only the
     part written last never moved a whole written as a comparison split
-    across its parts)."""
-    parts = ", ".join(sorted(d.parts_of.get(t, ())))
+    across its parts). It names each part's planned material: the parts
+    rewritten with it are held to theirs, so whole and parts meet on the
+    definition stage 1 vetted instead of chasing each other's latest wording
+    (s145 opus-29-oct, both topics: parts fitted to a stale whole drifted)."""
+    parts = sorted(d.parts_of.get(t, ()))
     each = ("each one a condition it cannot hold without" if op == "and"
             else "each one enough on its own to make it hold")
-    return (f"- your proposition for {t} is the definitional claim over {parts} "
-            f"({op.upper()}), and its parts do not fit it: "
+    planned = getattr(d, "planned", None) or {}
+    mats = "; ".join(f"{p}: {planned[p]!r}" for p in parts if planned.get(p))
+    on = (f" Fit it to its parts' planned material ({mats}) — the parts "
+          f"rewritten with it are held to theirs." if mats else "")
+    return (f"- your proposition for {t} is the definitional claim over "
+            f"{', '.join(parts)} ({op.upper()}), and its parts do not fit it: "
             f"{_MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}). Restate "
             f"it as one fact its parts settle fully, {each}. When it compares "
             f"two quantities, ask whether the other side of the comparison "
             f"could be revealed false: if so, fix it in your own wording "
             f"(\"Bob broke the 30 mph limit on Mill Road\") — never leave it "
             f"to a part. Its parts are rewritten "
-            f"with it, against your new wording.{KEEP}{d.terr(t)}")
+            f"after it, against your new wording.{on}{KEEP}{d.terr(t)}")
+
+
+def _part_after_whole_line(d, nn, t, op, m):
+    """The repair line for a part rewritten in the same group edit as its
+    whole. The whole is rewritten FIRST (`Decoration._repair_round` orders a
+    whole before its parts), so the line never quotes the whole's judged
+    wording — that text is gone by the time the part is written (s145
+    opus-29-oct: 6 of 15 claim repairs quoted a whole rewritten moments
+    earlier, and each part rewrote itself against it, off its planned
+    material) — and the part changes only where its planned material
+    cannot fit the new whole."""
+    cond = "necessary" if op == "and" else "sufficient"
+    settle = (" that, with its fellow parts, settles it fully"
+              if m["part"] == "*" else "")
+    gap = (_MISFIT.get(m["kind"], m["kind"]) if m["part"] != "*" else
+           "with every part holding, the whole could still fail" if op == "and"
+           else "with every part failing, the whole could still hold")
+    return (f"- your proposition for {nn} is a part of the definitional claim "
+            f"{t}, and they did not fit: {gap} (judged against {t}'s old "
+            f"wording: {m.get('note', '')}). {t} is rewritten just before you "
+            f"to settle this: fit your part to its NEW wording in THE CASE SO "
+            f"FAR, never to the wording judged — a genuine {cond} condition "
+            f"of it{settle}, a different fact, neither presupposing nor "
+            f"contradicting it. If your text already fits it, keep it; change "
+            f"it only where it does not.{KEEP}{d.terr(nn)}")
 
 
 def _route_misfit(d, f):
@@ -822,16 +898,17 @@ def _route_misfit(d, f):
     later-written member of the (part, whole) pair (`d.nrole`), with the
     rule stated as conditions between two different facts. A misfit the
     parts alone cannot fix — not necessary, not sufficient, not settled —
-    also rewrites the WHOLE (never the hypothesis); claims are rewritten one
-    at a time in their writing order, so the later of whole and part sees
-    the other's new text. The kind names the part, so trading one misfit
-    for another is a trade."""
+    also rewrites the WHOLE (never the hypothesis), and the whole goes first:
+    the part rewritten with it is told to fit its new wording, held to its
+    own planned material (`_part_after_whole_line`). The kind names the
+    part, so trading one misfit for another is a trade."""
     t, out = f["whole"], []
     op = f.get("operator", "and")
     whole_ok = t in d.owner and t != getattr(d, "hyp_id", None)
     for m in f.get("misfits") or []:
         p = m["part"]
-        if m["kind"] in _WHOLE_MISFITS and whole_ok:
+        with_whole = m["kind"] in _WHOLE_MISFITS and whole_ok
+        if with_whole:
             out.append((("prop", t), f"definition_whole:{p}:{m['kind']}",
                         _whole_line(d, t, op, m)))
         if p == "*":
@@ -839,6 +916,10 @@ def _route_misfit(d, f):
             # written last, to close the gap the exception names
             nn = d.repair_pick(list(d.parts_of.get(t, ())))
             if nn not in d.owner:
+                continue
+            if with_whole:
+                out.append((("prop", nn), f"definition:*:{m['kind']}",
+                            _part_after_whole_line(d, nn, t, op, m)))
                 continue
             gap = ("with every part holding, the whole could still fail"
                    if op == "and" else
@@ -853,9 +934,12 @@ def _route_misfit(d, f):
                         f"{d.terr(nn)}"))
             continue
         nn, o, _rel = d.nrole(p, t)
-        if m["kind"] in _WHOLE_MISFITS and whole_ok and nn == t:
-            # the whole is already rewritten above: rewrite the part with it
-            nn, o = p, t
+        if with_whole:
+            # the whole is already rewritten above: the part follows it
+            if p in d.owner:
+                out.append((("prop", p), f"definition:{p}:{m['kind']}",
+                            _part_after_whole_line(d, p, t, op, m)))
+            continue
         if nn not in d.owner:
             continue
         role = (f"the definitional claim {t}" if o == t
@@ -981,10 +1065,35 @@ def _isolation_item(d, f, x, nn):
 
 
 def _run_isolation(d, cl, gl, only, prime):
-    """The isolation gate's run over the claims' fixed contexts."""
-    return qc_checks.run_isolation_gate(cl, d.graph, gl, d.workers,
-                                        only=only, prime=prime,
-                                        contexts=d.iso_ctx)
+    """The isolation gate's run over the claims' fixed contexts. Records,
+    per judged claim, the partners its judgment linked it to (part of its
+    fingerprint: `_iso_fp`)."""
+    keys, fails = qc_checks.run_isolation_gate(cl, d.graph, gl, d.workers,
+                                               only=only, prime=prime,
+                                               contexts=d.iso_ctx)
+    errored = {f.get("node") for f in fails if f.get("kind") == "gate_error"}
+    linked = defaultdict(set)
+    for f in fails:
+        for x in f.get("links") or ():
+            linked[f.get("node")].add(x.get("other"))
+    for k in keys:
+        if k not in errored:
+            d.iso_partners[k] = sorted(p for p in linked.get(k, ()) if p)
+    return keys, fails
+
+
+def _iso_fp(d, k, gl):
+    """The isolation fingerprint: the claim, its ancestors (the ANCESTOR
+    RULE — a pair with one claim an ancestor of the other is judged only in
+    the descendant's call) and the partners its latest judgment linked it to.
+    A pair of claims neither upstream of the other is judged from both
+    sides; without the partners, one side's finding outlived a rewrite of
+    the other claim (s145 opus-29-oct: n15's advisory quoted an n13 three
+    rewrites old)."""
+    return (gl.get(k),
+            tuple((a, gl.get(a)) for a in d.iso_anc.get(k, ())),
+            tuple((p, gl.get(p)) for p in
+                  (getattr(d, "iso_partners", None) or {}).get(k, ())))
 
 
 # ── fixes: a finding's alternative edits and the texts its judgment read ────
@@ -1332,11 +1441,26 @@ NODE_GATES = (
           # the ANCESTOR RULE: a claim is re-judged when its own text or any
           # ancestor's changes — a pair with one claim an ancestor of the
           # other is judged only in the descendant's call, so every pair is
-          # re-judged whenever either of its texts changes
-          fp=lambda d, k, gl: (gl.get(k), tuple(
-              (a, gl.get(a)) for a in d.iso_anc.get(k, ()))),
+          # re-judged whenever either of its texts changes — and when a
+          # partner its latest judgment linked it to changes
+          fp=_iso_fp,
           route=_route_isolation, advisory=True,
           enabled=lambda d: bool(d.iso_ctx)),
+    # each claim against its stage-1 slot entry: does it still state the
+    # planned fact? MEASURE ONLY — the drift report, never repaired; OFF by
+    # default (`plan_fidelity`, CLI --plan-fidelity): only to measure drift
+    _Gate("plan_fidelity", "plan-fidelity gate", "planned claims",
+          "decorate:2h-plan-fidelity-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_plan_fidelity_gate(
+              cl, gl, d.planned, d.workers, only=only, prime=prime,
+              if_false=d.planned_alt),
+          # off: it covers nothing (coverage never reports it unjudged)
+          universe=lambda d, gl: ({n for n in d.planned if n in gl}
+                                  if getattr(d, "plan_fidelity", False) else set()),
+          fkey=lambda f: f.get("node"),
+          fp=lambda d, k, gl: (gl.get(k), d.planned.get(k)),
+          route=lambda d, f: [], advisory=True,
+          enabled=lambda d: getattr(d, "plan_fidelity", False) and bool(d.planned)),
 )
 
 TEXT_GATES = (
@@ -1350,6 +1474,19 @@ TEXT_GATES = (
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
                                d.relations.get(k)),
           route=_route_edge, advisory=True,
+          enabled=lambda d: bool(d.relations)),
+    # each link account against its two claims as stated: a nearby version
+    # of one of them, or no way the cause brings the outcome about
+    _Gate("mechanism", "mechanism gate", "link accounts",
+          "decorate:4f-mechanism-gate",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_gate(
+              cl, gl, d.relations, d.workers, only=only, prime=prime),
+          universe=lambda d, gl: {k for k in d.relations
+                                  if k[0] in gl and k[1] in gl},
+          fkey=_pair,
+          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
+                               d.relations.get(k)),
+          route=_route_mechanism, advisory=True,
           enabled=lambda d: bool(d.relations)),
     # one outcome's link accounts read together: no two may take opposite
     # views of the same unstated fact
@@ -1437,7 +1574,7 @@ GATES = NODE_GATES + TEXT_GATES
 #: an advisory flag marked "measure_only" (user, 2026-10-27: the isolation
 #: check moved to the stage-1 plan entries — the claim-level gate measures
 #: what the plan check misses, without the churn its repairs caused)
-MEASURE_ONLY_GATES = {"isolation"}
+MEASURE_ONLY_GATES = {"isolation", "plan_fidelity"}
 
 
 # ── the deterministic validators ────────────────────────────────────────────
@@ -1621,7 +1758,9 @@ def _prose_warnings(d, gl):
         texts[f"{k[0]}|{k[1]}->{k[2]}/gate"] = v.get("text", "")
     for (s, t), v in d.constituent_texts.items():
         texts[f"{s}->{t}/part"] = v
-    return (qc_checks.model_vocabulary(texts)
+    world = [*gl.values(), getattr(d.topic, "world", ""),
+             getattr(d.topic, "hypothesis", "")]
+    return (qc_checks.model_vocabulary(texts, world_texts=world)
             + qc_checks.repeated_endings(clauses, "relation clauses")
             + qc_checks.repeated_endings(blurbs, "blurbs")
             + qc_checks.repeated_closings(blurbs, "blurbs"))
@@ -1696,12 +1835,16 @@ class Decoration:
 
     def __init__(self, client, graph, chunks, topic, hyp_id, annotations,
                  reannotate, workers, *, gates,
-                 preload=None, ckpt=None, fuzzy=True, log=None):
+                 preload=None, ckpt=None, fuzzy=True, log=None,
+                 plan_fidelity=False):
         self.client = client
         self._log = log or (lambda *_a, **_k: None)
         self.graph, self.chunks, self.topic, self.hyp_id = graph, chunks, topic, hyp_id
         self.annotations, self.reannotate, self.workers = annotations, reannotate, workers
         self.gates, self.preload, self.ckpt, self.fuzzy = gates, preload or {}, ckpt, fuzzy
+        # the measure-only plan-fidelity gate: OFF unless asked for (one
+        # call per planned claim, to measure drift — never repaired)
+        self.plan_fidelity = plan_fidelity
         self.owner = {nid: c["id"] for c in chunks for nid in c["own"]}
         # the annotation order (chunk order, then each chunk's own order)
         self.claim_order = [nid for c in chunks for nid in c["own"]]
@@ -1718,6 +1861,9 @@ class Decoration:
         for check, items in (self.preload.get("judged") or {}).items():
             if check in self.judged:
                 self.judged[check].update(items)
+        # the partners each claim's latest isolation judgment linked it to:
+        # part of its fingerprint, so restored with the fingerprints
+        self.iso_partners.update(self.preload.get("iso_partners") or {})
         self.gen_errors = []
         # the case's entity register (read in the text phase, re-read only
         # when a text it reads changed) and the cluster-gate hints it yields
@@ -1776,6 +1922,7 @@ class Decoration:
         # each claim linked it to (part of the claim's fingerprint)
         self.iso_ctx = qc_checks.isolation_contexts(graph)
         self.iso_anc = qc_checks.isolation_ancestors(graph)
+        self.iso_partners = {}
         self.ufam = qc_checks.gate_families(graph)
         self.linked_of = qc_checks.linked_claims(graph)
         # cluster-gate membership is fixed once annotation is done; texts
@@ -1790,6 +1937,7 @@ class Decoration:
         self.pv_exempt = (self.topic.hypothesis, self.topic.world)
         _sm, self.n2s = strands.strand_map(graph, self.topic)
         self.planned = slots.entries_of(self.topic)
+        self.planned_alt = slots.if_false_of(self.topic)
 
     # ── small shared helpers ────────────────────────────────────────────
     def ctx(self, label):
@@ -1843,7 +1991,8 @@ class Decoration:
         return {"evidence_texts": self.evidence_texts,
                 "gate_texts": self.gate_texts,
                 "constituent_texts": self.constituent_texts,
-                "judged": self.judged, "report": self.report}
+                "judged": self.judged, "report": self.report,
+                "iso_partners": self.iso_partners}
 
     def checkpoint(self, stage):
         if self.ckpt:
@@ -1860,9 +2009,16 @@ class Decoration:
         """Repair-feedback anchor: a flagged claim's rewrite is steered back
         to its stage-1 slot entry — the material the plan check vetted —
         instead of re-inventing at random (its strand's territory, the old
-        anchor, pulled rewrites toward its strand-mates' subject)."""
+        anchor, pulled rewrites toward its strand-mates' subject). A text
+        that drifted off its material goes back to it; it leaves the
+        material only when the finding is about the material itself (s145
+        opus-29-oct: the hypothesis's effect "the family were embarked" is a
+        standing fact no scuttling brings about), and only that far."""
         d = self.planned.get(nid)
-        return (f" Stay with this claim's planned material: {d!r}."
+        return (f" Stay with this claim's planned material: {d!r} — where "
+                f"your text has drifted from it, go back to it; move away "
+                f"from it only where the finding names a problem in the "
+                f"material itself, and only as far as that problem needs."
                 if d else "")
 
     def pv_check(self, gl):
@@ -2503,6 +2659,11 @@ class Decoration:
                 for key, kind, _l in o:
                     waiting[key].add(kind)
         keys = list(dict.fromkeys(k for k, _, _ in plan.items))
+        # a definition's whole is rewritten before its parts (stable: the
+        # plan's order otherwise), so a part fits the whole's NEW wording
+        props = {k[1] for k in keys if k[0] == "prop"}
+        keys.sort(key=lambda k: not (k[0] == "prop" and props & set(
+            self.parts_of.get(k[1], ()))))
         routed = [(key, ratchet.feedback(key, exclude=waiting[key] - mine[key]))
                   for key in keys]
         # escalation: a claim whose passage edit for a finding did not clear
@@ -2983,7 +3144,7 @@ class Decoration:
 
 def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
              workers, *, gates, qc_rounds=(3, 3), preload=None, ckpt=None,
-             fuzzy=True, extras_out=None, log=None):
+             fuzzy=True, extras_out=None, log=None, plan_fidelity=False):
     """Stage 3 (see the module docstring), in two QC phases:
 
       1. CLAIMS — the zero-call claim screens and the claim gates judge
@@ -3010,7 +3171,8 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
     claim_rounds, text_rounds = qc_rounds
     d = Decoration(client, graph, chunks, topic, hyp_id, annotations,
                    reannotate, workers, gates=gates,
-                   preload=preload, ckpt=ckpt, fuzzy=fuzzy, log=log)
+                   preload=preload, ckpt=ckpt, fuzzy=fuzzy, log=log,
+                   plan_fidelity=plan_fidelity)
     u0 = d.usage()
     d.run_phase("claims", STEP1_DETS, NODE_GATES, claim_rounds, register=True)
     u1 = d.usage()

@@ -26,6 +26,7 @@ from nl_wrapper.decoration import (
     _route_restatement,
 )
 from nl_wrapper.schemas import (
+    BeyondClaim,
     CauseOrderVerdict,
     CausePair,
     ChunkEvidence,
@@ -42,6 +43,7 @@ from nl_wrapper.schemas import (
     NodeEvidence,
     ObservationIndependence,
     RestatementVerdict,
+    ScreeningVerdict,
 )
 
 # ── from test_gate_checks.py ───────────────────────────────────────────────────────
@@ -472,14 +474,22 @@ def test_observation_prompt_rulings():
     assert "is true or that it is false" in s
     g = qc.OBSERVATION_GATE_SYSTEM
     assert "RE-ASSERT its own claim" in g and "DENY its own claim" in g
-    assert "denies_claim (true or false)" in g and "SCREENING OFF" in g
+    assert "denies_claim (true or false)" in g and "SCREENING OFF" not in g
+    assert "bears_beyond" not in g and "judged separately" in g
+    s = qc.SCREENING_SYSTEM
+    assert "known TRUE" in s and "known FALSE" in s and "THE QUESTION IN" in s
     assert "Evidence AGAINST a claim is legitimate" in g and "however strongly" in g
 
 
-def _judge(verdict):
+def _judge(verdict, screen=None):
+    """A client answering the observation judgment with `verdict` and the
+    screening judge with `screen` (default: it bears on nothing beyond);
+    `seen` records the observation judgment's calls only."""
     seen = []
 
     def stub(kind, schema, system, user):
+        if kind == "qc_screening":
+            return screen or ScreeningVerdict()
         assert kind == "qc_observation"
         seen.append((system, user))
         return verdict
@@ -509,11 +519,10 @@ _D_obs = SimpleNamespace(
      {"kind": "denies_claim", "denies_claim": True, "restates_claim": False,
       "denied": _DENIED},
      [(("evidence", "v12"), "observation_denies", [_DENIED, "DENIES"])]),
-    (dict(bears_beyond=True, beyond_claim="v0", beyond_why="shows the dispersal"),
+    (dict(screen="v0"),
      {"kind": "bears_beyond", "beyond_claim": "v0"},
      [(("evidence", "v12"), "observation_beyond:v0", ["shows the dispersal"])]),
-    (dict(bears_beyond=True, beyond_claim="v0", restates_claim=True,
-          restated="x", note="n"),
+    (dict(screen="v0", restates_claim=True, restated="x", note="n"),
      {"restates_claim": True},
      [(("evidence", "v12"), "observation_restates", []),
       (("evidence", "v12"), "observation_beyond:v0", [])]),
@@ -521,7 +530,12 @@ _D_obs = SimpleNamespace(
 def test_observation_verdicts_route(verdict, expect, routes):
     """Each failing verdict is a finding of its kind, routed to evidence
     regeneration with the problem quoted."""
-    c, _ = _judge(ObservationIndependence(**{"bears_beyond": False, **verdict}))
+    verdict = dict(verdict)
+    rid = verdict.pop("screen", None)
+    screen = (ScreeningVerdict(beyond=[BeyondClaim(claim=rid, when="both",
+                                                   why="shows the dispersal")])
+              if rid else None)
+    c, _ = _judge(ObservationIndependence(**verdict), screen)
     f = qc.check_observation(c, "v12", "The waterwheel stood jammed.",
                              f"The mill log records {_DENIED}.", {"v0": "H"})
     assert {k: f[k] for k in expect} == expect
@@ -533,7 +547,8 @@ def test_observation_verdicts_route(verdict, expect, routes):
 
 def test_beyond_claim_ids_outside_the_case_or_its_own_never_count():
     for rid in ("v12", "nope"):
-        c, _ = _judge(ObservationIndependence(bears_beyond=True, beyond_claim=rid))
+        c, _ = _judge(ObservationIndependence(),
+                      ScreeningVerdict(beyond=[BeyondClaim(claim=rid)]))
         assert qc.check_observation(c, "v12", "claim", "obs", {"v0": "H"}) is None
 
 
@@ -735,6 +750,8 @@ def _obs(**verdict):
     seen = []
 
     def stub(kind, schema, system, user):
+        if kind == "qc_screening":
+            return ScreeningVerdict()
         seen.append((system, user))
         return ObservationIndependence(bears_beyond=False, **verdict)
     return LLMClient(mock=stub), seen
@@ -1232,7 +1249,8 @@ def test_observation_direction_against_the_reports_number():
 
     def judge(*verdicts):
         seq = iter(verdicts)
-        return LLMClient(mock=lambda kind, schema, system, user: next(seq))
+        return LLMClient(mock=lambda kind, schema, system, user: (
+            ScreeningVerdict() if kind == "qc_screening" else next(seq)))
 
     down = ObservationIndependence(bears_beyond=False, points="less likely",
                                    points_why="a broad slick is no thin sheen")
@@ -1250,3 +1268,79 @@ def test_observation_direction_against_the_reports_number():
     f = qc.check_observation(judge(flat, flat), "n3", "c", "obs", {}, factor=3.0)
     assert f["kind"] == "reads_neutral" and f["advisory"]
     assert "DIRECTION" in qc.OBSERVATION_GATE_SYSTEM
+
+
+def test_world_vocabulary_and_places_are_not_flagged():
+    """s145 opus-29-oct: Pier 9 turns on certified landed weight, and ten
+    texts were warned for "weight"; Meridian's one shared-source residual
+    was "Cardiff", the place two sources sat in."""
+    from nl_wrapper.schemas import Entity, EntityMention, EntityRegister
+    texts = {"n1/evidence": "the tally book's landed weights", "e/if_true": "the prior weight"}
+    hit = {f["item"]: f["words"] for f in qc.model_vocabulary(texts)}
+    assert hit == {"e/if_true": ["prior", "weight"], "n1/evidence": ["weights"]}
+    hit = {f["item"]: f["words"] for f in qc.model_vocabulary(
+        texts, world_texts=["pay reckoned on certified landed weight"])}
+    assert hit == {"e/if_true": ["prior"]}
+    def reg(kind):
+        return EntityRegister(entities=[Entity(name="Cardiff", kind=kind, mentions=[
+            EntityMention(item="n3/source"), EntityMention(item="n6/source")])])
+    assert qc.entity_shared_sources(reg("place")) == []
+    assert [f["entity"] for f in qc.entity_shared_sources(reg("institution"))] == ["Cardiff"]
+
+
+def test_screening_is_its_own_call_with_the_question_in_dispute_first():
+    """s145 opus-29-oct: as one question of six, screening off caught 1 of
+    5 reports two reviews found bearing beyond their claims; asked alone it
+    caught 3 and a partial. It is its own call (qc_screening), the question
+    in dispute named first in its case; a report reaching the question in
+    dispute is routed for it first."""
+    seen = []
+    hit = ScreeningVerdict(beyond=[BeyondClaim(claim="n5", when="true", why="the agent's house"),
+                                   BeyondClaim(claim="h", when="both", why="a few hundred tons")])
+
+    def stub(kind, schema, system, user):
+        seen.append((kind, system, user))
+        return hit if kind == "qc_screening" else ObservationIndependence()
+    case = {"claims": {"h": "She forged the manifests", "n5": "N5", "n13": "N13"},
+            "hypothesis": "h",
+            "reports": [{"claim": "n13", "source": "Marsh", "observation": "molasses"}]}
+    f = qc.check_observation(LLMClient(mock=stub), "n13", "N13", "molasses", {},
+                             case=case, source="Marsh")
+    assert f["kind"] == "bears_beyond" and f["confirmed"]
+    assert f["beyond_claim"] == "h" and f["beyond_claims"] == ["h", "n5"]
+    assert f["beyond_why"] == "[if n13 is both] a few hundred tons"
+    sys_screen = next(s for k, s, _u in seen if k == "qc_screening")
+    assert "The question in dispute — h:" in sys_screen
+    assert "  - h:" not in sys_screen.split("The case's claims:")[1]
+    assert [k for k, _s, _u in seen].count("qc_observation") == 1
+
+
+def test_a_link_account_about_a_nearby_fact_is_regenerated():
+    """s145 opus-29-oct, Pier 9 n4 -> n3: the account moved "pier shore
+    risks" where the claim is cargo insurance. A confirmed nearby version
+    (or missing mechanism) regenerates the relation with the reading quoted;
+    the claims are never rewritten."""
+    from nl_wrapper.schemas import MechanismVerdict
+    v = MechanismVerdict(nearby=True, nearby_why="pier shore risks, not cargo insurance")
+    seen = []
+
+    def stub(kind, schema, system, user):
+        seen.append((kind, system))
+        return v
+    gl = {"n4": "The Mutual's loss", "n3": "The agency's cargo insurance", "n9": "x"}
+    rel = {("n4", "n3"): "Should the cause hold, … Should it not, …",
+           ("n9", "n3"): "Should the cause hold, … Should it not, …"}
+    keys, (f, _g) = qc.run_mechanism_gate(LLMClient(mock=stub), gl, rel, 1, prime=False)
+    assert sorted(keys) == [("n4", "n3"), ("n9", "n3")]
+    assert f["confirmed"] and f["kind"] == "nearby" and not f["missing"]
+    assert {k for k, _s in seen} == {"qc_mechanism"}
+    assert "THE CASE'S CLAIMS:" in seen[0][1] and "The agency's cargo insurance" in seen[0][1]
+    d = SimpleNamespace(emap={("n4", "n3"): {}}, must_read=lambda e: "MUST")
+    ((item, kind, line),) = decoration._route_mechanism(d, f)
+    assert item == ("reason", ("n4", "n3")) and kind == "mechanism:nearby"
+    assert "pier shore risks" in line and line.endswith("MUST")
+    row = next(g for g in decoration.GATES if g.name == "mechanism")
+    assert row in decoration.TEXT_GATES and row.route is decoration._route_mechanism
+    # a claim not yet written: its account is not judged
+    keys, _f = qc.run_mechanism_gate(LLMClient(mock=stub), {"n4": "x"}, rel, 1, prime=False)
+    assert keys == []

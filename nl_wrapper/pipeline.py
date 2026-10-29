@@ -158,6 +158,8 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
     extras = extras or {}
     data = {"version": 1, "stage": stage,
             "judged": _judged_dump(extras.get("judged")),
+            "iso_partners": {k: list(v) for k, v in
+                             (extras.get("iso_partners") or {}).items()},
             "report": _tuples_to_lists(extras.get("report") or {}),
             "topic": topic.model_dump(),
             "negate_hypothesis": bool(negate_hypothesis),
@@ -192,6 +194,8 @@ def _checkpoint_extras(ck):
             "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
                                   (ck.get("constituent_texts") or {}).items()},
             "judged": _judged_load(ck.get("judged")),
+            "iso_partners": {k: list(v) for k, v in
+                             (ck.get("iso_partners") or {}).items()},
             "report": _lists_to_tuples(ck.get("report") or {}),
             "stage": ck.get("stage")}
 
@@ -477,7 +481,9 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
             f"{r.get('pairs', r.get('overlaps', 0))} pair(s)/"
             f"{r.get('argumentative', 0)} argumentative/"
             f"{r.get('one_object', 0)} one-object/"
-            f"{r.get('cross_refs', 0)} cross-ref(s)"
+            f"{r.get('cross_refs', 0)} cross-ref(s)/"
+            f"{r.get('broken_links', 0)} broken link(s)/"
+            f"{r.get('definitions', 0)} definition misfit(s)"
             for r in topic.subtopic_rounds)
            + f" ({sum(r['repaired'] for r in topic.subtopic_rounds)} replan(s))"]
           if getattr(topic, "subtopic_rounds", None) else []),
@@ -509,7 +515,8 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     def reannotate(cid, only, feedback, case_props, case_reasons, modes=None,
                    fallbacks=None):
         """QC repair of the flagged nodes `only` of chunk `cid`, one node at
-        a time in the chunk's call order, each against the CURRENT case
+        a time in the chunk's call order (a definitional whole before its
+        parts), each against the CURRENT case
         (`case_props`: every proposition; `case_reasons`: the written
         relations) minus its own text. `feedback` is one string for every
         node, or {node: its own lines}; `modes` {node: "passage"} repairs a
@@ -523,8 +530,8 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
                  for p in annotations[cid].propositions}
         case = dict(case_props)
         case.setdefault(hyp_id, topic.hypothesis)
-        for nid in annotate._own_order_combined(graph, c):
-            if nid not in set(only) or nid == hyp_id:
+        for nid in annotate.repair_order(graph, c, only):
+            if nid == hyp_id:
                 continue
             fb = feedback.get(nid, "") if isinstance(feedback, dict) else feedback
             kw = dict(current=props[nid], feedback=fb, case_props=case,
@@ -591,7 +598,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
         hypothesis=None, evidence_observed="true", review=False, review_seed=0,
-        topic=None):
+        topic=None, plan_fidelity=False):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
     gold graph. `topic` (a `Topic`, e.g. `read_topic_file`) skips stage 1:
     the debate and its plan are used as given.
@@ -638,7 +645,12 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     parallel with a fresh final review. The result's `document` is then the
     reviewed one; `document_pre_review`, `qc_pre_review`, `review` and
     `review_markdown` carry the rest. `review_seed` seeds the noise of the
-    numbers a band shift sets."""
+    numbers a band shift sets.
+
+    `plan_fidelity=True` (CLI `--plan-fidelity`) adds the measure-only
+    plan-fidelity gate to the claim phase: one judgment per planned claim
+    of whether it still states its stage-1 slot entry's fact — reported
+    under `plan_fidelity_gate`, never repaired. Off by default."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
     if fuzzy and not (relation_template or relation_reason):
@@ -688,7 +700,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         gates=qc, qc_rounds=limits[1:],
         preload=p["preload"],
         ckpt=p["save_ckpt"], fuzzy=fuzzy,
-        extras_out=extras, log=log)
+        extras_out=extras, log=log, plan_fidelity=plan_fidelity)
     qc_report = structure_qc_report(qc_report)
     # the strand-topic audit's rounds (stage 1) join the phases' record
     rounds = getattr(p["topic"], "subtopic_rounds", None) or []
@@ -1207,6 +1219,15 @@ def oracle_mock(graph, plan_gates=True):
         if kind == "qc_isolation":
             from .schemas import IsolationVerdict
             return IsolationVerdict()
+        if kind == "qc_screening":
+            from .schemas import ScreeningVerdict
+            return ScreeningVerdict()
+        if kind == "qc_mechanism":
+            from .schemas import MechanismVerdict
+            return MechanismVerdict()
+        if kind == "qc_plan_fidelity":
+            from .schemas import PlanFidelityVerdict
+            return PlanFidelityVerdict()
         if kind == "qc_link_consistency":
             from .schemas import LinkConsistencyVerdict
             return LinkConsistencyVerdict()
@@ -1641,6 +1662,10 @@ def main():
                          "first), then every check over the new graph and a "
                          "fresh final review. "
                          "Default off")
+    ap.add_argument("--plan-fidelity", action="store_true",
+                    help="also measure how far each claim drifted from its "
+                         "stage-1 slot entry (one judgment per planned claim; "
+                         "reported, never repaired). Default off")
     ap.add_argument("--review-seed", type=int, default=0,
                     help="seed of the noise in the numbers a review band "
                          "shift sets (default 0)")
@@ -1726,7 +1751,8 @@ def main():
               log=stream,
               hypothesis=args.hypothesis, topic=given,
               evidence_observed=args.evidence_observed,
-              review=args.review, review_seed=args.review_seed)
+              review=args.review, review_seed=args.review_seed,
+              plan_fidelity=args.plan_fidelity)
 
     written_qc = []
     if res.get("qc") is not None:

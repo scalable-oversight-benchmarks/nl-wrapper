@@ -207,7 +207,7 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
     assert logged[2] == "shape check started: each strand audited as a whole"
     assert logged[3] == "shape check: 0 one-object strand(s)"
     assert logged[4] == ("plan check 0 started: 7 slot(s) to judge in parallel, "
-                         "the entries' wording audited beside them")
+                         "the entries' wording and definitions audited beside them")
     assert "replanning" in logged[5]
     assert logged[6].startswith("replan 1 started: 1 finding(s), assigned to 1 slot(s)")
     assert logged[7].startswith("plan written (replan 1)")
@@ -241,6 +241,8 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
     lines = "\n".join(annotate.planned_material_lines(topic, "a1"))
     assert "YOUR PLANNED MATERIAL: 'the Karvel ledger'" in lines
     assert "state the underlying fact" in lines
+    # the entry's FACT binds the writer, not just its realm (s145 opus-29-oct)
+    assert "the fact is the plan's" in lines and "realm" not in lines
     assert "PLAN NOTES" in lines and "one ledger keeps both" in lines
     # the writer sees no other slot's entry: the note quotes the partner's
     assert '— b2\'s planned material: "a mill\'s gearing"' in lines
@@ -1196,10 +1198,19 @@ def test_a_definitions_parts_are_neutral_alone_and_independent():
                         "only when q also holds")
     assert "while w fails it says nothing about the hypothesis" in r
     assert "never q's reason or consequence" in r
-    assert "(its parts p and q only in combination)" in slots.role(sk, "w")
+    # the condition the whole needs, never one way of meeting it (stage 1's
+    # definition check on both r10 plans, 2026-10-29)
+    assert "a bound where it needs a quantity, a kind where it needs a kind" in r
+    assert "never one particular way of meeting it" in r
+    w = slots.role(sk, "w")
+    assert w.startswith("acts on the hypothesis DIRECTLY")
+    assert "a DEFINITION over p and q (AND): ONE fact of its own, never a list" in w
+    assert "only in their combination" in w and "nothing it asserts is left open" in w
     r = slots.role(slots.sketch(g("or")), "p")
     assert "one of the interchangeable ways w can hold" in r
     assert "which part made w hold must not matter" in r
+    assert "on its own it guarantees w" in r
+    assert "(OR): ONE fact of its own" in slots.role(slots.sketch(g("or")), "w")
 
 
 def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
@@ -1576,3 +1587,100 @@ def test_a_gates_role_says_how_it_reaches_the_hypothesis():
     import check_plan_example as tool
     assert "it bears on the hypothesis in no way" in slots.role(
         slots.sketch(tool.EXAMPLE_GRAPH), "g")
+
+
+# ── stage 1's definition check (2026-10-29) ──────────────────────────────────
+# s145 opus-29-oct: both topics' definitions failed in review, and neither
+# PLANNED definition was sound; repairs anchor to the plan, so the plan check
+# judges each planned definition with the claim phase's definition judge.
+
+DEF_G = {"nodes": [_hyp("h")] + [_node(x) for x in ("w", "a", "b", "c")],
+         "edges": [_e("w", "h"), _e("c", "h")],
+         "conjunctions": [{"sources": ["a", "b"], "target": "w",
+                           "operator": "and", "lr": 3.0, "leak": 0.0}]}
+
+
+def _def_plan_texts():
+    return {"h": "the hypothesis", "w": "the capital due far beyond its balance",
+            "a": "the deed required £20,000", "b": "the Glamorgan balance under £2,000",
+            "c": "a frozen policy"}
+
+
+def test_the_plan_check_judges_each_planned_definition():
+    """A definition whose entries changed is judged on the ENTRIES; a clean
+    one is signed off (and not judged again while its entries stand), one
+    with a confirmed misfit is not."""
+    from nl_wrapper.schemas import ConstituentMisfit, DefinitionVerdict
+    sk = slots.sketch(DEF_G)
+    assert sk["defs"] == {"w": ("and", ["a", "b"])}
+    seen, verdict = [], [DefinitionVerdict(misfits=[ConstituentMisfit(
+        part="b", kind="not_necessary", note="another bank")])]
+
+    def stub(kind, system, user, schema):
+        assert kind == "qc_definition"
+        seen.append(user)
+        return verdict[0]
+    ent, judged = _def_plan_texts(), {}
+    found, unconf, ran = topic_select.check_definitions(
+        LLMClient(mock=stub), DEF_G, sk, ent, judged)
+    assert ran == 1 and unconf == 0 and 'The whole: "the capital due' in seen[0]
+    (f,) = found
+    assert f["whole"] == "w" and [m["part"] for m in f["misfits"]] == ["b"]
+    assert "def:w" not in judged
+    verdict[0] = DefinitionVerdict()
+    found, _u, ran = topic_select.check_definitions(
+        LLMClient(mock=stub), DEF_G, sk, ent, judged)
+    assert found == [] and ran == 1 and "def:w" in judged
+    _f, _u, ran = topic_select.check_definitions(
+        LLMClient(mock=stub), DEF_G, sk, ent, judged)
+    assert ran == 0                                  # entries unchanged
+    _f, _u, ran = topic_select.check_definitions(
+        LLMClient(mock=stub), DEF_G, sk, {**ent, "a": "a new deed"}, judged)
+    assert ran == 1                                  # a part's entry changed
+
+
+def test_a_definition_finding_rewrites_the_whole_with_its_part():
+    """A part that is no genuine condition rewrites the whole WITH it (one
+    replan writes both); parts that do not settle the whole rewrite the
+    whole; a contradiction or an overlap, one part. A whole that is the
+    hypothesis is fixed: its last part changes instead. The note reaches the
+    whole and every part it names; the finding survives a state save."""
+    sk = slots.sketch(DEF_G)
+
+    def found(*misfits, overlaps=()):
+        return {"pairs": {}, "argumentative": [], "one_object": [],
+                "cross_refs": [], "broken_links": [], "flagged_in": set(),
+                "definitions": [{"whole": "w", "operator": "and",
+                                 "misfits": [{"part": p, "kind": k, "note": n}
+                                             for p, k, n in misfits],
+                                 "overlaps": [{"parts": list(o), "carrier": "deposits",
+                                               "note": "one balance"}
+                                              for o in overlaps]}]}
+    asg = topic_select.assign_changes(found(("b", "not_necessary", "another bank")),
+                                      sk, None)
+    assert set(asg["by_slot"]) == {"w", "b"}
+    line = asg["by_slot"]["w"][0]
+    assert "w is defined over a, b (AND) in the sketch" in line
+    assert "part b: the whole could hold while this part fails" in line
+    assert "never a list of its parts" in line and "a bound, a kind" in line
+    assert set(topic_select.assign_changes(
+        found(("*", "not_settled", "a £40,000 balance")), sk, None)["by_slot"]) == {"w"}
+    assert set(topic_select.assign_changes(
+        found(("a", "contradicts", "x")), sk, None)["by_slot"]) == {"a"}
+    asg = topic_select.assign_changes(found(overlaps=[("a", "b")]), sk, None)
+    assert set(asg["by_slot"]) == {"b"} and "share 'deposits'" in asg["by_slot"]["b"][0]
+    f = found(("*", "not_settled", "open"))
+    assert topic_select._count(f) == 1
+    notes = topic_select.finding_lines(f, sk)
+    assert set(notes) == {"w", "a", "b"}
+    assert topic_select._found_load(topic_select._found_dump(f))["definitions"] \
+        == f["definitions"]
+    fb, allowed, _asg = topic_select._plan_feedback(f, BranchPlan(branch_hints=[]), sk)
+    assert allowed == {"w"} and "keeps its subject" in fb
+    # the hypothesis as the whole: its parts change instead
+    hyp_g = {**DEF_G, "edges": [_e("c", "h")],
+             "conjunctions": [{**DEF_G["conjunctions"][0], "target": "h"}]}
+    hsk = slots.sketch(hyp_g)
+    hf = {**f, "definitions": [{**f["definitions"][0], "whole": "h"}]}
+    assert set(topic_select.assign_changes(hf, hsk, None)["by_slot"]) == {"b"}
+    assert "h" not in topic_select.finding_lines(hf, hsk)

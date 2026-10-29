@@ -1158,8 +1158,10 @@ def test_resume_rejudges_only_what_is_not_signed_off(tmp_path):
     ck.write_text(json.dumps(data))
     res, seen = _run_rj(doc, ck, resume=True)
     assert seen["qc_evidence"] > 0 and seen["qc_observation"] > 0
+    # the observation gate's focused screening call is re-judged with it
+    assert seen["qc_screening"] == seen["qc_observation"]
     assert all(n == 0 for k, n in seen.items() if k.startswith("qc_")
-               and k not in ("qc_evidence", "qc_observation")), dict(seen)
+               and k not in ("qc_evidence", "qc_observation", "qc_screening")), dict(seen)
     assert res["qc"]["final"]["issues"] == 0
     assert res["qc"]["resumed"]["stage"] == "judged:restatement"
 

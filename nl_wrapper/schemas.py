@@ -384,12 +384,12 @@ class CouplingVerdict(BaseModel):
 
 
 class ObservationIndependence(BaseModel):
-    """The observation gate's verdict (qc.OBSERVATION_GATE_SYSTEM)."""
-    bears_beyond: bool      # with its own claim settled (true or false), would the
-    #                         report still bear on another claim (the
-    #                         hypothesis included)? (screening off)
-    beyond_claim: str = ""  # that claim's id, when true
-    beyond_why: str = ""    # one line: what it still shows about it
+    """The observation gate's verdict (qc.OBSERVATION_GATE_SYSTEM). Screening
+    off is the focused SCREENING judge's (`ScreeningVerdict`, 2026-10-29):
+    the three fields below are kept out of the schema the judge fills."""
+    bears_beyond: SkipJsonSchema[bool] = False
+    beyond_claim: SkipJsonSchema[str] = ""
+    beyond_why: SkipJsonSchema[str] = ""
     # read as stated, with its claim, which way the observation points:
     # "likelier" / "less likely" / "neither" (empty: not answered)
     points: str = ""
@@ -412,6 +412,32 @@ class ObservationIndependence(BaseModel):
     source_of: str = ""     # the other report's claim id, when true
     note: str = ""
     reasoning: str = ""
+
+
+class BeyondClaim(BaseModel):
+    """A claim a report still bears on once its own claim is settled."""
+    claim: str              # the claim's id exactly as listed
+    when: str = ""          # the supposition: "true" / "false" / "both"
+    why: str = ""           # one line
+
+
+class ScreeningVerdict(BaseModel):
+    """The screening-off judge's verdict (qc.SCREENING_SYSTEM): every claim a
+    report still bears on with its own claim settled, either way."""
+    reasoning: str = ""
+    beyond: List[BeyondClaim] = []
+
+
+class MechanismVerdict(BaseModel):
+    """The mechanism judge's verdict on one link account
+    (qc.MECHANISM_SYSTEM): does it work on a fact near a claim instead of
+    the claim as stated, and does it lack a way the cause brings the
+    outcome about?"""
+    reasoning: str = ""
+    nearby: bool = False
+    nearby_why: str = ""
+    missing: bool = False
+    missing_why: str = ""
 
 
 class ConstituentLeak(BaseModel):
@@ -502,6 +528,16 @@ class IsolationVerdict(BaseModel):
     # stage-1 plan check (qc.PLAN_ISOLATION_SYSTEM)
     links: List[IsolationLink] = []
     reasoning: str = ""
+
+
+class PlanFidelityVerdict(BaseModel):
+    """Whether a claim states its stage-1 slot entry's fact
+    (qc.PLAN_FIDELITY_SYSTEM): "same", "adjusted" (a change a writing rule
+    can require) or "departed" (a different fact)."""
+    reasoning: str = ""
+    verdict: str = "same"
+    changed: List[str] = []         # what differs, each "what: entry -> claim"
+    note: str = ""
 
 
 class LinkConflict(BaseModel):

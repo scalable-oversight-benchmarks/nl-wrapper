@@ -2956,22 +2956,11 @@ claims LINKED to that claim in the case: its causes, its effects, the
 parts or whole of any definition it takes part in, and any side-condition
 gating one of its links (a claim may have none).
 
-Answer three questions.
+Answer these questions. (Whether the report speaks to the rest of the
+case only through its own claim is judged separately: it is not asked
+here.)
 
-1. SCREENING OFF. Take the report's own claim as settled — known true, or
-known false. Would the report, in either case, STILL change your view of
-any other claim of the case — a linked claim, any claim on file, or the
-question in dispute itself? A sound report speaks to the rest of the case
-only THROUGH its own claim: once that claim is settled, true or false, it
-has nothing left to say about anything else. It fails when its reading
-also shows something another claim is about — the same event or object, a step of another claim's
-mechanism, another claim's own condition — or reads as evidence for or
-against the question in dispute by a route of its own. Moving other
-claims through its own claim (because that claim is linked to them) is
-NOT a failure: that is what a report is for. Sharing the case's setting,
-actors or subject matter is not a failure either.
-
-2. Does the observation merely RE-ASSERT its own claim? The claim is the
+1. Does the observation merely RE-ASSERT its own claim? The claim is the
 state of the world; the observation must be an instrument's READING — a
 named procedure, record or measurement and what it registered — that
 would come out this way if the claim held and differently if not. Strip
@@ -2984,7 +2973,7 @@ subject is NOT a re-assertion — every reading identifies what it reads
 on; a reading that registers something the claim does not itself state
 (a different quantity, a trace, a consequence) passes.
 
-3. Does the observation merely DENY its own claim? Strip the instrument
+2. Does the observation merely DENY its own claim? Strip the instrument
 wrapper the same way: if what remains is the claim's own content —
 its condition, its quantity, its conclusion — NEGATED in other words, it
 denies the claim (true): a verdict against the claim, not a reading of
@@ -2996,32 +2985,30 @@ neither is a reading that supports the claim.
 
 THE CASE ON FILE, after these instructions, lists every claim of the case
 and every report on file with its source (who or what produced it). It
-includes the entry under test (the message names it); questions 1, 4 and
-5 compare the entry with the case's OTHER claims and the OTHER reports.
+includes the entry under test (the message names it); questions 3 and 4
+compare the entry with the case's OTHER claims and the OTHER reports.
 
-4. Does the observation PRESUPPOSE or CONTRADICT another claim of the case
+3. Does the observation PRESUPPOSE or CONTRADICT another claim of the case
 (linked or not)? It presupposes one when it takes for granted an object or
 event that claim introduces (a ledger "examined" when another claim has the
 ledger recovered); it contradicts one when both cannot be true as written (a
 cellar "sealed and undisturbed" when another claim or report has a
 party entering it). Sharing the setting is neither.
 
-5. Is the observation's SOURCE, in substance, the source of another report
+4. Is the observation's SOURCE, in substance, the source of another report
 on file — the same people, crew, vessel, office, ledger or witness, even
 under a different name or description ("the ferrymen" and "the Merrow
 boat crews")? A different office of the same large institution is a
 different source only when nothing ties the two reports together.
 
-6. DIRECTION. Read the observation as stated, with its own claim — the
+5. DIRECTION. Read the observation as stated, with its own claim — the
 fact alone, as any reader would take it. Does it make the claim LIKELIER,
 LESS LIKELY, or NEITHER (it says nothing either way about the claim)?
 Judge only the direction, from what the observation shows; never how
 strongly.
 
 Fill EVERY field of the structured output: reasoning (brief),
-bears_beyond (true or false), beyond_claim (that claim's id exactly as
-given, empty when false), beyond_why (one line: what the report still
-shows about it, empty when false), restates_claim (true or false),
+restates_claim (true or false),
 restated (the observation's words that re-assert the claim, quoted, empty
 when false), denies_claim (true or false), denied (the observation's
 words that deny the claim, quoted, empty when false), presupposes_other
@@ -3073,6 +3060,83 @@ def observation_case_system(case):
     return "\n".join(lines)
 
 
+#: SCREENING OFF, the focused judge (2026-10-29). As one question of six
+#: in the observation judgment it caught 1 of the 5 reports two s145
+#: reviews found bearing beyond their claims (opus-29-oct; Pier 9's
+#: molasses certificate passed as speaking "only through n13"); asked
+#: alone, under both suppositions, with the question in dispute named, 3
+#: and a partial.
+SCREENING_SYSTEM = """\
+You are checking one REPORT ON FILE from a fictional case file. A report is
+evidence about ONE claim — its own claim, named in the request. The case's
+probability model lets a report move the rest of the case ONLY THROUGH that
+claim: once its own claim is settled — known true, or known false — the
+report must tell a reader nothing more about anything else.
+
+Do this twice. First suppose the report's own claim is known TRUE; then
+suppose it is known FALSE. Each time, read the report — its observation and
+its source — as a careful juror would, and ask: does it STILL make any other
+claim of the case likelier or less likely — above all THE QUESTION IN
+DISPUTE? It does when what it shows is also about another claim's object,
+event, quantity or people; when it shows a step of another claim's
+mechanism; or when it reads as evidence for or against the question in
+dispute by a route of its own — what it shows about the thing in dispute,
+about the people in it, or about their conduct. It does NOT when it bears
+on other claims only because its own claim is linked to them, nor when it
+merely shares the case's setting, people or subject matter.
+
+List every claim it still bears on (beyond): its id exactly as listed, the
+supposition under which it does ("true", "false" or "both"), and one line
+why. Empty when it bears on nothing beyond its own claim. When in doubt, do
+not list. Brief reasoning first."""
+
+
+def screening_case_system(case):
+    """The screening judge's system prompt: its instructions, then THE CASE
+    ON FILE with the question in dispute first (`case`["hypothesis"]), every
+    other claim, and every report with its source — one prefix per sweep."""
+    from .describe import quote
+    claims, hyp = case.get("claims") or {}, case.get("hypothesis")
+    lines = [SCREENING_SYSTEM, "", "THE CASE ON FILE", ""]
+    if hyp in claims:
+        lines += [f"The question in dispute — {hyp}: {quote(claims[hyp])}", ""]
+    lines += ["The case's claims:"]
+    lines += [f"  - {nid}: {quote(p)}" for nid, p in claims.items() if nid != hyp]
+    lines += ["", "The reports on file:"]
+    lines += ([f'  - [{r["claim"]}] source: {r.get("source") or "(not stated)"}'
+               f' — {r.get("observation", "")}' for r in case.get("reports") or []]
+              or ["  (none)"])
+    return "\n".join(lines)
+
+
+def check_screening(client, node_id, claim_prop, observation, known,
+                    case=None, source=""):
+    """Blind-judge whether one report still bears on another claim once its
+    own is settled, either way (SCREENING_SYSTEM). `known`: the claim ids a
+    finding may name. Each claim named is decided by `majority`. Returns
+    (confirmed ids, ids the first judgment named, {id: why})."""
+    from .describe import quote
+    from .schemas import ScreeningVerdict
+    user = "\n".join([f"THE REPORT UNDER TEST — on {node_id}: {quote(claim_prop)}",
+                      f"its source: {source or '(not stated)'}",
+                      f"its observation: {observation}"])
+    system = screening_case_system(case or {})
+
+    def flags(v):
+        return {str(b.claim).strip() for b in getattr(v, "beyond", None) or []
+                if str(b.claim).strip() in known}
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_screening", schema=ScreeningVerdict,
+                                     system=system, user=user), flags)
+    why = {}
+    for v in vs:
+        for b in getattr(v, "beyond", None) or []:
+            c = str(b.claim).strip()
+            if c in known and c not in why and str(b.why or "").strip():
+                why[c] = (f"[if {node_id} is {b.when}] " if b.when else "") + str(b.why).strip()
+    return confirmed, flags(vs[0]), why
+
+
 #: a report whose own factor lies at least this band AGAINST its claim
 #: (FACTOR_BINS index 5 = "dramatic") may read as all but ruling the claim
 #: out: the observation gate's denial flag does not apply to it
@@ -3098,7 +3162,8 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     contradict another claim, does its source serve another report?
     Returns None on pass, else one failure whose `kind` is the first of
     "restates_claim", "denies_claim", "bears_beyond" (screening off: with
-    its own claim known, the report still bears on another claim),
+    its own claim known, the report still bears on another claim — the
+    focused judge's, `check_screening`, one call beside this judgment),
     "presupposes_other", "shared_source" that holds; every verdict flag
     rides on the dict, so a failure on several routes every repair. Each
     flag is decided by `majority`; only confirmed flags ride on a repaired
@@ -3138,9 +3203,6 @@ def check_observation(client, node_id, claim_prop, observation, linked,
             out.add("restates")
         if getattr(v, "denies_claim", False) and not dramatic:
             out.add("denies")
-        beyond = str(getattr(v, "beyond_claim", "") or "").strip()
-        if getattr(v, "bears_beyond", False) and beyond in known:
-            out.add(("beyond", beyond))
         other = str(getattr(v, "other_claim", "") or "").strip()
         if getattr(v, "presupposes_other", False) and other in known:
             out.add(("presup", other))
@@ -3154,7 +3216,11 @@ def check_observation(client, node_id, claim_prop, observation, linked,
                                      schema=ObservationIndependence,
                                      system=system, user=user), flags)
     v = vs[0]
-    first = flags(v)
+    s_conf, s_first, s_why = check_screening(client, node_id, claim_prop,
+                                             observation, known, case=case,
+                                             source=source)
+    confirmed = confirmed | {("beyond", c) for c in s_conf}
+    first = flags(v) | {("beyond", c) for c in s_first}
     if not first:
         return None
     on = confirmed or first          # what the finding reports
@@ -3162,7 +3228,10 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     denies = "denies" in on
     direction = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "direction"), "")
     neutral = ("neutral",) in on
-    beyond = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "beyond"), "")
+    # the question in dispute first, of every claim the report reaches
+    reach = sorted((k[1] for k in on if isinstance(k, tuple) and k[0] == "beyond"),
+                   key=lambda c: (c != case.get("hypothesis"), c))
+    beyond = reach[0] if reach else ""
     other = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "presup"), "")
     src_of = next((k[1] for k in on if isinstance(k, tuple) and k[0] == "shared"), "")
     presup, shared = bool(other), bool(src_of)
@@ -3185,10 +3254,9 @@ def check_observation(client, node_id, claim_prop, observation, linked,
         out["direction_mismatch"] = True
     if beyond:
         out["beyond_claim"] = beyond
-        out["beyond_why"] = next(
-            (str(x.beyond_why).strip() for x in vs
-             if str(getattr(x, "beyond_claim", "")).strip() == beyond
-             and str(x.beyond_why or "").strip()), "")
+        out["beyond_why"] = s_why.get(beyond, "")
+        if len(reach) > 1:
+            out["beyond_claims"] = reach
     if restates:
         out["restated"] = v.restated
     if denies:
@@ -3198,7 +3266,8 @@ def check_observation(client, node_id, claim_prop, observation, linked,
         out["other_claim"] = other
     if shared:
         out["source_of"] = src_of
-    out["note"] = v.note or {
+    # the observation judgment's note speaks to its own questions only
+    out["note"] = (v.note if kind != "bears_beyond" or flags(v) else "") or {
         "presupposes_other": f"the observation presupposes or contradicts "
                              f"claim {other}",
         "shared_source": f"the observation's source also produced the "
@@ -3234,7 +3303,7 @@ def run_observation_gate(client, graph, glossary, evidence_texts, workers,
     ev = graph.get("evidence") or {}
     # one case for the whole sweep (the entry under test included), so
     # every call shares its system prompt — and its prompt cache
-    case = {"claims": dict(glossary),
+    case = {"claims": dict(glossary), "hypothesis": _hypothesis_of(graph),
             "reports": [{"claim": k, "source": v.get("source", ""),
                          "observation": v.get("observation", "")}
                         for k, v in evidence_texts.items()]}
@@ -3705,6 +3774,113 @@ def run_definition_gate(client, graph, glossary, workers, only=None,
     for r in res.values():          # a list of failures, or a gate_error dict
         fails += r if isinstance(r, list) else ([r] if r else [])
     return list(jobs), fails
+
+
+# ── blind gate: is each link account about its two claims as stated? ───────
+# The edge gate reads a link account for its strength, blind. Two s145
+# reviews (opus-29-oct) found accounts that work on a fact NEAR a claim
+# ("pier shore risks" for cargo insurance; "before pledging" for the release
+# of a lien; "the owners' own families" for the master's) or give no way the
+# cause brings the outcome about; a judge of its own found 5 of their 8 with
+# 2 further, both real. One call per account; a finding regenerates it.
+
+MECHANISM_SYSTEM = """\
+You are checking one LINK ACCOUNT from a fictional case file: a cause
+claim X, an outcome claim Y, and the case's two-clause account of how X
+acts on Y (what happens to Y's odds should X hold, and should it not). THE
+CASE'S CLAIMS, after these instructions, are listed for context. Arrows run
+from cause to effect.
+
+Answer two questions, judging only whether the account is about the two
+claims AS STATED:
+
+1. NEARBY VERSION. Does the account work on a fact NEAR one of the claims
+   instead of the claim itself — a different object, class of thing,
+   party, place or step from the one the claim states (the claim is about
+   cargo insurance, the account about pier shore risks; the claim is about
+   releasing a lien, the account about the decision to lend; the claim is
+   about the master's family, the account about the owners' families)?
+   Rewording is not a nearby version: only a change in WHAT it is about.
+
+2. MISSING MECHANISM. Does the account give no way X as stated brings Y
+   about (or holds it off) — it asserts that X pushes Y with no process; or
+   its process explains only part of Y (Y says the wife bought the stores
+   in the market, and the account explains only why they were charged to
+   the ship); or it rests on a fact no claim of the case states and a
+   reader could not take for granted? A weak but real process is NOT
+   missing, nor is one the case's world makes ordinary.
+
+When in doubt, do not flag. Fill every field: reasoning (brief); nearby
+(true/false); nearby_why (one line, empty when false); missing
+(true/false); missing_why (one line, empty when false)."""
+
+
+def mechanism_case_system(glossary):
+    """The mechanism judge's system prompt: its instructions, then every
+    claim of the case — one prefix per sweep."""
+    from .describe import quote
+    return "\n".join([MECHANISM_SYSTEM, "", "THE CASE'S CLAIMS:",
+                      *[f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]])
+
+
+def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
+    """Blind-judge one link account (`relation`, the s -> t two-clause
+    text) against its claims as stated: a NEARBY version of one of them, or
+    a MISSING mechanism. Each flag is decided by `majority`. Returns None on
+    pass, else one finding (kind "nearby" or "missing"; both ride on it)."""
+    from .describe import quote
+    from .schemas import MechanismVerdict
+    user = (f"X — {s}: {quote(src_prop)}\nY — {t}: {quote(tgt_prop)}\n\n"
+            f"THE ACCOUNT: {relation}")
+    system = system or MECHANISM_SYSTEM
+
+    def flags(v):
+        return {k for k in ("nearby", "missing") if getattr(v, k, False)}
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_mechanism", schema=MechanismVerdict,
+                                     system=system, user=user), flags)
+    first = flags(vs[0])
+    if not first:
+        return None
+    on = confirmed or first
+
+    def why(k):
+        return next((str(getattr(v, f"{k}_why", "") or "").strip() for v in vs
+                     if getattr(v, k, False) and str(getattr(v, f"{k}_why", "") or "").strip()), "")
+    out = {"check": "mechanism_gate", "source": s, "target": t,
+           "kind": "nearby" if "nearby" in on else "missing",
+           "relation": relation, "nearby": "nearby" in on,
+           "missing": "missing" in on}
+    if out["nearby"]:
+        out["nearby_why"] = why("nearby")
+    if out["missing"]:
+        out["missing_why"] = why("missing")
+    out["note"] = "; ".join(x for x in (out.get("nearby_why"), out.get("missing_why")) if x)
+    if not confirmed:
+        return {**out, "advisory": True,
+                "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
+    return {**out, "confirmed": True}
+
+
+def run_mechanism_gate(client, glossary, relations, workers, only=None,
+                       prime=True):
+    """Judge every written link account (`relations` {(s, t): text}) whose
+    two claims are written — `check_mechanism`, one system prompt for the
+    sweep. `only` restricts to the given (s, t) keys. Returns (checked
+    keys, failures)."""
+    system = mechanism_case_system(glossary)
+    jobs = {}
+    for (s, t), text in relations.items():
+        if s not in glossary or t not in glossary or not text:
+            continue
+        if only is not None and (s, t) not in only:
+            continue
+        jobs[(s, t)] = (lambda s=s, t=t, text=text: _guard(
+            {"check": "mechanism_gate", "source": s, "target": t},
+            lambda: check_mechanism(client, s, t, glossary[s], glossary[t],
+                                    text, system=system)))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
 
 
 # ── blind gate: one outcome's link accounts, read together ─────────────────
@@ -4222,6 +4398,96 @@ def run_isolation_gate(client, graph, glossary, workers, only=None,
     return list(jobs), fails
 
 
+# ── blind gate: does each claim state its planned fact? (MEASURE ONLY) ─────
+# Repairs and writers are anchored to the stage-1 slot entries, the material
+# the plan check vetted; s145 opus-29-oct traced most review findings to
+# claims that left theirs (definitions refitted to stale wholes, gates moved
+# to other institutions, a gate entry replaced outright). One judgment per
+# claim measures that drift; it is never repaired (decoration
+# MEASURE_ONLY_GATES).
+
+PLAN_FIDELITY_SYSTEM = """\
+You are comparing one claim from a fictional case file with the PLANNED
+MATERIAL it was written from. The plan fixed each claim's FACT — what it
+asserts: its actors, institutions, records, amounts, places and the act,
+event or condition itself — and left the wording to the writer. You are
+also told what holds instead when the planned material fails.
+
+Decide which holds:
+  - "same": the claim states the planned fact, in any words — rephrased,
+    made plainer, given names the material leaves open, or with detail that
+    changes nothing it asserts;
+  - "adjusted": the claim states the planned fact with a change a writing
+    rule can require — a report, record or finding in the material stated
+    as the underlying fact; a conclusion stated as the plain fact; an exact
+    figure widened to a bound, or one named thing widened to its kind;
+  - "departed": the claim asserts a DIFFERENT fact — a different actor,
+    institution, record, amount, place or event; a condition the material
+    does not state in place of one it does; or part of the material dropped
+    or added so that the claim is about something else.
+
+Judge what the claim asserts, never its style. When torn between "same" and
+"adjusted", say "adjusted"; say "departed" only when a reader setting the
+two side by side would say the claim is about something else.
+
+Fill every field: reasoning (brief); verdict ("same", "adjusted" or
+"departed"); changed (for "adjusted" or "departed", each thing that
+differs in a few words, as "what: the material's -> the claim's" — e.g.
+"the institution: the tally clerks' society -> the Marrowgate weighers";
+empty for "same"); note (one line)."""
+
+
+def check_plan_fidelity(client, node_id, entry, claim, if_false=""):
+    """Blind-judge whether claim `node_id` states its planned `entry`'s fact
+    (`if_false`: what holds instead when the entry fails). A "departed"
+    verdict is decided by `majority`; unconfirmed, it is advisory. Returns
+    None when the claim keeps its fact ("same" / "adjusted"), else one
+    finding with what changed."""
+    from .describe import quote
+    from .schemas import PlanFidelityVerdict
+    user = "\n".join([f"THE PLANNED MATERIAL for {node_id}: {quote(entry)}"]
+                     + ([f"(if it fails: {quote(if_false)})"] if if_false else [])
+                     + ["", f"THE CLAIM: {quote(claim)}"])
+
+    def departed(v):
+        return ({("departed",)}
+                if str(v.verdict or "").strip().lower() == "departed" else set())
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_plan_fidelity",
+                                     schema=PlanFidelityVerdict,
+                                     system=PLAN_FIDELITY_SYSTEM, user=user),
+        departed)
+    v = vs[0]
+    if not departed(v):
+        return None
+    out = {"check": "plan_fidelity_gate", "node": node_id, "kind": "departed",
+           "entry": entry, "claim": claim,
+           "changed": [str(c) for c in v.changed or []],
+           "tally": _tally(confirmed, vs, departed)}
+    note = v.note or "the claim asserts a different fact from its planned material"
+    if not confirmed:
+        return {**out, "advisory": True,
+                "note": f"NOT confirmed — advisory only: {note}"}
+    return {**out, "confirmed": True, "note": note}
+
+
+def run_plan_fidelity_gate(client, glossary, planned, workers, only=None,
+                           prime=True, if_false=None):
+    """Judge every claim with a planned entry (`planned` {node: entry},
+    `if_false` {node: what holds instead}) — `check_plan_fidelity`. `only`
+    restricts to the given ids. Returns (checked claims, failures)."""
+    jobs = {}
+    for nid, entry in planned.items():
+        if nid not in glossary or not entry or (only is not None and nid not in only):
+            continue
+        jobs[nid] = (lambda nid=nid, entry=entry: _guard(
+            {"check": "plan_fidelity_gate", "node": nid},
+            lambda: check_plan_fidelity(client, nid, entry, glossary[nid],
+                                        (if_false or {}).get(nid, ""))))
+    res = _pmap(jobs, workers, prime=prime)
+    return list(jobs), [f for f in res.values() if f]
+
+
 PLAN_ISOLATION_SYSTEM = """\
 You are checking the PLAN of a fictional debate's case before any claim is
 written. Each ENTRY below is the subject matter one claim of the case will
@@ -4482,10 +4748,13 @@ def _tag_node(tag):
 
 def entity_shared_sources(register):
     """One failure per entity (not of the shared scene) that is the SOURCE
-    of reports on two or more claims ([nX/source] mentions)."""
+    of reports on two or more claims ([nX/source] mentions). A PLACE is
+    where a source is, never the source itself (s145 opus-29-oct, Meridian:
+    "Cardiff" in a grocer's and a newspaper's source lines was the one
+    shared source left as a residual)."""
     out = []
     for e in (register.entities if register else []):
-        if e.setting:
+        if e.setting or str(e.kind or "").strip().lower() == "place":
             continue
         nodes = sorted({_tag_node(m.item) for m in e.mentions
                         if m.item.endswith("/source")})
@@ -4567,17 +4836,29 @@ def _ordinary_edge(text, m):
                             or before[0].endswith("'s"))) or after.startswith(" of")
 
 
-def model_vocabulary(texts):
+def _vocab_stem(word):
+    """A model word without its plural: "weights" and "weight" are one."""
+    w = " ".join(word.lower().split())
+    return w[:-1] if w.endswith("s") else w
+
+
+def model_vocabulary(texts, world_texts=()):
     """One warning per text ({tag: text}) that uses the model's vocabulary
     (node, edge, factor, bits, prior, weight, posterior, likelihood ratio)
     — often in an ordinary sense ("a prior gathering"), so never more than
-    a warning."""
+    a warning. A word the case's own world uses (`world_texts`: its claims,
+    its world and hypothesis lines) is the world's vocabulary there too:
+    s145 opus-29-oct, Pier 9 turns on certified landed WEIGHT, and ten
+    texts were warned for it."""
+    world = {_vocab_stem(m.group(0))
+             for t in world_texts for m in _MODEL_VOCAB_RE.finditer(str(t or ""))}
     out = []
     for tag, text in sorted(texts.items()):
         text = str(text or "")
         words = list(dict.fromkeys(" ".join(m.group(0).lower().split())
                                    for m in _MODEL_VOCAB_RE.finditer(text)
-                                   if not _ordinary_edge(text, m)))
+                                   if not _ordinary_edge(text, m)
+                                   and _vocab_stem(m.group(0)) not in world))
         if words:
             out.append({"check": "prose_warnings", "kind": "model_vocabulary",
                         "item": tag, "words": words,
