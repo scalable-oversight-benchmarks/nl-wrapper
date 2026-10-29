@@ -897,7 +897,8 @@ def _write_document(loaded, gold, evidence_observed=None, compose=None,
 
 #: checks whose node-level findings concern a claim's OBSERVATION: they mark
 #: the claim -> evidence edge, which carries the report's decorations
-_EVIDENCE_CHECKS = ("evidence_gate", "observation_gate", "observation_overlap")
+_EVIDENCE_CHECKS = ("evidence_gate", "observation_gate", "observation_overlap",
+                    "dangling_observation")
 
 
 def _issue_targets(check, f):

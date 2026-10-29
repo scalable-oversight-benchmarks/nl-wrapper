@@ -284,13 +284,13 @@ recorded in `qc_report.json` and as `metadata.unresolved` on the item.
 | Screen | Catches | On a hit |
 |---|---|---|
 | duplicate | a claim word for word the same as another | rewrite the later claim |
-| negation, dangling reference, verdict | a claim that negates a linked claim, leans on another claim's wording, or rules on a causal question | rewrite the claim |
+| negation, dangling reference, verdict | a claim that negates a linked claim, leans on another claim's wording ("these deliveries", "for that quarter"), or rules on a causal question | rewrite the claim |
 | claim inference | a claim that says what its fact is a sign of ("…, that marks …") | rewrite the claim |
 | claim variety | an invented name shared across strands | rewrite the claim |
 | inference language | a relation that argues from cause to outcome ("suggests", "must be"); also run on every newly written relation before it is stored | rewrite the relation (before storage: once, with the phrases quoted) |
 | band words | another band's reserved word in a relation, gate, report or starting-credence text | rewrite that text |
 | necessity words | near-certainty ("requires", "only", "no ground", "nothing to gain", "no reason to") under a faint-to-moderate factor | rewrite that text |
-| source variety, observation overlap | one named source behind two texts; a report that repeats its own claim | rewrite the report |
+| source variety, observation overlap, dangling report reference | one named source behind two texts; a report that repeats its own claim; a report pointing at something ("for that year", "those entries") neither it nor its own claim states — any period its claim states anchors a time reference | rewrite the report |
 | constituent screen | a part text that points at other parts, or says the part IS the whole | rewrite the part text |
 | starting-credence echo | a starting-credence text that states only its band (the writer's fallback, or a blurb shrunk to "very unlikely, starting out") | rewrite the text with a reason |
 | entity register (one extraction call) | one source — under any name — behind several reports (a place is where a source is, never a source) | rewrite the reports |

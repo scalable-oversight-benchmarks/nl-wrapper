@@ -790,6 +790,17 @@ def _route_observation_overlap(d, f):
              f"subject without re-asserting its content")]
 
 
+def _route_dangling_observation(d, f):
+    nid = f["node"]
+    if nid not in d.owner:
+        return []
+    return [(("evidence", nid), f"dangling_observation:{f['phrase']}",
+             f"- your observation for {nid} contains {f['phrase']!r} — a "
+             f"reference neither it nor its claim resolves (a report is read "
+             f"beside its own claim only); name the period, record or thing "
+             f"itself inside the observation instead of pointing at it")]
+
+
 def _route_gate_text(d, f):
     key = (f["gate"], f["source"], f["target"])
     if key not in d.gate_keys or f["gate"] not in d.owner:
@@ -1805,6 +1816,16 @@ OBSERVATION_OVERLAP = _Det(
     count=lambda d, gl: len(d.evidence_texts),
     route=_route_observation_overlap)
 
+# an observation whose demonstrative ("for that quarter", "those
+# entries") neither it nor its own claim anchors (qc.dangling_observations)
+# — the claims' dangling-reference screen, for reports; zero calls
+DANGLING_OBSERVATION = _Det(
+    "dangling_observation", "dangling-observation screen", "observations",
+    check=lambda d, gl: qc_checks.dangling_observations(
+        {nid: v.get("observation") for nid, v in d.evidence_texts.items()}, gl),
+    count=lambda d, gl: len(d.evidence_texts),
+    route=_route_dangling_observation)
+
 # constituent text that points at the whole's other parts ("also",
 # "another", "the other", "both", "one of the", …) — atomicity, zero calls
 CONSTITUENT_SCREEN = _Det(
@@ -1816,7 +1837,8 @@ CONSTITUENT_SCREEN = _Det(
 #: the text phase's zero-call checks, in the order their findings are
 #: listed (and merged into repairs); the entity checks read the register
 TEXT_DETS = (STALE_FRAMES, INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
-             BLURB_ECHO, BLURB_VARIETY, OBSERVATION_OVERLAP, CONSTITUENT_SCREEN,
+             BLURB_ECHO, BLURB_VARIETY, OBSERVATION_OVERLAP, DANGLING_OBSERVATION,
+             CONSTITUENT_SCREEN,
              ENTITY_SOURCES, ENTITY_NAMES, PROSE_WARNINGS)
 _REGISTER_DETS = {"entity_sources", "entity_names"}
 #: gates whose judgment reads the register (its cross-strand hints): in a
@@ -1827,7 +1849,7 @@ DETS = (*STEP1_DETS, *TEXT_DETS)
 # the persisted qc_report layout (see structure_qc_report)
 QC_DET = ("duplicate", "negation", "dangling", "verdict", "claim_inference", "prop_variety",
           "blurb_echo", "blurb_variety", "stale_blurb_frames", "inference_language",
-          "band_words", "necessity_words", "observation_overlap",
+          "band_words", "necessity_words", "observation_overlap", "dangling_observation",
           "constituent_screen", "entity_sources", "entity_names",
           "prose_warnings")
 QC_GATES = tuple(g.report_key for g in GATES)

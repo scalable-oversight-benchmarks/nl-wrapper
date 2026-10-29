@@ -826,7 +826,19 @@ true, that the judge will be shown. For each listed claim write:
     claim's odds RISE for a report that supports it, FALL for one that
     counts against it), conveyed
     through the instrument's reliability and what else could produce such a
-    report.
+    report. Any reason it gives rests ONLY on this report's fact as it
+    stands, how this instrument works and what else could produce its
+    reading — it never states or presumes a finding, examination, event or
+    condition that no claim or report on file states (a later discovery
+    the case does not contain).
+      Claim: "The Harrow Mill strongroom door was forced open on the night
+      of the theft." Fact on file: a smith's bill from a month before
+      charges for straightening that door's bent bolt.
+        GOOD: "a bolt already bent and mended a month before could give way
+            without any forcing, so the claim's odds fall weakly"
+        BAD:  "the bent bolt is as readily put down to the earlier damage"
+            (presumes the bolt was examined after the theft and found bent
+            — no claim or report says so)
   - effect_if_absent: ONLY when asked for a claim (its report was not
     found, or is not yet known): what the report NOT being on file would
     have done to the claim's odds — completes "Had it not been so, …".

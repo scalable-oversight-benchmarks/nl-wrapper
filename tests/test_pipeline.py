@@ -11,6 +11,7 @@ import threading
 import time
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from _support import HAVE_PF, needs_pf, pf
@@ -228,6 +229,57 @@ def test_claim_screen_hits_and_misses(screen):
     if screen != "negation":
         # skip exempts the hypothesis (fixed input, cannot be re-annotated)
         assert fn({HYP: hits[0]}, skip={HYP}) == []
+
+
+def test_dangling_that_before_a_time_word():
+    """Junction 9 F10 (2026-10-30): "for that quarter" names a period only
+    another claim fixes. An antecedent in the claim anchors it, and "that"
+    as a conjunction ("show that winter storms …") is not a reference."""
+    hits = {"The resident engineer took the relief signalmen onto his own turns "
+            "for that quarter.": "for that quarter",
+            "Pay sheets kept during that same winter list no relief men.":
+            "during that same winter",
+            "The ferry ran no crossings on that day.": "on that day"}
+    for text, phrase in hits.items():
+        fails = qc.dangling_refs({"n": text})
+        assert [f["phrase"] for f in fails] == [phrase], (text, fails)
+    for text in ("Gauge records show that winter storms raised the river twice.",
+                 "The mill stood idle in the autumn quarter, and its rent went "
+                 "unpaid for that quarter.",
+                 "The ferry sank on the day of the fair, and no boat crossed "
+                 "on that day.",
+                 "Clerks noted that time-books were kept loosely."):
+        assert qc.dangling_refs({"n": text}) == [], text
+
+
+def test_dangling_observation_is_anchored_by_its_own_claim():
+    """A report is read beside its own claim: a demonstrative the claim
+    anchors passes, one neither text anchors is a finding — routed as a
+    rewrite of that report."""
+    claims = {"a": "The resident engineer took the relief men onto his turns in "
+                   "the spring quarter.",
+              "b": "The dock inspector held a sitting at the pier office."}
+    obs = {"a": "Wages office pay sheets for that quarter enter the relief men "
+                "at boxes away from the scheme.",
+           "b": "The cashier's travelling-expense vouchers for that year carry "
+                "no journey allowance for the inspector."}
+    fails = qc.dangling_observations(obs, claims)
+    assert [(f["node"], f["phrase"], f["check"]) for f in fails] == [
+        ("b", "for that year", "dangling_observation")]
+    # any stated period anchors a time reference (a synonym of it included)
+    assert qc.dangling_observations(
+        {"c": "The rent book enters her rooms through the weeks of that voyage.",
+         "d": "The foundry order book charges liners against the brig across those months."},
+        {"c": "The master's wife sailed aboard for the whole of her last passage.",
+         "d": "The pump lay ashore under overhaul through the season she cleared."}) == []
+    det = decoration.DANGLING_OBSERVATION
+    assert det in decoration.DETS and det.name in decoration.QC_DET
+    d = SimpleNamespace(evidence_texts={k: {"observation": v} for k, v in obs.items()},
+                        owner={"b": "c"})
+    assert det.check(d, claims) == fails
+    (item, key, msg), = decoration._route_dangling_observation(d, fails[0])
+    assert item == ("evidence", "b") and "'for that year'" in msg
+    assert pipeline._issue_targets("dangling_observation", fails[0]) == [("evidence", "b")]
 
 
 def _run(**kw):

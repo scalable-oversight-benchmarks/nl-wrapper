@@ -155,7 +155,8 @@ ISSUE_KINDS = {
     "band_words": ("Band words", "A text that uses a word reserved for another strength band."),
     "necessity_words": ("Necessity words", "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause."),
     "observation_overlap": ("Observation overlap", "A report that repeats its claim's distinctive words and names no instrument of its own."),
-    "constituent_screen": ("Part-text leak", "A part's text that points at the definition's other parts (“also”, “both”, “the other”)."),
+    "dangling_observation": ("Dangling report reference", "A report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states; a report is read beside its claim only."),
+    "constituent_screen": ("Part-text leak","A part's text that points at the definition's other parts (“also”, “both”, “the other”)."),
     "entity_sources": ("Shared report source", "One source behind the reports on two claims."),
     "unreasoned_edges": ("Missing link account", "A link left without its account: generation failed."),
 }
@@ -179,7 +180,8 @@ CONFIRM_RULE = ("How a judged check confirms a flag: one judgment; if it flags, 
 _ID_KEYS = ("node", "nodes", "source", "target", "gate", "whole", "part", "parts",
             "other", "pair", "offending", "weaker", "stronger", "beyond_claim",
             "same_as", "carrier_in")
-_EVIDENCE_KINDS = ("evidence_gate", "observation_gate", "observation_overlap")
+_EVIDENCE_KINDS = ("evidence_gate", "observation_gate", "observation_overlap",
+                   "dangling_observation")
 # record fields the card shows elsewhere (its head, tag and item links) or
 # that carry no information for a reader
 _SKIP = {"check", "confirmed", "advisory", "measure_only", "note", "kind", "level",

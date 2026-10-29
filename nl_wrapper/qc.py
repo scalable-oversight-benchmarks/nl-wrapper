@@ -186,6 +186,21 @@ def verdict_shaped(glossary, skip=()):
 _ANAPHOR_RE = re.compile(
     r"\b(?:these|those|this|the\s+(?:aforementioned|foregoing|said))\b"
     r"((?:\s+[A-Za-z'’-]+){1,3})", re.IGNORECASE)
+# "that" before a time word ("for that quarter", "during that same
+# winter"): a period fixed only by some other claim. Only after a
+# preposition — "records show that winter storms …" is a conjunction
+_THAT_TIME_RE = re.compile(
+    r"\b(?:for|in|during|through|throughout|on|at|by|until|till|over|of|from|"
+    r"since|before|after|across|within|into)\s+that"
+    r"(\s+(?:same\s+|very\s+)?(?:quarter|year|month|week|fortnight|day|night|"
+    r"morning|afternoon|evening|hour|period|season|spring|summer|autumn|"
+    r"winter|term|shift|voyage|date|time|decade)s?)\b", re.IGNORECASE)
+#: words that state a period: any of them said earlier anchors a time
+#: reference ("…her last passage… that voyage", "…the season… those months")
+_PERIOD_WORDS = {"quarter", "year", "month", "week", "fortnight", "day", "night",
+                 "morning", "afternoon", "evening", "hour", "period", "season",
+                 "spring", "summer", "autumn", "winter", "term", "shift", "voyage",
+                 "passage", "date", "time", "decade"}
 _PRONOUN_NEXT = {
     "of", "in", "from", "with", "on", "at", "by", "for", "to", "who",
     "whose", "which", "that", "whom", "the", "a", "an", "is", "are", "was",
@@ -208,20 +223,60 @@ def _stem(w):
 
 def dangling_refs(glossary, skip=()):
     """Propositions that do not stand alone: a demonstrative noun phrase
-    whose referent is stated in some other node. Zero API calls. An
-    in-proposition antecedent (a content word of the phrase already appears
-    earlier in the sentence — "…filed forty complaints…, and these
-    complaints…") anchors the reference and passes. Returns failure dicts;
-    `skip` lists node ids exempt from the check (the hypothesis is fixed
-    input and cannot be re-annotated)."""
+    whose referent is stated in some other node, or "that" before a time
+    word ("for that quarter"). Zero API calls. An in-proposition antecedent
+    (a content word of the phrase already appears earlier in the sentence —
+    "…filed forty complaints…, and these complaints…", "…in the autumn
+    quarter… for that quarter") anchors the reference and passes. Returns
+    failure dicts; `skip` lists node ids exempt from the check (the
+    hypothesis is fixed input and cannot be re-annotated)."""
     fails = []
     for nid, prop in glossary.items():
         if nid in skip:
             continue
         text = str(prop)
-        for m in _ANAPHOR_RE.finditer(text):
-            words = [w.strip(".,;:") for w in m.group(1).split()]
-            first = words[0].lower()
+        for phrase in _dangling_phrases(text):
+            fails.append({
+                "check": "dangling", "node": nid, "text": text,
+                "phrase": phrase,
+                "note": f"proposition contains {phrase!r} — a reference a "
+                        f"reader cannot resolve from this claim alone; every "
+                        f"claim must stand alone (claims are revealed in "
+                        f"isolation)"})
+    return fails
+
+
+def dangling_observations(observations, glossary):
+    """Reports that do not stand with their claim: an observation whose
+    demonstrative ("those entries", "for that quarter") is anchored
+    neither earlier in the observation nor anywhere in its OWN claim — a
+    report is read beside its claim and nothing else. Zero API calls.
+    `observations` and `glossary` are keyed by the claim's id."""
+    fails = []
+    for nid, obs in observations.items():
+        text = str(obs or "")
+        for phrase in _dangling_phrases(text, anchor=str(glossary.get(nid, ""))):
+            fails.append({
+                "check": "dangling_observation", "node": nid, "text": text,
+                "phrase": phrase,
+                "note": f"the observation contains {phrase!r} — a reference "
+                        f"neither it nor its claim resolves; a report is read "
+                        f"beside its own claim only"})
+    return fails
+
+
+def _dangling_phrases(text, anchor=""):
+    """The unresolved demonstrative phrases of `text`, in order. A content
+    word of the phrase said earlier in `text`, or anywhere in `anchor`,
+    anchors it."""
+    out = []
+    found = sorted([(m, False) for m in _ANAPHOR_RE.finditer(text)]
+                   + [(m, True) for m in _THAT_TIME_RE.finditer(text)],
+                   key=lambda x: x[0].start())
+    for m, timed in found:
+        words = [w.strip(".,;:") for w in m.group(1).split()]
+        first = words[0].lower()
+        if not timed:
             if first in _PRONOUN_NEXT:
                 continue                    # pronoun use: "than those in …"
             if (len(words) > 1 and words[1].lower() in _PREPS
@@ -233,20 +288,17 @@ def dangling_refs(glossary, skip=()):
             if (first in ("type", "kind", "sort", "class", "nature")
                     and text[:m.start()].rstrip().lower().endswith(" of")):
                 continue                    # reflexive: "canopies of this type"
-            before = {_stem(w) for w in
-                      _WORD_RE.findall(text[:m.start()].lower())}
-            if any(_stem(w) in before for w in words
-                   if len(w) > 3 and w.lower() not in _VAGUE_MODIFIERS):
-                continue                    # anchored inside the proposition
-            phrase = " ".join(m.group(0).split())
-            fails.append({
-                "check": "dangling", "node": nid, "text": text,
-                "phrase": phrase,
-                "note": f"proposition contains {phrase!r} — a reference a "
-                        f"reader cannot resolve from this claim alone; every "
-                        f"claim must stand alone (claims are revealed in "
-                        f"isolation)"})
-    return fails
+        before = {_stem(w) for w in
+                  _WORD_RE.findall((anchor + " " + text[:m.start()]).lower())}
+        # a time word anchors at any length ("on the day … that day")
+        if any(_stem(w) in before for w in words
+               if (len(w) > 3 or timed) and w.lower() not in _VAGUE_MODIFIERS):
+            continue                        # anchored
+        if ((timed or _stem(first) in _PERIOD_WORDS)
+                and before & _PERIOD_WORDS):
+            continue                        # a period is stated: it refers there
+        out.append(" ".join(m.group(0).split()))
+    return out
 
 
 # ── deterministic: inference language in relation clauses ─────────────────
