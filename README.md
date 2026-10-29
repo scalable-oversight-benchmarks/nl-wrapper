@@ -128,7 +128,7 @@ could not fix carries `metadata.unresolved`, one line per issue.
 |---|---|
 | `decorated-causal-graph.json` | the decorated document |
 | `qc_report.json` | `final` (what ships still flagged), `pass-1` (every check's first judgment and its residual), `planning` / `claims` / `texts` (each QC phase's passes: findings, repairs, reverts, changes, residuals), input warnings, spend |
-| `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations) |
+| `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations, and every QC issue that names it; **QC issues** lists every finding and advisory note in `qc_report.json`'s `final` section by kind of check, each kind with what it checks, each issue with its status — unresolved, measured, unconfirmed, judge error — and links to every item it names) |
 | `decoration_checkpoint.json` | progress checkpoint (`--resume`): the topic as soon as stage 1 ends, then every generated text and judgment |
 | `stage1_state.json` | stage 1's working state, saved after every planning step, so `--resume` continues a plan it was in the middle of |
 | `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to; columns a backend may fill besides (`notional_usd`, `effort`, `retries`, `timeouts`, `waited_s`, and `error` on a failed call) |

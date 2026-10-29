@@ -1785,7 +1785,8 @@ def main():
         try:
             from . import cg_viewer
             cg_viewer.write_viewer(res["document"],
-                                   out / "viewer.html", title=out.name)
+                                   out / "viewer.html", title=out.name,
+                                   qc_report=res.get("qc"))
             written.append("viewer.html")
         except Exception as e:  # noqa: BLE001
             print(f"viewer.html skipped: {e!r}", flush=True)

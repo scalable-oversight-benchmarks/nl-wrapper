@@ -20,14 +20,20 @@ Reads the decorated document itself (`decorated-causal-graph.json`; a dict,
 JSON text, a path, or an output folder holding it): the text from its
 names, descriptions and `metadata.decorations`, the numbers from pf
 through the adapter (`causal_graph.load`). An undecorated causal-graph
-document renders as a skeleton. Command line:
+document renders as a skeleton. With the run's QC report (`qc_report.json`
+beside the document, or `qc_report=`) the page also gets a QC issues list
+(`issues`): every record of the report's `final` section by kind of
+check, each kind with what it checks, each issue with its status and links
+to every item it names; an item's panel shows the issues that name it.
+Command line:
 
     python -m nl_wrapper.cg_viewer <decorated-dir | document.json> \
-        [-o viewer.html] [--title "..."] [--layout tree|layered]
+        [-o viewer.html] [--title "..."] [--layout tree|layered] [--qc qc_report.json]
 """
 import argparse
 import html
 import json
+import re
 from pathlib import Path
 
 from . import calibration as C
@@ -110,6 +116,293 @@ def prepare(document, hypothesis=None):
     data["beliefs"], data["beliefs_none"], _observed = _beliefs(text)
     data["semantics"] = C.SEMANTICS
     return data
+
+
+# ── QC issues (the run's qc_report.json) ───────────────────────────────────
+
+#: every kind of issue the QC report's `final` section can list: (title, what
+#: the check asks). Kinds missing here (older reports) show under their key.
+ISSUE_KINDS = {
+    # claim checks
+    "coparent_gate": ("Co-parent causes", "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice."),
+    "cluster_gate": ("Cross-strand coupling","Two claims on different strands of the case must not share an unstated fact (the carrier) that makes each one evidence for the other. A screen proposes pairs; further judgments confirm them."),
+    "restatement_gate": ("Restatement", "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about."),
+    "gate_family_gate": ("Gate family", "A gated link's cause and its gates must be independent of each other before anything downstream is known."),
+    "definition_gate": ("Definition", "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact."),
+    "cause_order_gate": ("Cause order", "Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently."),
+    "isolation_gate": ("Isolation", "Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them."),
+    "plan_fidelity_gate": ("Plan fidelity", "Measured, never repaired. Each claim should still state the fact its stage-1 plan entry planned; a departure lists what changed."),
+    # text checks
+    "edge_gate": ("Link strength", "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers."),
+    "mechanism_gate": ("Link mechanism", "A link's account must be about the two claims as stated (not a nearby version of either) and give a way the cause brings the outcome about."),
+    "link_consistency_gate": ("Link consistency", "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact."),
+    "credence_gate": ("Starting credence", "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band."),
+    "evidence_gate": ("Report strength", "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor."),
+    "observation_gate": ("Observation", "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim."),
+    "gate_text_gate": ("Gate text", "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …)."),
+    "constituent_gate": ("Part texts", "No part's text may reveal anything about the definition's other parts."),
+    # zero-call screens
+    "duplicate": ("Duplicate claims", "Two claims with the same prose."),
+    "negation": ("Negation", "A linked cause and outcome where one is the other negated or restated."),
+    "dangling": ("Dangling reference", "A claim that refers to something it never introduces; every claim must stand on its own."),
+    "verdict": ("Verdict wording", "A claim worded as a verdict or a causal denial instead of a fact."),
+    "claim_inference": ("Inference in a claim", "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact."),
+    "prop_variety": ("Shared entity across strands", "Unlinked claims on independent strands that share an invented entity or phrase."),
+    "blurb_echo": ("Empty starting-credence text", "A starting-credence text that says nothing beyond its band."),
+    "blurb_variety": ("Reused source", "One named source vouching for two claims, in starting-credence texts or reports."),
+    "stale_blurb_frames": ("Stale starting-credence text", "A starting-credence text that quotes an outdated version of its claim."),
+    "inference_language": ("Inference language", "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about."),
+    "band_words": ("Band words", "A text that uses a word reserved for another strength band."),
+    "necessity_words": ("Necessity words", "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause."),
+    "observation_overlap": ("Observation overlap", "A report that repeats its claim's distinctive words and names no instrument of its own."),
+    "constituent_screen": ("Part-text leak", "A part's text that points at the definition's other parts (“also”, “both”, “the other”)."),
+    "entity_sources": ("Shared report source", "One source behind the reports on two claims."),
+    "unreasoned_edges": ("Missing link account", "A link left without its account: generation failed."),
+}
+
+#: an issue's status: (label, meaning) — the order the panel lists them in
+ISSUE_STATUS = {
+    "unresolved": ("unresolved", "confirmed, and the repairs ran out: the text shipped with it"),
+    "measured": ("measured", "confirmed by a check that measures and never repairs: for the whole-case review"),
+    "unconfirmed": ("unconfirmed", "flagged once but not confirmed by further judgments: advisory only"),
+    "error": ("judge error", "the judge call failed, so the item went unjudged"),
+}
+
+#: how a judged check confirms a flag (qc.majority), for the legend
+CONFIRM_RULE = ("How a judged check confirms a flag: one judgment; if it flags, a second; "
+                "if both flag, it is confirmed; if they split, a third decides. Confirmed "
+                "means 2 of 2 or 2 of 3 judgments flagged it; unconfirmed, 1 of 3. "
+                "The zero-call screens (duplicate claims, band words …) are rule-based: "
+                "what they find is unresolved.")
+
+# record fields that name graph items, at any depth
+_ID_KEYS = ("node", "nodes", "source", "target", "gate", "whole", "part", "parts",
+            "other", "pair", "offending", "weaker", "stronger", "beyond_claim",
+            "same_as", "carrier_in")
+_EVIDENCE_KINDS = ("evidence_gate", "observation_gate", "observation_overlap")
+# record fields the card shows elsewhere (its head, tag and item links) or
+# that carry no information for a reader
+_SKIP = {"check", "confirmed", "advisory", "measure_only", "note", "kind", "level",
+         "node", "nodes", "source", "target", "gate", "whole", "strands"}
+_LABELS = {"texts": "claims", "offending_texts": "claims", "offending": "coupled causes",
+           "screen_carrier": "the screen's carrier", "held": "causes held known",
+           "unknown": "left unknown", "carrier_in": "carrier lies in"}
+# zero-call checks that only ever warn: never listed as clean
+_WARNINGS_ONLY = {"entity_names", "prose_warnings"}
+_BARE = {"stale_blurb_frames": "the starting-credence text quotes an outdated version of its claim",
+         "unreasoned_edges": "no link account was written"}
+
+
+def _measuring():
+    """The gates that never repair (decoration.MEASURE_ONLY_GATES and
+    ADVISORY_ONLY_GATES) as report keys, and the pipeline's order of every
+    check."""
+    try:
+        from . import decoration as dc
+        never = {f"{g}_gate" for g in (*dc.MEASURE_ONLY_GATES, *dc.ADVISORY_ONLY_GATES)}
+        return never, [*dc.QC_DET, "unreasoned_edges", *dc.QC_GATES]
+    except Exception:            # noqa: BLE001 — the viewer runs without the pipeline
+        return ({"isolation_gate", "plan_fidelity_gate", "cause_order_gate"},
+                list(ISSUE_KINDS))
+
+
+def _ids_in(f):
+    """Every id a record names under `_ID_KEYS`, at any depth, in order."""
+    out = []
+
+    def walk(x, key=None):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                walk(v, k)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, key)
+        elif isinstance(x, str) and key in _ID_KEYS and x not in out:
+            out.append(x)
+    walk(f)
+    return out
+
+
+def _fmt(v):
+    return f"{v:.3g}" if isinstance(v, float) else str(v)
+
+
+def _flat(x):
+    if isinstance(x, dict):
+        return "\n".join(f"{k.replace('_', ' ')}: {_flat(v)}" for k, v in x.items()
+                         if v not in (None, "", [], {}) and v is not False)
+    if isinstance(x, list):
+        return ", ".join(_flat(v) for v in x)
+    return _fmt(x)
+
+
+def _rows(f):
+    """[label, text] rows for a record's details: every field the card's
+    head does not already show."""
+    rows, nums = [], []
+    for k, v in f.items():
+        if k in _SKIP or v in (None, "", [], {}) or v is False:
+            continue
+        if k in ("links", "carriers") and f.get("note"):    # the note spells them out
+            continue
+        lab = _LABELS.get(k, k.replace("_", " "))
+        if v is True:
+            nums.append(lab)
+        elif isinstance(v, (int, float)):
+            nums.append(f"{lab} {_fmt(v)}")
+        elif isinstance(v, str):
+            rows.append([lab, v])
+        elif isinstance(v, dict):
+            rows.append([lab, _flat(v)])
+        elif all(not isinstance(x, (dict, list)) for x in v):
+            rows.append([lab, ", ".join(map(_fmt, v))])
+        else:
+            rows.append([lab, "\n\n".join(_flat(x) for x in v)])
+    if nums:
+        rows.append(["also", " · ".join(nums)])
+    return rows
+
+
+def _cap(s, ids):
+    """Each line of `s` starting with a capital — unless it starts with an
+    item id, which keeps its own case."""
+    def one(line):
+        tok = re.match(r"[^\s:,;()]+", line)
+        if not line[:1].islower() or (tok and tok.group(0) in ids):
+            return line
+        return line[0].upper() + line[1:]
+    return "\n".join(one(x) for x in str(s).split("\n"))
+
+
+def _head(kind, f):
+    """One line saying what was found."""
+    if isinstance(f, str):
+        return _BARE.get(kind, "flagged")
+    if f.get("screen_carrier") and not f.get("confirmed"):
+        # an unconfirmed screen flag: its note says only that it failed to
+        # confirm; what the screen suspected is the substance
+        return f"suspected shared fact (the screen's): {f['screen_carrier']}"
+    if f.get("note"):
+        return f["note"]
+    if f.get("links"):
+        return "; ".join(f"informs {x.get('other')}: {x.get('inference') or x.get('carrier') or ''}"
+                         for x in f["links"])
+    return f.get("carrier") or f.get("phrase") or f.get("error") or "flagged"
+
+
+def issues(report, data):
+    """The viewer's issue list from a QC report (`qc_report.json`): every
+    record in its `final` section, grouped by kind in the pipeline's order
+    of checks, each record with a status (ISSUE_STATUS), the viewer items it
+    involves (`refs`: [viewer id, label], every claim it names included),
+    a one-line head and its other fields as detail rows. None without a
+    report."""
+    # the pipeline's in-memory report may hold tuples and sets: read it as
+    # qc_report.json does
+    report = json.loads(json.dumps(report or {}, default=str))
+    final = report.get("final")
+    if not isinstance(final, dict):
+        return None
+    nodes = data["nodes"]
+    edge_of = {(e["source"], e["target"]): k for k, e in data["edges"].items()}
+    conj_of = {(c["source"], c["target"]): k for k, c in data["conj"].items()}
+    gate_of = {(g["node"], g["source"], g["target"]): k for k, g in data["gates"].items()}
+    gate_on = {(g["node"], g["target"]): k for k, g in data["gates"].items()}
+    ev_of = {nid: n["evidence"] for nid, n in nodes.items() if n.get("evidence")}
+
+    def refs(kind, f):
+        out = []
+
+        def add(vid, label):
+            if vid and [vid, label] not in out:
+                out.append([vid, label])
+
+        def pair(s, t):
+            if (s, t) in edge_of:
+                add(f"edge:{edge_of[(s, t)]}", f"{s} → {t}")
+            elif (s, t) in conj_of:
+                add(f"conj:{conj_of[(s, t)]}", f"part {s} of {t}")
+            elif (s, t) in gate_on:
+                add(f"gate:{gate_on[(s, t)]}", f"gate {s} on → {t}")
+        if isinstance(f, str):
+            ids = f.split("->", 1)
+            if len(ids) == 2:
+                pair(*ids)
+            ids_named = ids
+        else:
+            s, t, g = f.get("source"), f.get("target"), f.get("gate")
+            if g and (g, s, t) in gate_of:
+                add(f"gate:{gate_of[(g, s, t)]}", f"gate {g} on {s} → {t}")
+            elif s and t:
+                pair(s, t)
+            whole = f.get("whole")
+            for p in [*(f.get("parts") or []), *(m.get("part") for m in f.get("misfits") or [])]:
+                if isinstance(p, dict):
+                    p = p.get("part")
+                if whole and p:
+                    pair(p, whole)
+            if kind in _EVIDENCE_KINDS and f.get("node") in ev_of:
+                add(f"ev:{ev_of[f['node']]}", f"report on {f['node']}")
+            ids_named = _ids_in(f)
+            if t and not s:          # an outcome's record: the links into it it names
+                for x in ids_named:
+                    if (x, t) in edge_of:
+                        pair(x, t)
+        for x in ids_named:
+            if x.endswith("/evidence") and x[:-9] in ev_of:
+                add(f"ev:{ev_of[x[:-9]]}", f"report on {x[:-9]}")
+            elif x in nodes:
+                add(f"node:{x}", x)
+        return out
+
+    ids = {*nodes, *data["edges"], *data["evidence"]}
+
+    def card(kind, f, status):
+        if not isinstance(f, dict):
+            return {"status": status, "refs": refs(kind, f), "head": _cap(_head(kind, f), ids),
+                    "tag": None, "rows": []}
+        tag, head = f.get("kind"), _head(kind, f)
+        note = f.get("note")
+        rows = _rows(f) + ([["verdict", note]] if note and note != head else [])
+        return {"status": status, "refs": refs(kind, f), "head": _cap(head, ids),
+                "tag": tag.replace("_", " ") if tag and tag != kind else None,
+                "rows": [[k, _cap(v, ids)] for k, v in rows]}
+
+    never, order = _measuring()
+    coverage = final.get("coverage") or {}
+    kinds = []
+    for key in [*order, *(k for k in final if k not in order)]:
+        v = final.get(key)
+        cards = []
+        if isinstance(v, list):
+            cards = [card(key, f, "unresolved") for f in v]
+        elif isinstance(v, dict) and key != "coverage" and any(
+                s in v for s in ("remaining", "advisory", "gate_errors")):
+            cards = [card(key, f, "unresolved") for f in v.get("remaining") or []]
+            for f in v.get("advisory") or []:
+                sure = f.get("measure_only") or (key in never and f.get("confirmed"))
+                cards.append(card(key, f, "measured" if sure else "unconfirmed"))
+            cards += [card(key, f, "error") for f in v.get("gate_errors") or []]
+        else:
+            continue
+        # what carries no passing judgment on its final text (decoration's
+        # `uncovered`: a claim, a pair "a->b", or a strand pair "a->b->c/gate"
+        # — every claim named), less what an unresolved card already shows:
+        # the rest changed after its last judgment and went unchecked
+        failing = [{r[0] for r in c["refs"]} for c in cards if c["status"] == "unresolved"]
+        unjudged = []
+        for u in (coverage.get(key) or {}).get("unjudged_final") or []:
+            rs = refs(key, {"nodes": [x for x in re.split(r"->|/|\|", str(u)) if x in nodes]})
+            if not any({r[0] for r in rs} <= fl for fl in failing):
+                unjudged.append({"key": str(u), "refs": rs})
+        if not cards and not unjudged and key in _WARNINGS_ONLY:
+            continue
+        title, desc = ISSUE_KINDS.get(key, (key.replace("_gate", "").replace("_", " ").capitalize(), ""))
+        cards.sort(key=lambda c: list(ISSUE_STATUS).index(c["status"]))
+        kinds.append({"key": key, "title": title, "desc": desc, "never_repaired": key in never,
+                      "items": cards, "unjudged": unjudged})
+    counts = {s: sum(c["status"] == s for k in kinds for c in k["items"]) for s in ISSUE_STATUS}
+    return {"kinds": kinds, "counts": counts, "status": ISSUE_STATUS, "rule": CONFIRM_RULE}
 
 
 def _beliefs(document):
@@ -304,6 +597,32 @@ main{display:flex;height:calc(100vh - 45px)}
 #panel .unres{margin:4px 0 10px;padding:8px 10px;background:#fdf1ec;border-left:3px solid #c0502a;border-radius:4px}
 #panel .unres-h{font-size:12px;font-weight:600;color:#a03c1c;margin-bottom:3px}
 #panel .unres-l{font-size:12.5px;line-height:1.45;color:#5a3022;margin-top:3px}
+header #issuesbtn{margin-right:8px}
+header #issuesbtn.bad{border-color:#c0502a;color:#a03c1c;font-weight:600}
+#panel a.back{display:inline-block;margin-bottom:8px;font-size:12.5px;color:#4a6fb5;cursor:pointer}
+#panel .ilegend{font-size:12px;color:var(--muted);margin:6px 0 12px;line-height:1.6}
+#panel .irule{margin-top:10px;line-height:1.45}
+#panel .ihow{margin-top:14px;padding-top:8px;border-top:1px dashed var(--line)}
+#panel details.kind{margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+#panel details.kind>summary{padding:7px 10px;cursor:pointer;font-weight:600;font-size:13.5px}
+#panel details.kind>summary .cnt{float:right;font-weight:400}
+#panel .kbody{padding:0 10px 8px}
+#panel .kdesc{font-size:12.5px;color:#555;line-height:1.45;margin:0 0 8px;padding:6px 8px;background:#f7f6f2;border-radius:4px}
+#panel details.iss{margin:6px 0;border-left:3px solid #bbb;padding:4px 8px;background:#fcfcfa;border-radius:3px}
+#panel details.iss>summary{cursor:pointer;font-size:12.5px;line-height:1.45;list-style-position:outside}
+#panel details.iss .ihead{color:#333;margin-top:2px}
+#panel details.iss .irow{font-size:12px;margin:5px 0 0;white-space:pre-wrap;line-height:1.4;color:#444}
+#panel details.iss .irow b{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:10.5px;letter-spacing:.05em;display:block}
+#panel .st{display:inline-block;font-size:10.5px;border-radius:9px;padding:0 7px;margin-right:4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#panel .st-unresolved{background:#fbe3da;color:#a03c1c} #panel details.iss.s-unresolved{border-left-color:#c0502a;background:#fdf6f3}
+#panel .st-measured{background:#e4eaf7;color:#35538f} #panel details.iss.s-measured{border-left-color:#4a6fb5}
+#panel .st-unconfirmed{background:#eeeeea;color:#666} #panel details.iss.s-unconfirmed{border-left-color:#bbb}
+#panel .st-error{background:#f6ead0;color:#8a5a00} #panel details.iss.s-error{border-left-color:#c9a227}
+#panel .itag{font-size:11px;color:var(--muted);margin-right:4px}
+#panel .unjudged{font-size:12px;color:#666;margin-top:8px}
+#panel .clean{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
+#panel details.more{margin-top:6px}
+#panel details.more>summary{cursor:pointer;font-size:12px;color:var(--muted)}
 #panel .subtabs{display:flex;gap:6px;margin:12px 0 6px}
 #panel .subtab{border:1px solid var(--line);background:#f4f2ec;border-radius:12px;padding:2px 11px;
                font-size:12px;cursor:pointer;color:var(--muted)}
@@ -380,11 +699,64 @@ function unresolvedBox(x){
   const u=(x&&x.unresolved)||[]; if(!u.length) return '';
   return `<div class="unres"><div class="unres-h">⚠ shipped with ${u.length} unresolved QC issue${u.length>1?'s':''}</div>${u.map(l=>`<div class="unres-l">${esc(l)}</div>`).join('')}</div>`;
 }
+// ── QC issues (D.issues, from the run's qc_report.json; null without one) ──
+const ISS = D.issues;
+let fromIssues = false;            // an item opened from the issue list: offer the way back
+const openKinds = new Set();       // the kinds left open in the issue list
+const stBadge = s=>`<span class="st st-${s}" title="${esc(ISS.status[s][1])}">${esc(ISS.status[s][0])}</span>`;
+function issueCard(it){
+  const rows=it.rows.map(([k,v])=>`<div class="irow"><b>${esc(k)}</b>${esc(v)}</div>`).join('');
+  return `<details class="iss s-${it.status}"><summary>${stBadge(it.status)}${it.tag?`<span class="itag">${esc(it.tag)}</span>`:''}`
+    +`${it.refs.map(r=>ref(r[0],r[1])).join(' · ')}<div class="ihead">${esc(it.head)}</div></summary>${rows}</details>`;
+}
+function countLine(items){
+  return Object.keys(ISS.status).map(s=>[s,items.filter(i=>i.status===s).length])
+    .filter(([,n])=>n).map(([s,n])=>`${n} ${ISS.status[s][0]}`).join(' · ');
+}
+function issuesHtml(){
+  const c=ISS.counts, live=ISS.kinds.filter(k=>k.items.length||k.unjudged.length);
+  let h=`<h2><span class="kind">qc</span>Issues</h2><div class="sub">${countLine(ISS.kinds.flatMap(k=>k.items))||'no issues'}, across ${live.length} kind${live.length===1?'':'s'} of check</div>`;
+  h+=`<div class="ilegend">${Object.keys(ISS.status).map(s=>`${stBadge(s)} ${esc(ISS.status[s][1])}`).join('<br>')}`
+    +`<div class="irule">${esc(ISS.rule||'')}</div>`
+    +`<div class="ihow">Open a kind for what it checks; open an issue for its details; links jump to the items.</div></div>`;
+  for(const k of live){
+    // each unchecked item as its own key, the claims in it linked
+    const keyHtml=u=>u.key.split(/(->|\/|\|)/).map(w=>{const r=u.refs.find(r=>r[1]===w);
+      return r?ref(r[0],w):w==='->'?'→':esc(w);}).join('');
+    const un=k.unjudged.length?`<div class="unjudged">Unchecked: ${k.unjudged.length} item${k.unjudged.length>1?'s':''} changed after this check last judged ${k.unjudged.length>1?'them':'it'}, and went unjudged on the final text — ${k.unjudged.map(keyHtml).join(' · ')}</div>`:'';
+    h+=`<details class="kind" data-k="${esc(k.key)}"${openKinds.has(k.key)?' open':''}><summary>${esc(k.title)}<span class="cnt">${countLine(k.items)||(k.unjudged.length+' unjudged')}</span></summary>`
+      +`<div class="kbody"><div class="kdesc">${esc(k.desc||'(no description for this check)')}</div>${k.items.map(issueCard).join('')}${un}</div></details>`;
+  }
+  const clean=ISS.kinds.filter(k=>!k.items.length&&!k.unjudged.length);
+  if(clean.length) h+=`<div class="clean">No issues: ${clean.map(k=>esc(k.title)).join(' · ')}</div>`;
+  return h;
+}
+function showIssues(){
+  document.querySelectorAll('.sel').forEach(el=>el.classList.remove('sel'));
+  selected=null; fromIssues=false;
+  current=()=>{panel.innerHTML=issuesHtml(); panel.dataset.view='issues'; wire();
+    panel.querySelectorAll('details.kind').forEach(d=>d.addEventListener('toggle',()=>{
+      if(d.open) openKinds.add(d.dataset.k); else openKinds.delete(d.dataset.k);}));};
+  current(); panel.scrollTop=0;
+}
+// the issues one item is named in (its partners shown on each card)
+function itemIssues(vid){
+  if(!ISS) return null;
+  const mine=ISS.kinds.flatMap(k=>k.items.filter(it=>it.refs.some(r=>r[0]===vid)).map(it=>({...it, tag:k.title+(it.tag?' · '+it.tag:'')})));
+  if(!mine.length) return '';
+  const un=mine.filter(i=>i.status==='unresolved'), rest=mine.filter(i=>i.status!=='unresolved');
+  let h='';
+  if(un.length) h+=`<div class="unres"><div class="unres-h">⚠ shipped with ${un.length} unresolved QC issue${un.length>1?'s':''}</div>${un.map(issueCard).join('')}</div>`;
+  if(rest.length) h+=`<details class="more"><summary>${rest.length} QC note${rest.length>1?'s':''} (${countLine(rest)})</summary>${rest.map(issueCard).join('')}</details>`;
+  return h;
+}
 function render(h2, sub, views, connections, item){
-  let h=`<h2>${h2}</h2><div class="sub">${sub}</div>`+unresolvedBox(item)+tabs();
+  const box=selected!=null?itemIssues(selected.slice(4)):null;
+  let h=(fromIssues?'<a class="back">← back to the issue list</a>':'')
+    +`<h2>${h2}</h2><div class="sub">${sub}</div>`+(box==null?unresolvedBox(item):box)+tabs();
   h+=`<div class="view">${views[view]||'<div class="empty">(nothing for this view)</div>'}</div>`;
   if(connections) h+=`<div class="conn">${connections}</div>`;
-  panel.innerHTML=h; wire();
+  panel.innerHTML=h; panel.dataset.view='item'; wire();
 }
 function beliefSec(id){
   const a=(D.beliefs||{})[id], b=(D.beliefs_none||{})[id]; if(a==null&&b==null) return '';
@@ -495,13 +867,19 @@ function select(id){
   else if(id.startsWith('hit:conj:')) showConj(id.slice(9));
 }
 function wire(){
-  panel.querySelectorAll('a.ref').forEach(a=>a.addEventListener('click',()=>select('hit:'+a.dataset.ref)));
+  panel.querySelectorAll('a.ref').forEach(a=>a.addEventListener('click',ev=>{
+    ev.preventDefault(); ev.stopPropagation();
+    if(panel.dataset.view==='issues'){ fromIssues=true;
+      panel.querySelectorAll('details.kind').forEach(d=>{if(d.open) openKinds.add(d.dataset.k); else openKinds.delete(d.dataset.k);}); }
+    select('hit:'+a.dataset.ref); panel.scrollTop=0;}));
+  panel.querySelectorAll('a.back').forEach(a=>a.addEventListener('click',showIssues));
   panel.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v; if(current) current();}));
   panel.querySelectorAll('.subtab').forEach(b=>b.addEventListener('click',()=>{decView=b.dataset.d; if(current) current();}));
 }
-document.querySelectorAll('[id^="hit:"]').forEach(el=>el.addEventListener('click',ev=>{ev.stopPropagation();select(el.id);}));
-document.querySelectorAll('[id^="badge:"]').forEach(el=>el.addEventListener('click',ev=>{ev.stopPropagation();select(el.id.slice(6));}));
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){document.querySelectorAll('.sel').forEach(el=>el.classList.remove('sel'));current=null;panel.innerHTML=HINT;}});
+document.querySelectorAll('[id^="hit:"]').forEach(el=>el.addEventListener('click',ev=>{ev.stopPropagation();fromIssues=false;select(el.id);}));
+document.querySelectorAll('[id^="badge:"]').forEach(el=>el.addEventListener('click',ev=>{ev.stopPropagation();fromIssues=false;select(el.id.slice(6));}));
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){document.querySelectorAll('.sel').forEach(el=>el.classList.remove('sel'));current=null;selected=null;fromIssues=false;panel.innerHTML=HINT;panel.dataset.view='';}});
+const ibtn=document.getElementById('issuesbtn'); if(ibtn) ibtn.onclick=showIssues;
 let zoom=1; const wrap=document.querySelector('#graph .wrap');
 const svgEl=document.getElementById('graph-svg');
 // 100% = the figure's natural size: a matplotlib SVG's viewBox is in points
@@ -523,7 +901,7 @@ Object.keys(D.edges).sort((a,b)=>parseInt(a.slice(1))-parseInt(b.slice(1))).forE
 Object.keys(D.gates).sort().forEach(k=>opt('hit:gate:'+k, 'gate '+k, D.gates[k]));
 Object.keys(D.conj).sort().forEach(k=>opt('hit:conj:'+k, 'constituent '+k, D.conj[k]));
 Object.keys(D.evidence).sort().forEach(k=>opt('hit:ev:'+k, 'evidence '+k+' ('+D.evidence[k].claim+')', D.evidence[k]));
-sel.onchange=()=>{if(sel.value) select(sel.value);};
+sel.onchange=()=>{if(sel.value){fromIssues=false;select(sel.value);}};
 """
 
 
@@ -553,13 +931,22 @@ def build_html(svg, data, title, subtitle, wrap_class=""):
     tree = wrap_class == "mpl"
     legend = _LEGEND_TREE if tree else _LEGEND_LAYERED
     hint = _HINT_TREE if tree else _HINT_LAYERED
+    iss = data.get("issues")
+    button = ""
+    if iss:
+        c = iss["counts"]
+        notes = c["measured"] + c["unconfirmed"] + c["error"]
+        button = (f'<button id="issuesbtn" class="{"bad" if c["unresolved"] else ""}">QC issues: '
+                  f'{c["unresolved"]} unresolved · {notes} note{"s" if notes != 1 else ""}</button>')
+        hint += (" <b>QC issues</b> (top right) lists every finding and advisory "
+                 "note of the run's checks by kind.")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>{html.escape(title)}</title>
 <style>{CSS}</style></head>
 <body>
 <header><h1>{html.escape(title)}</h1><span class="meta">{html.escape(subtitle)}</span>
-<span class="zoom"><select id="picker"><option value="">jump to…</option></select>
+<span class="zoom">{button}<select id="picker"><option value="">jump to…</option></select>
 <button id="zout">−</button><span id="zl">100%</span><button id="zin">+</button>
 <button id="zreset">100%</button><button id="zfit">fit</button></span></header>
 {legend}
@@ -607,16 +994,32 @@ def _document_in(folder):
     return None
 
 
-def write_viewer(source, out, title=None, layout_name="tree"):
+def _report_beside(source):
+    """The run's qc_report.json next to a document path or in an output
+    folder, as a dict; None for anything else."""
+    if isinstance(source, dict) or (isinstance(source, str)
+                                    and source.lstrip().startswith("{")):
+        return None
+    p = Path(source)
+    q = (p if p.is_dir() else p.parent) / "qc_report.json"
+    return json.loads(q.read_text()) if q.exists() else None
+
+
+def write_viewer(source, out, title=None, layout_name="tree", qc_report=None):
     """Render a decorated causal-graph document (see `_load_source`) to a
     self-contained viewer.html at `out`. `layout_name` is "tree" (default —
     probability-flow's own picture, `viz.render`: causes above effects,
     switches for gates, chips for evidence, engine probabilities; needs
     matplotlib, and falls back to "layered" without it) or "layered"
-    (nl-wrapper's plain SVG, causes above effects, no numbers). Returns the
-    output path."""
+    (nl-wrapper's plain SVG, causes above effects, no numbers).
+    `qc_report` (a dict or a path; default: the qc_report.json beside the
+    document) adds the Issues list (`issues`). Returns the output path."""
     document, stem = _load_source(source)
     data = prepare(document)
+    if isinstance(qc_report, (str, Path)):
+        qc_report = json.loads(Path(qc_report).read_text())
+    data["issues"] = issues(qc_report if qc_report is not None
+                            else _report_beside(source), data)
     wrap_class = ""
     svg = None
     n_nodes, n_edges = len(data["nodes"]), len(data["edges"])
@@ -644,7 +1047,8 @@ def write_viewer(source, out, title=None, layout_name="tree"):
     subtitle = (f"{n_nodes} nodes · {n_edges} edges · "
                 f"{len(data['gates'])} gate(s) · {len(data['evidence'])} evidence chip(s)"
                 + (f" · hypothesis {data['hypothesis']}" if data.get("hypothesis") else "")
-                + (f" · ⚠ {n_unres} item(s) with unresolved QC issues" if n_unres else "")
+                + (f" · ⚠ {n_unres} item(s) with unresolved QC issues"
+                   if n_unres and not data["issues"] else "")
                 + (" · SKELETON (undecorated: placeholder names, template text)"
                    if data.get("skeleton_only") else ""))
     title = title or (f"{stem or data.get('name') or 'graph'} — "
@@ -667,11 +1071,15 @@ def main(argv=None):
     ap.add_argument("--layout", default="tree", choices=["tree", "layered"],
                     help="tree — pf's own picture, the default — or layered "
                          "(plain SVG, no numbers)")
+    ap.add_argument("--qc", default=None,
+                    help="the run's qc_report.json (default: the one beside "
+                         "the document)")
     args = ap.parse_args(argv)
     p = Path(args.graph)
     out = Path(args.out) if args.out else (
         p / "viewer.html" if p.is_dir() else p.with_suffix(".viewer.html"))
-    write_viewer(args.graph, out, title=args.title, layout_name=args.layout)
+    write_viewer(args.graph, out, title=args.title, layout_name=args.layout,
+                 qc_report=args.qc)
     print(out)
 
 

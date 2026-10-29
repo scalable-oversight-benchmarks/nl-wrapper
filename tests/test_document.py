@@ -937,3 +937,94 @@ def test_unresolved_issues_show_in_the_viewer(decorated, tmp_path):
     assert data["nodes"][i["H"]]["unresolved"] == []
     assert "⚠ 2 item(s) with unresolved QC issues" in page
     assert "function unresolvedBox(x)" in cg_viewer.JS
+
+
+def _qc_report(i):
+    """A QC report's `final` section: one record of each status and shape."""
+    A, B, C, H = i["A"], i["B"], i["C"], i["H"]
+    return {"final": {
+        "duplicate": [],
+        "stale_blurb_frames": [A],
+        "entity_names": [],
+        "cluster_gate": {
+            "remaining": [{"check": "cluster_gate", "nodes": [A, C], "texts": {A: "a", C: "c"},
+                           "carrier": "one shared yard", "note": "both rest on the yard",
+                           "confirmed": True, "strands": [A, C]}],
+            "advisory": [{"check": "cluster_gate", "nodes": [B, C], "advisory": True,
+                          "note": "the screen's flag was NOT confirmed — advisory only",
+                          "screen_carrier": "one owner's discretion"}],
+            "gate_errors": []},
+        "isolation_gate": {"remaining": [], "gate_errors": [], "advisory": [
+            {"check": "isolation_gate", "node": B, "confirmed": True, "advisory": True,
+             "measure_only": True, "links": [{"other": C, "carrier": "w", "carrier_in": C}],
+             "note": f"{B} informs {C}"}]},
+        "link_consistency_gate": {"remaining": [
+            {"check": "link_consistency_gate", "target": H, "confirmed": True,
+             "conflicts": [{"pair": [A, B], "fact": "f", "note": "n"}],
+             "note": "opposite views"}], "advisory": [], "gate_errors": []},
+        "credence_gate": {"remaining": [], "advisory": [], "gate_errors": []},
+        "coverage": {"cluster_gate": {"items": 3, "unjudged_final": [f"{A}->{C}", f"{B}->{H}"]}},
+        "issues": 3}}
+
+
+@needs_pf
+def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
+    """The QC report's final records reach the viewer grouped by kind, each
+    with its status and every item it names — a cluster finding links BOTH
+    claims, an outcome's record the links into it; an unconfirmed screen
+    flag leads with what the screen suspected; an unchecked item a failing
+    card already shows is not listed twice; warning-only checks are not
+    listed as clean."""
+    i, text = decorated
+    data = cg_viewer.prepare(text)
+    iss = cg_viewer.issues(_qc_report(i), data)
+    kinds = {k["key"]: k for k in iss["kinds"]}
+    assert iss["counts"] == {"unresolved": 3, "measured": 1, "unconfirmed": 1, "error": 0}
+    A, B, C, H = i["A"], i["B"], i["C"], i["H"]
+    un, adv = kinds["cluster_gate"]["items"]
+    assert un["status"] == "unresolved" and [r[0] for r in un["refs"]] == [f"node:{A}", f"node:{C}"]
+    assert un["head"] == "Both rest on the yard"                 # capitalised
+    assert kinds["cluster_gate"]["title"] == "Cross-strand coupling"
+    assert "2 of 3" in iss["rule"]
+    assert ["carrier", "One shared yard"] in un["rows"]
+    assert not any(r[0] in ("nodes", "strands") for r in un["rows"])      # shown as links
+    assert adv["status"] == "unconfirmed" and "one owner's discretion" in adv["head"]
+    assert ["verdict", "The screen's flag was NOT confirmed — advisory only"] in adv["rows"]
+    assert adv["head"].startswith("Suspected")
+    iso_head = cg_viewer.issues(_qc_report(i), data)["kinds"]
+    assert next(k for k in iso_head if k["key"] == "isolation_gate")["items"][0]["head"] \
+        == f"{B} informs {C}"                                    # an id keeps its case
+    # the unchecked pair the failing card covers is dropped; the other stays
+    assert [u["key"] for u in kinds["cluster_gate"]["unjudged"]] == [f"{B}->{H}"]
+    iso, = kinds["isolation_gate"]["items"]
+    assert iso["status"] == "measured" and {r[0] for r in iso["refs"]} == {f"node:{B}", f"node:{C}"}
+    lc, = kinds["link_consistency_gate"]["items"]
+    refs = [r[0] for r in lc["refs"]]
+    assert all(f"edge:{e}" in refs for e, x in data["edges"].items()
+               if x["target"] == H and x["source"] in (A, B))
+    stale, = kinds["stale_blurb_frames"]["items"]
+    assert stale["refs"] == [[f"node:{A}", A]] and "outdated" in stale["head"]
+    assert "entity_names" not in kinds                  # warns only: never "clean"
+    assert kinds["credence_gate"]["items"] == [] and kinds["duplicate"]["items"] == []
+    assert kinds["cluster_gate"]["desc"] and kinds["isolation_gate"]["never_repaired"]
+    assert cg_viewer.issues(None, data) is None
+
+
+@needs_pf
+def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path):
+    """An output folder's qc_report.json becomes the Issues list and its
+    header button; without one the page keeps the per-item marks only."""
+    i, text = decorated
+    folder = tmp_path / "out"
+    folder.mkdir()
+    (folder / "decorated-causal-graph.json").write_text(text)
+    page = cg_viewer.write_viewer(folder, folder / "v.html", layout_name="layered").read_text()
+    assert _data(page)["issues"] is None and 'id="issuesbtn"' not in page
+    (folder / "qc_report.json").write_text(json.dumps(_qc_report(i)))
+    page = cg_viewer.write_viewer(folder, folder / "v.html", layout_name="layered").read_text()
+    assert _data(page)["issues"]["counts"]["unresolved"] == 3
+    assert "QC issues: 3 unresolved · 2 notes" in page
+    # an explicit report wins, as a dict or a path
+    page = cg_viewer.write_viewer(text, tmp_path / "w.html", layout_name="layered",
+                                  qc_report=folder / "qc_report.json").read_text()
+    assert _data(page)["issues"]["counts"]["measured"] == 1
