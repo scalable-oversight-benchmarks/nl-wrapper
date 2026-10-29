@@ -131,6 +131,33 @@ def _slot_plan(a1="the Karvel ledger"):
                                  slot("u2", "an assay office")]}])
 
 
+def _replan_edits(stub):
+    """`stub` for a replan that asks for EDIT IN PLACE slots: the entry the
+    stub returns for such a slot becomes one passage edit replacing its
+    current entry whole (the stubs below were written for whole rewrites)."""
+    import ast
+
+    from nl_wrapper.schemas import BranchReplan, EntryEdit
+
+    def wrapped(kind, schema, system, user):
+        out = stub(kind=kind, schema=schema, system=system, user=user)
+        if kind != "branches_replan" or "EDIT IN PLACE: return `edits`" not in user:
+            return out
+        edits, block, cur = [], None, {}
+        for ln in user.splitlines():
+            m = re.match(r"  (\S+) — ROLE:", ln)
+            if m:
+                block = m.group(1)
+            elif block and ln.startswith("    current entry: "):
+                cur[block] = ast.literal_eval(ln[len("    current entry: "):])
+            elif block and ln.startswith("    EDIT IN PLACE"):
+                new = slots.entries_of(out).get(block)
+                if new and new != cur.get(block):
+                    edits.append(EntryEdit(node_id=block, old=cur[block], new=new))
+        return BranchReplan(**out.model_dump(), edits=edits)
+    return wrapped
+
+
 def test_slot_sketch_states_links_gates_and_independence():
     """Every claim but the hypothesis is one slot of one strand; a gate's
     cluster is its own GATE STRAND; each slot says what it must tell
@@ -181,7 +208,7 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
         return SubtopicAudit(reasoning="")
 
     plan, found, rounds = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=3,
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=3,
         log=logged.append, workers=4)
     assert "THE CASE'S SLOTS" in asks[0] and "[b1->hypothesis/gate]" in asks[0]
     assert rounds[0]["judged_slots"] == 7
@@ -414,14 +441,14 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
     seed = {"hypothesis": "rc", "hypothesis_neg": "not rc", "world": "w", "tone": "t"}
     dying, _c1 = stub(True)
     with pytest.raises(RuntimeError):
-        ts.select_topic(LLMClient(mock=dying), G, seed_topic=seed, max_rounds=2,
+        ts.select_topic(LLMClient(mock=_replan_edits(dying)), G, seed_topic=seed, max_rounds=2,
                         state_path=path)
     saved = json.loads(Path(path).read_text())
     assert saved["next"] == {"rnd": 0, "do": "replan", "inc": 0} and len(saved["checked"]) == 1
     assert saved["core"]["hypothesis"] == "rc" and saved["shape"]["stage"] == "done"
 
     answer, calls = stub(False)
-    topic = ts.select_topic(LLMClient(mock=answer), G, seed_topic=seed,
+    topic = ts.select_topic(LLMClient(mock=_replan_edits(answer)), G, seed_topic=seed,
                             max_rounds=2, state_path=path, resume=True)
     kinds = [k for k, _s in calls]
     assert "branches" not in kinds and kinds.count("branches_replan") == 1
@@ -432,7 +459,7 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
     assert slots.entries_of(topic)["a1"] == "a lighthouse lamp"
     # no resume, or a state for another graph: stage 1 starts fresh
     fresh, calls = stub(False)
-    ts.select_topic(LLMClient(mock=fresh), G, seed_topic=seed, max_rounds=2,
+    ts.select_topic(LLMClient(mock=_replan_edits(fresh)), G, seed_topic=seed, max_rounds=2,
                     state_path=path)
     assert [k for k, _s in calls].count("branches") == 1
     other = {**G, "nodes": [*G["nodes"], {"id": "z9", "credence": 0.5}],
@@ -501,7 +528,7 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
         return SubtopicAudit(reasoning="")
 
     _p, found, rounds = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2)
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
     assert calls.count("branches_replan") == 1          # the shape replan only
     assert rounds[0]["shape"]["left"] == 1 and rounds[0]["one_object"] == 0
     assert [r["repaired"] for r in rounds] == [False]
@@ -1400,7 +1427,7 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
             return IsolationVerdict()
         return SubtopicAudit(reasoning="")
 
-    topic_select.select_branch_subtopics(LLMClient(mock=stub), G, "rc", "w", "t",
+    topic_select.select_branch_subtopics(LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t",
                                          max_rounds=2)
     second = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
     assert "  a1 — ROLE:" in second and "a1 / b1:" in second
@@ -1447,7 +1474,7 @@ def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
         return SubtopicAudit(reasoning="")
 
     plan, _found_, rounds = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2)
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
     ent = slots.entries_of(plan)
     assert ent["a1"] == "a lighthouse lamp" and ent["b2"] == "a mill's gearing"
     assert ent["u1"] == "a scale-testing rule"
@@ -1467,8 +1494,9 @@ def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
             "what yours says that it rests on)\n    - a1 / b2:") in assigned
     assert "\n  b2 — " not in assigned
     assert "EVERY slot its line lists" in assigned
-    assert "ONLY the named slots" in fb
-    assert rounds[0]["changed_slots"] == ["a1"]
+    assert "EDIT IN PLACE: return `edits` for this slot" in fb
+    assert "Return `edits` for every slot marked EDIT IN PLACE" in fb
+    assert rounds[0]["changed_slots"] == ["a1"] and rounds[0]["edited_slots"] == ["a1"]
     assert rounds[1]["judged_slots"] == 2           # a1 and the hypothesis
 
 
@@ -1488,32 +1516,72 @@ def test_a_linked_slot_rewritten_in_the_same_replan_is_named_not_quoted():
 
 
 def test_a_replan_that_leaves_out_an_assigned_slot_is_asked_again():
+    """A slot named for a rewrite that comes back without an entry is
+    asked for again."""
     calls = []
 
     def stub(kind, schema, system, user):
-        if kind == "branches":
-            return _slot_plan()
-        if kind == "branches_replan":
-            calls.append(user)
-            if len(calls) == 1:
-                return BranchPlan(branch_hints=[])     # the assigned slot missing
-            return BranchPlan(branch_hints=[{"branch_id": "a1", "domain": "dA",
-                                             "slots": [{"node_id": "a1",
-                                                        "entry": "a tide gauge",
-                                                        "if_false": "no tide gauge"}]}])
-        if kind == "plan_isolation":
-            if "under test, a1:" in user.split("\n", 1)[0] and "Karvel" in user:
-                return IsolationVerdict(links=[IsolationLink(
-                    other="b2", inference="i", carrier="Karvel ledger",
-                    carrier_in="a1")])
-            return IsolationVerdict()
-        return SubtopicAudit(reasoning="")
-
-    plan, _f, _r = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1)
+        calls.append(user)
+        if len(calls) == 1:
+            return BranchPlan(branch_hints=[])     # the assigned slot missing
+        return BranchPlan(branch_hints=[{"branch_id": "a1", "slots": [
+            {"node_id": "a1", "entry": "a tide gauge", "if_false": "no tide gauge"}]}])
+    plan = topic_select._ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w",
+                                  "t", feedback="fb", previous=_slot_plan(),
+                                  allowed={"a1"})
     assert len(calls) == 2
     assert "slots named for a rewrite without an entry or an if_false: a1" in calls[1]
     assert slots.entries_of(plan)["a1"] == "a tide gauge"
+
+
+def test_a_slot_edited_in_place_takes_only_its_edits():
+    """A slot marked EDIT IN PLACE changes only by passage edits: the quoted
+    passage replaced, every other word kept (another entry the replan
+    returns for it is ignored); an edit whose passage is not in the entry
+    is asked for again; still failing, the slot falls back to a whole entry
+    the replan gave, else stays as it was."""
+    from nl_wrapper.schemas import BranchReplan, EntryEdit
+    sk, prev = slots.sketch(G), _slot_plan()     # a1: "the Karvel ledger"
+    good = EntryEdit(node_id="a1", old="Karvel ledger", new="Hessle tide book")
+    bad = EntryEdit(node_id="a1", old="not in the entry", new="x")
+    whole = [{"branch_id": "a1", "slots": [{"node_id": "a1", "entry": "a tide gauge",
+                                             "if_false": "no gauge"}]}]
+
+    def ask(*answers):
+        seq, users = iter(answers), []
+
+        def stub(kind, schema, system, user):
+            users.append(user)
+            return next(seq)
+        plan = topic_select._ask_plan(LLMClient(mock=stub), sk, "rc", "w", "t",
+                                      feedback="fb", previous=prev, allowed={"a1"},
+                                      edit={"a1"})
+        return slots.entries_of(plan)["a1"], users
+    a1, users = ask(BranchReplan(branch_hints=whole, edits=[good]))
+    assert a1 == "the Hessle tide book" and len(users) == 1
+    assert "Return `edits` for every slot marked EDIT IN PLACE" in users[0]
+    a1, users = ask(BranchReplan(branch_hints=[], edits=[bad]),
+                    BranchReplan(branch_hints=[], edits=[good]))
+    assert a1 == "the Hessle tide book" and "without an edit that applies: a1" in users[1]
+    a1, _u = ask(BranchReplan(branch_hints=[], edits=[bad]),
+                 BranchReplan(branch_hints=whole, edits=[bad]))
+    assert a1 == "a tide gauge"                         # falls back to the whole entry
+    a1, _u = ask(BranchReplan(branch_hints=[], edits=[]), BranchReplan(branch_hints=[]))
+    assert a1 == "the Karvel ledger"                    # stays as it was
+
+
+def test_only_first_attempt_links_carried_in_the_slot_are_edited_in_place():
+    sk, plan = slots.sketch(G), _slot_plan()
+    key = ("pair", "a1", "b2")
+    here = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
+    assert topic_select.assign_changes(_found(pairs=here), sk, plan, {})["edit"] == {"a1"}
+    assert topic_select.assign_changes(_found(pairs=here), sk, plan, {key: ["a1"]})["edit"] == set()
+    far = _pair("a1", "b2", "a1", "b2", "b2", {"a1": 2})
+    assert topic_select.assign_changes(_found(pairs=far), sk, plan, {})["edit"] == set()
+    from nl_wrapper.schemas import PlanFlag
+    mixed = {**_found(pairs=here), "broken_links": [PlanFlag(where="a1", other="a2", note="n")]}
+    assert topic_select.assign_changes(mixed, sk, plan, {})["edit"] == set()
+
 
 
 def test_slot_check_quotes_held_entries_with_both_sides():
@@ -1684,9 +1752,57 @@ def test_each_replan_starts_from_the_incumbent():
         return SubtopicAudit(reasoning="")
 
     plan, _f, rounds = topic_select.select_branch_subtopics(
-        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2)
+        LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
     assert [r["incumbent"] for r in rounds] == [0, 0, 2]
     third = asks[2]
     assert "a1: the Karvel ledger" in third.split("THE PLAN CHECK FOUND", 1)[0]
     assert "(tried in a replan that was rejected): 'a lighthouse lamp'" in third
     assert slots.entries_of(plan)["a1"] == "a tide gauge" and rounds[2]["kept"]
+
+
+def test_a_re_ask_keeps_every_slot_the_first_answer_got_right():
+    """(user, 2026-10-30) A replan answer that gets one named slot wrong is
+    not thrown away: the slots it got right are kept, and the re-ask shows
+    the plan as it now stands and asks ONLY for the slot it got wrong — what
+    the re-ask says about the other slots is ignored."""
+    users = []
+    answers = iter([
+        BranchPlan(branch_hints=[{"branch_id": "a1", "slots": [
+            {"node_id": "a1", "entry": "a harbour bell", "if_false": "no bell"}]}]),
+        BranchPlan(branch_hints=[
+            {"branch_id": "a1", "slots": [{"node_id": "a1", "entry": "SHOULD NOT LAND",
+                                           "if_false": "x"}]},
+            {"branch_id": "b1", "slots": [{"node_id": "b2", "entry": "a ferry timetable",
+                                           "if_false": "no timetable"}]}])])
+
+    def stub(kind, schema, system, user):
+        users.append(user)
+        return next(answers)
+    plan = topic_select._ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w", "t",
+                                  feedback="fb", previous=_slot_plan(),
+                                  allowed={"a1", "b2"})
+    ent = slots.entries_of(plan)
+    assert ent["a1"] == "a harbour bell" and ent["b2"] == "a ferry timetable"
+    assert ent["b1"] == "a grain weighbridge"                 # never named: kept
+    retry = users[1].split("YOUR ANSWER WAS KEPT", 1)[1]
+    assert "Return ONLY these slots: b2." in retry
+    assert "slots named for a rewrite without an entry or an if_false: b2" in retry
+    assert "a harbour bell" in retry                          # the plan as it now stands
+
+
+def test_a_first_plan_re_ask_asks_only_for_the_missing_slots():
+    """A first plan that leaves out a strand keeps every slot it wrote; the
+    re-ask asks only for the missing ones, and the plan covers the sketch."""
+    full = _slot_plan()
+    partial = BranchPlan(branch_hints=[h for h in full.branch_hints if h.branch_id == "a1"],
+                         gate_strands=full.gate_strands)
+    users, answers = [], iter([partial, full])
+
+    def stub(kind, schema, system, user):
+        users.append(user)
+        return next(answers)
+    plan = topic_select._ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w", "t")
+    assert topic_select._plan_error(plan, slots.sketch(G)) is None
+    assert "Return ONLY these slots: b1, b2." in users[1]
+    assert "slots without an entry or an if_false: b1, b2" in users[1]
+    assert slots.entries_of(plan)["a1"] == "the Karvel ledger"

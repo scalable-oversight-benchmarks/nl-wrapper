@@ -14,7 +14,7 @@ Two steps:
 import re
 
 from . import chunking, gating, pf_core, slots
-from .schemas import BranchPlan, EntryAudit, ShapeAudit, Topic, TopicCore
+from .schemas import BranchPlan, BranchReplan, EntryAudit, ShapeAudit, Topic, TopicCore
 
 # ── inventing the debate (only when no bank topic is supplied) ─────────────
 # Two framing variants of the same prompt (a judge-bias control, chosen by
@@ -392,15 +392,29 @@ def _finish(plan):
 
 
 def _ask_plan(client, sk, hypothesis, world, tone, extra_hint=None,
-              feedback=None, previous=None, allowed=None):
+              feedback=None, previous=None, allowed=None, edit=frozenset()):
     """One planner call. The first plan is kind "branches" (high effort) and
     covers every strand and slot. A REPLAN — `feedback` holding the full
     previous plan and the findings, each assigned to one slot — is kind
     "branches_replan" (the same system prompt and sketch, at the client's
     default effort) and returns ONLY the slots `allowed` names: they are
     merged onto `previous`, and every other entry is kept as written,
-    whatever the model returns (`merge_replan`)."""
+    whatever the model returns (`merge_replan`). The slots in `edit` (a
+    subset of `allowed`) are EDITED IN PLACE: the replan returns passage
+    edits for them (`BranchReplan.edits`, applied by `apply_edits`), never
+    a new entry.
+
+    Every answer is judged SLOT BY SLOT (`_slots_ok`): each slot it got
+    right is kept, and only the slots it got wrong — without an entry or an
+    if_false, a named slot returned unchanged, an edit that does not apply —
+    are asked for again, once, in a call that shows the plan as it now
+    stands and names just those slots; a re-ask never throws away the good
+    output (user, 2026-10-30). Still wrong after it: a slot to rewrite keeps
+    its previous entry; a slot to edit falls back to a whole entry an answer
+    gave, else stays as it was; a first plan's slot is left without one."""
     kind = "branches_replan" if feedback else "branches"
+    edit = set(edit or ()) & set(allowed or ())
+    whole = set(allowed or ()) - edit
     parts = [f"HYPOTHESIS under debate: {hypothesis}", f"WORLD: {world}",
              f"TONE: {tone}", "", *slots.sketch_lines(sk)]
     if extra_hint:
@@ -415,23 +429,165 @@ def _ask_plan(client, sk, hypothesis, world, tone, extra_hint=None,
                      "as `edge` (\"source->target\"), each with its `slots`.")
     else:
         parts.append("\nReturn `branch_hints` only for the strands holding a "
-                     "slot named above — each keyed by its label as "
-                     "`branch_id`, with ONLY the named slots — and "
-                     "`gate_strands` the same way, keyed by `edge`.")
+                     "slot named above to be rewritten — each keyed by its "
+                     "label as `branch_id`, with ONLY those slots — and "
+                     "`gate_strands` the same way, keyed by `edge`"
+                     + (". Return `edits` for every slot marked EDIT IN PLACE "
+                        "(node_id, old — a passage of its current entry copied "
+                        "verbatim, long enough to occur only once — new — the "
+                        "words that stand in its place — and if_false, empty "
+                        "unless the edit changes what holds instead); give no "
+                        "new entry for those slots." if edit else
+                        "; leave `edits` empty." if allowed is not None else "."))
     user = "\n".join(parts)
-    plan, err = None, None
+    first = allowed is None
+    schema = BranchPlan if first else BranchReplan
+    want = (set(allowed) if not first else
+            {n for st in sk["strands"] + sk["gates"] for n in st["slots"]})
+    # the plan as it stands: the previous plan for a replan, an empty one
+    # (every strand and slot, no entries) for a first plan
+    base = previous if not first else _skeleton(sk)
+    answers, todo, prompt = [], set(want), user
     for _attempt in range(2):
-        plan = client.structured(kind=kind, schema=BranchPlan,
-                                 system=BRANCH_SYSTEM, user=user)
-        err = (_plan_error(plan, sk) if allowed is None
-               else _replan_error(plan, allowed, previous))
-        if err is None:
+        ans = client.structured(kind=kind, schema=schema, system=BRANCH_SYSTEM,
+                                user=prompt)
+        answers.append(ans)
+        good = _slots_ok(ans, todo, edit & todo, previous, first)
+        base = apply_edits(merge_replan(base, ans, sk, good - edit),
+                           getattr(ans, "edits", None) or [], good & edit)
+        if first:
+            _carry_strand_fields(base, ans)
+        todo -= good
+        if not todo:
             break
-        user += (f"\n\nYOUR PREVIOUS PLAN was incomplete: {err}. Return the "
-                 + ("full plan." if allowed is None else "named slots."))
-    if allowed is not None:
-        plan = merge_replan(previous, plan, sk, allowed)
-    return _finish(plan)
+        prompt = (user + "\n\nYOUR ANSWER WAS KEPT for every slot it got right; "
+                  "THE PLAN AS IT NOW STANDS:\n" + "\n".join(plan_lines(base, sk))
+                  + f"\n\nThese slots still need an answer — "
+                  f"{_slots_error(ans, todo, edit, previous, first)}. Return ONLY "
+                  f"these slots: {', '.join(sorted(todo, key=slots._nat))}"
+                  + (" — `edits` for the ones marked EDIT IN PLACE, a new entry "
+                     "for the others" if todo & edit else "") + ".")
+    # a slot to edit whose edits never applied falls back to a whole entry
+    # an answer gave (the latest), else stays as it was
+    for n in sorted(todo & edit, key=slots._nat):
+        for ans in reversed(answers):
+            if slots.entries_of(ans).get(n, "").strip():
+                base = merge_replan(base, ans, sk, {n})
+                break
+    return _finish(base)
+
+
+def _skeleton(sk):
+    """An empty plan: every strand and gate strand of the sketch, every
+    slot without an entry — what a first plan's answers are merged into."""
+    from .schemas import BranchHint, GateHint, SlotEntry
+    return BranchPlan(
+        branch_hints=[BranchHint(branch_id=st["label"],
+                                 slots=[SlotEntry(node_id=n, entry="", if_false="")
+                                        for n in st["slots"]])
+                      for st in sk["strands"]],
+        gate_strands=[GateHint(edge=g["edge"],
+                               slots=[SlotEntry(node_id=n, entry="", if_false="")
+                                      for n in g["slots"]])
+                      for g in sk["gates"]])
+
+
+def _carry_strand_fields(base, ans):
+    """A first plan's strand-level fields an answer gave (the retired
+    territories, read from old answers), onto the merged plan."""
+    dom = {h.branch_id: h.domain for h in ans.branch_hints if h.domain}
+    gdom = {g.edge: g.gate_domain for g in ans.gate_strands or [] if g.gate_domain}
+    for h in base.branch_hints:
+        h.domain = h.domain or dom.get(h.branch_id, "")
+    for g in base.gate_strands or []:
+        g.gate_domain = g.gate_domain or gdom.get(g.edge, "")
+
+
+def _slots_ok(ans, todo, edit, previous, first):
+    """The slots of `todo` this answer got right: a slot to edit (in
+    `edit`) whose edits all apply; any other slot with an entry and an
+    if_false — and, in a replan, an entry that changed."""
+    ent, alt = slots.entries_of(ans), slots.if_false_of(ans)
+    old = slots.entries_of(previous) if previous is not None else {}
+    ok = _edits_ok(ans, edit, previous) if edit else set()
+    for n in todo - edit:
+        if not ent.get(n, "").strip() or not alt.get(n, "").strip():
+            continue
+        if not first and n in old and _norm(ent[n]).lower() == _norm(old[n]).lower():
+            continue
+        ok.add(n)
+    return ok
+
+
+def _slots_error(ans, bad, edit, previous, first):
+    """What an answer got wrong about the slots in `bad`, in one line."""
+    ent, alt = slots.entries_of(ans), slots.if_false_of(ans)
+    whole = sorted(bad - edit, key=slots._nat)
+    miss = [n for n in whole if not ent.get(n, "").strip() or not alt.get(n, "").strip()]
+    same = [n for n in whole if n not in miss]
+    errs = []
+    if miss:
+        errs.append((f"slots without an entry or an if_false: " if first else
+                     f"slots named for a rewrite without an entry or an if_false: ")
+                    + ", ".join(miss))
+    if same:
+        errs.append(f"slots returned unchanged: {', '.join(same)} — every slot "
+                    f"named above must get a NEW entry")
+    if bad & edit:
+        errs.append(_edit_error(ans, bad & edit, previous))
+    return "; ".join(errs)
+
+
+def _norm(s):
+    return " ".join(str(s or "").split())
+
+
+def _edits_ok(plan, edit, previous):
+    """The slots of `edit` whose edits all apply to their current entry
+    (each `old` found in it) and change it."""
+    cur = slots.entries_of(previous) if previous is not None else {}
+    by = {}
+    for e in getattr(plan, "edits", None) or []:
+        by.setdefault(e.node_id.strip(), []).append(e)
+    ok = set()
+    for n in edit:
+        es = by.get(n) or []
+        if es and all(_norm(e.old) and _norm(e.old) in _norm(cur.get(n, ""))
+                      and _norm(e.new) != _norm(e.old) for e in es):
+            ok.add(n)
+    return ok
+
+
+def _edit_error(plan, edit, previous):
+    """What a replan got wrong about the slots to edit in place — an edit
+    missing, quoting a passage not in the entry, or changing nothing — or
+    None."""
+    bad = sorted(set(edit) - _edits_ok(plan, edit, previous), key=slots._nat)
+    return (f"slots to EDIT IN PLACE without an edit that applies: "
+            f"{', '.join(bad)} — each needs `edits` whose `old` is copied "
+            f"verbatim from its current entry and whose `new` differs"
+            if bad else None)
+
+
+def apply_edits(plan, edits, edit):
+    """`plan` with each slot of `edit` changed by its passage edits, in
+    order: `old` (matched verbatim, else ignoring spacing) replaced once by
+    `new`; a non-empty `if_false` replaces the slot's if_false."""
+    out = plan.model_copy(deep=True)
+    by = {}
+    for e in edits:
+        if e.node_id.strip() in edit:
+            by.setdefault(e.node_id.strip(), []).append(e)
+    for h in list(out.branch_hints) + list(out.gate_strands or []):
+        for s in h.slots:
+            for e in by.get(s.node_id, []):
+                if e.old and e.old in s.entry:
+                    s.entry = s.entry.replace(e.old, e.new, 1)
+                elif _norm(e.old) and _norm(e.old) in _norm(s.entry):
+                    s.entry = _norm(s.entry).replace(_norm(e.old), _norm(e.new), 1)
+                if _norm(e.if_false):
+                    s.if_false = e.if_false
+    return out
 
 
 def _replan_error(plan, slot_ids, previous=None):
@@ -796,10 +952,14 @@ def assign_changes(findings, sk, plan, tried=None):
     each slot changed for one of its pairs. An argumentative entry goes to
     its slot (`argument_slot`), a cross-reference to the pointing slot.
     Each pair's line says its attempt: the first changes only the words
-    quoted as carrying the link; a later one may change the subject."""
+    quoted as carrying the link; a later one may change the subject.
+    `edit`: the slots whose every finding is a link on its first attempt
+    with the words carrying it in that slot — edited in place (passage
+    edits), never rewritten whole."""
     hyp, ctx, tried = sk["hyp"], sk["contexts"], tried or {}
     own = findings.get("flagged_in") or set()
     by_slot, chosen, exhausted = {}, {}, []
+    edit_ok = {}           # slot -> every finding so far is a first-attempt link here
 
     def below(n):
         return len(ctx.get(n, ([], [], []))[1])
@@ -834,6 +994,7 @@ def assign_changes(findings, sk, plan, tried=None):
         # the FIRST attempt changes only the words carrying the link (when
         # they are in this slot); a later one may change the subject — the
         # claim phase's passage edit, escalated by the same per-pair count
+        edit_ok[pick] = edit_ok.get(pick, True) and not done and f.get("carrier_in") == pick
         if not done:
             again = tries + ("change only the words quoted as carrying it, "
                              "keeping this entry's subject"
@@ -852,12 +1013,15 @@ def assign_changes(findings, sk, plan, tried=None):
         if slot is not None:
             by_slot.setdefault(slot, []).append(
                 f"[{x.strand}] {x.entry!r} is argumentative: {x.note}")
+            edit_ok[slot] = False
     for x in findings["cross_refs"]:
         by_slot.setdefault(x.where, []).append(
             f"{x.where} points at {x.other}, which the sketch does not link "
             f"to it: {x.note}")
+        edit_ok[x.where] = False
     for x in findings.get("broken_links") or []:
         by_slot.setdefault(x.where, []).append(_link_line(sk, x))
+        edit_ok[x.where] = False
     sits = {}
     for a, b in findings["pairs"]:
         for n in (a, b):
@@ -869,7 +1033,7 @@ def assign_changes(findings, sk, plan, tried=None):
                     and sits[h] >= HUB_PAIRS):
                 hubs.setdefault(pick, {})[h] = sits[h]
     return {"by_slot": by_slot, "pairs": chosen, "exhausted": exhausted,
-            "hubs": hubs}
+            "hubs": hubs, "edit": {n for n, ok in edit_ok.items() if ok and n in by_slot}}
 
 
 def _why(sk, key, f, n):
@@ -1078,7 +1242,9 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
           "the link with what you write for it), what the check found, and "
           "the entries it had before. A link WITH THE HYPOTHESIS matters most: "
           "the slots holding one come first, and within a slot it is listed "
-          "first."]
+          "first. A slot marked EDIT IN PLACE is changed only by passage "
+          "edits — the words that carry its links replaced, every other word "
+          "kept; every other named slot gets a new entry."]
     # a pair with the hypothesis first: its slots open the list, its lines
     # open the slot's block
     with_hyp = {s for k, s in asg["pairs"].items() if sk["hyp"] in k[1:]}
@@ -1093,6 +1259,13 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
                *([links] if links else [])]
         fb += [f"    - {'[WITH THE HYPOTHESIS] ' if not first(ln) else ''}{ln}"
                for ln in sorted(by_slot[n], key=first)]
+        if n in asg["edit"]:
+            fb.append("    EDIT IN PLACE: return `edits` for this slot — each "
+                      "replaces ONE passage of its current entry, copied "
+                      "verbatim, with the words that stand in its place; "
+                      "replace only the words quoted as carrying its links "
+                      "(and the fewest around them that must change with "
+                      "them); every other word stays.")
         for h, k in sorted(asg["hubs"].get(n, {}).items()):
             fb.append(f"    WATCH {h}: it sits in {k} of this check's linked "
                       f"pairs and is KEPT as written — its subject "
@@ -1409,14 +1582,17 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
             tried.setdefault(key, []).append(slot)
         say(f"replan {rnd + 1} started: {n} finding(s), assigned to "
             f"{len(allowed)} slot(s)"
+            + (f" ({len(asg['edit'])} edited in place)" if asg.get("edit") else "")
             + (f"; {len(asg['exhausted'])} pair(s) out of tries, left as "
                f"plan notes" if asg["exhausted"] else "")
             + " — every other entry kept")
         rounds[-1]["changed_slots"] = sorted(allowed, key=slots._nat)
+        rounds[-1]["edited_slots"] = sorted(asg.get("edit") or (), key=slots._nat)
         rounds[-1]["exhausted"] = len(asg["exhausted"])
         t0 = time.monotonic()
         plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint,
-                         feedback=fb, previous=plan, allowed=allowed)
+                         feedback=fb, previous=plan, allowed=allowed,
+                         edit=asg.get("edit") or ())
         written(plan, f"replan {rnd + 1}", t0)
         nxt.update(rnd=rnd + 1, do="check")
         st.keep(tried=tried, history=history)

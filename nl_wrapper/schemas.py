@@ -59,6 +59,23 @@ class BranchPlan(BaseModel):
     gate_strands: List[GateHint] = []
 
 
+class EntryEdit(BaseModel):
+    """One passage edit of a slot's entry in a replan: `old`, copied
+    verbatim from the current entry, is replaced by `new`; every other word
+    stays. `if_false` (optional) replaces the slot's if_false when the edit
+    changes what holds instead."""
+    node_id: str
+    old: str
+    new: str
+    if_false: str = ""
+
+
+class BranchReplan(BranchPlan):
+    """A slot replan: new entries for the slots rewritten whole, and
+    `edits` for the slots edited in place (a link's first attempt)."""
+    edits: List[EntryEdit] = []
+
+
 class CoupledPair(BaseModel):
     """One suspected cross-cluster dependence from the strand screen."""
     a: str                  # claim id from the first cluster

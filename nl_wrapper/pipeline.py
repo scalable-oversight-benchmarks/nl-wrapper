@@ -1295,7 +1295,8 @@ def oracle_mock(graph, plan_gates=True):
             from . import slots as slot_sketch
             from .schemas import GateHint, SlotEntry
             sk = slot_sketch.sketch(graph)
-            return BranchPlan(
+            # the schema asked for: BranchPlan, or BranchReplan for a replan
+            return (schema or BranchPlan)(
                 branch_hints=[
                     BranchHint(branch_id=s["label"],
                                slots=[SlotEntry(node_id=n, entry=f"sub {n}",

@@ -198,9 +198,11 @@ is not linked to; a drawn link the two entries do not carry, a gate that
 acts on its link's outcome by itself included). Each finding goes to ONE
 slot — for a linked pair, the slot the judgments say carries the link —
 and a replan rewrites only those slots, each shown the findings it was
-part of before; a pair gets at most three rewrites, the first changing only
-the words that carry the link, a later one free to change the slot's
-subject. A rewritten slot sees which slots below it pass their check now,
+part of before; a pair gets at most three rewrites. On the first, a slot
+whose findings are all links whose carrying words it holds is EDITED IN
+PLACE: the replan returns edits (a passage copied from the entry, and the
+words that replace it), applied to the entry; any other slot, or a later
+attempt, gets a new entry, free to change the slot's subject. A rewritten slot sees which slots below it pass their check now,
 so it keeps what they rest on. Every replan starts from the **incumbent**,
 the best plan checked so far (the fewest findings, a pair with the
 hypothesis counting double): a check that does not improve on it is
