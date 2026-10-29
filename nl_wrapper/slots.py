@@ -117,10 +117,13 @@ def role(sk, n):
         return f"it reaches the hypothesis ONLY {' and '.join(bits)}"
     if n in gate_heads:
         links = [(s, t) for (s, t), ucs in sk["gated"].items() if n in ucs]
-        ends = "; ".join(f"it tells nothing about {_names(sk, [s])}, and "
-                         f"nothing about {_names(sk, [t])} once "
-                         f"{_names(sk, [s])} is known to fail" for s, t in links)
-        return (f"a gate: about how its link operates — {ends}; {path(n)} — "
+        ends = "; ".join(f"it tells nothing about {_names(sk, [s])} (it "
+                         f"neither presupposes, regulates nor rests on what "
+                         f"{_names(sk, [s])} is about), and nothing about "
+                         f"{_names(sk, [t])} once {_names(sk, [s])} is known "
+                         f"to fail" for s, t in links)
+        return (f"a gate: a condition on how its link operates, drawn from "
+                f"something its source is not about — {ends}; {path(n)} — "
                 f"{_STAKES}")
     if n in in_gate:
         return (f"inside a gate strand: it bears on nothing outside the strand "

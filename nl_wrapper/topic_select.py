@@ -645,6 +645,17 @@ def _count(findings):
             + len(findings.get("broken_links") or ()))
 
 
+def _hyp_pairs(findings, sk):
+    """How many of a check's linked pairs have the hypothesis in them."""
+    return sum(sk["hyp"] in k for k in findings["pairs"])
+
+
+def _weight(findings, sk):
+    """A check's findings for choosing the plan to keep: a pair with the
+    hypothesis counts double — those are the links that matter most."""
+    return _count(findings) + _hyp_pairs(findings, sk)
+
+
 def _link_line(sk, x):
     """A broken link, phrased against the sketch: which way it runs, and
     what the entries miss."""
@@ -997,14 +1008,23 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
           "current entry, the entries it is linked to as they stand (one "
           "marked \"also being rewritten\" changes in this replan too: keep "
           "the link with what you write for it), what the check found, and "
-          "the entries it had before."]
-    for n in sorted(by_slot, key=slots._nat):
+          "the entries it had before. A link WITH THE HYPOTHESIS matters most: "
+          "the slots holding one come first, and within a slot it is listed "
+          "first."]
+    # a pair with the hypothesis first: its slots open the list, its lines
+    # open the slot's block
+    with_hyp = {s for k, s in asg["pairs"].items() if sk["hyp"] in k[1:]}
+
+    def first(ln):
+        return not (ln.startswith("the hypothesis / ") or " / the hypothesis:" in ln)
+    for n in sorted(by_slot, key=lambda x: (x not in with_hyp, slots._nat(x))):
         links = _links_line(sk, plan, n, set(by_slot))
         fb += ["", f"  {n} — ROLE: {slots.role(sk, n)}",
                f"    current entry: {ent.get(n, '')!r}",
                f"    if it fails: {alt.get(n, '')!r}",
                *([links] if links else [])]
-        fb += [f"    - {ln}" for ln in by_slot[n]]
+        fb += [f"    - {'[WITH THE HYPOTHESIS] ' if not first(ln) else ''}{ln}"
+               for ln in sorted(by_slot[n], key=first)]
         for h, k in sorted(asg["hubs"].get(n, {}).items()):
             fb.append(f"    WATCH {h}: it sits in {k} of this check's linked "
                       f"pairs and is KEPT as written — its subject "
@@ -1299,11 +1319,14 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
         nxt.update(rnd=rnd + 1, do="check")
         st.keep(tried=tried, history=history)
         keep_plan(plan)
-    n, best, plan, found = min(checked, key=lambda c: (c[0], -c[1]))
+    # the plan kept: the fewest findings, a pair with the hypothesis
+    # counting double (those links matter most), the later on a tie
+    n, best, plan, found = min(checked, key=lambda c: (_weight(c[3], sk), -c[1]))
     rounds[best]["kept"] = True
     if best != checked[-1][1]:
-        say(f"plan check: keeping the plan from check {best} ({n} finding(s)) "
-            f"— later replans did not improve on it")
+        say(f"plan check: keeping the plan from check {best} ({n} finding(s), "
+            f"{_hyp_pairs(found, sk)} with the hypothesis) — later replans did "
+            f"not improve on it")
     # what the shape phase left open travels with the slot findings as notes
     found = {**found, "one_object": shape}
     return plan, found, rounds

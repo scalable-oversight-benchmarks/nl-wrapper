@@ -1302,6 +1302,36 @@ def test_split_carrier_votes_fall_back_to_the_cover():
     assert asg["pairs"][("pair", "a1", "b2")] == "a1"
 
 
+def test_links_with_the_hypothesis_come_first_and_count_double():
+    """Links with the hypothesis matter most, at no extra rewrite: in the
+    replan their slots come first and their lines open the slot's block,
+    marked; and the plan kept counts a pair with the hypothesis twice."""
+    sk, plan = slots.sketch(G), _slot_plan()
+    pairs = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 2}),
+             **_pair("b1", "hypothesis", "hypothesis", "b1", "b1", {"b1": 2}),
+             **_pair("a1", "hypothesis", "hypothesis", "a1", "a1", {"a1": 2})}
+    fb, _allowed, _g = topic_select._plan_feedback(_found(pairs=pairs), plan, sk)
+    body = fb.split("THE PLAN CHECK FOUND", 1)[1]
+    assert "A link WITH THE HYPOTHESIS matters most" in body
+    assert body.index("\n  a1 — ROLE") < body.index("\n  b1 — ROLE")
+    a1 = body.split("\n  a1 — ROLE", 1)[1].split("\n  b1 — ROLE", 1)[0]
+    lines = [ln for ln in a1.split("\n") if ln.startswith("    - ")]
+    assert lines[0].startswith("    - [WITH THE HYPOTHESIS] a1 / the hypothesis:")
+    assert lines[1].startswith("    - a1 / b2:")
+    # b1 sorts after a1 by id, but a slot holding a pair with the hypothesis
+    # comes before one that holds none
+    only_b = {**_pair("a2", "b2", "a2", "b2", "a2", {"a2": 2}),
+              **_pair("b1", "hypothesis", "hypothesis", "b1", "b1", {"b1": 2})}
+    fb2, _a, _g = topic_select._plan_feedback(_found(pairs=only_b), plan, sk)
+    assert fb2.index("\n  b1 — ROLE") < fb2.index("\n  a2 — ROLE")
+    # weight: two plain pairs tie with one pair with the hypothesis
+    one_h = _found(pairs=_pair("a1", "hypothesis", "hypothesis", "a1", "a1"))
+    two = _found(pairs={**_pair("a1", "b2", "a1", "b2", "a1"),
+                        **_pair("a2", "b1", "a2", "b1", "a2")})
+    assert topic_select._weight(one_h, sk) == topic_select._weight(two, sk) == 2
+    assert topic_select._hyp_pairs(one_h, sk) == 1
+
+
 def test_a_link_still_carried_by_the_rewritten_slot_goes_back_to_it():
     """No alternation: a pair whose carrier the judges again put in the
     slot rewritten for it is assigned that slot again (attempt 2 of 3);
@@ -1534,7 +1564,10 @@ def test_a_gates_role_says_how_it_reaches_the_hypothesis():
           "edges": [{"source": "s", "target": "t", "lr": 2.0, "gate_id": "q"},
                     {"source": "t", "target": "H", "lr": 2.0}]}
     role = slots.role(slots.sketch(up), "q")
-    assert "it tells nothing about s, and nothing about t once s is known to fail" in role
+    assert ("it tells nothing about s (it neither presupposes, regulates nor rests "
+            "on what s is about), and nothing about t once s is known to fail") in role
+    assert role.startswith("a gate: a condition on how its link operates, drawn "
+                           "from something its source is not about")
     assert "it reaches the hypothesis ONLY through t" in role
     assert "ONLY through how b1 acts on it" in slots.role(slots.sketch(G), "u1")
     assert "nothing about the hypothesis once b1 is known to fail" in slots.role(
