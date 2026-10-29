@@ -198,11 +198,17 @@ is not linked to; a drawn link the two entries do not carry, a gate that
 acts on its link's outcome by itself included). Each finding goes to ONE
 slot — for a linked pair, the slot the judgments say carries the link —
 and a replan rewrites only those slots, each shown the findings it was
-part of before; a pair gets at most three rewrites. Definitions are left
-to the claim phase's definition check. Up to the first
-`--qc-rounds` cap (default 3) replans; the plan with the fewest findings is
-kept, and findings still open reach the matching claim's writer as plan
-notes.
+part of before; a pair gets at most three rewrites, the first changing only
+the words that carry the link, a later one free to change the slot's
+subject. A rewritten slot sees which slots below it pass their check now,
+so it keeps what they rest on. Every replan starts from the **incumbent**,
+the best plan checked so far (the fewest findings, a pair with the
+hypothesis counting double): a check that does not improve on it is
+rejected, and only what it teaches about entries the incumbent still has
+reaches the next replan, so the incumbent never gets worse. Definitions are
+left to the claim phase's definition check. Up to the first `--qc-rounds`
+cap (default 3) replans; the incumbent is kept, and findings still open
+reach the matching claim's writer as plan notes.
 
 **Stage 2 — annotate.** One claim per call, from the hypothesis outward:
 the causes above it first (each outcome before its causes), then the

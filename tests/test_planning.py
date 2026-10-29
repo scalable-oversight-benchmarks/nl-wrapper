@@ -417,7 +417,7 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
         ts.select_topic(LLMClient(mock=dying), G, seed_topic=seed, max_rounds=2,
                         state_path=path)
     saved = json.loads(Path(path).read_text())
-    assert saved["next"] == {"rnd": 0, "do": "replan"} and len(saved["checked"]) == 1
+    assert saved["next"] == {"rnd": 0, "do": "replan", "inc": 0} and len(saved["checked"]) == 1
     assert saved["core"]["hypothesis"] == "rc" and saved["shape"]["stage"] == "done"
 
     answer, calls = stub(False)
@@ -1463,7 +1463,8 @@ def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
     assert ("    current entry: 'the Karvel ledger'\n"
             "    if it fails: 'not a1'\n"
             "    its links: brought about by a2 ('a harbour tide table'); "
-            "brings about the hypothesis\n    - a1 / b2:") in assigned
+            "brings about the hypothesis (clean now — it rests on yours: keep "
+            "what yours says that it rests on)\n    - a1 / b2:") in assigned
     assert "\n  b2 — " not in assigned
     assert "EVERY slot its line lists" in assigned
     assert "ONLY the named slots" in fb
@@ -1587,3 +1588,105 @@ def test_a_gates_role_says_how_it_reaches_the_hypothesis():
     import check_plan_example as tool
     assert "it bears on the hypothesis in no way" in slots.role(
         slots.sketch(tool.EXAMPLE_GRAPH), "g")
+
+
+# ── replans that converge (2026-10-29) ─────────────────────────────────────
+# s145 replays r8–r11: each replan built on the PREVIOUS plan even when that
+# plan was worse, rewrote whole entries ("a different subject"), and ~40% of
+# its new pairs came from rewriting a cause a clean slot rested on. Now each
+# replan starts from the incumbent (the best plan checked so far), a pair's
+# first attempt changes only its carrier words, and clean slots below a
+# rewritten cause are marked.
+
+def test_a_rejected_plan_teaches_only_what_still_exists_in_the_incumbent():
+    """A new pair between a rewritten slot and an unchanged one is a lesson
+    for the rewritten slot; a new pair between two unchanged slots under a
+    rewritten cause is a lesson for that cause; a pair between two
+    rewritten slots, or one the incumbent already had, teaches nothing."""
+    sk = slots.sketch(G)
+    inc = _slot_plan()
+    rej = BranchPlan(branch_hints=[
+        {"branch_id": "a1", "slots": [{"node_id": "a1", "entry": "the Karvel ledger"},
+                                      {"node_id": "a2", "entry": "a new tide clock"}]},
+        {"branch_id": "b1", "slots": [{"node_id": "b1", "entry": "a new weighbridge"},
+                                      {"node_id": "b2", "entry": "a new mill"}]}],
+        gate_strands=inc.gate_strands)
+    inc_found = _found(pairs=_pair("a1", "u1", "a1", "u1", "a1"))
+    found = _found(pairs={**_pair("a2", "u2", "a2", "u2", "a2"),      # rewritten / unchanged
+                          **_pair("b1", "b2", "b1", "b2", "b1"),      # both rewritten
+                          **_pair("a1", "u2", "a1", "u2", "a1"),      # both unchanged, a2 above a1
+                          **_pair("a1", "u1", "a1", "u1", "a1")})     # the incumbent's own
+    les = topic_select.rejected_lessons(found, rej, inc_found, inc, sk, 2)
+    assert set(les) == {"a2"}
+    whys = [r["why"] for r in les["a2"]]
+    assert "read as linked to u2: i" in whys
+    assert "with it, a1 became linked to u2: i" in whys
+    assert all(r["rejected"] and r["entry"] == "a new tide clock" and r["round"] == 2
+               for r in les["a2"])
+    # shown under the slot, marked, beside its other earlier entries
+    asg_found = _found(pairs=_pair("a2", "u1", "a2", "u1", "a2", {"a2": 2}))
+    fb, _al, _g = topic_select._plan_feedback(asg_found, inc, sk, {}, les, 3)
+    assert "- check 2 (tried in a replan that was rejected): 'a new tide clock' — " in fb
+
+
+def test_a_first_attempt_changes_only_the_carrier_words():
+    """Attempt 1 of a pair changes only the words quoted as carrying it
+    (when they are in this slot); a later attempt may change the subject."""
+    sk, plan = slots.sketch(G), _slot_plan()
+    one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
+    key = ("pair", "a1", "b2")
+    line = topic_select.assign_changes(_found(pairs=one), sk, plan, {})["by_slot"]["a1"][0]
+    assert "attempt 1 of 3: change only the words quoted as carrying it" in line
+    far = _pair("a1", "b2", "a1", "b2", "b2", {"a1": 2})
+    line = topic_select.assign_changes(_found(pairs=far), sk, plan, {})["by_slot"]["a1"][0]
+    assert "the words carrying it are not in this entry" in line
+    line = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1"]})["by_slot"]["a1"][0]
+    assert "attempt 2 of 3" in line and "you may change this entry's subject" in line
+    fb, _al, _g = topic_select._plan_feedback(_found(pairs=one), plan, sk, {}, {}, 1)
+    assert "For a link on its FIRST attempt, change only the words" in fb
+    assert "the fix is a different subject" not in fb
+
+
+def test_a_rewritten_cause_sees_which_slots_below_it_are_clean():
+    """A slot that holds the rewritten one as a cause and passes its check
+    now is marked; one flagged in its own call, or rewritten too, is not."""
+    sk, plan = slots.sketch(G), _slot_plan()
+    line = topic_select._links_line(sk, plan, "a2", {"a2"}, {"a1", "hypothesis"})
+    assert "brings about a1 ('the Karvel ledger'; clean now — it rests on yours" in line
+    assert "clean now" not in topic_select._links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
+    assert "clean now" not in topic_select._links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
+
+
+def test_each_replan_starts_from_the_incumbent():
+    """Check 1 is worse than check 0: it is rejected, its lesson goes into
+    the history, and replan 2 is written from check 0's plan, not check 1's;
+    the plan kept is the incumbent."""
+    asks = []
+
+    def stub(kind, schema, system, user):
+        if kind in ("branches", "branches_replan"):
+            asks.append(user)
+            return _slot_plan(["the Karvel ledger", "a lighthouse lamp",
+                               "a tide gauge"][min(len(asks) - 1, 2)])
+        if kind == "plan_isolation":
+            head = user.split("\n", 1)[0]
+            if "under test, a1:" in head and "Karvel" in head:
+                return IsolationVerdict(links=[IsolationLink(
+                    other="b2", inference="one ledger", carrier="Karvel ledger",
+                    carrier_in="a1")])
+            if "under test, a1:" in head and "lighthouse" in head:
+                return IsolationVerdict(links=[
+                    IsolationLink(other="b1", inference="one lamp", carrier="lamp",
+                                  carrier_in="a1"),
+                    IsolationLink(other="b2", inference="one lamp again",
+                                  carrier="lamp", carrier_in="a1")])
+            return IsolationVerdict()
+        return SubtopicAudit(reasoning="")
+
+    plan, _f, rounds = topic_select.select_branch_subtopics(
+        LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=2)
+    assert [r["incumbent"] for r in rounds] == [0, 0, 2]
+    third = asks[2]
+    assert "a1: the Karvel ledger" in third.split("THE PLAN CHECK FOUND", 1)[0]
+    assert "(tried in a replan that was rejected): 'a lighthouse lamp'" in third
+    assert slots.entries_of(plan)["a1"] == "a tide gauge" and rounds[2]["kept"]
