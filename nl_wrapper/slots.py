@@ -123,8 +123,8 @@ def _whole_rule(sk, w):
 
 def _part_rule(sk, w, op):
     """A part's side of the definition rule: the condition the whole needs,
-    never one way of meeting it (s145 opus-29-oct, stage 1's definition
-    check on both r10 plans: every part pinned one way — "used at every
+    never one way of meeting it (s145 opus-29-oct, the definition judge on
+    both r10 plans' entries: every part pinned one way — "used at every
     port", "her sister's husband", "£20,000 under the deed", "under £2,000
     at the Glamorgan Bank")."""
     if op == "and":

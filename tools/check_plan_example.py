@@ -127,8 +127,7 @@ def run(args):
               f"{len(found['argumentative'])} argumentative, "
               f"{len(found['one_object'])} one-object, "
               f"{len(found['cross_refs'])} cross-reference(s), "
-              f"{len(found['broken_links'])} broken link(s), "
-              f"{len(topic_select._def_items(found))} definition misfit(s); "
+              f"{len(found['broken_links'])} broken link(s); "
               f"{found['unconfirmed']} flag(s) not confirmed; "
               f"{found['judged_slots']} slot(s) judged")
         for (a, b), f in sorted(found["pairs"].items()):

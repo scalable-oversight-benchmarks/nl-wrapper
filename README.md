@@ -195,13 +195,11 @@ strand is rewritten once — every slot of it — and audited again. The **plan 
 entry against the entries it must stay independent of (one call per slot,
 in parallel), beside an audit of the entries (one pointing at a slot it
 is not linked to; a drawn link the two entries do not carry, a gate that
-acts on its link's outcome by itself included) and the **definition
-check** on every planned definition (the claim phase's definition judge,
-on the entries). Each finding goes to ONE
-slot — for a linked pair, the slot the judgments say carries the link; a
-part that is no genuine condition of its whole goes to the whole and the
-part together — and a replan rewrites only those slots, each shown the
-findings it was part of before; a pair gets at most three rewrites. Up to the first
+acts on its link's outcome by itself included). Each finding goes to ONE
+slot — for a linked pair, the slot the judgments say carries the link —
+and a replan rewrites only those slots, each shown the findings it was
+part of before; a pair gets at most three rewrites. Definitions are left
+to the claim phase's definition check. Up to the first
 `--qc-rounds` cap (default 3) replans; the plan with the fewest findings is
 kept, and findings still open reach the matching claim's writer as plan
 notes.
@@ -294,7 +292,9 @@ recorded in `qc_report.json` and as `metadata.unresolved` on the item.
 Every judged check uses the same rule: one judgment; if it flags, one
 more; two flags confirm it (two calls), and a split is settled by a third.
 Only a confirmed flag repairs anything; an unconfirmed one is recorded as
-advisory. A passing item costs one call. Claim checks run
+advisory. A passing item costs one call. A check that never repairs
+(isolation, plan fidelity, cause order) is judged once, at the end of its
+phase, on the final texts. Claim checks run
 in the claim phase, text checks in the text phase. Every claim repair
 keeps the claim's other facts, actors and records and changes only what
 the finding names (a restatement, or a claim that cannot bring its
@@ -308,10 +308,10 @@ outcome of the link it gates).
 | restatement | Is the cause the outcome reworded, negated or ruled on? Can it bring the outcome about? Near-entailment: is there an ordinary circumstance in which the link fails — the cause holding without its effect, the effect coming about without the cause? None for a half of a link below "dramatic": rewrite the claim, keeping its facts. Presupposition: does the outcome's wording take for granted something the cause asserts ("the repairs during the refit" when the cause is that the refit was booked)? Rewrite the outcome claim. Never asks which way the cause pushes the outcome read alone — context can reverse that legitimately |
 | co-parent, cluster | Do causes of one outcome, or claims in different strands, depend on each other beyond the drawn links? (cluster: a screen per pair of strands reads the entity register's cross-strand hints; the screen is the first judgment, a closer pair check the second and third; a gate strand paired with the branch whose link it gates is advisory for now when the host-side claim is an end of the gated link — reported from the screen, never repaired; any other host-branch claim is judged as usual) |
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
-| definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. Exceptions: an ordinary circumstance in which the whole holds while a part fails (AND; for OR the part holds while the whole fails), or in which every part holds and the whole fails (AND; for OR every part fails and the whole holds) — the parts must settle the whole. A misfit the parts alone cannot fix (not necessary, not sufficient, not settled) rewrites the whole with its parts |
-| cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired |
-| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported only, never repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims. A claim is judged again when it, an ancestor, or a claim its last judgment linked it to changes |
-| plan fidelity | Off unless `--plan-fidelity`. Does each claim still state its planned material's fact — the same, adjusted as a writing rule requires, or a different fact? Measured and reported only (how far the claims drifted from the plan), never repaired; one call per planned claim |
+| definition | On the claims, before any part text exists, read plainly as a juror would (no hunting for circumstances the claims give no hint of): for each part, AND — is the whole true only when this part is true? OR — is the whole true whenever this part is true? Does a part contradict the whole? The converse: AND — with every part true, is the whole true? OR — can the whole be true with no part true? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. A misfit the parts alone cannot fix (a part not needed or not enough, the converse failing) rewrites the whole with its parts |
+| cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired; judged once, at the end of the claim phase |
+| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported only, never repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims. Judged once, at the end of the claim phase, on the final claims |
+| plan fidelity | Does each claim still state its planned material's fact — the same, adjusted as a writing rule requires, or a different fact? Measured and reported only (how far the claims drifted from the plan), never repaired; one call per planned claim, once at the end of the claim phase (on by default; `--no-plan-fidelity` turns it off) |
 | constituent | Does any part text leak the others? |
 | edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
 | mechanism | Is the relation about its two claims as stated, or a fact near one of them (another object, class, party or step)? Does it give a way the cause as stated brings the outcome about — all of it — through a process the case states or a reader can take for granted? Regenerates the relation, never a claim |
@@ -452,9 +452,10 @@ python -m nl_wrapper <document.json> [options]
   --batch                   provider batch APIs (half price, slower)
   --resume                  continue from <out>/decoration_checkpoint.json
                             (and stage1_state.json): nothing is planned twice
-  --plan-fidelity           also measure how far each claim drifted from its
-                            stage-1 slot entry (one call per planned claim;
-                            reported, never repaired; default off)
+  --plan-fidelity / --no-plan-fidelity
+                            measure how far each claim drifted from its
+                            stage-1 slot entry, once at the end of the claim
+                            phase (reported, never repaired; default on)
   --review                  the whole-graph review as a last stage (default off)
   --review-seed N           seed of the noise in the numbers a review shift sets
   --mock                    offline oracle, no API key

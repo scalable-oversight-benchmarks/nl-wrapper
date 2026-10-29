@@ -1447,8 +1447,9 @@ NODE_GATES = (
           route=_route_isolation, advisory=True,
           enabled=lambda d: bool(d.iso_ctx)),
     # each claim against its stage-1 slot entry: does it still state the
-    # planned fact? MEASURE ONLY — the drift report, never repaired; OFF by
-    # default (`plan_fidelity`, CLI --plan-fidelity): only to measure drift
+    # planned fact? MEASURE ONLY — the drift report, never repaired; judged
+    # once at the end of the claim phase; on unless `plan_fidelity` is False
+    # (CLI --no-plan-fidelity)
     _Gate("plan_fidelity", "plan-fidelity gate", "planned claims",
           "decorate:2h-plan-fidelity-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_plan_fidelity_gate(
@@ -1575,6 +1576,18 @@ GATES = NODE_GATES + TEXT_GATES
 #: check moved to the stage-1 plan entries — the claim-level gate measures
 #: what the plan check misses, without the churn its repairs caused)
 MEASURE_ONLY_GATES = {"isolation", "plan_fidelity"}
+
+#: gates that report advisories only, by design (never a repairable finding)
+ADVISORY_ONLY_GATES = {"cause_order"}
+
+
+def end_of_phase(name):
+    """Whether gate `name` never repairs anything — a measure-only gate or
+    an advisory-only one — and so judges ONCE, at the end of its phase, on
+    the final texts: judged every pass, the Pier 9 full run (opus-29-oct)
+    spent 94 isolation and 40 plan-fidelity calls re-judging claims whose
+    verdicts were then replaced, when only the last one is reported."""
+    return name in MEASURE_ONLY_GATES or name in ADVISORY_ONLY_GATES
 
 
 # ── the deterministic validators ────────────────────────────────────────────
@@ -1836,14 +1849,15 @@ class Decoration:
     def __init__(self, client, graph, chunks, topic, hyp_id, annotations,
                  reannotate, workers, *, gates,
                  preload=None, ckpt=None, fuzzy=True, log=None,
-                 plan_fidelity=False):
+                 plan_fidelity=True):
         self.client = client
         self._log = log or (lambda *_a, **_k: None)
         self.graph, self.chunks, self.topic, self.hyp_id = graph, chunks, topic, hyp_id
         self.annotations, self.reannotate, self.workers = annotations, reannotate, workers
         self.gates, self.preload, self.ckpt, self.fuzzy = gates, preload or {}, ckpt, fuzzy
-        # the measure-only plan-fidelity gate: OFF unless asked for (one
-        # call per planned claim, to measure drift — never repaired)
+        # the measure-only plan-fidelity gate (one call per planned claim at
+        # the end of the claim phase, to measure drift — never repaired); on
+        # by default, off with plan_fidelity=False (CLI --no-plan-fidelity)
         self.plan_fidelity = plan_fidelity
         self.owner = {nid: c["id"] for c in chunks for nid in c["own"]}
         # the annotation order (chunk order, then each chunk's own order)
@@ -2741,8 +2755,12 @@ class Decoration:
         report["phases"][phase] (with the plan at the end: findings deferred
         and never attempted, and how each changed claim was changed), each
         check's first judgment and phase-end residual under its report key
-        (the `pass-1` view), and returns the residuals."""
+        (the `pass-1` view), and returns the residuals. The gates that never
+        repair (`end_of_phase`) judge once, after the last pass, on the
+        phase's final texts."""
         gates = gates if self.gates else ()
+        end_gates = [g for g in gates if end_of_phase(g.name)]
+        gates = [g for g in gates if not end_of_phase(g.name)]
         ratchet, rounds, first, last = Ratchet(), [], None, None
         planner = edit_plan.EditPlanner(self.plan_cost, self.plan_depth)
         # each item's LATEST judgment decides whether it ships an advisory
@@ -2821,6 +2839,27 @@ class Decoration:
             rec["usage"] = self.delta(u, self.usage())
             rounds.append(rec)
             self.checkpoint(f"{phase}:{k}")
+        if end_gates:
+            # the gates that never repair: one judgment, on the final texts
+            self.ctx(f"{phase}:end")
+            u = self.usage()
+            res_end = self._judge_pass([], end_gates, self.glossary, True)
+            for g in end_gates:
+                v = res_end.get(g.report_key)
+                if v is not None:
+                    adv_now[g.report_key] = {_akey(g.fkey(f)): f
+                                             for f in v.get("advisory") or ()}
+            first, last = {**first, **res_end}, {**last, **res_end}
+            rounds[-1].setdefault("advisory", {}).update(
+                {n: len(v["advisory"]) for n, v in res_end.items() if v.get("advisory")})
+            rounds[-1]["end_of_phase"] = {"checks": [g.name for g in end_gates],
+                                          "usage": self.delta(u, self.usage())}
+            self.say(f"{phase} end: judged once on the final texts — "
+                     + ", ".join(f"{g.title} {len(res_end.get(g.report_key, {}).get('advisory') or [])} advisory"
+                                 + (f" ({len(res_end[g.report_key]['gate_errors'])} judge error(s))"
+                                    if res_end.get(g.report_key, {}).get("gate_errors") else "")
+                                 for g in end_gates if g.report_key in res_end))
+            self.checkpoint(f"{phase}:end")
         final_fixes = (edit_plan.merge(self.fixes(phase, last, dets, gates)[0])
                        if last else [])
         plans = [r["plan"] for r in rounds if r.get("plan")]
@@ -3144,7 +3183,7 @@ class Decoration:
 
 def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
              workers, *, gates, qc_rounds=(3, 3), preload=None, ckpt=None,
-             fuzzy=True, extras_out=None, log=None, plan_fidelity=False):
+             fuzzy=True, extras_out=None, log=None, plan_fidelity=True):
     """Stage 3 (see the module docstring), in two QC phases:
 
       1. CLAIMS — the zero-call claim screens and the claim gates judge

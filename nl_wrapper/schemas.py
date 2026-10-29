@@ -447,15 +447,6 @@ class ConstituentLeak(BaseModel):
     note: str = ""          # one line
 
 
-class ConstituentMisfit(BaseModel):
-    """One part whose CLAIM does not fit the whole's rule: not a genuine
-    necessary condition (AND), not a genuine sufficient one (OR), or
-    contradicting the whole."""
-    part: str               # the part's id exactly as given
-    kind: str               # "not_necessary" | "not_sufficient" | "contradicts"
-    note: str = ""          # one line
-
-
 class ConstituentLeakVerdict(BaseModel):
     """The constituent gate's verdict (qc.constituent_gate_system): every
     part of one whole whose text reveals anything about the other parts."""
@@ -471,29 +462,28 @@ class PartOverlap(BaseModel):
     note: str = ""          # one line
 
 
-class PartException(BaseModel):
-    """The definition gate's exception for one part: the most ordinary
-    circumstance in which the whole holds while the part fails (AND), or
-    the part holds while the whole fails (OR)."""
+class DefinitionPart(BaseModel):
+    """The definition gate's answer for one part, read plainly: AND — is the
+    whole true only when this part is true? OR — is the whole true whenever
+    this part is true?"""
     part: str               # the part's id exactly as given
-    verdict: str = "impossible"     # "ordinary" / "far-fetched" / "impossible"
-    circumstance: str = ""  # one line
+    holds: bool = True
+    contradicts: bool = False   # the part and the whole cannot both be true
+    why: str = ""           # one line
 
 
 class DefinitionVerdict(BaseModel):
     """The definition gate's verdict (qc.definition_gate_system), on the
-    CLAIMS of one whole and its parts: every part that does not fit the
-    whole's rule, and every pair of parts that are not separate facts;
-    then each part's exception, and whether the parts together settle the
-    whole (the exception to the whole rule: every part holding and the
-    whole failing under AND, every part failing and the whole holding
-    under OR)."""
-    misfits: List[ConstituentMisfit] = []
-    overlaps: List[PartOverlap] = []
-    exceptions: List[PartException] = []
-    settled_verdict: str = "impossible"
-    settled_circumstance: str = ""
+    CLAIMS of one whole and its parts, read plainly (2026-10-29: calibrated
+    against built controls — no hunting for "ordinary" exceptions): each
+    part's answer; the converse (AND: with every part true, is the whole
+    true? OR: can the whole be true with no part true?); and every pair of
+    parts that are not separate facts."""
     reasoning: str = ""
+    parts: List[DefinitionPart] = []
+    converse_holds: bool = True
+    converse_why: str = ""
+    overlaps: List[PartOverlap] = []
 
 
 class CausePair(BaseModel):

@@ -22,9 +22,9 @@ from nl_wrapper.decoration import _route_definition, _route_restatement
 from nl_wrapper.schemas import (
     ArgumentativeEntry,
     BranchPlan,
-    ConstituentMisfit,
     CoupledPair,
     CouplingVerdict,
+    DefinitionPart,
     DefinitionVerdict,
     IndependenceVerdict,
     NodeAnnotationWithFactors,
@@ -796,8 +796,9 @@ def test_r3_phase_a_prompt_rulings():
         assert own in w and other not in w and "CONDITION LANGUAGE" in w
         g = qc.definition_gate_system(op)
         assert own in g and other not in g
-        assert ("not_necessary" in g) == (op == "and")
-        assert ("not_sufficient" in g) == (op == "or")
+        assert ("ONLY WHEN this part is true" in g) == (op == "and")
+        assert ("WHENEVER this part is true" in g) == (op == "or")
+        assert "CONVERSE" in g and "most ordinary circumstance" not in g
         c = qc.constituent_gate_system(op)       # the texts' gate: leaks only
         assert "ATOMIC" in c and "not_necessary" not in c and "OVERLAPS" not in c
     assert "LEAK" in reasons.constituent_system("and", 0.01)
@@ -812,7 +813,7 @@ PARTS = {"b": "The waiver was signed", "c": "The levee held"}
 
 
 def _verdicts(*calls, seen=None):
-    """Each call: (misfits, overlaps)."""
+    """Each call: (parts answered "no" — DefinitionPart — or [], overlaps)."""
     seq = iter(calls)
 
     def stub(kind, schema, system, user):
@@ -820,7 +821,7 @@ def _verdicts(*calls, seen=None):
         if seen is not None:
             seen.append(user)
         m, o = next(seq)
-        return DefinitionVerdict(misfits=m, overlaps=o)
+        return DefinitionVerdict(parts=m, overlaps=o)
     return stub
 
 
@@ -831,17 +832,27 @@ def _check(*calls, op="and"):
 
 def test_check_definition_majority_and_filtering():
     """A confirmed misfit or overlap blocks; an unconfirmed one is
-    advisory; unknown parts, unknown kinds and carrier-less overlaps are
-    dropped."""
-    m = ConstituentMisfit(part="b", kind="not_necessary", note="loose")
+    advisory; unknown parts and carrier-less overlaps are dropped; a part
+    id written as the message shows it ("part b") still counts; a
+    contradiction is its own kind."""
+    m = DefinitionPart(part="b", holds=False, why="loose")
     (f,) = _check(([m], []), ([m], []))
     assert f["kind"] == "definition_misfit" and f["confirmed"]
     assert not f.get("advisory") and f["misfits"][0]["part"] == "b"
+    assert f["misfits"][0]["kind"] == "not_necessary"
     (f,) = _check(([m], []), ([], []), ([], []))
     assert f.get("advisory") is True
-    bad = ConstituentMisfit(part="zz", kind="not_necessary")
-    odd = ConstituentMisfit(part="b", kind="vague")
-    assert _check(([bad, odd], [])) == []
+    bad = DefinitionPart(part="zz", holds=False)
+    ok = DefinitionPart(part="b", holds=True)
+    assert _check(([bad, ok], [])) == []
+    named = DefinitionPart(part="part b", holds=False)
+    (f,) = _check(([named], []), ([named], []))
+    assert f["misfits"][0]["part"] == "b"
+    c = DefinitionPart(part="c", holds=False, contradicts=True)
+    (f,) = _check(([c], []), ([c], []))
+    assert f["misfits"][0]["kind"] == "contradicts"
+    (f,) = _check(([m], []), ([m], []), op="or")
+    assert f["misfits"][0]["kind"] == "not_sufficient"
     o = PartOverlap(a="c", b="b", carrier="one cargo shortfall", note="two readouts")
     (f,) = _check(([], [o]), ([], [o]))
     assert f["kind"] == "part_overlap" and f["confirmed"]
@@ -1827,16 +1838,54 @@ def test_isolation_partners_survive_a_checkpoint():
     assert pipeline._checkpoint_extras({})["iso_partners"] == {}
 
 
-def test_plan_fidelity_is_off_unless_asked_for():
-    """One call per planned claim, only to measure drift: off by default,
-    covering nothing (coverage never reports it unjudged)."""
+def test_plan_fidelity_is_on_by_default_and_can_be_turned_off():
+    """One call per planned claim, judged once at the end of the claim
+    phase: on by default (user, 2026-10-29); off, it covers nothing
+    (coverage never reports it unjudged)."""
+    import inspect
     from types import SimpleNamespace
 
-    from nl_wrapper import decoration
+    from nl_wrapper import decoration, pipeline
     row = next(g for g in decoration.GATES if g.name == "plan_fidelity")
-    off = SimpleNamespace(planned={"n2": "a"})
+    off = SimpleNamespace(planned={"n2": "a"}, plan_fidelity=False)
     assert not row.enabled(off) and row.universe(off, {"n2": "b"}) == set()
     on = SimpleNamespace(planned={"n2": "a"}, plan_fidelity=True)
     assert row.enabled(on) and row.universe(on, {"n2": "b"}) == {"n2"}
-    import inspect
-    assert inspect.signature(decoration.Decoration).parameters["plan_fidelity"].default is False
+    assert inspect.signature(decoration.Decoration).parameters["plan_fidelity"].default is True
+    assert inspect.signature(pipeline.run).parameters["plan_fidelity"].default is True
+
+
+def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
+    """Measure-only and advisory-only gates (isolation, plan fidelity,
+    cause order) are judged once per phase, on the final claims, however
+    many passes the phase takes: the Pier 9 full run (opus-29-oct) spent 94
+    isolation calls re-judging claims whose verdicts were then replaced."""
+    from collections import Counter
+
+    from nl_wrapper import decoration, pipeline
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import RestatementVerdict
+    assert all(decoration.end_of_phase(n) for n in ("isolation", "plan_fidelity", "cause_order"))
+    assert not decoration.end_of_phase("cluster")
+    graph = _example_graph()
+    base = pipeline.oracle_mock(graph)
+    seen, held, flags = Counter(), {}, []
+
+    def stub(kind, schema, system, user):
+        seen[(kind, held["client"]._context)] += 1
+        # the first restatement judgment and its confirmation flag: a
+        # confirmed finding, so the claim phase repairs and judges again
+        if kind == "qc_restatement" and len(flags) < 2:
+            flags.append(1)
+            return RestatementVerdict(restatement=True, note="reworded")
+        return base(kind=kind, schema=schema, system=system, user=user)
+    held["client"] = LLMClient(mock=stub)
+    res = pipeline.run(held["client"], graph, qc_rounds=(1, 1, 1), log=lambda *a, **k: None)
+    contexts = {c for (_k, c) in seen if c.startswith("claims:")}
+    assert "claims:2" in contexts, contexts                # repaired, judged again
+    for kind in ("qc_isolation", "qc_plan_fidelity"):
+        where = {c for (k, c) in seen if k == kind}
+        assert where == {"claims:end"}, (kind, where)
+    end = res["qc"]["claims"]["rounds"][-1]["end_of_phase"]
+    assert {"isolation", "plan_fidelity"} <= set(end["checks"])
+    assert "isolation_gate" in res["qc"]["final"]

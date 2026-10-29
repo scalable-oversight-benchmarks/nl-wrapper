@@ -590,146 +590,21 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
     return arg, obj, xref, len(unconfirmed), links
 
 
-def _def_key(w):
-    """The `judged` key of definition `w` (slot keys are bare ids)."""
-    return f"def:{w}"
-
-
-def check_definitions(client, graph, sk, ent, judged, workers=8):
-    """The claim phase's definition judge (`qc.check_definition`) on the
-    PLANNED entries: every definition whose whole's or parts' entries
-    changed since it was last judged clean. Repairs anchor to the plan
-    (s145 opus-29-oct: both topics' definitions failed in review, and
-    neither planned definition was sound — Meridian's n5 is necessary only
-    if Glamorgan is the one bank; Pier 9's n2 pins "used at every port"),
-    so the planned definition must fit before any claim is written.
-    `judged` gains or loses each definition's `_def_key`. Returns
-    (confirmed findings — the judge's misfit / overlap dicts —, number of
-    unconfirmed flags, definitions judged)."""
-    from . import qc as qc_checks
-
-    def fp(w):
-        return (ent.get(w), tuple(ent.get(p) for p in sk["defs"][w][1]))
-    jobs = {}
-    for w, (op, parts) in sk["defs"].items():
-        if w not in ent or not all(p in ent for p in parts):
-            continue
-        if judged.get(_def_key(w)) == fp(w):
-            continue
-        texts = {p: ent[p] for p in parts}
-        ups, linked = qc_checks.part_geometry(graph, texts)
-        shared = {k: [(u, ent.get(u, "")) for u in us] for k, us in ups.items()}
-        jobs[w] = (lambda w=w, op=op, texts=texts, shared=shared, linked=linked:
-                   qc_checks._guard({"check": "definition_gate", "whole": w},
-                                    lambda: qc_checks.check_definition(
-                                        client, w, ent[w], texts, op=op or "and",
-                                        shared=shared, linked=linked)))
-    res = qc_checks._pmap(jobs, workers, prime=False) if jobs else {}
-    found, unconf = [], 0
-    for w, r in res.items():
-        rows = r if isinstance(r, list) else ([r] if r else [])
-        if any(f.get("kind") == "gate_error" for f in rows):
-            continue                          # no verdict: judged again next time
-        mine = [f for f in rows if f.get("confirmed")]
-        unconf += sum(len(f.get("misfits") or []) + len(f.get("overlaps") or [])
-                      for f in rows if f.get("advisory"))
-        if mine:
-            judged.pop(_def_key(w), None)
-            found += mine
-        else:
-            judged[_def_key(w)] = fp(w)
-    return found, unconf, len(jobs)
-
-
-#: what each misfit means, as a replan line says it
-_DEF_MISFIT = {
-    "not_necessary": "the whole could hold while this part fails — under AND "
-                     "every part is a condition the whole cannot hold without",
-    "not_sufficient": "this part could hold while the whole fails — under OR "
-                      "every part on its own guarantees the whole",
-    "contradicts": "the part and the whole cannot both hold as written",
-    "not_settled": "the parts together leave the whole open — every part can "
-                   "hold while the whole fails",
-}
-
-
-def _def_items(findings):
-    """[(history key, flat item)] for every definition finding: one per
-    misfit ({"whole", "operator", "part", "kind", "note"}; part "*" for
-    not_settled) and one per overlap ({"whole", "operator", "parts",
-    "carrier", "note"})."""
-    out = []
-    for f in findings.get("definitions") or ():
-        base = {"whole": f["whole"], "operator": f.get("operator") or "and"}
-        for m in f.get("misfits") or ():
-            out.append((("def", f["whole"], m["part"], m["kind"]),
-                        {**base, "part": m["part"], "kind": m["kind"],
-                         "note": m.get("note", "")}))
-        for o in f.get("overlaps") or ():
-            a, b = o["parts"][:2]
-            out.append((("defo", f["whole"], a, b),
-                        {**base, "parts": [a, b], "carrier": o.get("carrier", ""),
-                         "note": o.get("note", "")}))
-    return out
-
-
-def _def_targets(sk, x):
-    """The slots a replan changes for one definition item: a part that is
-    no genuine condition rewrites the WHOLE with it (the claim phase's lesson:
-    a whole written as a comparison split across its parts never moved by
-    its parts alone) — one replan writes both, so neither is fitted to the
-    other's old entry; parts that do not settle the whole rewrite the whole;
-    a contradiction, or two parts that are one fact, the part (the later of
-    the two). The hypothesis is fixed: its parts change instead."""
-    w, hyp = x["whole"], sk["hyp"]
-    parts = list(sk["defs"].get(w, ("", []))[1])
-    whole = [w] if w != hyp else []
-    if "parts" in x:                                  # an overlap
-        return [max(x["parts"], key=slots._nat)]
-    if x["part"] == "*":
-        return whole or ([max(parts, key=slots._nat)] if parts else [])
-    if x["kind"] == "contradicts":
-        return [x["part"]]
-    return whole + [x["part"]]
-
-
-def _def_line(sk, x):
-    """A definition finding, phrased against the sketch's rule."""
-    def name(n):
-        return "the hypothesis" if n == sk["hyp"] else n
-    w, op = x["whole"], x["operator"]
-    parts = sk["defs"].get(w, ("", []))[1]
-    rule = (f"{name(w)} is ONE fact of its own, never a list of its parts; "
-            + ("each part is a condition it cannot hold without — the "
-               "condition it needs (a bound, a kind), never one particular "
-               "way of meeting it — and all of them together settle it"
-               if op == "and" else
-               "each part on its own guarantees it, and it cannot hold when "
-               "no part does"))
-    head = (f"{name(w)} is defined over {', '.join(map(name, parts))} "
-            f"({op.upper()}) in the sketch")
-    if "parts" in x:
-        a, b = x["parts"]
-        return (f"{head}, and its parts {a} and {b} are not separate facts: "
-                f"they share {x['carrier']!r} ({x['note']}) — each part holds "
-                f"or fails independently of the others")
-    who = "the parts together" if x["part"] == "*" else f"part {x['part']}"
-    return (f"{head}, and the entries do not fit its rule — {who}: "
-            f"{_DEF_MISFIT.get(x['kind'], x['kind'])} ({x['note']}). {rule}")
-
-
 def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
                say=None, label="plan check"):
     """One PLAN CHECK, slot-level only: the per-slot isolation calls (every
     slot whose entry, or an ancestor's, changed since it was last judged
     clean — all in parallel) beside the ENTRY audit (`audit_plan` scope
-    "entries") and the DEFINITION check (`check_definitions`). `judged`
-    {slot (or `_def_key`): fingerprint of the entries it was judged clean
-    against} is updated; `say` gets a line when the check starts.
+    "entries"). `judged` {slot: fingerprint of the entries it was judged
+    clean against} is updated; `say` gets a line when the check starts.
     Returns {"pairs": {pair: finding}, "argumentative", "one_object" (always
     empty: a strand's shape is the shape phase's), "cross_refs",
-    "broken_links", "definitions", "unconfirmed", "judged_slots",
-    "flagged_in" (the slots whose own call raised a confirmed link)}."""
+    "broken_links", "unconfirmed", "judged_slots", "flagged_in" (the slots
+    whose own call raised a confirmed link)}. (A definition check ran here
+    on 2026-10-29 and was removed the same day: on the Pier 9 run it never
+    settled the definition in three replans and drew the replans away from
+    the independence findings stage 1 exists for; definitions are the claim
+    phase's definition gate's.)"""
     from concurrent.futures import ThreadPoolExecutor
 
     from . import qc as qc_checks
@@ -741,19 +616,13 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
     only = {a for a in ent if judged.get(a) != fp(a)}
     if say:
         say(f"{label} started: {len(only)} slot(s) to judge in parallel, "
-            f"the entries' wording and definitions audited beside them")
-    with ThreadPoolExecutor(max_workers=3) as ex:
+            f"the entries' wording audited beside them")
+    with ThreadPoolExecutor(max_workers=2) as ex:
         iso = ex.submit(qc_checks.run_plan_isolation, client, graph, ent,
                         workers, only)
         aud = ex.submit(audit_plan, client, sk, hypothesis, plan, "entries")
-        # a definition is judged on the plain entries (the claims to be)
-        dfn = ex.submit(check_definitions, client, graph, sk,
-                        {**slots.entries_of(plan), sk["hyp"]: hypothesis},
-                        judged, workers)
         (fails, ran), (argued, one_obj, xrefs, unconf, links) = \
             iso.result(), aud.result()
-        defs, def_unconf, _def_ran = dfn.result()
-    unconf += def_unconf
     pairs, flagged_in = {}, set()
     for a in ran:
         rows = fails.get(a, [])
@@ -772,16 +641,14 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
                 pairs.setdefault(key, {"node": a, "held": f.get("held") or [],
                                        **x})
     return {"pairs": pairs, "argumentative": argued, "one_object": one_obj,
-            "cross_refs": xrefs, "broken_links": links, "definitions": defs,
-            "unconfirmed": unconf, "judged_slots": len(ran),
-            "flagged_in": flagged_in}
+            "cross_refs": xrefs, "broken_links": links, "unconfirmed": unconf,
+            "judged_slots": len(ran), "flagged_in": flagged_in}
 
 
 def _count(findings):
     return (len(findings["pairs"]) + len(findings["argumentative"])
             + len(findings["one_object"]) + len(findings["cross_refs"])
-            + len(findings.get("broken_links") or ())
-            + len(_def_items(findings)))
+            + len(findings.get("broken_links") or ()))
 
 
 def _hyp_pairs(findings, sk):
@@ -856,14 +723,6 @@ def finding_lines(findings, sk, plan=None):
             f"to it: {x.note}")
     for x in findings.get("broken_links") or []:
         out.setdefault(x.where, []).append(_link_line(sk, x))
-    # a definition's note goes to the whole and every part it names
-    for _k, x in _def_items(findings):
-        named = [x["whole"]] + (x["parts"] if "parts" in x else
-                                list(sk["defs"].get(x["whole"], ("", []))[1])
-                                if x["part"] == "*" else [x["part"]])
-        for n in dict.fromkeys(named):
-            if n != sk["hyp"]:
-                out.setdefault(n, []).append(_def_line(sk, x))
     return out
 
 
@@ -890,8 +749,6 @@ def _finding_keys(findings):
         out[("xref", x.where, x.other)] = x
     for x in findings.get("broken_links") or []:
         out[("link", x.where, x.other)] = x
-    for k, x in _def_items(findings):
-        out[k] = x
     return out
 
 
@@ -989,9 +846,6 @@ def assign_changes(findings, sk, plan, tried=None):
             f"to it: {x.note}")
     for x in findings.get("broken_links") or []:
         by_slot.setdefault(x.where, []).append(_link_line(sk, x))
-    for _k, x in _def_items(findings):
-        for n in _def_targets(sk, x):
-            by_slot.setdefault(n, []).append(_def_line(sk, x))
     sits = {}
     for a, b in findings["pairs"]:
         for n in (a, b):
@@ -1020,8 +874,6 @@ def _why(sk, key, f, n):
         return f"pointed at {name(key[2])}: {_clip(f.note)}"
     if key[0] == "obj":
         return f"its strand read as one object: {_clip(f.note)}"
-    if key[0] in ("def", "defo"):
-        return f"its definition {name(key[1])} did not fit: {_clip(f['note'])}"
     return f"argumentative: {_clip(f.note)}"
 
 
@@ -1092,8 +944,6 @@ def remember(history, findings, sk, plan, rnd):
             line = f"[{key[1]}] reads as successive states of one object: {f.note}"
         elif key[0] == "link":
             names, line = [key[1]], _link_line(sk, f)
-        elif key[0] in ("def", "defo"):
-            names, line = _def_targets(sk, f), _def_line(sk, f)
         else:
             names = [key[1]]
             line = (f"{key[1]} points at {key[2]}, which the sketch does not "
@@ -1211,12 +1061,6 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
                "own causes or effects. It must still be what its causes bring "
                "about and still act on what it brings about: a slot that "
                "reaches the hypothesis through it stays covered only so."]
-    if _def_items(findings):
-        fb += ["", "A slot named ONLY for its definition keeps its subject: "
-                   "restate the definition so it fits its rule — the whole "
-                   "and the parts named with it are rewritten together here, "
-                   "so write them to fit each other — and change nothing a "
-                   "link of theirs does not need."]
     return "\n".join(fb), set(by_slot), asg
 
 
@@ -1241,7 +1085,6 @@ def _found_dump(f):
             "one_object": [x.model_dump() for x in f["one_object"]],
             "cross_refs": [x.model_dump() for x in f["cross_refs"]],
             "broken_links": [x.model_dump() for x in f.get("broken_links") or []],
-            "definitions": list(f.get("definitions") or []),
             "unconfirmed": f.get("unconfirmed", 0),
             "judged_slots": f.get("judged_slots", 0),
             "flagged_in": sorted(f.get("flagged_in") or ())}
@@ -1254,7 +1097,6 @@ def _found_load(d):
             "one_object": [PlanFlag(**x) for x in d["one_object"]],
             "cross_refs": [PlanFlag(**x) for x in d["cross_refs"]],
             "broken_links": [PlanFlag(**x) for x in d.get("broken_links") or []],
-            "definitions": list(d.get("definitions") or []),
             "unconfirmed": d["unconfirmed"], "judged_slots": d["judged_slots"],
             "flagged_in": set(d["flagged_in"])}
 
@@ -1438,7 +1280,6 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                            "one_object": len(found["one_object"]),
                            "cross_refs": len(found["cross_refs"]),
                            "broken_links": len(found.get("broken_links") or ()),
-                           "definitions": len(_def_items(found)),
                            "unconfirmed": found["unconfirmed"],
                            "judged_slots": found["judged_slots"],
                            "repaired": repair,
@@ -1449,8 +1290,7 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                 f"{len(found['pairs'])} linked pair(s), "
                 f"{len(found['argumentative'])} argumentative entr(ies), "
                 f"{len(found['cross_refs'])} cross-reference(s), "
-                f"{len(found.get('broken_links') or ())} broken link(s), "
-                f"{len(_def_items(found))} definition misfit(s)"
+                f"{len(found.get('broken_links') or ())} broken link(s)"
                 + (" — replanning" if repair else
                    "" if not n else " — left as plan notes"))
             d["checked"].append([n, rnd, plan.model_dump(), _found_dump(found)])

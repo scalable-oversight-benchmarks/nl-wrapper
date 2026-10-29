@@ -1172,16 +1172,16 @@ def test_echo_screen_catches_a_band_only_starting_credence_text():
     assert [f["node"] for f in qc.blurb_echoes(cores)] == ["a", "b"]
 
 
-def test_definition_exceptions_and_settlement():
-    """An ORDINARY exception is the part's misfit; an ordinary circumstance
-    with every part holding and the whole failing is the whole-level
+def test_definition_parts_and_the_converse():
+    """Read plainly: a part the whole does not need is its misfit; a whole
+    the parts leave open (the converse fails) is the whole-level
     "not_settled" misfit, routed to the part written last."""
     from nl_wrapper.decoration import _route_misfit
-    from nl_wrapper.schemas import DefinitionVerdict, PartException
-    v = DefinitionVerdict(exceptions=[
-        PartException(part="a", verdict="ordinary", circumstance="another valve type"),
-        PartException(part="b", verdict="far-fetched")],
-        settled_verdict="ordinary", settled_circumstance="the valves lie elsewhere")
+    from nl_wrapper.schemas import DefinitionPart, DefinitionVerdict
+    v = DefinitionVerdict(parts=[
+        DefinitionPart(part="a", holds=False, why="another valve type would do"),
+        DefinitionPart(part="b", holds=True)],
+        converse_holds=False, converse_why="the valves could lie elsewhere")
     fails = qc.check_definition(_client(v, v), "w", "the whole", {"a": "A", "b": "B"})
     (f,) = fails
     assert f["confirmed"]

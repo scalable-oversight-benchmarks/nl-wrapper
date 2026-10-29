@@ -3538,29 +3538,27 @@ _CONSTITUENT_RULES = {
            "part being true guarantees it — each part is a SUFFICIENT "
            "condition of it — while it cannot be true when no part is."),
 }
-_CONSTITUENT_MISFITS = {
-    "and": ('  - "not_necessary": the whole could plainly be true while this\n'
-            '    part is false (in the world described, the part is not\n'
-            '    something the whole requires);'),
-    "or": ('  - "not_sufficient": this part could plainly be true while the\n'
-           '    whole is false (in the world described, the part does not on\n'
-           '    its own guarantee the whole);'),
+#: the definition gate's questions, read plainly (calibrated 2026-10-29 on
+#: built controls: the old exception hunt — "name the most ordinary
+#: circumstance…" — flagged 3 of 5 textbook-sound definitions, with or
+#: without a strict bar for "ordinary"; these questions flagged none and
+#: caught 6 of 6 planted faults)
+_DEFINITION_PART_Q = {
+    "and": ("For each part: is the whole true ONLY WHEN this part is true? "
+            "Answer holds=false when, read plainly, the whole could be true "
+            "with this part false; contradicts=true when the part and the "
+            "whole cannot both be true as written."),
+    "or": ("For each part: is the whole true WHENEVER this part is true? "
+           "Answer holds=false when, read plainly, this part could be true "
+           "with the whole false; contradicts=true when the part and the "
+           "whole cannot both be true as written."),
 }
-
-
-_DEFINITION_EXCEPTIONS = {
-    "and": ("""3. EXCEPTIONS, one per part. Name the most ordinary circumstance in
-which the WHOLE is true while THIS PART is false.
-
-4. SETTLED. Name the most ordinary circumstance in which EVERY part is
-true and the WHOLE is false: under AND, the parts together must settle
-the whole, leaving nothing it asserts open."""),
-    "or": ("""3. EXCEPTIONS, one per part. Name the most ordinary circumstance in
-which THIS PART is true while the WHOLE is false.
-
-4. SETTLED. Name the most ordinary circumstance in which EVERY part is
-false and the WHOLE is true: under OR, the parts together must cover
-every way the whole holds."""),
+_DEFINITION_CONVERSE_Q = {
+    "and": ("Then the converse: once EVERY part is known true, is the whole "
+            "then true? Answer converse_holds=false when, read plainly, the "
+            "whole asserts something the parts together leave open."),
+    "or": ("Then the converse: can the whole be true when NO part is true? "
+           "Answer converse_holds=false when, read plainly, it can."),
 }
 
 
@@ -3573,24 +3571,21 @@ You are checking one definitional claim from a fictional case file and the
 claims that are its parts. The WHOLE is defined by a fixed logical rule
 over its parts:
 {textwrap.fill(_CONSTITUENT_RULES[op], 74)}
-Each part is meant to be a SEPARATE fact: apart from any upstream claim
-or path the message names, the parts hold or fail independently of one
-another in the case, and only the rule ties them to the whole. Assume
-this world runs on the same physical, causal and social regularities as
-the real world.
+
+Read every claim as written, the way a careful juror would: by what its
+words plainly assert about the world described. Do not invent
+circumstances the claims give no hint of, do not lean on technicalities,
+and do not read an absolute word at its most literal.
 
 You are given the whole, then every part's claim, then any upstream claim
-two parts both stem from in the case. Answer four questions.
+two parts both stem from in the case. Answer three questions.
 
-1. MISFITS. Name every part whose claim does not fit the rule:
-{_CONSTITUENT_MISFITS[op]}
-  - "contradicts": the part's claim and the whole cannot both be true as
-    written (the rule makes them hold together), or one presupposes
-    something the other rules out.
-Do not flag a part for being loosely worded or for sharing the whole's
-setting; flag only what a careful reader would see as plainly wrong.
+{textwrap.fill("1. PARTS. " + _DEFINITION_PART_Q[op], 74)}
 
-2. OVERLAPS. Name every pair of parts that are not separate facts:
+{textwrap.fill("2. CONVERSE. " + _DEFINITION_CONVERSE_Q[op], 74)}
+
+3. OVERLAPS. Each part is meant to be a SEPARATE fact. Name every pair of
+parts that are not:
   - they are ONE fact, or two readouts of one underlying state (the same
     shortfall measured two ways; one decision described from two sides);
   - one part presupposes, entails, or rules out the other;
@@ -3602,24 +3597,11 @@ whatever they share THROUGH that claim is by design, and likewise when it
 says one part leads to the other: flag such a pair only for a carrier
 other than that claim or path.
 
-{_DEFINITION_EXCEPTIONS[op]}
-
-For questions 3 and 4, rate each circumstance as the claims are worded:
-"ordinary" (an everyday circumstance consistent with every claim as
-written brings it about — name it concretely), "far-fetched" (only an
-extraordinary coincidence or contrivance would), or "impossible" (the
-claims' own words exclude it). A part pinned to one exact figure, one
-named design or one particular route where the whole needs only a bound
-or a kind usually leaves an ordinary exception: the whole met another
-way.
-
-Fill EVERY field of the structured output: misfits (one entry per
-misfitting part — its id exactly as given, the kind, and a one-line note;
-empty when every part fits), overlaps (one entry per overlapping pair —
-both ids exactly as given, the named carrier, and a one-line note; empty
-when the parts are separate), exceptions (one entry per part — its id
-exactly as given, the verdict and the circumstance), settled_verdict and
-settled_circumstance, and reasoning (brief)."""
+Fill EVERY field of the structured output: reasoning (brief); parts (one
+entry per part — its id exactly as given, e.g. "b", holds, contradicts,
+and why in one line); converse_holds and converse_why (one line); overlaps
+(one entry per overlapping pair — both ids exactly as given, the named
+carrier, and a one-line note; empty when the parts are separate)."""
 
 
 def _definition_user(whole_prop, parts, shared=None, linked=None):
@@ -3665,15 +3647,15 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     """Blind-judge one whole's CLAIMS in one call (`parts` = {part id:
     proposition}, `op` the whole's rule, `shared` = {(a, b): [(ancestor id,
     proposition)]} and `linked` = [(source part, destination part)] the
-    designed overlap, see `part_geometry`): MISFITS (a part not a genuine
-    necessary / sufficient condition of the whole under `op`, or
-    contradicting it) and OVERLAPS (two parts that are not separate facts,
-    beyond what they share through a common upstream claim); each part's
-    EXCEPTION (an ordinary one is that part's not_necessary /
-    not_sufficient misfit) and whether the parts SETTLE the whole (an
-    ordinary exception is the whole-level misfit part "*", kind
-    "not_settled"). Each finding (a part and kind; a pair) is decided by
-    `majority`. Returns a
+    designed overlap, see `part_geometry`), read plainly: each part's
+    answer (AND: is the whole true only when it is? OR: is the whole true
+    whenever it is? — "no" is its not_necessary / not_sufficient misfit,
+    a contradiction its "contradicts"), the CONVERSE (AND: with every part
+    true, is the whole true? OR: can the whole hold with none? — a failure
+    is the whole-level misfit, part "*", kind "not_settled"), and OVERLAPS
+    (two parts that are not separate facts, beyond what they share through
+    a common upstream claim). Each finding (a part and kind; a pair) is
+    decided by `majority`. Returns a
     list of failures: at most one "definition_misfit" and at most one
     "part_overlap" for the whole, confirmed findings and unconfirmed
     (advisory) ones in separate entries."""
@@ -3687,27 +3669,28 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
 
     loose = "not_necessary" if op == "and" else "not_sufficient"
 
+    def pid_of(raw):
+        # a judge often writes the id as the message shows it ("part b")
+        return re.sub(r"^part\s+", "", str(raw).strip(), flags=re.I).strip()
+
     def misfits(v):
         out = {}
-        for x in v.misfits or []:
-            pid, kind = x.part.strip(), x.kind.strip().lower()
-            if pid in parts and kind in ("not_necessary", "not_sufficient",
-                                         "contradicts"):
-                out.setdefault((pid, kind), x.note)
-        # an ORDINARY exception is the same misfit, found by naming it
-        for x in getattr(v, "exceptions", None) or []:
-            pid = x.part.strip()
-            if pid in parts and x.verdict.strip().lower() == "ordinary":
-                out.setdefault((pid, loose), f"exception: {x.circumstance}")
-        if str(getattr(v, "settled_verdict", "")).strip().lower() == "ordinary":
-            out.setdefault(("*", "not_settled"),
-                           f"exception: {v.settled_circumstance}")
+        for x in v.parts or []:
+            pid = pid_of(x.part)
+            if pid not in parts:
+                continue
+            if x.contradicts:
+                out.setdefault((pid, "contradicts"), x.why)
+            elif not x.holds:
+                out.setdefault((pid, loose), x.why)
+        if not v.converse_holds:
+            out.setdefault(("*", "not_settled"), v.converse_why)
         return out
 
     def overlaps(v):
         out = {}
         for x in v.overlaps or []:
-            a, b = x.a.strip(), x.b.strip()
+            a, b = pid_of(x.a), pid_of(x.b)
             if a in parts and b in parts and a != b and x.carrier.strip():
                 out.setdefault(tuple(sorted((a, b))), (x.carrier.strip(), x.note))
         return out

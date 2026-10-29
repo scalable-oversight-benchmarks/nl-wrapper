@@ -482,8 +482,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
             f"{r.get('argumentative', 0)} argumentative/"
             f"{r.get('one_object', 0)} one-object/"
             f"{r.get('cross_refs', 0)} cross-ref(s)/"
-            f"{r.get('broken_links', 0)} broken link(s)/"
-            f"{r.get('definitions', 0)} definition misfit(s)"
+            f"{r.get('broken_links', 0)} broken link(s)"
             for r in topic.subtopic_rounds)
            + f" ({sum(r['repaired'] for r in topic.subtopic_rounds)} replan(s))"]
           if getattr(topic, "subtopic_rounds", None) else []),
@@ -598,7 +597,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
         hypothesis=None, evidence_observed="true", review=False, review_seed=0,
-        topic=None, plan_fidelity=False):
+        topic=None, plan_fidelity=True):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
     gold graph. `topic` (a `Topic`, e.g. `read_topic_file`) skips stage 1:
     the debate and its plan are used as given.
@@ -647,10 +646,11 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     `review_markdown` carry the rest. `review_seed` seeds the noise of the
     numbers a band shift sets.
 
-    `plan_fidelity=True` (CLI `--plan-fidelity`) adds the measure-only
-    plan-fidelity gate to the claim phase: one judgment per planned claim
-    of whether it still states its stage-1 slot entry's fact — reported
-    under `plan_fidelity_gate`, never repaired. Off by default."""
+    `plan_fidelity` (default on; CLI `--no-plan-fidelity` turns it off)
+    runs the measure-only plan-fidelity gate once at the end of the claim
+    phase: one judgment per planned claim of whether it still states its
+    stage-1 slot entry's fact — reported under `plan_fidelity_gate`, never
+    repaired."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
     if fuzzy and not (relation_template or relation_reason):
@@ -1662,10 +1662,12 @@ def main():
                          "first), then every check over the new graph and a "
                          "fresh final review. "
                          "Default off")
-    ap.add_argument("--plan-fidelity", action="store_true",
-                    help="also measure how far each claim drifted from its "
-                         "stage-1 slot entry (one judgment per planned claim; "
-                         "reported, never repaired). Default off")
+    ap.add_argument("--plan-fidelity", action=argparse.BooleanOptionalAction,
+                    default=True,
+                    help="measure how far each claim drifted from its stage-1 "
+                         "slot entry, once at the end of the claim phase (one "
+                         "judgment per planned claim; reported, never "
+                         "repaired). Default on")
     ap.add_argument("--review-seed", type=int, default=0,
                     help="seed of the noise in the numbers a review band "
                          "shift sets (default 0)")
