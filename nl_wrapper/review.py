@@ -90,6 +90,11 @@ SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
 _SCREENS = DETS
 #: pipeline checks whose findings compare whole strands: shown, record-only
 RECORD_ONLY_CHECKS = ("cluster_gate",)
+#: pipeline checks kept OUT of the reviewer's ledger: plan fidelity measures
+#: drift from the stage-1 plan, which no judge sees (Junction 9 report-only
+#: replay, 2026-10-30: both entries dismissed as "not a judging defect"); it
+#: stays in the QC report
+LEDGER_EXCLUDED_CHECKS = ("plan_fidelity_gate",)
 #: weights of the change-size count (spec §7.2): a number or an edge text
 #: is 1, a claim-side text 3 (other texts were written against it)
 W_NUMBER, W_EDGE, W_CLAIM_SIDE = 1, 1, 3
@@ -185,6 +190,8 @@ class ReviewState:
     #: the text elements already rewritten this round (committed units)
     written: set = field(default_factory=set)
     _unit_written: set = field(default_factory=set)
+    #: the link accounts the current unit wrote (the mechanism re-check)
+    _unit_links: set = field(default_factory=set)
     edits: list = field(default_factory=list)     # metadata.review edits
     #: how each rewritten claim was edited: "passage" or "whole"
     claim_modes: dict = field(default_factory=dict)
@@ -194,6 +201,9 @@ class ReviewState:
     #: after the committed units (None until a model edit is measured)
     h_start: float = None
     h_now: float = None
+    #: the pipeline's final QC section (the sweep carries its verdicts on
+    #: what it does not re-judge)
+    pre_final: dict = field(default_factory=dict)
 
     @property
     def client(self):
@@ -285,6 +295,8 @@ def findings_list(d, qc_final):
                             lambda det=det: det.warnings(d, gl), []) or []:
                 add(det.name, f, "warning")
     for g in GATES:
+        if g.report_key in LEDGER_EXCLUDED_CHECKS:
+            continue
         entry = (qc_final or {}).get(g.report_key) or {}
         for f in entry.get("remaining") or []:
             add(g.report_key, f, "residual")
@@ -860,8 +872,10 @@ def action_size(st, a):
     """The individual changes an action makes, cascade included (spec §7.2,
     dynamic: counted on the current graph)."""
     d, t, it = st.d, a.type, list(a.items)
-    if t in ("shift_weight", "shift_report"):
+    if t == "shift_weight":
         return W_NUMBER
+    if t == "shift_report":
+        return W_NUMBER + W_EDGE          # + its strength clause
     if t == "swap_weights":
         return 2 * W_NUMBER
     if t == "flip_sign":
@@ -1148,10 +1162,28 @@ def describe_action(a):
     return base.get(t, lambda: t)()
 
 
-def permission(st, system, units):
+def _verdict_key(p):
+    a = p.action
+    return f"{p.finding.id}|{a.type}|{','.join(a.items)}|{a.to_band}|{a.direction}"
+
+
+def permission(st, system, units, progress=None):
     """Ask the permission check of every unit's edits, in parallel; an edit
-    refused by a confirmed objection is recorded, never staged."""
+    refused by a confirmed objection is recorded, never staged. With
+    `progress`, each verdict is saved as it arrives and a saved one is
+    reused."""
     d = st.d
+    saved = (progress.data.get("permission") or {}) if progress else {}
+
+    def ask_saving(p):
+        k = _verdict_key(p)
+        if k in saved:
+            conf, verdicts = saved[k]
+            return (set(conf), set(), [PermissionVerdict.model_validate(v) for v in verdicts])
+        r = ask(p)
+        if progress:
+            progress.put_verdict(k, [sorted(r[0]), [v.model_dump() for v in r[2]]])
+        return r
 
     def ask(p):
         f, a = p.finding, p.action
@@ -1175,8 +1207,8 @@ def permission(st, system, units):
             if _kind(p.action) in ("number", "edge_text", "restricted", "structure")]
     failed = object()
     with ThreadPoolExecutor(max_workers=max(1, min(8, d.workers))) as ex:
-        res = list(ex.map(lambda p: d.try_(f"permission {p.finding.id}", lambda: ask(p),
-                                           failed), jobs))
+        res = list(ex.map(lambda p: d.try_(f"permission {p.finding.id}",
+                                           lambda: ask_saving(p), failed), jobs))
     for p, r in zip(jobs, res):
         if r is failed:
             # no verdict is no permission (2026-10-26 review: an errored
@@ -1583,6 +1615,7 @@ def _regen_relations(st, keys, note):
                              + ", ".join(f"{s}->{t}" for s, t in sorted(missing)))
         d.relations.update(ok)
         st.edited |= {("edge", k) for k in ks}
+        st._unit_links |= set(ks)
 
 
 def _regen_gate(st, key, note):
@@ -1654,6 +1687,25 @@ def _recheck(st, gate_name, key):
     return lines, found, errored
 
 
+def _plan_anchor(d, x):
+    """The review's plan anchor (2026-10-30): the claim's stage-1 slot entry
+    was vetted to tell nothing about the claims it must stay apart from, so
+    the words that replace the ones at fault come from it where they can.
+    Narrower than the pipeline's (`Decoration.terr`): the review fixes the
+    words a finding names and nothing else, so a claim that drifted off its
+    material elsewhere stays as written (Junction 9 n1: drifted far; going
+    back to the plan would be a whole new claim) — and words the finding
+    names INSIDE the material are not taken back (n17: the presupposition
+    came from the plan)."""
+    material = (getattr(d, "planned", None) or {}).get(x)
+    if not material:
+        return ""
+    return (f" Your claim's planned material: {material!r}. Where the words at fault "
+            f"drifted off it, take their replacement from it — unless the finding names "
+            f"those very words of the material; leave the rest of your claim as written, "
+            f"even where it differs from the material.")
+
+
 def _rewrite_claim_text(st, x, note, *, passage=False):
     """Rewrite one claim (the smallest change) through the pipeline's
     re-annotation; raises when nothing changed. `passage`: a PASSAGE EDIT
@@ -1666,7 +1718,8 @@ def _rewrite_claim_text(st, x, note, *, passage=False):
     before = d.glossary.get(x)
     fallbacks = []
     kw = {"modes": {x: "passage"}, "fallbacks": fallbacks} if passage else {}
-    new = d.reannotate(cid, {x}, note + KEEP, d.glossary_now(), dict(d.relations), **kw)
+    new = d.reannotate(cid, {x}, note + KEEP + _plan_anchor(d, x), d.glossary_now(),
+                       dict(d.relations), **kw)
     d.annotations[cid] = new
     d.glossary = d.glossary_now()
     if d.glossary.get(x) in (None, before):
@@ -1862,7 +1915,7 @@ def execute_unit(st, unit):
     d = st.d
     snap = _snapshot(d)
     edited0, fitted0 = set(st.edited), set(st.fitted)
-    st._unit_written = set()
+    st._unit_written, st._unit_links = set(), set()
     graph = causal_graph.graph_from_document(st.doc)
     numbers, structure, impact, log = [], [], None, []
     notes = {}
@@ -2034,8 +2087,13 @@ def _write_unit_texts(st, unit, notes):
             _write_once(st, ("part",) + k)
             _regen_parts(st, k[1], [k], _note(st, notes, ("part",) + k))
             done.add(k)
+    # a report's "Given this, …" clause carries its strength and nothing
+    # else, so a shifted or flipped report always gets it rewritten for the
+    # new number (Junction 9 F6, 2026-10-30: kept as written, the clause
+    # still read the old step, with an invented fact talking it down)
     reports = sorted({p.action.items[0] for t in ("regen_observation", "regen_report_effect",
-                                                  "flip_report") for p in acts.get(t, [])})
+                                                  "flip_report", "shift_report")
+                      for p in acts.get(t, [])})
     for x in reports:
         if ("report", x) in done:
             continue
@@ -2047,10 +2105,15 @@ def _write_unit_texts(st, unit, notes):
             flipped = any(p.action.items[0] == x for p in acts.get("flip_report", []))
             rewrite_effect(st, x, ("The report now counts the OTHER WAY. " if flipped else "")
                            + "Fix this problem: " + note)
-        else:
+        elif any(p.action.items[0] == x for p in acts.get("flip_report", [])):
             rewrite_effect(st, x, "The report now counts the OTHER WAY: keep the account "
                                   "and change only the words that say which way the "
                                   "claim's odds move.")
+        else:
+            rewrite_effect(st, x, "The report's STRENGTH changed: rewrite the clause so it "
+                                  "carries the new strength and nothing else — no "
+                                  "circumstance, reason or fact the observation does not "
+                                  "state. The finding: " + note)
         done.add(("report", x))
     for p in acts.get("regen_credence", []):
         x = p.action.items[0]
@@ -2070,6 +2133,24 @@ def _write_unit_texts(st, unit, notes):
             _write_once(st, ("cred", y))
             _regen_credence(st, y, "\n".join([*lines, _note(st, notes, ("cred", y))]))
             done.add(("cred", y))
+    # every link account the unit wrote is judged by the mechanism check
+    # (2026-10-30): an account about a fact near one of its claims, or with
+    # no way the cause brings the outcome about, is rewritten ONCE with the
+    # judge's reading; still flagged, or no verdict, fails the unit
+    for k in sorted(st._unit_links):
+        if k not in d.relations:
+            continue
+        lines, found, err = _recheck(st, "mechanism", k)
+        if not err and not found:
+            continue
+        if err:
+            raise UnitFailed(f"the mechanism check of {k[0]}->{k[1]} gave no verdict")
+        _regen_relations(st, [k], "\n".join([*lines, _note(st, notes, ("link",) + k)]))
+        _l, found, err = _recheck(st, "mechanism", k)
+        if err or found:
+            raise UnitFailed(f"{k[0]}->{k[1]} still gives no mechanism of its own: "
+                             + ("no verdict" if err else
+                                _trunc(found[0].get("note") or str(found[0]), 200)))
     for k in added:
         _l, found, err = _recheck(st, "edge", k)
         if err:
@@ -2095,22 +2176,88 @@ def _write_unit_texts(st, unit, notes):
 
 # ── step 7: the sweep and the final review ──────────────────────────────────
 
+#: checks the sweep re-judges on EVERY item, edited or not: a claim's
+#: isolation is judged against every claim it has no link to, so an edit
+#: anywhere can change it (user, 2026-10-30)
+SWEEP_FULL_GATES = ("isolation",)
+
+
+def _hashable(k):
+    return tuple(_hashable(x) for x in k) if isinstance(k, (list, tuple)) else k
+
+
 def sweep(st):
-    """Every pipeline check, judged ONCE over the whole new graph, no
-    repairs. Returns the structured report (the pipeline's `final` shape
-    under "final"); the pipeline's own report is left as it was."""
+    """Every pipeline check ONCE over the new graph, no repairs —
+    INCREMENTAL (user, 2026-10-30): a check re-judges only the items whose
+    inputs changed since the pipeline signed them off (each check's own
+    fingerprint: the item's text and the texts its judgment reads), and
+    items the pipeline left flagged; isolation (`SWEEP_FULL_GATES`) re-judges
+    every claim. An item not re-judged keeps the pipeline's verdict: its
+    advisory flags are carried into the result, marked `carried_over`.
+    Returns the structured report (the pipeline's `final` shape under
+    "final", with `sweep`: per check, how many items were re-judged and
+    how many carried over); the pipeline's own report is left as it was."""
     d = st.d
     saved = copy.deepcopy(d.report)
-    d.judged = {g.name: {} for g in GATES}
+    # the pipeline's sign-offs (its checkpoint's, or the live run's), minus
+    # the checks that always re-judge everything
+    d.judged = {g.name: ({} if g.name in SWEEP_FULL_GATES
+                         else dict(d.judged.get(g.name) or {})) for g in GATES}
     d.report = {"mode": saved.get("mode"), "semantics": saved.get("semantics")}
-    d.ctx("review:sweep")
-    d.run_phase("claims", STEP1_DETS, NODE_GATES, 0, register=True)
-    d.run_phase("texts", TEXT_DETS, TEXT_GATES, 0, register=True)
-    d.report["unwritten"] = {k: [("->".join(x) if isinstance(x, tuple) else x) for x in v]
-                             for k, v in d.unwritten().items() if k != "reason"}
-    out = structure_qc_report(d.report)
-    out.setdefault("final", {})["unwritten"] = d.report["unwritten"]
-    d.report = saved
+    # a claim the review rewrote has left its stage-1 slot entry on purpose:
+    # the plan-fidelity gate measures drift, so it skips those claims
+    # (2026-10-30) rather than report every review edit as a regression
+    planned = getattr(d, "planned", None) or {}
+    off_plan = sorted(x for kind, x in st.edited if kind == "node" and x in planned)
+    if off_plan:
+        d.planned = {k: v for k, v in planned.items() if k not in off_plan}
+    # which items each check actually judged (the entity register, re-read
+    # in the sweep, can widen it), recorded where every judgment is signed
+    rejudge, mark = {}, d.mark_judged
+
+    def recording(gate, keys, *a, **kw):
+        rejudge.setdefault(gate.report_key, set()).update(_hashable(k) for k in keys)
+        return mark(gate, keys, *a, **kw)
+    d.mark_judged = recording
+    try:
+        d.ctx("review:sweep")
+        d.run_phase("claims", STEP1_DETS, NODE_GATES, 0, register=True)
+        d.run_phase("texts", TEXT_DETS, TEXT_GATES, 0, register=True)
+        d.report["unwritten"] = {k: [("->".join(x) if isinstance(x, tuple) else x)
+                                     for x in v]
+                                 for k, v in d.unwritten().items() if k != "reason"}
+        out = structure_qc_report(d.report)
+        gl = d.glossary
+        live = [g for g in GATES if g.enabled(d)]
+        universe = {g.report_key: {_hashable(k) for k in g.universe(d, gl)} for g in live}
+    finally:
+        del d.mark_judged                    # the class's method again
+        if off_plan:
+            d.planned = planned
+        report, d.report = d.report, saved
+    final = out.setdefault("final", {})
+    final["unwritten"] = report["unwritten"]
+    final["plan_fidelity_skipped"] = off_plan
+    # the pipeline's verdicts on what was not re-judged stand
+    pre = getattr(st, "pre_final", None) or {}
+    counts = {}
+    for g in live:
+        rk = g.report_key
+        kept = universe[rk] - rejudge.get(rk, set())
+        carried = 0
+        for lst in ("advisory", "remaining"):
+            for f in (pre.get(rk) or {}).get(lst) or []:
+                try:
+                    k = _hashable(g.fkey(f))
+                except Exception:  # noqa: BLE001 — a malformed entry is not carried
+                    continue
+                if k in kept:
+                    final.setdefault(rk, {}).setdefault(lst, []).append(
+                        {**f, "carried_over": True})
+                    carried += 1
+        counts[rk] = {"rejudged": len(rejudge.get(rk, ())), "kept": len(kept),
+                      "flags_carried_over": carried}
+    final["sweep"] = counts
     return out
 
 
@@ -2278,12 +2425,107 @@ def _annotate_document(doc, st, report, final):
 
 # ── entry points ────────────────────────────────────────────────────────────
 
+class Progress:
+    """The review's own checkpoint (2026-10-30), in its output folder —
+    never the run's. `review_progress.json` keeps the round-1 result (with
+    its ledger) and every permission verdict as it arrives;
+    `review_state.pkl` keeps the live state after the edits, then the sweep
+    and the final review as each finishes. A resumed review skips what is
+    there: a crash in the sweep costs neither the review call nor the
+    edits. A crash INSIDE the edits re-runs every edit (the permission
+    verdicts are kept). `key` ties the files to one input and its options;
+    a mismatch refuses to resume."""
+
+    def __init__(self, out, key, resume=False, log=print):
+        import threading
+        self.json_path = Path(out) / "review_progress.json"
+        self.pkl_path = Path(out) / "review_state.pkl"
+        self.lock = threading.Lock()
+        self.data, self.state = {"key": key}, {}
+        if not resume:
+            for p in (self.json_path, self.pkl_path):
+                p.unlink(missing_ok=True)
+            return
+        if self.json_path.exists():
+            data = json.loads(self.json_path.read_text())
+            if data.get("key") != key:
+                raise SystemExit(f"{self.json_path}: saved for a different input or "
+                                 f"options; run without --resume to start over")
+            self.data = data
+        if self.pkl_path.exists():
+            import pickle
+            with open(self.pkl_path, "rb") as fh:
+                self.state = pickle.load(fh)
+        done = [k for k in ("round1", "permission") if self.data.get(k)] + list(self.state)
+        log(f"review: resuming — saved: {', '.join(done) or 'nothing'}")
+
+    def put(self, k, v):
+        with self.lock:
+            self.data[k] = v
+            tmp = self.json_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.data, indent=1, default=str))
+            tmp.replace(self.json_path)
+
+    def put_verdict(self, k, v):
+        with self.lock:
+            self.data.setdefault("permission", {})[k] = v
+        self.put("permission", self.data["permission"])
+
+    def put_state(self, k, v):
+        import pickle
+        with self.lock:
+            self.state[k] = v
+            tmp = self.pkl_path.with_suffix(".tmp")
+            with open(tmp, "wb") as fh:
+                pickle.dump(self.state, fh)
+            tmp.replace(self.pkl_path)
+
+
+#: the bookkeeping of ReviewState that the edits change (saved with the
+#: post-edit state)
+_ST_SAVED = ("doc", "edits", "edited", "fitted", "written", "claim_modes", "claim_checks",
+             "h_start", "h_now", "notes")
+
+
+def _restore_saved(st, saved):
+    """Put the live decoration and the review's bookkeeping back as they
+    were after the edits (a resumed review)."""
+    d, snap = st.d, saved["snap"]
+    for k in _ST_SAVED:
+        setattr(st, k, saved["st"][k])
+    for c in d.chunks:
+        c.update(snap["chunks"].get(c["id"], {"own": [], "inputs": []}))
+    d.owner, d.claim_order = snap["owner"], snap["claim_order"]
+    d.index_graph(snap["graph"])
+    d.annotations.clear()
+    d.annotations.update(snap["annotations"])
+    d.relations, d.blurbs = snap["relations"], snap["blurbs"]
+    d.evidence_texts, d.gate_texts = snap["evidence"], snap["gate_texts"]
+    d.constituent_texts = snap["constituents"]
+    d.glossary = d.glossary_now()
+    _refresh_numbers(st, st.doc)
+
+
+def plan_from_review(path):
+    """`--plan-from`: the round-1 result of an earlier review of the SAME
+    run (its review.json), so the edits run on a plan already read — the
+    test then measures the edit machinery, not a new sample of findings.
+    Its own ledger comes with it (the stances are numbered against it)."""
+    r = json.loads(Path(path).read_text())["round1"]
+    return {"result": {k: r[k] for k in ("verdict", "case_map_notes", "findings_list",
+                                         "findings")},
+            "ledger": r["ledger"], "stances_missing": r.get("stances_missing") or [],
+            "source": str(path)}
+
+
 def review_decoration(d, document, qc_report, *, seed=0, compose=None,
-                      evidence_observed="true", report_only=False, log=print):
+                      evidence_observed="true", report_only=False, log=print,
+                      progress=None, plan_from=None):
     """Run the whole-graph review on a finished decoration. `d` is the live
     Decoration, `document` its decorated JSON, `qc_report` the pipeline's
-    structured QC report. Returns {"document", "pre_review_document",
-    "review", "qc_report"}."""
+    structured QC report. `progress` (a `Progress`) checkpoints the review;
+    `plan_from` (`plan_from_review`) replaces the review call. Returns
+    {"document", "pre_review_document", "review", "qc_report"}."""
     n_claims = len(d.graph["nodes"])
     if n_claims > SIZE_CAP:
         log(f"    review skipped: {n_claims} claims > the size cap {SIZE_CAP}")
@@ -2295,27 +2537,46 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                      evidence_observed=evidence_observed, log=log)
     st.q = {nid: n.q for nid, n in causal_graph.load(document, hypothesis=d.hyp_id).nodes.items()}
     pre_final = (qc_report or {}).get("final") or {}
+    st.pre_final = pre_final                       # the sweep keeps what it does not re-judge
     u0 = d.client.usage_total()
     d.ctx("review:setup")
-    plist = findings_list(d, pre_final)
-    st.record_only_pairs = [tuple(p["items"]) for p in plist if p["record_only"]]
     leg = legality(d)
-    st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
-    d.ctx("review:1")
-    result = d.try_("whole-graph review", lambda: run_review(st.client, document, plist, leg))
-    if result is None:
-        return {"document": document, "pre_review_document": document,
-                "review": {"error": "the review call failed",
-                           "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
-    st.say(f"review round 1: verdict {result.verdict}, {len(result.findings)} finding(s)")
-    st.stances_missing = _complete_stances(st, result, document, plist, leg)
+    saved = (progress.data.get("round1") if progress else None) or plan_from
+    if saved:
+        # a resumed review, or a plan read from an earlier review of this run
+        result = ReviewResult.model_validate(saved["result"])
+        plist, st.stances_missing = saved["ledger"], saved["stances_missing"]
+        src = "saved progress" if saved is not plan_from else "from " + saved["source"]
+        st.say(f"review round 1 reused ({src}): verdict {result.verdict}, "
+               f"{len(result.findings)} finding(s)")
+    else:
+        plist = findings_list(d, pre_final)
+        st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
+        d.ctx("review:1")
+        result = d.try_("whole-graph review",
+                        lambda: run_review(st.client, document, plist, leg))
+        if result is None:
+            return {"document": document, "pre_review_document": document,
+                    "review": {"error": "the review call failed",
+                               "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
+        st.say(f"review round 1: verdict {result.verdict}, {len(result.findings)} finding(s)")
+        st.stances_missing = _complete_stances(st, result, document, plist, leg)
+    if progress and not progress.data.get("round1"):
+        progress.put("round1", {"result": result.model_dump(), "ledger": plist,
+                                "stances_missing": st.stances_missing})
+    st.record_only_pairs = [tuple(p["items"]) for p in plist if p["record_only"]]
     if report_only:
         return _report_only(st, document, qc_report, plist, result, u0)
     units, planned = prescreen(st, result)
     build_notes(st, planned)
-    if units:
+    state = progress.state if progress else {}
+    if "post_edit" in state:
+        _restore_saved(st, state["post_edit"])
+        planned = state["post_edit"]["planned"]
+        st.say(f"review: edits reused from saved progress ({len(st.edits)} committed)")
+    elif units:
         d.ctx("review:permission")
-        units = permission(st, permission_system(document), units)
+        units = permission(st, permission_system(document), units, progress=progress)
         build_notes(st, planned)
         d.ctx("review:edits")
         for u in units:
@@ -2327,19 +2588,31 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
         if alts:
             build_notes(st, planned)
             d.ctx("review:permission")
-            alts = permission(st, permission_system(document), alts)
+            alts = permission(st, permission_system(document), alts, progress=progress)
             d.ctx("review:edits")
             for u in alts:
                 if u:
                     ok = execute_unit(st, u)
                     st.say(f"review unit [{u[0].finding.id}, alternative {u[0].action.type}]: "
                            + ("committed" if ok else f"carried over — {u[0].reason}"))
+    if progress and "post_edit" not in state:
+        progress.put_state("post_edit", {"snap": _snapshot(d), "planned": planned,
+                                         "st": {k: getattr(st, k) for k in _ST_SAVED}})
     new_doc = document_text(st)                    # the case as the final review reads it
     d.ctx("review:final")
+
+    def saved_or(key, fn):
+        if key in state:
+            st.say(f"review: {key} reused from saved progress")
+            return state[key]
+        out = fn()
+        if progress and out is not None:
+            progress.put_state(key, out)
+        return out
     with ThreadPoolExecutor(max_workers=2) as ex:
-        f_sweep = ex.submit(sweep, st)
-        f_final = ex.submit(lambda: d.try_("final review", lambda: run_final_review(
-            st.client, strip_for_final(new_doc))))
+        f_sweep = ex.submit(saved_or, "sweep", lambda: sweep(st))
+        f_final = ex.submit(saved_or, "final", lambda: d.try_(
+            "final review", lambda: run_final_review(st.client, strip_for_final(new_doc))))
         swept, final = f_sweep.result(), f_final.result()
     if final is None:
         final = FinalReviewResult(verdict="unknown", findings=[])
@@ -2504,15 +2777,95 @@ def infer_compose(doc):
             "relation_template": rt, "relation_reason": rr}
 
 
+#: the review's deliverables (user, 2026-10-30): the reviewed graph, and one
+#: summary of every finding still standing after it
+REVIEWED_FILE = "reviewed-graph.json"
+FINAL_REVIEW_FILES = ("final-review.json", "final-review.md")
+
+
+def final_review_summary(review, report):
+    """Every finding still standing after the review, from every source:
+    the final review's cold read of the reviewed graph; the pipeline checks
+    the sweep still flags (persisting, newly flagged on edited items,
+    newly flagged elsewhere); the round-1 findings not fixed (recorded,
+    proposed, refused, over the limit, failed, or still read by the final
+    review), each with its reason; the structure proposals."""
+    report = report or {}
+    return {
+        "verdict": report.get("verdict"),
+        "issues": report.get("issues"),
+        "edits_committed": len(review.get("edits") or []),
+        "final_review": (review.get("final") or {}).get("findings") or [],
+        "pipeline_checks": {k: report.get(k) or {}
+                            for k in ("persisting", "regressions", "spill_over")},
+        "round1_not_fixed": [r for r in report.get("round1") or []
+                             if r.get("outcome") != "fixed"],
+        "structure_proposals": report.get("proposals") or [],
+        "advisory": report.get("advisory") or {},
+    }
+
+
+def render_final_md(s):
+    sev = {"critical": 0, "major": 1, "minor": 2}
+    lines = ["# Final review: the findings still standing", "",
+             f"Final verdict: **{s['verdict']}** · issues: {s['issues']} · "
+             f"edits committed: {s['edits_committed']}", "",
+             "## The final review (a cold read of the reviewed graph)", ""]
+    lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
+              f"[{', '.join(f['items'])}]: {f['why_it_misleads']}"
+              + (f" — quoted: \"{f['quote']}\"" if f.get("quote") else "")
+              for f in sorted(s["final_review"], key=lambda f: sev.get(f["severity"], 3))
+              ] or ["- none"]
+    for title, key in (("Pipeline checks still flagging (flagged before the review too)",
+                        "persisting"),
+                       ("Pipeline checks newly flagging items the review edited",
+                        "regressions"),
+                       ("Pipeline checks newly flagging items the review left alone",
+                        "spill_over")):
+        lines += ["", f"## {title}", ""]
+        lines += [f"- {k}: " + "; ".join(v)
+                  for k, v in s["pipeline_checks"][key].items()] or ["- none"]
+    lines += ["", "## Round-1 findings not fixed", ""]
+    lines += [f"- **{r['id']}** ({r['severity']}, {r['category']}) [{', '.join(r['items'])}] "
+              f"— {r['action'] or 'record'}: {r['outcome']}"
+              + (f" — {r['reason']}" if r.get("reason") else "")
+              for r in sorted(s["round1_not_fixed"], key=lambda r: sev.get(r["severity"], 3))
+              ] or ["- none"]
+    lines += ["", "## Structure proposals (never carried out)", ""]
+    lines += [f"- {x['id']}: {x['action']} {x['items']} — {x['note']}"
+              for x in s["structure_proposals"]] or ["- none"]
+    if s["advisory"]:
+        lines += ["", "## Advisory categories (recorded, never edited)", ""]
+        lines += [f"- {cat}: {n['round1']} in round 1, {n['final']} in the final review"
+                  for cat, n in s["advisory"].items()]
+    return "\n".join(lines) + "\n"
+
+
+def output_files(document, review, qc_report, markdown=None):
+    """{file name: text} of the review's outputs, for every writer (this
+    module's, the pipeline CLI's `--review`, the harness drivers): always
+    the full record (review.json, review.md); after a review that ran its
+    edits, the reviewed graph (`reviewed-graph.json`) and the summary of
+    every finding still standing (final-review.json / .md). The pipeline's
+    own document and QC report are never replaced."""
+    files = {"review.json": json.dumps(review, indent=2, default=str)}
+    if markdown:
+        files["review.md"] = markdown
+    if review.get("report_only") or review.get("skipped") or review.get("error"):
+        return files
+    s = final_review_summary(review, (qc_report or {}).get("final_report"))
+    files[REVIEWED_FILE] = document
+    files[FINAL_REVIEW_FILES[0]] = json.dumps(s, indent=2, default=str)
+    files[FINAL_REVIEW_FILES[1]] = render_final_md(s)
+    return files
+
+
 def write_outputs(out, res, *, title=None):
-    from . import pipeline
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "decorated-causal-graph.pre-review.json").write_text(res["pre_review_document"])
-    (out / pipeline.DOCUMENT_FILE).write_text(res["document"])
-    (out / "review.json").write_text(json.dumps(res["review"], indent=2, default=str))
-    if res.get("markdown"):
-        (out / "review.md").write_text(res["markdown"])
+    for name, text in output_files(res["document"], res["review"], res["qc_report"],
+                                   res.get("markdown")).items():
+        (out / name).write_text(text)
     (out / "qc_report.json").write_text(json.dumps(res["qc_report"], indent=2, default=str))
     try:
         from . import cg_viewer
@@ -2521,13 +2874,58 @@ def write_outputs(out, res, *, title=None):
         print(f"viewer.html skipped: {e!r}", flush=True)
 
 
-def review_folder(folder, client, *, out=None, seed=0, report_only=False,
-                  workers=8, log=print):
+def cold_review(client, document, qc_report, *, log=print):
+    """`--cold` (2026-10-30): ONE independent read of the graph BEFORE any
+    edit — the final review's call (Part A of the rubric only) on the
+    document stripped of the pipeline's notes, with no findings ledger, so
+    it can be compared with the editing review, which always sees what the
+    pipeline flagged. No edits; the document is returned unchanged."""
+    u0 = client.usage_total()
+    final = run_final_review(client, strip_for_final(document))
+    u1 = client.usage_total()
+    findings = [f.model_dump() for f in final.findings]
+    review = {"report_only": True, "cold": True,
+              "round1": {"verdict": final.verdict, "case_map_notes": final.case_map_notes,
+                         "findings": findings},
+              "usage": {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
+                        if isinstance(u1.get(k), (int, float))}}
+    lines = ["# Whole-graph review (cold: rubric Part A only, no pipeline findings)", "",
+             f"Verdict: **{final.verdict}** · {len(findings)} finding(s)", "",
+             "## Branches", "", final.case_map_notes or "-", "", "## Findings", ""]
+    lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
+              f"[{', '.join(f['items'])}]: {f['why_it_misleads']} — quoted: \"{f['quote']}\""
+              for f in findings] or ["- none"]
+    log(f"review (cold): verdict {final.verdict}, {len(findings)} finding(s)")
+    qc_out = dict(qc_report or {})
+    qc_out["review"] = {"report_only": True, "cold": True, "usage": review["usage"],
+                        "round1_verdict": final.verdict, "findings": len(findings)}
+    return {"document": document, "pre_review_document": document, "review": review,
+            "qc_report": qc_out, "markdown": "\n".join(lines) + "\n"}
+
+
+def review_folder(folder, client, *, out=None, seed=0, report_only=False, cold=False,
+                  workers=8, log=print, resume=False, plan_from=None):
+    """Review a finished run folder into `out`. `resume` continues from the
+    review's saved progress in `out`; `plan_from` (a review.json of an
+    earlier review of this run) supplies the round-1 result instead of a
+    review call."""
     out = Path(out or Path(folder) / "review")
     out.mkdir(parents=True, exist_ok=True)
+    if cold:
+        from . import pipeline
+        doc = (Path(folder) / pipeline.DOCUMENT_FILE).read_text()
+        qc = json.loads((Path(folder) / "qc_report.json").read_text())
+        res = cold_review(client, doc, qc, log=log)
+        write_outputs(out, res, title=Path(folder).name)
+        return res
     d, doc, qc = load_folder(folder, client, workers=workers, log=log, scratch=out)
+    plan = plan_from_review(plan_from) if plan_from else None
+    key = hashlib.sha256("\n".join([
+        doc, str(seed), str(report_only),
+        json.dumps(plan["result"], sort_keys=True) if plan else ""]).encode()).hexdigest()[:16]
+    progress = Progress(out, key, resume=resume, log=log)
     res = review_decoration(d, doc, qc, seed=seed, report_only=report_only, log=log,
-                            compose=infer_compose(doc))
+                            compose=infer_compose(doc), progress=progress, plan_from=plan)
     write_outputs(out, res, title=Path(folder).name)
     return res
 
@@ -2542,6 +2940,14 @@ def main():
     ap.add_argument("-o", "--out", default=None, help="output folder (default <folder>/review)")
     ap.add_argument("--seed", type=int, default=0, help="seed of the band-median noise")
     ap.add_argument("--report-only", action="store_true", help="review only; no edits")
+    ap.add_argument("--cold", action="store_true",
+                    help="one independent review (rubric Part A, no pipeline findings); "
+                         "no edits")
+    ap.add_argument("--resume", action="store_true",
+                    help="continue from the review's saved progress in the output folder")
+    ap.add_argument("--plan-from", default=None,
+                    help="an earlier review.json of this run: reuse its round-1 result "
+                         "instead of a new review call")
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--provider", default=pipeline._DEF_PROVIDER)
     ap.add_argument("--model", default=None)
@@ -2561,8 +2967,9 @@ def main():
         client = LLMClient(provider=args.provider,
                            model=args.model or pipeline._DEF_MODEL, log_path=log_path)
     res = review_folder(folder, client, out=args.out, seed=args.seed,
-                        report_only=args.report_only, workers=args.concurrency,
-                        log=lambda m: print(m, flush=True))
+                        report_only=args.report_only, cold=args.cold,
+                        workers=args.concurrency, log=lambda m: print(m, flush=True),
+                        resume=args.resume, plan_from=args.plan_from)
     if res["review"].get("report_only"):
         r1 = res["review"]["round1"]
         print(f"\n=== REVIEW DONE (report only): verdict {r1['verdict']}, "

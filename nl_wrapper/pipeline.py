@@ -1758,25 +1758,27 @@ def main():
               review=args.review, review_seed=args.review_seed,
               plan_fidelity=args.plan_fidelity)
 
+    reviewed = res.get("review") is not None
     written_qc = []
     if res.get("qc") is not None:
-        (out / "qc_report.json").write_text(json.dumps(res["qc"], indent=2, default=str))
+        # with --review, the pipeline's own QC report; the review's record
+        # and its summary are files of their own
+        (out / "qc_report.json").write_text(json.dumps(
+            res["qc_pre_review"] if reviewed else res["qc"], indent=2, default=str))
         written_qc = ["qc_report.json"]
     if res.get("document") is not None:
-        # the decorated document (pf's writer), the main output
-        (out / DOCUMENT_FILE).write_text(res["document"])
+        # the decorated document (pf's writer), the main output; with
+        # --review the reviewed graph is `reviewed-graph.json`, beside it
+        (out / DOCUMENT_FILE).write_text(
+            res["document_pre_review"] if reviewed else res["document"])
         written = [DOCUMENT_FILE, *written_qc]
-        if res.get("review") is not None:
-            (out / "decorated-causal-graph.pre-review.json").write_text(
-                res["document_pre_review"])
-            (out / "qc_report.pre-review.json").write_text(
-                json.dumps(res["qc_pre_review"], indent=2, default=str))
-            (out / "review.json").write_text(
-                json.dumps(res["review"], indent=2, default=str))
-            if res.get("review_markdown"):
-                (out / "review.md").write_text(res["review_markdown"])
-            written += ["decorated-causal-graph.pre-review.json",
-                        "qc_report.pre-review.json", "review.json", "review.md"]
+        if reviewed:
+            from . import review as review_mod
+            for name, text in review_mod.output_files(
+                    res["document"], res["review"], res.get("qc"),
+                    res.get("review_markdown")).items():
+                (out / name).write_text(text)
+                written.append(name)
         try:
             causal_graph.render_png(res["document"], out / "causal-graph.png",
                                     title=out.name)

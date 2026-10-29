@@ -133,11 +133,12 @@ could not fix carries `metadata.unresolved`, one line per issue.
 | `stage1_state.json` | stage 1's working state, saved after every planning step, so `--resume` continues a plan it was in the middle of |
 | `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to; columns a backend may fill besides (`notional_usd`, `effort`, `retries`, `timeouts`, `waited_s`, and `error` on a failed call) |
 
-With `--review`, the folder also holds `decorated-causal-graph.pre-review.json`
-and `qc_report.pre-review.json` (the pipeline's output before the review),
-`review.json` and `review.md`; `decorated-causal-graph.json` is then the
-reviewed document and `qc_report.json` gains `review` and `final_report`
-([Whole-graph review](#whole-graph-review)).
+With `--review`, `decorated-causal-graph.json` and `qc_report.json` stay the
+pipeline's own output, and the folder also holds the review's: the reviewed
+graph, `reviewed-graph.json`; `final-review.json` and `final-review.md`,
+every finding still standing after the review; and the full record,
+`review.json` and `review.md`. The png and the viewer show the reviewed
+graph ([Whole-graph review](#whole-graph-review)).
 
 ---
 
@@ -361,15 +362,15 @@ Two principles govern every edit:
 | review | 1 | One model reads the whole graph JSON with the [rubric](nl_wrapper/graph-review-rubric.md) (Parts A and B) and the pipeline's findings. It returns a verdict, a stance on every P entry, and findings — each with ONE edit and an optional fallback |
 | pre-screen | 0 | Refuse what is illegal (taking the fallback), merge edits that touch one item, refuse contradictory edits on one number, admit within the limits by priority |
 | permission | 1–3 per edit | A second opinion on each edit (the majority rule); a refused edit is recorded, and so is one whose check errored — no verdict, no edit |
-| stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over. After a claim rewrite every link at the claim is judged again: a link that now reads the other way from its number, or a check that errors, fails the edit. Each text is rewritten at most ONCE in the round, with every finding about it — labelled critical / major / minor, recorded and over-the-limit ones included — as its feedback |
-| sweep ∥ final review | ~150 + 1 | In parallel and independently: every pipeline check once over the whole new graph, and a fresh review that sees only the new graph and Part A of the rubric |
+| stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over. After a claim rewrite every link at the claim is judged again: a link that now reads the other way from its number, or a check that errors, fails the edit. Every link account the edit wrote is judged by the mechanism check: flagged, it is rewritten once with the judge's reading, and flagged again (or no verdict) fails the edit. A claim rewrite takes replacement words from the claim's stage-1 slot entry where the words at fault drifted off it, and leaves the rest of the claim as written. Each text is rewritten at most ONCE in the round, with every finding about it — labelled critical / major / minor, recorded and over-the-limit ones included — as its feedback |
+| sweep ∥ final review | ~40–80 + 1 | In parallel and independently: every pipeline check once over the new graph, and a fresh review that sees only the new graph and Part A of the rubric. The sweep is incremental: each check re-judges only the items whose inputs changed since the pipeline signed them off (its own fingerprint — the item's text and the texts its judgment reads) and the items the pipeline left flagged; the others keep the pipeline's verdict, their advisory flags carried over. Isolation re-judges every claim, since an edit anywhere can change it |
 | report | 0 | Round-1 findings fixed / persisting / not attempted; regressions (edited items newly flagged); spill-over (untouched items newly flagged); band words left by design |
 
 **The edits** (the reviewer names a target band, never a raw number):
 
 | Kind | Actions | Notes |
 |---|---|---|
-| number edits (preferred; ≤ 10) | `shift_weight` (a link to a band at most 2 steps away), `swap_weights` (two same-direction causes of one outcome), `shift_report`, `flip_sign`, `flip_report` | Critical or major findings only. The number is set near the band's median, with seeded noise inside the band. Every weight edit moves the outcome's baseline so its **starting credence does not change** (checked to 1e-9). The written text is kept, band words included; templates and numeric texts follow the new number. Flips only on a clear sign mismatch between the text, read with its claims, and the number; their direction words are then fixed. Allowed on the hypothesis's links too. Held to the full-reveal limit below; over it, the text is fitted to the number instead (the reviewer's text fallback, else the link's account or the report's observation) |
+| number edits (preferred; ≤ 10) | `shift_weight` (a link to a band at most 2 steps away), `swap_weights` (two same-direction causes of one outcome), `shift_report`, `flip_sign`, `flip_report` | Critical or major findings only. The number is set near the band's median, with seeded noise inside the band. Every weight edit moves the outcome's baseline so its **starting credence does not change** (checked to 1e-9). The written text is kept, band words included — except a report's strength sentence ("Given this, …"), which carries strength only and is rewritten for a shifted or flipped report; templates and numeric texts follow the new number. Flips only on a clear sign mismatch between the text, read with its claims, and the number; their direction words are then fixed. Allowed on the hypothesis's links too. Held to the full-reveal limit below; over it, the text is fitted to the number instead (the reviewer's text fallback, else the link's account or the report's observation) |
 | edge texts (no limit) | `regen_relation`, `regen_gate_text`, `regen_part_text`, `regen_report_effect` | Through the pipeline's own writers, the finding as feedback |
 | restricted (≤ 5) | `regen_credence`, `regen_observation`, `rewrite_claim`, `rewrite_definition` | Texts other texts were written against: critical or major findings only, never on the hypothesis. A claim rewrite rewrites every edge text around it and re-checks its starting-credence text and report in the same step. It changes only the words at fault and may remove or replace words, never add content: when it brings in new words, one check (the majority rule) asks whether they add content or tie the claim to another beyond the case's links, and either fails the edit. A definition rewrite is sanity-checked (the definition check) and fixed again before its cascade |
 | structure, carried out (≤ 2) | `add_edge` (a link within one branch, with its account written; the outcome's other link accounts are judged again and rewritten when they lean on the new cause), `delete_node` (a claim with its report and every link at it) | Critical or major findings only, after a legality check. Every claim keeps its starting credence; held to the full-reveal limit below, and over it the fallback runs |
@@ -416,13 +417,30 @@ annotation calls.
 `metadata.review` (verdict, every edit with its numbers before and after —
 the generator's numbers stay recoverable — and the structure proposals);
 edited items carry `metadata.review_edited`; the final review's findings
-and the sweep's issues join `metadata.unresolved`. `review.json` holds
-everything: the round-1 result and plan (pre-screen, permission, commit or
-failure log per edit), the edits, the sweep, the final review and the
-report; `review.md` is the readable digest.
+and the sweep's issues join `metadata.unresolved`. The deliverables are
+`reviewed-graph.json` and `final-review.json` / `final-review.md`: every
+finding still standing — the final review's cold read of the reviewed
+graph, the pipeline checks still flagging (persisting, newly flagged on
+edited items, newly flagged elsewhere), the round-1 findings not fixed
+with the reason each was not, and the structure proposals. `review.json`
+holds everything: the round-1 result and plan (pre-screen, permission,
+commit or failure log per edit), the edits, the sweep, the final review
+and the report; `review.md` is the readable digest of the round. A
+report-only or `--cold` run edits nothing, so it writes no reviewed graph
+and no final review: its findings are in `review.json` and `review.md`.
 
-**Cost**, a 20-claim graph: roughly 180 calls and 25–30 minutes on top of
-the pipeline. The review call is one long call at high effort.
+**Cost**, a 20-claim graph: roughly 80–150 calls on top of the pipeline,
+most of them the edits' own texts and checks and the sweep (20 isolation
+judgments plus whatever the edits changed). The review call is one long
+call at high effort.
+
+**Progress.** The review saves its progress in its output folder (never
+the run's checkpoint): the round-1 result and each permission verdict as
+they arrive, the state after the edits, the sweep and the final review.
+`--resume` skips what is saved; a crash inside the edits re-runs them (the
+permission verdicts are kept). `--plan-from <review.json>` reuses an
+earlier review's round-1 result (with its ledger) instead of a review
+call, to test the edits on a plan already read.
 
 ---
 

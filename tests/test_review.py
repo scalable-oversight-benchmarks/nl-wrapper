@@ -220,9 +220,15 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
     out = tmp_path / "review"
     res = R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
     assert hashlib.sha256(ck.read_bytes()).hexdigest() == ck_hash   # the run's own checkpoint
-    for f in ("decorated-causal-graph.json", "decorated-causal-graph.pre-review.json",
+    for f in ("reviewed-graph.json", "final-review.json", "final-review.md",
               "review.json", "review.md", "qc_report.json"):
         assert (out / f).exists(), f
+    assert (out / "reviewed-graph.json").read_text() == res["document"]
+    fr = json.loads((out / "final-review.json").read_text())
+    assert fr["verdict"] and fr["edits_committed"] == len(res["review"]["edits"])
+    assert {r["id"] for r in fr["round1_not_fixed"]} == {
+        r["id"] for r in res["qc_report"]["final_report"]["round1"] if r["outcome"] != "fixed"}
+    assert "# Final review" in (out / "final-review.md").read_text()
     new = json.loads(res["document"])
     edits = new["metadata"]["review"]["edits"]
     done = {a["type"] for e in edits for a in e["actions"]}
@@ -807,3 +813,220 @@ def test_add_edge_rewrites_a_co_cause_account_that_leans_on_the_new_cause(
     assert (x, y) in keys and (zs[0], y) in keys
     assert all((z, y) not in keys for z in zs[1:])          # not leaning: left alone
     assert any(f"{x} is now a cause of {y}" in n for _ks, n in written)
+
+
+@needs_pf
+def test_the_sweep_skips_plan_fidelity_on_claims_the_review_rewrote(plain_run, tmp_path,
+                                                                    monkeypatch):
+    """2026-10-30: a reviewed claim left its slot entry on purpose."""
+    st = _state(plain_run, tmp_path)
+    x = next(iter(st.d.planned), None)
+    if x is None:
+        pytest.skip("the mock run plans no slot entries")
+    planned0 = dict(st.d.planned)
+    st.edited.add(("node", x))
+    st.d.judged["plan_fidelity"] = {}        # the incremental sweep: judge every claim
+    seen = []
+    from nl_wrapper import qc as Q
+    real = Q.run_plan_fidelity_gate
+
+    def spy(cl, gl, planned, *a, **k):
+        seen.append(set(planned))
+        return real(cl, gl, planned, *a, **k)
+    monkeypatch.setattr(Q, "run_plan_fidelity_gate", spy)
+    out = R.sweep(st)
+    assert out["final"]["plan_fidelity_skipped"] == [x]
+    assert seen and all(x not in s for s in seen)
+    assert st.d.planned == planned0
+
+
+@needs_pf
+@pytest.mark.parametrize("flags, ok", [(1, True), (2, False)])
+def test_a_written_link_account_is_held_to_the_mechanism_check(plain_run, tmp_path,
+                                                               monkeypatch, flags, ok):
+    """2026-10-30: flagged once -> rewritten with the judge's reading;
+    flagged again -> the unit fails and nothing is kept."""
+    st = _state(plain_run, tmp_path)
+    k = next(iter(st.d.relations))
+    rel0 = dict(st.d.relations)
+    calls = []
+
+    def fake(st_, g, key):
+        if g == "mechanism":
+            calls.append(key)
+            if len(calls) <= flags:
+                return (["- no way the cause brings it about"], [{"note": "nearby fact"}],
+                        False)
+        return ([], [], False)
+    monkeypatch.setattr(R, "_recheck", fake)
+    notes = []
+    real = R._regen_relations
+
+    def spy(st_, keys, note):
+        notes.append(note)
+        return real(st_, keys, note)
+    monkeypatch.setattr(R, "_regen_relations", spy)
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="regen_relation",
+                                                          items=list(k))))
+    assert R.execute_unit(st, units[0]) is ok
+    assert calls == [k, k] and len(notes) == 2
+    assert "no way the cause brings it about" in notes[1]
+    if not ok:
+        assert "no mechanism" in units[0][0].reason and st.d.relations == rel0
+
+
+@needs_pf
+def test_a_claim_rewrite_carries_the_reviews_plan_anchor(plain_run, tmp_path, monkeypatch):
+    st = _state(plain_run, tmp_path)
+    x = "K"
+    st.d.planned = {**(st.d.planned or {}), x: "the material planned for K"}
+    seen = []
+    real = st.d.reannotate
+
+    def spy(cid, only, feedback, *a, **kw):
+        seen.append(feedback)
+        return real(cid, only, feedback, *a, **kw)
+    monkeypatch.setattr(st.d, "reannotate", spy)
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
+    assert R.execute_unit(st, units[0])
+    assert "the material planned for K" in seen[0]
+    assert "leave the rest of your claim as written" in seen[0]
+
+
+@needs_pf
+def test_a_shifted_reports_strength_sentence_is_rewritten(plain_run, tmp_path, monkeypatch):
+    """Junction 9 F6 (2026-10-30): the clause carries strength only; kept,
+    it read the old step with an invented fact talking it down."""
+    st = _state(plain_run, tmp_path)
+    x = next(n for n in st.d.evidence_texts
+             if R.report_band(causal_graph_lr(st, n))[1] < 6)
+    cur = R.report_band(causal_graph_lr(st, x))[1]
+    seen = []
+    real = R.rewrite_effect
+
+    def spy(st_, n, instruction):
+        seen.append((n, instruction))
+        return real(st_, n, instruction)
+    monkeypatch.setattr(R, "rewrite_effect", spy)
+    units, _ = _run(st, _finding(1, "major", ReviewAction(
+        type="shift_report", items=[x], to_band=R.BAND_NAMES[cur + 1])))
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert seen and seen[0][0] == x and "STRENGTH changed" in seen[0][1]
+
+
+def causal_graph_lr(st, x):
+    from nl_wrapper import causal_graph as cg
+    p1, p0 = cg.report_rows(cg.graph_from_document(st.doc), x)
+    return p1 / p0
+
+
+@needs_pf
+def test_plan_fidelity_stays_out_of_the_reviewers_ledger(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    final = {"plan_fidelity_gate": {"advisory": [{"node": "K", "note": "drifted"}]},
+             "edge_gate": {"remaining": [{"source": "A0", "target": "A1", "note": "x"}]}}
+    checks = {p["check"] for p in R.findings_list(st.d, final)}
+    assert "plan_fidelity_gate" not in checks and "edge_gate" in checks
+
+
+def test_report_only_and_cold_runs_write_no_reviewed_graph():
+    for review in ({"report_only": True}, {"report_only": True, "cold": True},
+                   {"skipped": "60 claims > 50"}):
+        files = R.output_files("{}", review, {}, "# md")
+        assert set(files) == {"review.json", "review.md"}
+
+
+def _counting(client):
+    kinds = []
+    real = client._mock
+
+    def mock(kind, schema, system, user):
+        kinds.append(kind)
+        return real(kind=kind, schema=schema, system=system, user=user)
+    client._mock = mock
+    return kinds
+
+
+@needs_pf
+def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypatch):
+    """2026-10-30: a crash in the sweep costs neither the review call, the
+    permission checks nor the edits."""
+    from nl_wrapper import pipeline
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    out = tmp_path / "review"
+    real_sweep = R.sweep
+
+    def crash(st):
+        raise RuntimeError("the sweep crashed")
+    monkeypatch.setattr(R, "sweep", crash)
+    with pytest.raises(RuntimeError):
+        R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
+    assert (out / "review_progress.json").exists() and (out / "review_state.pkl").exists()
+    monkeypatch.setattr(R, "sweep", real_sweep)
+    client = _client(doc)
+    kinds = _counting(client)
+    res = R.review_folder(plain_run, client, out=out, log=lambda *_: None, resume=True)
+    # the final review finished beside the crashed sweep and was saved; only
+    # the sweep's checks run again
+    assert "review" not in kinds and "review_permission" not in kinds
+    assert "review_edit" not in kinds and any(k.startswith("qc_") for k in kinds)
+    assert res["review"]["edits"] and res["review"]["round1"]["findings"]
+    assert (out / "reviewed-graph.json").exists()
+    # every stage saved: a second resume makes no call at all
+    client = _client(doc)
+    kinds = _counting(client)
+    res2 = R.review_folder(plain_run, client, out=out, log=lambda *_: None, resume=True)
+    assert kinds == [] and res2["document"] == res["document"]
+
+
+@needs_pf
+def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path):
+    from nl_wrapper import pipeline
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    out = tmp_path / "review"
+    R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, report_only=True)
+    with pytest.raises(SystemExit):
+        R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, resume=True,
+                        seed=7)
+
+
+@needs_pf
+def test_plan_from_reuses_an_earlier_reviews_round1(plain_run, tmp_path):
+    from nl_wrapper import pipeline
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    first = R.review_folder(plain_run, _client(doc), out=tmp_path / "ro", report_only=True,
+                            log=lambda *_: None)
+    client = _client(doc)
+    kinds = _counting(client)
+    res = R.review_folder(plain_run, client, out=tmp_path / "ed", log=lambda *_: None,
+                          plan_from=tmp_path / "ro" / "review.json")
+    assert kinds.count("review") == 1           # the final review only
+    assert [f["id"] for f in res["review"]["round1"]["findings"]] == \
+        [f["id"] for f in first["review"]["round1"]["findings"]]
+    assert res["review"]["round1"]["ledger"] == first["review"]["round1"]["ledger"]
+
+
+@needs_pf
+def test_the_sweep_rejudges_only_what_changed_and_isolation_everywhere(plain_run, tmp_path,
+                                                                       monkeypatch):
+    """2026-10-30: an item the pipeline signed off keeps its verdict unless
+    its inputs changed; isolation re-judges every claim."""
+    st = _state(plain_run, tmp_path)
+    assert any(st.d.judged.values())             # the pipeline's sign-offs are loaded
+    n_claims = len(st.d.iso_ctx)
+    k = next(iter(st.d.relations))
+    # an advisory the pipeline left on an untouched link is carried over
+    other = next(kk for kk in st.d.relations if kk != k)
+    st.pre_final = {"edge_gate": {"remaining": [], "advisory": [
+        {"source": other[0], "target": other[1], "note": "old advisory", "advisory": True}]}}
+    st.d.relations[k] = st.d.relations[k] + " "     # the link's text changed
+    out = R.sweep(st)
+    counts = out["final"]["sweep"]
+    iso = counts["isolation_gate"]
+    assert iso["rejudged"] == n_claims and iso["kept"] == 0
+    assert counts["edge_gate"]["rejudged"] == 1          # only the rewritten link
+    assert counts["edge_gate"]["kept"] == len(st.d.relations) - 1
+    carried = [f for f in out["final"]["edge_gate"]["advisory"] if f.get("carried_over")]
+    assert [(f["source"], f["target"]) for f in carried] == [other]
+    assert counts["credence_gate"]["rejudged"] == 0      # no claim or starting text changed

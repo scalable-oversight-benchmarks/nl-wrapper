@@ -467,8 +467,10 @@ your action is refused. Name a target scale step, never a raw number.
 
 **Number edits** (critical or major findings only: a minor finding changes
 nothing a judge concludes, so the model never moves for it). The written
-text is left as it is. The template and numeric texts follow the new
-number, and the claim's starting credence is kept fixed automatically.
+text is left as it is, except a report's strength sentence ("Given this,
+…"), which carries strength only and is rewritten for the new number,
+dropping any fact of its own. The template and numeric texts follow the
+new number, and the claim's starting credence is kept fixed automatically.
 The numbers are the answer key: an edit that moves the hypothesis too far
 where the game ends, alone or with the edits before it, is refused, and
 the text is fitted to the number instead (your fallback if it is a text
