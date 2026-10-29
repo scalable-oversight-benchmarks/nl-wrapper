@@ -48,8 +48,8 @@ QC_ROUNDS_DEFAULT = (3, 3, 3)
 
 
 def qc_round_limits(qc_rounds=QC_ROUNDS_DEFAULT):
-    """(planning, claims, texts) — the repair-round caps of the strand-topic
-    audit, the claim checks and the text checks — from a 3-sequence, an
+    """(planning, claims, texts) — the repair-round caps of stage 1's plan
+    check (its replans), the claim checks and the text checks — from a 3-sequence, an
     "R1,R2,R3" string, or a single N (N for all three). 0 judges and
     reports without repairing."""
     if isinstance(qc_rounds, str):
@@ -702,7 +702,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         ckpt=p["save_ckpt"], fuzzy=fuzzy,
         extras_out=extras, log=log, plan_fidelity=plan_fidelity)
     qc_report = structure_qc_report(qc_report)
-    # the strand-topic audit's rounds (stage 1) join the phases' record
+    # stage 1's plan-check rounds join the phases' record
     rounds = getattr(p["topic"], "subtopic_rounds", None) or []
     qc_report.setdefault("qc_rounds", {}).setdefault("requested", {})["planning"] = limits[0]
     qc_report["qc_rounds"].setdefault("run", {})["planning"] = sum(
@@ -1597,7 +1597,7 @@ def main():
     ap.add_argument("--qc-rounds", type=qc_round_limits,
                     default=QC_ROUNDS_DEFAULT, metavar="R1,R2,R3",
                     help="repair-round caps of the three QC phases: the "
-                         "strand-topic audit, the claim checks, the text "
+                         "stage-1 plan check's replans, the claim checks, the text "
                          "checks (default 3,3,3). Each phase judges, "
                          "repairs its findings by an edit plan (deferring "
                          "what waits on a changing text), and re-judges "

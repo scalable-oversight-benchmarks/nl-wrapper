@@ -131,7 +131,7 @@ could not fix carries `metadata.unresolved`, one line per issue.
 | `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations) |
 | `decoration_checkpoint.json` | progress checkpoint (`--resume`): the topic as soon as stage 1 ends, then every generated text and judgment |
 | `stage1_state.json` | stage 1's working state, saved after every planning step, so `--resume` continues a plan it was in the middle of |
-| `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to |
+| `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to; columns a backend may fill besides (`notional_usd`, `effort`, `retries`, `timeouts`, `waited_s`, and `error` on a failed call) |
 
 With `--review`, the folder also holds `decorated-causal-graph.pre-review.json`
 and `qc_report.pre-review.json` (the pipeline's output before the review),
@@ -193,11 +193,15 @@ about once its causes are known. A **shape audit** first judges each
 strand as a whole (one whose entries read a single object); a flagged
 strand is rewritten once — every slot of it — and audited again. The **plan check** then judges every slot's
 entry against the entries it must stay independent of (one call per slot,
-in parallel), beside an audit of the entries' wording (argumentative
-entries, entries pointing at unlinked slots). Each finding goes to ONE
-slot — for a linked pair, the slot the judgments say carries the link —
-and a replan rewrites only those slots, each shown the findings it was
-part of before; a pair gets at most two rewrites. Up to the first
+in parallel), beside an audit of the entries (one pointing at a slot it
+is not linked to; a drawn link the two entries do not carry, a gate that
+acts on its link's outcome by itself included) and the **definition
+check** on every planned definition (the claim phase's definition judge,
+on the entries). Each finding goes to ONE
+slot — for a linked pair, the slot the judgments say carries the link; a
+part that is no genuine condition of its whole goes to the whole and the
+part together — and a replan rewrites only those slots, each shown the
+findings it was part of before; a pair gets at most three rewrites. Up to the first
 `--qc-rounds` cap (default 3) replans; the plan with the fewest findings is
 kept, and findings still open reach the matching claim's writer as plan
 notes.
@@ -207,9 +211,11 @@ the causes above it first (each outcome before its causes), then the
 effects below it (each cause before its effects). Each call sees the case
 so far, the claim's neighbourhood, its own planned material and plan notes
 (never another slot's entry) and which claims share
-its strand, and writes the proposition together with the relations of the
-edges it narrates; claim repairs are steered back to the same planned
-material. Definitional wholes
+its strand, and writes the proposition — the planned material's fact, in
+its own words — together with the relations of the edges it narrates. A
+claim repair goes back to the same planned material where the claim had
+drifted from it, and leaves it only when the finding is about the
+material itself. Definitional wholes
 and parts get wording for their own rule only (AND: necessary conditions;
 OR: sufficient ones); every claim and text stays in the case's world, its
 main topic and one period (no sonar in a world of sail); a claim states
@@ -235,8 +241,9 @@ whose judgment read a text that is changing this round waits for the next
 pass rather than being repaired on a stale verdict. Each chosen claim is
 rewritten once per round with all its findings, as an edit of just the
 words that carry them when that is enough (a whole rewrite otherwise),
-claims one at a time so each sees the current case; everything the
-changed claims touch is judged again. Up to the second `--qc-rounds` cap
+claims one at a time so each sees the current case (a definition's whole
+before the parts rewritten with it, so they fit its new wording);
+everything the changed claims touch is judged again. Up to the second `--qc-rounds` cap
 (default 3) rounds, plus one more when the last one left findings waiting
 that were never attempted; then the claims are **frozen**.
 
@@ -280,8 +287,8 @@ recorded in `qc_report.json` and as `metadata.unresolved` on the item.
 | source variety, observation overlap | one named source behind two texts; a report that repeats its own claim | rewrite the report |
 | constituent screen | a part text that points at other parts, or says the part IS the whole | rewrite the part text |
 | starting-credence echo | a starting-credence text that states only its band (the writer's fallback, or a blurb shrunk to "very unlikely, starting out") | rewrite the text with a reason |
-| entity register (one extraction call) | one source — under any name — behind several reports | rewrite the reports |
-| warnings only | names given two forms or places, an invented thing in two strands, model vocabulary, endings repeated across texts | reported |
+| entity register (one extraction call) | one source — under any name — behind several reports (a place is where a source is, never a source) | rewrite the reports |
+| warnings only | names given two forms or places, an invented thing in two strands, model vocabulary (not a word the case's own claims use), endings repeated across texts | reported |
 
 **Judged checks** — blind: the judge sees the text, never the numbers.
 Every judged check uses the same rule: one judgment; if it flags, one
@@ -291,7 +298,10 @@ advisory. A passing item costs one call. Claim checks run
 in the claim phase, text checks in the text phase. Every claim repair
 keeps the claim's other facts, actors and records and changes only what
 the finding names (a restatement, or a claim that cannot bring its
-outcome about, needs a different claim).
+outcome about, needs a different claim). A repair for a thing shared
+across strands replaces it with one of the strand's own, never a thing the
+claim shares with a claim it is linked to (for a gate, the cause and
+outcome of the link it gates).
 
 | Check | Question |
 |---|---|
@@ -300,14 +310,16 @@ outcome about, needs a different claim).
 | gate family | Is a gate independent of the cause it modulates — learning the gate makes the cause neither likelier nor less likely? |
 | definition | On the claims, before any part text exists: does each part fit the rule (necessary / sufficient), and does any contradict the whole? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. Exceptions: an ordinary circumstance in which the whole holds while a part fails (AND; for OR the part holds while the whole fails), or in which every part holds and the whole fails (AND; for OR every part fails and the whole holds) — the parts must settle the whole. A misfit the parts alone cannot fix (not necessary, not sufficient, not settled) rewrites the whole with its parts |
 | cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired |
-| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported only, never repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims |
+| isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported only, never repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims. A claim is judged again when it, an ancestor, or a claim its last judgment linked it to changes |
+| plan fidelity | Off unless `--plan-fidelity`. Does each claim still state its planned material's fact — the same, adjusted as a writing rule requires, or a different fact? Measured and reported only (how far the claims drifted from the plan), never repaired; one call per planned claim |
 | constituent | Does any part text leak the others? |
 | edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
+| mechanism | Is the relation about its two claims as stated, or a fact near one of them (another object, class, party or step)? Does it give a way the cause as stated brings the outcome about — all of it — through a process the case states or a reader can take for granted? Regenerates the relation, never a claim |
 | link consistency | Read together, do any two of one outcome's link texts assume opposite things about the same unstated fact? Both texts are rewritten |
 | gate text | Which factors does it convey while the gate holds? Which change does it describe, and does the gate's condition produce it? |
 | credence | Which probability does the starting-credence text convey? Does it rest on another claim's content, or invent a fact of the case (the setting and every claim are in the judge's prompt; the setting is fair ground)? |
 | evidence | Which factor does the report convey for its claim? |
-| observation | Screening off: with its own claim settled true or false, would the report still change the view of any other claim, the hypothesis included? Does it presuppose or contradict another claim, share another report's source, or re-assert or deny its own claim? A report "dramatic" or stronger against its claim may read as a denial  Direction: read as stated with its claim, does the observation point the way its number does? ("neither" is advisory)|
+| observation | Does the report presuppose or contradict another claim, share another report's source, or re-assert or deny its own claim? A report "dramatic" or stronger against its claim may read as a denial. Direction: read as stated with its claim, does the observation point the way its number does? ("neither" is advisory). Screening off, its own call beside this one: supposing its own claim known true, then known false, does the report still make any other claim likelier or less likely — the question in dispute above all, named first in the judge's prompt? |
 
 A factor check passes within one band of the numbers, in the right
 direction; a confirmed miss reports the median of its missing judgments.
@@ -421,7 +433,7 @@ python -m nl_wrapper <document.json> [options]
                             frame the hypothesis as a negation or not
   --hypothesis ID           the debated variable, for a document that names none
   --qc / --no-qc            judged checks and repair (default on; screens always run)
-  --qc-rounds R1,R2,R3      repair-round caps: strand-topic audit, claims,
+  --qc-rounds R1,R2,R3      repair-round caps: stage-1 replans, claims,
                             texts (default 3,3,3; 0 = judge and report only;
                             N = N,N,N)
   --mode fuzzy|nonfuzzy     full decoration (default), or propositions only
@@ -440,6 +452,9 @@ python -m nl_wrapper <document.json> [options]
   --batch                   provider batch APIs (half price, slower)
   --resume                  continue from <out>/decoration_checkpoint.json
                             (and stage1_state.json): nothing is planned twice
+  --plan-fidelity           also measure how far each claim drifted from its
+                            stage-1 slot entry (one call per planned claim;
+                            reported, never repaired; default off)
   --review                  the whole-graph review as a last stage (default off)
   --review-seed N           seed of the noise in the numbers a review shift sets
   --mock                    offline oracle, no API key
