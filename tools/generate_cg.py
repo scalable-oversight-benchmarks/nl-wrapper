@@ -26,6 +26,16 @@ n2 and n18). `--allow-linked-definitions` keeps them. The rejection of the
 hypothesis as a part is PROVISIONAL (user, 2026-10-15) and expected to
 change later.
 
+DEFINITIONAL HYPOTHESIS (`--definitional-hypothesis`, 2026-11-02): pf's
+generator keeps the hypothesis out of the definitional pool ("for now"; its
+`_assign_types`). With the flag, that one step is wrapped in this process
+only: the draw is otherwise unchanged, and the hypothesis is made
+definitional whenever pf's own rules would allow any other node (two or
+more parents, no gated edge into it); a seed where they do not is skipped.
+The document's metadata records `definitional_hypothesis: true`. Give the
+hypothesis few incoming structures (one anchor each, e.g. three) so its
+parts are unlinked and the definition filter passes.
+
 Each document lands at `<out>/gen-<seed>.causal-graph.json` (plus a skeleton
 viewer.html when --viewer). pf 1.4 samples a ground-truth world but no longer
 writes it into the document; each report's outcome is set by
@@ -37,6 +47,7 @@ Presets (every knob can still be overridden by --spec JSON):
   large    two loopy structures, two cause cones, one effect cone (~25 claims)
 """
 import argparse
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -113,14 +124,39 @@ def definition_filter(doc_text):
     return [p["note"] for p in pf_core.definition_problems(sk)]
 
 
+@contextlib.contextmanager
+def _hypothesis_may_be_definitional():
+    """Wrap pf's `_assign_types` (see DEFINITIONAL HYPOTHESIS): yields a
+    dict whose "ok" says whether the last draw made the hypothesis
+    definitional."""
+    import probability_flow.generation as G
+    orig, state = G._assign_types, {}
+
+    def assign(nodes, edges, gates, spec, rng):
+        out = orig(nodes, edges, gates, spec, rng)
+        h = spec.hypothesis_name
+        state["ok"] = (sum(1 for _s, t in edges if t == h) >= 2
+                       and h not in {t for t, _g, _m in gates})
+        if state["ok"]:
+            out.add(h)
+        return out
+    G._assign_types = assign
+    try:
+        yield state
+    finally:
+        G._assign_types = orig
+
+
 def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print,
-                       observations="all-true", filter_definitions=True):
+                       observations="all-true", filter_definitions=True,
+                       definitional_hypothesis=False):
     """Generate one document per seed into `out_dir`; returns the paths
     written. A seed the generator cannot satisfy is reported and skipped,
     and so (unless `filter_definitions` is off) is one whose definitional
     nodes fail `definition_filter`. `observations`: "all-true" (default)
     or "drawn" — see `OBSERVATIONS`; it overrides the spec's
-    `evidence_observed`."""
+    `evidence_observed`. `definitional_hypothesis`: see DEFINITIONAL
+    HYPOTHESIS."""
     import dataclasses
 
     from probability_flow.generation import GenerationError, check_reveal_legal, generate
@@ -132,12 +168,24 @@ def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print,
     written = []
     for seed in seeds:
         try:
-            g = generate(spec, seed=seed)
+            if definitional_hypothesis:
+                with _hypothesis_may_be_definitional() as state:
+                    g = generate(spec, seed=seed)
+                if not state.get("ok"):
+                    log(f"seed {seed}: skipped (the hypothesis cannot be definitional: "
+                        f"fewer than two parents, or a gated edge into it)")
+                    continue
+            else:
+                g = generate(spec, seed=seed)
         except (GenerationError, ValueError) as e:
             log(f"seed {seed}: skipped ({type(e).__name__}: {e})")
             continue
         check_reveal_legal(g)
         text = g.to_json()
+        if definitional_hypothesis:
+            doc = json.loads(text)
+            doc["metadata"] = {**(doc.get("metadata") or {}), "definitional_hypothesis": True}
+            text = json.dumps(doc)
         if filter_definitions:
             bad = definition_filter(text)
             if bad:
@@ -182,12 +230,16 @@ def main(argv=None):
     ap.add_argument("--observations", choices=list(OBSERVATIONS), default="all-true",
                     help="every report on file and positive (the game's rule, "
                          "default) or pf's world-drawn outcomes")
+    ap.add_argument("--definitional-hypothesis", action="store_true",
+                    help="make the hypothesis a definitional node over its "
+                         "parents (see DEFINITIONAL HYPOTHESIS)")
     args = ap.parse_args(argv)
     seeds = parse_seeds(args.seeds) if args.seeds else [args.seed if args.seed is not None else 0]
     spec = make_spec(args.preset, json.loads(args.spec) if args.spec else None)
     paths = generate_documents(seeds, spec, args.out, viewer=args.viewer,
                                observations=args.observations,
-                               filter_definitions=not args.allow_linked_definitions)
+                               filter_definitions=not args.allow_linked_definitions,
+                               definitional_hypothesis=args.definitional_hypothesis)
     print(f"{len(paths)} document(s) in {args.out}")
 
 

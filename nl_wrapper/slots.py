@@ -95,6 +95,17 @@ _STAKES = ("no motive, opportunity, payoff or risk of being found out over "
            "it brings about)")
 
 
+def hyp_definition(sk):
+    """(operator, parts) when the hypothesis is a definition's WHOLE (pf's
+    generator leaves it out of definitions; tools/generate_cg.py
+    --definitional-hypothesis makes one), else None. Its parts are the
+    hypothesis spelled out, not neutral conditions of a further fact: their
+    role (`_role`), the sketch's opening (`sketch_lines`) and stage 1's
+    definition check (topic_select.check_hyp_definition) say so — and only
+    for such a graph."""
+    return sk["defs"].get(sk["hyp"])
+
+
 def role(sk, n):
     """A slot's ROLE in the case, from the graph: what its entry may carry
     and through which slots it reaches the hypothesis — the planner's
@@ -176,6 +187,29 @@ def _role(sk, n):
         return (f"inside a gate strand: it bears on nothing outside the strand "
                 f"except through its gate; {path(n)} — {_STAKES}")
     wholes = [w for w, (_o, ps) in sk["defs"].items() if n in ps]
+    if hyp in wholes:
+        # a part of the HYPOTHESIS's definition (gen-416 r1, 2026-11-02: under
+        # the neutral-part role all three parts became background facts —
+        # "nothing follows about Folio Lambda being taken")
+        op, parts = sk["defs"][hyp]
+        others = [x for x in parts if x != n]
+        what = (f"one of the CONDITIONS THAT TOGETHER ARE the hypothesis: it "
+                f"holds exactly when every one of {_names(sk, parts)} does, so "
+                f"this entry states one component of what the hypothesis itself "
+                f"asserts — its own share of it, in the hypothesis's terms — and "
+                f"with this one false the hypothesis fails"
+                if op == "and" else
+                f"one of the WAYS THE HYPOTHESIS HOLDS: it holds exactly when at "
+                f"least one of {_names(sk, parts)} does, so this entry states "
+                f"one full way for what the hypothesis asserts to be so, in the "
+                f"hypothesis's terms")
+        return (f"{what}; NOT a neutral condition — these parts are the "
+                f"hypothesis spelled out; {_part_rule(sk, hyp, op)}; a separate "
+                f"fact from {_names(sk, others)}'s, never "
+                f"{_names(sk, others, 'or')}'s reason or consequence nor one of "
+                f"them again in other words — no motive, opportunity or payoff "
+                f"over the hypothesis (those are the material of its parts' "
+                f"causes)")
     if wholes:
         w = wholes[0]
         op, parts = sk["defs"][w]
@@ -252,7 +286,11 @@ def slot_line(sk, n):
                     f"{_names(sk, parts, 'and' if op == 'and' else 'or')} "
                     f"hold{'' if op == 'and' else 's'}")
     for w, (op, parts) in sk["defs"].items():
-        if n in parts:
+        if n in parts and w == sk["hyp"]:
+            bits.append("a part of THE HYPOTHESIS's definition ("
+                        + ("the hypothesis cannot hold without it" if op == "and"
+                           else "it is enough on its own for the hypothesis") + ")")
+        elif n in parts:
             bits.append(f"a part of definition {w} ("
                         + ("the whole cannot hold without it" if op == "and"
                            else "it is enough on its own for the whole") + ")")
@@ -308,6 +346,24 @@ def sketch_lines(sk):
              f"centre, not any strand's subject: at most one consequence slot "
              f"reads it directly (slots downstream of that one may follow "
              f"from what it reads)."]
+    hd = hyp_definition(sk)
+    if hd:
+        op, parts = hd
+        lines += ["", f"THE HYPOTHESIS IS A DEFINITION: it holds exactly when "
+                      f"{'every one' if op == 'and' else 'at least one'} of "
+                      f"{_names(sk, parts, 'and' if op == 'and' else 'or')} "
+                      f"hold{'s' if op == 'or' else ''}. Those slots ARE the "
+                      f"hypothesis spelled out — together their entries say no "
+                      f"more and no less than it asserts — so write them first, "
+                      f"from the hypothesis's own words: each "
+                      + ("one condition it cannot hold without, all of them "
+                         "together settling it" if op == "and" else
+                         "one full way for it to hold, and none of them holding "
+                         "leaving it false")
+                      + ". The rule that a definition's part is neutral on its "
+                        "own does not apply to them. The hypothesis has no causes "
+                        "of its own: the causes of its parts are the case's "
+                        "causes."]
     for s in sk["strands"]:
         lines += ["", f"[{s['label']}] {side.get(s['side'], side['up'])}"]
         lines += [slot_line(sk, n) for n in s["slots"]]

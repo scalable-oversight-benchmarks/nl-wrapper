@@ -1240,6 +1240,97 @@ def test_a_definitions_parts_are_neutral_alone_and_independent():
     assert "(OR): ONE fact of its own" in slots.role(slots.sketch(g("or")), "w")
 
 
+def _hyp_def_graph(op="and"):
+    """The hypothesis H defined over p and q, p with a cause c, H with an
+    effect e — and a second definition w over r and s acting on e."""
+    return {"nodes": [{"id": n, "hypothesis": n == "H"}
+                      for n in ("H", "p", "q", "c", "e", "w", "r", "s")],
+            "edges": [{"source": "c", "target": "p", "lr": 2.0},
+                      {"source": "H", "target": "e", "lr": 2.0},
+                      {"source": "w", "target": "e", "lr": 2.0}],
+            "conjunctions": [{"target": "H", "sources": ["p", "q"], "operator": op},
+                             {"target": "w", "sources": ["r", "s"], "operator": "and"}]}
+
+
+def test_parts_of_a_definitional_hypothesis_are_the_hypothesis_spelled_out():
+    """gen-416 r1 (2026-11-02): under the neutral-part role the hypothesis's
+    three parts became background facts. Its parts get a role of their own
+    — components of what the hypothesis asserts, never neutral — and the
+    sketch opens by saying the hypothesis IS that definition; another
+    definition's parts keep the neutral role, and a graph whose hypothesis
+    is no definition gets neither."""
+    sk = slots.sketch(_hyp_def_graph())
+    assert slots.hyp_definition(sk) == ("and", ["p", "q"])
+    r = slots.role(sk, "p")
+    assert r.startswith("one of the CONDITIONS THAT TOGETHER ARE the hypothesis: it "
+                        "holds exactly when every one of p and q does")
+    assert "NOT a neutral condition" in r and "NEUTRAL on its own" not in r
+    assert "never q's reason or consequence nor one of them again" in r
+    assert "a part of THE HYPOTHESIS's definition (the hypothesis cannot hold " \
+           "without it)" in slots.slot_line(sk, "p")
+    assert slots.role(sk, "r").startswith("a condition of w, NEUTRAL on its own")
+    head = "\n".join(slots.sketch_lines(sk))
+    assert "THE HYPOTHESIS IS A DEFINITION: it holds exactly when every one of p " \
+           "and q hold." in head
+    assert "The rule that a definition's part is neutral on its own does not " \
+           "apply to them" in head
+    sk_or = slots.sketch(_hyp_def_graph("or"))
+    assert slots.role(sk_or, "p").startswith("one of the WAYS THE HYPOTHESIS HOLDS")
+    assert "at least one of p or q holds" in "\n".join(slots.sketch_lines(sk_or))
+    plain = slots.sketch(G)
+    assert slots.hyp_definition(plain) is None
+    assert "THE HYPOTHESIS IS A DEFINITION" not in "\n".join(slots.sketch_lines(plain))
+
+
+def test_stage1_judges_the_hypothesiss_definition_only_when_it_is_one(monkeypatch):
+    """The claim phase can never rewrite the hypothesis, so a definitional
+    hypothesis's parts must fit it in stage 1: the definition judge runs on
+    the planned entries (again only when one changed); a misfit rewrites
+    EVERY part together, never edited in place, weighs like a pair with the
+    hypothesis, and is replanned PAIR_TRIES times before it is left as a
+    plan note. Any other definition is not judged here."""
+    from nl_wrapper import qc as qc_checks
+    calls = []
+
+    def fake(client, w, whole, texts, op="and", shared=None, linked=None):
+        calls.append((w, dict(texts)))
+        return [{"check": "definition_gate", "whole": w, "confirmed": True,
+                 "misfits": [{"part": "*", "kind": "not_settled", "note": "theft left open"}]}]
+    monkeypatch.setattr(qc_checks, "check_definition", fake)
+    g = _hyp_def_graph()
+    sk = slots.sketch(g)
+    ent = {"H": "the folio was stolen", "p": "it was shelved", "q": "it is gone",
+           "c": "c", "e": "e", "w": "w", "r": "r", "s": "s"}
+    judged = {}
+    found, unconf = topic_select.check_hyp_definition(None, g, sk, ent, judged)
+    assert [w for w, _t in calls] == ["H"] and len(found) == 1 and unconf == 0
+    assert topic_select.HYP_DEF_KEY not in judged
+    # a clean verdict is remembered: unchanged entries are not judged again
+    monkeypatch.setattr(qc_checks, "check_definition", lambda *a, **k: [])
+    assert topic_select.check_hyp_definition(None, g, sk, ent, judged) == ([], 0)
+    assert topic_select.HYP_DEF_KEY in judged
+    monkeypatch.setattr(qc_checks, "check_definition", lambda *a, **k: 1 / 0)
+    assert topic_select.check_hyp_definition(None, g, sk, ent, judged) == ([], 0)
+    # never for a hypothesis that is no definition
+    assert topic_select.check_hyp_definition(None, G, slots.sketch(G), ent, {}) == ([], 0)
+
+    f = _found(definitions=found)
+    assert topic_select._count(f) == 1 and topic_select._weight(f, sk) == 2
+    asg = topic_select.assign_changes(f, sk, None)
+    assert set(asg["by_slot"]) == {"p", "q"} and asg["definition"] == ["p", "q"]
+    assert not asg["edit"]
+    assert "the parts together: the parts together leave the hypothesis open " \
+           "(theft left open)" in asg["by_slot"]["p"][0]
+    notes = topic_select.finding_lines(f, sk)
+    assert set(notes) == {"p", "q"}
+    spent = {topic_select.DEF_TRIED: [0, 1, 2]}
+    asg = topic_select.assign_changes(f, sk, None, spent)
+    assert not asg["by_slot"] and topic_select.DEF_TRIED in asg["exhausted"]
+    back = topic_select._found_load(topic_select._found_dump(
+        {**f, "broken_links": [], "unconfirmed": 0, "judged_slots": 0, "flagged_in": set()}))
+    assert back["definitions"] == found
+
+
 def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
     """The entry audit's third question: a drawn link the entries do not
     carry (replay 8: n13 'notes made out at the shed office' is no

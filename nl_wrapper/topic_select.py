@@ -756,11 +756,14 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
     Returns {"pairs": {pair: finding}, "argumentative", "one_object" (always
     empty: a strand's shape is the shape phase's), "cross_refs",
     "broken_links", "unconfirmed", "judged_slots", "flagged_in" (the slots
-    whose own call raised a confirmed link)}. (A definition check ran here
-    on 2026-10-29 and was removed the same day: on the Pier 9 run it never
-    settled the definition in three replans and drew the replans away from
-    the independence findings stage 1 exists for; definitions are the claim
-    phase's definition gate's.)"""
+    whose own call raised a confirmed link), "definitions" (the hypothesis's
+    own definition, `check_hyp_definition`; empty for any other graph)}.
+    (A check of EVERY definition ran here on 2026-10-29 and was removed the
+    same day: on the Pier 9 run it never settled a definition in three
+    replans and drew the replans away from the independence findings stage
+    1 exists for; other definitions are the claim phase's definition gate's.
+    The hypothesis's own definition is checked here because the claim phase
+    can never repair it whole: the hypothesis is fixed.)"""
     from concurrent.futures import ThreadPoolExecutor
 
     from . import qc as qc_checks
@@ -770,15 +773,23 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
     def fp(a):
         return (ent.get(a), tuple(ent.get(x) for x in anc.get(a, ())))
     only = {a for a in ent if judged.get(a) != fp(a)}
+    hd = slots.hyp_definition(sk)
     if say:
         say(f"{label} started: {len(only)} slot(s) to judge in parallel, "
-            f"the entries' wording audited beside them")
-    with ThreadPoolExecutor(max_workers=2) as ex:
+            f"the entries' wording audited beside them"
+            + (", and the hypothesis's definition" if hd else ""))
+    with ThreadPoolExecutor(max_workers=3) as ex:
         iso = ex.submit(qc_checks.run_plan_isolation, client, graph, ent,
                         workers, only)
         aud = ex.submit(audit_plan, client, sk, hypothesis, plan, "entries")
+        # a definition is judged on the plain entries (the claims to be)
+        dfn = (ex.submit(check_hyp_definition, client, graph, sk,
+                         {**slots.entries_of(plan), sk["hyp"]: hypothesis}, judged)
+               if hd else None)
         (fails, ran), (argued, one_obj, xrefs, unconf, links) = \
             iso.result(), aud.result()
+        defs, def_unconf = dfn.result() if dfn else ([], 0)
+    unconf += def_unconf
     pairs, flagged_in = {}, set()
     for a in ran:
         rows = fails.get(a, [])
@@ -797,14 +808,109 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
                 pairs.setdefault(key, {"node": a, "held": f.get("held") or [],
                                        **x})
     return {"pairs": pairs, "argumentative": argued, "one_object": one_obj,
-            "cross_refs": xrefs, "broken_links": links, "unconfirmed": unconf,
-            "judged_slots": len(ran), "flagged_in": flagged_in}
+            "cross_refs": xrefs, "broken_links": links, "definitions": defs,
+            "unconfirmed": unconf, "judged_slots": len(ran),
+            "flagged_in": flagged_in}
+
+
+#: the `judged` key of the hypothesis's definition (slot keys are bare ids)
+HYP_DEF_KEY = "def:hypothesis"
+
+
+def check_hyp_definition(client, graph, sk, ent, judged):
+    """The claim phase's definition judge (`qc.check_definition`, read
+    plainly) on the hypothesis's OWN definition, as its PLANNED entries
+    stand — only when the hypothesis is a definition's whole
+    (`slots.hyp_definition`). The hypothesis is fixed, so the claim phase
+    can only move the parts: the parts must fit it before any claim is
+    written. Judged again only when an entry changed since it was judged
+    clean (`judged[HYP_DEF_KEY]`). Returns (confirmed findings — the
+    judge's misfit / overlap dicts —, unconfirmed flags)."""
+    from . import qc as qc_checks
+    hd = slots.hyp_definition(sk)
+    if not hd:
+        return [], 0
+    op, parts = hd
+    w = sk["hyp"]
+    if not all(p in ent for p in parts):
+        return [], 0
+    fp = (ent[w], tuple(ent[p] for p in parts))
+    if judged.get(HYP_DEF_KEY) == fp:
+        return [], 0
+    texts = {p: ent[p] for p in parts}
+    ups, linked = qc_checks.part_geometry(graph, texts)
+    shared = {k: [(u, ent.get(u, "")) for u in us] for k, us in ups.items()}
+    r = qc_checks._guard({"check": "definition_gate", "whole": w},
+                         lambda: qc_checks.check_definition(
+                             client, w, ent[w], texts, op=op or "and",
+                             shared=shared, linked=linked))
+    rows = r if isinstance(r, list) else ([r] if r else [])
+    if any(f.get("kind") == "gate_error" for f in rows):
+        return [], 0                        # no verdict: judged again next time
+    mine = [f for f in rows if f.get("confirmed")]
+    unconf = sum(len(f.get("misfits") or []) + len(f.get("overlaps") or [])
+                 for f in rows if f.get("advisory"))
+    if mine:
+        judged.pop(HYP_DEF_KEY, None)
+    else:
+        judged[HYP_DEF_KEY] = fp
+    return mine, unconf
+
+
+#: what each misfit means, as a replan line says it
+_DEF_MISFIT = {
+    "not_necessary": "the hypothesis could hold while this part fails — under "
+                     "AND every part is a condition it cannot hold without",
+    "not_sufficient": "this part could hold while the hypothesis fails — under "
+                      "OR every part on its own guarantees it",
+    "contradicts": "the part and the hypothesis cannot both hold as written",
+    "not_settled": "the parts together leave the hypothesis open",
+}
+
+
+def _def_items(findings):
+    """[(history key, flat item)] for every finding on the hypothesis's
+    definition: one per misfit ({"part", "kind", "note"}; part "*" when the
+    parts together do not settle it) and one per overlap ({"parts",
+    "carrier", "note"})."""
+    out = []
+    for f in findings.get("definitions") or ():
+        for m in f.get("misfits") or ():
+            out.append((("def", m["part"], m["kind"]),
+                        {"part": m["part"], "kind": m["kind"], "note": m.get("note", "")}))
+        for o in f.get("overlaps") or ():
+            a, b = o["parts"][:2]
+            out.append((("defo", a, b),
+                        {"parts": [a, b], "carrier": o.get("carrier", ""),
+                         "note": o.get("note", "")}))
+    return out
+
+
+def _def_line(sk, x):
+    """A finding on the hypothesis's definition, phrased against its rule."""
+    op, parts = slots.hyp_definition(sk)
+    rule = ("each part is a condition the hypothesis cannot hold without — the "
+            "condition it needs (a bound, a kind), never one particular way of "
+            "meeting it — and all of them together settle it" if op == "and" else
+            "each part on its own guarantees the hypothesis, and it cannot hold "
+            "when no part does")
+    head = (f"the hypothesis is defined over {', '.join(parts)} ({op.upper()}) "
+            f"in the sketch")
+    if "parts" in x:
+        a, b = x["parts"]
+        return (f"{head}, and its parts {a} and {b} are not separate facts: they "
+                f"share {x['carrier']!r} ({x['note']}) — each part holds or fails "
+                f"independently of the others")
+    who = "the parts together" if x["part"] == "*" else f"part {x['part']}"
+    return (f"{head}, and the entries do not fit its rule — {who}: "
+            f"{_DEF_MISFIT.get(x['kind'], x['kind'])} ({x['note']}). {rule}")
 
 
 def _count(findings):
     return (len(findings["pairs"]) + len(findings["argumentative"])
             + len(findings["one_object"]) + len(findings["cross_refs"])
-            + len(findings.get("broken_links") or ()))
+            + len(findings.get("broken_links") or ())
+            + len(_def_items(findings)))
 
 
 def _hyp_pairs(findings, sk):
@@ -814,8 +920,9 @@ def _hyp_pairs(findings, sk):
 
 def _weight(findings, sk):
     """A check's findings for choosing the plan to keep: a pair with the
-    hypothesis counts double — those are the links that matter most."""
-    return _count(findings) + _hyp_pairs(findings, sk)
+    hypothesis counts double — those are the links that matter most — and
+    so does a misfit of the hypothesis's own definition."""
+    return _count(findings) + _hyp_pairs(findings, sk) + len(_def_items(findings))
 
 
 def _link_line(sk, x):
@@ -879,6 +986,11 @@ def finding_lines(findings, sk, plan=None):
             f"to it: {x.note}")
     for x in findings.get("broken_links") or []:
         out.setdefault(x.where, []).append(_link_line(sk, x))
+    for _k, x in _def_items(findings):
+        named = x["parts"] if "parts" in x else (
+            list(slots.hyp_definition(sk)[1]) if x["part"] == "*" else [x["part"]])
+        for n in named:
+            out.setdefault(n, []).append(_def_line(sk, x))
     return out
 
 
@@ -888,6 +1000,9 @@ PAIR_TRIES = 3
 #: a slot KEPT while it sits in at least this many of a check's pairs is a
 #: hub: every slot changed for one of its pairs is warned off its subject
 HUB_PAIRS = 3
+#: the `tried` key of the hypothesis's definition: its parts are replanned
+#: for it at most PAIR_TRIES times, then it is left as a plan note
+DEF_TRIED = ("def", "hypothesis")
 
 
 def _finding_keys(findings):
@@ -905,6 +1020,8 @@ def _finding_keys(findings):
         out[("xref", x.where, x.other)] = x
     for x in findings.get("broken_links") or []:
         out[("link", x.where, x.other)] = x
+    for k, x in _def_items(findings):
+        out[k] = x
     return out
 
 
@@ -1022,6 +1139,19 @@ def assign_changes(findings, sk, plan, tried=None):
     for x in findings.get("broken_links") or []:
         by_slot.setdefault(x.where, []).append(_link_line(sk, x))
         edit_ok[x.where] = False
+    # the hypothesis's definition: its parts are rewritten TOGETHER for any
+    # finding on it (one part rewritten alone opens a loophole with the rest;
+    # the hypothesis itself is fixed), until DEF_TRIES replans have tried
+    defs = _def_items(findings)
+    if defs and len(tried.get(DEF_TRIED, [])) < PAIR_TRIES:
+        for n in slots.hyp_definition(sk)[1]:
+            by_slot.setdefault(n, []).extend(_def_line(sk, x) for _k, x in defs)
+            edit_ok[n] = False
+        chosen_def = list(slots.hyp_definition(sk)[1])
+    else:
+        chosen_def = []
+        if defs:
+            exhausted.append(DEF_TRIED)
     sits = {}
     for a, b in findings["pairs"]:
         for n in (a, b):
@@ -1033,7 +1163,8 @@ def assign_changes(findings, sk, plan, tried=None):
                     and sits[h] >= HUB_PAIRS):
                 hubs.setdefault(pick, {})[h] = sits[h]
     return {"by_slot": by_slot, "pairs": chosen, "exhausted": exhausted,
-            "hubs": hubs, "edit": {n for n, ok in edit_ok.items() if ok and n in by_slot}}
+            "hubs": hubs, "edit": {n for n, ok in edit_ok.items() if ok and n in by_slot},
+            "definition": chosen_def}
 
 
 def _why(sk, key, f, n):
@@ -1050,6 +1181,8 @@ def _why(sk, key, f, n):
         return f"pointed at {name(key[2])}: {_clip(f.note)}"
     if key[0] == "obj":
         return f"its strand read as one object: {_clip(f.note)}"
+    if key[0] in ("def", "defo"):
+        return f"the hypothesis's definition did not fit: {_clip(f['note'])}"
     return f"argumentative: {_clip(f.note)}"
 
 
@@ -1130,6 +1263,9 @@ def remember(history, findings, sk, plan, rnd):
             line = f"[{key[1]}] reads as successive states of one object: {f.note}"
         elif key[0] == "link":
             names, line = [key[1]], _link_line(sk, f)
+        elif key[0] in ("def", "defo"):
+            # every part is rewritten for it, so every part remembers it
+            names, line = list(slots.hyp_definition(sk)[1]), _def_line(sk, f)
         else:
             names = [key[1]]
             line = (f"{key[1]} points at {key[2]}, which the sketch does not "
@@ -1301,6 +1437,18 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
                "never cut off from its own causes or effects — and still covers "
                "what the slots marked \"clean now\" rest on: a slot that holds "
                "it as a cause stays clean only so."]
+    if asg.get("definition"):
+        op, parts = slots.hyp_definition(sk)
+        fb += ["", f"THE HYPOTHESIS'S DEFINITION did not fit, so its parts "
+                   f"{', '.join(parts)} are rewritten TOGETHER here — write them "
+                   f"as one set, from the hypothesis's own words, so that "
+                   + ("together they settle it and it cannot hold without any "
+                      "one of them" if op == "and" else
+                      "any one of them makes it true and it cannot hold with "
+                      "none of them")
+                   + ". The hypothesis's text is fixed: only its parts move. "
+                     "Each part still keeps every link its line names real and "
+                     "passes THE TEST against every slot its line lists."]
     return "\n".join(fb), set(by_slot), asg
 
 
@@ -1325,6 +1473,7 @@ def _found_dump(f):
             "one_object": [x.model_dump() for x in f["one_object"]],
             "cross_refs": [x.model_dump() for x in f["cross_refs"]],
             "broken_links": [x.model_dump() for x in f.get("broken_links") or []],
+            "definitions": list(f.get("definitions") or []),
             "unconfirmed": f.get("unconfirmed", 0),
             "judged_slots": f.get("judged_slots", 0),
             "flagged_in": sorted(f.get("flagged_in") or ())}
@@ -1337,6 +1486,7 @@ def _found_load(d):
             "one_object": [PlanFlag(**x) for x in d["one_object"]],
             "cross_refs": [PlanFlag(**x) for x in d["cross_refs"]],
             "broken_links": [PlanFlag(**x) for x in d.get("broken_links") or []],
+            "definitions": list(d.get("definitions") or []),
             "unconfirmed": d["unconfirmed"], "judged_slots": d["judged_slots"],
             "flagged_in": set(d["flagged_in"])}
 
@@ -1544,6 +1694,8 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                            "one_object": len(found["one_object"]),
                            "cross_refs": len(found["cross_refs"]),
                            "broken_links": len(found.get("broken_links") or ()),
+                           **({"definition_misfits": len(_def_items(found))}
+                              if slots.hyp_definition(sk) else {}),
                            "unconfirmed": found["unconfirmed"],
                            "judged_slots": found["judged_slots"],
                            "repaired": repair, "incumbent": nxt["inc"],
@@ -1555,6 +1707,8 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                 f"{len(found['argumentative'])} argumentative entr(ies), "
                 f"{len(found['cross_refs'])} cross-reference(s), "
                 f"{len(found.get('broken_links') or ())} broken link(s)"
+                + (f", {len(_def_items(found))} misfit(s) of the hypothesis's "
+                   f"definition" if slots.hyp_definition(sk) else "")
                 + verdict
                 + (" — replanning" if repair else
                    "" if not n else " — left as plan notes"))
@@ -1580,6 +1734,8 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
             break
         for key, slot in asg["pairs"].items():
             tried.setdefault(key, []).append(slot)
+        if asg.get("definition"):
+            tried.setdefault(DEF_TRIED, []).append(rnd)
         say(f"replan {rnd + 1} started: {n} finding(s), assigned to "
             f"{len(allowed)} slot(s)"
             + (f" ({len(asg['edit'])} edited in place)" if asg.get("edit") else "")
@@ -1641,6 +1797,15 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
         user = gating.stage1_count_line(
             sides.count("up"), n_uc, gated, n_effect=sides.count("down"),
             n_mixed=sides.count("mixed"))
+        hd = slots.hyp_definition(slots.sketch(graph))
+        if hd:
+            user += (f"\nThe HYPOTHESIS is a DEFINITION over {len(hd[1])} parts "
+                     f"({hd[0].upper()}): choose one that is exactly "
+                     + (f"the combination of {len(hd[1])} separate conditions, true "
+                        f"only when all of them hold (a term defined by its "
+                        f"elements)" if hd[0] == "and" else
+                        f"what any one of {len(hd[1])} separate ways would make "
+                        f"true, and false when none holds"))
         if domain_hint:
             user += f"\nDomain hint from the user: {domain_hint}"
         if tone_hint:
