@@ -726,7 +726,7 @@ def test_a_number_edit_over_the_impact_limit_fits_the_text_instead(plain_run, tm
 
 
 @needs_pf
-def test_the_round_limit_counts_the_edits_already_committed(plain_run, tmp_path):
+def test_the_total_limit_counts_the_edits_already_committed(plain_run, tmp_path):
     st = _state(plain_run, tmp_path)
     (s1, t1), (s2, t2) = [k for k in st.d.emap if R.link_band(st.d.emap[k]) is not None][:2]
 
@@ -739,7 +739,7 @@ def test_the_round_limit_counts_the_edits_already_committed(plain_run, tmp_path)
     assert st.edits[-1]["impact"]["round_shift_bits"] <= R.MODEL_MAX_SHIFT_BITS
     st.h_start = 0.001                   # as if earlier edits had moved it far
     u = shift(2, s2, t2)
-    assert R.execute_unit(st, u) is False and "the round so far" in u[0].reason
+    assert R.execute_unit(st, u) is False and "the review so far" in u[0].reason
 
 
 @needs_pf
@@ -974,7 +974,8 @@ def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypat
     monkeypatch.setattr(R, "sweep", crash)
     with pytest.raises(RuntimeError):
         R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
-    assert (out / "review_progress.json").exists() and (out / "review_state.pkl").exists()
+    r1 = out / "round-1"
+    assert (r1 / "review_progress.json").exists() and (r1 / "review_state.pkl").exists()
     monkeypatch.setattr(R, "sweep", real_sweep)
     client = _client(doc)
     kinds = _counting(client)
@@ -999,6 +1000,10 @@ def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path):
     out = tmp_path / "review"
     R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, report_only=True)
     with pytest.raises(SystemExit):
+        R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, resume=True,
+                        report_only=True, seed=7)
+    R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
+    with pytest.raises(SystemExit):                 # a round's progress, likewise
         R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, resume=True,
                         seed=7)
 
@@ -1305,3 +1310,157 @@ def test_a_shifted_report_that_reads_past_its_new_step_goes_to_the_step_it_reads
     monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
     assert R.execute_unit(st, alts[0]), alts[0][0].reason
     assert R.report_band(causal_graph_lr(st, x))[1] == cur + 4
+
+
+# ── rounds (user, 2026-11-02) ───────────────────────────────────────────────
+
+def _shift(st, i, k, up=True):
+    cur = R.link_band(st.d.emap[k])
+    to = cur + 1 if (up and cur < 6) or cur == 0 else cur - 1
+    return _finding(i, "major", ReviewAction(type="shift_weight", items=list(k),
+                                             to_band=R.BAND_NAMES[to]))
+
+
+@needs_pf
+def test_a_later_round_never_undoes_an_earlier_rounds_number_edit(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    k = next(k for k in st.d.emap if R.link_band(st.d.emap[k]) not in (None, 0, 6))
+    b0 = R.link_band(st.d.emap[k])
+    units, _ = _run(st, _shift(st, 1, k, up=True))
+    assert R.execute_unit(st, units[0])
+    assert st.history.moves[("w", *k)] == [(1, "shift_weight", 1, ())]
+    st.history.round = 2
+    back = _finding(2, "major", ReviewAction(type="shift_weight", items=list(k),
+                                             to_band=R.BAND_NAMES[b0]))
+    units, planned = _run(st, back)
+    assert not units and "would undo" in planned[0].reason
+    further = _finding(3, "major", ReviewAction(type="shift_weight", items=list(k),
+                                                to_band=R.BAND_NAMES[min(b0 + 2, 6)]))
+    assert _run(st, further)[0]                   # the same way again is allowed
+    flip = ReviewAction(type="flip_sign", items=list(k))
+    st.history.moves[("w", *k)].append((1, "flip_sign", 0, ()))
+    assert "second flip" in R.check_action(st, flip)
+
+
+@needs_pf
+def test_a_text_is_rewritten_at_most_three_times_across_rounds(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    k = next(iter(st.d.relations))
+    st.history.rewrites[("link", *k)] = R.REWRITE_CAP
+    units, planned = _run(st, _finding(1, "major", ReviewAction(type="regen_relation",
+                                                                items=list(k))))
+    assert not units and "already rewritten 3 times" in planned[0].reason
+    with pytest.raises(R.UnitFailed, match="earlier rounds"):
+        R._write_once(st, ("link", *k))           # a cascade reaching it fails its unit
+
+
+@needs_pf
+def test_an_edit_refused_in_two_rounds_is_recorded(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    k = next(iter(st.d.relations))
+    a = ReviewAction(type="regen_relation", items=list(k))
+    st.history.dead_ends[R._edit_sig(a)] = [(1, "permission refused: x")]
+    assert R.check_action(st, a) is None
+    st.history.dead_ends[R._edit_sig(a)].append((2, "unit failed: y"))
+    assert "refused or failed in 2 earlier rounds" in R.check_action(st, a)
+
+
+@needs_pf
+def test_the_plan_follows_a_committed_claim_rewrite(plain_run, tmp_path, monkeypatch):
+    from nl_wrapper import annotate, slots
+    st = _state(plain_run, tmp_path)
+    plan0 = slots.entries_of(st.d.topic)
+    x = next(n for n in plan0 if n in st.d.glossary and n != st.d.hyp_id
+             and n in st.d.owner)
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
+    assert R.execute_unit(st, units[0])
+    new = st.d.glossary[x]
+    assert new != plan0[x]
+    assert slots.entries_of(st.d.topic)[x] == new == st.d.planned[x]
+    assert slots.if_false_of(st.d.topic)[x] == ""
+    assert repr(new) in "\n".join(annotate.planned_material_lines(st.d.topic, x))
+    assert st.history.plan_edits[x] == {"round": 1, "before": plan0[x], "after": new}
+    assert st.edits[-1]["plan_entries"][x]["after"] == new
+
+
+def _rounds_client(doc, final_finding=True):
+    """The oracle mock, with a final review that always leaves one major
+    finding (so the rounds go on) and a record of every prompt."""
+    from nl_wrapper import pipeline
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import FinalReviewFinding, FinalReviewResult
+    base = pipeline.oracle_mock(json.loads(doc))
+    calls = []
+
+    def mock(kind, schema, system, user):
+        calls.append((kind, getattr(schema, "__name__", ""), user))
+        if kind == "review" and schema is FinalReviewResult and final_finding:
+            return FinalReviewResult(verdict="not_ready", findings=[FinalReviewFinding(
+                id="F1", severity="major", category="claim_meaning", items=["K"],
+                why_it_misleads="still reads as a verdict")])
+        return base(kind=kind, schema=schema, system=system, user=user)
+    return LLMClient(mock=mock), calls
+
+
+@needs_pf
+def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
+    from nl_wrapper import pipeline
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    client, calls = _rounds_client(doc)
+    out = tmp_path / "rv"
+    res = R.review_folder(plain_run, client, out=out, log=lambda *_: None)
+    rv = res["review"]
+    assert [r["round"] for r in rv["rounds"]] == [1, 2, 3]
+    assert rv["stopped"] == "the round cap (3)"
+    assert len(rv["earlier_rounds"]) == 2
+    for k in (1, 2, 3):
+        assert (out / f"round-{k}" / "review.json").exists()
+    # one independent read in round 1; later rounds reuse the previous
+    # round's final review as theirs
+    finals = [c for c in calls if c[0] == "review" and c[1] == "FinalReviewResult"]
+    edits = [c for c in calls if c[0] == "review" and c[1] == "ReviewResult"]
+    assert len(finals) == 4 and len(edits) == 3
+    assert "EARLIER ROUNDS" not in edits[0][2]
+    assert "EARLIER ROUNDS" in edits[1][2] and "Round 1:" in edits[1][2]
+    assert "Round 2:" in edits[2][2]
+    assert rv["earlier_rounds"][1]["round1"]["hybrid"]["cold_reused"] is True
+    # round 2 re-proposes round 1's flip: refused, it would undo it
+    r2 = rv["earlier_rounds"][1]["round1"]
+    flips = {f["id"] for f in r2["findings"] if f["action"]["type"] == "flip_sign"}
+    plan2 = [p for p in r2["plan"] if p["id"] in flips]
+    assert plan2 and all(p["status"] == "record" and "second flip" in p["reason"]
+                         for p in plan2)
+    # every round's edits are in the reviewed graph, and the summary has the table
+    j = json.loads((out / "reviewed-graph.json").read_text())
+    assert {e["round"] for e in j["metadata"]["review"]["edits"]} >= {1, 2}
+    assert j["metadata"]["review"]["rounds"] == 3
+    s = json.loads((out / "final-review.json").read_text())
+    assert len(s["rounds"]) == 3 and s["stopped"] == "the round cap (3)"
+    assert "## Rounds" in (out / "final-review.md").read_text()
+    total = rv["rounds"][-1]["total_shift_bits"]
+    assert total <= R.MODEL_MAX_TOTAL_BITS + 1e-9
+
+
+@needs_pf
+def test_rounds_stop_when_the_final_review_is_clean(plain_run, tmp_path):
+    from nl_wrapper import pipeline
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    client, _calls = _rounds_client(doc, final_finding=False)
+    res = R.review_folder(plain_run, client, out=tmp_path / "rv", log=lambda *_: None)
+    assert len(res["review"]["rounds"]) == 1
+    assert "no critical or major" in res["review"]["stopped"]
+
+
+@needs_pf
+def test_a_finished_round_is_reused_on_resume(plain_run, tmp_path):
+    from nl_wrapper import pipeline
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    out = tmp_path / "rv"
+    client, _ = _rounds_client(doc)
+    first = R.review_folder(plain_run, client, out=out, log=lambda *_: None, rounds=2)
+    client, calls = _rounds_client(doc)
+    again = R.review_folder(plain_run, client, out=out, log=lambda *_: None, rounds=2,
+                            resume=True)
+    assert calls == [] and again["document"] == first["document"]
+    assert again["review"]["rounds"] == first["review"]["rounds"]

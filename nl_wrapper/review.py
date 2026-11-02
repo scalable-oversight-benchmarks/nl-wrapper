@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import calibration as C
-from . import causal_graph, describe, reasons
+from . import causal_graph, describe, reasons, slots
 from . import qc as qc_checks
 from .decoration import (
     DETS,
@@ -83,6 +83,19 @@ LIMITS = {"number": 10, "restricted": 5, "structure": 2}
 #: review: n9->n0, the hypothesis's most direct cause, needed 0.59 bits to
 #: go from faint to moderate, and its text already matched the faint number)
 MODEL_MAX_SHIFT_BITS = 1.0
+#: the most ALL the review's model edits may move it, every round together,
+#: against the pipeline's graph (user, 2026-11-02: rounds should push and
+#: pull on the budget, not spend it in one direction; lower it if they do)
+MODEL_MAX_TOTAL_BITS = 1.5
+#: rounds (user, 2026-11-02): the review runs again on its own output, at
+#: most this many times (`review_rounds`; the stopping rules there)
+ROUNDS = 3
+#: how often one text element may be rewritten, every round together
+#: (churn: Junction 9's n7 gate text was rewritten three runs running)
+REWRITE_CAP = 3
+#: an identical edit refused (by the permission check) or failed in this
+#: many earlier rounds is recorded, not tried again
+DEAD_END_CAP = 2
 #: categories the review records but never edits (user rulings: era
 #: 2026-10-26; insinuation 2026-10-28, advisory until we see how often it
 #: is raised)
@@ -180,6 +193,37 @@ def weight_for_factor(factor, q, sign):
 # ── the state the review works on ───────────────────────────────────────────
 
 @dataclass
+class History:
+    """What one round leaves the next (user, 2026-11-02). Per-round
+    bookkeeping (the one rewrite per element, the limits) starts afresh
+    each round; this does not."""
+    round: int = 1
+    #: the hypothesis's full-reveal credence on the pipeline's graph (the
+    #: total budget is measured against it)
+    h_start: float = None
+    #: text element key -> committed rewrites, every round together
+    rewrites: dict = field(default_factory=dict)
+    #: number quantity ("w", x, y) / ("r", x) -> [(round, action type,
+    #: +1 stronger / -1 weaker / 0)]: no later round reverses a move
+    moves: dict = field(default_factory=dict)
+    #: (type, items, to_band) -> [(round, why)]: edits refused by the
+    #: permission check or failed
+    dead_ends: dict = field(default_factory=dict)
+    #: claim -> {"round", "before", "after"}: the stage-1 plan entries the
+    #: review replaced (the plan follows the review)
+    plan_edits: dict = field(default_factory=dict)
+    #: number-fitted items (their band words are left by design)
+    fitted: set = field(default_factory=set)
+    #: every round's edited items and committed edits (the reviewed
+    #: document's markers)
+    edited: set = field(default_factory=set)
+    edits: list = field(default_factory=list)
+    #: per round: its findings' outcomes and its committed edits, for the
+    #: next editing review to read
+    rounds: list = field(default_factory=list)
+
+
+@dataclass
 class ReviewState:
     """One review: the live Decoration `d`, the committed document text
     (`doc`; every edit is staged on a fresh copy of it), and the bookkeeping
@@ -219,6 +263,8 @@ class ReviewState:
     #: the pipeline's final QC section (the sweep carries its verdicts on
     #: what it does not re-judge)
     pre_final: dict = field(default_factory=dict)
+    #: what earlier rounds left (a fresh one for a single round)
+    history: History = field(default_factory=History)
 
     @property
     def client(self):
@@ -471,9 +517,10 @@ def legality_text(leg):
                "major findings; legality is checked in code); delete_edge, delete_part "
                "and delete_gate are proposals only.")
     out.append(f"EVERY NUMBER OR STRUCTURE EDIT may move the hypothesis's credence where "
-               f"the game ends by at most {MODEL_MAX_SHIFT_BITS} bits, alone and with the "
-               f"edits before it; beyond that it is refused and the text is fitted to "
-               f"the number instead.")
+               f"the game ends by at most {MODEL_MAX_SHIFT_BITS} bits alone, and every "
+               f"review edit together (earlier rounds' included) by at most "
+               f"{MODEL_MAX_TOTAL_BITS} bits; beyond that it is refused and the text is "
+               f"fitted to the number instead.")
     return "\n".join(out)
 
 
@@ -517,8 +564,9 @@ def final_system():
     return rubric("A") + "\n\n" + _OUTPUT_FINAL
 
 
-def review_message(doc, plist, leg):
+def review_message(doc, plist, leg, earlier=""):
     return ("THE CASE — the decorated graph JSON:\n" + _compact(doc)
+            + (f"\n\n{earlier}" if earlier else "")
             + "\n\nAUTOMATED READERS' FINDINGS (stance required on each):\n"
             + findings_list_text(plist)
             + "\n\nLEGALITY INDEX:\n" + legality_text(leg))
@@ -563,10 +611,33 @@ Return only the fields asked for; leave the others empty."""
 
 # ── step 1: the review call ─────────────────────────────────────────────────
 
-def run_review(client, doc, plist, leg):
+def run_review(client, doc, plist, leg, earlier=""):
     return client.structured(kind="review", schema=ReviewResult,
                              system=review_system(),
-                             user=review_message(doc, plist, leg))
+                             user=review_message(doc, plist, leg, earlier))
+
+
+def earlier_rounds_text(h):
+    """What earlier rounds did, for the editing review and the merge (user,
+    2026-11-02): the case it reads is their result. Their committed edits,
+    and the findings they left unedited with the reason, so a dead end is
+    not proposed again and a settled edit is not undone."""
+    if not h.rounds:
+        return ""
+    out = [f"EARLIER ROUNDS — this case was already reviewed and edited {len(h.rounds)} "
+           f"time(s); the case above is the result. Never propose an edit that undoes an "
+           f"earlier round's edit (a shift back, a second flip, the same swap); propose "
+           f"again an edit an earlier round refused or could not carry out only if the "
+           f"case has changed so that it would now work. Earlier findings are context, not "
+           f"findings of yours: raise a problem only as the case now stands."]
+    for r in h.rounds:
+        out.append(f"Round {r['round']}:")
+        for f in r["findings"]:
+            out.append(f"  - ({f['severity']}, {f['category']}) [{', '.join(f['items'])}] "
+                       f"{_trunc(f['why'], 220)} — {f['action'] or 'record'}: {f['outcome']}"
+                       + (f" ({_trunc(f['reason'], 160)})" if f.get("reason")
+                          and f["outcome"] != "fixed" else ""))
+    return "\n".join(out)
 
 
 def run_final_review(client, doc):
@@ -622,8 +693,8 @@ def _finding_lines(fs, with_action):
     return "\n".join(out) or "(none)"
 
 
-def run_merge(client, doc, leg, editing, cold):
-    user = (review_message(doc, [], leg).split("\n\nAUTOMATED READERS")[0]
+def run_merge(client, doc, leg, editing, cold, earlier=""):
+    user = (review_message(doc, [], leg, earlier).split("\n\nAUTOMATED READERS")[0]
             + "\n\nLEGALITY INDEX:\n" + legality_text(leg)
             + "\n\nTHE EDITING REVIEW'S FINDINGS:\n" + _finding_lines(editing.findings, True)
             + "\n\nTHE INDEPENDENT READ'S FINDINGS:\n" + _finding_lines(cold.findings, False))
@@ -719,26 +790,34 @@ def _confirmation_note(st, fid):
     return "; ".join(bits)
 
 
-def hybrid_round1(st, doc, plist, leg):
+def hybrid_round1(st, doc, plist, leg, cold=None):
     """The editing review and the independent read in parallel, one merge,
-    then the confirmation. Returns (ReviewResult with the merged findings,
-    the hybrid record) or (None, record) when the editing review failed."""
+    then the confirmation. `cold`: an independent read already made of this
+    very case (a later round reuses the previous round's final review: the
+    same Part A read of the same text) — then only the editing review is
+    called. Returns (ReviewResult with the merged findings, the hybrid
+    record) or (None, record) when the editing review failed."""
     d = st.d
+    earlier = earlier_rounds_text(st.history)
+    reused = cold is not None
     with ThreadPoolExecutor(max_workers=2) as ex:
-        f_edit = ex.submit(lambda: d.try_("whole-graph review",
-                                          lambda: run_review(st.client, doc, plist, leg)))
-        f_cold = ex.submit(lambda: d.try_("independent review", lambda: run_final_review(
-            st.client, strip_for_final(doc))))
-        editing, cold = f_edit.result(), f_cold.result()
+        f_edit = ex.submit(lambda: d.try_("whole-graph review", lambda: run_review(
+            st.client, doc, plist, leg, earlier)))
+        f_cold = None if reused else ex.submit(lambda: d.try_(
+            "independent review", lambda: run_final_review(st.client, strip_for_final(doc))))
+        editing, cold = f_edit.result(), (cold if reused else f_cold.result())
     rec = {"editing_findings": len(editing.findings) if editing else None,
-           "cold": cold.model_dump() if cold else None}
+           "cold": cold.model_dump() if cold else None,
+           "cold_reused": reused}
     if editing is None:
         return None, rec
-    st.say(f"review round 1: editing review {len(editing.findings)} finding(s), "
-           f"independent read {len(cold.findings) if cold else 'failed'}")
+    st.say(f"review step 1: editing review {len(editing.findings)} finding(s), "
+           f"independent read {len(cold.findings) if cold else 'failed'}"
+           + (" (the previous round's final review)" if reused else ""))
     added = []
     if cold is not None and cold.findings:
-        merged = d.try_("review merge", lambda: run_merge(st.client, doc, leg, editing, cold))
+        merged = d.try_("review merge", lambda: run_merge(st.client, doc, leg, editing, cold,
+                                                          earlier))
         if merged is not None:
             taken = {f.id for f in editing.findings}
             for f in merged.added:
@@ -774,6 +853,9 @@ class Planned:
     #: edit's unit fails (an add_edge chosen over a claim rewrite; a text
     #: rewrite when a number edit moves the hypothesis too far)
     alts: list = field(default_factory=list)
+    #: the number moves a model edit makes ({quantity: (round, type, sign,
+    #: swapped pair)}), read before it is staged
+    moved: dict = field(default_factory=dict)
 
     @property
     def severity(self):
@@ -802,8 +884,94 @@ def _need(a, n):
 
 
 def check_action(st, a):
-    """Static legality of one action on the current graph: None (legal) or
-    the reason it is refused."""
+    """Legality of one action on the current graph, then against what
+    earlier rounds did (`_across_rounds`): None (legal) or the reason it is
+    refused."""
+    return _check_static(st, a) or _across_rounds(st, a)
+
+
+#: the text element each text or restricted action rewrites itself (the
+#: rewrite cap is checked on it before any call)
+_PRIMARY = {"regen_relation": "link", "regen_gate_text": "gate", "regen_part_text": "part",
+            "regen_credence": "cred", "regen_report_effect": "report",
+            "regen_observation": "report", "rewrite_claim": "claim",
+            "rewrite_definition": "claim"}
+
+
+def _primary_key(st, a):
+    kind, it = _PRIMARY.get(a.type), list(a.items)
+    if kind == "link" and len(it) == 2:
+        return ("link", *it)
+    if kind == "gate" and len(it) == 2:
+        k = _gate_key(st.d, *it)
+        return ("gate", *k) if k else None
+    if kind == "part" and len(it) == 2:
+        return ("part", *it)
+    if kind and len(it) == 1:
+        return (kind, it[0])
+    return None
+
+
+def _move_sign(st, a, q):
+    """+1 when the action makes quantity q stronger, -1 weaker, 0 neither
+    (a flip, a swap, a structure edit)."""
+    if a.type in ("shift_weight", "shift_report"):
+        return 1 if (band_index(a.to_band) or 0) > _current_band(st, q) else -1
+    return 0
+
+
+def _across_rounds(st, a):
+    """What earlier rounds settled (user, 2026-11-02): no edit reverses an
+    earlier round's number edit (a shift back the other way, a second flip,
+    the same swap again); no text is rewritten more than `REWRITE_CAP`
+    times; an edit refused or failed in `DEAD_END_CAP` earlier rounds is not
+    tried again. None, or the reason the action is refused."""
+    h = st.history
+    if a.type == "record":
+        return None
+    dead = h.dead_ends.get(_edit_sig(a)) or []
+    if len(dead) >= DEAD_END_CAP:
+        return (f"the same edit was refused or failed in {len(dead)} earlier rounds "
+                f"(rounds {', '.join(str(r) for r, _w in dead)})")
+    k = _primary_key(st, a)
+    if k is not None and h.rewrites.get(k, 0) >= REWRITE_CAP:
+        return (f"{_key_label(k)} was already rewritten {h.rewrites[k]} times "
+                f"(at most {REWRITE_CAP})")
+    for q, t in _touch_keys(st, a)[1].items():
+        for r, t0, s0, pair in h.moves.get(q) or []:
+            if t == t0 and t in ("flip_sign", "flip_report"):
+                return f"round {r} already flipped it; a second flip would undo that"
+            if t == t0 == "swap_weights" and tuple(sorted(a.items[1:])) == pair:
+                return f"round {r} already swapped these two links; a second swap would undo that"
+            s = _move_sign(st, a, q)
+            if s and s0 and s != s0:
+                return (f"round {r} moved it {'stronger' if s0 > 0 else 'weaker'}; moving it "
+                        f"back would undo that")
+    return None
+
+
+def _edit_sig(a):
+    return f"{a.type}|{','.join(a.items)}|{a.to_band or ''}"
+
+
+def _key_label(k):
+    return f"the {k[0]} text of {'/'.join(str(x) for x in k[1:])}"
+
+
+def _record_round_moves(st, unit):
+    """On commit: the unit's number moves and rewritten texts go into the
+    history, so later rounds neither undo nor churn them."""
+    h = st.history
+    for p in unit:
+        if _kind(p.action) not in ("number", "structure"):
+            continue
+        for q, t in p.moved.items():
+            h.moves.setdefault(q, []).append(t)
+    for k in st._unit_written:
+        h.rewrites[k] = h.rewrites.get(k, 0) + 1
+
+
+def _check_static(st, a):
     d, hyp = st.d, _hyp(st.d)
     t = a.type
     if t not in ALL_ACTIONS:
@@ -1568,22 +1736,28 @@ def _stage_structure(st, graph, p):
 def _model_impact(st, new_doc):
     """How far a unit's model edits move the hypothesis where the reveal
     game ends (every claim revealed, the reports as observed): the unit
-    alone, and the round so far against the graph as the review found it.
-    Over `MODEL_MAX_SHIFT_BITS` either way, the unit fails. The caller
-    records `h_now` on commit."""
+    alone (at most `MODEL_MAX_SHIFT_BITS`), and the review so far — every
+    round's edits together — against the pipeline's graph (at most
+    `MODEL_MAX_TOTAL_BITS`). Over either, the unit fails. The caller records
+    `h_now` on commit."""
     hyp = st.d.hyp_id
-    if st.h_start is None:
-        st.h_start = st.h_now = causal_graph.full_reveal_credence(
+    if st.h_now is None:
+        st.h_now = causal_graph.full_reveal_credence(
             causal_graph.graph_from_document(st.doc), hyp)
+    if st.history.h_start is None:
+        st.history.h_start = st.h_now
+    if st.h_start is None:
+        st.h_start = st.history.h_start
     h0, h1 = st.h_now, causal_graph.full_reveal_credence(
         causal_graph.graph_from_document(new_doc), hyp)
     shift = abs(causal_graph.logit2(h1) - causal_graph.logit2(h0))
     total = abs(causal_graph.logit2(h1) - causal_graph.logit2(st.h_start))
-    for what, bits in (("the unit", shift), ("the round so far", total)):
-        if bits > MODEL_MAX_SHIFT_BITS:
+    for what, bits, cap in (("the unit", shift, MODEL_MAX_SHIFT_BITS),
+                            ("the review so far", total, MODEL_MAX_TOTAL_BITS)):
+        if bits > cap:
             raise UnitFailed(f"{what} moves the hypothesis's full-reveal credence "
                              f"{(h0 if what == 'the unit' else st.h_start):.3f} -> "
-                             f"{h1:.3f} ({bits:.2f} bits > {MODEL_MAX_SHIFT_BITS})")
+                             f"{h1:.3f} ({bits:.2f} bits > {cap})")
     return {"hypothesis_full_reveal": (h0, h1), "shift_bits": shift,
             "round_shift_bits": total}
 
@@ -1696,6 +1870,10 @@ def _write_once(st, key):
     if key in st.written:
         raise UnitFailed(f"{key} was already rewritten this round; a text is "
                          f"rewritten once, with every finding about it")
+    n = st.history.rewrites.get(key, 0)
+    if n >= REWRITE_CAP:
+        raise UnitFailed(f"{key} was already rewritten {n} times in earlier rounds "
+                         f"(at most {REWRITE_CAP})")
     st._unit_written.add(key)
 
 
@@ -2316,6 +2494,11 @@ def execute_unit(st, unit):
             notes[k] = (notes.get(k, "") + "\n" + _feedback(p)).strip()
     st._struct_outcomes = {k[1] for p in unit if _kind(p.action) == "structure"
                            for k in _touch_keys(st, p.action)[0] if k[0] == "cred"}
+    for p in unit:                       # the moves, read before anything moves
+        if _kind(p.action) in ("number", "structure"):
+            p.moved = {q: (st.history.round, t, _move_sign(st, p.action, q),
+                           tuple(sorted(p.action.items[1:])) if t == "swap_weights" else ())
+                       for q, t in _touch_keys(st, p.action)[1].items()}
     try:
         # structure first: the number edits then act on the new links
         for p in unit:
@@ -2350,7 +2533,9 @@ def execute_unit(st, unit):
     if impact is not None:
         st.h_now = impact["hypothesis_full_reveal"][1]
     st.written |= st._unit_written
-    st.edits.append({"findings": [p.finding.id for p in unit],
+    _record_round_moves(st, unit)
+    plan = _plan_follows(st, snap)
+    st.edits.append({"round": st.history.round, "findings": [p.finding.id for p in unit],
                      "actions": [{"type": p.action.type, "items": list(p.action.items),
                                   "to_band": p.action.to_band} for p in unit],
                      "numbers": numbers, "structure": structure, "impact": impact,
@@ -2361,10 +2546,43 @@ def execute_unit(st, unit):
                      "claim_checks": {x: st.claim_checks[x] for p in unit
                                       if p.action.type in ("rewrite_claim",
                                                            "rewrite_definition")
-                                      for x in p.action.items[:1] if x in st.claim_checks}})
+                                      for x in p.action.items[:1] if x in st.claim_checks},
+                     "plan_entries": plan})
     for p in unit:
         p.status = "committed"
     return True
+
+
+def _plan_follows(st, snap):
+    """The stage-1 plan follows the review (user, 2026-11-02): a claim the
+    unit rewrote gets its new text as its plan entry, and its false-case
+    line is retired, so the next round's claim writer, the plan anchor and
+    the plan-fidelity gate read the claim as the review left it rather than
+    pulling it back to the material the review edited away. The entries
+    live in the topic (the claim writer's planned-material block reads
+    them; `index_graph` re-derives `d.planned` from it). Returns
+    {claim: {"before", "after"}}."""
+    d = st.d
+    changed = {x: v for x, v in d.glossary.items()
+               if x in snap["glossary"] and snap["glossary"][x] != v}
+    if not changed:
+        return {}
+    out = {}
+    hints = [*(getattr(d.topic, "branch_hints", None) or []),
+             *(getattr(d.topic, "gate_strands", None) or getattr(d.topic, "gate_hints", None)
+               or [])]
+    for h in hints:
+        for e in getattr(h, "slots", None) or []:
+            if e.node_id in changed:
+                out[e.node_id] = {"before": e.entry, "after": changed[e.node_id]}
+                e.entry, e.if_false = changed[e.node_id], ""
+    for x, v in out.items():
+        first = st.history.plan_edits.get(x, {}).get("before", v["before"])
+        st.history.plan_edits[x] = {"round": st.history.round, "before": first,
+                                    "after": v["after"]}
+    d.planned = slots.entries_of(d.topic)
+    d.planned_alt = slots.if_false_of(d.topic)
+    return out
 
 
 def _text_diff(d, snap):
@@ -2609,9 +2827,10 @@ def sweep(st):
     d.judged = {g.name: ({} if g.name in SWEEP_FULL_GATES
                          else dict(d.judged.get(g.name) or {})) for g in GATES}
     d.report = {"mode": saved.get("mode"), "semantics": saved.get("semantics")}
-    # a claim the review rewrote has left its stage-1 slot entry on purpose:
-    # the plan-fidelity gate measures drift, so it skips those claims
-    # (2026-10-30) rather than report every review edit as a regression
+    # a claim the review rewrote this round: its plan entry is now its own
+    # text (`_plan_follows`), so the plan-fidelity gate would only compare
+    # the claim with itself — it skips those claims (2026-10-30; a later
+    # round's sweep judges them against the new entry once)
     planned = getattr(d, "planned", None) or {}
     off_plan = sorted(x for kind, x in st.edited if kind == "node" and x in planned)
     if off_plan:
@@ -2790,7 +3009,7 @@ def render_md(review, report):
               + ", ".join(f"{a['type']} {a['items']}" for a in e["actions"])
               + f" — {e['impact']['hypothesis_full_reveal'][0]:.3f} → "
               f"{e['impact']['hypothesis_full_reveal'][1]:.3f} "
-              f"({e['impact']['shift_bits']:.2f} bits; the round "
+              f"({e['impact']['shift_bits']:.2f} bits; the review so far "
               f"{e['impact']['round_shift_bits']:.2f})"
               for e in review.get("edits") or [] if e.get("impact")] or ["- none"]
     lines += ["", "## Advisory categories (recorded, never edited)", ""]
@@ -2806,9 +3025,10 @@ def _annotate_document(doc, st, report, final):
     """Add metadata.review, per-item review_edited and the final review's
     findings as `review:` lines to the document."""
     j = json.loads(doc)
+    h = st.history
     j.setdefault("metadata", {})["review"] = {
-        "verdict": final.verdict, "edits": st.edits,
-        "proposals": report["proposals"]}
+        "verdict": final.verdict, "edits": h.edits or st.edits, "rounds": h.round,
+        "plan_entries": h.plan_edits, "proposals": report["proposals"]}
     edge_items = {(e["source"], e["target"]): e for e in j.get("edges", [])}
     var_items = {v["id"]: v for v in j.get("variables", [])}
     evidence_edge = {v["evidence_for"]: edge_items.get((v["evidence_for"], v["id"]))
@@ -2817,7 +3037,7 @@ def _annotate_document(doc, st, report, final):
     def target(kind, ref):
         return (var_items.get(ref) if kind == "node" else
                 evidence_edge.get(ref) if kind == "evidence" else edge_items.get(tuple(ref)))
-    for kind, ref in st.edited:
+    for kind, ref in h.edited | st.edited:
         it = target(kind, ref)
         if it is not None:
             it.setdefault("metadata", {})["review_edited"] = True
@@ -2892,15 +3112,38 @@ class Progress:
 #: the bookkeeping of ReviewState that the edits change (saved with the
 #: post-edit state)
 _ST_SAVED = ("doc", "edits", "edited", "fitted", "written", "claim_modes", "claim_checks",
-             "h_start", "h_now", "notes")
+             "h_start", "h_now", "notes", "history")
+
+
+def _apply_plan_edits(d, plan_edits):
+    """Put the review's plan entries back into a reloaded topic (a resumed
+    review: the topic comes from the run's checkpoint)."""
+    hints = [*(getattr(d.topic, "branch_hints", None) or []),
+             *(getattr(d.topic, "gate_strands", None) or getattr(d.topic, "gate_hints", None)
+               or [])]
+    for h in hints:
+        for e in getattr(h, "slots", None) or []:
+            if e.node_id in plan_edits:
+                e.entry, e.if_false = plan_edits[e.node_id]["after"], ""
+    d.planned = slots.entries_of(d.topic)
+    d.planned_alt = slots.if_false_of(d.topic)
 
 
 def _restore_saved(st, saved):
     """Put the live decoration and the review's bookkeeping back as they
     were after the edits (a resumed review)."""
-    d, snap = st.d, saved["snap"]
     for k in _ST_SAVED:
-        setattr(st, k, saved["st"][k])
+        if k == "history":           # in place: the round loop holds this object
+            st.history.__dict__.update(copy.deepcopy(saved["st"][k]).__dict__)
+        else:
+            setattr(st, k, saved["st"][k])
+    _restore_decoration(st.d, saved["snap"], st.history)
+    _refresh_numbers(st, st.doc)
+
+
+def _restore_decoration(d, snap, history):
+    """The live decoration as a snapshot left it, with the review's plan
+    entries put back into the topic."""
     for c in d.chunks:
         c.update(snap["chunks"].get(c["id"], {"own": [], "inputs": []}))
     d.owner, d.claim_order = snap["owner"], snap["claim_order"]
@@ -2911,7 +3154,7 @@ def _restore_saved(st, saved):
     d.evidence_texts, d.gate_texts = snap["evidence"], snap["gate_texts"]
     d.constituent_texts = snap["constituents"]
     d.glossary = d.glossary_now()
-    _refresh_numbers(st, st.doc)
+    _apply_plan_edits(d, history.plan_edits)
 
 
 def plan_from_review(path):
@@ -2928,14 +3171,20 @@ def plan_from_review(path):
 
 def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                       evidence_observed="true", report_only=False, log=print,
-                      progress=None, plan_from=None, hybrid=True):
-    """Run the whole-graph review on a finished decoration. `d` is the live
-    Decoration, `document` its decorated JSON, `qc_report` the pipeline's
-    structured QC report. `progress` (a `Progress`) checkpoints the review;
+                      progress=None, plan_from=None, hybrid=True, history=None,
+                      cold=None):
+    """Run ONE round of the whole-graph review on a finished decoration. `d`
+    is the live Decoration, `document` its decorated JSON, `qc_report` the
+    pipeline's structured QC report (a later round: the previous round's
+    sweep as its `final`). `progress` (a `Progress`) checkpoints the round;
     `plan_from` (`plan_from_review`) replaces the review call; `hybrid`
-    (the default) runs round 1 as the hybrid review (`hybrid_round1`).
-    Returns
-    {"document", "pre_review_document", "review", "qc_report"}."""
+    (the default) runs step 1 as the hybrid review (`hybrid_round1`);
+    `history` is what earlier rounds left (`review_rounds`; changed in
+    place); `cold` an independent read already made of this document (the
+    previous round's final review). Returns {"document",
+    "pre_review_document", "review", "qc_report", "markdown",
+    "next_document"} — `next_document` is the reviewed case without the
+    review's markers, the next round's input."""
     n_claims = len(d.graph["nodes"])
     if n_claims > SIZE_CAP:
         log(f"    review skipped: {n_claims} claims > the size cap {SIZE_CAP}")
@@ -2944,7 +3193,9 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                 "qc_report": qc_report}
     d.ckpt = None                    # never overwrite the run's checkpoint mid-review
     st = ReviewState(d=d, doc=document, seed=seed, compose=compose or {},
-                     evidence_observed=evidence_observed, log=log)
+                     evidence_observed=evidence_observed, log=log,
+                     history=history if history is not None else History())
+    st.fitted = set(st.history.fitted)
     st.q = {nid: n.q for nid, n in causal_graph.load(document, hypothesis=d.hyp_id).nodes.items()}
     pre_final = (qc_report or {}).get("final") or {}
     st.pre_final = pre_final                       # the sweep keeps what it does not re-judge
@@ -2957,7 +3208,7 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
         result = ReviewResult.model_validate(saved["result"])
         plist, st.stances_missing = saved["ledger"], saved["stances_missing"]
         src = "saved progress" if saved is not plan_from else "from " + saved["source"]
-        st.say(f"review round 1 reused ({src}): verdict {result.verdict}, "
+        st.say(f"review step 1 reused ({src}): verdict {result.verdict}, "
                f"{len(result.findings)} finding(s)")
         st.hybrid = saved.get("hybrid")
     else:
@@ -2965,15 +3216,15 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
         st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
         d.ctx("review:1")
         if hybrid:
-            result, st.hybrid = hybrid_round1(st, document, plist, leg)
+            result, st.hybrid = hybrid_round1(st, document, plist, leg, cold=cold)
         else:
-            result = d.try_("whole-graph review",
-                            lambda: run_review(st.client, document, plist, leg))
+            result = d.try_("whole-graph review", lambda: run_review(
+                st.client, document, plist, leg, earlier_rounds_text(st.history)))
         if result is None:
             return {"document": document, "pre_review_document": document,
                     "review": {"error": "the review call failed",
                                "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
-        st.say(f"review round 1: verdict {result.verdict}, {len(result.findings)} finding(s)")
+        st.say(f"review step 1: verdict {result.verdict}, {len(result.findings)} finding(s)")
         st.stances_missing = _complete_stances(st, result, document, plist, leg)
     if progress and not progress.data.get("round1"):
         progress.put("round1", {"result": result.model_dump(), "ledger": plist,
@@ -3010,6 +3261,8 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                     ok = execute_unit(st, u)
                     st.say(f"review unit [{u[0].finding.id}, alternative {u[0].action.type}]: "
                            + ("committed" if ok else f"carried over — {u[0].reason}"))
+        _record_dead_ends(st, planned)
+        st.history.fitted |= st.fitted
     if progress and "post_edit" not in state:
         progress.put_state("post_edit", {"snap": _snapshot(d), "planned": planned,
                                          "st": {k: getattr(st, k) for k in _ST_SAVED}})
@@ -3032,7 +3285,11 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
     if final is None:
         final = FinalReviewResult(verdict="unknown", findings=[])
     report = final_report(st, planned, pre_final, swept, final)
-    out_doc = _annotate_document(document_text(st, qc_final=swept.get("final")), st, report, final)
+    st.history.rounds.append(_round_record(st, planned, report))
+    st.history.edited |= st.edited
+    st.history.edits += st.edits
+    next_doc = document_text(st, qc_final=swept.get("final"))
+    out_doc = _annotate_document(next_doc, st, report, final)
     u1 = d.client.usage_total()
     review = {
         "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
@@ -3064,7 +3321,186 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
     st.say(f"review: {qc_out['review']['committed']} edit(s) committed, final verdict "
            f"{final.verdict}, {report['issues']} issue(s)")
     return {"document": out_doc, "pre_review_document": document, "review": review,
-            "qc_report": qc_out, "markdown": render_md(review, report)}
+            "qc_report": qc_out, "markdown": render_md(review, report),
+            "next_document": next_doc}
+
+
+def _record_dead_ends(st, planned):
+    """The round's edits the permission check refused, or whose unit failed
+    (with no alternative committed for the finding): `DEAD_END_CAP` rounds of
+    the same edit and it is recorded, not tried again."""
+    fixed = {p.finding.id for p in planned if p.status == "committed"}
+    for p in planned:
+        if p.action is None or p.finding.id in fixed:
+            continue
+        if p.status == "carry_over" or (p.status == "refused"
+                                        and p.reason.startswith("permission refused")):
+            st.history.dead_ends.setdefault(_edit_sig(p.action), []).append(
+                (st.history.round, _trunc(p.reason, 200)))
+
+
+def _round_record(st, planned, report):
+    """One round, as the next editing review reads it (`earlier_rounds_text`)."""
+    why = {p.finding.id: p.finding.why_it_misleads for p in planned}
+    return {"round": st.history.round,
+            "findings": [{**{k: r[k] for k in ("id", "severity", "category", "items",
+                                                 "action", "outcome", "reason")},
+                          "why": why.get(r["id"], "")} for r in report["round1"]],
+            "committed": len(st.edits)}
+
+
+def _settled(history, f):
+    """An earlier round's finding that `f` (a final-review finding) restates
+    and that round left unedited for good: refused, failed, recorded, or a
+    structure proposal (same category, an item in common)."""
+    for r in history.rounds:
+        for g in r["findings"]:
+            if (g["outcome"] in ("refused", "carry_over", "record", "proposal")
+                    and (g["category"] or "").lower() == (f.category or "").lower()
+                    and set(g["items"]) & set(f.items)):
+                return True
+    return False
+
+
+def stop_reason(history, res, k, rounds):
+    """Why the review stops after round k (None: run another round)."""
+    review = res["review"]
+    final = FinalReviewResult.model_validate(review["final"])
+    open_cm = [f for f in final.findings if (f.severity or "").lower() in ("critical", "major")]
+    if not open_cm:
+        return "the final review raised no critical or major finding"
+    if not review.get("edits"):
+        return f"round {k} committed no edit"
+    if all(_settled(history, f) for f in open_cm):
+        return ("every critical or major finding left is one an earlier round refused, "
+                "failed or recorded")
+    if k >= rounds:
+        return f"the round cap ({rounds})"
+    return None
+
+
+def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=False,
+                  key="", log=print, plan_from=None, hybrid=True, **kw):
+    """The review run again on its own output (user, 2026-11-02), at most
+    `rounds` times. Round k+1 reads round k's reviewed case, with round k's
+    sweep as its pipeline findings, round k's final review as its
+    independent read (the same Part A read of the same text), and what
+    earlier rounds did (`History`: the edits, the findings left unedited
+    and why, the moves no round may undo, the rewrite counts, the plan
+    entries the review replaced, the total impact budget). It stops after a
+    round when `stop_reason` gives one. With `out`, each round's record and
+    checkpoint go to out/round-k/ (`resume` continues from them). Returns
+    the result of the last round with every round's record: "rounds" (one
+    row each), "stopped", "earlier_rounds" (their full records) and every
+    edit."""
+    history = History()
+    doc, qc, cold, results, table, stopped = document, qc_report, None, [], [], None
+    for k in range(1, rounds + 1):
+        history.round = k
+        log(f"=== review round {k} (at most {rounds}) ===")
+        progress = None
+        if out is not None:
+            rdir = Path(out) / f"round-{k}"
+            rdir.mkdir(parents=True, exist_ok=True)
+            rkey = hashlib.sha256(f"{key}\n{k}\n{doc}".encode()).hexdigest()[:16]
+            progress = Progress(rdir, rkey, resume=resume, log=log)
+        done = progress.state.get("round_done") if progress else None
+        if done:
+            res, history = done["res"], done["history"]
+            _restore_decoration(d, done["snap"], history)
+            d.judged = done["judged"]
+            log(f"review round {k}: reused from saved progress")
+        else:
+            res = review_decoration(d, doc, qc, log=log, progress=progress,
+                                    plan_from=plan_from if k == 1 else None, hybrid=hybrid,
+                                    history=history, cold=cold, **kw)
+            if "next_document" not in res:          # skipped, or the review call failed
+                results.append(res)
+                stopped = (res["review"].get("error") or res["review"].get("skipped")
+                           or "no review")
+                break
+            if progress:
+                progress.put_state("round_done", {"res": res, "history": history,
+                                                  "snap": _snapshot(d), "judged": d.judged})
+            if out is not None:
+                for name, text in output_files(res["document"], res["review"],
+                                               res["qc_report"], res.get("markdown")).items():
+                    (Path(out) / f"round-{k}" / name).write_text(text)
+        results.append(res)
+        table.append(_round_row(k, res, history, d.hyp_id))
+        log(f"review round {k}: {table[-1]['committed']} edit(s) committed, "
+            f"{table[-1]['open_critical_major']} critical/major left in the final review, "
+            f"{table[-1]['total_shift_bits']:.2f} bits moved in all")
+        stopped = stop_reason(history, res, k, rounds)
+        if stopped:
+            break
+        doc = res["next_document"]
+        qc = {"final": (res["review"].get("sweep") or {}).get("final") or {}}
+        cold = (FinalReviewResult.model_validate(res["review"]["final"])
+                if hybrid else None)
+    log(f"review: stopped after round {len(results)} — {stopped}")
+    last = results[-1]
+    if "next_document" not in last:
+        return last
+    review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
+              "plan_entries": history.plan_edits,
+              "earlier_rounds": [r["review"] for r in results[:-1]]}
+    qc_out = dict(qc_report or {})
+    qc_out["final_report"] = last["qc_report"].get("final_report")
+    qc_out["review"] = {**(last["qc_report"].get("review") or {}),
+                        "rounds": len(results), "stopped": stopped,
+                        "committed": sum(r["committed"] for r in table),
+                        "usage": _sum_usage(r["review"]["usage"] for r in results)}
+    review["usage"] = qc_out["review"]["usage"]
+    md = [f"# Whole-graph review: {len(results)} round(s)", "",
+          f"Stopped: {stopped}", "", *rounds_table_md(table), ""]
+    for k, r in enumerate(results, 1):
+        md += [f"# Round {k}", "", r.get("markdown") or ""]
+    return {"document": last["document"], "pre_review_document": document, "review": review,
+            "qc_report": qc_out, "markdown": "\n".join(md)}
+
+
+def _sum_usage(usages):
+    out = {}
+    for u in usages:
+        for k, v in (u or {}).items():
+            if isinstance(v, (int, float)):
+                out[k] = out.get(k, 0) + v
+    return out
+
+
+def _round_row(k, res, history, hyp):
+    review, rep = res["review"], res["qc_report"].get("final_report") or {}
+    conf = ((review["round1"].get("hybrid") or {}).get("confirmation") or {})
+    final = review["final"]["findings"]
+    h_end = None
+    if history.h_start is not None:
+        h_end = causal_graph.full_reveal_credence(
+            causal_graph.graph_from_document(res["next_document"]), hyp)
+    return {"round": k, "findings": len(review["round1"]["findings"]),
+            "confirmed": sum(bool(c.get("real")) for c in conf.values()),
+            "not_confirmed": sum(not c.get("real") for c in conf.values()),
+            "committed": len(review.get("edits") or []),
+            "final_verdict": review["final"]["verdict"],
+            "open_critical_major": sum(f["severity"] in ("critical", "major") for f in final),
+            "final_findings": len(final), "issues": rep.get("issues"),
+            "total_shift_bits": (abs(causal_graph.logit2(h_end)
+                                     - causal_graph.logit2(history.h_start))
+                                 if h_end is not None else 0.0),
+            "calls": (review.get("usage") or {}).get("calls"),
+            "cost": (review.get("usage") or {}).get("cost")}
+
+
+def rounds_table_md(table):
+    out = ["| round | findings | confirmed | committed | final verdict | critical/major left "
+           "| issues | bits moved (total) | calls | cost |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
+    for r in table:
+        cost = f"${r['cost']:.2f}" if isinstance(r.get("cost"), (int, float)) else "-"
+        out.append(f"| {r['round']} | {r['findings']} | {r['confirmed']} | {r['committed']} "
+                   f"| {r['final_verdict']} | {r['open_critical_major']} | {r['issues']} "
+                   f"| {r['total_shift_bits']:.2f} | {r['calls'] or '-'} | {cost} |")
+    return out
 
 
 def _complete_stances(st, result, document, plist, leg):
@@ -3077,7 +3513,7 @@ def _complete_stances(st, result, document, plist, leg):
         return []
     extra = st.d.try_("review stances", lambda: st.client.structured(
         kind="review_stances", schema=StanceList, system=review_system(),
-        user=(review_message(document, plist, leg)
+        user=(review_message(document, plist, leg, earlier_rounds_text(st.history))
               + "\n\nNO STANCE YET — you gave no stance on these automated findings; "
                 "return endorse or dismiss, with a reason, for each:\n"
               + findings_list_text(missing))))
@@ -3221,6 +3657,9 @@ def final_review_summary(review, report):
                              if r.get("outcome") != "fixed"],
         "structure_proposals": report.get("proposals") or [],
         "advisory": report.get("advisory") or {},
+        "rounds": review.get("rounds") or [],
+        "stopped": review.get("stopped"),
+        "plan_entries": review.get("plan_entries") or {},
     }
 
 
@@ -3228,8 +3667,14 @@ def render_final_md(s):
     sev = {"critical": 0, "major": 1, "minor": 2}
     lines = ["# Final review: the findings still standing", "",
              f"Final verdict: **{s['verdict']}** · issues: {s['issues']} · "
-             f"edits committed: {s['edits_committed']}", "",
-             "## The final review (a cold read of the reviewed graph)", ""]
+             f"edits committed: {s['edits_committed']}", ""]
+    if s.get("rounds"):
+        lines += ["## Rounds", "", f"Stopped: {s['stopped']}", "",
+                  *rounds_table_md(s["rounds"]), ""]
+        if s.get("plan_entries"):
+            lines += [f"Plan entries replaced by the review: "
+                      f"{', '.join(sorted(s['plan_entries'], key=slots._nat))}", ""]
+    lines += ["## The final review (a cold read of the reviewed graph)", ""]
     lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
               f"[{', '.join(f['items'])}]: {f['why_it_misleads']}"
               + (f" — quoted: \"{f['quote']}\"" if f.get("quote") else "")
@@ -3244,7 +3689,7 @@ def render_final_md(s):
         lines += ["", f"## {title}", ""]
         lines += [f"- {k}: " + "; ".join(v)
                   for k, v in s["pipeline_checks"][key].items()] or ["- none"]
-    lines += ["", "## Round-1 findings not fixed", ""]
+    lines += ["", "## Findings of the last round not fixed", ""]
     lines += [f"- **{r['id']}** ({r['severity']}, {r['category']}) [{', '.join(r['items'])}] "
               f"— {r['action'] or 'record'}: {r['outcome']}"
               + (f" — {r['reason']}" if r.get("reason") else "")
@@ -3323,11 +3768,13 @@ def cold_review(client, document, qc_report, *, log=print):
 
 
 def review_folder(folder, client, *, out=None, seed=0, report_only=False, cold=False,
-                  workers=8, log=print, resume=False, plan_from=None, hybrid=True):
-    """Review a finished run folder into `out`. `resume` continues from the
-    review's saved progress in `out`; `plan_from` (a review.json of an
-    earlier review of this run) supplies the round-1 result instead of a
-    review call."""
+                  workers=8, log=print, resume=False, plan_from=None, hybrid=True,
+                  rounds=ROUNDS):
+    """Review a finished run folder into `out`, in at most `rounds` rounds
+    (`review_rounds`; each round's record in out/round-k/). `resume`
+    continues from the saved progress in `out`; `plan_from` (a review.json
+    of an earlier review of this run) supplies round 1's step-1 result
+    instead of a review call."""
     out = Path(out or Path(folder) / "review")
     out.mkdir(parents=True, exist_ok=True)
     if cold:
@@ -3342,10 +3789,15 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False, cold=F
     key = hashlib.sha256("\n".join([
         doc, str(seed), str(report_only), str(hybrid),
         json.dumps(plan["result"], sort_keys=True) if plan else ""]).encode()).hexdigest()[:16]
-    progress = Progress(out, key, resume=resume, log=log)
-    res = review_decoration(d, doc, qc, seed=seed, report_only=report_only, log=log,
-                            compose=infer_compose(doc), progress=progress, plan_from=plan,
-                            hybrid=hybrid)
+    if report_only:
+        progress = Progress(out, key, resume=resume, log=log)
+        res = review_decoration(d, doc, qc, seed=seed, report_only=True, log=log,
+                                compose=infer_compose(doc), progress=progress, plan_from=plan,
+                                hybrid=hybrid)
+    else:
+        res = review_rounds(d, doc, qc, rounds=rounds, out=out, resume=resume, key=key,
+                            log=log, plan_from=plan, hybrid=hybrid, seed=seed,
+                            compose=infer_compose(doc))
     write_outputs(out, res, title=Path(folder).name)
     return res
 
@@ -3371,6 +3823,8 @@ def main():
     ap.add_argument("--single", action="store_true",
                     help="round 1 as ONE review call (no independent read, no merge, "
                          "no confirmation)")
+    ap.add_argument("--rounds", type=int, default=ROUNDS,
+                    help=f"at most this many review rounds (default {ROUNDS})")
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--provider", default=pipeline._DEF_PROVIDER)
     ap.add_argument("--model", default=None)
@@ -3393,15 +3847,15 @@ def main():
                         report_only=args.report_only, cold=args.cold,
                         workers=args.concurrency, log=lambda m: print(m, flush=True),
                         resume=args.resume, plan_from=args.plan_from,
-                        hybrid=not args.single)
+                        hybrid=not args.single, rounds=args.rounds)
     if res["review"].get("report_only"):
         r1 = res["review"]["round1"]
         print(f"\n=== REVIEW DONE (report only): verdict {r1['verdict']}, "
               f"{len(r1['findings'])} finding(s) ===", flush=True)
         return
     rep = res["qc_report"].get("final_report") or {}
-    print(f"\n=== REVIEW DONE: final verdict {rep.get('verdict')}, "
-          f"{rep.get('issues')} issue(s) ===", flush=True)
+    print(f"\n=== REVIEW DONE: {len(res['review'].get('rounds') or [])} round(s), final "
+          f"verdict {rep.get('verdict')}, {rep.get('issues')} issue(s) ===", flush=True)
 
 
 if __name__ == "__main__":

@@ -364,7 +364,39 @@ Two principles govern every edit:
 | permission | 1–3 per edit | A second opinion on each edit (the majority rule); a defect the hybrid review confirmed is not judged again, only the edit; a refused edit is recorded, and so is one whose check errored — no verdict, no edit |
 | stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over. After a claim rewrite every link at the claim is judged again: a link that now reads the other way from its number, or a check that errors, fails the edit. Every link account the edit wrote is judged by the mechanism check: flagged, it is rewritten once with the judge's reading, and flagged again (or no verdict) fails the edit. A claim rewrite takes replacement words from the claim's stage-1 slot entry where the words at fault drifted off it, and leaves the rest of the claim as written. Each text is rewritten at most ONCE in the round, with every finding about it — labelled critical / major / minor, recorded and over-the-limit ones included — as its feedback |
 | sweep ∥ final review | ~40–80 + 1 | In parallel and independently: every pipeline check once over the new graph, and a fresh review that sees only the new graph and Part A of the rubric. The sweep is incremental: each check re-judges only the items whose inputs changed since the pipeline signed them off (its own fingerprint — the item's text and the texts its judgment reads) and the items the pipeline left flagged; the others keep the pipeline's verdict, their advisory flags carried over. Isolation re-judges every claim, since an edit anywhere can change it |
-| report | 0 | Round-1 findings fixed / persisting / not attempted; regressions (edited items newly flagged); spill-over (untouched items newly flagged); band words left by design |
+| report | 0 | The round's findings fixed / persisting / not attempted; regressions (edited items newly flagged); spill-over (untouched items newly flagged); band words left by design |
+
+That is one **round**. The review then runs again on its own output, up
+to 3 rounds (`--rounds`, `--review-rounds`). Round k+1 reads round k's
+reviewed case. Its pipeline findings are round k's sweep. Its independent
+read is round k's final review (the same Part A read of the same text, so
+no new call). The editing review and the merge also see what earlier
+rounds did: the committed edits, and each finding left unedited with its
+reason. What the rounds carry, enforced in code:
+
+- **The plan follows the review.** When a claim rewrite commits, the
+  claim's stage-1 slot entry becomes its new text and the entry's
+  false-case line is dropped. This is the entry the claim writer's
+  planned-material block, the plan anchor and the plan-fidelity gate
+  read. Without it, a later round would pull the claim back to the
+  wording the review edited away.
+- **No undoing.** No round reverses an earlier round's number edit: a
+  shift back the other way, a second flip, or the same swap again.
+- **No churn.** A text element is rewritten at most 3 times over all
+  rounds.
+- **No dead ends.** An edit the permission check refused, or whose unit
+  failed, in 2 earlier rounds is recorded and not tried again.
+- **One budget.** The full-reveal limit below is measured over all rounds
+  together.
+
+The one-rewrite-per-text rule and the edit limits apply per round.
+
+The review stops after a round when any of these holds:
+- the final review raised no critical or major finding;
+- the round committed no edit;
+- every critical or major finding left is one an earlier round refused,
+  failed or recorded (same category, an item in common);
+- 3 rounds have run.
 
 **The edits** (the reviewer names a target band, never a raw number):
 
@@ -388,11 +420,14 @@ left out); flips only past the permission check's sign question.
 **The full-reveal limit.** The numbers are the answer key. Every number or
 structure edit is measured by the hypothesis's credence where the game
 ends (every claim revealed, the reports as observed): a unit may move it
-by at most 1 bit of log-odds, and so may the round's committed edits
-together, against the graph as the review found it. Over either, the unit
-fails and the finding's text edit is tried instead. (0.5 bits at first; on
-Junction 9 that blocked the faint → moderate shift the reviewers asked for
-on the hypothesis's most direct cause, 0.59 bits.)
+by at most 1 bit of log-odds. All the review's committed edits together,
+every round's, may move it by at most 1.5 bits against the pipeline's
+graph. Over either limit, the unit fails and the finding's text edit is
+tried instead. (The per-unit limit started at 0.5 bits; on Junction 9
+that blocked the faint → moderate shift the reviewers asked for on the
+hypothesis's most direct cause, 0.59 bits. The total is meant to leave
+room for edits that push and pull. If the rounds spend it all in one
+direction, it will be lowered.)
 
 Priority within a limit: severity, then the smaller change (counted from
 the graph: a number or an edge text is 1, a claim-side text 3, a rewrite's
@@ -406,43 +441,53 @@ whole cascade included), then the reviewer's order. Above 50 claims
 python -m nl_wrapper <document.json> -o out/run --review
 
 # on a finished run folder (never modified; writes <folder>/review/)
-python -m nl_wrapper.review out/run [-o out/run/review] [--report-only] [--seed N] [--mock]
+python -m nl_wrapper.review out/run [-o out/run/review] [--rounds N] [--report-only] [--seed N] [--mock]
 ```
 
-`--report-only` reviews without editing — how past runs are replayed for
-validation. `--seed` / `--review-seed` seeds the noise in the numbers a
+`--report-only` reviews without editing (one round) — how past runs are
+replayed for validation. `--seed` / `--review-seed` seeds the noise in the numbers a
 shift sets. The standalone path rebuilds the run from its checkpoint (a
 copy; the run's own checkpoint is never written) and makes no planning or
 annotation calls.
 
 **What changes in the outputs.** The reviewed document carries
-`metadata.review` (verdict, every edit with its numbers before and after —
-the generator's numbers stay recoverable — and the structure proposals);
+`metadata.review` (verdict, every edit of every round with its numbers
+before and after — the generator's numbers stay recoverable — the plan
+entries the review replaced, and the structure proposals);
 edited items carry `metadata.review_edited`; the final review's findings
 and the sweep's issues join `metadata.unresolved`. The deliverables are
 `reviewed-graph.json` and `final-review.json` / `final-review.md`: every
 finding still standing — the final review's cold read of the reviewed
 graph, the pipeline checks still flagging (persisting, newly flagged on
-edited items, newly flagged elsewhere), the round-1 findings not fixed
-with the reason each was not, and the structure proposals. `review.json`
-holds everything: the round-1 result and plan (pre-screen, permission,
-commit or failure log per edit), the edits, the sweep, the final review
-and the report; `review.md` is the readable digest of the round. A
+edited items, newly flagged elsewhere), the last round's findings not
+fixed with the reason each was not, the structure proposals, and a table
+of the rounds with the reason the review stopped. `review.json` holds
+everything: the last round's review result and plan (pre-screen,
+permission, commit or failure log per edit), the sweep, the final review
+and the report, every round's edits, and the earlier rounds' full
+records; `review.md` is the readable digest. Each round's own record
+(and its reviewed graph) is in `round-k/`. A
 report-only or `--cold` run edits nothing, so it writes no reviewed graph
 and no final review: its findings are in `review.json` and `review.md`.
 
-**Cost**, a 20-claim graph: roughly 80–150 calls on top of the pipeline,
-most of them the edits' own texts and checks and the sweep (20 isolation
-judgments plus whatever the edits changed). The review call is one long
-call at high effort.
+**Cost**, a 20-claim graph: roughly 80–150 calls a round on top of the
+pipeline, most of them the edits' own texts and checks and the sweep (20
+isolation judgments plus whatever the edits changed); later rounds have
+fewer findings and edits. The review call is one long call at high
+effort.
 
 **Progress.** The review saves its progress in its output folder (never
-the run's checkpoint): the round-1 result and each permission verdict as
-they arrive, the state after the edits, the sweep and the final review.
-`--resume` skips what is saved; a crash inside the edits re-runs them (the
-permission verdicts are kept). `--plan-from <review.json>` reuses an
-earlier review's round-1 result (with its ledger) instead of a review
-call, to test the edits on a plan already read.
+the run's checkpoint). Each round saves in its own `round-k/` folder:
+- the review result and each permission verdict, as they arrive;
+- the state after the edits;
+- the sweep and the final review;
+- once the round is done, everything the next round needs.
+
+`--resume` skips whatever is saved: a finished round is not re-run. A
+crash inside the edits re-runs them, but the permission verdicts are
+kept. `--plan-from <review.json>` reuses an earlier review's step-1
+result (with its ledger) for round 1 instead of a review call, to test the
+edits on a plan already read.
 
 ---
 
@@ -485,6 +530,7 @@ python -m nl_wrapper <document.json> [options]
                             stage-1 slot entry, once at the end of the claim
                             phase (reported, never repaired; default on)
   --review                  the whole-graph review as a last stage (default off)
+  --review-rounds N         at most N review rounds (default 3)
   --review-seed N           seed of the noise in the numbers a review shift sets
   --mock                    offline oracle, no API key
   --env-file PATH           credentials from a KEY=VALUE file

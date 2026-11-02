@@ -597,7 +597,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
         hypothesis=None, evidence_observed="true", review=False, review_seed=0,
-        topic=None, plan_fidelity=True):
+        topic=None, plan_fidelity=True, review_rounds=None):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
     gold graph. `topic` (a `Topic`, e.g. `read_topic_file`) skips stage 1:
     the debate and its plan are used as given.
@@ -639,12 +639,13 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     or "none" (unknown: the text covers both outcomes).
 
     `review=True` (CLI `--review`) runs STAGE 4, the whole-graph review
-    (the graph-review spec), on the finished decoration: one review,
-    one round of edits, then a sweep of every check over the new graph in
-    parallel with a fresh final review. The result's `document` is then the
-    reviewed one; `document_pre_review`, `qc_pre_review`, `review` and
-    `review_markdown` carry the rest. `review_seed` seeds the noise of the
-    numbers a band shift sets.
+    (the graph-review spec), on the finished decoration: per round, one
+    review, its edits, then a sweep of every check over the new graph in
+    parallel with a fresh final review; at most `review_rounds` rounds
+    (default `review.ROUNDS`), each on the last one's output. The result's
+    `document` is then the reviewed one; `document_pre_review`,
+    `qc_pre_review`, `review` and `review_markdown` carry the rest.
+    `review_seed` seeds the noise of the numbers a band shift sets.
 
     `plan_fidelity` (default on; CLI `--no-plan-fidelity` turns it off)
     runs the measure-only plan-fidelity gate once at the end of the claim
@@ -740,9 +741,11 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
                    f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
     review_out, document_pre, qc_pre = None, document, qc_report
     if review and document is not None and fuzzy and qc:
-        from .review import review_decoration
-        review_out = review_decoration(
+        from .review import ROUNDS
+        from .review import review_rounds as run_rounds
+        review_out = run_rounds(
             extras["decoration"], document, qc_report, seed=review_seed,
+            rounds=review_rounds or ROUNDS,
             compose={"credence_template": credence_template,
                      "credence_reason": credence_reason,
                      "relation_template": relation_template,
@@ -1668,11 +1671,13 @@ def main():
                          "new <out>/api_log_<YYYYMMDD-HHMMSS>.csv per run)")
     ap.add_argument("--review", action=argparse.BooleanOptionalAction,
                     default=False,
-                    help="stage 4, the whole-graph review: one review of the "
-                         "whole decorated graph, one round of edits (numbers "
-                         "first), then every check over the new graph and a "
-                         "fresh final review. "
-                         "Default off")
+                    help="stage 4, the whole-graph review: per round, one "
+                         "review of the whole decorated graph, its edits "
+                         "(numbers first), then every check over the new "
+                         "graph and a fresh final review; up to "
+                         "--review-rounds rounds. Default off")
+    ap.add_argument("--review-rounds", type=int, default=None,
+                    help="at most this many review rounds (default 3)")
     ap.add_argument("--plan-fidelity", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="measure how far each claim drifted from its stage-1 "
@@ -1765,6 +1770,7 @@ def main():
               hypothesis=args.hypothesis, topic=given,
               evidence_observed=args.evidence_observed,
               review=args.review, review_seed=args.review_seed,
+              review_rounds=args.review_rounds,
               plan_fidelity=args.plan_fidelity)
 
     reviewed = res.get("review") is not None
