@@ -171,15 +171,14 @@ and says what a judge would do with it.
    object, place, person or record, and disagree about it (one boat here,
    three boats there).
 5. **A definition its parts cannot settle.**
-   - AND: is each part truly necessary, and do all of them together
-     guarantee the whole? Ask what ordinary circumstance would make the
-     whole true with a part false, or leave it open with every part true.
+   - Read the claims plainly, as a careful juror would: by what their words
+     assert about the world described, without inventing circumstances the
+     claims give no hint of, leaning on technicalities, or reading an
+     absolute word at its most literal (the pipeline's definition check
+     reads the same way).
+   - AND: is each part necessary, and do all of them together guarantee
+     the whole?
    - OR: does each part alone guarantee the whole?
-   - A part that pins one particular way of meeting what the whole needs
-     (an exact figure where a bound would do — "at 40 mph" where "over 30
-     mph" would do — or one named design where any of a kind would do) is
-     not necessary. A threshold against a fixed figure ("over 30 mph") is
-     fine.
    - A comparison: ask whether the OTHER SIDE of the comparison can be
      revealed false. If it is a part that could turn out false ("over 30
      mph" beside "a limit below 30 mph"), the whole is left undetermined
@@ -495,7 +494,7 @@ of one cause read out of order are fixed with `shift_weight`.
 | Action | Rewrites |
 |---|---|
 | `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, clashing co-cause accounts, underdescribed links (drop the assumption; state it only when it is about the link's own two claims or the setting, never a new fact of the case), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
-| `regen_gate_text(g→y)` | the gate's sentence about the link it controls; use whenever the gate TEXT is at fault — it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). Rewrite the gate claim itself (`rewrite_claim`) only when the claim is wrong |
+| `regen_gate_text(g→y)` | the gate's sentence about the link it controls; use whenever the gate TEXT is at fault — it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). Rewrite the gate claim itself (`rewrite_claim`) when the claim is wrong — and it is wrong when its own wording ties it to the link's cause or outcome: a gate claim that by itself says what the outcome is about, or that a condition holds which by itself makes the outcome likelier or less likely, carries a link no gate text can remove (Junction 9: n11 "headquarters recruits and posts the district's linemen" against the outcome "relay replacement booked to the headquarters gangs"; n7's buffers that "soak up the surge" whatever the cause does). Then name in your rationale the words of the claim that make the tie |
 | `regen_part_text(p→w)` | a definition part's text |
 | `regen_report_effect(x)` | the report's "Given this, …" clause; use when it adds facts of its own (A6.12); when the observation alone supports a different step, `shift_report` comes first (the clause then follows the new number) |
 
@@ -508,7 +507,7 @@ starting-credence text):
 | `regen_credence(x)` | x's starting-credence text |
 | `regen_observation(x)` | x's report: its observation and effect clause. Also the way to separate two reports that observe the same object. |
 | `rewrite_claim(x)` | x's statement, as the smallest change; every link text around x is rewritten to fit |
-| `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), followed by a check that the whole structure still reads right. When a part pins one particular way of meeting what the whole needs (A6.5), target THE PART and widen it to the bound or kind; never narrow the whole to fit the part, and never fold the parts' content into the whole: the whole stays a different fact from each part (A4) |
+| `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), followed by a check that the whole structure still reads right. Target the member at fault; never fold the parts' content into the whole: the whole stays a different fact from each part (A4) |
 
 A claim rewrite is the LAST resort among these. Every other claim in the
 case is read against x's wording, so new words in x can tie it to claims

@@ -656,7 +656,9 @@ def test_default_distribution_and_kind_effort(monkeypatch):
         ("anthropic", "claude-opus-5")
     assert KIND_EFFORT == {"topic": "high", "branches": "high",
                            "subtopic_audit": "high",
-                           "review": "high"}          # the big review call (2026-10-26)
+                           "review": "high",          # the big review call (2026-10-26)
+                           "review_merge": "high"}    # the hybrid review's merge (2026-11-02)
+    assert effort_for("review_confirm") == "medium"
     assert effort_for("review_permission") == effort_for("review_edit") == "medium"
     assert effort_for("annotate_edges") == "medium"     # gate claims too
     assert effort_for("qc_coparents", "low") == "low"

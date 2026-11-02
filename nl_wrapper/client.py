@@ -600,7 +600,10 @@ KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
                # the whole-graph review: ONE call reads the entire case and
                # answers with every finding and its edit (user, 2026-10-26);
                # its permission checks and text edits stay at the default
-               "review": "high"}
+               "review": "high",
+               # the hybrid review's merge assigns the independent read's
+               # new findings their edits, as the review does (2026-11-02)
+               "review_merge": "high"}
 
 
 def effort_for(kind, default="medium"):

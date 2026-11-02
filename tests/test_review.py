@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import random
+import re
 from pathlib import Path
 
 import pytest
@@ -262,7 +263,17 @@ def test_report_only_changes_nothing(plain_run, tmp_path):
                           report_only=True, log=lambda *_: None)
     assert res["document"] == doc                      # untouched
     assert res["review"]["report_only"] and res["review"]["round1"]["plan"]
-    assert calls == ["review"]                         # step 1 alone: one call
+    # step 1 alone, hybrid: the editing review and the independent read, and
+    # one confirmation per critical or major finding that proposes an edit
+    # (the mock's independent read finds nothing, so nothing to merge)
+    assert sorted(set(calls)) == ["review", "review_confirm"] and calls.count("review") == 2
+    conf = res["review"]["round1"]["hybrid"]["confirmation"]
+    assert calls.count("review_confirm") == 2 * len(conf) and all(
+        c["real"] for c in conf.values())
+    calls.clear()
+    R.review_folder(plain_run, client, out=tmp_path / "ro1", report_only=True,
+                    log=lambda *_: None, hybrid=False)
+    assert calls == ["review"]                         # --single: one call
 
 
 @needs_pf
@@ -1154,3 +1165,143 @@ def test_a_report_may_shift_four_steps_and_a_link_two(plain_run, tmp_path):
                                           to_band=R.BAND_NAMES[lb + 3]))
     assert why and "more than 2 steps" in why
     assert "shift_report at most 4 steps" in R.legality_text(R.legality(st.d))
+
+
+@needs_pf
+def test_a_bare_strength_sentence_that_reads_off_its_number_hands_off_to_a_shift(
+        plain_run, tmp_path, monkeypatch):
+    """The fresh Junction 9 review: n14's discount dropped, the writer wrote
+    "rise strongly" on a weak number. The sentence is now bare at the
+    current step; a report that then reads elsewhere needs its number moved."""
+    st = _state(plain_run, tmp_path)
+    x = next(n for n in st.d.evidence_texts
+             if R.report_band(causal_graph_lr(st, n))[1] <= len(R.BAND_NAMES) - 3)
+    lr = causal_graph_lr(st, x)
+    _dr, cur = R.report_band(lr)
+    read = R.band_factor(cur + 2, R.item_rng(0, "t")) * (1 if lr >= 1 else -1)
+    read = read if lr >= 1 else 1 / -read
+    seen = []
+    real = R.rewrite_effect
+
+    def spy(st_, n, instruction, **kw):
+        seen.append(kw)
+        return real(st_, n, instruction, **kw)
+    monkeypatch.setattr(R, "rewrite_effect", spy)
+
+    def fake(st_, g, k):
+        if g == "evidence" and k == x:
+            return (["-"], [{"kind": "magnitude", "graded_factor": read, "gold_factor": lr}],
+                    False)
+        return ([], [], False)
+    monkeypatch.setattr(R, "_recheck", fake)
+    units, planned = _run(st, _finding(1, "major", ReviewAction(type="regen_report_effect",
+                                                                items=[x])))
+    assert R.execute_unit(st, units[0]) is False and "must move" in planned[0].reason
+    assert seen[0] == {"bare": True}
+    alts = R.alternative_units(st, planned)
+    a = alts[0][0].action
+    assert a.type == "shift_report" and a.to_band == R.BAND_NAMES[cur + 2]
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    assert R.execute_unit(st, alts[0]), alts[0][0].reason
+    # a minor finding never gets a number edit this way
+    st2 = _state(plain_run, tmp_path)
+    st2.report_readings[x] = read
+    p = R.Planned(finding=_finding(2, "minor", ReviewAction(type="regen_report_effect",
+                                                            items=[x])),
+                  index=0, action=ReviewAction(type="regen_report_effect", items=[x]),
+                  status="carry_over")
+    assert R.alternative_units(st2, [p]) == []
+
+
+
+
+@needs_pf
+def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
+        plain_run, tmp_path):
+    """2026-11-02: two reads, one merge, then each critical or major finding
+    with an edit judged on its own; an unconfirmed one is recorded, and a
+    confirmed one takes its judges' severity."""
+    from nl_wrapper import pipeline
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import (
+        ConfirmVerdict,
+        FinalReviewFinding,
+        FinalReviewResult,
+        MergeLink,
+        MergeResult,
+    )
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    base = pipeline.oracle_mock(json.loads(doc))
+    cold = FinalReviewResult(verdict="not_ready", findings=[
+        FinalReviewFinding(id="F1", severity="major", category="mechanism", items=["A0->A1"],
+                           why_it_misleads="a clue, not a cause"),
+        FinalReviewFinding(id="F2", severity="major", category="prose", items=["K"],
+                           why_it_misleads="a twin of an editing finding")])
+    added = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A0->A1"],
+                          why_it_misleads="a clue, not a cause",
+                          action=ReviewAction(type="regen_relation", items=["A0", "A1"]))
+    calls = []
+
+    def mock(kind, schema, system, user):
+        calls.append(kind)
+        if kind == "review" and schema is FinalReviewResult:
+            return cold
+        if kind == "review_merge":
+            first = re.search(r"^- (F\d+) ", user.split("EDITING REVIEW'S FINDINGS:")[1],
+                              flags=re.M).group(1)
+            return MergeResult(duplicates=[MergeLink(cold_id="F2", same_as=first)],
+                               added=[added])
+        if kind == "review_confirm":
+            if "a clue, not a cause" in user:     # the added finding: confirmed, but minor
+                return ConfirmVerdict(real=True, severity="minor")
+            if "FINDING:\n- F1 " in user:          # the editing review's F1: not real
+                return ConfirmVerdict(real=False)
+        return base(kind=kind, schema=schema, system=system, user=user)
+    client = LLMClient(mock=mock)
+    res = R.review_folder(plain_run, client, out=tmp_path / "h", report_only=True,
+                          log=lambda *_: None)
+    r1 = res["review"]["round1"]
+    ids = [f["id"] for f in r1["findings"]]
+    assert "X1" in ids                            # the clash with F1 renamed
+    assert calls.count("review_merge") == 1
+    conf = r1["hybrid"]["confirmation"]
+    assert conf["F1"]["real"] is False and len(conf["F1"]["verdicts"]) == 2
+    f1 = next(f for f in r1["findings"] if f["id"] == "F1")
+    assert f1["action"]["type"] == "record" and "not confirmed" in f1["action"]["rationale"]
+    x1 = next(f for f in r1["findings"] if f["id"] == "X1")
+    assert x1["severity"] == "minor" and conf["X1"]["severity_before"] == "major"
+
+
+@needs_pf
+def test_a_shifted_report_that_reads_past_its_new_step_goes_to_the_step_it_reads(
+        plain_run, tmp_path, monkeypatch):
+    """The hybrid Junction 9 test: n14 shifted weak -> substantial read
+    dramatic (10x) once its sentence was bare. The shift is held to the
+    report check; a miss hands the finding to a shift to the step read,
+    within four steps of the old number."""
+    st = _state(plain_run, tmp_path)
+    top = len(R.BAND_NAMES) - 1
+    x, cur = next((n, b) for n in st.d.evidence_texts
+                  for b in [R.report_band(causal_graph_lr(st, n))[1]] if b <= top - 4)
+    lr = causal_graph_lr(st, x)
+    up = lr >= 1
+    target = R.BAND_NAMES[cur + 1]
+    read = R.band_factor(cur + 4, R.item_rng(0, "t"))
+    read = read if up else 1 / read
+
+    def fake(st_, g, k):
+        if g == "evidence" and k == x:
+            return (["-"], [{"kind": "magnitude", "graded_factor": read, "gold_factor": lr}],
+                    False)
+        return ([], [], False)
+    monkeypatch.setattr(R, "_recheck", fake)
+    units, planned = _run(st, _finding(1, "major", ReviewAction(type="shift_report",
+                                                                items=[x], to_band=target)))
+    assert R.execute_unit(st, units[0]) is False and "must move" in planned[0].reason
+    assert R.report_band(causal_graph_lr(st, x))[1] == cur          # rolled back
+    alts = R.alternative_units(st, planned)
+    a = alts[0][0].action
+    assert a.type == "shift_report" and a.to_band == R.BAND_NAMES[cur + 4]
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    assert R.execute_unit(st, alts[0]), alts[0][0].reason
+    assert R.report_band(causal_graph_lr(st, x))[1] == cur + 4

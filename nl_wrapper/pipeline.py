@@ -1372,6 +1372,14 @@ def oracle_mock(graph, plan_gates=True):
                                                            reason="mock") for r in refs])
         if kind == "review_edit":
             return _mock_review_edit(user)
+        if kind == "review_merge":
+            from .schemas import MergeResult
+            return MergeResult()
+        if kind == "review_confirm":
+            from .schemas import ConfirmVerdict
+            sev = re.search(r"\((critical|major|minor), ", user)
+            return ConfirmVerdict(real=True, severity=sev.group(1) if sev else "major",
+                                  reason="mock: confirmed")
         if kind == "review_claim_edit":
             from .schemas import ClaimEditCheck
             return ClaimEditCheck(kind="substitutive", reason="mock: no new content")

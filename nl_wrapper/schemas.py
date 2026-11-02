@@ -645,6 +645,28 @@ class FinalReviewFinding(BaseModel):
     why_it_misleads: str = ""
 
 
+class MergeLink(BaseModel):
+    cold_id: str            # the independent read's finding
+    same_as: str            # the editing review's finding it duplicates
+
+
+class MergeResult(BaseModel):
+    """The hybrid review's merge (2026-11-02): the independent read's
+    findings, each either a duplicate of an editing-review finding or added
+    with an action of its own (ids X1, X2, …)."""
+    duplicates: List[MergeLink] = []
+    added: List[ReviewFinding] = []
+
+
+class ConfirmVerdict(BaseModel):
+    """One judgment on one finding (the hybrid review's confirmation).
+    `real` is REQUIRED: a missing answer must never read as a confirmed
+    defect."""
+    real: bool
+    severity: str = ""      # critical / major / minor, when real
+    reason: str = ""
+
+
 class FinalReviewResult(BaseModel):
     """The final review (step 7b): judging only."""
     verdict: str

@@ -45,8 +45,10 @@ from .decoration import (
 )
 from .schemas import (
     ClaimEditCheck,
+    ConfirmVerdict,
     EditedClauses,
     FinalReviewResult,
+    MergeResult,
     PermissionVerdict,
     ReviewAction,
     ReviewResult,
@@ -77,8 +79,10 @@ LIMITS = {"number": 10, "restricted": 5, "structure": 2}
 #: full-reveal credence, in bits of log-odds, measured per unit AND for the
 #: round so far against the graph as the review found it (user,
 #: 2026-10-28) — beyond it the unit fails and the finding's text edit is
-#: tried instead
-MODEL_MAX_SHIFT_BITS = 0.5
+#: tried instead. 0.5 at first; 1.0 since 2026-11-02 (the fresh Junction 9
+#: review: n9->n0, the hypothesis's most direct cause, needed 0.59 bits to
+#: go from faint to moderate, and its text already matched the faint number)
+MODEL_MAX_SHIFT_BITS = 1.0
 #: categories the review records but never edits (user rulings: era
 #: 2026-10-26; insinuation 2026-10-28, advisory until we see how often it
 #: is raised)
@@ -202,6 +206,12 @@ class ReviewState:
     claim_modes: dict = field(default_factory=dict)
     #: each rewritten claim's edit check: {"kind", "new_words"}
     claim_checks: dict = field(default_factory=dict)
+    #: the hybrid round 1's record: the independent read, the merge, and
+    #: each confirmed finding ({id: {"real", "severity", …}})
+    hybrid: dict = None
+    #: what the report check read for a report whose rewritten strength
+    #: sentence left it off its number (the factor a shift then targets)
+    report_readings: dict = field(default_factory=dict)
     #: the hypothesis's full-reveal credence as the review found it, and
     #: after the committed units (None until a model edit is measured)
     h_start: float = None
@@ -562,6 +572,190 @@ def run_review(client, doc, plist, leg):
 def run_final_review(client, doc):
     return client.structured(kind="review", schema=FinalReviewResult,
                              system=final_system(), user=final_message(doc))
+
+
+# ── step 1, hybrid (user, 2026-11-02) ───────────────────────────────────────
+# One full read finds about half the problems (Junction 9: four reads, ~23
+# distinct issues, 11-13 each), and severity drifts between reads. So two
+# reads run side by side — the editing review (with the pipeline's
+# findings) and an independent one (rubric Part A only, no findings) — one
+# call merges them, and every critical or major finding that proposes an
+# edit is confirmed by separate judgments before any edit is planned.
+
+MERGE_TASK = """\
+You are merging two reviews of the case below. The EDITING REVIEW's
+findings carry their edits. The INDEPENDENT READ judged the same case
+without the automated findings and proposed no edits. For each finding of
+the independent read:
+- if the editing review already raised the same defect (the same items
+  and the same problem, however worded), list it in `duplicates` with the
+  editing finding it matches;
+- otherwise add it to `added` as a finding of the editing review would be:
+  id X1, X2, …; severity, category, items, quote and why_it_misleads as the
+  independent read gave them (correct only an id or an obvious slip); ONE
+  action and an optional fallback, chosen by Part B of the rubric and the
+  legality index exactly as the editing review chooses them.
+Every independent finding appears exactly once, in one list or the other."""
+
+CONFIRM_TASK = """\
+You are CONFIRMING one finding a reviewer raised about the case below,
+reading the whole case yourself by Part A of the rubric above. Answer:
+- real: is the defect real — would a careful judge be misled as the
+  finding says, or does the world contradict itself? Judge the case as
+  it stands, not the reviewer's wording of the problem;
+- severity: when real, its severity by A5 (critical / major / minor);
+- reason: one paragraph."""
+
+
+def merge_system(doc):
+    return review_system() + "\n\n" + MERGE_TASK
+
+
+def _finding_lines(fs, with_action):
+    out = []
+    for f in fs:
+        line = (f"{f.id} ({f.severity}, {f.category}) [{', '.join(f.items)}]: "
+                f"{f.why_it_misleads} — quoted: \"{f.quote}\"")
+        if with_action and getattr(f, "action", None) and f.action.type:
+            line += f" — action: {f.action.type} {list(f.action.items)}"
+        out.append("- " + line)
+    return "\n".join(out) or "(none)"
+
+
+def run_merge(client, doc, leg, editing, cold):
+    user = (review_message(doc, [], leg).split("\n\nAUTOMATED READERS")[0]
+            + "\n\nLEGALITY INDEX:\n" + legality_text(leg)
+            + "\n\nTHE EDITING REVIEW'S FINDINGS:\n" + _finding_lines(editing.findings, True)
+            + "\n\nTHE INDEPENDENT READ'S FINDINGS:\n" + _finding_lines(cold.findings, False))
+    return client.structured(kind="review_merge", schema=MergeResult,
+                             system=merge_system(doc), user=user)
+
+
+def confirm_system(doc):
+    return (rubric("A") + "\n\n" + CONFIRM_TASK
+            + "\n\nTHE CASE — the decorated graph JSON:\n" + _compact(doc))
+
+
+def _needs_confirming(f):
+    edits = [a for a in (f.action, f.fallback) if a and a.type and a.type != "record"]
+    return (f.severity or "").lower() in ("critical", "major") and bool(edits)
+
+
+def confirm_findings(st, doc, findings, workers=8):
+    """Each critical or major finding that proposes an edit, judged on its
+    own: two judgments, a third when they split on whether it is real. A
+    finding confirmed real takes the severity most of its confirming
+    judgments gave (the milder on a tie); one not confirmed is recorded,
+    never edited. Returns {finding id: record}; findings are changed in
+    place (severity, or action and fallback set to record)."""
+    system = confirm_system(doc)
+    rank = {"critical": 0, "major": 1, "minor": 2}
+
+    def judge(f):
+        user = ("THE FINDING:\n" + _finding_lines([f], False)
+                + f"\n\nThe reviewer proposes: {describe_action(f.action)}.")
+
+        def one():
+            return st.client.structured(kind="review_confirm", schema=ConfirmVerdict,
+                                        system=system, user=user)
+        vs = [one(), one()]
+        if vs[0].real != vs[1].real:
+            vs.append(one())
+        return vs
+
+    todo = [f for f in findings if _needs_confirming(f)]
+    failed = object()
+    with ThreadPoolExecutor(max_workers=max(1, min(8, workers))) as ex:
+        res = list(ex.map(lambda f: st.d.try_(f"confirm {f.id}", lambda: judge(f), failed),
+                          todo))
+    out = {}
+    for f, vs in zip(todo, res):
+        if vs is failed:
+            vs, real = [], False
+        else:
+            real = sum(v.real for v in vs) * 2 > len(vs)
+        sev = None
+        if real:
+            sevs = [(v.severity or "").lower() for v in vs if v.real
+                    and (v.severity or "").lower() in rank]
+            if sevs:
+                best = max(sevs.count(s) for s in set(sevs))
+                sev = max((s for s in set(sevs) if sevs.count(s) == best), key=rank.get)
+        out[f.id] = {"real": real, "severity_before": f.severity,
+                     "severity": sev or (f.severity if real else None),
+                     "verdicts": [v.model_dump() for v in vs],
+                     "action_before": f.action.model_dump()}
+        if not real:
+            why = ("no verdict" if not vs else
+                   f"{sum(v.real for v in vs)} of {len(vs)} judgments found it real")
+            f.action = ReviewAction(type="record", rationale=f"not confirmed: {why}")
+            f.fallback = ReviewAction()
+        elif sev:
+            f.severity = sev
+    return out
+
+
+def _confirmation_note(st, fid):
+    """One line on a finding's hybrid history, for the reports: where it
+    came from (the independent read's additions are X…) and how its
+    confirmation went."""
+    h = st.hybrid or {}
+    bits = []
+    if fid.startswith("X"):
+        bits.append("from the independent read")
+    for link in (h.get("merge") or {}).get("duplicates") or []:
+        if link.get("same_as") == fid:
+            bits.append("the independent read raised it too")
+            break
+    c = (h.get("confirmation") or {}).get(fid)
+    if c:
+        n = sum(v["real"] for v in c["verdicts"])
+        if c["real"]:
+            bits.append(f"confirmed {n} of {len(c['verdicts'])}"
+                        + (f", {c['severity_before']} → {c['severity']}"
+                           if c["severity"] != c["severity_before"] else ""))
+        else:
+            bits.append(f"NOT confirmed ({n} of {len(c['verdicts'])} found it real)")
+    return "; ".join(bits)
+
+
+def hybrid_round1(st, doc, plist, leg):
+    """The editing review and the independent read in parallel, one merge,
+    then the confirmation. Returns (ReviewResult with the merged findings,
+    the hybrid record) or (None, record) when the editing review failed."""
+    d = st.d
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        f_edit = ex.submit(lambda: d.try_("whole-graph review",
+                                          lambda: run_review(st.client, doc, plist, leg)))
+        f_cold = ex.submit(lambda: d.try_("independent review", lambda: run_final_review(
+            st.client, strip_for_final(doc))))
+        editing, cold = f_edit.result(), f_cold.result()
+    rec = {"editing_findings": len(editing.findings) if editing else None,
+           "cold": cold.model_dump() if cold else None}
+    if editing is None:
+        return None, rec
+    st.say(f"review round 1: editing review {len(editing.findings)} finding(s), "
+           f"independent read {len(cold.findings) if cold else 'failed'}")
+    added = []
+    if cold is not None and cold.findings:
+        merged = d.try_("review merge", lambda: run_merge(st.client, doc, leg, editing, cold))
+        if merged is not None:
+            taken = {f.id for f in editing.findings}
+            for f in merged.added:
+                if f.id in taken:
+                    f = f.model_copy(update={"id": f"X{len(added) + 1}"})
+                added.append(f)
+                taken.add(f.id)
+            rec["merge"] = merged.model_dump()
+            st.say(f"review merge: {len(merged.duplicates)} duplicate(s), "
+                   f"{len(added)} added from the independent read")
+    result = editing.model_copy(update={"findings": [*editing.findings, *added]})
+    rec["confirmation"] = confirm_findings(st, doc, result.findings, workers=d.workers)
+    conf = rec["confirmation"]
+    moved = sum(1 for c in conf.values() if c["real"] and c["severity"] != c["severity_before"])
+    st.say(f"review confirmation: {sum(c['real'] for c in conf.values())} of {len(conf)} "
+           f"confirmed, {moved} with a changed severity")
+    return result, rec
 
 
 # ── step 2: the pre-screen ──────────────────────────────────────────────────
@@ -1033,6 +1227,10 @@ def prescreen(st, result):
                     alts = [(b, fb) for b, fb in cands[ci + 1:]
                             if _kind(b) not in ("number", "structure")]
                     alts = alts or [(b, True) for b in [_text_alternative(st, a)] if b]
+                elif a.type == "regen_report_effect":
+                    # a report that reads off its number once its sentence
+                    # is bare: the reviewer's shift_report takes it over
+                    alts = [(b, fb) for b, fb in cands[ci + 1:] if b.type == "shift_report"]
                 chosen = Planned(finding=f, index=i, action=a, fallback_used=is_fb,
                                  status="record" if k == "record" else "pending",
                                  size=action_size(st, a), reason="; ".join(why_not),
@@ -1098,23 +1296,59 @@ def prescreen(st, result):
     return admitted, planned
 
 
+def _shift_to_reading(st, x):
+    """A `shift_report` of x to the step the report check read (kept by
+    `_report_reads_at_its_number`), in the report's own direction and
+    within `K_SHIFT_REPORT`; None when there is no reading to go by."""
+    f = st.report_readings.get(x)
+    ev = (st.d.graph.get("evidence") or {}).get(x) or {}
+    if not f or f <= 0 or not ev.get("lr_plus"):
+        return None
+    cur_dir, cur = report_band(ev["lr_plus"])
+    new_dir, new = report_band(f)
+    if new_dir != cur_dir or new == cur:
+        return None
+    new = cur + max(-K_SHIFT_REPORT, min(K_SHIFT_REPORT, new - cur))
+    return ReviewAction(type="shift_report", items=[x], to_band=BAND_NAMES[new],
+                        rationale=f"the report check read the report at {f:g}x once its "
+                                  "strength sentence carried strength only")
+
+
 def alternative_units(st, planned):
-    """A model edit whose unit failed (over the impact limit, a refused
-    text, a direction miss) hands its finding to the next legal candidate —
-    the claim rewrite an add_edge was preferred over, or the text rewrite
-    that fits the text to a number that could not move — as a unit of its
-    own, within what is left of the round's limits."""
+    """A unit that failed hands its finding to the next legal candidate,
+    as a unit of its own, within what is left of the round's limits: a
+    model edit's (over the impact limit, a refused text, a direction miss)
+    goes to the claim rewrite an add_edge was preferred over, or to the
+    text rewrite that fits the text to a number that could not move; a
+    report whose bare strength sentence read off its number goes to a
+    `shift_report` (the reviewer's, else one to the step the check read).
+    A number edit never comes of a minor finding."""
     used = {k: sum(p.status in ("committed", "pending") and _kind(p.action) == k
                    for p in planned if p.action is not None) for k in LIMITS}
     out = []
     for p in list(planned):
-        if p.status != "carry_over" or not p.alts or \
-                _kind(p.action) not in ("structure", "number"):
+        if p.status != "carry_over" or p.action is None:
+            continue
+        if p.action.type == "regen_report_effect":
+            # after the reviewer's own shift (if legal): one to the step the
+            # check read
+            b = _shift_to_reading(st, p.action.items[0])
+            p.alts = [*p.alts, *([(b, True)] if b is not None else [])]
+        elif p.action.type == "shift_report" and "must move" in (p.reason or ""):
+            # the shift read off its step: one to the step the check read
+            # comes first (over the impact limit, the text alternatives stay)
+            b = _shift_to_reading(st, p.action.items[0])
+            p.alts = [*([(b, True)] if b is not None else []), *p.alts]
+        if not p.alts or (_kind(p.action) not in ("structure", "number")
+                          and p.action.type != "regen_report_effect"):
             continue
         for a, is_fb in p.alts:
             a = _as_definition_rewrite(st, a)
             k = _kind(a)
             if check_action(st, a) is not None or k == "record":
+                continue
+            if k == "number" and (p.finding.severity or "").lower() not in ("critical",
+                                                                             "major"):
                 continue
             if k in used and used[k] >= LIMITS[k]:
                 continue
@@ -1198,12 +1432,20 @@ def permission(st, system, units, progress=None):
             progress.put_verdict(k, [sorted(r[0]), [v.model_dump() for v in r[2]]])
         return r
 
+    confirmed = {i for i, c in ((st.hybrid or {}).get("confirmation") or {}).items()
+                 if c.get("real")}
+
     def ask(p):
         f, a = p.finding, p.action
         flip = a.type in ("flip_sign", "flip_report")
+        # a defect the hybrid review confirmed is not judged again: the
+        # check judges the edit (does it fix it, does it make a problem)
+        known = f.id in confirmed
         user = (f"FINDING ({f.severity}, {f.category}) on {', '.join(f.items)}:\n"
                 f"  quoted: {f.quote}\n  why it misleads: {f.why_it_misleads}\n\n"
                 f"PROPOSED EDIT: {describe_action(a)}.\n  rationale: {a.rationale}"
+                + ("\n\nThis defect was CONFIRMED by independent judgments: answer "
+                   "defect_real true and judge the edit." if known else "")
                 + ("\n\nThis is a FLIP: answer sign_mismatch_clear carefully." if flip else ""))
 
         def judge(i):
@@ -1212,7 +1454,7 @@ def permission(st, system, units, progress=None):
                                         system=system, user=user)
 
         def flags(v):
-            ok = (v.defect_real and v.edit_fixes_it and not v.creates_problem
+            ok = ((v.defect_real or known) and v.edit_fixes_it and not v.creates_problem
                   and (v.sign_mismatch_clear or not flip))
             return set() if ok else {"refuse"}
         return qc_checks.majority(judge, flags)
@@ -1576,10 +1818,13 @@ def fix_relation_strength(st, s, t, note=None):
             f"  if_false (\"Should it not, …\"): {parts[1]}\n\n"
             f"The link's strength changed. Now: if_true {_band_words(e['up'])}; "
             f"if_false {_band_words(e['down'])}.\n"
-            "INSTRUCTION: keep each clause's account and its direction; change "
-            "only the words that say HOW STRONGLY the odds of the outcome move, "
-            "so each clause carries the strength above. Return if_true and "
-            "if_false (without the 'Should …' openers)."
+            "INSTRUCTION: change ONLY the words of degree that say HOW STRONGLY "
+            "the odds of the outcome move ('slightly', 'a little longer', "
+            "'considerably', 'appreciably', 'mildly'), so each clause carries the "
+            "strength above. Every other word stays exactly as written: the "
+            "account, its direction, and every fact or quantity in it — 'no new "
+            "money' stays 'no new money', never 'little new money'. Return "
+            "if_true and if_false (without the 'Should …' openers)."
             + (f"\nAlso: {note}" if note else ""))
     for _ in range(2):
         out = _edit_clauses(st, "relation", user)
@@ -1631,6 +1876,13 @@ _BARE_STRENGTH = ("The report's STRENGTH changed. Rewrite the clause as a bare s
                   "no 'since', 'because', 'as', 'for' or 'though', and none of the "
                   "observation's facts. For example: \"the claim's odds rise "
                   "substantially\".")
+#: the same, for a report whose number stays (`regen_report_effect`): the
+#: fresh Junction 9 review dropped n14's invented discount and the writer
+#: wrote "rise strongly, since …" on a weak number
+_BARE_CURRENT = ("Rewrite the clause as a bare statement of how far the claim's odds move "
+                 "at the strength stated above: its scale word and nothing else — no "
+                 "reason, explanation, cause, circumstance or argument, no 'since', "
+                 "'because', 'as', 'for' or 'though', and none of the observation's facts.")
 _REASONING_RE = re.compile(r"\b(since|because|though|although|whereas|as|for|"
                            r"given that|so that)\b", re.I)
 
@@ -1727,6 +1979,25 @@ def _regen_observation(st, x, note):
         raise UnitFailed(f"report of {x} not written")
     d.evidence_texts[x] = got[x]
     st.edited.add(("evidence", x))
+
+
+def _report_reads_at_its_number(st, x):
+    """After a report's strength sentence was rewritten bare — its number
+    kept, or moved by a `shift_report` — does the report read at its
+    number? Once the sentence carries strength only, the observation
+    decides the reading (the band-word test), so a report that
+    reads elsewhere needs its number moved: the unit fails, and the reading
+    is kept for the `shift_report` that takes the finding over
+    (`alternative_units`)."""
+    _l, found, err = _recheck(st, "evidence", x)
+    if err:
+        raise UnitFailed(f"the report check of {x} gave no verdict")
+    miss = next((f for f in found if f.get("kind") == "magnitude"), None)
+    if miss is not None:
+        st.report_readings[x] = miss.get("graded_factor")
+        raise UnitFailed(f"the report of {x} reads at {miss.get('graded_factor')}x, not its "
+                         f"number {miss.get('gold_factor')}x: its number must move to "
+                         f"the step it reads at")
 
 
 def fit_report_to_claim(st, x, instruction):
@@ -2235,13 +2506,19 @@ def _write_unit_texts(st, unit, notes):
         elif any(p.action.items[0] == x for p in acts.get("regen_report_effect", [])):
             flipped = any(p.action.items[0] == x for p in acts.get("flip_report", []))
             rewrite_effect(st, x, ("The report now counts the OTHER WAY. " if flipped else "")
-                           + "Fix this problem: " + note)
+                           + "Fix this problem: " + note + " " + _BARE_CURRENT, bare=True)
+            if not flipped:
+                _report_reads_at_its_number(st, x)
         elif any(p.action.items[0] == x for p in acts.get("flip_report", [])):
             rewrite_effect(st, x, "The report now counts the OTHER WAY: keep the account "
                                   "and change only the words that say which way the "
                                   "claim's odds move.")
         else:
             rewrite_effect(st, x, _BARE_STRENGTH, bare=True)
+            # the reviewer's step is held to the report check too (the
+            # hybrid Junction 9 test: n14 shifted weak -> substantial read
+            # dramatic, 10x, once its sentence was bare)
+            _report_reads_at_its_number(st, x)
         done.add(("report", x))
     for p in acts.get("regen_credence", []):
         x = p.action.items[0]
@@ -2458,7 +2735,8 @@ def final_report(st, planned, pre_final, swept, final):
                  p.status)
         r1.append({"id": f.id, "severity": f.severity, "category": f.category,
                    "items": list(f.items), "action": p.action.type if p.action else None,
-                   "status": p.status, "outcome": state, "reason": p.reason})
+                   "status": p.status, "outcome": state, "reason": p.reason,
+                   "confirmation": _confirmation_note(st, f.id)})
     agree = sorted({i for i in final_items} & {_item_label(k, r) for k, r in post})
 
     def lab(d_):
@@ -2492,7 +2770,9 @@ def render_md(review, report):
              "## Round 1 findings", ""]
     for x in report["round1"]:
         lines.append(f"- **{x['id']}** ({x['severity']}, {x['category']}) "
-                     f"[{', '.join(x['items'])}] — {x['action'] or 'record'}: "
+                     f"[{', '.join(x['items'])}]"
+                     + (f" {{{x['confirmation']}}}" if x.get("confirmation") else "")
+                     + f" — {x['action'] or 'record'}: "
                      f"{x['outcome']}{(' — ' + x['reason']) if x['reason'] else ''}")
     for title, key in (("Regressions (edited items, newly flagged)", "regressions"),
                        ("Spill-over (untouched items, newly flagged)", "spill_over"),
@@ -2643,16 +2923,18 @@ def plan_from_review(path):
     return {"result": {k: r[k] for k in ("verdict", "case_map_notes", "findings_list",
                                          "findings")},
             "ledger": r["ledger"], "stances_missing": r.get("stances_missing") or [],
-            "source": str(path)}
+            "hybrid": r.get("hybrid"), "source": str(path)}
 
 
 def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                       evidence_observed="true", report_only=False, log=print,
-                      progress=None, plan_from=None):
+                      progress=None, plan_from=None, hybrid=True):
     """Run the whole-graph review on a finished decoration. `d` is the live
     Decoration, `document` its decorated JSON, `qc_report` the pipeline's
     structured QC report. `progress` (a `Progress`) checkpoints the review;
-    `plan_from` (`plan_from_review`) replaces the review call. Returns
+    `plan_from` (`plan_from_review`) replaces the review call; `hybrid`
+    (the default) runs round 1 as the hybrid review (`hybrid_round1`).
+    Returns
     {"document", "pre_review_document", "review", "qc_report"}."""
     n_claims = len(d.graph["nodes"])
     if n_claims > SIZE_CAP:
@@ -2677,12 +2959,16 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
         src = "saved progress" if saved is not plan_from else "from " + saved["source"]
         st.say(f"review round 1 reused ({src}): verdict {result.verdict}, "
                f"{len(result.findings)} finding(s)")
+        st.hybrid = saved.get("hybrid")
     else:
         plist = findings_list(d, pre_final)
         st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
         d.ctx("review:1")
-        result = d.try_("whole-graph review",
-                        lambda: run_review(st.client, document, plist, leg))
+        if hybrid:
+            result, st.hybrid = hybrid_round1(st, document, plist, leg)
+        else:
+            result = d.try_("whole-graph review",
+                            lambda: run_review(st.client, document, plist, leg))
         if result is None:
             return {"document": document, "pre_review_document": document,
                     "review": {"error": "the review call failed",
@@ -2691,7 +2977,8 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
         st.stances_missing = _complete_stances(st, result, document, plist, leg)
     if progress and not progress.data.get("round1"):
         progress.put("round1", {"result": result.model_dump(), "ledger": plist,
-                                "stances_missing": st.stances_missing})
+                                "stances_missing": st.stances_missing,
+                                "hybrid": st.hybrid})
     st.record_only_pairs = [tuple(p["items"]) for p in plist if p["record_only"]]
     if report_only:
         return _report_only(st, document, qc_report, plist, result, u0)
@@ -2751,6 +3038,7 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
         "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
                    "findings_list": [s.model_dump() for s in result.findings_list],
                    "ledger": plist,
+                   "hybrid": st.hybrid,
                    "stances_missing": getattr(st, "stances_missing", []),
                    "findings": [f.model_dump() for f in result.findings],
                    "plan": [{"id": p.finding.id,
@@ -2815,6 +3103,7 @@ def _report_only(st, document, qc_report, plist, result, u0):
         "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
                    "findings_list": [s.model_dump() for s in result.findings_list],
                    "ledger": plist,
+                   "hybrid": st.hybrid,
                    "stances_missing": getattr(st, "stances_missing", []),
                    "findings": [f.model_dump() for f in result.findings],
                    "plan": [{"id": p.finding.id,
@@ -2836,8 +3125,10 @@ def _report_only(st, document, qc_report, plist, result, u0):
         a = f.action
         band = f" → {a.to_band}" if a.to_band else ""
         act = f"{a.type} {list(a.items)}{band}" if a.type else "-"
-        lines.append(f"- **{f.id}** ({f.severity}, {f.category}) [{', '.join(f.items)}]: "
-                     f"{f.why_it_misleads} — quoted: \"{f.quote}\" — would do: {act}")
+        cn = _confirmation_note(st, f.id)
+        lines.append(f"- **{f.id}** ({f.severity}, {f.category}) [{', '.join(f.items)}]"
+                     + (f" {{{cn}}}" if cn else "")
+                     + f": {f.why_it_misleads} — quoted: \"{f.quote}\" — would do: {act}")
     lines += ["", "## Stances on the pipeline's findings", ""]
     lines += [f"- {s.ref}: {s.stance} — {s.reason}" for s in result.findings_list] or ["- none"]
     st.say(f"review (report only): verdict {result.verdict}, {len(result.findings)} finding(s)")
@@ -3032,7 +3323,7 @@ def cold_review(client, document, qc_report, *, log=print):
 
 
 def review_folder(folder, client, *, out=None, seed=0, report_only=False, cold=False,
-                  workers=8, log=print, resume=False, plan_from=None):
+                  workers=8, log=print, resume=False, plan_from=None, hybrid=True):
     """Review a finished run folder into `out`. `resume` continues from the
     review's saved progress in `out`; `plan_from` (a review.json of an
     earlier review of this run) supplies the round-1 result instead of a
@@ -3049,11 +3340,12 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False, cold=F
     d, doc, qc = load_folder(folder, client, workers=workers, log=log, scratch=out)
     plan = plan_from_review(plan_from) if plan_from else None
     key = hashlib.sha256("\n".join([
-        doc, str(seed), str(report_only),
+        doc, str(seed), str(report_only), str(hybrid),
         json.dumps(plan["result"], sort_keys=True) if plan else ""]).encode()).hexdigest()[:16]
     progress = Progress(out, key, resume=resume, log=log)
     res = review_decoration(d, doc, qc, seed=seed, report_only=report_only, log=log,
-                            compose=infer_compose(doc), progress=progress, plan_from=plan)
+                            compose=infer_compose(doc), progress=progress, plan_from=plan,
+                            hybrid=hybrid)
     write_outputs(out, res, title=Path(folder).name)
     return res
 
@@ -3076,6 +3368,9 @@ def main():
     ap.add_argument("--plan-from", default=None,
                     help="an earlier review.json of this run: reuse its round-1 result "
                          "instead of a new review call")
+    ap.add_argument("--single", action="store_true",
+                    help="round 1 as ONE review call (no independent read, no merge, "
+                         "no confirmation)")
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--provider", default=pipeline._DEF_PROVIDER)
     ap.add_argument("--model", default=None)
@@ -3097,7 +3392,8 @@ def main():
     res = review_folder(folder, client, out=args.out, seed=args.seed,
                         report_only=args.report_only, cold=args.cold,
                         workers=args.concurrency, log=lambda m: print(m, flush=True),
-                        resume=args.resume, plan_from=args.plan_from)
+                        resume=args.resume, plan_from=args.plan_from,
+                        hybrid=not args.single)
     if res["review"].get("report_only"):
         r1 = res["review"]["round1"]
         print(f"\n=== REVIEW DONE (report only): verdict {r1['verdict']}, "
