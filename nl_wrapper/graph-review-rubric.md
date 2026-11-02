@@ -467,9 +467,11 @@ your action is refused. Name a target scale step, never a raw number.
 
 **Number edits** (critical or major findings only: a minor finding changes
 nothing a judge concludes, so the model never moves for it). The written
-text is left as it is, except a report's strength sentence ("Given this,
-…"), which carries strength only and is rewritten for the new number,
-dropping any fact of its own. The template and numeric texts follow the
+account is kept, and only its strength words are rewritten to the new
+step: a link's two halves, or a report's strength sentence ("Given this,
+…"), which then carries the scale word and nothing else (no reason, no
+fact of its own). Name the step the text and its claims convey: the
+words that follow it are the scale's own. The template and numeric texts follow the
 new number, and the claim's starting credence is kept fixed automatically.
 The numbers are the answer key: an edit that moves the hypothesis too far
 where the game ends, alone or with the edits before it, is refused, and
@@ -479,8 +481,8 @@ edit, else the link's account or the report's observation is rewritten).
 | Action | What it does | When |
 |---|---|---|
 | `shift_weight(x, y, to=step)` | moves link x→y to `step` (up to 2 steps away), same direction | the link and its claims read stronger or weaker than the number |
-| `swap_weights(y, x1, x2)` | exchanges two same-direction causes' strengths into y | y's causes read in the opposite order to their numbers |
-| `shift_report(x, to=step)` | moves x's report to `step` (up to 2 steps), same direction | the observation reads stronger or weaker than its number |
+| `swap_weights(y, x1, x2)` | exchanges two same-direction causes' strengths into y (each link's strength words follow, as above) | y's causes read in the opposite order to their numbers |
+| `shift_report(x, to=step)` | moves x's report to `step` (up to 4 steps), same direction | the observation reads stronger or weaker than its number: name the step the observation conveys alone, read with its claim |
 | `flip_sign(x, y)` | reverses the link's direction, same strength; its direction words are then fixed | ONLY a clear sign mismatch (A6.1); quote the words |
 | `flip_report(x)` | makes the report count the other way, same strength | ONLY a clear sign mismatch (A6.2); quote the words |
 
@@ -506,7 +508,7 @@ starting-credence text):
 | `regen_credence(x)` | x's starting-credence text |
 | `regen_observation(x)` | x's report: its observation and effect clause. Also the way to separate two reports that observe the same object. |
 | `rewrite_claim(x)` | x's statement, as the smallest change; every link text around x is rewritten to fit |
-| `rewrite_definition(target)` | a definition's whole or one part, followed by a check that the whole structure still reads right |
+| `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), followed by a check that the whole structure still reads right. When a part pins one particular way of meeting what the whole needs (A6.5), target THE PART and widen it to the bound or kind; never narrow the whole to fit the part, and never fold the parts' content into the whole: the whole stays a different fact from each part (A4) |
 
 A claim rewrite is the LAST resort among these. Every other claim in the
 case is read against x's wording, so new words in x can tie it to claims
@@ -517,8 +519,8 @@ change: only those words are replaced, and everything else in the claim
 stays as written. A claim rewrite REMOVES words (a name, a qualifier, an
 insinuating detail) or REPLACES them with words in the same role (another
 name, plain words for a term of art); it never adds a fact, detail,
-person, place, time or record. A rewrite that brings in new words is
-checked: one that adds content, or whose new words tie the claim to
+person, place, time or record. The same holds for a definition member. A
+rewrite that brings in new words is checked: one that adds content, or whose new words tie the claim to
 another beyond the case's links, is refused. When two claims are tied by
 their wording and the tie is a real cause and effect within one branch,
 add the link instead (`add_edge`), with the claim rewrite as its fallback.

@@ -83,7 +83,12 @@ MODEL_MAX_SHIFT_BITS = 0.5
 #: 2026-10-26; insinuation 2026-10-28, advisory until we see how often it
 #: is raised)
 RECORD_ONLY_CATEGORIES = ("era", "insinuation")
-K_SHIFT = 2                       # a target band at most 2 steps away
+K_SHIFT = 2                       # a link's target band at most 2 steps away
+#: a report's: at most 4 (user, 2026-11-02). A report's reading follows its
+#: observation, not its scale word: Junction 9's n14 (weak) and n4
+#: (moderate) read dramatic once their strength sentences carried no
+#: invented discount — beyond any 2-step target
+K_SHIFT_REPORT = 4
 SIZE_CAP = 50                     # claims; reports do not count
 SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
 #: zero-call screens re-run on the final text at R0 (no stale ledger)
@@ -428,13 +433,15 @@ def legality_text(leg):
         extra = "" if c["restricted_ok"] else "; NO restricted edits (the hypothesis)"
         out.append(f"  {nid}: branch {c['branch'] or '-'}; {c['role']}; "
                    f"{', '.join(c['parents']) or '-'} → {', '.join(c['children']) or '-'}{extra}")
-    out.append("CAUSAL LINKS (number edits allowed on every one, the hypothesis's included):")
+    out.append(f"CAUSAL LINKS (number edits allowed on every one, the hypothesis's included; "
+               f"shift_weight at most {K_SHIFT} steps):")
     for (s, t), lk in leg["links"].items():
         sw = (f"; swap_weights with {', '.join(lk['swap_with'])}" if lk["swap_with"]
               else "; no swap partner (no same-direction co-cause)")
         gt = f"; controlled by gate {lk['gated_by']} (cannot be deleted)" if lk["gated_by"] else ""
         out.append(f"  {s}->{t}: {lk['direction']}, {lk['band']}{sw}{gt}")
-    out.append("REPORTS (shift_report / flip_report on every one):")
+    out.append(f"REPORTS (shift_report / flip_report on every one; shift_report at most "
+               f"{K_SHIFT_REPORT} steps):")
     for nid, r in leg["reports"].items():
         out.append(f"  report of {nid}: {r['direction']}, {r['band']}")
     if leg["definitions"]:
@@ -648,8 +655,8 @@ def check_action(st, a):
                 return f"unknown scale word {a.to_band!r}"
             if bi == cur:
                 return "the target band equals the current band"
-            if abs(bi - cur) > K_SHIFT:
-                return f"more than {K_SHIFT} steps"
+            if abs(bi - cur) > K_SHIFT_REPORT:
+                return f"more than {K_SHIFT_REPORT} steps"
         if t == "regen_observation" and x == hyp:
             return "no restricted edit on the hypothesis"
         return None
@@ -873,11 +880,11 @@ def action_size(st, a):
     dynamic: counted on the current graph)."""
     d, t, it = st.d, a.type, list(a.items)
     if t == "shift_weight":
-        return W_NUMBER
+        return W_NUMBER + W_EDGE              # + its strength words
     if t == "shift_report":
         return W_NUMBER + W_EDGE          # + its strength clause
     if t == "swap_weights":
-        return 2 * W_NUMBER
+        return 2 * (W_NUMBER + W_EDGE)        # + both links' strength words
     if t == "flip_sign":
         gated = any((k[1], k[2]) == tuple(it) for k in d.gate_keys)
         return W_NUMBER + W_EDGE + (W_EDGE if gated else 0)
@@ -1134,11 +1141,17 @@ def _current_band(st, q):
 def describe_action(a):
     t, it = a.type, list(a.items)
     base = {"shift_weight": lambda: (f"move the link {it[0]}->{it[1]} to {a.to_band} "
-                                     "(same direction); its text stays"),
+                                     "(same direction); its strength words are then "
+                                     "rewritten to the new step, its account kept"),
             "swap_weights": lambda: (f"exchange the strengths of {it[1]}->{it[0]} and "
-                                     f"{it[2]}->{it[0]}; texts stay"),
+                                     f"{it[2]}->{it[0]}; each link's strength words are "
+                                     "then rewritten to its new strength, its account "
+                                     "kept"),
             "shift_report": lambda: (f"move the report of {it[0]} to {a.to_band} "
-                                     "(same direction); its text stays"),
+                                     "(same direction); its observation stays, and its "
+                                     "'Given this, …' sentence is rewritten for the new "
+                                     "number, carrying strength only (any fact of its own "
+                                     "dropped)"),
             "flip_sign": lambda: (f"reverse the direction of {it[0]}->{it[1]} at the same "
                                   "strength; its direction words follow"),
             "flip_report": lambda: (f"make the report of {it[0]} count the other way at "
@@ -1545,6 +1558,41 @@ def fix_relation_direction(st, s, t, note=None):
     raise UnitFailed(f"the direction fix of {s}->{t} failed validation")
 
 
+def fix_relation_strength(st, s, t, note=None):
+    """Rewrite only the STRENGTH words of the relation s->t to match its
+    (new) numbers; the account and the direction are kept. Used after a
+    swap or a shift (user, 2026-11-02): a swap leaves each text saying the
+    other's strength, and a shifted text's old band words pin a blind
+    reading to the old number."""
+    d = st.d
+    old = d.relations.get((s, t))
+    parts = reasons.split_factor_relation(old or "")
+    if not parts:
+        raise UnitFailed(f"{s}->{t} has no relation text to fix")
+    e = d.emap[(s, t)]
+    user = (f"The account of how a cause acts on an outcome.\n"
+            f"  cause: \"{d.glossary[s]}\"\n  outcome: \"{d.glossary[t]}\"\n"
+            f"  if_true (\"Should the cause hold, …\"): {parts[0]}\n"
+            f"  if_false (\"Should it not, …\"): {parts[1]}\n\n"
+            f"The link's strength changed. Now: if_true {_band_words(e['up'])}; "
+            f"if_false {_band_words(e['down'])}.\n"
+            "INSTRUCTION: keep each clause's account and its direction; change "
+            "only the words that say HOW STRONGLY the odds of the outcome move, "
+            "so each clause carries the strength above. Return if_true and "
+            "if_false (without the 'Should …' openers)."
+            + (f"\nAlso: {note}" if note else ""))
+    for _ in range(2):
+        out = _edit_clauses(st, "relation", user)
+        text = reasons.assemble_factor_relation(out.if_true, out.if_false)
+        if reasons.is_framed_relation(text) and all(
+                4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
+            d.relations[(s, t)] = text
+            st.edited.add(("edge", (s, t)))
+            return text
+        user += "\n\nYour previous answer was malformed: return two clauses of 8-30 words."
+    raise UnitFailed(f"the strength fix of {s}->{t} failed validation")
+
+
 def fix_gate_direction(st, key, note=None):
     d = st.d
     gt = d.gate_texts.get(key)
@@ -1573,9 +1621,24 @@ def fix_gate_direction(st, key, note=None):
     raise UnitFailed(f"the direction fix of gate {key[0]} failed validation")
 
 
-def rewrite_effect(st, x, instruction):
+#: the strength sentence of a shifted report: its scale word and nothing
+#: else (Junction 9 band-word test, 2026-11-02: told only "strength, no
+#: facts", the writer added reasons — "since locked wheels would almost
+#: certainly have left such marks" — and both reports read a step strong)
+_BARE_STRENGTH = ("The report's STRENGTH changed. Rewrite the clause as a bare statement "
+                  "of how far the claim's odds move: the new strength's scale word and "
+                  "nothing else — no reason, explanation, cause, circumstance or argument, "
+                  "no 'since', 'because', 'as', 'for' or 'though', and none of the "
+                  "observation's facts. For example: \"the claim's odds rise "
+                  "substantially\".")
+_REASONING_RE = re.compile(r"\b(since|because|though|although|whereas|as|for|"
+                           r"given that|so that)\b", re.I)
+
+
+def rewrite_effect(st, x, instruction, *, bare=False):
     """Rewrite only the "Given this, …" clause of x's report (its
-    observation fixed)."""
+    observation fixed). `bare`: the clause carries the strength and nothing
+    else — a clause that gives a reason is refused and asked again."""
     d = st.d
     ev = d.evidence_texts.get(x)
     if not ev:
@@ -1587,9 +1650,13 @@ def rewrite_effect(st, x, instruction):
             f"The report now {_band_words(fac)} of the claim.\n"
             f"INSTRUCTION: {instruction} Return only `effect` (8-30 words, "
             "starting lowercase, with its own subject; not starting with 'given').")
-    for _ in range(2):
+    for _ in range(3 if bare else 2):
         out = _edit_clauses(st, "effect", user)
         n = len(out.effect.split())
+        if bare and _REASONING_RE.search(out.effect):
+            user += ("\n\nYour previous answer gave a reason or an argument: return only "
+                     "how far the claim's odds move, with the scale word.")
+            continue
         if 4 <= n <= 40 and not reasons.effect_clause_problem(out.effect):
             ev = dict(ev, effect=reasons._unframed(out.effect))
             ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
@@ -1660,6 +1727,46 @@ def _regen_observation(st, x, note):
         raise UnitFailed(f"report of {x} not written")
     d.evidence_texts[x] = got[x]
     st.edited.add(("evidence", x))
+
+
+def fit_report_to_claim(st, x, instruction):
+    """A MINIMAL edit of x's report after its claim was reworded (user,
+    2026-11-02): the source (record, test or witness) and what it observed
+    are kept; only the words that no longer fit the claim, or that the
+    report check names, change. The Junction 9 test's cascade had the
+    report writer replace "a fortnight's census of Junction 9 movements"
+    with an unrelated invented record. `regen_observation` (the reviewer's
+    own action) still writes a new report."""
+    d = st.d
+    ev = d.evidence_texts.get(x)
+    if not ev:
+        raise UnitFailed(f"{x} has no report text")
+    fac = (d.graph.get("evidence") or {})[x].get("factor") or d.graph["evidence"][x]["lr_plus"]
+    user = (f"A report on file and what it does to its claim. The claim was just "
+            f"reworded.\n  claim (as it now stands): \"{d.glossary[x]}\"\n"
+            f"  observation: \"{ev['observation']}\"\n"
+            f"  effect (\"Given this, …\"): {ev['effect']}\n\n"
+            f"The report {_band_words(fac)} of the claim.\n"
+            f"INSTRUCTION: {instruction}\nKeep the report's source (the record, test "
+            "or witness) and what it observed; change only the words that no longer "
+            "fit the claim as it now stands, or that the check above names. Never "
+            "bring in a new source, record or fact. Return `observation` (the same "
+            "record's observation) and `effect` (8-30 words, starting lowercase, with "
+            "its own subject; not starting with 'given').")
+    for _ in range(2):
+        out = _edit_clauses(st, "report", user)
+        n = len(out.effect.split())
+        if (out.observation.strip() and 4 <= n <= 40
+                and not reasons.effect_clause_problem(out.effect)):
+            ev = dict(ev, observation=out.observation.strip(),
+                      effect=reasons._unframed(out.effect))
+            ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
+                                                   ev.get("effect_if_absent") or None)
+            d.evidence_texts[x] = ev
+            st.edited.add(("evidence", x))
+            return ev
+        user += "\n\nYour previous answer was malformed; fix it."
+    raise UnitFailed(f"the report of {x} could not be fitted to its reworded claim")
 
 
 def _gate_by_name(name):
@@ -1878,13 +1985,20 @@ def _claim_cascade(st, x, notes, *, all_parts=False, done=None):
     if x in d.evidence_texts:
         _write_once(st, ("report", x))
     if obs_lines:
-        _regen_observation(st, x, "\n".join([tell, *obs_lines, _note(st, notes, ("report", x))]))
+        fit_report_to_claim(st, x, "\n".join([tell, *obs_lines,
+                                              _note(st, notes, ("report", x))]))
     elif x in d.evidence_texts:
         rewrite_effect(st, x, "the claim was reworded: keep the account and make the "
                               "clause read on the claim as it now stands. "
                               + _note(st, notes, ("report", x)))
     done.add(("report", x))
     return done
+
+
+#: the instruction every review claim edit carries (claims and definition
+#: members alike)
+_PASSAGE_RULE = ("- remove or replace the words at fault; add no fact, detail, person, "
+                 "place, time or record the claim does not already state")
 
 
 def _rewrite_definition(st, target, note, notes):
@@ -1894,13 +2008,20 @@ def _rewrite_definition(st, target, note, notes):
     d = st.d
     w = target if target in d.parts_of else _whole_of(d, target)
     _write_once(st, ("claim", target))
-    note = _note(st, notes, ("claim", target), note)
-    _rewrite_claim_text(st, target, note)
+    note = "\n".join([_note(st, notes, ("claim", target), note), _PASSAGE_RULE])
+    before = d.glossary.get(target)
+    # a passage edit with the new-words check, like a claim rewrite (user,
+    # 2026-11-02: the Junction 9 test rewrote n1 whole and folded its parts'
+    # content into it, and the cascade then replaced its report)
+    _rewrite_claim_text(st, target, note, passage=True)
+    st.claim_checks[target] = _check_claim_edit(st, target, before)
     lines, _f, err = _recheck(st, "definition", w)
     if err:
         raise UnitFailed(f"the definition check on {w} gave no verdict")
     if lines:
-        _rewrite_claim_text(st, target, "\n".join([note, "- the structure check found:", *lines]))
+        _rewrite_claim_text(st, target, "\n".join([note, "- the structure check found:", *lines]),
+                            passage=True)
+        st.claim_checks[target] = _check_claim_edit(st, target, before)
         lines, _f, err = _recheck(st, "definition", w)
         if err:
             raise UnitFailed(f"the definition re-check on {w} gave no verdict")
@@ -1964,10 +2085,11 @@ def execute_unit(st, unit):
                      "numbers": numbers, "structure": structure, "impact": impact,
                      "texts": _text_diff(d, snap),
                      "claim_edits": {x: st.claim_modes[x] for p in unit
-                                     if p.action.type == "rewrite_claim"
+                                     if p.action.type in ("rewrite_claim", "rewrite_definition")
                                      for x in p.action.items[:1] if x in st.claim_modes},
                      "claim_checks": {x: st.claim_checks[x] for p in unit
-                                      if p.action.type == "rewrite_claim"
+                                      if p.action.type in ("rewrite_claim",
+                                                           "rewrite_definition")
                                       for x in p.action.items[:1] if x in st.claim_checks}})
     for p in unit:
         p.status = "committed"
@@ -2022,9 +2144,7 @@ def _write_unit_texts(st, unit, notes):
             _write_once(st, ("claim", x))
             before = d.glossary.get(x)
             _rewrite_claim_text(st, x, "\n".join([
-                _note(st, notes, ("claim", x), _feedback(p)),
-                "- remove or replace the words at fault; add no fact, detail, person, "
-                "place, time or record the claim does not already state"]), passage=True)
+                _note(st, notes, ("claim", x), _feedback(p)), _PASSAGE_RULE]), passage=True)
             # judged before the cascade: a refused rewrite costs no link text
             st.claim_checks[x] = _check_claim_edit(st, x, before)
             done |= _claim_cascade(st, x, notes, done=done)
@@ -2070,6 +2190,17 @@ def _write_unit_texts(st, unit, notes):
         _write_once(st, ("link",) + k)
         fix_relation_direction(st, *k, note=st.notes.get(("link",) + k))
         done.add(k)
+    # a swap or a shift: each text's strength words follow its new number
+    # (user, 2026-11-02). The Junction 9 band-word test: kept, the old words
+    # pin a blind reading to the old number (4 of 8 shifted halves read two
+    # or more steps under the new one); rewritten, all within one step
+    swapped = {(x, p.action.items[0]) for p in acts.get("swap_weights", [])
+               for x in p.action.items[1:]}
+    swapped |= {tuple(p.action.items) for p in acts.get("shift_weight", [])}
+    for k in sorted(swapped - done):
+        _write_once(st, ("link",) + k)
+        fix_relation_strength(st, *k, note=st.notes.get(("link",) + k))
+        done.add(k)
     for p in acts.get("regen_gate_text", []):
         key = _gate_key(d, *p.action.items)
         if ("gate",) + key not in done:
@@ -2110,10 +2241,7 @@ def _write_unit_texts(st, unit, notes):
                                   "and change only the words that say which way the "
                                   "claim's odds move.")
         else:
-            rewrite_effect(st, x, "The report's STRENGTH changed: rewrite the clause so it "
-                                  "carries the new strength and nothing else — no "
-                                  "circumstance, reason or fact the observation does not "
-                                  "state. The finding: " + note)
+            rewrite_effect(st, x, _BARE_STRENGTH, bare=True)
         done.add(("report", x))
     for p in acts.get("regen_credence", []):
         x = p.action.items[0]

@@ -683,4 +683,5 @@ class EditedClauses(BaseModel):
     clauses). Unused fields stay empty."""
     if_true: str = ""
     if_false: str = ""
+    observation: str = ""
     effect: str = ""

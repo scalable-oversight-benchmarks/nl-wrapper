@@ -1476,7 +1476,8 @@ def _mock_review_edit(user):
         f = re.search(r"factor ([0-9.eE+-]+)", eff)
         if f:
             eff = eff.replace(f.group(0), f"factor {1.0 / float(f.group(1))!r}")
-    return EditedClauses(effect=eff)
+    obs = re.search(r'^  observation: "(.*)"$', user, flags=re.M)
+    return EditedClauses(effect=eff, observation=obs.group(1) if obs else "")
 
 
 def _mock_factor_clause(factor, when_true):

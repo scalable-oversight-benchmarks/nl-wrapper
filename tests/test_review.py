@@ -905,14 +905,15 @@ def test_a_shifted_reports_strength_sentence_is_rewritten(plain_run, tmp_path, m
     seen = []
     real = R.rewrite_effect
 
-    def spy(st_, n, instruction):
-        seen.append((n, instruction))
-        return real(st_, n, instruction)
+    def spy(st_, n, instruction, **kw):
+        seen.append((n, instruction, kw))
+        return real(st_, n, instruction, **kw)
     monkeypatch.setattr(R, "rewrite_effect", spy)
     units, _ = _run(st, _finding(1, "major", ReviewAction(
         type="shift_report", items=[x], to_band=R.BAND_NAMES[cur + 1])))
     assert R.execute_unit(st, units[0]), units[0][0].reason
     assert seen and seen[0][0] == x and "STRENGTH changed" in seen[0][1]
+    assert seen[0][2] == {"bare": True}
 
 
 def causal_graph_lr(st, x):
@@ -1030,3 +1031,126 @@ def test_the_sweep_rejudges_only_what_changed_and_isolation_everywhere(plain_run
     carried = [f for f in out["final"]["edge_gate"]["advisory"] if f.get("carried_over")]
     assert [(f["source"], f["target"]) for f in carried] == [other]
     assert counts["credence_gate"]["rejudged"] == 0      # no claim or starting text changed
+
+
+# ── the Junction 9 editing test's fixes (2026-11-02) ────────────────────────
+
+@needs_pf
+def test_a_definition_rewrite_is_a_passage_edit_with_the_new_words_check(plain_run, tmp_path,
+                                                                         monkeypatch):
+    """n1 was rewritten whole and folded its parts' content into it."""
+    st = _state(plain_run, tmp_path)
+    whole = next(iter(st.d.parts_of))
+    modes, checked = [], []
+    real = st.d.reannotate
+
+    def spy(cid, only, feedback, *a, **kw):
+        modes.append((kw.get("modes") or {}).get(whole))
+        return real(cid, only, feedback, *a, **kw)
+    monkeypatch.setattr(st.d, "reannotate", spy)
+    monkeypatch.setattr(R, "_check_claim_edit",
+                        lambda st_, x, before: checked.append(x) or {"kind": "subtractive"})
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    units, _ = _run(st, _finding(1, "critical", ReviewAction(type="rewrite_claim",
+                                                             items=[whole])))
+    assert units[0][0].action.type == "rewrite_definition"
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert modes and modes[0] == "passage" and checked == [whole]
+    assert st.edits[-1]["claim_checks"] == {whole: {"kind": "subtractive"}}
+
+
+@needs_pf
+def test_a_reworded_claims_report_is_fitted_not_replaced(plain_run, tmp_path, monkeypatch):
+    """The cascade keeps the report's source: a minimal edit, never the
+    report writer (n1's census became an unrelated coaling return)."""
+    st = _state(plain_run, tmp_path)
+    x = "K" if "K" in st.d.evidence_texts else next(iter(st.d.evidence_texts))
+
+    def fake(st_, g, k):
+        if g == "observation" and k == x:
+            return (["- the observation no longer fits the reworded claim"], [{}], False)
+        return ([], [], False)
+    monkeypatch.setattr(R, "_recheck", fake)
+    monkeypatch.setattr(R, "_regen_observation", lambda *a, **k: pytest.fail("report rewritten"))
+    fitted = []
+    real = R.fit_report_to_claim
+
+    def spy(st_, n, instruction):
+        fitted.append(n)
+        return real(st_, n, instruction)
+    monkeypatch.setattr(R, "fit_report_to_claim", spy)
+    obs0 = st.d.evidence_texts[x]["observation"]
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert fitted == [x] and st.d.evidence_texts[x]["observation"] == obs0   # the mock keeps it
+
+
+@needs_pf
+def test_a_swap_and_a_shift_rewrite_their_links_strength_words(plain_run, tmp_path,
+                                                               monkeypatch):
+    st = _state(plain_run, tmp_path)
+    def up(a, t):
+        return st.d.emap[(a, t)]["up"] > 1
+    y, x1, x2 = next((t, a, b) for t, ps in st.d.cause_ids.items()
+                     for a in ps for b in ps if a < b and up(a, t) == up(b, t))
+    fixed = []
+    real = R.fix_relation_strength
+
+    def spy(st_, s, t, note=None):
+        fixed.append((s, t))
+        return real(st_, s, t, note)
+    monkeypatch.setattr(R, "fix_relation_strength", spy)
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    units, planned = _run(st, _finding(1, "major", ReviewAction(type="swap_weights",
+                                                                items=[y, x1, x2])))
+    if planned[0].status != "pending":
+        pytest.skip(f"no legal swap on the showcase: {planned[0].reason}")
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert sorted(fixed) == sorted([(x1, y), (x2, y)])
+    fixed.clear()
+    cur = R.link_band(st.d.emap[(x1, y)])
+    units, _ = _run(st, _finding(2, "major", ReviewAction(
+        type="shift_weight", items=[x1, y], to_band=R.BAND_NAMES[cur - 1 if cur > 0 else 1])))
+    st.written.clear()
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert fixed == [(x1, y)]          # a shift's band words follow too (2026-11-02)
+
+
+def test_the_permission_check_reads_what_a_report_shift_and_a_swap_rewrite():
+    d = R.describe_action(ReviewAction(type="shift_report", items=["n14"], to_band="substantial"))
+    assert "rewritten for the new number" in d and "text stays" not in d
+    d = R.describe_action(ReviewAction(type="swap_weights", items=["y", "a", "b"]))
+    assert "strength words are then rewritten" in d
+
+
+def test_a_shifted_reports_strength_sentence_gives_no_reason():
+    """The band-word test: told only "strength, no facts", the writer
+    added reasons ("since … would almost certainly have left such marks")
+    and both reports read a step strong."""
+    for clause, bad in (("the claim's odds rise substantially", False),
+                        ("the claim's odds drop sharply, since such marks survive", True),
+                        ("the odds fall a good deal, as the marks would show", True),
+                        ("the claim's odds rise substantially for twelve-hour shifts", True)):
+        assert bool(R._REASONING_RE.search(clause)) is bad, clause
+
+
+@needs_pf
+def test_a_report_may_shift_four_steps_and_a_link_two(plain_run, tmp_path):
+    """2026-11-02: a report's reading follows its observation, not its
+    scale word (Junction 9 n14 read dramatic on a weak number)."""
+    st = _state(plain_run, tmp_path)
+    top = len(R.BAND_NAMES) - 1
+    x, cur = next((n, b) for n in st.d.evidence_texts
+                  for b in [R.report_band(causal_graph_lr(st, n))[1]] if b <= top - 4)
+    for steps, ok in ((4, True), (5, False)):
+        if cur + steps > top:
+            continue
+        why = R.check_action(st, ReviewAction(type="shift_report", items=[x],
+                                              to_band=R.BAND_NAMES[cur + steps]))
+        assert (why is None) is ok, why
+    k, lb = next((kk, R.link_band(e)) for kk, e in st.d.emap.items()
+                 if R.link_band(e) is not None and R.link_band(e) <= top - 3)
+    why = R.check_action(st, ReviewAction(type="shift_weight", items=list(k),
+                                          to_band=R.BAND_NAMES[lb + 3]))
+    assert why and "more than 2 steps" in why
+    assert "shift_report at most 4 steps" in R.legality_text(R.legality(st.d))
