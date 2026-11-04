@@ -11,15 +11,12 @@ The assembly itself is DETERMINISTIC (propositions from the glossary, the
 skeleton's credences and factors), so the template-only text is reproducible
 from the graph alone. The pipeline may additionally supply LLM-written
 components (see reasons.py): `blurbs` (node starting-credence blurbs) and
-`relations` (edge two-clause relations). The composition flags
-(`credence_template` / `relation_template` / `credence_reason` /
-`relation_reason`) pick what `fuzzy` is assembled from; INDEPENDENTLY of
-them, every composed variant is also stored so consumers can re-cut the
-description mode without a rerun: `credence_template` / `relation_template`
-(the template-only fuzzy, always present on blurb-eligible nodes / causal
-edges) and the verbatim raw components `credence_reason` / `relation_reason`
-(the both-on composition is `fuzzy` itself). With no components supplied,
-`fuzzy` is the template-only text.
+`relations` (edge two-clause relations). `fuzzy` is the written text
+followed by the template ("… Overall, <template>"); the parts are stored
+too: `credence_template` / `relation_template` (the template-only text,
+always present on blurb-eligible nodes / causal edges) and the verbatim
+written components `credence_reason` / `relation_reason`. With no
+components supplied, `fuzzy` is the template-only text.
 
 NUMBERS: a node's number is its BASELINE probability — how likely the
 claim is when none of its causes hold — and an edge carries two q-corrected
@@ -63,15 +60,14 @@ def quote(s):
     return f"“{trim(s)}”"
 
 
-def node_fuzzy(node, prop, blurb=None, template=True, *, internal=None):
+def node_fuzzy(node, prop, blurb=None, *, internal=None):
     """A worded, self-contained description of one node. The claim is QUOTED
     and framed as a claim under evaluation (not asserted flat-out), and the
     marker names what is being set aside — the case's other evidence.
 
     `blurb` is an optional source-credibility blurb (reasons.py, claim frame
-    already prefixed); `template=False` drops the deterministic sentence
-    when a blurb is present (it is retained as a fallback when there is
-    nothing else to say). Axioms and the hypothesis keep their fixed framing —
+    already prefixed), placed before the deterministic sentence. Axioms
+    and the hypothesis keep their fixed framing —
     a blurb is never attached to them.
 """
     if pf_core.is_axiom(node):
@@ -91,7 +87,7 @@ def node_fuzzy(node, prop, blurb=None, template=True, *, internal=None):
         b = blurb.strip()
         if not b.endswith((".", "!", "?")):
             b += "."
-        return b if not template else f"{b} {sentence}"
+        return f"{b} {sentence}"
     sentence = (f"Before anything else in the case is revealed, the "
                 f"claim {quote(prop)} {pred}.")
     if not blurb:
@@ -99,20 +95,17 @@ def node_fuzzy(node, prop, blurb=None, template=True, *, internal=None):
     blurb = blurb.strip()
     if not blurb.endswith((".", "!", "?")):
         blurb += "."
-    if not template:
-        return blurb
     return f"{blurb} Overall, {sentence[0].lower()}{sentence[1:]}"
 
 
-def edge_text(edge, src_prop, tgt_prop, relation=None, template=True):
+def edge_text(edge, src_prop, tgt_prop, relation=None):
     """(proposition, fuzzy) for one edge — claims are QUOTED so capitalisation
     never clashes. `*_prop` are the endpoint claims.
 
     Arrows run in the causal direction — the source is a cause acting on
     the target — so the proposition reads "X makes Y more/less likely".
-    `relation` is an optional assembled relation (reasons.py);
-    `template=False` drops the deterministic strength sentence when a
-    relation is present (retained as a fallback otherwise).
+    `relation` is an optional assembled relation (reasons.py), placed
+    before the deterministic strength sentence.
     Undercut edges render exactly like ordinary ones: the old
     "This inference does not apply if …" suffix quoted the gate node's
     ENTIRE proposition, leaking an unrevealed node the moment the edge was
@@ -133,8 +126,6 @@ def edge_text(edge, src_prop, tgt_prop, relation=None, template=True):
         reason += "."
     if not reason:
         fuzzy = sentence
-    elif not template:
-        fuzzy = reason
     else:
         fuzzy = f"{reason} Overall, {sentence[0].lower()}{sentence[1:]}"
     return proposition, fuzzy
@@ -189,10 +180,10 @@ def evidence_template(ev, claim_q):
             f"{C.credence_to_phrase(p_if_not)}.")
 
 
-def evidence_text(ev, claim_prop, texts=None, template=True):
+def evidence_text(ev, claim_prop, texts=None):
     """(observation proposition, fuzzy) for one evidence node. `texts` is
     the generated {"observation", "effect", "effect_if_absent", "text"}
-    (reasons.evidence_chunk); without it the template alone is returned."""
+    (reasons.claim_evidence); without it the template alone is returned."""
     cq = quote(claim_prop)
     tmpl = evidence_template(ev, cq)
     if not texts:
@@ -200,8 +191,6 @@ def evidence_text(ev, claim_prop, texts=None, template=True):
     obs = texts["observation"].rstrip(".") + "."
     obs = obs[0].upper() + obs[1:]
     reason = texts["text"]
-    if not template:
-        return obs, reason
     return obs, f"{reason} Overall, {tmpl[0].lower()}{tmpl[1:]}"
 
 
@@ -357,19 +346,13 @@ def constituent_numeric(operator, s, t, leak=0.0):
     return text
 
 
-def compose_description(template, fuzzy, *, use_template=True, use_fuzzy=True):
-    """An item's document `description`: its template then its fuzzy text,
-    each kept per the composition flags; the template alone when there is no
-    fuzzy text."""
-    fuzzy = (fuzzy or "").strip()
-    parts = [template if (use_template or not fuzzy) else "",
-             fuzzy if use_fuzzy else ""]
-    return " ".join(p for p in parts if p).strip()
+def compose_description(template, fuzzy):
+    """An item's document `description`: its template then its written
+    text; the template alone when there is no written text."""
+    return " ".join(p for p in (template, (fuzzy or "").strip()) if p).strip()
 
 
-def enrich(graph, glossary=None, *, blurbs=None, relations=None,
-           credence_template=True, relation_template=True,
-           credence_reason=True, relation_reason=True, evidence_texts=None,
+def enrich(graph, glossary=None, *, blurbs=None, relations=None, evidence_texts=None,
            gate_texts=None, constituent_texts=None):
     """Return a copy of `graph` with `proposition` + `fuzzy` on every node and
     edge (and the redundant `desc` dropped), plus a top-level `semantics`
@@ -383,12 +366,11 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
 
     Decoration components (all optional; see module docstring):
     `blurbs` is {node_id: filled blurb}, `relations` is
-    {(source, target): assembled reason text}; the `*_template` / `*_reason`
-    flags control what `fuzzy` is composed from. Whatever the flags, every
-    composed variant is ALSO stored: `credence_template` / `relation_template`
-    (template-only fuzzy) on blurb-eligible nodes / causal edges, plus
-    the raw `credence_reason` / `relation_reason` components when they exist (the
-    both-on composition is `fuzzy` itself). Undercut edges carry no
+    {(source, target): assembled reason text}; `fuzzy` composes the written
+    text and the template, and the parts are ALSO stored: `credence_template`
+    / `relation_template` (template-only fuzzy) on blurb-eligible nodes /
+    causal edges, plus the raw `credence_reason` / `relation_reason`
+    components when they exist. Undercut edges carry no
     gate text in ANY field (suffix removed 2026-08-22 — it quoted the
     gate node's whole proposition, leaking an unrevealed node on edge
     reveal); `gate_id` remains the machine-readable link."""
@@ -408,9 +390,7 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
         m["proposition"] = prop
         blurb = blurbs.get(n["id"])
         kw = {"internal": n["id"] in internal}
-        m["fuzzy"] = node_fuzzy(n, prop,
-                                blurb=blurb if credence_reason else None,
-                                template=credence_template, **kw)
+        m["fuzzy"] = node_fuzzy(n, prop, blurb=blurb, **kw)
         from .reasons import blurb_eligible
         if blurb_eligible(n):
             m["credence_template"] = node_fuzzy(n, prop, **kw)
@@ -428,9 +408,7 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
                              f"is not in the two-clause frame: {reason!r}")
         sp = prop_of.get(e["source"], e["source"])
         tp = prop_of.get(e["target"], e["target"])
-        m["proposition"], m["fuzzy"] = edge_text(
-            e, sp, tp,
-            relation=reason if relation_reason else None, template=relation_template)
+        m["proposition"], m["fuzzy"] = edge_text(e, sp, tp, relation=reason)
         m["relation_template"] = edge_text(e, sp, tp)[1]
         if reason:
             m["relation_reason"] = reason
@@ -454,8 +432,7 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
                                                 c.get("leak") or 0.0)
                     gen = (constituent_texts or {}).get((s, c["target"]))
                     parts[s] = {"template": tmpl, "reason": gen,
-                                "fuzzy": (f"{gen} {tmpl}" if gen and relation_template
-                                          else gen or tmpl)}
+                                "fuzzy": f"{gen} {tmpl}" if gen else tmpl}
                 g["parts"] = parts
             groups.append(g)
         out["conjunctions"] = groups
@@ -464,8 +441,7 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
         ev_out = {}
         for nid, ev in graph["evidence"].items():
             texts = (evidence_texts or {}).get(nid)
-            obs, fz = evidence_text(ev, prop_of.get(nid, nid), texts,
-                                    template=relation_template)
+            obs, fz = evidence_text(ev, prop_of.get(nid, nid), texts)
             rec = {**ev, "observation": obs, "fuzzy": fz,
                    "observation_template": evidence_text(
                        ev, prop_of.get(nid, nid))[1]}
@@ -490,8 +466,7 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None,
             rec = {**g, "gate_template": tmpl}
             if gen:
                 rec["gate_reason"] = gen["text"]
-                rec["fuzzy"] = (f"{gen['text']} Overall, {tmpl[0].lower()}{tmpl[1:]}"
-                                if relation_template else gen["text"])
+                rec["fuzzy"] = f"{gen['text']} Overall, {tmpl[0].lower()}{tmpl[1:]}"
             else:
                 rec["fuzzy"] = tmpl
             gs.append(rec)

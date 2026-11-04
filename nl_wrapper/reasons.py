@@ -8,9 +8,9 @@ above 1 X PROMOTES Y, below 1 X INHIBITS it. Everything this module
 writes and every judge in qc.py reads the graph that way.
 
 Runs AFTER annotation (the glossary exists; see README "Decoration
-modes"). Two per-chunk generators:
+modes"). Every generator writes for ONE claim per call:
 
-  * `edge_reasons_chunk` — for every causal edge the chunk NARRATES
+  * `claim_relations` — for every causal edge the claim NARRATES
     (its source on the cause side of the hypothesis, its target on the
     effect side), a two-clause RELATION, one clause per truth state of
     the cause X (`if_true` / `if_false`, 8-30 words each): `if_true`
@@ -20,12 +20,12 @@ modes"). Two per-chunk generators:
     in its own band. Assembled mechanically by `assemble_factor_relation`
     as "Should the cause hold, {if_true}. Should it not, {if_false}."
     (`split_factor_relation` is its inverse; `is_framed_relation` is the
-    invariant every stored relation must satisfy). Every edge of the
-    chunk — promoting or inhibiting — goes in ONE call under
-    EDGE_FACTORS_SYSTEM (schema `ChunkEdgeFactors`); each clause carries
+    invariant every stored relation must satisfy). Every edge the claim
+    narrates — promoting or inhibiting — goes in ONE call under
+    EDGE_FACTORS_SYSTEM (schema `EdgeFactorList`); each clause carries
     its own direction.
 
-  * `blurbs_chunk` — for every owned node except axioms (the hypothesis
+  * `claim_blurb` — for a claim that is not an axiom (the hypothesis
     included), a STARTING-CREDENCE blurb that refers to the claim only as
     "this": a sourceless stance landing what to believe before anything
     else in the case is revealed, in the node's band. The
@@ -43,8 +43,8 @@ import re
 import textwrap
 
 from . import calibration as C
-from . import chunking, describe, gating, pf_core
-from .schemas import ChunkBlurbs
+from . import describe, gating, pf_core, structure
+from .schemas import BlurbList
 
 # ── assembly helpers (deterministic) ───────────────────────────────────────
 
@@ -237,7 +237,7 @@ alone."""
 
 # ── per-node annotation: proposition + outgoing relations ───────────────────────
 # The load-bearing note appended to the per-node combined call's relation
-# rules (annotate.annotate_chunk_with_edges, COMBINED_FACTOR_BLOCK).
+# rules (annotate.annotate_claims, COMBINED_FACTOR_BLOCK).
 
 _COMBINED_LOADBEARING_NOTE = """
   - THE RELATIONS CARRY THE WEIGHT: propositions are strength-neutral —
@@ -462,8 +462,8 @@ def combined_edge_ask_lines(edge, writing_nid, credence=None):
 
 
 EDGE_FACTORS_SYSTEM = """\
-You are writing the RELATION text for causal links in one chunk of a
-fictional debate case file. Arrows run from CAUSE to EFFECT: each link
+You are writing the RELATION text for the causal links one claim of a
+fictional debate case file takes part in. Arrows run from CAUSE to EFFECT: each link
 puts a claim X forward as a causal factor acting on an outcome claim Y.
 Each link states TWO odds factors — UP: what X turning out TRUE does to
 the odds of Y; DOWN: what X turning out FALSE does to them. For each
@@ -508,16 +508,15 @@ Return a relation for every listed link, keyed by the given source and
 target ids."""
 
 
-def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
-                       feedback=None, only=None, case_block=None):
-    """Generate relations for the causal edges this chunk NARRATES
-    (chunking.narrators: it owns the source on the cause side, the target
-    on the effect side) — all of them, or just the `only` (source, target)
-    keys.
+def claim_relations(client, graph, nid, glossary, topic, *,
+                    feedback=None, only=None, case_block=None):
+    """Generate relations for the causal edges claim `nid` NARRATES
+    (structure.narrators: the source on the cause side, the target on the
+    effect side) — all of them, or just the `only` (source, target) keys.
     Returns {(source, target): assembled relation text} for every pair
     that VALIDATES.
 
-    Degradation is PER EDGE, not per chunk: a pair that fails validation
+    Degradation is PER EDGE: a pair that fails validation
     (missing from the reply, or a clause outside the word bounds) is retried
     once, alone, with its error quoted back; a pair still failing is simply
     absent from the result — the pipeline reports those edges as unreasoned
@@ -525,12 +524,11 @@ def edge_reasons_chunk(client, graph, chunk, glossary, topic, *,
     pipeline's _try guard turns those into a recorded generation error).
 
     NO DIRECTION SPLIT: promoting and inhibiting edges go in one call
-    under EDGE_FACTORS_SYSTEM (schema `ChunkEdgeFactors`); every pair is
+    under EDGE_FACTORS_SYSTEM (schema `EdgeFactorList`); every pair is
     assembled into the two-clause frame by `assemble_factor_relation`."""
-    own = set(chunk["own"])
-    narr = chunking.narrators(graph)
+    narr = structure.narrators(graph)
     edges = [e for e in graph["edges"]
-             if narr[(e["source"], e["target"])] in own]
+             if narr[(e["source"], e["target"])] == nid]
     if only is not None:
         edges = [e for e in edges if (e["source"], e["target"]) in only]
     if not edges:
@@ -558,7 +556,7 @@ def _generate_factor_pairs(client, edges, glossary, topic, system, feedback,
     """The factors-semantics analogue of `_generate_pairs`: one call for
     every listed edge (no direction split — each edge's two clauses carry
     their own direction), per-edge validate, one retry of the failures."""
-    from .schemas import ChunkEdgeFactors
+    from .schemas import EdgeFactorList
     want = {(e["source"], e["target"]): e for e in edges}
 
     def build_user(keys, errors=None):
@@ -610,7 +608,7 @@ def _generate_factor_pairs(client, edges, glossary, topic, system, feedback,
 
     result, pending, errors = {}, sorted(want), None
     for _attempt in range(2):
-        reply = client.structured(kind="edge_reasons", schema=ChunkEdgeFactors,
+        reply = client.structured(kind="edge_reasons", schema=EdgeFactorList,
                                   system=system, user=build_user(pending, errors))
         ok, bad = validate(reply, pending)
         result.update(ok)
@@ -630,7 +628,7 @@ def _generate_factor_pairs(client, edges, glossary, topic, system, feedback,
 # carried directly, with story flavour that is not evidence.
 
 CREDENCE_SYSTEM = """\
-You are writing STARTING-CREDENCE blurbs for claims in one chunk of a
+You are writing the STARTING-CREDENCE blurb for one claim of a
 fictional debate case file. A blurb tells the reader how much to believe a
 claim BEFORE anything else in the case is revealed — its STARTING
 credence, which already accounts for whatever the case has not shown.
@@ -645,13 +643,13 @@ trade; this is likely from the outset." Story flavour is welcome as colour (what
 this is, how the world usually runs), never as evidence.
 
 Format:
-  - Each blurb is shown inside a mechanical frame that quotes the claim
+  - The blurb is shown inside a mechanical frame that quotes the claim
     first: '"<claim>": <your blurb>'. NEVER restate the claim's text.
-  - Every blurb MUST contain the word "this", standing for the claim
+  - The blurb MUST contain the word "this", standing for the claim
     ("…; this is unlikely from the outset", "this looks likely going
     in"). A blurb without it — "probably not, starting out", "a collapse
     at that stage is unlikely" — is rejected.
-  - Each blurb is 1-2 short sentences, at most ~30 words.
+  - The blurb is 1-2 short sentences, at most ~30 words.
 
 Rules:
   - Match the ASSIGNED BAND exactly; the band words, weakest to
@@ -662,10 +660,10 @@ Rules:
     factors…") and do NOT cite, presuppose, or lean on any other claim —
     in particular none of the claim's listed causes.
   - No digits, no odds, no percentages.
-  - VARY the colour between claims; never give two claims the same
-    framing sentence, and never end most blurbs the same way ("…; this is
-    unlikely going in" every time) — put the stance in different words and
-    places.
+  - VARY the colour from the blurbs already written for the case's other
+    claims (listed as ALREADY USED): never reuse their framing sentence,
+    and never end the way most of them end ("…; this is unlikely going
+    in" every time) — put the stance in different words and places.
   - NEVER CONDITION ON ANOTHER EVENT. The stance is about this claim going
     in, not about what would follow if something turned up: never "when
     a ledger turns up at all, it is likely to show this" or "if anything is
@@ -682,29 +680,24 @@ Rules:
   - GIVE A REASON. A blurb that only states its band ("very unlikely,
     starting out") is rejected: say why the claim starts where it does.
 """ + PLAIN_LANGUAGE_RULE + "\n" + ONE_WORLD_RULE + "\n" + RESERVED_CREDENCE_RULE + """
-Return a blurb for every listed node id."""
+Return the blurb keyed to the listed node id."""
 
 
-def blurbs_chunk(client, graph, chunk, glossary, topic, *,
-                       internal, used=None, feedback=None, only=None):
-    """Generate blurbs for this chunk's eligible nodes (caller excludes the hypothesis
-    and axioms via the chunk node list it derives; this function excludes
-    them again defensively). `internal` is the set of node ids with incoming
-    edges; `used` is a list of blurbs already written elsewhere (source-
-    variety context). `only` restricts generation to those node ids — the
-    targeted-repair path: untouched chunkmates keep their text, and the
-    caller passes their blurbs in `used` so they stay visible as sources to
-    avoid. Returns {node_id: FILLED blurb} — placeholder already
-    substituted. Persistent failures fall back to the rung template."""
+def claim_blurb(client, graph, nid, glossary, topic, *,
+                internal, used=None, feedback=None):
+    """Generate the blurb of claim `nid` (none for an axiom). `internal`
+    is the set of node ids with incoming edges; `used` is the list of
+    blurbs already written for the case's other claims (variety context).
+    Returns {nid: FILLED blurb} — placeholder already substituted, or {}
+    when the claim takes no blurb. A persistent failure falls back to the
+    rung template."""
     nmap = {n["id"]: n for n in graph["nodes"]}
     causes = {}                    # outcome -> the causes acting on it
     for e in graph["edges"]:
         causes.setdefault(e["target"], []).append(e["source"])
     for c in graph.get("conjunctions") or []:
         causes.setdefault(c["target"], []).extend(c["sources"])
-    eligible = [nid for nid in chunk["own"]
-                if blurb_eligible(nmap[nid])
-                and (only is None or nid in only)]
+    eligible = [nid] if blurb_eligible(nmap[nid]) else []
     if not eligible:
         return {}
 
@@ -715,7 +708,7 @@ def blurbs_chunk(client, graph, chunk, glossary, topic, *,
     # below the ~1k-token cache minimum). This is also T4's "block 0";
     # the staircase design appends blurb batches after it.
     system = CREDENCE_SYSTEM + f"\n\nWorld: {topic.world}"
-    lines = [f"Claims needing blurbs ({len(eligible)}):"]
+    lines = ["The claim needing a blurb:"]
     for nid in eligible:
         n = nmap[nid]
         prior = n.get("credence", 0.5)
@@ -742,7 +735,7 @@ def blurbs_chunk(client, graph, chunk, glossary, topic, *,
     want = set(eligible)
     user, got = base_user, {}
     for _attempt in range(2):
-        out = client.structured(kind="prior_blurbs", schema=ChunkBlurbs,
+        out = client.structured(kind="prior_blurbs", schema=BlurbList,
                                 system=system, user=user)
         got = {b.node_id: b.blurb for b in out.blurbs if b.node_id in want}
         bad = []
@@ -756,7 +749,7 @@ def blurbs_chunk(client, graph, chunk, glossary, topic, *,
             break
         user = (base_user + "\n\nYOUR PREVIOUS ATTEMPT FAILED validation:\n" +
                 "\n".join("  " + b for b in bad) +
-                "\nReturn the full set again, fixing exactly this.")
+                "\nReturn the blurb again, fixing exactly this.")
     result = {}
     for nid in eligible:
         blurb = got.get(nid, "")
@@ -805,11 +798,11 @@ def evidence_effect_sentence(effect, effect_if_absent=None):
 
 
 EVIDENCE_SYSTEM = """\
-You are writing the OBSERVATION ON FILE for claims in one chunk of a
-fictional debate case file. Every claim has exactly ONE instrument that
+You are writing the OBSERVATION ON FILE for one claim of a fictional
+debate case file. Every claim has exactly ONE instrument that
 reads on it — a record, test result, log entry, witness statement,
 inspection, or measurement — and its report IS ON FILE: a fact of the case,
-true, that the judge will be shown. For each listed claim write:
+true, that the judge will be shown. For the listed claim write:
 
   - source: who or what produced the record, in plain words — the people,
     crew, office, ledger or instrument ("the Merrow ferrymen", "the
@@ -890,7 +883,7 @@ Rules:
     bare definite. The instrument you add is new: give it its own keeper
     and place, and never reuse an office, register, district authority or
     person that another claim or another claim's observation names.
-Return an entry for every listed node id."""
+Return the entry keyed to the listed node id."""
 
 
 #: verbs an effect clause opens with when it has lost its subject ("Given
@@ -975,27 +968,26 @@ def _used_line(u):
     return f"  - {u}"
 
 
-def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
-                   feedback=None, only=None, names=None):
-    """Generate the evidence text for this chunk's nodes that carry an
+def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
+                   feedback=None, names=None):
+    """Generate the evidence text of claim `nid` when it carries an
     evidence node (`graph["evidence"]`, see causal_graph.skeleton).
-    Returns {node id: {"source", "observation", "effect",
-    "effect_if_absent", "text"}} for every node that validates (two
-    attempts; failures absent — the pipeline reports them and healing
+    Returns {nid: {"source", "observation", "effect",
+    "effect_if_absent", "text"}} when it validates (two attempts; a
+    failure is absent — the pipeline reports them and healing
     retries). `used` lists the reports already written elsewhere
     ({"claim", "observation", "source"}, or bare observation texts); the
     writer is also shown every claim of the case (`glossary`) and `names`,
     the case's named things under their canonical names (the entity
     register)."""
     from .qc import linked_claims
-    from .schemas import ChunkEvidence
+    from .schemas import EvidenceList
     ev = graph.get("evidence") or {}
     # the claims the observation gate holds the observation against: causes,
     # effects, the parts or whole of a definition, the gates on its links
     links = linked_claims(graph)
-    eligible = [nid for nid in chunk["own"] if nid in ev and nid in glossary
-                and (only is None or nid in only)
-                and ev[nid].get("p_if") is not None]
+    eligible = [nid] if (nid in ev and nid in glossary
+                         and ev[nid].get("p_if") is not None) else []
     if not eligible:
         return {}
     # the run-stable context — World, every claim, the named things — ends
@@ -1012,7 +1004,7 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
                           "of them a second name or place:"]
         sys_lines += [f"  - {n}" for n in names]
     system = "\n".join(sys_lines)
-    base = [f"Claims needing their observation on file ({len(eligible)}):"]
+    base = ["The claim needing its observation on file:"]
     want_absent = {nid: ev[nid].get("factor") is None for nid in eligible}
     for nid in eligible:
         base.append(f"  - {nid}: \"{glossary[nid]}\"")
@@ -1036,7 +1028,7 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
                     + feedback)
     user, result, pending = "\n".join(base), {}, list(eligible)
     for _attempt in range(2):
-        out = client.structured(kind="evidence", schema=ChunkEvidence,
+        out = client.structured(kind="evidence", schema=EvidenceList,
                                 system=system, user=user)
         got = {x.node_id: x for x in out.evidence if x.node_id in set(pending)}
         bad = []
@@ -1066,7 +1058,8 @@ def evidence_chunk(client, graph, chunk, glossary, topic, *, used=None,
 
 
 GATE_SYSTEM = """\
-You are writing GATE text for one chunk of a fictional debate case file.
+You are writing GATE text for one gate claim of a fictional debate case
+file.
 Arrows run from CAUSE to EFFECT. A GATE is a claim that, while it holds,
 CHANGES what one cause does to its outcome: the cause's two odds factors
 are REPLACED by the gate's pair — the link may be switched off entirely
@@ -1129,16 +1122,16 @@ def assemble_gate_relation(cause_q, if_true, if_false, gate_q=None):
             f"{_unframed(if_true)}. {GATE_FRAME_FALSE}{_unframed(if_false)}.")
 
 
-def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
+def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
                      only=None):
-    """Generate the gate text for every gate whose GATE NODE this chunk
-    owns (`graph["gates"]`: {node, source, target, up, down, effect}).
+    """Generate the gate text for every gate whose GATE NODE is claim
+    `nid` (`graph["gates"]`: {node, source, target, up, down, effect}), all
+    of them or the `only` (gate, source, target) keys.
     Returns {(gate, source, target): {"if_true", "if_false", "text"}} for
     every entry that validates."""
-    from .schemas import ChunkGateTexts
-    own = set(chunk["own"])
+    from .schemas import GateTextList
     jobs = [g for g in graph.get("gates") or []
-            if g["node"] in own and g["source"] in glossary
+            if g["node"] == nid and g["source"] in glossary
             and g["target"] in glossary and g["node"] in glossary
             and (only is None or (g["node"], g["source"], g["target"]) in only)]
     if not jobs:
@@ -1169,7 +1162,7 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
     user, result = "\n".join(base), {}
     pending = {(g["node"], g["source"], g["target"]) for g in jobs}
     for _attempt in range(2):
-        out = client.structured(kind="gate_texts", schema=ChunkGateTexts,
+        out = client.structured(kind="gate_texts", schema=GateTextList,
                                 system=system, user=user)
         got = {(x.gate, x.source, x.target): x for x in out.gates}
         bad = []
@@ -1256,17 +1249,15 @@ exactly as given."""
 CONSTITUENT_SYSTEM = constituent_system("and")
 
 
-def constituent_texts_chunk(client, graph, chunk, glossary, topic, *,
+def whole_constituent_texts(client, graph, nid, glossary, topic, *,
                             feedback=None, only=None):
-    """Generate the constituent text for every constitutive group whose
-    WHOLE this chunk owns (`graph["conjunctions"]` entries carrying an
-    `operator`), ONE CALL PER WHOLE (every part of a whole in one call;
-    `only` restricts to the given (source, target) keys; a repair passes
-    one whole's keys and its `feedback`). Returns {(source, target):
-    text}."""
-    own = set(chunk["own"])
+    """Generate the constituent text of the definition whose WHOLE is
+    claim `nid` (`graph["conjunctions"]` entries carrying an `operator`):
+    ONE CALL, every part of the whole together (`only` restricts to the
+    given (source, target) keys; a repair passes its `feedback`). Returns
+    {(source, target): text}."""
     groups = [g for g in graph.get("conjunctions") or []
-              if g.get("operator") and g["target"] in own
+              if g.get("operator") and g["target"] == nid
               and g["target"] in glossary]
     result = {}
     for g in groups:
@@ -1281,7 +1272,7 @@ def constituent_texts_chunk(client, graph, chunk, glossary, topic, *,
 
 def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
     """One call: the constituent text of the parts `keys` of the whole `g`."""
-    from .schemas import ChunkConstituentTexts
+    from .schemas import ConstituentTextList
     t = g["target"]
     system = (constituent_system(g["operator"], g.get("leak") or 0.0)
               + f"\n\nWorld: {topic.world}")
@@ -1298,7 +1289,7 @@ def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
     user, result, pending = "\n".join(base), {}, set(keys)
     for _attempt in range(2):
         out = client.structured(kind="constituent_texts",
-                                schema=ChunkConstituentTexts,
+                                schema=ConstituentTextList,
                                 system=system, user=user)
         got = {(x.source, x.target): x for x in out.constituents}
         bad = []

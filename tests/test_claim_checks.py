@@ -365,7 +365,8 @@ def test_pipeline_cluster_gate_runs_and_repairs():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), graph,
-                       log=lambda *a, **k: None, qc_pass1_records=True)
+                       log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["cluster_gate"]
     assert rep["failures"] and rep["failures"][0]["nodes"] == ["node-2",
                                                               "node-7"]
@@ -612,7 +613,7 @@ def test_entailment_needs_confirmation_on_the_same_half():
 
 
 class _D:
-    owner = {"n15": "c5", "n0": "c1"}
+    claims = {"n15": "c5", "n0": "c1"}
     glossary = {"n0": "Finch staged it", "n15": "No body entered the sea"}
     emap = {("n0", "n15"): EDGE}
 
@@ -767,7 +768,8 @@ def test_effect_side_or_whole_is_told_its_own_rule():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), doc, qc=False,
-                       log=lambda *a, **k: logs.append(" ".join(map(str, a))))
+                       log=lambda *a, **k: logs.append(" ".join(map(str, a))),
+                       seed_topic=pipeline.MOCK_TOPIC)
     whole18 = next(ln for ln in lines
                    if ln.startswith("- it is a DEFINITIONAL claim over n0 (written above), n13"))
     assert "AT LEAST ONE" in whole18 and "SUFFICIENT" in whole18
@@ -882,7 +884,7 @@ def test_designed_overlap_is_named_to_the_judge():
 
 
 class _D_def:
-    owner = {"b": "c1", "c": "c1", "w": "c1"}
+    claims = {"b": "c1", "c": "c1", "w": "c1"}
     glossary = {"b": "The waiver was signed", "c": "The levee held", "w": "The claim stood"}
 
     @staticmethod
@@ -1003,7 +1005,7 @@ def test_named_sources_ignore_the_entrys_own_claim(src, own, want):
 
 
 class _D_rm:
-    owner = {"n4": "c4", "n5": "c1", "n2": "c1"}
+    claims = {"n4": "c4", "n5": "c1", "n2": "c1"}
     glossary = {"n4": "runnel", "n5": "inspection", "n2": "tarpaulin"}
 
     @staticmethod
@@ -1074,7 +1076,7 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     from types import SimpleNamespace
 
     from nl_wrapper.decoration import _route_misfit
-    d = SimpleNamespace(owner={"w": "c1", "a": "c1", "b": "c1"},
+    d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "W", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h",
                         terr=lambda n: "",
@@ -1109,7 +1111,7 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     from types import SimpleNamespace
 
     from nl_wrapper.decoration import _route_misfit
-    d = SimpleNamespace(owner={"w": "c1", "a": "c1", "b": "c1"},
+    d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "OLD WHOLE", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h",
                         planned={"a": "the deed's £20,000", "b": "a balance under £2,000"},
@@ -1162,12 +1164,11 @@ def test_a_whole_is_repaired_before_its_parts():
              "edges": [{"source": "h", "target": "a"}, {"source": "h", "target": "b"},
                        {"source": "a", "target": "w"}, {"source": "b", "target": "w"}],
              "conjunctions": [{"target": "w", "sources": ["a", "b"], "operator": "and"}]}
-    chunk = {"own": ["a", "b", "w", "z"]}
-    assert annotate.repair_order(graph, chunk, {"a", "w"})[0] == "w"
-    assert set(annotate.repair_order(graph, chunk, {"a", "w"})) == {"a", "w"}
-    # no whole flagged with its part: the call order stands
-    assert (annotate.repair_order(graph, chunk, {"a", "b"})
-            == [n for n in annotate._own_order_combined(graph, chunk) if n in "ab"])
+    order = ["h", "a", "b", "w", "z"]
+    assert annotate.repair_order(graph, {"a", "w"}, order)[0] == "w"
+    assert set(annotate.repair_order(graph, {"a", "w"}, order)) == {"a", "w"}
+    # no whole flagged with its part: the claim order stands
+    assert annotate.repair_order(graph, {"a", "b"}, order) == ["a", "b"]
 
 
 # ── the isolation gate ─────────────────────────────────────────────────────────────
@@ -1325,7 +1326,7 @@ def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
     from types import SimpleNamespace
 
     from nl_wrapper.decoration import KEEP, _route_isolation
-    d = SimpleNamespace(owner={n: "c1" for n in GL_iso if n != "H"},
+    d = SimpleNamespace(claims={n: "c1" for n in GL_iso if n != "H"},
                         glossary=GL_iso, hyp_id="H", terr=lambda n: "")
 
     def routed(node, held, links):
@@ -1572,7 +1573,7 @@ def test_fixes_from_an_isolation_finding():
     from types import SimpleNamespace
 
     from nl_wrapper.decoration import _fixes_isolation
-    d = SimpleNamespace(owner={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
+    d = SimpleNamespace(claims={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
                         glossary={"a": "the ledger was kept in the shed",
                                   "b": "B", "c": "C", "H": "H"},
                         terr=lambda n: "")
@@ -1678,7 +1679,7 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(2, 1, 1),
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     ph = res["qc"]["claims"]
     r1 = ph["rounds"][0]["plan"]
     assert r1["targets"] == ["prop:node-10"] and r1["passage"] == ["node-10"]
@@ -1744,7 +1745,7 @@ def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypa
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(2, 2, 1),
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     r1, r2 = (r["plan"] for r in res["qc"]["claims"]["rounds"][:2])
     assert r1["rewrite_fallback"] == ["node-10"]
     assert ("edit", "node-10") in calls and ("rewrite", "node-10") in calls
@@ -1775,7 +1776,8 @@ def test_claim_level_isolation_is_measured_never_repaired():
             calls["repairs"] += 1
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None)
+    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
+                       seed_topic=pipeline.MOCK_TOPIC)
     gate = res["qc"]["final"]["isolation_gate"]
     assert gate["remaining"] == [] and calls["repairs"] == 0
     (adv,) = gate["advisory"]
@@ -1892,7 +1894,8 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
             return RestatementVerdict(restatement=True, note="reworded")
         return base(kind=kind, schema=schema, system=system, user=user)
     held["client"] = LLMClient(mock=stub)
-    res = pipeline.run(held["client"], graph, qc_rounds=(1, 1, 1), log=lambda *a, **k: None)
+    res = pipeline.run(held["client"], graph, qc_rounds=(1, 1, 1), log=lambda *a, **k: None,
+                       seed_topic=pipeline.MOCK_TOPIC)
     contexts = {c for (_k, c) in seen if c.startswith("claims:")}
     assert "claims:2" in contexts, contexts                # repaired, judged again
     for kind in ("qc_isolation", "qc_plan_fidelity"):
@@ -1930,7 +1933,8 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
         return keys, []
     monkeypatch.setattr(qc_checks, "run_isolation_gate", fake)
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(graph)), graph,
-                       qc_rounds=(1, 1, 1), log=lambda *a, **k: None)
+                       qc_rounds=(1, 1, 1), log=lambda *a, **k: None,
+                       seed_topic=pipeline.MOCK_TOPIC)
     rounds = res["qc"]["claims"]["rounds"]
     ex = [r for r in rounds if r.get("exclusion_round")]
     assert len(ex) == 1 and ex[0]["plan"]["targets"], ex

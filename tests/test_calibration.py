@@ -214,7 +214,7 @@ def _decorated_run(tmp_path, qc=False):
     d = tmp_path / "graph"
     d.mkdir()
     client = LLMClient(mock=pipeline.oracle_mock(doc), log_path=str(d / "llm_log.csv"))
-    res = pipeline.run(client, doc, qc=qc, log=lambda *_: None)
+    res = pipeline.run(client, doc, qc=qc, log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
     (d / pipeline.DOCUMENT_FILE).write_text(res["document"])
     return d, ids(g), json.loads(res["document"])
 
@@ -420,16 +420,16 @@ def test_blurb_fallback_lands_the_claims_own_band():
 
     from nl_wrapper import reasons
     from nl_wrapper.client import LLMClient
-    from nl_wrapper.schemas import ChunkBlurbs, NodeBlurb
+    from nl_wrapper.schemas import BlurbList, NodeBlurb
     g = {"nodes": [{"id": "n6", "credence": 0.3}], "edges": []}
     gl = {"n6": "The salary line was struck out of the estimates"}
 
     def stub(kind, schema, system, user):        # never says "this"
-        return ChunkBlurbs(blurbs=[NodeBlurb(node_id="n6",
+        return BlurbList(blurbs=[NodeBlurb(node_id="n6",
                                              blurb="probably not, going in")])
 
-    out = reasons.blurbs_chunk(LLMClient(mock=stub), g, {"own": ["n6"]}, gl,
-                               SimpleNamespace(world="w", tone="t"), internal=set())
+    out = reasons.claim_blurb(LLMClient(mock=stub), g, "n6", gl,
+                              SimpleNamespace(world="w", tone="t"), internal=set())
     core = reasons.strip_blurb_frame(out["n6"], gl["n6"])
     assert "unlikely" in core and "as likely as not" not in core
     assert qc.band_word_screen(g, gl, blurbs=out) == []
@@ -549,7 +549,7 @@ def test_tool_runs_offline_with_an_oracle(tmp_path):
     g = build()
     doc = g.to_json()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       log=lambda *_: None)
+                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
     path = tmp_path / "decorated-causal-graph.json"
     path.write_text(res["document"])
     sys.path.insert(0, str(TOOLS))

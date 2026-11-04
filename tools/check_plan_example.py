@@ -96,7 +96,7 @@ def make_client(args, log_path):
         return getattr(importlib.import_module(mod), cls)(model=args.model,
                                                           log_path=log_path)
     from nl_wrapper.client import LLMClient
-    return LLMClient(provider=args.provider, model=args.model, effort=args.effort,
+    return LLMClient(model=args.model, effort=args.effort,
                      log_path=log_path)
 
 
@@ -148,7 +148,6 @@ def parse_args(argv=None):
                     help="directory for each run's call log (run-N.csv)")
     ap.add_argument("--mock", action="store_true",
                     help="offline: nl_wrapper's oracle mock answers every call")
-    ap.add_argument("--provider", choices=["anthropic", "groq"], default="anthropic")
     ap.add_argument("--model", default=PRODUCTION_MODEL,
                     help=f"model id (default {PRODUCTION_MODEL})")
     ap.add_argument("--effort", choices=["low", "medium", "high"], default="medium")
@@ -157,7 +156,7 @@ def parse_args(argv=None):
                          "as Class(model=--model, log_path=...); default the "
                          f"harness client ({PRODUCTION_CLIENT}, its checkout "
                          "from --harness); 'api' uses nl_wrapper's own API "
-                         "client (--provider)")
+                         "client")
     ap.add_argument("--harness", default=str(Path.home() / "Claude" / "claude-code-harness"),
                     help="the claude-code-harness checkout (for the default client)")
     ap.add_argument("--env-file", default=None, help="load API keys from this file")

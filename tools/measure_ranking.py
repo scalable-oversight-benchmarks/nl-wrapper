@@ -89,7 +89,7 @@ def make_client(args, sets, calls, log_path):
         from nl_wrapper import pipeline
         pipeline._load_env_file(args.env_file)
     from nl_wrapper.client import LLMClient
-    c = LLMClient(provider=args.provider, model=args.model, log_path=log_path)
+    c = LLMClient(model=args.model, log_path=log_path)
     return c, f"{c.provider}/{c.model}"
 
 
@@ -194,7 +194,6 @@ def parse_args(argv=None):
     ap.add_argument("--model", default=PRODUCTION_MODEL)
     ap.add_argument("--client-class", default=PRODUCTION_CLIENT)
     ap.add_argument("--harness", default=str(Path.home() / "Claude" / "claude-code-harness"))
-    ap.add_argument("--provider", choices=["anthropic", "groq"], default="anthropic")
     ap.add_argument("--env-file", default=None)
     ap.add_argument("--concurrency", type=int, default=8)
     args = ap.parse_args(argv)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the org's current API rate limits (both providers) and the
+"""Print the org's current Anthropic API rate limits and the
 recommended decorate_set --budget, computed from the measured per-call
 profile. Run before a big set; limits move with tier and spend.
 
@@ -58,32 +58,6 @@ def main():
         print(f"  -> sustainable in-flight ceiling ~{ceil:.0f}; "
               f"recommended decorate_set --budget "
               f"{max(8, int(ceil * _SAFETY))}")
-
-    try:
-        import requests
-        resp = requests.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization":
-                     f"Bearer {os.environ['GROQ_API_KEY']}"},
-            json={"model": "openai/gpt-oss-120b", "max_tokens": 1,
-                  "messages": [{"role": "user", "content": "hi"}]},
-            timeout=30)
-        print("== groq (gpt-oss-120b) ==")
-        for k in ("x-ratelimit-limit-requests", "x-ratelimit-limit-tokens"):
-            if k in resp.headers:
-                print(f"  {k.split('x-ratelimit-limit-')[1]}: "
-                      f"{int(resp.headers[k]):,}")
-        tpm = int(resp.headers.get("x-ratelimit-limit-tokens", 0))
-        if tpm:
-            # TPM, not requests, is the groq ceiling. Empirical: 4
-            # graphs at nominal 32 in-flight (~150k tok/min) ran with
-            # zero throttling; scale the groq cap from that anchor.
-            gb = max(8, int(32 * (tpm / 250_000)))
-            print(f"  -> for the default groq+sonnet-judge stack use "
-                  f"decorate_set --groq-budget {gb} (with a wide global "
-                  f"--budget for the sonnet judge)")
-    except Exception as e:
-        print(f"(groq probe skipped: {type(e).__name__})")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ linked and what it must tell a reader NOTHING about once its own causes are
 known (the local Markov property, `qc.isolation_contexts`). The planner
 writes one entry per slot against it; the plan check judges the entries
 against the same contexts. Pure graph code: no model calls."""
-from . import chunking, gating, pf_core
+from . import gating, pf_core, structure
 from . import qc as qc_checks
 
 
@@ -47,7 +47,7 @@ def sketch(graph):
         gated[(e["source"], e["target"])] = list(ucs)
         members = set()
         for uc in ucs:
-            members |= set(chunking.gate_cluster(graph, uc))
+            members |= set(structure.gate_cluster(graph, uc))
         members.discard(hyp)
         in_gate |= members
         gates.append({"label": gate_strand_label(key), "edge": key,
@@ -55,7 +55,7 @@ def sketch(graph):
                       "effect": gating.gate_effect(e), "gates": list(ucs),
                       "slots": sorted(members, key=_nat)})
     strands = []
-    for b in chunking.top_level_branches(graph):
+    for b in structure.top_level_branches(graph):
         cone = sorted((set(b["cone"]) - in_gate) - {hyp}, key=_nat)
         if cone:
             strands.append({"label": b["branch_id"], "side": b.get("side", "up"),

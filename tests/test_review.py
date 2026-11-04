@@ -1,4 +1,4 @@
-"""The whole-graph review (stage 4, the graph-review spec): the number
+"""The whole-graph review (stage 3, the graph-review spec): the number
 arithmetic, the pre-screen's rules, stage-then-commit, and the review end to
 end on the oracle mock."""
 import hashlib
@@ -87,7 +87,7 @@ def plain_run(tmp_path_factory):
     doc = SHOWCASE.read_text()
     res = pipeline.run(_client(doc), json.loads(doc), negate_hypothesis=False,
                        checkpoint_path=str(folder / "decoration_checkpoint.json"),
-                       log=lambda *_: None)
+                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
     (folder / pipeline.DOCUMENT_FILE).write_text(res["document"])
     (folder / "qc_report.json").write_text(json.dumps(res["qc"], default=str))
     return folder
@@ -231,8 +231,8 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
     assert (out / "reviewed-graph.json").read_text() == res["document"]
     fr = json.loads((out / "review-summary.json").read_text())
     assert fr["verdict"] and fr["edits_committed"] == len(res["review"]["edits"])
-    assert {r["id"] for r in fr["round1_not_fixed"]} == {
-        r["id"] for r in res["qc_report"]["final_report"]["round1"] if r["outcome"] != "fixed"}
+    assert {r["id"] for r in fr["step1_not_fixed"]} == {
+        r["id"] for r in res["qc_report"]["final_report"]["step1"] if r["outcome"] != "fixed"}
     assert "# Review summary" in (out / "review-summary.md").read_text()
     fi = json.loads((out / "final-issues.json").read_text())
     assert fi["produced_by"] == "review" and fi["document"] == "final-graph.json"
@@ -250,8 +250,8 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
     assert all(e["findings"] and "texts" in e for e in edits)       # full records
     # R2: no edit moved any claim's starting credence
     assert _credences(res["document"]) == _credences(res["pre_review_document"])
-    plan = {p["id"]: p for p in res["review"]["round1"]["plan"]}
-    assert any(p["status"] == "proposal" for p in res["review"]["round1"]["plan"])
+    plan = {p["id"]: p for p in res["review"]["step1"]["plan"]}
+    assert any(p["status"] == "proposal" for p in res["review"]["step1"]["plan"])
     assert all(p["status"] in ("committed", "proposal", "record") for p in plan.values())
     rep = res["qc_report"]["final_report"]
     assert rep["regressions"] == {} and rep["spill_over"] == {}
@@ -274,18 +274,14 @@ def test_report_only_changes_nothing(plain_run, tmp_path):
     res = R.review_folder(plain_run, client, out=tmp_path / "ro",
                           report_only=True, log=lambda *_: None)
     assert res["document"] == doc                      # untouched
-    assert res["review"]["report_only"] and res["review"]["round1"]["plan"]
+    assert res["review"]["report_only"] and res["review"]["step1"]["plan"]
     # step 1 alone, hybrid: the editing review and the independent read, and
     # one confirmation per critical or major finding that proposes an edit
     # (the mock's independent read finds nothing, so nothing to merge)
     assert sorted(set(calls)) == ["review", "review_confirm"] and calls.count("review") == 2
-    conf = res["review"]["round1"]["hybrid"]["confirmation"]
+    conf = res["review"]["step1"]["hybrid"]["confirmation"]
     assert calls.count("review_confirm") == 2 * len(conf) and all(
         c["real"] for c in conf.values())
-    calls.clear()
-    R.review_folder(plain_run, client, out=tmp_path / "ro1", report_only=True,
-                    log=lambda *_: None, hybrid=False)
-    assert calls == ["review"]                         # --single: one call
 
 
 @needs_pf
@@ -293,8 +289,8 @@ def test_pipeline_run_with_review():
     from nl_wrapper import pipeline
     doc = SHOWCASE.read_text()
     res = pipeline.run(_client(doc), json.loads(doc), negate_hypothesis=False,
-                       review=True, log=lambda *_: None)
-    assert res["review"]["round1"]["findings"]
+                       review=True, log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
+    assert res["review"]["step1"]["findings"]
     assert res["document"] != res["document_pre_review"]
     assert "final_report" in res["qc"] and "final_report" not in res["qc_pre_review"]
 
@@ -500,17 +496,6 @@ def test_the_ledger_drops_scale_only_warnings_and_folds_the_rest():
     assert bv["note"].startswith("2 warnings") and set(bv["items"]) == {"n15", "n18"}
 
 
-def test_compose_flags_are_read_off_the_document():
-    def item(t, f, desc, **kw):
-        return {"id": kw.get("id", "x"), "description": desc,
-                "metadata": {"decorations": {"template": t, "fuzzy": f}}}
-    doc = {"hypothesis": "h",
-           "variables": [item("T.", "F.", "F.", id="a")],
-           "edges": [item("T.", "F.", "T. F.")]}
-    assert R.infer_compose(doc) == {"credence_template": False, "credence_reason": True,
-                                    "relation_template": True, "relation_reason": True}
-
-
 @needs_pf
 def test_missing_stances_get_one_follow_up(plain_run, tmp_path):
     from nl_wrapper.schemas import FindingStance
@@ -626,14 +611,14 @@ def _mock_new_links(st):
     import re
 
     from nl_wrapper import pipeline
-    from nl_wrapper.schemas import ChunkEdgeFactors, EdgeFactors
+    from nl_wrapper.schemas import EdgeFactorList, EdgeFactors
     real = st.d.client._mock
 
     def mock(kind, schema, system, user):
         pairs = list(zip(re.findall(r"source (\S+)", user), re.findall(r"target (\S+)", user)))
         if kind == "edge_reasons":
             e = st.d.emap
-            return ChunkEdgeFactors(reasons=[EdgeFactors(
+            return EdgeFactorList(reasons=[EdgeFactors(
                 source=a, target=b,
                 if_true=pipeline._mock_factor_clause(e[(a, b)]["up"], True),
                 if_false=pipeline._mock_factor_clause(e[(a, b)]["down"], False))
@@ -707,7 +692,7 @@ def test_delete_node_is_carried_out_and_delete_edge_is_a_proposal(plain_run, tmp
     x = b.items[0]
     units, _ = _run(st, _finding(2, "critical", b))
     assert R.execute_unit(st, units[0]), units[0][0].reason
-    assert x not in st.d.glossary and x not in st.d.owner
+    assert x not in st.d.glossary and x not in st.d.claims
     assert not any(x in kk for kk in st.d.relations) and x not in st.d.evidence_texts
     g = cg.graph_from_document(R.document_text(st))
     c1 = cg._credences(g)
@@ -912,9 +897,9 @@ def test_a_claim_rewrite_carries_the_reviews_plan_anchor(plain_run, tmp_path, mo
     seen = []
     real = st.d.reannotate
 
-    def spy(cid, only, feedback, *a, **kw):
+    def spy(nid, feedback, *a, **kw):
         seen.append(feedback)
-        return real(cid, only, feedback, *a, **kw)
+        return real(nid, feedback, *a, **kw)
     monkeypatch.setattr(st.d, "reannotate", spy)
     monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
@@ -960,9 +945,8 @@ def test_plan_fidelity_stays_out_of_the_reviewers_ledger(plain_run, tmp_path):
     assert "plan_fidelity_gate" not in checks and "edge_gate" in checks
 
 
-def test_report_only_and_cold_runs_write_no_reviewed_graph():
-    for review in ({"report_only": True}, {"report_only": True, "cold": True},
-                   {"skipped": "60 claims > 50"}):
+def test_report_only_runs_write_no_reviewed_graph():
+    for review in ({"report_only": True}, {"skipped": "60 claims > 50"}):
         files = R.output_files("{}", review, {}, "# md")
         assert set(files) == {"review.json", "review.md"}
 
@@ -1002,7 +986,7 @@ def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypat
     # the sweep's checks run again
     assert "review" not in kinds and "review_permission" not in kinds
     assert "review_edit" not in kinds and any(k.startswith("qc_") for k in kinds)
-    assert res["review"]["edits"] and res["review"]["round1"]["findings"]
+    assert res["review"]["edits"] and res["review"]["step1"]["findings"]
     assert (out / "reviewed-graph.json").exists()
     # every stage saved: a second resume makes no call at all
     client = _client(doc)
@@ -1037,9 +1021,9 @@ def test_plan_from_reuses_an_earlier_reviews_round1(plain_run, tmp_path):
     res = R.review_folder(plain_run, client, out=tmp_path / "ed", log=lambda *_: None,
                           plan_from=tmp_path / "ro" / "review.json")
     assert kinds.count("review") == 1           # the final review only
-    assert [f["id"] for f in res["review"]["round1"]["findings"]] == \
-        [f["id"] for f in first["review"]["round1"]["findings"]]
-    assert res["review"]["round1"]["ledger"] == first["review"]["round1"]["ledger"]
+    assert [f["id"] for f in res["review"]["step1"]["findings"]] == \
+        [f["id"] for f in first["review"]["step1"]["findings"]]
+    assert res["review"]["step1"]["ledger"] == first["review"]["step1"]["ledger"]
 
 
 @needs_pf
@@ -1078,9 +1062,9 @@ def test_a_definition_rewrite_is_a_passage_edit_with_the_new_words_check(plain_r
     modes, checked = [], []
     real = st.d.reannotate
 
-    def spy(cid, only, feedback, *a, **kw):
-        modes.append((kw.get("modes") or {}).get(whole))
-        return real(cid, only, feedback, *a, **kw)
+    def spy(nid, feedback, *a, **kw):
+        modes.append(kw.get("mode") if nid == whole else None)
+        return real(nid, feedback, *a, **kw)
     monkeypatch.setattr(st.d, "reannotate", spy)
     monkeypatch.setattr(R, "_check_claim_edit",
                         lambda st_, x, before: checked.append(x) or {"kind": "subtractive"})
@@ -1283,7 +1267,7 @@ def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
     client = LLMClient(mock=mock)
     res = R.review_folder(plain_run, client, out=tmp_path / "h", report_only=True,
                           log=lambda *_: None)
-    r1 = res["review"]["round1"]
+    r1 = res["review"]["step1"]
     ids = [f["id"] for f in r1["findings"]]
     assert "X1" in ids                            # the clash with F1 renamed
     assert calls.count("review_merge") == 1
@@ -1389,7 +1373,7 @@ def test_the_plan_follows_a_committed_claim_rewrite(plain_run, tmp_path, monkeyp
     st = _state(plain_run, tmp_path)
     plan0 = slots.entries_of(st.d.topic)
     x = next(n for n in plan0 if n in st.d.glossary and n != st.d.hyp_id
-             and n in st.d.owner)
+             and n in st.d.claims)
     monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
     assert R.execute_unit(st, units[0])
@@ -1444,9 +1428,9 @@ def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
     assert "EARLIER ROUNDS" not in edits[0][2]
     assert "EARLIER ROUNDS" in edits[1][2] and "Round 1:" in edits[1][2]
     assert "Round 2:" in edits[2][2]
-    assert rv["earlier_rounds"][1]["round1"]["hybrid"]["cold_reused"] is True
+    assert rv["earlier_rounds"][1]["step1"]["hybrid"]["cold_reused"] is True
     # round 2 re-proposes round 1's flip: refused, it would undo it
-    r2 = rv["earlier_rounds"][1]["round1"]
+    r2 = rv["earlier_rounds"][1]["step1"]
     flips = {f["id"] for f in r2["findings"] if f["action"]["type"] == "flip_sign"}
     plan2 = [p for p in r2["plan"] if p["id"] in flips]
     assert plan2 and all(p["status"] == "record" and "second flip" in p["reason"]
@@ -1532,7 +1516,7 @@ def test_a_finding_the_cold_review_rated_higher_is_confirmed_and_edited(plain_ru
         return base(kind=kind, schema=schema, system=system, user=user)
     res = R.review_folder(plain_run, LLMClient(mock=mock), out=tmp_path / "h",
                           report_only=True, log=lambda *_: None)
-    r1 = res["review"]["round1"]
+    r1 = res["review"]["step1"]
     disputes = r1["hybrid"]["severity_disputes"]
     (fid, dsp), = disputes.items()
     assert dsp["editing"] == "minor" and dsp["cold"] == "major"
@@ -1566,7 +1550,7 @@ def test_a_claim_rewrite_fits_the_reports_observation_to_the_words_it_lost(
     """Junction 9 n7 (2026-11-02): the claim lost its buffers; its report
     kept "refitted under the later fittings programme"."""
     st = _state(plain_run, tmp_path)
-    x = next(n for n in st.d.evidence_texts if n in st.d.owner and n != st.d.hyp_id)
+    x = next(n for n in st.d.evidence_texts if n in st.d.claims and n != st.d.hyp_id)
     monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
     seen = []
     real = R.fit_report_to_claim
@@ -1596,12 +1580,9 @@ def test_a_minor_findings_claim_edit_only_removes_words(plain_run, tmp_path, mon
     after = " ".join(words[:-1] + (["obsidian"] if new_words else [])) + "."
     seen = []
 
-    def edit(cid, only, feedback, *a, **kw):
+    def edit(nid, feedback, *a, **kw):
         seen.append(feedback)
-        ann = st.d.annotations[cid]
-        return ann.model_copy(update={"propositions": [
-            q.model_copy(update={"proposition": after}) if q.node_id == x else q
-            for q in ann.propositions]})
+        return after if nid == x else st.d.annotations[nid]
     monkeypatch.setattr(st.d, "reannotate", edit)
     monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
     units, _ = _run(st, _finding(1, "minor", ReviewAction(type="rewrite_claim", items=[x])))
@@ -1629,9 +1610,9 @@ def _replacing(st, monkeypatch, *, acts_alone=False, ties=(), flagged=None):
     seen, asked = [], []
     real_rean, real = st.d.reannotate, st.d.client._mock
 
-    def spy(cid, only, feedback, *a, **kw):
+    def spy(nid, feedback, *a, **kw):
         seen.append(feedback)
-        return real_rean(cid, only, feedback, *a, **kw)
+        return real_rean(nid, feedback, *a, **kw)
 
     def mock(kind, schema, system, user):
         if kind == "review_claim_edit":
@@ -1726,12 +1707,36 @@ def test_a_cross_branch_finding_is_edited_only_by_a_quoted_claim_edit(plain_run,
 
 
 def test_the_ledger_drops_what_is_not_a_defect():
-    ids = {"n3", "n4"}
+    # a claim against its own report is the register's to drop (22a034f):
+    # whatever reaches the ledger as a name conflict stays
     own = {"kind": "name_conflict", "note": "n3 has two gangs; n3/evidence has one crane"}
-    two = {"kind": "name_conflict", "note": "n3 has two gangs; n4 has one crane"}
-    assert R._not_a_defect("entity_names", own, ids)
-    assert not R._not_a_defect("entity_names", two, ids)
+    assert not R._not_a_defect("entity_names", own)
     assert R._not_a_defect("observation_overlap",
-                           {"level": "warning", "own_instrument": "house"}, ids)
+                           {"level": "warning", "own_instrument": "house"})
     assert not R._not_a_defect("observation_overlap",
-                               {"level": "failure", "own_instrument": None}, ids)
+                               {"level": "failure", "own_instrument": None})
+
+
+def test_minor_findings_are_counted_apart():
+    """Minor findings are never in one total with the critical and major
+    ones (user, 2026-11-04): counts, the summary, the rounds table."""
+    fs = [{"id": "F1", "severity": "major", "category": "sign", "items": ["n1"],
+           "why_it_misleads": "a"},
+          {"id": "F2", "severity": "minor", "category": "prose", "items": ["n2"],
+           "why_it_misleads": "b"},
+          {"id": "F3", "severity": "Critical", "category": "sign", "items": ["n3"],
+           "why_it_misleads": "c"}]
+    assert R.severity_counts(fs) == {"critical_major": 2, "minor": 1}
+    assert R.counts_text(fs) == "2 critical/major and 1 minor finding(s)"
+    s = R.review_summary({"cold_review": {"findings": fs}}, {"step1": []})
+    assert s["counts"]["cold_review"] == {"critical_major": 2, "minor": 1}
+    md = R.render_summary_md(s)
+    major_block, minor_block = md.split("Minor (1):")
+    assert "**F1**" in major_block and "**F3**" in major_block
+    assert "**F2**" in minor_block and "**F2**" not in major_block
+    row = {"round": 1, "findings": 2, "minor_findings": 1, "confirmed": 2, "committed": 1,
+           "cold_verdict": "repairable", "open_critical_major": 1, "open_minor": 3,
+           "issues": 4, "total_shift_bits": 0.5, "calls": 9, "cost": 1.0}
+    head, _, line = R.rounds_table_md([row])
+    assert "| minor findings |" in head and "| minor left |" in head
+    assert line.startswith("| 1 | 2 | 1 | 2 | 1 | repairable | 1 | 3 | 4 |")

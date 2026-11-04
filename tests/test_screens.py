@@ -12,11 +12,11 @@ from nl_wrapper import annotate, pipeline, qc, reasons
 from nl_wrapper import describe as D
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import (
-    ChunkBlurbs,
-    ChunkConstituentTexts,
+    BlurbList,
     ConstituentLeak,
     ConstituentLeakVerdict,
     ConstituentText,
+    ConstituentTextList,
     NodeBlurb,
     NodeProp,
 )
@@ -188,7 +188,8 @@ def test_cross_branch_collision_repairs_the_later_claim():
                         for p in out.propositions]})
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None, qc_pass1_records=True)
+    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["prop_variety"]
     assert rep["failures"], rep
     assert {f["kind"] for f in rep["failures"]} == {"shared_entity"}
@@ -288,7 +289,7 @@ def test_frame_is_stripped_and_topic_furniture_is_not_a_named_source():
             if f["kind"] == "named_source"] == []
 
 
-def test_prior_blurbs_chunk_only_restricts_generation():
+def test_a_blurb_call_writes_its_own_claim_only():
     from types import SimpleNamespace
     g = {"nodes": [{"id": "node-1", "credence": 0.4},
                    {"id": "node-2", "credence": 0.3}],
@@ -299,16 +300,15 @@ def test_prior_blurbs_chunk_only_restricts_generation():
 
     def stub(kind, schema, system, user):
         prompts.append(user)
-        return ChunkBlurbs(blurbs=[NodeBlurb(
+        return BlurbList(blurbs=[NodeBlurb(
             node_id=i, blurb=pipeline.mock_blurb(i, 0.4))
             for i in ("node-1", "node-2")])
 
-    out = reasons.blurbs_chunk(
-        LLMClient(mock=stub), g, {"own": ["node-1", "node-2"]}, gl, topic,
-        internal=set(), used=["existing blurb of node-1"],
-        only={"node-2"})
-    assert set(out) == {"node-2"}               # chunkmate untouched
-    assert "Claims needing blurbs (1)" in prompts[0]
+    out = reasons.claim_blurb(
+        LLMClient(mock=stub), g, "node-2", gl, topic,
+        internal=set(), used=["existing blurb of node-1"])
+    assert set(out) == {"node-2"}               # the other claim untouched
+    assert "The claim needing a blurb" in prompts[0]
     assert "node-1 (" not in prompts[0]
     assert "existing blurb of node-1" in prompts[0]   # visible as used
 
@@ -330,7 +330,7 @@ def test_a_surviving_collision_gets_a_second_repair_round():
                                 user=user)
             # the hypothesis keeps the oracle's blurb (a missing one falls
             # back to the band template, which the echo screen repairs)
-            return ChunkBlurbs(blurbs=[NodeBlurb(
+            return BlurbList(blurbs=[NodeBlurb(
                 node_id=i,
                 blurb=COLLIDING.format(
                     p=f"{nmap[i]['credence'] * 100:.0f}"))
@@ -340,7 +340,8 @@ def test_a_surviving_collision_gets_a_second_repair_round():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
-                       log=lambda *a, **k: None, qc_pass1_records=True)
+                       log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["blurb_variety"]
     assert rep["checked"] == 3          # every claim, the hypothesis included
     assert rep["failures"] and rep["remaining"] == [], rep
@@ -472,12 +473,14 @@ def test_constituent_generation_is_one_call_per_whole():
         calls.append((system, user))
         t = re.search(r"The whole (\S+):", user).group(1)
         ps = re.findall(r"- part (\S+):", user)
-        return ChunkConstituentTexts(constituents=[ConstituentText(
+        return ConstituentTextList(constituents=[ConstituentText(
             source=s, target=t, text=f"the whole {t} needs part {s} here")
             for s in ps])
 
-    out = reasons.constituent_texts_chunk(
-        LLMClient(mock=stub), graph, {"own": ["w1", "w2"]}, gl, _Topic())
+    out = {}
+    for whole in ("w1", "w2"):                  # one call per whole
+        out.update(reasons.whole_constituent_texts(
+            LLMClient(mock=stub), graph, whole, gl, _Topic()))
     assert len(calls) == 2
     assert set(out) == {("a", "w1"), ("b", "w1"), ("b", "w2"), ("c", "w2")}
     # each call carries one whole and its parts only, and the ATOMIC rule
@@ -539,7 +542,7 @@ def test_constituent_leak_regenerates_the_whole(via):
     def override(kind, user):
         n_written = len(stub.users.get("constituent_texts", []))
         if via == "screen" and kind == "constituent_texts" and n_written == 1:
-            return ChunkConstituentTexts(constituents=[
+            return ConstituentTextList(constituents=[
                 ConstituentText(source=i["C"], target=i["B"],
                                 text="the whole also needs its other condition here"),
                 ConstituentText(source=i["D"], target=i["B"],
@@ -551,7 +554,7 @@ def test_constituent_leak_regenerates_the_whole(via):
 
     stub = _Counting(pipeline.oracle_mock(doc), override)
     res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG,
-                       qc_pass1_records=True)
+                       qc_pass1_records=True, seed_topic=pipeline.MOCK_TOPIC)
     q = res["qc"]
     check = "constituent_screen" if via == "screen" else "constituent_gate"
     p1 = q["pass-1"][check]
@@ -595,7 +598,7 @@ def test_counted_definitions_are_refused(source):
                                    "operator": "at_least", "k": 1}]}
         match = r"node h uses the 'at_least' operator"
     with pytest.raises(ValueError, match=match):
-        pipeline.run(LLMClient(mock=_never), graph, **NOLOG)
+        pipeline.run(LLMClient(mock=_never), graph, **NOLOG, seed_topic=pipeline.MOCK_TOPIC)
 
 
 GP, SP, TP = "The pumps are running", "The levee is breached", "The lower town floods"
@@ -687,7 +690,8 @@ def test_writer_rules():
         seen.setdefault(kind, (system, user))
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    pipeline.run(LLMClient(mock=stub), doc, qc=False, log=lambda *a, **k: None)
+    pipeline.run(LLMClient(mock=stub), doc, qc=False, log=lambda *a, **k: None,
+                 seed_topic=pipeline.MOCK_TOPIC)
     for kind in ("annotate_edges", "prior_blurbs", "evidence", "gate_texts",
                  "constituent_texts"):
         system, user = seen[kind]

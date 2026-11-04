@@ -44,14 +44,6 @@ class GateHint(BaseModel):
     gate_domain: SkipJsonSchema[str] = ""
 
 
-class TopicCore(BaseModel):
-    """The debate itself: the contested hypothesis, the world and the
-    tone."""
-    hypothesis: str         # the contested proposition (the hypothesis node)
-    world: str              # setting / who is debating / what's at stake
-    tone: str
-
-
 class BranchPlan(BaseModel):
     """The plan, written as a whole: one entry per slot of every strand
     and every gate strand."""
@@ -172,15 +164,10 @@ class Topic(BaseModel):
     slot_notes: Dict[str, List[str]] = {}
 
 
-# ── Stage 2: per-chunk annotation ─────────────────────────────────────────
+# ── Stage 2, annotation: one claim per call ────────────────────────────────
 class NodeProp(BaseModel):
     node_id: str
     proposition: str        # short atomic claim consistent with the node's role
-
-
-class ChunkAnnotation(BaseModel):
-    theme: str              # record-keeping only ("" from the combined calls)
-    propositions: List[NodeProp]
 
 
 # ── Decoration: per-edge reason pairs + per-node prior blurbs (reasons.py) ──
@@ -202,12 +189,8 @@ class EdgeFactors(BaseModel):
     if_false: str           # 8-30 words; completes "Should it not, …"
 
 
-class ChunkEdgeFactors(BaseModel):
+class EdgeFactorList(BaseModel):
     reasons: List[EdgeFactors]
-
-
-
-
 
 
 class NodeAnnotationWithFactors(BaseModel):
@@ -238,7 +221,7 @@ class NodeBlurb(BaseModel):
                             # only as "this" (frame prefixed mechanically)
 
 
-class ChunkBlurbs(BaseModel):
+class BlurbList(BaseModel):
     blurbs: List[NodeBlurb]
 
 
@@ -258,7 +241,7 @@ class NodeEvidence(BaseModel):
     effect_if_absent: str = ""   # 8-30 words; completes "Had it not been so, …"
 
 
-class ChunkEvidence(BaseModel):
+class EvidenceList(BaseModel):
     evidence: List[NodeEvidence]
 
 
@@ -273,7 +256,7 @@ class GateText(BaseModel):
     if_false: str           # 8-30 words
 
 
-class ChunkGateTexts(BaseModel):
+class GateTextList(BaseModel):
     gates: List[GateText]
 
 
@@ -285,7 +268,7 @@ class ConstituentText(BaseModel):
     text: str               # one sentence, 8-30 words
 
 
-class ChunkConstituentTexts(BaseModel):
+class ConstituentTextList(BaseModel):
     constituents: List[ConstituentText]
 
 

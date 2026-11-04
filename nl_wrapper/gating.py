@@ -175,27 +175,6 @@ def notice(eid, s, t, uc, status, effect):
             f"({status})")
 
 
-def side_debate_line(effects):
-    """The GATE STRAND line of a gate / gate node chunk; `effects` are
-    the effects of the gates the chunk's heads carry."""
-    known = sorted({e or "removed" for e in effects}) or ["removed"]
-    what = (f"{verb(known[0])} it" if len(known) == 1
-            else ALL_EFFECTS_PHRASE)
-    return (f"  - it belongs to a GATE STRAND: a self-contained "
-            f"strand of claims, disjoint in grounding from the main case, "
-            f"whose head claim GATES a causal link elsewhere — while it "
-            f"holds it {what} (the cause then acts differently on its "
-            f"outcome; the gate node's own line says exactly how). It "
-            f"meets the main case only at that link. When your claim "
-            f"touches the gated link's own arrangements, institutions, or "
-            f"apparatus, NAME them with the exact names its cause and "
-            f"outcome use — never a bare definite ('the network's "
-            f"digitisers', 'the certified recording chain') whose "
-            f"referent lives in another claim. Everything else your "
-            f"strand needs, invent: never borrow a place, institution, "
-            f"register or person from another strand")
-
-
 def repair_line(nid, s, t, note, effect):
     """The gate-gate repair feedback for a dependent gate head."""
     effect = effect or "removed"
@@ -208,22 +187,6 @@ def repair_line(nid, s, t, note, effect):
             f"beyond the shared machinery ({note}); remove what ties it "
             f"to that claim, so its truth would not rise or fall with that "
             f"claim's — it must still {do}.")
-
-
-def stage1_count_line(n_branch, n_uc, gated, n_effect=0, n_mixed=0):
-    """The stage-1 structure line handed to the topic call: `n_branch`
-    cause strands acting on the hypothesis, `n_effect` strands of its
-    consequences, `n_mixed` strands holding both, `n_uc` gate strands."""
-    parts = [f"{n_branch} independent strands of causes acting on it"]
-    if n_effect:
-        parts.append(f"{n_effect} independent strands of its consequences")
-    if n_mixed:
-        parts.append(f"{n_mixed} mixed strands holding causes of it and "
-                     f"consequences of it")
-    return (f"The graph has 1 hypothesis (the outcome in question), "
-            f"{', '.join(parts)}, and {n_uc} gate strands (each headed by "
-            f"a side-condition that switches off, weakens, strengthens or "
-            f"reverses one causal link while it holds).")
 
 
 def judge_role(effect):

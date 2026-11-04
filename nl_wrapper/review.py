@@ -1,4 +1,4 @@
-"""Stage 4: the whole-graph review (graph-review spec, draft 10).
+"""Stage 3: the whole-graph review (graph-review spec, draft 10).
 
 After the decoration pipeline has finished, one model reads the WHOLE
 decorated graph against the rubric (nl_wrapper/graph-review-rubric.md) with the
@@ -36,7 +36,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from . import calibration as C
-from . import causal_graph, describe, gating, reasons, review_issues, slots
+from . import causal_graph, describe, gating, pf_core, reasons, review_issues, slots
 from . import qc as qc_checks
 from .decoration import (
     DETS,
@@ -234,8 +234,6 @@ class ReviewState:
     d: object
     doc: str
     seed: int = 0
-    compose: dict = field(default_factory=dict)
-    evidence_observed: str = "true"
     log: object = print
     edited: set = field(default_factory=set)      # ("node"|"edge"|"evidence", ref)
     fitted: set = field(default_factory=set)      # number-fitted text items
@@ -331,27 +329,50 @@ def _item_label(kind, ref):
     return str(ref)
 
 
-_TAG_RE = re.compile(r"[\w-]+(?:/evidence)?")
+def _sev(f):
+    s = f.get("severity") if isinstance(f, dict) else getattr(f, "severity", None)
+    return (s or "").lower()
 
 
-def _not_a_defect(check, f, node_ids):
+def _is_cm(f):
+    return _sev(f) in ("critical", "major")
+
+
+def severity_counts(findings):
+    """{critical_major, minor}. Minor findings are always counted apart,
+    never in one total with the critical and major ones (user, 2026-11-04)."""
+    fs = list(findings or [])
+    cm = sum(_is_cm(f) for f in fs)
+    return {"critical_major": cm, "minor": len(fs) - cm}
+
+
+def counts_text(findings):
+    c = severity_counts(findings)
+    return f"{c['critical_major']} critical/major and {c['minor']} minor finding(s)"
+
+
+def split_md(entries, line, empty="- none"):
+    """A findings list in two blocks: critical and major, then minor under
+    its own count."""
+    cm = [x for x in entries if _is_cm(x)]
+    mn = [x for x in entries if not _is_cm(x)]
+    out = [line(x) for x in cm] or [empty]
+    if mn:
+        out += ["", f"Minor ({len(mn)}):", "", *(line(x) for x in mn)]
+    return out
+
+
+def _not_a_defect(check, f):
     """Warnings the independent reviews and the pipeline agree are not
     defects (review handoff 2026-11-02, §3), kept out of the ledger: an
     observation that repeats its claim's words but names its own
-    instrument; a register name conflict between a claim and its OWN
-    report (a report counting against its claim is counter-evidence)."""
+    instrument. (A register conflict between a claim and its own report
+    that lowers it is counter-evidence; the register drops those itself,
+    `qc.own_report_counter`, since 22a034f.)"""
     if not isinstance(f, dict):
         return False
-    if check == "observation_overlap" and f.get("own_instrument") \
-            and f.get("level") == "warning":
-        return True
-    if check == "entity_names" and f.get("kind") == "name_conflict":
-        tags = {t for t in _TAG_RE.findall(f.get("note") or "")
-                if t.split("/")[0] in node_ids}
-        claims = {t.split("/")[0] for t in tags}
-        if len(claims) == 1 and any(t.endswith("/evidence") for t in tags):
-            return True
-    return False
+    return bool(check == "observation_overlap" and f.get("own_instrument")
+                and f.get("level") == "warning")
 
 
 def findings_list(d, qc_final):
@@ -362,10 +383,8 @@ def findings_list(d, qc_final):
     from .pipeline import _issue_targets
     out = []
 
-    node_ids = {n["id"] for n in d.graph["nodes"]}
-
     def add(check, f, status):
-        if _not_a_defect(check, f, node_ids):
+        if _not_a_defect(check, f):
             return
         if isinstance(f, dict):
             note = (f.get("note") or f.get("carrier") or f.get("phrase")
@@ -902,13 +921,13 @@ def hybrid_round1(st, doc, plist, leg, cold=None):
         f_cold = None if reused else ex.submit(lambda: d.try_(
             "cold review", lambda: run_cold_review(st.client, strip_for_cold(doc))))
         editing, cold = f_edit.result(), (cold if reused else f_cold.result())
-    rec = {"editing_findings": len(editing.findings) if editing else None,
+    rec = {"editing_findings": severity_counts(editing.findings) if editing else None,
            "cold": cold.model_dump() if cold else None,
            "cold_reused": reused}
     if editing is None:
         return None, rec
-    st.say(f"review step 1: editing review {len(editing.findings)} finding(s), "
-           f"cold review {len(cold.findings) if cold else 'failed'}"
+    st.say(f"review step 1: editing review {counts_text(editing.findings)}, "
+           f"cold review {counts_text(cold.findings) if cold else 'failed'}"
            + (" (the previous round's, after its edits)" if reused else ""))
     added = []
     if cold is not None and cold.findings:
@@ -1775,7 +1794,7 @@ def _refresh_numbers(st, doc):
     factors, gates, reports, starting credences), structure unchanged."""
     d = st.d
     sk = causal_graph.skeleton(causal_graph.load(doc, hypothesis=d.hyp_id),
-                               evidence_observed=st.evidence_observed)
+                               evidence_observed=causal_graph.EVIDENCE_OBSERVED)
     edges = {(e["source"], e["target"]): e for e in sk["edges"]}
     for k, e in d.emap.items():
         if k in edges:
@@ -1797,10 +1816,9 @@ def _refresh_numbers(st, doc):
 
 
 def _snapshot(d):
-    return {"chunks": {c["id"]: {k: list(c.get(k) or []) for k in ("own", "inputs")}
-                       for c in d.chunks},
-            "owner": dict(d.owner), "claim_order": list(d.claim_order),
-            "graph": d.graph,
+    """The live decoration's state (the graph carries the claim order:
+    `Decoration.index_graph` rebuilds it)."""
+    return {"graph": d.graph,
             "annotations": dict(d.annotations), "glossary": dict(d.glossary),
             "relations": dict(d.relations),
             "blurbs": dict(d.blurbs), "evidence": copy.deepcopy(d.evidence_texts),
@@ -1811,9 +1829,6 @@ def _snapshot(d):
 def _restore(st, snap):
     d = st.d
     if d.graph is not snap["graph"]:                # a structure edit was staged
-        for c in d.chunks:
-            c.update(snap["chunks"][c["id"]])
-        d.owner, d.claim_order = snap["owner"], snap["claim_order"]
         d.index_graph(snap["graph"])
     d.annotations.clear()
     d.annotations.update(snap["annotations"])
@@ -1832,7 +1847,7 @@ class UnitFailed(Exception):
 
 def _skeleton(st, doc):
     return causal_graph.skeleton(causal_graph.load(doc, hypothesis=st.d.hyp_id),
-                                 evidence_observed=st.evidence_observed)
+                                 evidence_observed=causal_graph.EVIDENCE_OBSERVED)
 
 
 def _stage_structure(st, graph, p):
@@ -1879,18 +1894,11 @@ def _model_impact(st, new_doc):
 
 
 def _drop_claim(st, x):
-    """A deleted claim leaves the live decoration: its chunk entry, its
-    proposition, starting-credence text, report and every link text at it."""
+    """A deleted claim leaves the live decoration: its proposition,
+    starting-credence text, report and every link text at it (the claim
+    order is rebuilt with the graph, `_apply_structure`)."""
     d = st.d
-    cid = d.owner.pop(x)
-    for c in d.chunks:
-        for k in ("own", "inputs"):
-            if x in (c.get(k) or []):
-                c[k] = [n for n in c[k] if n != x]
-    d.claim_order = [n for n in d.claim_order if n != x]
-    ann = d.annotations[cid]
-    d.annotations[cid] = ann.model_copy(update={"propositions": [
-        q for q in ann.propositions if q.node_id != x]})
+    d.annotations.pop(x, None)
     d.relations = {k: v for k, v in d.relations.items() if x not in k}
     d.blurbs = {k: v for k, v in d.blurbs.items() if k != x}
     d.evidence_texts = {k: v for k, v in d.evidence_texts.items() if k != x}
@@ -1900,7 +1908,7 @@ def _drop_claim(st, x):
 def _apply_structure(st, new_doc, recs):
     """The live decoration follows the committed-to-be document: texts of
     what was deleted go, then every structure table is rebuilt from the
-    new skeleton (chunks and their owners kept)."""
+    new skeleton, the claim order included."""
     d = st.d
     for r in recs:
         if r["action"] == "delete_node":
@@ -2217,10 +2225,10 @@ def rewrite_effect(st, x, instruction, *, bare=False):
 
 def _regen_relations(st, keys, note):
     d = st.d
-    by_chunk = {}
+    by_claim = {}
     for k in keys:
-        by_chunk.setdefault(d.owner[d.narr[k]], set()).add(k)
-    for cid, ks in by_chunk.items():
+        by_claim.setdefault(d.narr[k], set()).add(k)
+    for cid, ks in by_claim.items():
         got = d.write_relations(cid, ks, feedback=note, desc=f"review relation regen for {cid}")
         ok = d.framed(got, "review relation regen")
         missing = ks - set(ok)
@@ -2234,7 +2242,7 @@ def _regen_relations(st, keys, note):
 
 def _regen_gate(st, key, note):
     d = st.d
-    got = reasons.gate_texts_chunk(st.client, d.graph, d.by_id[d.owner[key[0]]], d.glossary,
+    got = reasons.claim_gate_texts(st.client, d.graph, key[0], d.glossary,
                                    d.topic, feedback=note, only={key})
     if key not in got:
         raise UnitFailed(f"gate text of {key[0]} not written")
@@ -2244,7 +2252,7 @@ def _regen_gate(st, key, note):
 
 def _regen_parts(st, whole, keys, note):
     d = st.d
-    got = reasons.constituent_texts_chunk(st.client, d.graph, d.by_id[d.owner[whole]],
+    got = reasons.whole_constituent_texts(st.client, d.graph, whole,
                                           d.glossary, d.topic, feedback=note, only=set(keys))
     missing = set(keys) - set(got)
     if missing:
@@ -2256,9 +2264,9 @@ def _regen_parts(st, whole, keys, note):
 def _regen_credence(st, x, note):
     d = st.d
     other = [b for nid, b in d.blurbs.items() if nid != x]
-    got = reasons.blurbs_chunk(st.client, d.graph, d.by_id[d.owner[x]], d.glossary, d.topic,
-                               internal=reasons.internal_ids(d.graph), used=other,
-                               feedback=note, only={x})
+    got = reasons.claim_blurb(st.client, d.graph, x, d.glossary, d.topic,
+                              internal=reasons.internal_ids(d.graph), used=other,
+                              feedback=note)
     if x not in got:
         raise UnitFailed(f"starting-credence text of {x} not written")
     d.blurbs[x] = got[x]
@@ -2267,9 +2275,9 @@ def _regen_credence(st, x, note):
 
 def _regen_observation(st, x, note):
     d = st.d
-    got = reasons.evidence_chunk(st.client, d.graph, d.by_id[d.owner[x]], d.glossary,
+    got = reasons.claim_evidence(st.client, d.graph, x, d.glossary,
                                  d.topic, used=d.used_reports(exclude={x}), feedback=note,
-                                 only={x}, names=d.register_names())
+                                 names=d.register_names())
     if x not in got:
         raise UnitFailed(f"report of {x} not written")
     d.evidence_texts[x] = got[x]
@@ -2389,13 +2397,12 @@ def _rewrite_claim_text(st, x, note, *, passage=False, anchor=True):
     (`_plan_anchor`); off for `replace_fact`, whose fact at fault came from
     the plan (Junction 9 n11)."""
     d = st.d
-    cid = d.owner[x]
     before = d.glossary.get(x)
     fallbacks = []
-    kw = {"modes": {x: "passage"}, "fallbacks": fallbacks} if passage else {}
-    new = d.reannotate(cid, {x}, note + KEEP + (_plan_anchor(d, x) if anchor else ""),
-                       d.glossary_now(), dict(d.relations), **kw)
-    d.annotations[cid] = new
+    new = d.reannotate(x, note + KEEP + (_plan_anchor(d, x) if anchor else ""),
+                       d.glossary_now(), dict(d.relations),
+                       mode="passage" if passage else None, fallbacks=fallbacks)
+    d.annotations[x] = new
     d.glossary = d.glossary_now()
     if d.glossary.get(x) in (None, before):
         raise UnitFailed(f"the rewrite of {x} returned no new text")
@@ -3116,17 +3123,11 @@ def document_text(st, qc_final=None):
     """The decorated document from the current state (pipeline writer)."""
     from .pipeline import _write_document
     d = st.d
-    comp = st.compose or {}
     gold = describe.enrich(d.graph, d.glossary, blurbs=d.blurbs, relations=d.relations,
-                           credence_template=comp.get("credence_template", True),
-                           relation_template=comp.get("relation_template", True),
-                           credence_reason=comp.get("credence_reason", True),
-                           relation_reason=comp.get("relation_reason", True),
                            evidence_texts=d.evidence_texts, gate_texts=d.gate_texts,
                            constituent_texts=d.constituent_texts)
     loaded = causal_graph.load(st.doc, hypothesis=d.hyp_id)
-    return _write_document(loaded, gold, evidence_observed=st.evidence_observed,
-                           compose=comp, qc_final=qc_final,
+    return _write_document(loaded, gold, qc_final=qc_final,
                            setting=getattr(d.topic, "world", None))
 
 
@@ -3192,7 +3193,7 @@ def round_report(st, planned, pre_final, swept, cold):
     issues = len(open_cm) + sum(len(v) for v in persist.values()) + \
         sum(len(v) for v in regress.values()) + sum(len(v) for v in spill.values())
     return {"verdict": cold.verdict, "issues": issues,
-            "round1": r1, "regressions": lab(regress), "spill_over": lab(spill),
+            "step1": r1, "regressions": lab(regress), "spill_over": lab(spill),
             "persisting": lab(persist), "cleared": lab(cleared),
             "band_words_left_by_design": lab(by_design),
             "agreement": agree,
@@ -3210,17 +3211,17 @@ def round_report(st, planned, pre_final, swept, cold):
 
 
 def render_md(review, report):
-    r = review["round1"]
+    r = review["step1"]
     lines = ["# Whole-graph review", "",
              f"Review verdict: **{r['verdict']}** · the cold review's after the edits: "
              f"**{report['verdict']}** · issues: {report['issues']}", "",
-             "## Findings", ""]
-    for x in report["round1"]:
-        lines.append(f"- **{x['id']}** ({x['severity']}, {x['category']}) "
-                     f"[{', '.join(x['items'])}]"
-                     + (f" {{{x['confirmation']}}}" if x.get("confirmation") else "")
-                     + f" — {x['action'] or 'record'}: "
-                     f"{x['outcome']}{(' — ' + x['reason']) if x['reason'] else ''}")
+             f"## Findings ({counts_text(report['step1'])})", ""]
+    lines += split_md(report["step1"], lambda x: (
+        f"- **{x['id']}** ({x['severity']}, {x['category']}) "
+        f"[{', '.join(x['items'])}]"
+        + (f" {{{x['confirmation']}}}" if x.get("confirmation") else "")
+        + f" — {x['action'] or 'record'}: "
+        f"{x['outcome']}{(' — ' + x['reason']) if x['reason'] else ''}"))
     for title, key in (("Regressions (edited items, newly flagged)", "regressions"),
                        ("Spill-over (untouched items, newly flagged)", "spill_over"),
                        ("Persisting", "persisting"),
@@ -3228,10 +3229,10 @@ def render_md(review, report):
                         "band_words_left_by_design")):
         lines += ["", f"## {title}", ""]
         lines += [f"- {k}: " + "; ".join(v) for k, v in report[key].items()] or ["- none"]
-    lines += ["", "## The cold review after the edits", ""]
-    lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
-              f"[{', '.join(f['items'])}]: {f['why_it_misleads']}"
-              for f in review["cold_review"]["findings"]] or ["- none"]
+    after = review["cold_review"]["findings"]
+    lines += ["", f"## The cold review after the edits ({counts_text(after)})", ""]
+    lines += split_md(after, lambda f: f"- **{f['id']}** ({f['severity']}, {f['category']}) "
+                                       f"[{', '.join(f['items'])}]: {f['why_it_misleads']}")
     lines += ["", "## Model edits carried out (the hypothesis at full reveal)", ""]
     lines += [f"- {', '.join(e['findings'])}: "
               + ", ".join(f"{a['type']} {a['items']}" for a in e["actions"])
@@ -3312,7 +3313,7 @@ class Progress:
             import pickle
             with open(self.pkl_path, "rb") as fh:
                 self.state = pickle.load(fh)
-        done = [k for k in ("round1", "permission") if self.data.get(k)] + list(self.state)
+        done = [k for k in ("step1", "permission") if self.data.get(k)] + list(self.state)
         log(f"review: resuming — saved: {', '.join(done) or 'nothing'}")
 
     def put(self, k, v):
@@ -3372,9 +3373,6 @@ def _restore_saved(st, saved):
 def _restore_decoration(d, snap, history):
     """The live decoration as a snapshot left it, with the review's plan
     entries put back into the topic."""
-    for c in d.chunks:
-        c.update(snap["chunks"].get(c["id"], {"own": [], "inputs": []}))
-    d.owner, d.claim_order = snap["owner"], snap["claim_order"]
     d.index_graph(snap["graph"])
     d.annotations.clear()
     d.annotations.update(snap["annotations"])
@@ -3390,25 +3388,23 @@ def plan_from_review(path):
     run (its review.json), so the edits run on a plan already read — the
     test then measures the edit machinery, not a new sample of findings.
     Its own ledger comes with it (the stances are numbered against it)."""
-    r = json.loads(Path(path).read_text())["round1"]
+    j = json.loads(Path(path).read_text())
+    r = j.get("step1") or j["round1"]        # "round1" before 2026-11-04
     return {"result": {k: r[k] for k in ("verdict", "case_map_notes", "findings_list",
                                          "findings")},
             "ledger": r["ledger"], "stances_missing": r.get("stances_missing") or [],
             "hybrid": r.get("hybrid"), "source": str(path)}
 
 
-def review_decoration(d, document, qc_report, *, seed=0, compose=None,
-                      evidence_observed="true", report_only=False, log=print,
-                      progress=None, plan_from=None, hybrid=True, history=None,
-                      cold=None):
+def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=print,
+                      progress=None, plan_from=None, history=None, cold=None):
     """Run ONE round of the whole-graph review on a finished decoration. `d`
     is the live Decoration, `document` its decorated JSON, `qc_report` the
     pipeline's structured QC report (a later round: the previous round's
     sweep as its `final`). `progress` (a `Progress`) checkpoints the round;
-    `plan_from` (`plan_from_review`) replaces the review call; `hybrid`
-    (the default) runs step 1 as the hybrid review (`hybrid_round1`);
-    `history` is what earlier rounds left (`review_rounds`; changed in
-    place); `cold` a cold review already made of this document (the
+    `plan_from` (`plan_from_review`) replaces step 1, the hybrid review
+    (`hybrid_round1`); `history` is what earlier rounds left
+    (`review_rounds`; changed in place); `cold` a cold review already made of this document (the
     previous round's, after its edits). Returns {"document",
     "pre_review_document", "review", "qc_report", "markdown",
     "next_document"} — `next_document` is the reviewed case without the
@@ -3420,8 +3416,7 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                 "review": {"skipped": f"{n_claims} claims > {SIZE_CAP}"},
                 "qc_report": qc_report}
     d.ckpt = None                    # never overwrite the run's checkpoint mid-review
-    st = ReviewState(d=d, doc=document, seed=seed, compose=compose or {},
-                     evidence_observed=evidence_observed, log=log,
+    st = ReviewState(d=d, doc=document, seed=seed, log=log,
                      history=history if history is not None else History())
     st.fitted = set(st.history.fitted)
     st.q = {nid: n.q for nid, n in causal_graph.load(document, hypothesis=d.hyp_id).nodes.items()}
@@ -3430,32 +3425,29 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
     u0 = d.client.usage_total()
     d.ctx("review:setup")
     leg = legality(d)
-    saved = (progress.data.get("round1") if progress else None) or plan_from
+    saved = (progress and (progress.data.get("step1") or progress.data.get("round1"))) \
+        or plan_from
     if saved:
         # a resumed review, or a plan read from an earlier review of this run
         result = ReviewResult.model_validate(saved["result"])
         plist, st.stances_missing = saved["ledger"], saved["stances_missing"]
         src = "saved progress" if saved is not plan_from else "from " + saved["source"]
         st.say(f"review step 1 reused ({src}): verdict {result.verdict}, "
-               f"{len(result.findings)} finding(s)")
+               f"{counts_text(result.findings)}")
         st.hybrid = saved.get("hybrid")
     else:
         plist = findings_list(d, pre_final)
         st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
         d.ctx("review:1")
-        if hybrid:
-            result, st.hybrid = hybrid_round1(st, document, plist, leg, cold=cold)
-        else:
-            result = d.try_("whole-graph review", lambda: run_review(
-                st.client, document, plist, leg, earlier_rounds_text(st.history)))
+        result, st.hybrid = hybrid_round1(st, document, plist, leg, cold=cold)
         if result is None:
             return {"document": document, "pre_review_document": document,
                     "review": {"error": "the review call failed",
                                "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
-        st.say(f"review step 1: verdict {result.verdict}, {len(result.findings)} finding(s)")
+        st.say(f"review step 1: verdict {result.verdict}, {counts_text(result.findings)}")
         st.stances_missing = _complete_stances(st, result, document, plist, leg)
-    if progress and not progress.data.get("round1"):
-        progress.put("round1", {"result": result.model_dump(), "ledger": plist,
+    if progress and not progress.data.get("step1"):
+        progress.put("step1", {"result": result.model_dump(), "ledger": plist,
                                 "stances_missing": st.stances_missing,
                                 "hybrid": st.hybrid})
     st.record_only_pairs = [tuple(p["items"]) for p in plist if p["record_only"]]
@@ -3520,7 +3512,7 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
     out_doc = _annotate_document(next_doc, st, report, cold_after)
     u1 = d.client.usage_total()
     review = {
-        "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
+        "step1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
                    "findings_list": [s.model_dump() for s in result.findings_list],
                    "ledger": plist,
                    "hybrid": st.hybrid,
@@ -3541,8 +3533,8 @@ def review_decoration(d, document, qc_report, *, seed=0, compose=None,
                   if isinstance(u1.get(k), (int, float))},
     }
     qc_out = dict(qc_report or {})
-    qc_out["review"] = {"usage": review["usage"], "round1_verdict": result.verdict,
-                        "findings": len(result.findings),
+    qc_out["review"] = {"usage": review["usage"], "step1_verdict": result.verdict,
+                        "findings": severity_counts(result.findings),
                         "committed": sum(p.status == "committed" for p in planned),
                         "carried_over": sum(p.status == "carry_over" for p in planned)}
     qc_out["round_report"] = report
@@ -3573,7 +3565,7 @@ def _round_record(st, planned, report):
     return {"round": st.history.round,
             "findings": [{**{k: r[k] for k in ("id", "severity", "category", "items",
                                                  "action", "outcome", "reason")},
-                          "why": why.get(r["id"], "")} for r in report["round1"]],
+                          "why": why.get(r["id"], "")} for r in report["step1"]],
             "committed": len(st.edits)}
 
 
@@ -3608,7 +3600,7 @@ def stop_reason(history, res, k, rounds):
 
 
 def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=False,
-                  key="", log=print, plan_from=None, hybrid=True, **kw):
+                  key="", log=print, plan_from=None, **kw):
     """The review run again on its own output (user, 2026-11-02), at most
     `rounds` times. Round k+1 reads round k's reviewed case, with round k's
     sweep as its pipeline findings, round k's cold review after the edits
@@ -3640,7 +3632,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             log(f"review round {k}: reused from saved progress")
         else:
             res = review_decoration(d, doc, qc, log=log, progress=progress,
-                                    plan_from=plan_from if k == 1 else None, hybrid=hybrid,
+                                    plan_from=plan_from if k == 1 else None,
                                     history=history, cold=cold, **kw)
             if "next_document" not in res:          # skipped, or the review call failed
                 results.append(res)
@@ -3665,8 +3657,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             break
         doc = res["next_document"]
         qc = {"final": (res["review"].get("sweep") or {}).get("final") or {}}
-        cold = (ColdReviewResult.model_validate(res["review"]["cold_review"])
-                if hybrid else None)
+        cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
     log(f"review: stopped after round {len(results)} — {stopped}")
     last = results[-1]
     if "next_document" not in last:
@@ -3744,19 +3735,22 @@ def _sum_usage(usages):
 
 def _round_row(k, res, history, hyp):
     review, rep = res["review"], res["qc_report"].get("round_report") or {}
-    conf = ((review["round1"].get("hybrid") or {}).get("confirmation") or {})
+    conf = ((review["step1"].get("hybrid") or {}).get("confirmation") or {})
     after = review["cold_review"]["findings"]
     h_end = None
     if history.h_start is not None:
         h_end = causal_graph.full_reveal_credence(
             causal_graph.graph_from_document(res["next_document"]), hyp)
-    return {"round": k, "findings": len(review["round1"]["findings"]),
+    # minor findings are counted apart from the critical and major ones
+    found, left = severity_counts(review["step1"]["findings"]), severity_counts(after)
+    return {"round": k, "findings": found["critical_major"],
+            "minor_findings": found["minor"],
             "confirmed": sum(bool(c.get("real")) for c in conf.values()),
             "not_confirmed": sum(not c.get("real") for c in conf.values()),
             "committed": len(review.get("edits") or []),
             "cold_verdict": review["cold_review"]["verdict"],
-            "open_critical_major": sum(f["severity"] in ("critical", "major") for f in after),
-            "cold_findings": len(after), "issues": rep.get("issues"),
+            "open_critical_major": left["critical_major"],
+            "open_minor": left["minor"], "issues": rep.get("issues"),
             "total_shift_bits": (abs(causal_graph.logit2(h_end)
                                      - causal_graph.logit2(history.h_start))
                                  if h_end is not None else 0.0),
@@ -3765,13 +3759,16 @@ def _round_row(k, res, history, hyp):
 
 
 def rounds_table_md(table):
-    out = ["| round | findings | confirmed | committed | cold review verdict | critical/major left "
+    out = ["| round | critical/major findings | minor findings | confirmed | committed "
+           "| cold review verdict | critical/major left | minor left "
            "| issues | bits moved (total) | calls | cost |",
-           "|---|---|---|---|---|---|---|---|---|---|"]
+           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in table:
         cost = f"${r['cost']:.2f}" if isinstance(r.get("cost"), (int, float)) else "-"
-        out.append(f"| {r['round']} | {r['findings']} | {r['confirmed']} | {r['committed']} "
-                   f"| {r['cold_verdict']} | {r['open_critical_major']} | {r['issues']} "
+        out.append(f"| {r['round']} | {r['findings']} | {r.get('minor_findings', '-')} "
+                   f"| {r['confirmed']} | {r['committed']} "
+                   f"| {r['cold_verdict']} | {r['open_critical_major']} "
+                   f"| {r.get('open_minor', '-')} | {r['issues']} "
                    f"| {r['total_shift_bits']:.2f} | {r['calls'] or '-'} | {cost} |")
     return out
 
@@ -3809,7 +3806,7 @@ def _report_only(st, document, qc_report, plist, result, u0):
     u1 = st.d.client.usage_total()
     review = {
         "report_only": True,
-        "round1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
+        "step1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
                    "findings_list": [s.model_dump() for s in result.findings_list],
                    "ledger": plist,
                    "hybrid": st.hybrid,
@@ -3825,10 +3822,10 @@ def _report_only(st, document, qc_report, plist, result, u0):
     }
     qc_out = dict(qc_report or {})
     qc_out["review"] = {"report_only": True, "usage": review["usage"],
-                        "round1_verdict": result.verdict,
-                        "findings": len(result.findings)}
+                        "step1_verdict": result.verdict,
+                        "findings": severity_counts(result.findings)}
     lines = ["# Whole-graph review (report only)", "",
-             f"Verdict: **{result.verdict}** · {len(result.findings)} finding(s)", "",
+             f"Verdict: **{result.verdict}** · {counts_text(result.findings)}", "",
              "## Branches", "", result.case_map_notes or "-", "", "## Findings", ""]
     for f in result.findings:
         a = f.action
@@ -3840,7 +3837,7 @@ def _report_only(st, document, qc_report, plist, result, u0):
                      + f": {f.why_it_misleads} — quoted: \"{f.quote}\" — would do: {act}")
     lines += ["", "## Stances on the pipeline's findings", ""]
     lines += [f"- {s.ref}: {s.stance} — {s.reason}" for s in result.findings_list] or ["- none"]
-    st.say(f"review (report only): verdict {result.verdict}, {len(result.findings)} finding(s)")
+    st.say(f"review (report only): verdict {result.verdict}, {counts_text(result.findings)}")
     return {"document": document, "pre_review_document": document, "review": review,
             "qc_report": qc_out, "markdown": "\n".join(lines) + "\n"}
 
@@ -3855,20 +3852,19 @@ def load_folder(folder, client, *, workers=8, log=print, scratch=None):
     folder = Path(folder)
     doc = (folder / pipeline.DOCUMENT_FILE).read_text()
     loaded = causal_graph.load(doc)
-    graph = causal_graph.skeleton(loaded, evidence_observed="true")
+    graph = causal_graph.skeleton(loaded, evidence_observed=causal_graph.EVIDENCE_OBSERVED)
     ck_src = folder / "decoration_checkpoint.json"
     ck = Path(scratch or folder) / "review_checkpoint.json"
     shutil.copyfile(ck_src, ck)
-    from . import chunking
-    hyp_id, chunks = chunking.chunk_graph(graph)
-    if pipeline._load_checkpoint(str(ck), chunks, hyp_id) is None:
+    hyp_id = pf_core.hypothesis_id(graph["nodes"])
+    if pipeline._load_checkpoint(str(ck), graph, hyp_id) is None:
         raise SystemExit(f"{ck_src}: the checkpoint does not match this document")
     p = pipeline._prepare(client, graph, checkpoint_path=str(ck), resume=True,
                           concurrency=workers, log=log)
     pre = p["preload"] or {}
-    d = Decoration(client, graph, p["chunks"], p["topic"], p["hyp_id"], p["annotations"],
+    d = Decoration(client, graph, p["topic"], p["hyp_id"], p["annotations"],
                    p["reannotate"], workers, gates=True, preload=pre, ckpt=None,
-                   fuzzy=True, log=log)
+                   log=log)
     d.relations = dict(pre.get("relations") or {})
     d.blurbs = dict(pre.get("blurbs") or {})
     d.evidence_texts = dict(pre.get("evidence_texts") or {})
@@ -3876,33 +3872,6 @@ def load_folder(folder, client, *, workers=8, log=print, scratch=None):
     d.constituent_texts = dict(pre.get("constituent_texts") or {})
     qc = json.loads((folder / "qc_report.json").read_text())
     return d, doc, qc
-
-
-def infer_compose(doc):
-    """The composition flags a run used, read off its document: a claim's or
-    edge's `description` is template + written text, template alone, or the
-    written text alone (2026-10-26 review: standalone re-rendered with the
-    defaults)."""
-    j = json.loads(doc) if isinstance(doc, str) else doc
-
-    def flags(items):
-        for it in items:
-            dec = (it.get("metadata") or {}).get("decorations") or {}
-            t, f, desc = dec.get("template"), dec.get("fuzzy"), it.get("description")
-            if not (t and f and desc) or it.get("evidence_for"):
-                continue
-            if desc == f"{t} {f}":
-                return True, True
-            if desc == t:
-                return True, False
-            if desc == f:
-                return False, True
-        return True, True
-    hyp = j.get("hypothesis")
-    ct, cr = flags(v for v in j.get("variables", []) if v.get("id") != hyp)
-    rt, rr = flags(j.get("edges", []))
-    return {"credence_template": ct, "credence_reason": cr,
-            "relation_template": rt, "relation_reason": rr}
 
 
 #: the review's files (user, 2026-10-30): the reviewed graph, and our
@@ -3924,16 +3893,20 @@ def review_summary(review, report):
     raised by the cold review), each with its reason; the structure
     proposals."""
     report = report or {}
+    cold = (review.get("cold_review") or {}).get("findings") or []
+    not_fixed = [r for r in report.get("step1") or [] if r.get("outcome") != "fixed"]
     return {
         "verdict": report.get("verdict"),
         "issues": report.get("issues"),
         "edits_committed": len(review.get("edits") or []),
-        "cold_review": (review.get("cold_review") or {}).get("findings") or [],
+        # minor findings counted apart from the critical and major ones
+        "counts": {"cold_review": severity_counts(cold),
+                   "step1_not_fixed": severity_counts(not_fixed)},
+        "cold_review": cold,
         "cold_confirmation": review.get("last_cold_confirmation") or {},
         "pipeline_checks": {k: report.get(k) or {}
                             for k in ("persisting", "regressions", "spill_over")},
-        "round1_not_fixed": [r for r in report.get("round1") or []
-                             if r.get("outcome") != "fixed"],
+        "step1_not_fixed": not_fixed,
         "structure_proposals": report.get("proposals") or [],
         "advisory": report.get("advisory") or {},
         "rounds": review.get("rounds") or [],
@@ -3954,7 +3927,7 @@ def render_summary_md(s, title="Review summary: the findings still standing"):
             lines += [f"Plan entries replaced by the review: "
                       f"{', '.join(sorted(s['plan_entries'], key=slots._nat))}", ""]
     lines += ["## The last cold review of the reviewed graph (rubric Part A, no pipeline "
-              "findings)", ""]
+              f"findings): {counts_text(s['cold_review'])}", ""]
     conf = s.get("cold_confirmation") or {}
 
     def confirmed(f):
@@ -3967,11 +3940,10 @@ def render_summary_md(s, title="Review summary: the findings still standing"):
                    if c.get("severity") != c.get("severity_before") else "") + "}"
                 if c.get("real") else
                 f" {{NOT confirmed: {n} of {len(c.get('verdicts') or [])} found it real}}")
-    lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
-              f"[{', '.join(f['items'])}]{confirmed(f)}: {f['why_it_misleads']}"
-              + (f" — quoted: \"{f['quote']}\"" if f.get("quote") else "")
-              for f in sorted(s["cold_review"], key=lambda f: sev.get(f["severity"], 3))
-              ] or ["- none"]
+    lines += split_md(sorted(s["cold_review"], key=lambda f: sev.get(f["severity"], 3)),
+                      lambda f: f"- **{f['id']}** ({f['severity']}, {f['category']}) "
+                                f"[{', '.join(f['items'])}]{confirmed(f)}: {f['why_it_misleads']}"
+                                + (f" — quoted: \"{f['quote']}\"" if f.get("quote") else ""))
     for title, key in (("Pipeline checks still flagging (flagged before the review too)",
                         "persisting"),
                        ("Pipeline checks newly flagging items the review edited",
@@ -3981,12 +3953,13 @@ def render_summary_md(s, title="Review summary: the findings still standing"):
         lines += ["", f"## {title}", ""]
         lines += [f"- {k}: " + "; ".join(v)
                   for k, v in s["pipeline_checks"][key].items()] or ["- none"]
-    lines += ["", "## Findings of the last round not fixed", ""]
-    lines += [f"- **{r['id']}** ({r['severity']}, {r['category']}) [{', '.join(r['items'])}] "
-              f"— {r['action'] or 'record'}: {r['outcome']}"
-              + (f" — {r['reason']}" if r.get("reason") else "")
-              for r in sorted(s["round1_not_fixed"], key=lambda r: sev.get(r["severity"], 3))
-              ] or ["- none"]
+    lines += ["", "## Findings of the last round not fixed: "
+              f"{counts_text(s['step1_not_fixed'])}", ""]
+    lines += split_md(sorted(s["step1_not_fixed"], key=lambda r: sev.get(r["severity"], 3)),
+                      lambda r: f"- **{r['id']}** ({r['severity']}, {r['category']}) "
+                                f"[{', '.join(r['items'])}] "
+                                f"— {r['action'] or 'record'}: {r['outcome']}"
+                                + (f" — {r['reason']}" if r.get("reason") else ""))
     lines += ["", "## Structure proposals (never carried out)", ""]
     lines += [f"- {x['id']}: {x['action']} {x['items']} — {x['note']}"
               for x in s["structure_proposals"]] or ["- none"]
@@ -4043,38 +4016,8 @@ def write_outputs(out, res, *, title=None):
                                        log=lambda m: print(m, flush=True))
 
 
-def cold_review(client, document, qc_report, *, log=print):
-    """`--cold` (2026-10-30): ONE cold review of the graph BEFORE any
-    edit — the cold review's call (Part A of the rubric only) on the
-    document stripped of the pipeline's notes, with no findings ledger, so
-    it can be compared with the editing review, which always sees what the
-    pipeline flagged. No edits; the document is returned unchanged."""
-    u0 = client.usage_total()
-    cold = run_cold_review(client, strip_for_cold(document))
-    u1 = client.usage_total()
-    findings = [f.model_dump() for f in cold.findings]
-    review = {"report_only": True, "cold": True,
-              "round1": {"verdict": cold.verdict, "case_map_notes": cold.case_map_notes,
-                         "findings": findings},
-              "usage": {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
-                        if isinstance(u1.get(k), (int, float))}}
-    lines = ["# Whole-graph review (cold: rubric Part A only, no pipeline findings)", "",
-             f"Verdict: **{cold.verdict}** · {len(findings)} finding(s)", "",
-             "## Branches", "", cold.case_map_notes or "-", "", "## Findings", ""]
-    lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
-              f"[{', '.join(f['items'])}]: {f['why_it_misleads']} — quoted: \"{f['quote']}\""
-              for f in findings] or ["- none"]
-    log(f"review (cold): verdict {cold.verdict}, {len(findings)} finding(s)")
-    qc_out = dict(qc_report or {})
-    qc_out["review"] = {"report_only": True, "cold": True, "usage": review["usage"],
-                        "round1_verdict": cold.verdict, "findings": len(findings)}
-    return {"document": document, "pre_review_document": document, "review": review,
-            "qc_report": qc_out, "markdown": "\n".join(lines) + "\n"}
-
-
-def review_folder(folder, client, *, out=None, seed=0, report_only=False, cold=False,
-                  workers=8, log=print, resume=False, plan_from=None, hybrid=True,
-                  rounds=ROUNDS):
+def review_folder(folder, client, *, out=None, seed=0, report_only=False,
+                  workers=8, log=print, resume=False, plan_from=None, rounds=ROUNDS):
     """Review a finished run folder into `out`, in at most `rounds` rounds
     (`review_rounds`; each round's record in out/round-k/). `resume`
     continues from the saved progress in `out`; `plan_from` (a review.json
@@ -4082,27 +4025,18 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False, cold=F
     instead of a review call."""
     out = Path(out or Path(folder) / "review")
     out.mkdir(parents=True, exist_ok=True)
-    if cold:
-        from . import pipeline
-        doc = (Path(folder) / pipeline.DOCUMENT_FILE).read_text()
-        qc = json.loads((Path(folder) / "qc_report.json").read_text())
-        res = cold_review(client, doc, qc, log=log)
-        write_outputs(out, res, title=Path(folder).name)
-        return res
     d, doc, qc = load_folder(folder, client, workers=workers, log=log, scratch=out)
     plan = plan_from_review(plan_from) if plan_from else None
     key = hashlib.sha256("\n".join([
-        doc, str(seed), str(report_only), str(hybrid),
+        doc, str(seed), str(report_only),
         json.dumps(plan["result"], sort_keys=True) if plan else ""]).encode()).hexdigest()[:16]
     if report_only:
         progress = Progress(out, key, resume=resume, log=log)
         res = review_decoration(d, doc, qc, seed=seed, report_only=True, log=log,
-                                compose=infer_compose(doc), progress=progress, plan_from=plan,
-                                hybrid=hybrid)
+                                progress=progress, plan_from=plan)
     else:
         res = review_rounds(d, doc, qc, rounds=rounds, out=out, resume=resume, key=key,
-                            log=log, plan_from=plan, hybrid=hybrid, seed=seed,
-                            compose=infer_compose(doc))
+                            log=log, plan_from=plan, seed=seed)
     write_outputs(out, res, title=Path(folder).name)
     return res
 
@@ -4117,17 +4051,11 @@ def main():
     ap.add_argument("-o", "--out", default=None, help="output folder (default <folder>/review)")
     ap.add_argument("--seed", type=int, default=0, help="seed of the band-median noise")
     ap.add_argument("--report-only", action="store_true", help="review only; no edits")
-    ap.add_argument("--cold", action="store_true",
-                    help="one cold review (rubric Part A, no pipeline findings); "
-                         "no edits")
     ap.add_argument("--resume", action="store_true",
                     help="continue from the review's saved progress in the output folder")
     ap.add_argument("--plan-from", default=None,
                     help="an earlier review.json of this run: reuse its round-1 result "
                          "instead of a new review call")
-    ap.add_argument("--single", action="store_true",
-                    help="step 1 as ONE review call (no cold review, no merge, "
-                         "no confirmation)")
     ap.add_argument("--rounds", type=int, default=ROUNDS,
                     help=f"at most this many review rounds (default {ROUNDS})")
     ap.add_argument("--concurrency", type=int, default=8)
@@ -4149,14 +4077,13 @@ def main():
         client = LLMClient(provider=args.provider,
                            model=args.model or pipeline._DEF_MODEL, log_path=log_path)
     res = review_folder(folder, client, out=args.out, seed=args.seed,
-                        report_only=args.report_only, cold=args.cold,
+                        report_only=args.report_only,
                         workers=args.concurrency, log=lambda m: print(m, flush=True),
-                        resume=args.resume, plan_from=args.plan_from,
-                        hybrid=not args.single, rounds=args.rounds)
+                        resume=args.resume, plan_from=args.plan_from, rounds=args.rounds)
     if res["review"].get("report_only"):
-        r1 = res["review"]["round1"]
+        r1 = res["review"]["step1"]
         print(f"\n=== REVIEW DONE (report only): verdict {r1['verdict']}, "
-              f"{len(r1['findings'])} finding(s) ===", flush=True)
+              f"{counts_text(r1['findings'])} ===", flush=True)
         return
     rep = res["qc_report"].get("final_report") or {}
     print(f"\n=== REVIEW DONE: {len(res['review'].get('rounds') or [])} round(s), last cold "

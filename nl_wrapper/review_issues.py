@@ -262,14 +262,14 @@ def _earlier(rounds, f):
 def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds):
     """The review's issues (confirmed, critical or major, not fixed) and the
     counts it leaves out. `last_round`: the last round's review record
-    (`round1` with its hybrid confirmation, `report`); `cold`: the last
+    (`step1` with its hybrid confirmation, `report`); `cold`: the last
     cold review's findings (dicts); `cold_confirmation`: {cold id: record};
     `rounds`: every round's record (`History.rounds`)."""
     out, minor, unconfirmed = [], set(), set()
-    conf = ((last_round.get("round1") or {}).get("hybrid") or {}).get("confirmation") or {}
-    by_id = {f["id"]: f for f in (last_round.get("round1") or {}).get("findings") or []}
+    conf = ((last_round.get("step1") or {}).get("hybrid") or {}).get("confirmation") or {}
+    by_id = {f["id"]: f for f in (last_round.get("step1") or {}).get("findings") or []}
     # the last round's findings it did not fix
-    for r in (last_round.get("report") or {}).get("round1") or []:
+    for r in (last_round.get("report") or {}).get("step1") or []:
         if r["outcome"] in ("fixed", "persisting"):
             continue                  # fixed; or the cold review raises it again (below)
         f = {**by_id.get(r["id"], {}), **{k: r[k] for k in ("id", "category", "items")}}

@@ -1,4 +1,4 @@
-"""Stage 2 — one proposition per node, written ONE NODE PER CALL from the
+"""Stage 2, annotation — one proposition per node, written ONE NODE PER CALL from the
 hypothesis outward, each call also writing the relation text of the
 node's outgoing edges (the combined node+edge annotation).
 
@@ -18,9 +18,8 @@ the same ledger and neighbourhood, with the finding quoted.
 import re
 
 from . import calibration as C
-from . import chunking, gating, pf_core
+from . import gating, pf_core, structure
 from .schemas import (
-    ChunkAnnotation,
     NodeAnnotationWithFactors,
     PassageEdits,
 )
@@ -570,67 +569,18 @@ def render_case_block(graph, case_props, case_reasons=None):
                      + case_ledger_lines(graph, case_props, case_reasons))
 
 
-def _own_order_combined(graph, chunk, down=None):
-    """Hypothesis-outward within-chunk order: every edge's NARRATOR (the
-    endpoint whose call writes the relation — the source on the cause
-    side, the target on the effect side, see pf_core.narrator) comes
-    AFTER the edge's other endpoint, so each node's call can write ALL of
-    its edges against fixed neighbours: on the cause side every target is
-    annotated before its sources, on the effect side every cause before
-    its effects. A gate node head additionally comes AFTER the
-    narrator of the edge it attacks: by its turn the gated edge and
-    both its endpoints are all written. (Conjunction links are ordered
-    like plain feed links; the conjunctive-conclusion embedding needs its
-    own combined-mode handling — a known TODO.) Topological with the
-    original own-order as tiebreak; falls back to original order on an
-    (impossible in a DAG) cycle."""
-    if down is None:
-        down = pf_core.effect_side(graph)
-    own = list(chunk["own"])
-    own_set = set(own)
-    after = {n: set() for n in own}          # n comes after these
-    for e in graph["edges"]:
-        narr = pf_core.narrator(e, down)
-        other = e["target"] if narr == e["source"] else e["source"]
-        if narr in own_set and other in own_set:
-            after[narr].add(other)
-        for uc in pf_core.edge_gates(e):
-            if uc in own_set and narr in own_set:
-                after[uc].add(narr)
-    # conjunction links: on the cause side the target comes first (a member
-    # is written after the conclusion it jointly establishes); on the effect
-    # side the members come first — a conjunctive effect is written after
-    # the causes it is the joint effect of, like any other effect
-    for g in chunk.get("conjunctions") or []:
-        for m in g["sources"]:
-            if m in own_set and g["target"] in own_set:
-                if g["target"] in down:
-                    after[g["target"]].add(m)
-                else:
-                    after[m].add(g["target"])
-    order, placed, pending = [], set(), list(own)
-    while pending:
-        ready = [n for n in pending if after[n] <= placed]
-        if not ready:
-            order.extend(pending)            # cycle guard
-            break
-        order.extend(ready)
-        placed.update(ready)
-        pending = [n for n in pending if n not in placed]
-    return order
-
-
-def repair_order(graph, chunk, only):
-    """The flagged nodes `only` of `chunk` in the order they are repaired:
-    the chunk's call order, except that a definitional whole goes before its
-    parts repaired with it, so they fit its NEW wording (on the effect side
-    the call order writes the parts first). Repairs write no relations, so
-    the narrator order is free to bend."""
+def repair_order(graph, only, order=None):
+    """The flagged claims `only` in the order they are repaired: the claim
+    order (`structure.claim_order`, or the `order` given), except that a
+    definitional whole goes before its parts repaired with it, so they fit
+    its NEW wording (on the effect side the claim order writes the parts
+    first). Repairs write no relations, so the narrator order is free to
+    bend."""
     only = set(only)
+    order = order if order is not None else structure.claim_order(graph)
     wholes = {g["target"] for g in graph.get("conjunctions") or []
               if g.get("operator") and only & set(g["sources"])}
-    return sorted((n for n in _own_order_combined(graph, chunk) if n in only),
-                  key=lambda n: n not in wholes)
+    return sorted((n for n in order if n in only), key=lambda n: n not in wholes)
 
 
 class _Geometry:
@@ -769,7 +719,7 @@ _WHOLE_RULE = {
 }
 
 
-def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
+def _neighbourhood_lines(graph, nid, case, geo, repair=False):
     """The YOUR NODE block: the node's role and its place in the case's
     skeleton — the edges its call writes (on the cause side the outcomes
     it acts on, with its fellow causes and the independence demand on
@@ -813,11 +763,6 @@ def _neighbourhood_lines(graph, chunk, nid, case, geo, repair=False):
         nb.append("  - it lies BELOW the hypothesis, on the EFFECT side of "
                   "the case: an outcome its causes produce (see the "
                   "EFFECT NODES rule)")
-    if chunk["kind"] == "gate":
-        own = set(chunk["own"])
-        nb.append(gating.side_debate_line(
-            [gating.gate_effect(e) for e in graph["edges"]
-             if set(_ucs(e)) & own]))
     # ── the edges this node's call writes ──
     as_effect_of = []
     for e in geo.narrated.get(nid, ()):
@@ -1016,7 +961,7 @@ def _strand_lines(graph, nid, topic):
         # planned): its strand is still its gate cluster
         for e in graph["edges"]:
             for uc in pf_core.edge_gates(e):
-                cl = set(chunking.gate_cluster(graph, uc)) | {uc}
+                cl = set(structure.gate_cluster(graph, uc)) | {uc}
                 if nid in cl:
                     lab, mates = "gate", mates | cl
     mates.discard(nid)
@@ -1032,12 +977,13 @@ def _strand_lines(graph, nid, topic):
     return tail
 
 
-def annotate_chunk_with_edges(client, graph, chunk, topic, *,
-                              hypothesis=None,
-                              hyp_id=None, case_props=None,
-                              case_reasons=None,
-                              min_words=None, max_words=None):
-    """COMBINED node+edge annotation, hypothesis-outward: one call per
+def annotate_claims(client, graph, order, topic, *,
+                    hypothesis=None,
+                    hyp_id=None, case_props=None,
+                    case_reasons=None,
+                    min_words=None, max_words=None, on_claim=None):
+    """COMBINED node+edge annotation of the claims `order` lists, in that
+    order (`structure.claim_order`): one call per
     node writes the node's proposition AND the relation clauses for ALL
     of the edges it NARRATES (pf_core.narrator) — on the cause side its
     outgoing edges (every node it feeds into is annotated before it, so
@@ -1045,10 +991,9 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     incoming edges (every cause of an effect is annotated before it). An
     gate node head is ordered after the narrator of the edge it
     attacks, so the gated inference and both its endpoints are all
-    written by the gate node's turn. Conjunctive conclusions need their own
-    combined-mode handling (their proposition embeds member propositions
-    that do not exist yet under this order) — a known TODO; conjunction
-    links are ordered like plain feed links for now.
+    written by the gate node's turn. A definition's whole is written
+    before its parts on the cause side and after them on the effect side
+    (`structure.write_after`).
 
     Layout is cache-shaped for the harness path, which caches the SYSTEM
     prompt across its one-turn sessions but never the user message: all
@@ -1063,7 +1008,8 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     its strand (`_strand_lines`), and YOUR EDGES (the edges to write,
     orientation spelled out).
 
-    Returns (ChunkAnnotation with theme="" — nothing consumes the theme —
+    `on_claim(nid, proposition, pairs)` is called after each claim is
+    written (the pipeline checkpoints there). Returns ({nid: proposition}
     and {(source, target): assembled reason text}). A reason pair that
     fails validation twice is ABSENT from the result (the pipeline
     reports the edge unreasoned; step 3 / healing regenerate it); a
@@ -1086,7 +1032,6 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
     def _ledger(case, case_lr):
         return case_ledger_lines(graph, case, case_lr)
 
-    order = _own_order_combined(graph, chunk, geo.down)
     case = dict(case_props or {})
     case_lr = dict(case_reasons or {})
     kept, lr_texts = {}, {}
@@ -1099,7 +1044,7 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
                  if geo.other(e, nid) in case]
 
         # ── YOUR NODE + YOUR PLANNED MATERIAL + YOUR EDGES ──
-        tail = ([""] + _neighbourhood_lines(graph, chunk, nid, case, geo)
+        tail = ([""] + _neighbourhood_lines(graph, nid, case, geo)
                 + _strand_lines(graph, nid, topic))
         if pairs:
             tail.append("")
@@ -1182,16 +1127,14 @@ def annotate_chunk_with_edges(client, graph, chunk, topic, *,
         case[nid] = kept[nid].proposition
         lr_texts.update(pair_ok)             # failed pairs stay absent
         case_lr.update(pair_ok)
-    # theme "" by design: nothing downstream consumes the chunk theme, so
-    # the combined call does not ask for one (see NodeAnnotationWithFactors)
-    return (ChunkAnnotation(theme="",
-                            propositions=[kept[n] for n in chunk["own"]]),
-            lr_texts)
+        if on_claim is not None:
+            on_claim(nid, case[nid], pair_ok)
+    return {n: kept[n].proposition for n in order if n in kept}, lr_texts
 
 
 # ── QC repair: one flagged node, rewritten against the same ledger ─────────
 
-def _repair_context(graph, chunk, nid, topic, *, case_props, case_reasons,
+def _repair_context(graph, nid, topic, *, case_props, case_reasons,
                     hypothesis, min_words, max_words):
     """(system prompt, context lines, case) shared by every claim repair:
     the annotation call's system prompt and run-stable context, THE CASE SO
@@ -1205,7 +1148,7 @@ def _repair_context(graph, chunk, nid, topic, *, case_props, case_reasons,
                if nid not in k}
     lines = ([_REPAIR_LEDGER_HEADER]
              + case_ledger_lines(graph, case, case_lr)
-             + [""] + _neighbourhood_lines(graph, chunk, nid, case, geo,
+             + [""] + _neighbourhood_lines(graph, nid, case, geo,
                                            repair=True)
              + _strand_lines(graph, nid, topic))
     return sysp, lines, case
@@ -1253,7 +1196,7 @@ def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
     return new_text, None
 
 
-def edit_node(client, graph, chunk, nid, topic, *, current, feedback,
+def edit_node(client, graph, nid, topic, *, current, feedback,
               case_props, case_reasons=None, hypothesis=None,
               min_words=None, max_words=None):
     """Repair ONE node's proposition by a PASSAGE EDIT: the same context as
@@ -1264,7 +1207,7 @@ def edit_node(client, graph, chunk, nid, topic, *, current, feedback,
     from every other proposition. Returns the new proposition; raises
     ValueError when both attempts fail."""
     sysp, lines, case = _repair_context(
-        graph, chunk, nid, topic, case_props=case_props,
+        graph, nid, topic, case_props=case_props,
         case_reasons=case_reasons,
         hypothesis=hypothesis, min_words=min_words, max_words=max_words)
     lines = (lines
@@ -1302,7 +1245,7 @@ def edit_node(client, graph, chunk, nid, topic, *, current, feedback,
     raise ValueError(f"passage edit failed for {nid} ({err})")
 
 
-def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
+def repair_node(client, graph, nid, topic, *, current, feedback,
                 case_props, case_reasons=None, hypothesis=None,
                 min_words=None, max_words=None):
     """Rewrite ONE node's proposition after a QC finding. The prompt is the
@@ -1316,7 +1259,7 @@ def repair_node(client, graph, chunk, nid, topic, *, current, feedback,
     differ from every proposition in the case. Returns the new
     proposition; raises ValueError when both attempts fail."""
     sysp, lines, case = _repair_context(
-        graph, chunk, nid, topic, case_props=case_props,
+        graph, nid, topic, case_props=case_props,
         case_reasons=case_reasons,
         hypothesis=hypothesis, min_words=min_words, max_words=max_words)
     lines = (lines

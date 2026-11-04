@@ -29,7 +29,6 @@ from nl_wrapper.schemas import (
     BeyondClaim,
     CauseOrderVerdict,
     CausePair,
-    ChunkEvidence,
     CredenceEstimate,
     Entity,
     EntityConflict,
@@ -37,6 +36,7 @@ from nl_wrapper.schemas import (
     EntityRegister,
     EvidenceEstimate,
     EvidenceFactorEstimate,
+    EvidenceList,
     FactorEstimate,
     GateEffectVerdict,
     IndependenceVerdict,
@@ -79,7 +79,7 @@ def test_gate_family_judges_independence_and_nothing_else():
 
 
 class _D:
-    owner = {"u": "c4", "s": "c1"}
+    claims = {"u": "c4", "s": "c1"}
     glossary = {"t": "Initials stand in the column"}
     graph = {"edges": []}
 
@@ -365,7 +365,8 @@ def test_credence_gate_repairs_a_misread_blurb_in_band_words():
             blurb_users.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *_: None, qc_pass1_records=True)
+    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *_: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     cg = res["qc"]["pass-1"]["credence_gate"]
     assert [f["node"] for f in cg["failures"]] == [target], cg
     assert cg["remaining"] == [], cg
@@ -406,7 +407,8 @@ def test_unresolved_issues_are_marked_on_their_document_items():
             return out.model_copy(update={"up": 40.0, "down": 0.02})
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *_: None)
+    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *_: None,
+                       seed_topic=pipeline.MOCK_TOPIC)
     d = json.loads(res["document"])
     edge = next(e for e in d["edges"] if (e["source"], e["target"]) == bad)
     marks = edge["metadata"].get("unresolved")
@@ -503,7 +505,7 @@ _DENIED = "the waterwheel turning freely every day"
 
 
 _D_obs = SimpleNamespace(
-    owner={"v12": "c1", "n1": "c1", "n2": "c1", "n3": "c2"},
+    claims={"v12": "c1", "n1": "c1", "n2": "c1", "n3": "c2"},
     glossary={"v0": "H", "n1": "N1"},
     evidence_texts={"n2": {"source": "the relief crew"}},
     repair_pick=lambda nodes: sorted(nodes)[-1])
@@ -596,7 +598,7 @@ def test_pipeline_regenerates_a_restating_observation():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=1,
-                       log=lambda *_: None, qc_pass1_records=True)
+                       log=lambda *_: None, qc_pass1_records=True, seed_topic=pipeline.MOCK_TOPIC)
     og = res["qc"]["pass-1"]["observation_gate"]
     assert [f["kind"] for f in og["failures"]] == ["restates_claim"]
     assert og["remaining"] == []
@@ -691,7 +693,7 @@ def test_overlap_det_row_splits_levels(level):
     assert {f["level"] for f in got} == {level}
     if level == "failure":
         routed = decoration._route_observation_overlap(
-            SimpleNamespace(owner={"v12": "c"}),
+            SimpleNamespace(claims={"v12": "c"}),
             next(f for f in got if f["node"] == "v12"))
         assert routed[0][:2] == (("evidence", "v12"), "observation_overlap")
         assert "'bellamy'" in routed[0][2]
@@ -725,13 +727,13 @@ def test_evidence_writer_sees_the_whole_case_and_names_a_source():
     def stub(kind, schema, system, user):
         calls.append((system, user))
         src = "" if len(calls) == 1 else "the harbour master's tide gauge"
-        return ChunkEvidence(evidence=[NodeEvidence(
+        return EvidenceList(evidence=[NodeEvidence(
             node_id="n1", source=src,
             observation="The harbour master's tide gauge logged a boat alongside at dawn",
             effect="the odds of the claim rise mildly")])
 
-    out = reasons.evidence_chunk(
-        LLMClient(mock=stub), GRAPH, {"own": ["n1"]}, GL, _Topic(),
+    out = reasons.claim_evidence(
+        LLMClient(mock=stub), GRAPH, "n1", GL, _Topic(),
         used=[{"claim": "n2", "source": "the creel fishermen",
                "observation": "Creel fishermen logged a coat at the cove"}],
         names=["Crann tower", "the relief boat Teallach"])
@@ -790,7 +792,7 @@ def test_observation_gate_checks_other_claims_and_sources():
 
 
 class _D_wc:
-    owner = {"n1": "c1", "n2": "c1", "n3": "c2"}
+    claims = {"n1": "c1", "n2": "c1", "n3": "c2"}
     glossary = GL
     evidence_texts = {"n1": {"source": "the relief crew"},
                       "n2": {"source": "the relief crew"},
@@ -884,7 +886,8 @@ def test_pipeline_regenerates_a_report_whose_source_serves_another():
                 for e in out.evidence]})
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *a, **k: None, qc_pass1_records=True)
+    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     es = res["qc"]["pass-1"]["entity_sources"]
     assert [f["entity"] for f in es["failures"]] == ["the mill crew"]
     assert es["remaining"] == [] and len(regen) == 1
@@ -1070,7 +1073,7 @@ def test_routes_use_their_own_kinds_and_channels():
     from nl_wrapper import decoration
     key = ("node-1", HYP)
     d = SimpleNamespace(
-        owner={"node-1": "c1"}, narr={key: "node-1"}, conj_pairs=set(),
+        claims={"node-1": "c1"}, narr={key: "node-1"}, conj_pairs=set(),
         glossary={"node-1": "claim node-1 holds", HYP: "claim hyp holds"},
         relations={key: "Should the cause hold, x. Should it not, y."},
         emap={key: {"source": "node-1", "target": HYP, "up": 3.0,
@@ -1107,7 +1110,7 @@ GL_xc = {"x": "The yard opened the sea-water line", "y": "She sailed with the li
 EDGE_xc = {"source": "x", "target": "y", "up": 3.0, "down": 0.33}
 
 
-_D_xc = SimpleNamespace(owner={k: "c1" for k in GL_xc}, glossary=GL_xc, emap={("x", "y"): EDGE_xc},
+_D_xc = SimpleNamespace(claims={k: "c1" for k in GL_xc}, glossary=GL_xc, emap={("x", "y"): EDGE_xc},
                      must_read=lambda e: "it must read moderate",
                      terr=lambda n: "")
 
@@ -1208,7 +1211,7 @@ def test_definition_parts_and_the_converse():
     assert f["confirmed"]
     kinds = {(m["part"], m["kind"]) for m in f["misfits"]}
     assert kinds == {("a", "not_necessary"), ("*", "not_settled")}
-    d = SimpleNamespace(owner={"a": "c1", "b": "c1", "w": "c1"},
+    d = SimpleNamespace(claims={"a": "c1", "b": "c1", "w": "c1"},
                         glossary={"w": "W", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, terr=lambda n: "",
                         repair_pick=lambda ns: sorted(ns)[-1],
@@ -1251,7 +1254,7 @@ def test_link_accounts_that_assume_opposite_things_rewrite_both():
     assert f["confirmed"] and f["conflicts"][0]["pair"] == ["h", "x"]
     d = SimpleNamespace(emap={("x", "z"): {}, ("h", "z"): {}},
                         narr={("x", "z"): "x", ("h", "z"): "h"},
-                        owner={"x": "c1", "h": "c1"}, must_read=lambda e: "")
+                        claims={"x": "c1", "h": "c1"}, must_read=lambda e: "")
     routed = {(item, kind) for item, kind, _l in _route_link_consistency(d, f)}
     assert routed == {(("reason", ("x", "z")), "conflict:h"),
                       (("reason", ("h", "z")), "conflict:x")}
@@ -1280,7 +1283,7 @@ def test_observation_direction_against_the_reports_number():
     assert f["kind"] == "direction_mismatch" and f["confirmed"]
     assert (f["points"], f["number_points"]) == ("less likely", "likelier")
     ((item, kind, line),) = decoration._route_observation(
-        SimpleNamespace(owner={"n3": "c1"}, glossary={}), f)
+        SimpleNamespace(claims={"n3": "c1"}, glossary={}), f)
     assert item == ("evidence", "n3") and kind == "observation_direction"
     assert "broad slick" in line
     # agreeing with the number passes; "neither" is recorded, never repaired

@@ -1,53 +1,46 @@
 """
 Unified LLM client for the decoration pipeline, built on **native orchestral**.
 
-ONE client, two providers, selected by ``provider=`` (CLI ``--provider
-{anthropic,groq}``). The *only* per-provider difference is which
-``orchestral.llm`` class is instantiated and the provider-native reasoning
-knob:
+ONE client, on Anthropic (``provider="anthropic"``, the only provider since
+2026-11-05, when the groq arm was retired):
 
     anthropic → orchestral.llm.Claude(model="claude-opus-5")
                 reasoning via  thinking={"type":"adaptive"} + output_config effort
-    groq      → orchestral.llm.Groq(model="openai/gpt-oss-120b")
-                reasoning via  reasoning_effort=<effort>
 
 Everything else — structured (Pydantic) output, free text, running usage/cost,
 CSV logging, and the offline mock — is provider-agnostic and shared.
 
 What orchestral gives us natively (so this file no longer hand-rolls it):
   * Structured output — ``Agent.structured(user, schema)`` returns a validated
-    Pydantic instance. Native json-schema constrained decoding on Groq; a
-    forced-tool fallback (still schema-validated) on Claude.
+    Pydantic instance (a forced-tool call on Claude, schema-validated).
   * Prompt caching — orchestral's Anthropic client applies ephemeral
     ``cache_control`` when asked; we ask by default (``prompt_cache=True`` →
     ``use_prompt_cache`` per call), and cache write/read tokens are tracked
-    in ``usage_total()`` and the CSV. (Groq accepts and ignores the flag.)
+    in ``usage_total()`` and the CSV.
   * Cost — read straight from orchestral's per-Agent accounting
     (``Agent.get_total_cost()``); NO hard-coded rate table to keep in sync.
 
-Thinking / effort is NOT a typed param on orchestral's ``Claude``/``Groq``
-classes, so it rides orchestral's **llm-kwargs passthrough**: any kwarg given
+Thinking / effort is NOT a typed param on orchestral's ``Claude``
+class, so it rides orchestral's **llm-kwargs passthrough**: any kwarg given
 to ``Agent.run(...)`` / ``Agent.structured(...)`` is forwarded into the
-provider ``create()`` call. That is the same mechanism ``reasoning_effort``
-uses. See ``_reasoning_kwargs``.
+provider ``create()`` call. See ``_reasoning_kwargs``.
 
 The pipeline surface (unchanged):
   * ``structured(*, kind, schema, system, user)`` → schema instance.
   * ``text(*, kind, system, user)`` → str.
   * ``usage_total()`` → cumulative ``{calls, in, out, cost}``.
   * a ``mock`` mode (no API key) that calls a per-call stub so the whole
-    orchestration — schemas, chunking, calibration, gates — is testable
+    orchestration — schemas, structure, calibration, gates — is testable
     offline. Provide stubs via ``LLMClient(mock=fn)`` where
     ``fn(kind, schema, system, user) -> schema instance / str``.
 
-CSV logging: pass ``log_path=...`` (or the ``LLM_LOG_CSV`` env var) to append
+CSV logging: pass ``log_path=...`` to append
 one row per call — provider/model, full system + user inputs, the full output
 (and any thinking text), token usage, cost, and duration. The header is written
 once; rows are appended thereafter (thread-safe).
 
-Real runs need the selected provider's key in the environment
-(``ANTHROPIC_API_KEY`` for anthropic, ``GROQ_API_KEY`` for groq); the client
-errors clearly at construction if it is missing.
+Real runs need ``ANTHROPIC_API_KEY`` in the environment; the client errors
+clearly at construction if it is missing.
 """
 from __future__ import annotations
 
@@ -61,14 +54,13 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Type
 
-from .util import _global_limit, _provider_limit, call_with_retries
+from .util import _global_limit, call_with_retries
 
 # provider -> its default model + the env var holding its key. The orchestral
 # llm class itself is resolved lazily in _resolve_llm_cls (keeps `import
 # nl_wrapper` cheap and avoids importing orchestral in mock/offline runs).
 PROVIDERS = {
     "anthropic": {"default_model": "claude-opus-5", "env_key": "ANTHROPIC_API_KEY"},
-    "groq": {"default_model": "openai/gpt-oss-120b", "env_key": "GROQ_API_KEY"},
 }
 DEFAULT_PROVIDER = "anthropic"
 
@@ -167,8 +159,8 @@ def _supports_adaptive_thinking(model: str) -> bool:
 def _last_usage(agent):
     """Best-effort ``(input, output, cache_write, cache_read)`` token split
     from the agent's last response. orchestral records a provider-shaped
-    ``tokens`` dict on each response's ``Usage`` (e.g. ``{"input": ...}`` on
-    Groq, ``{"prompt_tokens": ...}`` on Anthropic; with prompt caching on,
+    ``tokens`` dict on each response's ``Usage`` (``{"prompt_tokens": ...}``
+    on Anthropic; with prompt caching on,
     Anthropic adds ``cache_creation_input_tokens`` /
     ``cache_read_input_tokens``). Returns zeros if the provider didn't
     report usage."""
@@ -271,19 +263,17 @@ def _xml_param_salvage(schema: Type, raw):
 
 
 class LLMClient:
-    """One orchestral-backed client for both providers.
+    """One orchestral-backed client.
 
     Args:
-        provider: ``"anthropic"`` (default) or ``"groq"``. Selects which
-            ``orchestral.llm`` class backs every call.
-        model: provider-hosted model id; defaults to the provider's sweet-spot
-            model (``claude-opus-5`` / ``openai/gpt-oss-120b``).
-        effort: reasoning effort, mapped to the provider-native knob (Anthropic
-            adaptive-thinking ``output_config`` effort; Groq ``reasoning_effort``).
+        provider: ``"anthropic"`` (the only provider).
+        model: model id; defaults to ``claude-opus-5``.
+        effort: reasoning effort, sent as the adaptive-thinking
+            ``output_config`` effort.
         mock: offline stub ``fn(kind, schema, system, user)``; when set, no API
             key is required and no provider is contacted.
         max_tokens: max output tokens per call.
-        log_path: CSV path for per-call logging (falls back to ``LLM_LOG_CSV``).
+        log_path: CSV path for per-call logging (none: no log).
     """
 
     def __init__(self, *, provider: str = DEFAULT_PROVIDER,
@@ -303,7 +293,7 @@ class LLMClient:
         self.max_retries = max_retries
         self.prompt_cache = prompt_cache
         self._mock = mock
-        self.log_path = log_path or os.environ.get("LLM_LOG_CSV")
+        self.log_path = log_path
         self._context = ""       # free label stamped on every logged call
         self._log_lock = threading.Lock()
         self._totals = {"calls": 0, "in": 0, "out": 0,
@@ -322,21 +312,16 @@ class LLMClient:
     def _resolve_llm_cls(provider: str):
         # Imported lazily so `import nl_wrapper` stays cheap and offline/mock
         # runs never need orchestral installed.
-        from orchestral.llm import Claude, Groq
-        return {"anthropic": Claude, "groq": Groq}[provider]
+        from orchestral.llm import Claude
+        return {"anthropic": Claude}[provider]
 
     def _gated(self, fn):
-        """Run one provider call under the process-wide cap AND the
-        per-provider cap (fixed acquisition order: global then provider —
-        no deadlock). Each actual API call occupies one slot of each."""
+        """Run one provider call under the process-wide cap: each actual API
+        call occupies one slot."""
         sem = _global_limit()
-        psem = _provider_limit(self.provider)
-        from contextlib import ExitStack
-        with ExitStack() as st:
-            if sem:
-                st.enter_context(sem)
-            if psem:
-                st.enter_context(psem)
+        if not sem:
+            return fn()
+        with sem:
             return fn()
 
     def _agent(self, system: str):
@@ -360,23 +345,16 @@ class LLMClient:
         passed via orchestral's llm-kwargs passthrough (forwarded into the
         provider ``call_api``). ``use_prompt_cache`` makes orchestral apply
         ephemeral cache_control on Anthropic (0.1x reads / 1.25x writes,
-        tracked in usage); Groq accepts and ignores it. The effort is
-        per-call-kind: stage-1 kinds think at "high", everything else at
-        this client's own effort (see ``KIND_EFFORT``)."""
+        tracked in usage). The effort is per call kind (``KIND_EFFORT``),
+        else this client's own effort."""
         effort = effort_for(kind, self.effort)
-        if self.provider == "anthropic":
-            kw = {"max_tokens": self.max_tokens,
-                  "use_prompt_cache": self.prompt_cache}
-            # adaptive thinking + output-effort aren't supported on every
-            # Anthropic model (e.g. Haiku 4.5 400s); send a plain call for those.
-            if _supports_adaptive_thinking(self.model):
-                kw["thinking"] = {"type": "adaptive"}
-                kw["output_config"] = {"effort": effort}
-            return kw
-        # groq (and other open models): the gpt-oss reasoning knob
-        return {"reasoning_effort": effort,
-                "max_tokens": self.max_tokens,
-                "use_prompt_cache": self.prompt_cache}
+        kw = {"max_tokens": self.max_tokens, "use_prompt_cache": self.prompt_cache}
+        # adaptive thinking + output-effort aren't supported on every
+        # Anthropic model (e.g. Haiku 4.5 400s); send a plain call for those.
+        if _supports_adaptive_thinking(self.model):
+            kw["thinking"] = {"type": "adaptive"}
+            kw["output_config"] = {"effort": effort}
+        return kw
 
     # ── running usage / cost ─────────────────────────────────────────────
     def _accrue(self, agent) -> None:
@@ -437,8 +415,8 @@ class LLMClient:
         """Return a validated ``schema`` instance for one call.
 
         ``kind`` is a free label used for logging and to route mock stubs.
-        Prompt caching is handled natively by orchestral on Anthropic (and
-        does not exist on Groq) — there is no per-call knob.
+        Prompt caching is handled natively by orchestral — there is no
+        per-call knob.
         """
         start = time.monotonic()
         if self._mock is not None:
@@ -579,16 +557,15 @@ def _to_text(out):
 # The DEFAULT distribution (2026-10-16): Opus 5 for every call — the
 # production decoration standard (the subscription-backed harness path runs
 # the same model). The pipeline CLI takes its --provider/--model defaults
-# from "default". A different model for one task (the cheap-model split of
-# 2026-08: gpt-oss default + a stronger restatement gate) goes through
-# per-task routing (`models=` / --models); the separate restatement judge
-# client was removed on 2026-10-16.
+# from "default". A different model for one task goes through per-task
+# routing (`models=` / --models).
 DEFAULT_MODELS = {
     "default": "anthropic/claude-opus-5",
 }
 
-# per-call-kind reasoning effort: stage 1's topic and sub-topic audit
-# think at "high". Every other call runs at the client's own default
+# per-call-kind reasoning effort: stage 1's audits (the shape and entry
+# audits, kind "subtopic_audit") think at "high" (the "topic" call went
+# with invented topics, 2026-11-05). Every other call runs at the client's own default
 # effort ("medium"). The stage-1 planner is deliberately absent, first
 # plan ("branches") and REPLAN ("branches_replan") alike: at "high" a Pier 9
 # replan reasoned for 62k tokens and 887 s (2026-10-27), and the first-plan
@@ -597,7 +574,7 @@ DEFAULT_MODELS = {
 # spread — at 2.4x the plan time and 2.5x the output tokens.
 # Every annotation call, the gate claim's included, runs at the default too:
 # stage 1 plans each gate strand, so no annotation call names one any more.
-KIND_EFFORT = {"topic": "high", "subtopic_audit": "high",
+KIND_EFFORT = {"subtopic_audit": "high",
                # the whole-graph review: ONE call reads the entire case and
                # answers with every finding and its edit (user, 2026-10-26);
                # its permission checks and text edits stay at the default
@@ -614,8 +591,7 @@ def effort_for(kind, default="medium"):
 # task name -> the call `kind`s it covers. Kinds not listed under any task
 # route to the default client.
 TASK_KINDS = {
-    "topic": ("topic", "branches", "branches_replan", "subtopic_audit",
-              "plan_isolation"),
+    "topic": ("branches", "branches_replan", "subtopic_audit", "plan_isolation"),
     "annotate": ("annotate_edges", "annotate_repair", "annotate_edit"),
     "reasons": ("edge_reasons", "gate_texts", "constituent_texts"),
     "blurbs": ("prior_blurbs", "evidence"),
@@ -634,7 +610,7 @@ TASK_KINDS = {
     "credence_gate": ("qc_credence",),
     "entity_register": ("entity_register",),
     "gate_effect_gate": ("qc_gate_effect",),
-    # the whole-graph review (stage 4): the review calls, the permission
+    # the whole-graph review (stage 3): the review calls, the permission
     # check per edit, and the minimal text edits
     "review": ("review", "review_permission", "review_edit", "review_stances"),
 }

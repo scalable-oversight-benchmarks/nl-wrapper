@@ -16,9 +16,11 @@ The decorated document is what the reveal game reads: claims are revealed
 one at a time with their reports, and a judge has to reach the model's
 answer from the text alone.
 
-An optional last stage, the **whole-graph review** (`--review`), reads the
-finished case as a whole, fixes what it can (fitting numbers to the text
-first), and re-checks the result ([below](#whole-graph-review)).
+A run has three stages: **stage 1** plans the case, **stage 2** (the main
+pipeline) writes every text and checks and repairs it, and **stage 3**, the
+optional **whole-graph review** (`--review`), reads the finished case as a
+whole, fixes what it can (fitting numbers to the text first), and re-checks
+the result ([below](#whole-graph-review)).
 
 ---
 
@@ -47,7 +49,7 @@ Python ≥ 3.11. probability-flow is used from a local checkout (1.4.x) on
 `PYTHONPATH`, not from pip.
 
 ```bash
-pip install -e .                      # add [batch] for --batch
+pip install -e .
 export PYTHONPATH=~/Claude/probability-flow:.
 ```
 
@@ -66,12 +68,11 @@ python -m nl_wrapper out/gen/gen-7.causal-graph.json -o out/run \
     --topic lighthouse-disappearance --env-file /path/to/.env
 ```
 
-`--env-file` points at a `KEY=VALUE` file holding `ANTHROPIC_API_KEY` (or
-`GROQ_API_KEY` with `--provider groq`); it is read for credentials only.
-`--topic` pins the debate (hypothesis, world) from the bundled topic bank
-(`nl_wrapper/topics.py`, 50 topics graded by how much real-world knowledge
-fights the numbers).
-Without it, the model invents a debate.
+`--env-file` points at a `KEY=VALUE` file holding `ANTHROPIC_API_KEY`; it
+is read for credentials only. `--topic` names the debate (hypothesis,
+world) from the bundled topic bank (`nl_wrapper/topics.py`, 50 topics graded
+by how much real-world knowledge fights the numbers). A run needs one, or a
+`--topic-file`; under `--mock` the oracle's own debate stands in.
 
 ---
 
@@ -191,7 +192,11 @@ false"), so they can pick claims that fit the link.
 
 ## How decoration runs
 
-**Stage 1 — plan.** Pick or invent the debate (hypothesis, world), then
+Stage 1 plans the case; stage 2, the main pipeline, writes it in four
+steps (annotation, the claim phase, generation, the text phase); stage 3,
+the whole-graph review, is [its own section](#whole-graph-review).
+
+**Stage 1 — plan.** Take the debate (hypothesis, world) from the bank, then
 plan the case as a whole in one call: every claim of the graph — a
 **slot**, grouped by **strand** and gate strand — gets one entry, the
 subject matter its claim will be written from (a strand has no theme of
@@ -221,10 +226,16 @@ left to the claim phase's definition check. Up to the first `--qc-rounds`
 cap (default 3) replans; the incumbent is kept, and findings still open
 reach the matching claim's writer as plan notes.
 
-**Stage 2 — annotate.** One claim per call, from the hypothesis outward:
-the causes above it first (each outcome before its causes), then the
-effects below it (each cause before its effects). Each call sees the case
-so far, the claim's neighbourhood, its own planned material and plan notes
+**Stage 2 — the main pipeline.**
+
+**Annotation.** One claim per call, one strand at a time: the
+hypothesis is given, then the cause strands, then the effect strands, each
+gate strand right after the strand whose link it gates. Inside a strand the
+claims go from the hypothesis outward — on the cause side each outcome
+before its causes, on the effect side each cause before its effects; a
+gate after the link it gates; a definition's whole before its parts on the
+cause side, after them on the effect side. These dependencies hold across
+strands too. Each call sees the whole case written so far, the claim's neighbourhood, its own planned material and plan notes
 (never another slot's entry) and which claims share
 its strand, and writes the proposition — the planned material's fact, in
 its own words — together with the relations of the edges it narrates. A
@@ -248,7 +259,7 @@ false — the whole states it ("Bob broke the 30 mph limit"). A gate claim is wr
 link it gates, inside the gate strand stage 1 planned for it; it changes
 how the cause bears on the outcome and never acts on either by itself.
 
-**Stage 3 — claim QC.** The claim screens and the claim checks (below)
+**The claim phase.** The claim screens and the claim checks (below)
 judge every claim; the checks run concurrently, within `--concurrency`,
 alongside an entity register read over the claims alone, whose
 cross-strand names the cluster check waits for. The confirmed findings
@@ -265,12 +276,14 @@ everything the changed claims touch is judged again. Up to the second `--qc-roun
 (default 3) rounds, plus one more when the last one left findings waiting
 that were never attempted; then the claims are **frozen**.
 
-**Stage 4 — write.** The link texts of rewritten claims are regenerated
+**Generation.** The link texts of rewritten claims are regenerated
 once; starting-credence texts, reports (each with a named `source`,
 written with every other claim and report in view), gate texts and part
-texts are written against the frozen claims.
+texts are written against the frozen claims, one call per claim (part
+texts: one per definition) — starting-credence texts and reports in the
+claim order, each seeing the ones already written; the rest in parallel.
 
-**Stage 5 — text QC.** The same shape for the texts: the text screens,
+**The text phase.** The same shape for the texts: the text screens,
 the entity register (re-read only when a text it reads changed) and the
 text checks judge concurrently; repairs merged per text item — link, gate
 and part texts in parallel, starting-credence texts and reports in order;
@@ -352,8 +365,8 @@ Every check above looks at one item or one pair. Some defects only show
 with the whole case in view: a gate that acts on its own, a report that
 bears on other claims, a claim far from the hypothesis that reads as its
 motive or payoff, two causes read in the opposite order to their numbers.
-And the pipeline can only fix by rewording. The review is a last stage
-that reads the finished case as a whole and may also move numbers. It is
+And the pipeline can only fix by rewording. The review is stage 3: it
+reads the finished case as a whole and may also move numbers. It is
 **off by default** (`--review`) until it has been validated against the
 human reviews.
 
@@ -370,7 +383,7 @@ Two principles govern every edit:
 | Step | Calls | What happens |
 |---|---|---|
 | set-up | 0 | Save the pre-review document; re-run the screens on the final text; number every residual and advisory the pipeline left (P1, P2, …). Some warnings are dropped: variety warnings made only of scale wording; an observation that repeats its claim's words but names its own instrument; a name conflict between a claim and its own report (counter-evidence, not a defect). Each check's remaining warnings are folded into one entry. Compute which edits are legal where |
-| review | 2 + 1 + ~2 per finding | **Hybrid** (`--single` for one call): the editing review — one model with the whole graph JSON, the [rubric](nl_wrapper/graph-review-rubric.md) (Parts A and B) and the pipeline's findings, returning a verdict, a stance on every P entry, and findings each with ONE edit and an optional fallback — and, in parallel, a **cold review** (Part A only, no pipeline findings, the graph stripped of its notes). One merge call adds the cold review's new findings (X1, X2, …) with edits chosen as the editing review chooses them. A defect both raised but the cold review rated more severe takes the cold review's severity and the merge's edit for it, and goes to confirmation like the rest. Then every critical or major finding that proposes an edit is confirmed on its own: two judgments, a third on a split; it takes the severity most of its confirming judgments gave (the milder on a tie), and one not confirmed is recorded, never edited. A disputed finding not confirmed at critical or major gets the editing review's own edit back. One read finds about half the problems and severity drifts between reads (Junction 9: four reads, ~23 distinct issues, 11–13 each) |
+| review | 2 + 1 + ~2 per finding | **Hybrid**: the editing review — one model with the whole graph JSON, the [rubric](nl_wrapper/graph-review-rubric.md) (Parts A and B) and the pipeline's findings, returning a verdict, a stance on every P entry, and findings each with ONE edit and an optional fallback — and, in parallel, a **cold review** (Part A only, no pipeline findings, the graph stripped of its notes). One merge call adds the cold review's new findings (X1, X2, …) with edits chosen as the editing review chooses them. A defect both raised but the cold review rated more severe takes the cold review's severity and the merge's edit for it, and goes to confirmation like the rest. Then every critical or major finding that proposes an edit is confirmed on its own: two judgments, a third on a split; it takes the severity most of its confirming judgments gave (the milder on a tie), and one not confirmed is recorded, never edited. A disputed finding not confirmed at critical or major gets the editing review's own edit back. One read finds about half the problems and severity drifts between reads (Junction 9: four reads, ~23 distinct issues, 11–13 each) |
 | pre-screen | 0 | Refuse what is illegal (taking the fallback), merge edits that touch one item, refuse contradictory edits on one number, admit within the limits by priority |
 | permission | 1–3 per edit | A second opinion on each edit (the majority rule); a defect the hybrid review confirmed is not judged again, only the edit; a refused edit is recorded, and so is one whose check errored — no verdict, no edit |
 | stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over. After a claim rewrite every link at the claim is judged again: a link that now reads the other way from its number, or a check that errors, fails the edit. Every link account the edit wrote is judged by the mechanism check: flagged, it is rewritten once with the judge's reading, and flagged again (or no verdict) fails the edit. A claim rewrite takes replacement words from the claim's stage-1 slot entry where the words at fault drifted off it, and leaves the rest of the claim as written. Each text is rewritten at most ONCE in the round, with every finding about it — labelled critical / major / minor, recorded and over-the-limit ones included — as its feedback |
@@ -513,7 +526,7 @@ after the edits and the report, every round's edits, and the earlier
 rounds' full records; `review.md` is the readable digest. Each round's own
 record, its reviewed graph and its `round-summary.json` / `.md` are in
 `round-k/`. A
-report-only or `--cold` run edits nothing, so it writes no reviewed graph
+report-only run edits nothing, so it writes no reviewed graph
 and no summary or `final-*` files: its findings are in `review.json` and
 `review.md`.
 
@@ -544,11 +557,10 @@ edits on a plan already read.
 python -m nl_wrapper <document.json> [options]
 
   -o, --out DIR             output directory (default llm_out/)
-  --topic ID                pin the debate from the topic bank
+  --topic ID                the debate, from the topic bank (required unless
+                            --topic-file, a resumed run or --mock)
   --topic-file JSON         skip stage 1: this debate and plan (a topic JSON,
                             or a checkpoint holding one) for this graph
-  --seed N                  pick a bank topic deterministically
-  --world TEXT, --tone TEXT hints for an invented debate
   --negate-hypothesis / --no-negate-hypothesis
                             frame the hypothesis as a negation or not
   --hypothesis ID           the debated variable, for a document that names none
@@ -556,27 +568,20 @@ python -m nl_wrapper <document.json> [options]
   --qc-rounds R1,R2,R3      repair-round caps: stage-1 replans, claims,
                             texts (default 3,3,3; 0 = judge and report only;
                             N = N,N,N)
-  --mode fuzzy|nonfuzzy     full decoration (default), or propositions only
-  --evidence-observed true|document|none
-                            which report outcome the text is written for
-                            (default true: every report on file)
   --min-node-text-length N / --max-node-text-length N
                             proposition length as stated to the model
                             (default 8 / 30; enforced at 4 / 40)
-  --relation-template, --relation-reason, --credence-template, --credence-reason
-                            which parts make up `description` (all on)
-  --provider anthropic|groq, --model ID
+  --model ID                model id (default claude-opus-5)
   --models JSON             per-task model routing
   --effort low|medium|high  reasoning effort (default medium)
   --concurrency N           parallel calls per wave (default 8)
-  --batch                   provider batch APIs (half price, slower)
   --resume                  continue from <out>/decoration_checkpoint.json
                             (and stage1_state.json): nothing is planned twice
   --plan-fidelity / --no-plan-fidelity
                             measure how far each claim drifted from its
                             stage-1 slot entry, once at the end of the claim
                             phase (reported, never repaired; default on)
-  --review                  the whole-graph review as a last stage (default off)
+  --review                  stage 3, the whole-graph review (default off)
   --review-rounds N         at most N review rounds (default 2)
   --review-seed N           seed of the noise in the numbers a review shift sets
   --mock                    offline oracle, no API key
@@ -585,23 +590,24 @@ python -m nl_wrapper <document.json> [options]
 ```
 
 Word limits for generated text: 8–30 words stated to the writer, 4–40
-enforced (starting-credence texts: about 30).
+enforced (starting-credence texts: about 30). Every text is written and
+checked; a shipped text is its written reason followed by the band sentence
+("… Overall, …"), and every report is written as on file and observed.
 
 ---
 
 ## Models and providers
 
-One client, `nl_wrapper.client.LLMClient`, built on **orchestral**, with
-two providers: `anthropic` (the default; Opus 5, `claude-opus-5`,
-unless `--model` says otherwise, from `client.DEFAULT_MODELS`) and `groq`
-(`openai/gpt-oss-120b`). One client answers every call; per-task routing
-(below) sends a task elsewhere. It handles
+One client, `nl_wrapper.client.LLMClient`, built on **orchestral**, on
+Anthropic (Opus 5, `claude-opus-5`, unless `--model` says otherwise, from
+`client.DEFAULT_MODELS`). One client answers every call; per-task routing
+(below) sends a task to another model. It handles
 structured output, reasoning effort, prompt caching, retries with backoff,
 usage and cost, and the CSV log. `run(..., models={...})` or `--models`
 routes any task (`client.TASK_KINDS`) to another model; per-model spend
-appears in the QC report. The topic call and the sub-topic audit think at
-high effort; everything else, the planner's first plan and replans
-included, at the run's effort, except the whole-graph review's main call
+appears in the QC report. Stage 1's audits think at high effort;
+everything else, the planner's first plan and replans included, at the
+run's effort, except the whole-graph review's main call
 (`review`), which also thinks at high effort.
 
 Any object with the same `structured()` / `text()` surface can stand in
@@ -612,7 +618,8 @@ for the client, so other backends plug in without changing the pipeline.
 ## Decorating many graphs
 
 `tools/decorate_set.py` runs a set of graphs in one process, every graph
-in a thread under one shared call budget (`--budget`), each into its own
+in a thread under one shared call budget (`--budget`), each with its bank
+topic (`--topic` for all, else `TOPICS[i % 50]` by the file name's number) and its own
 subfolder with its own checkpoint, resuming by default. It writes a
 summary table and `set_summary.json`. Do not run large sets as one process
 per graph: the concurrency caps would not coordinate.
@@ -641,22 +648,22 @@ retries with backoff, and progress is checkpointed after every QC pass.
 
 | Module | Role |
 |---|---|
-| `pipeline` | `run()` (stages 1–3, and the review with `review=True`; returns data) and the CLI; the oracle mock; the input checks; writing the document |
+| `pipeline` | `run()` (stages 1 and 2, and stage 3, the review, with `review=True`; returns data) and the CLI; the oracle mock; the input checks; writing the document |
 | `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back, and the review's number edits (weights with the compensating baseline, report rows) |
 | `topic_select`, `topics`, `slots`, `strands` | stage 1: debate, the slot sketch, the plan, the shape audit, the plan check and its replans; the topic bank; the plan flattened for annotation |
-| `chunking`, `pf_core` | graph structure: chunks, strands, narrators, cones, gate clusters, the definition filter |
-| `annotate` | stage 2: one claim per call with its relations; claim repair |
+| `structure`, `pf_core` | graph structure: strands, the claim order, narrators, cones, gate clusters, the definition filter |
+| `annotate` | stage 2's annotation: one claim per call with its relations; claim repair |
 | `reasons` | relation, starting-credence, report, gate and part-text writers |
 | `gating` | gate effects and their wording |
-| `decoration`, `edit_plan` | stages 3–5: every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
-| `review` | the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the cold review, the round loop, the report; the standalone CLI |
+| `decoration`, `edit_plan` | the rest of stage 2 (the claim phase, generation, the text phase): every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
+| `review` | stage 3, the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the cold review, the round loop, the report; the standalone CLI |
 | `qc` | the screens and judged checks |
 | `calibration` | bands, reserved words, implied conditionals |
 | `describe` | templates and numeric sentences |
 | `decorated` | reading a decorated document |
 | `cg_viewer`, `cg_tree` | the viewer and pf's picture with click targets |
 | `ranking` | the link-ranking judge |
-| `client`, `batch_client`, `schemas`, `util` | model access and structured types |
+| `client`, `schemas`, `util` | model access and structured types |
 
 ---
 

@@ -271,7 +271,7 @@ SHOWCASE = os.path.join(os.path.dirname(__file__), "..", "examples",
 def test_showcase_skeleton_structures():
     """The 20-claim showcase (tools/make_showcase_graph.py): every structure
     the mode decorates, read back through the adapter and the bridge."""
-    from nl_wrapper import chunking, pf_core
+    from nl_wrapper import pf_core, structure
     L = cg.load(SHOWCASE)
     assert L.hypothesis == "H" and len(L.nodes) == 20 and len(L.evidence) == 19
     assert L.node("H").evidence is None                 # H is what we infer
@@ -301,14 +301,14 @@ def test_showcase_skeleton_structures():
     # weights are in bits: A2 -> H was designed as an odds ratio of 9
     assert L.edge("A2", "H").factors.weight == pytest.approx(math.log2(9.0))
     # the bridge: G2 is both a gate node of C2 -> H and a parent of H; its
-    # side-debate must not swallow H (regression: the hypothesis chunk was
-    # no longer solo and chunking crashed)
+    # side-debate must not swallow H (regression: the hypothesis was pulled
+    # into a gate's side-debate and the old chunker crashed)
     leg = cg.skeleton(L)
     assert pf_core.gate_cluster(leg, "G2") == {"G2"}
     assert pf_core.gate_cluster(leg, "G1") == {"G1"}
     assert "H" not in pf_core.effect_side(leg) and "E1" in pf_core.effect_side(leg)
-    hyp, chunks = chunking.chunk_graph(leg)
-    assert hyp == "H" and any(set(c["own"]) == {"H"} for c in chunks)
+    order = structure.claim_order(leg)
+    assert order[0] == "H" and sorted(order) == sorted(L.nodes)
 
 
 def _doc_shape(doc):
@@ -412,7 +412,7 @@ def test_shipped_examples_load():
 
 def _run(doc, **kw):
     client = LLMClient(mock=pipeline.oracle_mock(doc))
-    res = pipeline.run(client, doc, log=lambda *_: None, **kw)
+    res = pipeline.run(client, doc, log=lambda *_: None, **kw, seed_topic=pipeline.MOCK_TOPIC)
     return client, res
 
 
@@ -577,7 +577,8 @@ def test_hand_authored_table_cpds_are_refused_up_front(name, tmp_path):
     assert problems and all("table CPD over its parents" in p or "operator" in p
                             for p in problems)
     with pytest.raises(ValueError, match="cannot decorate this document") as ei:
-        pipeline.run(LLMClient(mock=_no_calls), doc, log=lambda *_: None)
+        pipeline.run(LLMClient(mock=_no_calls), doc, log=lambda *_: None,
+                     seed_topic=pipeline.MOCK_TOPIC)
     assert len(str(ei.value).splitlines()) == len(problems) + 2
     from nl_wrapper import causal_graph
     with pytest.raises(ValueError, match="has no odds factors"):
@@ -623,7 +624,7 @@ def test_preflight_names_every_problem_at_once():
 
 # ── from test_generate_cg.py ───────────────────────────────────────────────────────
 # pf's generator feeding the causal-graph mode (tools/generate_cg.py): a
-# generated document loads, chunks and decorates end to end under the oracle,
+# generated document loads, orders and decorates end to end under the oracle,
 # and no ground truth reaches a prompt, the sidecar or the written document
 # (pf 1.4 no longer writes the sampled world). Needs probability-flow 1.4.
 
@@ -669,7 +670,8 @@ def test_generated_document_hides_the_world_and_decorates(tmp_path):
     assert all(ev["observed"] == drawn[ev["id"]] for ev in by_doc.values())
 
     client = LLMClient(mock=pipeline.oracle_mock(text), log_path=str(tmp_path / "log.csv"))
-    res = pipeline.run(client, text, qc=True, qc_rounds=1, log=lambda *_: None)
+    res = pipeline.run(client, text, qc=True, qc_rounds=1, log=lambda *_: None,
+                       seed_topic=pipeline.MOCK_TOPIC)
     assert res["semantics"] == "factors" and res["qc"]["final"]["issues"] == 0
     assert not leaks_ground_truth(json.loads(res["document"]))
     assert "ground_truth" not in json.dumps(res["gold"]) + res["document"]
@@ -705,9 +707,9 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
     out is the one onto that target, and its component (cluster tag
     "<cluster>.<i>") meets the rest of the graph nowhere else. Definitional
     nodes appear with constitutive edges and logical rules, and the adapter,
-    chunker and oracle pipeline take all of it."""
+    the claim order and oracle pipeline take all of it."""
     from nl_wrapper import causal_graph as cg
-    from nl_wrapper import chunking
+    from nl_wrapper import structure
     found = None
     for seed in range(30):
         paths = generate_cg.generate_documents(
@@ -725,7 +727,7 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
             break
     assert found, "no seed produced both a gate and a definition"
     path, doc, gates, defs = found
-    # the pf rule itself is pf's to test; here the adapter, chunker and
+    # the pf rule itself is pf's to test; here the adapter, claim order and
     # oracle pipeline must take a pure gate and a definition
     assert all(c["cpd"]["operator"] in ("and", "or") for c in defs)
     L = cg.load(path.read_text())
@@ -733,10 +735,10 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
     leg = cg.skeleton(L)
     ops = {x["operator"] for x in leg["conjunctions"]}
     assert ops <= {"and", "or"}
-    _, chunks = chunking.chunk_graph(leg)
-    assert sorted(n for c in chunks for n in c["own"]) == sorted(L.nodes)
+    assert sorted(structure.claim_order(leg)) == sorted(L.nodes)
     client = LLMClient(mock=pipeline.oracle_mock(path.read_text()))
-    res = pipeline.run(client, path.read_text(), qc=True, qc_rounds=1, log=lambda *_: None)
+    res = pipeline.run(client, path.read_text(), qc=True, qc_rounds=1, log=lambda *_: None,
+                       seed_topic=pipeline.MOCK_TOPIC)
     assert res["qc"]["final"]["issues"] == 0
 
 
@@ -755,7 +757,7 @@ def decorated():
     g = build()
     doc = g.to_json()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       log=lambda *_: None)
+                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
     return ids(g), res["document"]
 
 

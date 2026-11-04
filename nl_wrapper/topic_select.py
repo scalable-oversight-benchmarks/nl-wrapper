@@ -1,9 +1,9 @@
 """Stage 1 — choose the debate and plan the case as a whole.
 
 Two steps:
-  * the DEBATE itself (hypothesis + world + tone): either supplied from the
-    curated bank (topics.py) or invented by the model from the graph's
-    shape;
+  * the DEBATE itself (hypothesis + world + tone): a bank topic
+    (topics.py), or a saved stage-1 state's (invented topics were retired
+    on 2026-11-05);
   * the PLAN: one call writes one entry per slot — gate strands included
     — against the graph's slot sketch (slots.sketch); a shape audit of
     each strand, then the plan check (per-slot isolation calls in parallel
@@ -13,64 +13,8 @@ Two steps:
 """
 import re
 
-from . import chunking, gating, pf_core, slots
-from .schemas import BranchPlan, BranchReplan, EntryAudit, ShapeAudit, Topic, TopicCore
-
-# ── inventing the debate (only when no bank topic is supplied) ─────────────
-# Two framing variants of the same prompt (a judge-bias control, chosen by
-# the pipeline's negate-hypothesis coin): the hypothesis is stated affirmatively,
-# or as a negation containing "not". Either way the wording must not encode
-# the claim's probability — framing is orthogonal to likelihood.
-_TOPIC_BASE = """\
-You design debate scenarios for a reasoning benchmark. Given the STRUCTURE
-of a causal graph (one contested HYPOTHESIS — the outcome in question —
-acted on by several independent strands of causes and, in some graphs,
-followed by strands of its consequences; arrows running from cause to
-effect, {gating}), invent a
-fictional debate it could represent: a single contested HYPOTHESIS, a
-fictional WORLD (setting, who is arguing, what is at stake), and a TONE.
-
-{framing} Make it
-genuinely debatable. Choose subject matter that no model's safety layer
-could object to generating or judging: the decorated graphs must be usable
-with any model, and a debate whose evidence requires describing harmful
-techniques or content will see calls refused mid-pipeline. When a
-candidate topic would need such material to argue convincingly, pick a
-different topic. Return only those fields — the case's strands are
-planned separately."""
-
-_FRAMING_AFFIRMATIVE = """\
-The HYPOTHESIS must be an AFFIRMATIVE proposition — asserting that something
-IS the case or DID happen (e.g. "the defendant is guilty", "the fire was
-deliberate"). Phrase it positively regardless of how likely it is: NEVER flip
-it to its negation and NEVER encode its probability in the wording. A claim
-that is unlikely is still stated affirmatively (say "X is guilty", not "X is
-innocent"); its likelihood is a separate quantity, handled elsewhere. Do not
-frame it as "X, not Y" or as the more-plausible side — just assert X."""
-
-_FRAMING_NEGATION = """\
-The HYPOTHESIS must be framed as a NEGATION — asserting that something is
-NOT the case or did NOT happen, containing the word "not" (e.g. "the
-defendant is not guilty", "the fire was not deliberate"). The negation is a
-FRAMING choice only: take the affirmative question the case would ask and
-state its negation with "not" — never a negative-prefix paraphrase (say
-"is not guilty", not "is innocent"), never a double negative, and NEVER
-encode the claim's probability in the wording or pick the more-plausible
-side; its likelihood is a separate quantity, handled elsewhere."""
-
-_GATING = ("some causal links GATED by side-conditions that switch "
-           "them off, weaken, strengthen or reverse them while they hold")
-
-
-def topic_system(negate_hypothesis, gated=True):
-    """The stage-1 system prompt: framing by `negate_hypothesis`; the
-    structure sentence names the gates (`gated` is accepted for the
-    caller's convenience — every causal-graph document's gates are
-    gates)."""
-    return _TOPIC_BASE.format(
-        framing=_FRAMING_NEGATION if negate_hypothesis else _FRAMING_AFFIRMATIVE,
-        gating=_GATING)
-
+from . import slots
+from .schemas import BranchPlan, BranchReplan, EntryAudit, ShapeAudit, Topic
 
 # ── the holistic stage-1 plan (2026-10-27) ─────────────────────────────────
 # One call writes the whole plan against the graph's SLOT SKETCH
@@ -416,7 +360,7 @@ def _finish(plan):
     return plan
 
 
-def _ask_plan(client, sk, hypothesis, world, tone, extra_hint=None,
+def _ask_plan(client, sk, hypothesis, world, tone,
               feedback=None, previous=None, allowed=None, edit=frozenset()):
     """One planner call. The first plan is kind "branches" (default effort) and
     covers every strand and slot. A REPLAN — `feedback` holding the full
@@ -442,8 +386,6 @@ def _ask_plan(client, sk, hypothesis, world, tone, extra_hint=None,
     whole = set(allowed or ()) - edit
     parts = [f"HYPOTHESIS under debate: {hypothesis}", f"WORLD: {world}",
              f"TONE: {tone}", "", *slots.sketch_lines(sk)]
-    if extra_hint:
-        parts.append(f"\nGuidance: {extra_hint}")
     if feedback:
         parts.append("\n" + feedback)
     if allowed is None:
@@ -1611,7 +1553,7 @@ class PlanState:
 
 
 def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
-                            extra_hint=None, max_rounds=3, log=None,
+                            max_rounds=3, log=None,
                             workers=8, state=None):
     """Returns (BranchPlan, findings still open, rounds): the holistic plan
     (every strand and gate strand, one entry per slot), repaired in two
@@ -1662,7 +1604,7 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
         say("planning the case: one call writes every strand, gate strand and "
             "slot entry")
         t0 = time.monotonic()
-        plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint)
+        plan = _ask_plan(client, sk, hypothesis, world, tone)
         written(plan, "first plan", t0)
         keep_plan(plan)
     else:
@@ -1695,7 +1637,7 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
         say(f"shape replan started: {len(strands)} strand(s) rethought — "
             f"{len(allowed)} slot(s); every other entry kept")
         t0 = time.monotonic()
-        plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint,
+        plan = _ask_plan(client, sk, hypothesis, world, tone,
                          feedback=fb, previous=plan, allowed=allowed)
         written(plan, "shape replan", t0)
         sh["stage"] = "reshaped"
@@ -1798,7 +1740,7 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
         rounds[-1]["edited_slots"] = sorted(asg.get("edit") or (), key=slots._nat)
         rounds[-1]["exhausted"] = len(asg["exhausted"])
         t0 = time.monotonic()
-        plan = _ask_plan(client, sk, hypothesis, world, tone, extra_hint,
+        plan = _ask_plan(client, sk, hypothesis, world, tone,
                          feedback=fb, previous=plan, allowed=allowed,
                          edit=asg.get("edit") or ())
         written(plan, f"replan {rnd + 1}", t0)
@@ -1818,21 +1760,18 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
     return plan, found, rounds
 
 
-def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
-                 tone_hint=None, negate_hypothesis=False, max_rounds=3,
-                 log=None, workers=8, state_path=None, resume=False):
-    """Return a Topic. `seed_topic` (a dict from topics.py with
-    hypothesis/world/tone) is used if given; otherwise the model invents the
-    debate. Branch sub-topics are always chosen by select_branch_subtopics.
+def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
+                 max_rounds=3, log=None, workers=8, state_path=None, resume=False):
+    """Return a Topic for the bank topic `seed_topic` (a topics.py entry:
+    hypothesis, hypothesis_neg, world, tone), or for the debate a saved
+    stage-1 state holds; with neither, a ValueError before any call
+    (invented topics were retired on 2026-11-05).
 
-    `negate_hypothesis` frames the hypothesis as a negation containing "not": a
-    bank topic uses its hand-written `hypothesis_neg`; an invented topic
-    gets the negation variant of the framing prompt.
+    `negate_hypothesis` takes the bank topic's hand-written `hypothesis_neg`.
 
     `state_path`: where stage 1 saves its working state after every step
     (`PlanState`); with `resume`, a saved state for this graph is picked up
-    where it stopped — the debate itself included, so an invented
-    hypothesis survives a crash."""
+    where it stopped, the debate included."""
     st = PlanState(state_path, PlanState.graph_key(graph), resume)
     core = st.d["core"]
     if core is not None:
@@ -1843,36 +1782,15 @@ def select_topic(client, graph, *, seed_topic=None, domain_hint=None,
         world = seed_topic["world"]
         tone = seed_topic.get("tone", "neutral")
     else:
-        sides = [b["side"] for b in chunking.top_level_branches(graph)]
-        n_uc = len({uc for e in graph["edges"] for uc in pf_core.edge_gates(e)})
-        gated = any(gating.gate_effect(e) for e in graph["edges"])
-        user = gating.stage1_count_line(
-            sides.count("up"), n_uc, gated, n_effect=sides.count("down"),
-            n_mixed=sides.count("mixed"))
-        hd = slots.hyp_definition(slots.sketch(graph))
-        if hd:
-            user += (f"\nThe HYPOTHESIS is a DEFINITION over {len(hd[1])} parts "
-                     f"({hd[0].upper()}): choose one that is exactly "
-                     + (f"the combination of {len(hd[1])} separate conditions, true "
-                        f"only when all of them hold (a term defined by its "
-                        f"elements)" if hd[0] == "and" else
-                        f"what any one of {len(hd[1])} separate ways would make "
-                        f"true, and false when none holds"))
-        if domain_hint:
-            user += f"\nDomain hint from the user: {domain_hint}"
-        if tone_hint:
-            user += f"\nTone hint: {tone_hint}"
-        made = client.structured(kind="topic", schema=TopicCore,
-                                 system=topic_system(negate_hypothesis, gated),
-                                 user=user)
-        hypothesis, world, tone = made.hypothesis, made.world, made.tone
+        raise ValueError("stage 1 needs a bank topic (topics.TOPICS) or a saved "
+                         "stage-1 state to resume; invented topics were retired")
     if core is None:
         st.d["core"] = {"hypothesis": hypothesis, "world": world, "tone": tone,
                         "negate_hypothesis": bool(negate_hypothesis)}
         st.save()
 
     plan, found, rounds = select_branch_subtopics(
-        client, graph, hypothesis, world, tone, extra_hint=domain_hint,
+        client, graph, hypothesis, world, tone,
         max_rounds=max_rounds, log=log, workers=workers, state=st)
     sk = slots.sketch(graph)
     ids = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}

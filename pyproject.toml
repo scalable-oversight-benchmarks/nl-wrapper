@@ -12,17 +12,11 @@ requires-python = ">=3.11"
 # local checkout on PYTHONPATH, and the pip package of that name is the old
 # 0.x engine.
 dependencies = [
-    # the single LLM client is built on native orchestral; the provider
-    # (anthropic / groq) is chosen at runtime via --provider.
+    # the single LLM client is built on native orchestral (Anthropic).
     "orchestral-ai>=1.7.0",
     "pydantic>=2.0",
     "matplotlib>=3.7",
 ]
-
-[project.optional-dependencies]
-# --batch talks to the provider batch APIs directly (no orchestral):
-# Anthropic via the `anthropic` SDK, Groq via raw HTTP (`requests`)
-batch = ["anthropic>=0.40", "requests>=2.28"]
 
 [project.scripts]
 nl-wrapper = "nl_wrapper.pipeline:main"

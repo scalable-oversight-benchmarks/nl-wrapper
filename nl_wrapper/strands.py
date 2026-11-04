@@ -2,7 +2,7 @@
 each claim belongs to (the claim writer's strand-mates, the prop-variety
 net's cross-strand criterion), and the strand-pair jobs the cluster gate
 screens."""
-from . import chunking, pf_core
+from . import pf_core, structure
 from . import qc as qc_checks
 
 
@@ -17,7 +17,7 @@ def strand_map(graph, topic):
     planned = {h.branch_id for h in getattr(topic, "branch_hints", None) or []}
     node2strand = {}
     strands = []
-    for b in chunking.top_level_branches(graph):
+    for b in structure.top_level_branches(graph):
         bid = b["branch_id"]
         if bid not in planned:
             continue
@@ -31,7 +31,7 @@ def strand_map(graph, topic):
             continue
         strands.append({"label": f"{u.edge}/gate", "side": "gate"})
         for uc in pf_core.edge_gates(e):
-            for nid in chunking.gate_cluster(graph, uc):
+            for nid in structure.gate_cluster(graph, uc):
                 node2strand[nid] = f"{u.edge}/gate"
     return strands, node2strand
 
@@ -58,7 +58,7 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
     geo = qc_checks.pair_geometry(glossary, graph, hyp_id)
     sides = {nid: geo.side(nid) for nid in n2s}
     host, attacked_tgt, gated = {}, {}, {}
-    narr = chunking.narrators(graph)
+    narr = structure.narrators(graph)
     for e in graph["edges"]:
         ucs = pf_core.edge_gates(e)
         if ucs:

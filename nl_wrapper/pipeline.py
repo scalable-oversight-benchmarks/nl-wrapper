@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-Orchestrator for the MAIN decoration pipeline (see README).
+Orchestrator for a decoration run (see README), in three stages:
 
-  graph -> topic -> per-chunk annotate (glossary)
-        -> decorate: edge reason pairs + prior blurbs, deterministic
-           validators + blind QC gates + verify/heal rounds
-        -> enriched gold graph (proposition + fuzzy on every node/edge).
+  stage 1  graph -> topic and plan (topic_select)
+  stage 2  the main pipeline: annotation (one claim per call), the claim
+           phase, generation, the text phase (decoration)
+  stage 3  the whole-graph review, with --review (review)
+        -> the decorated document (proposition + texts on every item).
 
 Run against a real model (needs the provider key, e.g. via --env-file):
     python -m nl_wrapper examples/example-graph.json -o out/ --world "a courtroom drama"
 
-Or fully offline, to exercise the plumbing (schemas, chunking, calibration,
+Or fully offline, to exercise the plumbing (schemas, structure, calibration,
 gates, checkpointing) with a built-in oracle mock:
     python -m nl_wrapper examples/example-graph.json --mock -o out/
 """
@@ -19,11 +20,10 @@ import json
 import os
 import random
 import time
-from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from . import annotate, causal_graph, chunking, describe, pf_core, reasons, topic_select
+from . import annotate, causal_graph, describe, pf_core, reasons, structure, topic_select
 from . import calibration as C
 from .client import DEFAULT_MODELS, TASK_KINDS, LLMClient, ModelRouter
 from .decoration import (
@@ -45,6 +45,9 @@ _DEF_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
 #: phases plan their edits (edit_plan), deferring what waits on a changing
 #: text, so their rounds are smaller and there are more of them
 QC_ROUNDS_DEFAULT = (3, 3, 3)
+
+#: which outcome a report is written for (causal_graph.EVIDENCE_OBSERVED)
+EVIDENCE_OBSERVED = causal_graph.EVIDENCE_OBSERVED
 
 
 def qc_round_limits(qc_rounds=QC_ROUNDS_DEFAULT):
@@ -145,18 +148,35 @@ def _judged_load(data):
             for check, items in (data or {}).items()}
 
 
+#: the checkpoint format: 2 = claims keyed by claim id (2026-11-05, chunks
+#: retired); a checkpoint of another version never resumes
+CHECKPOINT_VERSION = 2
+
+#: the checkpoint's stage labels — the run's start and end points
+#: (docs/master-config-plan.md §6): `stage<N>.<phase>.<event>`, a check
+#: phase's rounds `round<k>`
+STAGE1_END = "stage1.end"
+ANNOTATED = "stage2.annotated"
+GENERATED = "stage2.generated"
+STAGE2_END = "stage2.end"
+STAGE3_END = "stage3.end"
+
+#: (a check phase's round labels: `decoration.point`)
+
+
 def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
                       relations, blurbs, extras=None):
-    """`extras`: the 1.x text families — {"evidence_texts": {nid: {...}},
+    """`annotations` is {claim: text} (the hypothesis excluded). `extras`:
+    the 1.x text families — {"evidence_texts": {nid: {...}},
     "gate_texts": {(gate, source, target): {...}}, "constituent_texts":
     {(source, target): text}} — persisted so a resume regenerates only
     what is missing, like reasons and blurbs; plus `judged` (per gate, the
     fingerprint of the text each item was LAST judged against) and the
     QC `report` so far, persisted after every gate so a resume re-judges
     only what is not yet signed off against its current text — a crash
-    mid-stage-3 never costs the gates that already ran."""
+    mid-stage-2 never costs the gates that already ran."""
     extras = extras or {}
-    data = {"version": 1, "stage": stage,
+    data = {"version": CHECKPOINT_VERSION, "stage": stage,
             "judged": _judged_dump(extras.get("judged")),
             "iso_partners": {k: list(v) for k, v in
                              (extras.get("iso_partners") or {}).items()},
@@ -164,10 +184,7 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
             "topic": topic.model_dump(),
             "negate_hypothesis": bool(negate_hypothesis),
             "semantics": C.SEMANTICS,
-            "annotations": {cid: {"theme": a.theme,
-                                  "propositions": {p.node_id: p.proposition
-                                                   for p in a.propositions}}
-                            for cid, a in annotations.items()},
+            "claims": dict(annotations or {}),
             "relations": {f"{s}->{t}": r
                            for (s, t), r in (relations or {}).items()},
             "blurbs": dict(blurbs or {}),
@@ -200,14 +217,15 @@ def _checkpoint_extras(ck):
             "stage": ck.get("stage")}
 
 
-def _load_checkpoint(path, chunks, hyp_id):
-    """The checkpoint, or None when absent/stale (a checkpoint from a
-    different graph or chunking never resumes — everything regenerates)."""
+def _load_checkpoint(path, graph, hyp_id):
+    """The checkpoint, or None when absent/stale (a checkpoint of another
+    format, or of a graph whose claims differ, never resumes — everything
+    regenerates)."""
     try:
         data = json.loads(Path(path).read_text())
     except Exception:
         return None
-    if data.get("version") != 1:
+    if data.get("version") != CHECKPOINT_VERSION:
         return None
     # checkpoints written before the terminology switch (the contested
     # claim was "root"; it is now the hypothesis): translate their keys
@@ -215,128 +233,40 @@ def _load_checkpoint(path, chunks, hyp_id):
         data["negate_hypothesis"] = data.pop("negate_root")
     if "root_claim" in (data.get("topic") or {}):
         data["topic"]["hypothesis"] = data["topic"].pop("root_claim")
-    if data.get("stage") == "planned" and not data.get("annotations"):
+    if data.get("stage") == STAGE1_END and not data.get("claims"):
         return data                   # stage 1 done: the topic resumes alone
-    if set(data.get("annotations", {})) != {c["id"] for c in chunks}:
-        return None
-    covered = {nid for a in data["annotations"].values()
-               for nid in a["propositions"]}
-    if not all(set(c["own"]) <= covered | {hyp_id} for c in chunks):
+    if set(data.get("claims") or {}) | {hyp_id} != {n["id"] for n in graph["nodes"]}:
         return None
     return data
 
 
-def _seams(graph, owner):
-    """Boundary links (source and target owned by different chunks), as
-    (source_node, target_node) — the seams between adjacent chunks. Includes
-    conjunction (noisy-AND) links: each source of a group feeds its target."""
-    links = [(e["source"], e["target"]) for e in graph["edges"]]
-    links += [(s, c["target"]) for c in graph.get("conjunctions") or []
-              for s in c["sources"]]
-    return [(s, t) for s, t in links if owner[s] != owner[t]]
-
-
-def _chunk_levels(chunks, before):
-    """Longest-path distance from each chunk to the hypothesis chunk along
-    the chunk dependencies: `before[c]` = the chunks c must be annotated
-    after (the chunks holding the other endpoints of the edges c
-    narrates — toward the hypothesis on the cause side, away from it on
-    the effect side). Level 0 = chunks with no dependency (the
-    hypothesis). Computed by relaxation, so it is correct for arbitrary
-    DAG shape — a chunk depending on two others gets 1 + the max of their
-    levels — and is cycle-safe (bounded to `len(chunks)` passes, so an
-    accidental directed loop can't hang or misorder past the cap). A
-    chunk always outranks every chunk it depends on, so the nodes its
-    edges are written against are all annotated before it."""
-    level = {c["id"]: 0 for c in chunks}
-    for _ in range(len(chunks)):
-        changed = False
-        for cid in level:
-            ds = before.get(cid, ())
-            new = 0 if not ds else 1 + max(level[d] for d in ds)
-            if new > level[cid]:
-                level[cid], changed = new, True
-        if not changed:
-            break
-    return level
-
-
-def _annotate_serial(client, graph, chunks, topic, hyp_id, ann_kwargs=None,
-                     seed=None):
-    """Annotate the chunks ONE AT A TIME from the hypothesis outward —
-    cause side first (a chunk comes after every chunk its edges point
-    into), then the effect side (a chunk comes after every chunk whose
-    nodes its edges come FROM), and a gate node chunk after the chunk
-    narrating the gated edge, so by any node's turn the other ends of
-    all the edges it writes (and, for a gate node, the gated link
-    and both its endpoints) are written and FIXED. Each chunk goes
-    through `annotate.annotate_chunk_with_edges`: one call per node, the
-    proposition plus the relations of the node's narrated edges, against
-    THE CASE SO FAR — the id-keyed ledger of everything written anywhere
-    in the graph, which is what keeps disconnected strands from silently
-    converging on the same fact, entity, or wording (the `qc.prop_variety`
-    net then VERIFIES what the ledger steers). Written relations
-    accumulate into `seed`. The price is per-graph latency only: at set
-    scale throughput is budget-bound and the in-flight slots a serial
-    graph frees are used by the other graphs. Returns (annotations,
-    n_chunks_annotated)."""
-    from .schemas import ChunkAnnotation, NodeProp
-    ak = ann_kwargs or {}
-    owner = {nid: c["id"] for c in chunks for nid in c["own"]}
-    narr = chunking.narrators(graph)
-    down = pf_core.effect_side(graph)
-    # before[c] = the chunks c must come after: every chunk holding the
-    # other endpoint of an edge c narrates (a conjunction link is written
-    # at its target on the effect side, its source elsewhere), and the
-    # chunk narrating an edge one of c's gate nodes attacks
-    before = defaultdict(set)
-    for s, t in _seams(graph, owner):
-        n = narr.get((s, t), t if t in down else s)
-        before[owner[n]].add(owner[t if n == s else s])
-    for e in graph["edges"]:
-        n = narr[(e["source"], e["target"])]
-        for uc in pf_core.edge_gates(e):
-            if uc in owner and owner[uc] != owner[n]:
-                before[owner[uc]].add(owner[n])
-    level = _chunk_levels(chunks, before)
-    # CAUSES FIRST, THEN EFFECTS: an effect-side chunk — and any chunk
-    # that must follow one (a gate node of an effect-side edge) —
-    # ranks after the whole cause side, so every effect is written
-    # against the complete causal case
-    rank = {c["id"]: 1 if c.get("side") == "down" else 0 for c in chunks}
-    for _ in range(len(chunks)):
-        moved = False
-        for cid, deps in before.items():
-            if rank[cid] == 0 and any(rank[d] for d in deps):
-                rank[cid], moved = 1, True
-        if not moved:
-            break
-    hyp_cid = owner[hyp_id]
-    order = sorted((c for c in chunks if c["id"] != hyp_cid),
-                   key=lambda c: (rank[c["id"]], level[c["id"]], c["id"]))
-    known = {hyp_id: topic.hypothesis}            # fixed; not annotated
-    annotations = {hyp_cid: ChunkAnnotation(
-        theme="hypothesis", propositions=[NodeProp(node_id=hyp_id,
-                                             proposition=topic.hypothesis)])}
-    for c in order:
-        # an unplanned gate's claim names its strand in its own call
-        # (appended to topic.gate_hints inside annotate_chunk_with_edges)
-        ann, rs = annotate.annotate_chunk_with_edges(
-            client, graph, c, topic,
-            hypothesis=topic.hypothesis, hyp_id=hyp_id,
-            case_props=dict(known),
-            case_reasons=dict(seed if seed is not None else {}), **ak)
-        if seed is not None:
-            seed.update(rs)
-        annotations[c["id"]] = ann
-        # extend `known` in the chunk's CALL order (not own-order): the
-        # next chunk's case ledger must be an append-only extension of
-        # this chunk's last call, or the cache prefix breaks at every
-        # chunk boundary
-        by_id_p = {p.node_id: p.proposition for p in ann.propositions}
-        for nid in annotate._own_order_combined(graph, c):
-            known[nid] = by_id_p[nid]
-    return annotations, len(order)
+def _annotate_serial(client, graph, topic, hyp_id, ann_kwargs=None,
+                     seed=None, on_claim=None):
+    """Annotate every claim ONE AT A TIME in the claim order
+    (`structure.claim_order`): the hypothesis is fixed, then strand by
+    strand — the cause strands, then the effect strands, each gate strand
+    after the strand it attacks — from the hypothesis outward, every
+    claim after the claims its call is written against (an edge at its
+    narrator, after the other end; a gate after the link it gates; a
+    definition's whole first on the cause side, last on the effect side).
+    One call per claim (`annotate.annotate_claims`): the proposition plus
+    the relations of the edges it narrates, against THE CASE SO FAR — the
+    id-keyed ledger of everything written anywhere in the graph, which is
+    what keeps disconnected strands from silently converging on the same
+    fact, entity, or wording (the `qc.prop_variety` net then VERIFIES what
+    the ledger steers). Written relations accumulate into `seed`;
+    `on_claim` runs after each claim. Returns {claim: text} (the
+    hypothesis excluded)."""
+    order = [n for n in structure.claim_order(graph) if n != hyp_id]
+    props, rs = annotate.annotate_claims(
+        client, graph, order, topic,
+        hypothesis=topic.hypothesis, hyp_id=hyp_id,
+        case_props={hyp_id: topic.hypothesis},
+        case_reasons=dict(seed if seed is not None else {}),
+        on_claim=on_claim, **(ann_kwargs or {}))
+    if seed is not None:
+        seed.update(rs)
+    return props
 
 
 def _topic_framing(topic, given=None):
@@ -385,30 +315,27 @@ def read_topic_file(path):
     return Topic(**data)
 
 
-def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
-             tone_hint=None, concurrency=8,
+def _prepare(client, graph, *, seed_topic=None, concurrency=8,
              min_node_words=None,
              max_node_words=None,
              negate_hypothesis=None, checkpoint_path=None, resume=False,
              log=print, planning_rounds=QC_ROUNDS_DEFAULT[0], topic=None):
-    """The front half of the pipeline: chunk the graph, pick (or resume)
-    the topic and hypothesis framing (stage 1), annotate (stage 2), and
-    wire checkpointing. Returns the working set `run` decorates.
+    """The front half of the pipeline: pick (or resume) the topic and
+    hypothesis framing (stage 1), annotate (stage 2's first step), and wire
+    checkpointing. Returns the working set `run` decorates.
 
     Stage 1 saves its working state after every step beside the checkpoint
     (`stage1_state.json`, `topic_select.PlanState`) and the finished topic
-    into the checkpoint itself (stage "planned") before any annotation, so
+    into the checkpoint itself (stage `stage1.end`) before any annotation, so
     `resume` never plans twice. `topic` (a `Topic`) skips stage 1: the
     debate and plan are taken as given (`--topic-file`)."""
-    from .schemas import ChunkAnnotation, NodeProp
     ann_kwargs = {
                   "min_words": min_node_words, "max_words": max_node_words}
     reason_seed = {}            # relations written by the annotation calls
-    hyp_id, chunks = chunking.chunk_graph(graph)
-    by_id = {c["id"]: c for c in chunks}
-    ck = (_load_checkpoint(checkpoint_path, chunks, hyp_id)
+    hyp_id = pf_core.hypothesis_id(graph["nodes"])
+    ck = (_load_checkpoint(checkpoint_path, graph, hyp_id)
           if (resume and checkpoint_path) else None)
-    annotated = ck is not None and bool(ck.get("annotations"))
+    annotated = ck is not None and bool(ck.get("claims"))
     state_path = (str(Path(checkpoint_path).with_name("stage1_state.json"))
                   if checkpoint_path else None)
     # Hypothesis framing (a judge-bias control): None flips a 50/50 coin —
@@ -431,8 +358,6 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     rep = _Reporter(client, log)
     _setctx = getattr(client, "set_context", lambda *_: None)
     _setctx("topic")
-    n_main = sum(c["kind"] == "main" for c in chunks)
-    n_gate_chunks = sum(c["kind"] == "gate" for c in chunks)
 
     # ── Stage 1: topic + the strand plan ─────────────────────────────────
     if ck is not None:
@@ -445,21 +370,18 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
     else:
         topic = topic_select.select_topic(client, graph,
                                           seed_topic=seed_topic,
-                                          domain_hint=domain_hint,
-                                          tone_hint=tone_hint,
                                           negate_hypothesis=negate_hypothesis,
                                           max_rounds=planning_rounds,
                                           log=lambda m: log(f"    {m}"),
                                           workers=concurrency,
                                           state_path=state_path, resume=resume)
-        source = "bank topic" if seed_topic else "model-invented"
+        source = "bank topic" if seed_topic else "resumed stage-1 state"
     if not annotated and checkpoint_path:
         # stage 1's result survives a crash in stage 2
-        _write_checkpoint(checkpoint_path, "planned", topic, negate_hypothesis,
+        _write_checkpoint(checkpoint_path, STAGE1_END, topic, negate_hypothesis,
                           {}, None, None)
     rep.stage("Stage 1 · topic + strand plan", [
-        f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges → "
-        f"{len(chunks)} chunks ({n_main} main, {n_gate_chunks} gate)",
+        f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges",
         f"source: {source}",
         f"hypothesis framing: {'negation' if negate_hypothesis else 'affirmative'}",
         f"hypothesis: {_trunc(topic.hypothesis, 120)}",
@@ -492,77 +414,51 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
           if getattr(topic, "slot_notes", None) else ["plan notes: none"]),
     ])
 
-    # ── Stage 2: annotate (one node per call, hypothesis outward) ──
+    # ── Stage 2, annotation (one node per call, hypothesis outward) ──
     if annotated:
-        annotations = {cid: ChunkAnnotation(
-            theme=a["theme"],
-            propositions=[NodeProp(node_id=nid, proposition=p)
-                          for nid, p in a["propositions"].items()])
-            for cid, a in ck["annotations"].items()}
+        annotations = dict(ck["claims"])
         reason_seed = None          # a resumed run preloads from checkpoint
-        n = len(chunks) - 1
         mode_line = (f"mode: RESUMED from checkpoint "
                      f"(stage {ck['stage']!r} — annotation reused)")
     else:
         _setctx("annotate")
-        annotations, n = _annotate_serial(
-            client, graph, chunks, topic, hyp_id, ann_kwargs,
-            seed=reason_seed)
-        mode_line = (f"annotated {n} chunk(s) one node per call, hypothesis "
-                     f"outward, props + outgoing relations together")
+        annotations = _annotate_serial(client, graph, topic, hyp_id, ann_kwargs,
+                                       seed=reason_seed)
+        mode_line = (f"annotated {len(annotations)} claim(s), one per call in the "
+                     f"claim order, props + narrated relations together")
 
-    def reannotate(cid, only, feedback, case_props, case_reasons, modes=None,
+    def reannotate(nid, feedback, case_props, case_reasons, mode=None,
                    fallbacks=None):
-        """QC repair of the flagged nodes `only` of chunk `cid`, one node at
-        a time in the chunk's call order (a definitional whole before its
-        parts), each against the CURRENT case
+        """QC repair of ONE flagged claim against the CURRENT case
         (`case_props`: every proposition; `case_reasons`: the written
-        relations) minus its own text. `feedback` is one string for every
-        node, or {node: its own lines}; `modes` {node: "passage"} repairs a
-        node by a PASSAGE EDIT (only the quoted words change) — a passage
-        edit that fails both tries falls back to a whole rewrite in the same
-        call, the node appended to `fallbacks`.
-        Unflagged chunkmates are preserved byte-identical. Returns the
-        chunk's new ChunkAnnotation."""
-        c = by_id[cid]
-        props = {p.node_id: p.proposition
-                 for p in annotations[cid].propositions}
+        relations) minus its own text. `feedback` is its own lines; `mode`
+        "passage" repairs it by a PASSAGE EDIT (only the quoted words
+        change) — a passage edit that fails both tries falls back to a
+        whole rewrite in the same call, the claim appended to `fallbacks`.
+        Returns the claim's new text."""
         case = dict(case_props)
         case.setdefault(hyp_id, topic.hypothesis)
-        for nid in annotate.repair_order(graph, c, only):
-            if nid == hyp_id:
-                continue
-            fb = feedback.get(nid, "") if isinstance(feedback, dict) else feedback
-            kw = dict(current=props[nid], feedback=fb, case_props=case,
-                      case_reasons=case_reasons,
-                      hypothesis=topic.hypothesis, **ann_kwargs)
-            if (modes or {}).get(nid) == "passage":
-                try:
-                    new = annotate.edit_node(client, graph, c, nid, topic, **kw)
-                except ValueError:
-                    if fallbacks is not None:
-                        fallbacks.append(nid)
-                    new = annotate.repair_node(client, graph, c, nid, topic, **kw)
-            else:
-                new = annotate.repair_node(client, graph, c, nid, topic, **kw)
-            props[nid] = case[nid] = new
-        return ChunkAnnotation(theme=annotations[cid].theme,
-                               propositions=[NodeProp(node_id=k,
-                                                      proposition=props[k])
-                                             for k in c["own"]])
+        kw = dict(current=case[nid], feedback=feedback, case_props=case,
+                  case_reasons=case_reasons,
+                  hypothesis=topic.hypothesis, **ann_kwargs)
+        if mode == "passage":
+            try:
+                return annotate.edit_node(client, graph, nid, topic, **kw)
+            except ValueError:
+                if fallbacks is not None:
+                    fallbacks.append(nid)
+        return annotate.repair_node(client, graph, nid, topic, **kw)
 
     # the glossary the seeded edge texts were written against — step 3
     # keeps a seed only while BOTH its endpoint propositions still read
     # exactly like this (claim repairs invalidate; step 3 regenerates)
-    seed_gl = (build_glossary(chunks, annotations, topic, hyp_id)
+    seed_gl = (build_glossary(annotations, topic, hyp_id)
                if reason_seed is not None else None)
-    glossary = build_glossary(chunks, annotations, topic, hyp_id)
-    sample = [p.proposition for c in chunks
-              for p in annotations[c["id"]].propositions][:3]
-    rep.stage("Stage 2 · annotate chunks → glossary", [
+    glossary = build_glossary(annotations, topic, hyp_id)
+    sample = list(annotations.values())[:3]
+    rep.stage("Stage 2 · annotation: the claims", [
         mode_line,
-        f"annotated {len(chunks)} chunks → {len(glossary) - 1} node "
-        f"propositions",
+        f"{len(glossary) - 1} claim propositions",
         *(f"e.g. {_trunc(s, 80)}" for s in sample),
     ])
 
@@ -573,7 +469,7 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
             _write_checkpoint(checkpoint_path, stage, topic, negate_hypothesis,
                               annotations, relations, blurbs, extras=extras)
 
-    save_ckpt("annotated", relations=reason_seed or None)
+    save_ckpt(ANNOTATED, relations=reason_seed or None)
     preload = None
     if annotated:
         preload = {"relations": {tuple(k.split("->", 1)): v
@@ -584,24 +480,24 @@ def _prepare(client, graph, *, seed_topic=None, domain_hint=None,
         preload = {"relations": dict(reason_seed), "blurbs": {},
                    "relation_seed_glossary": seed_gl}
     return {"topic": topic, "negate_hypothesis": negate_hypothesis, "hyp_id": hyp_id,
-            "chunks": chunks, "annotations": annotations,
+            "annotations": annotations,
             "reannotate": reannotate, "rep": rep,
             "save_ckpt": save_ckpt, "preload": preload}
 
 
-def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
-        concurrency=8, fuzzy=True,
-        relation_template=True, relation_reason=True,
-        credence_template=True, credence_reason=True,
+def run(client, graph, *, seed_topic=None, concurrency=8,
         min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
-        hypothesis=None, evidence_observed="true", review=False, review_seed=0,
+        hypothesis=None, review=False, review_seed=0,
         topic=None, plan_fidelity=True, review_rounds=None,
         qc_pass1_records=False):
-    """The MAIN pipeline: graph → topic → annotate → decorate → enriched
-    gold graph. `topic` (a `Topic`, e.g. `read_topic_file`) skips stage 1:
-    the debate and its plan are used as given.
+    """A decoration run: stage 1 (the plan), stage 2 (annotation, the claim
+    phase, generation, the text phase) and, with `review=True`, stage 3.
+    The debate is a bank topic (`seed_topic`, a `topics.TOPICS` entry) or
+    `topic` (a `Topic`, e.g. `read_topic_file`), which skips stage 1: the
+    debate and its plan are used as given. Invented topics were retired on
+    2026-11-05.
 
     INPUT. A probability-flow 1.x causal-graph document
     (`format: "probability-flow/causal-graph"`) is loaded through
@@ -620,12 +516,11 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     relations carry each link's direction and strength (the former
     `loadbearing_relations` switch is the only mode).
 
-    `fuzzy=True` (default, CLI `--mode fuzzy`) is the FULL pipeline:
-    propositions plus blurbs and reason pairs, all blind-QC-gated.
-    `fuzzy=False` (CLI `--mode nonfuzzy`) is the NON-FUZZY pipeline:
-    the proposition core only — no prior/LR text generation and none of
-    the QC related to those two; the gold graph carries template-only
-    fuzzy.
+    Every text is written and checked (the claims-only "nonfuzzy" mode was
+    retired on 2026-11-05). A shipped text is its written reason followed by
+    the band sentence ("… Overall, <template>"); a report is
+    written for the game's rule, on file and observed positive
+    (`EVIDENCE_OBSERVED`).
 
     `models` (optional) routes tasks to different models: a dict mapping
     task names (`client.TASK_KINDS` keys, plus "default") to an LLMClient
@@ -633,13 +528,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     (e.g. `{"restatement_gate": "anthropic/<model>"}` for a different model
     on that one check).
 
-    `evidence_observed` (1.x documents; CLI `--evidence-observed`): which
-    outcome each virtual-evidence node's text is written for — "true" (the
-    game's rule: a claim's report is on file and observed positive on its
-    reveal; the default), "document" (the outcome the document records),
-    or "none" (unknown: the text covers both outcomes).
-
-    `review=True` (CLI `--review`) runs STAGE 4, the whole-graph review
+    `review=True` (CLI `--review`) runs STAGE 3, the whole-graph review
     (the graph-review spec), on the finished decoration: per round, one
     review, its edits, then a sweep of every check over the new graph in
     parallel with a fresh final review; at most `review_rounds` rounds
@@ -660,11 +549,6 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     (`structure_qc_report`)."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
-    if fuzzy and not (relation_template or relation_reason):
-        raise ValueError("at least one of relation_template / relation_reason must be on")
-    if fuzzy and not (credence_template or credence_reason):
-        raise ValueError(
-            "at least one of credence_template / credence_reason must be on")
     if models:
         client = ModelRouter(client, models)
     # the input: a probability-flow 1.x causal-graph document (loaded and
@@ -674,8 +558,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         loaded = causal_graph.load(graph, hypothesis=hypothesis)
         # every reason decoration cannot proceed, before any model call
         refuse_undecoratable(loaded)
-        graph = causal_graph.skeleton(loaded,
-                                             evidence_observed=evidence_observed)
+        graph = causal_graph.skeleton(loaded, evidence_observed=EVIDENCE_OBSERVED)
     else:
         graph = causal_graph.coerce_skeleton(graph)
         refuse_unsupported_definitions(
@@ -689,24 +572,20 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
             f"separate fact; tools/generate_cg.py skips such seeds")
     limits = qc_round_limits(qc_rounds)
     p = _prepare(client, graph, seed_topic=seed_topic,
-                 domain_hint=domain_hint, tone_hint=tone_hint,
                  concurrency=concurrency,
                  min_node_words=min_node_words,
                  max_node_words=max_node_words, negate_hypothesis=negate_hypothesis,
                  checkpoint_path=checkpoint_path, resume=resume, log=log,
                  planning_rounds=limits[0], topic=topic)
-    # reasons + blurbs are always generated (and gated) — the four
-    # fuzzy-composition flags only choose what `fuzzy` is composed from,
-    # while the enriched gold stores the `*_template` variant and the raw
-    # `*_reason` component whatever the flags say (fuzzy = the both-on
-    # composition)
+    # the enriched gold stores the `*_template` variant and the raw
+    # `*_reason` component; the shipped text composes both
     extras = {}
     glossary, blurbs, relations, qc_report, dec_lines = decorate(
-        client, graph, p["chunks"], p["topic"], p["hyp_id"],
+        client, graph, p["topic"], p["hyp_id"],
         p["annotations"], p["reannotate"], concurrency,
         gates=qc, qc_rounds=limits[1:],
         preload=p["preload"],
-        ckpt=p["save_ckpt"], fuzzy=fuzzy,
+        ckpt=p["save_ckpt"],
         extras_out=extras, log=log, plan_fidelity=plan_fidelity)
     qc_report = structure_qc_report(qc_report, pass1_records=qc_pass1_records)
     # stage 1's plan-check rounds join the phases' record
@@ -726,44 +605,29 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     gold = describe.enrich(graph, glossary,
                            blurbs=blurbs,
                            relations=relations,
-                           credence_template=credence_template,
-                           relation_template=relation_template,
-                           credence_reason=credence_reason,
-                           relation_reason=relation_reason,
                            evidence_texts=extras.get("evidence_texts"),
                            gate_texts=extras.get("gate_texts"),
                            constituent_texts=extras.get("constituent_texts"))
     document = None
     if loaded is not None:
         document = _write_document(
-            loaded, gold, evidence_observed=evidence_observed,
-            compose={"credence_template": credence_template,
-                     "credence_reason": credence_reason,
-                     "relation_template": relation_template,
-                     "relation_reason": relation_reason},
-            log=log, qc_final=(qc_report or {}).get("final"),
+            loaded, gold, log=log, qc_final=(qc_report or {}).get("final"),
             setting=getattr(p["topic"], "world", None))
-    p["rep"].stage(f"Stage 3 · decorate "
-                   f"({'fuzzy' if fuzzy else 'non-fuzzy'} mode)", dec_lines)
+    p["rep"].stage("Stage 2 · claim and text phases", dec_lines)
     review_out, document_pre, qc_pre = None, document, qc_report
-    if review and document is not None and fuzzy and qc:
+    if review and document is not None and qc:
         from .review import ROUNDS
         from .review import review_rounds as run_rounds
         review_out = run_rounds(
             extras["decoration"], document, qc_report, seed=review_seed,
-            rounds=review_rounds or ROUNDS,
-            compose={"credence_template": credence_template,
-                     "credence_reason": credence_reason,
-                     "relation_template": relation_template,
-                     "relation_reason": relation_reason},
-            evidence_observed=evidence_observed, log=log)
+            rounds=review_rounds or ROUNDS, log=log)
         document, qc_report = review_out["document"], review_out["qc_report"]
         rep4 = (qc_report or {}).get("final_report") or {}
-        p["rep"].stage("Stage 4 · whole-graph review", [
+        p["rep"].stage("Stage 3 · whole-graph review", [
             f"final verdict: {rep4.get('verdict')}, issues {rep4.get('issues')}"])
         if p.get("save_ckpt"):
             d4 = extras["decoration"]
-            p["save_ckpt"]("reviewed", d4.relations, d4.blurbs, extras=d4.extras())
+            p["save_ckpt"](STAGE3_END, d4.relations, d4.blurbs, extras=d4.extras())
     usage = client.usage_total()
     if hasattr(client, "usage_by_model"):        # per-task routing active
         usage["by_model"] = client.usage_by_model()
@@ -888,8 +752,7 @@ def preflight_report(bad):
     return "\n".join(lines)
 
 
-def _write_document(loaded, gold, evidence_observed=None, compose=None,
-                    log=None, qc_final=None, setting=None):
+def _write_document(loaded, gold, log=None, qc_final=None, setting=None):
     """The decorated 1.x document, written through pf's writer in the
     decoration format (the document-format design doc). `qc_final` (the QC
     report's `final` section) marks every item whose text shipped with an
@@ -897,9 +760,9 @@ def _write_document(loaded, gold, evidence_observed=None, compose=None,
     hypothesis's text — where a reader sees it — and kept as the
     document's `metadata.setting`. Returns the JSON text."""
     return causal_graph.write_back(
-        loaded, evidence_observed=evidence_observed, drop_evidence_labels=True,
+        loaded, evidence_observed=EVIDENCE_OBSERVED, drop_evidence_labels=True,
         graph_metadata={"setting": setting} if setting else None,
-        **_document_fields(gold, compose or {}, log=log,
+        **_document_fields(gold, log=log,
                            unresolved=unresolved_items(qc_final or {}),
                            setting=setting))
 
@@ -1005,18 +868,15 @@ def unresolved_items(final):
     return out
 
 
-def _document_fields(gold, compose, log=None, unresolved=None, setting=None):
+def _document_fields(gold, log=None, unresolved=None, setting=None):
     """write_back's keyword arguments for the decoration format: every
     claim and every edge gets `metadata.decorations = {numeric, template,
-    fuzzy}` and `description` = template + fuzzy (per the composition
-    flags); a claim's `name` is its proposition; an evidence node is NAMED
-    by its observation and carries no decorations or description — its
-    bearing on the claim is decorated on the claim -> evidence edge. An
-    item that shipped with unresolved QC issues (`unresolved`, from
-    `unresolved_items`) also gets `metadata.unresolved`: one line per
-    issue."""
-    ct, cr = compose.get("credence_template", True), compose.get("credence_reason", True)
-    rt, rr = compose.get("relation_template", True), compose.get("relation_reason", True)
+    fuzzy}` and `description` = template + fuzzy; a claim's `name` is its
+    proposition; an evidence node is NAMED by its observation and carries
+    no decorations or description — its bearing on the claim is decorated
+    on the claim -> evidence edge. An item that shipped with unresolved QC
+    issues (`unresolved`, from `unresolved_items`) also gets
+    `metadata.unresolved`: one line per issue."""
     names, descs, meta, edescs, emeta = {}, {}, {}, {}, {}
 
     def dec(numeric, template, fuzzy):
@@ -1030,11 +890,7 @@ def _document_fields(gold, compose, log=None, unresolved=None, setting=None):
         tmpl = describe.claim_template(n, setting)
         fuzzy = reasons.strip_blurb_frame(n.get("credence_reason"), n["proposition"])
         names[nid] = n["proposition"]
-        descs[nid] = describe.compose_description(tmpl, fuzzy, use_template=ct,
-                                                  use_fuzzy=cr)
-        if n.get("hypothesis") and setting and not (ct or not fuzzy):
-            # no template in the description: the setting is still said
-            descs[nid] = f"{describe._setting_line(setting).strip()} {descs[nid]}"
+        descs[nid] = describe.compose_description(tmpl, fuzzy)
         meta[nid] = dec(describe.claim_numeric(n, setting), tmpl, fuzzy)
     # causal edges
     for e in gold["edges"]:
@@ -1042,8 +898,7 @@ def _document_fields(gold, compose, log=None, unresolved=None, setting=None):
         s, t = describe.quote(prop[e["source"]]), describe.quote(prop[e["target"]])
         tmpl = describe.factor_template(e["up"], e["down"], s, t)
         fuzzy = e.get("relation_reason") or ""
-        edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
-                                                   use_fuzzy=rr)
+        edescs[key] = describe.compose_description(tmpl, fuzzy)
         emeta[key] = dec(describe.factor_numeric(e["up"], e["down"], s, t), tmpl, fuzzy)
     # constitutive edges (part -> whole)
     for c in gold.get("conjunctions") or []:
@@ -1056,8 +911,7 @@ def _document_fields(gold, compose, log=None, unresolved=None, setting=None):
                 c["operator"], s, t, c.get("leak") or 0.0)
             fuzzy = rec.get("reason") or ""
             key = (part, c["target"])
-            edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
-                                                       use_fuzzy=rr)
+            edescs[key] = describe.compose_description(tmpl, fuzzy)
             emeta[key] = dec(describe.constituent_numeric(
                 c["operator"], s, t, c.get("leak") or 0.0), tmpl, fuzzy)
     # gate edges (the gate node -> the target of the edge it modulates)
@@ -1067,8 +921,7 @@ def _document_fields(gold, compose, log=None, unresolved=None, setting=None):
         tmpl = gt.get("gate_template") or describe.gate_template(gt, g, s, t)
         fuzzy = gt.get("gate_reason") or ""
         key = (gt["node"], gt["target"])
-        edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
-                                                   use_fuzzy=rr)
+        edescs[key] = describe.compose_description(tmpl, fuzzy)
         emeta[key] = dec(describe.gate_numeric(gt, g, s, t), tmpl, fuzzy)
     # evidence: the node is named by its observation; the claim -> evidence
     # edge carries the report's bearing on its claim
@@ -1086,8 +939,7 @@ def _document_fields(gold, compose, log=None, unresolved=None, setting=None):
         tmpl = ev.get("observation_template") or describe.evidence_template(ev, cq)
         fuzzy = ev.get("observation_effect") or ""
         key = (cid, ev["id"])
-        edescs[key] = describe.compose_description(tmpl, fuzzy, use_template=rt,
-                                                   use_fuzzy=rr)
+        edescs[key] = describe.compose_description(tmpl, fuzzy)
         emeta[key] = dec(describe.evidence_numeric(ev, cq), tmpl, fuzzy)
     evidence_edge = {cid: (cid, ev["id"]) for cid, ev in (gold.get("evidence") or {}).items()}
     for (kind, ref), lines in (unresolved or {}).items():
@@ -1116,6 +968,15 @@ def mock_blurb(nid, prior):
     return f"{nid} ledger sets {nid} this at {nid} near {p}% {nid}"
 
 
+#: the oracle mock's debate: a bank-shaped topic whose hypothesis follows the
+#: mock's "claim <id> holds" pattern (invented topics were retired on
+#: 2026-11-05; the mock used to invent exactly this one). Offline runs and
+#: tests pass it as `seed_topic`.
+MOCK_TOPIC = {"id": "mock", "hypothesis": "claim hypothesis holds",
+              "hypothesis_neg": "claim hypothesis holds",
+              "world": "(mock world)", "tone": "neutral"}
+
+
 def oracle_mock(graph, plan_gates=True):
     """An oracle that derives correct outputs from the graph, so the whole
     decoration orchestration (topic, annotation, reasons, blurbs, gates)
@@ -1129,27 +990,26 @@ def oracle_mock(graph, plan_gates=True):
         graph = causal_graph.coerce_skeleton(graph)
 
     from .schemas import (
+        BlurbList,
         BranchHint,
         BranchPlan,
-        ChunkBlurbs,
-        ChunkConstituentTexts,
-        ChunkEdgeFactors,
-        ChunkEvidence,
-        ChunkGateTexts,
         ConstituentText,
+        ConstituentTextList,
         CouplingVerdict,
+        EdgeFactorList,
         EdgeFactors,
         EvidenceEstimate,
         EvidenceFactorEstimate,
+        EvidenceList,
         FactorEstimate,
         GateText,
+        GateTextList,
         IndependenceVerdict,
         NodeAnnotationWithFactors,
         NodeBlurb,
         NodeEvidence,
         NodeProp,
         RestatementVerdict,
-        TopicCore,
     )
     nmap = {n["id"]: n for n in graph["nodes"]}
     # the two factors per edge, the gated pairs, the evidence rows — the
@@ -1178,7 +1038,7 @@ def oracle_mock(graph, plan_gates=True):
         if kind == "edge_reasons":
             pairs = list(zip(re.findall(r"source (\S+)", user),
                              re.findall(r"target (\S+)", user)))
-            return ChunkEdgeFactors(reasons=_factor_reasons(pairs))
+            return EdgeFactorList(reasons=_factor_reasons(pairs))
         if kind == "evidence":
             # the claims to write come first; the case's other claims and
             # the reports already on file follow in their own sections
@@ -1199,12 +1059,12 @@ def oracle_mock(graph, plan_gates=True):
                     effect_if_absent=f"such a report is near "
                                      f"{e['p_if_not'] * 100:.0f}% likely to appear "
                                      f"if it does not")
-            return ChunkEvidence(evidence=[_ev(i) for i in ids if i in eev])
+            return EvidenceList(evidence=[_ev(i) for i in ids if i in eev])
         if kind == "gate_texts":
             keys = re.findall(r"- gate (\S+): .*?\n\s+modulates the link from "
                               r"cause (\S+) .*? to outcome (\S+) ", user,
                               flags=re.S)
-            return ChunkGateTexts(gates=[GateText(
+            return GateTextList(gates=[GateText(
                 gate=g, source=s, target=t,
                 if_true=_mock_factor_clause(egate[(g, s, t)][0], True),
                 if_false=_mock_factor_clause(egate[(g, s, t)][1], False))
@@ -1214,7 +1074,7 @@ def oracle_mock(graph, plan_gates=True):
             # and the whole only), worded per the whole's operator
             t = re.search(r"The whole (\S+): ", user).group(1)
             parts = re.findall(r"^\s+- part (\S+): \"", user, flags=re.M)
-            return ChunkConstituentTexts(constituents=[ConstituentText(
+            return ConstituentTextList(constituents=[ConstituentText(
                 source=s, target=t,
                 text=(f"part {s} holding is enough for the whole {t} here"
                       if conj_op.get(t) == "or" else
@@ -1272,7 +1132,7 @@ def oracle_mock(graph, plan_gates=True):
             return CredenceEstimate(probability=float(p.group(1)) / 100 if p else 0.5)
         if kind == "prior_blurbs":
             ids = re.findall(r"- (\S+) \((?:INTERNAL|ROOT)", user)
-            return ChunkBlurbs(blurbs=[NodeBlurb(
+            return BlurbList(blurbs=[NodeBlurb(
                 node_id=i, blurb=mock_blurb(i, nmap[i].get("credence", 0.5)))
                 for i in ids])
         if kind == "qc_restatement":
@@ -1296,11 +1156,6 @@ def oracle_mock(graph, plan_gates=True):
             from .schemas import ObservationIndependence
             return ObservationIndependence(bears_beyond=False,
                                            restates_claim=False)
-        if kind == "topic":
-            # hypothesis follows the mock's "claim <id> holds" pattern like
-            # every other node's proposition
-            return TopicCore(hypothesis="claim hypothesis holds",
-                             world="(mock world)", tone="neutral")
         if kind in ("branches", "branches_replan"):
             from . import slots as slot_sketch
             from .schemas import GateHint, SlotEntry
@@ -1533,68 +1388,25 @@ def main():
     ap.add_argument("graph")
     ap.add_argument("-o", "--out", default="llm_out",
                     help="output directory")
-    ap.add_argument("--world", dest="domain_hint", default=None)
-    ap.add_argument("--tone", dest="tone_hint", default=None)
     ap.add_argument("--effort", choices=["low", "medium", "high"],
                     default="medium",
-                    help="provider reasoning effort for every client "
-                         "(adaptive-thinking effort on Anthropic, "
-                         "reasoning_effort on groq). Default medium; low "
+                    help="reasoning effort for every call whose kind has none "
+                         "of its own (client.KIND_EFFORT). Default medium; low "
                          "cuts per-call latency substantially — judge "
                          "quality at low is unmeasured, A/B before "
                          "trusting")
     ap.add_argument("--concurrency", type=int, default=8,
                     help="max parallel API calls per stage wave")
-    ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"], default="fuzzy",
-                    help="'fuzzy' (default): the full pipeline — blurbs and "
-                         "reason pairs generated and blind-QC-gated on top "
-                         "of the propositions. 'nonfuzzy': the proposition "
-                         "core only — no prior/LR text generation and none "
-                         "of the QC related to those two; the gold graph "
-                         "carries template-only fuzzy")
     ap.add_argument("--hypothesis", default=None,
                     help="(probability-flow 1.x documents) the variable id "
                          "under debate, when the document does not name "
                          "one in its `hypothesis` field")
-    ap.add_argument("--evidence-observed", choices=("true", "document", "none"),
-                    default="true",
-                    help="(1.x documents) which outcome each virtual-evidence "
-                         "text is written for: true = the report is on file "
-                         "and observed positive (the game's rule; default); "
-                         "document = the recorded outcome; none = unknown, "
-                         "both outcomes worded")
-    ap.add_argument("--relation-template", action=argparse.BooleanOptionalAction,
-                    default=True,
-                    help="include the deterministic strength sentence in edge "
-                         "fuzzy text (default on)")
-    ap.add_argument("--relation-reason", action=argparse.BooleanOptionalAction,
-                    default=True,
-                    help="include the LLM-written two-clause reason pair in "
-                         "edge fuzzy text (default on); with --relation-template "
-                         "the fuzzy is '{reasons} Overall, {template}'. The "
-                         "pair is generated, gated, and stored on every "
-                         "causal edge (relation_template / relation_reason) "
-                         "whichever flags are set")
-    ap.add_argument("--credence-template", action=argparse.BooleanOptionalAction,
-                    default=True,
-                    help="include the deterministic prior sentence in node "
-                         "fuzzy text (default on)")
-    ap.add_argument("--credence-reason", action=argparse.BooleanOptionalAction,
-                    default=True,
-                    help="include the LLM-written source-credibility blurb "
-                         "in node fuzzy text (default on); with "
-                         "--credence-template the fuzzy is '{blurb} Overall, "
-                         "{template}'. The blurb is generated, gated, and "
-                         "stored on every eligible node (credence_template / "
-                         "credence_reason) whichever flags are set")
     ap.add_argument("--negate-hypothesis", action=argparse.BooleanOptionalAction,
                     default=None,
                     help="force the hypothesis's framing: --negate-hypothesis = "
                          "a negation containing 'not', --no-negate-hypothesis = "
-                         "affirmative. Default: a 50/50 coin per run "
-                         "(deterministic under --seed). Bank topics use "
-                         "their hand-written hypothesis_neg; invented "
-                         "topics get the negation framing prompt")
+                         "affirmative (the bank topic's hand-written "
+                         "hypothesis_neg). Default: a 50/50 coin per run")
     ap.add_argument("--min-node-text-length", type=int, default=8,
                     metavar="N", help="minimum proposition length in words, "
                                       "as STATED to the model (default 8; "
@@ -1628,36 +1440,11 @@ def main():
                          "for deferred findings never attempted; 0 judges "
                          "and reports only. A single N means N,N,N.")
     ap.add_argument("--topic", default=None,
-                    help="seed the debate from a topics.py topic id")
-    ap.add_argument("--seed", type=int, default=None,
-                    help="reproducibility seed: when --topic is not given, "
-                         "deterministically PICK a bank debate "
-                         "(topics.pick). NOTE: only the debate "
-                         "(hypothesis/world/tone) is pinned — LLM outputs still vary "
-                         "(adaptive thinking forces temperature=1; the API has "
-                         "no sampling seed).")
-    ap.add_argument("--provider", choices=["anthropic", "groq"],
-                    default=_DEF_PROVIDER,
-                    help="LLM provider (native orchestral). anthropic → "
-                         f"{_DEF_MODEL} (adaptive thinking); groq → "
-                         "openai/gpt-oss-120b (cheap/fast open models). "
-                         f"Default: {_DEF_PROVIDER} (generation and all "
-                         "gates except restatement — see --judge-provider). "
-                         "Reads the provider's key from the env "
-                         "(ANTHROPIC_API_KEY / GROQ_API_KEY); errors "
-                         "clearly if it's missing.")
+                    help="the debate: a topics.py topic id (required unless "
+                         "--topic-file is given or a saved run resumes)")
     ap.add_argument("--model", default=None,
-                    help=f"model id (default: {_DEF_MODEL} when the "
-                         f"provider is {_DEF_PROVIDER}, else that provider's "
-                         "default model; e.g. "
-                         "claude-haiku-4-5-20251001). Models without adaptive "
-                         "thinking are called plainly.")
-    ap.add_argument("--batch", action="store_true",
-                    help="route all calls through the provider's batch API "
-                         "at 50%% token cost (Anthropic Message Batches / "
-                         "Groq Batch API). Each pipeline stage becomes one "
-                         "batch round trip, so wall time rises. No API log "
-                         "CSV in this mode.")
+                    help=f"model id (default: {_DEF_MODEL}). Models without "
+                         "adaptive thinking are called plainly.")
     ap.add_argument("--resume", action="store_true",
                     help="resume from <out>/decoration_checkpoint.json if "
                          "present and matching this graph: annotation, "
@@ -1680,7 +1467,7 @@ def main():
                          "new <out>/api_log_<YYYYMMDD-HHMMSS>.csv per run)")
     ap.add_argument("--review", action=argparse.BooleanOptionalAction,
                     default=False,
-                    help="stage 4, the whole-graph review: per round, one "
+                    help="stage 3, the whole-graph review: per round, one "
                          "review of the whole decorated graph, its edits "
                          "(numbers first), then every check over the new "
                          "graph and a fresh final review; up to "
@@ -1721,39 +1508,24 @@ def main():
         raise SystemExit(preflight_report(bad))
     seed_topic = None
     given = read_topic_file(args.topic_file) if args.topic_file else None
-    if given is None and (args.topic or args.seed is not None):
+    if given is None and args.topic:
         from . import topics
-        if args.topic:
-            seed_topic = topics.get(args.topic)
-        else:
-            random.seed(args.seed)              # any future RNG, deterministic
-            seed_topic = topics.pick(args.seed)
-            print(f"[seed {args.seed}] debate: "
-                  f"{seed_topic['hypothesis']}", flush=True)
-    if args.model is None and args.provider == _DEF_PROVIDER:
+        seed_topic = topics.get(args.topic)
+    elif given is None and args.mock:
+        seed_topic = MOCK_TOPIC
+    if args.model is None:
         args.model = _DEF_MODEL
     run_ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     log_path = args.log_path or str(Path(args.out) / f"api_log_{run_ts}.csv")
-    if args.mock:
-        if args.batch:
-            print("(--batch ignored under --mock)", flush=True)
-        client = LLMClient(provider=args.provider, model=args.model,
-                           effort=args.effort,
-                           mock=oracle_mock(graph), log_path=log_path)
-    elif args.batch:
-        from .batch_client import BatchLLMClient
-        client = BatchLLMClient(provider=args.provider, model=args.model,
-                                effort=args.effort,
-                                log=lambda m: print(m, flush=True))
-    else:
-        client = LLMClient(provider=args.provider, model=args.model,
-                           effort=args.effort, log_path=log_path)
+    client = LLMClient(provider=_DEF_PROVIDER, model=args.model,
+                       effort=args.effort, log_path=log_path,
+                       mock=oracle_mock(graph) if args.mock else None)
 
     # per-task model routing (see client.ModelRouter)
     models = None
     if args.models:
-        if args.mock or args.batch:
-            print("(--models ignored under --mock/--batch)", flush=True)
+        if args.mock:
+            print("(--models ignored under --mock)", flush=True)
         else:
             models = json.loads(args.models)
 
@@ -1766,12 +1538,7 @@ def main():
     checkpoint_path = str(out / "decoration_checkpoint.json")
 
     res = run(client, graph, seed_topic=seed_topic,
-              domain_hint=args.domain_hint, tone_hint=args.tone_hint,
               concurrency=args.concurrency,
-              fuzzy=(args.mode == "fuzzy"),
-              relation_template=args.relation_template, relation_reason=args.relation_reason,
-              credence_template=args.credence_template,
-              credence_reason=args.credence_reason,
               min_node_words=args.min_node_text_length or None,
               max_node_words=args.max_node_text_length or None,
               negate_hypothesis=args.negate_hypothesis,
@@ -1780,7 +1547,6 @@ def main():
               checkpoint_path=checkpoint_path, resume=args.resume,
               log=stream,
               hypothesis=args.hypothesis, topic=given,
-              evidence_observed=args.evidence_observed,
               review=args.review, review_seed=args.review_seed,
               review_rounds=args.review_rounds,
               plan_fidelity=args.plan_fidelity,

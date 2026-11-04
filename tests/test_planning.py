@@ -1,8 +1,8 @@
-"""Planning the case: topics, strands and gate strands, chunking, the effect
-side, and gate phrasing.
+"""Planning the case: topics, strands and gate strands, the claim order,
+the effect side, and gate phrasing.
 
 Sections, one per former test file: test_topics.py,
-test_gate_subtopics.py, test_chunking.py, test_downstream.py,
+test_gate_subtopics.py, the claim order (was test_chunking.py), test_downstream.py,
 test_side_effects.py, test_gating_phrasing.py."""
 import json
 import random
@@ -15,7 +15,6 @@ import pytest
 
 from nl_wrapper import (
     annotate,
-    chunking,
     gating,
     pf_core,
     pipeline,
@@ -25,7 +24,7 @@ from nl_wrapper import (
     topic_select,
     topics,
 )
-from nl_wrapper import chunking as B
+from nl_wrapper import structure as S
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import (
     BranchPlan,
@@ -562,7 +561,7 @@ def test_claim_writers_see_only_their_own_planned_material():
             return base(kind=kind, schema=schema, system=system, user=user)
 
         pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
-                     qc=False)
+                     qc=False, seed_topic=pipeline.MOCK_TOPIC)
         assert not any(k.startswith("annotate_edges_") for k in kinds)
         assert len(prompts) == len(graph["nodes"]) - 1
         for nid, (system, user) in prompts.items():
@@ -582,8 +581,8 @@ def test_claim_writers_see_only_their_own_planned_material():
         assert "YOUR STRAND'S OTHER CLAIMS:" in u5
 
 
-# ── from test_chunking.py ──────────────────────────────────────────────────────────
-# Offline checks for chunking.chunk_graph (no API).
+# ── the claim order (structure.claim_order) ─────────────────────────────────
+# Offline checks of the order the claims are written in (no API).
 
 def _hyp(nid="hypothesis"):
     return {"id": nid, "hypothesis": True, "credence": 0.5}
@@ -600,48 +599,28 @@ def _e(s, t, lr=3.0, uc=None):
     return d
 
 
-def check(graph, chunks, hyp, *, min_size=3):
-    """The partition invariants: every node owned once, the hypothesis alone
-    in its chunk, and a chunk under `min_size` only when it is a MAIN branch
-    with no mergeable same-component neighbour (gate sub-args always fold
-    into the head's chunk)."""
-    par, ch = {}, {}
-    for e in graph["edges"]:
-        par.setdefault(e["target"], []).append(e["source"])
-        ch.setdefault(e["source"], []).append(e["target"])
-    owned = [n for c in chunks for n in c["own"]]
-    assert sorted(owned) == sorted(n["id"] for n in graph["nodes"])
-    assert sum(c["own"] == [hyp] for c in chunks) == 1
-    om = {n: i for i, c in enumerate(chunks) for n in c["own"]}
-    for i, c in enumerate(chunks):
-        if c["own"] == [hyp] or len(c["own"]) >= min_size:
-            continue
-        assert c["comp"] == "main", f"{c['id']} gate sub-arg left small"
-        nb = {om[x] for n in c["own"] for x in par.get(n, []) + ch.get(n, [])
-              if x in om and om[x] != i}
-        assert not [j for j in nb if chunks[j]["own"] != [hyp]
-                    and chunks[j]["comp"] == c["comp"]], f"{c['id']} mergeable"
+def check_order(graph):
+    """Every claim once, the hypothesis first, every `write_after`
+    dependency before its claim. Returns the order."""
+    order = S.claim_order(graph)
+    assert sorted(order) == sorted(n["id"] for n in graph["nodes"])
+    assert order[0] == pf_core.hypothesis_id(graph["nodes"])
+    pos = {n: i for i, n in enumerate(order)}
+    for n, deps in S.write_after(graph).items():
+        for d in deps:
+            assert pos[d] < pos[n], (d, n)
+    return order
 
 
-def _owner(chunks):
-    return {n: c for c in chunks for n in c["own"]}
-
-
-def test_split():
-    """An intermediate A (NOT the hypothesis) with a 5-node and a 3-node
-    branch: A joins the 3-branch, the 5-branch is its own chunk."""
-    nodes = [_hyp("R"), _node("A")] + [_node(x) for x in
-             ["P1", "Q1", "Q2", "Q3", "Q4",     # 5-cone
-              "P2", "R1", "R2"]]                  # 3-cone
-    edges = [_e("A", "R"),
-             _e("Q4", "Q3"), _e("Q3", "Q2"), _e("Q2", "Q1"), _e("Q1", "P1"),
-             _e("P1", "A"),
-             _e("R2", "R1"), _e("R1", "P2"), _e("P2", "A")]
-    graph = {"nodes": nodes, "edges": edges}
-    hyp, chunks = B.chunk_graph(graph, max_size=5)
-    check(graph, chunks, hyp)
-    assert sorted(sorted(c["own"]) for c in chunks) == [
-        ["A", "P2", "R1", "R2"], ["P1", "Q1", "Q2", "Q3", "Q4"], ["R"]]
+def test_claims_are_written_strand_by_strand():
+    """Two cause strands, then the effect strand; each from the hypothesis
+    outward (an outcome before its causes on the cause side)."""
+    nodes = [_hyp("H")] + [_node(x) for x in ["X0", "X1", "X2", "Y0", "Y1", "E0", "E1"]]
+    edges = [_e("X0", "H"), _e("X1", "X0"), _e("X2", "X1"),
+             _e("Y0", "H"), _e("Y1", "Y0"),
+             _e("H", "E0"), _e("E0", "E1")]
+    order = check_order({"nodes": nodes, "edges": edges})
+    assert order == ["H", "X0", "X1", "X2", "Y0", "Y1", "E0", "E1"]
 
 
 _NESTED = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in
@@ -653,73 +632,41 @@ _NESTED = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in
 @pytest.mark.parametrize("graph", [
     json.loads((Path(__file__).resolve().parent.parent
                 / "examples" / "example-graph.json").read_text()),
-    _NESTED,                     # degenerate: small but unmergeable chunks
+    _NESTED,
 ], ids=["example", "nested"])
-def test_gate_heads_are_owned_by_the_gated_edges_source_chunk(graph):
-    """Edges are narrated source-side, so a gate node's HEAD is owned by the
-    chunk owning the gated edge's SOURCE — nested gates included."""
-    hyp, chunks = B.chunk_graph(graph, max_size=5)
-    check(graph, chunks, hyp)
-    owner = _owner(chunks)
+def test_a_gate_is_written_after_the_link_it_gates(graph):
+    """A gate claim comes after the narrator of the link it gates (the
+    link's source on the cause side), nested gates included, and its
+    strand right after the strand it attacks."""
+    order = check_order(graph)
+    pos = {n: i for i, n in enumerate(order)}
+    keys, strand_of = S.claim_strands(graph)
     gated = [e for e in graph["edges"] if e.get("gate_id")]
     assert gated
     for e in gated:
-        host = owner[e["source"]]
-        assert e["gate_id"] in host["own"]
-        assert (e["source"], e["target"], e["gate_id"]) in host["gatings"]
+        assert pos[e["source"]] < pos[e["gate_id"]]
+        host = strand_of[e["source"]]
+        assert strand_of[e["gate_id"]][:len(host)] == host   # right after its host
 
 
-def test_conjunctions():
-    """A noisy-AND source set is an ATOMIC narration unit."""
-    # deep enough that plain d-sep chunking would tear a/b apart: without the
-    # cluster union each conjunct + its 3-node chain is its own branch.
-    nodes = [_hyp("hypothesis")] + [_node(x) for x in
-             ["t", "a", "a1", "a2", "b", "b1", "b2"]]
-    edges = [_e("t", "hypothesis"),
-             _e("a1", "a"), _e("a2", "a1"),
-             _e("b1", "b"), _e("b2", "b1")]
-    graph = {"nodes": nodes, "edges": edges,
-             "conjunctions": [{"sources": ["a", "b"], "target": "t",
-                               "lr": 6.0, "leak": 0.05, "rule": None}]}
-    hyp, chunks = B.chunk_graph(graph, max_size=5)
-    check(graph, chunks, hyp)
-    owner = _owner(chunks)
-    assert owner["a"] is owner["b"], "conjunct heads split across chunks"
-    assert owner["t"] is owner["a"], "a non-hyp target is co-owned with its members"
-    assert set(owner["a"]["conjunctions"][0]["sources"]) == {"a", "b"}
-    assert all("conjunctions" in c for c in chunks)   # empty list elsewhere
-
-    # a group straight into the hypothesis (owned elsewhere): the source
-    # chunk heads into the target; the hypothesis' chunk sees them as inputs
-    graph2 = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in ["a", "b", "a1", "b1"]],
-              "edges": [_e("a1", "a"), _e("b1", "b")],
-              "conjunctions": [{"sources": ["a", "b"], "target": "hypothesis",
-                                "lr": 4.0, "leak": 0.0, "rule": "joint rule"}]}
-    hyp2, chunks2 = B.chunk_graph(graph2, max_size=5)
-    check(graph2, chunks2, hyp2)
-    owner2 = _owner(chunks2)
-    src = owner2["a"]
-    assert owner2["a"] is owner2["b"]
-    assert "hypothesis" in src["targets"] and {"a", "b"} <= set(src["head"])
-    assert {"a", "b"} <= set(owner2["hypothesis"]["inputs"])
-
-    # overlapping groups chain into ONE atomic cluster: {a,b}=>t1, {b,c}=>t2
-    graph3 = {"nodes": [_hyp("hypothesis")] + [_node(x) for x in ["t1", "t2", "a", "b", "c"]],
-              "edges": [_e("t1", "hypothesis"), _e("t2", "hypothesis")],
-              "conjunctions": [
-                  {"sources": ["a", "b"], "target": "t1", "lr": 3.0,
-                   "leak": 0.0, "rule": None},
-                  {"sources": ["b", "c"], "target": "t2", "lr": 3.0,
-                   "leak": 0.0, "rule": None}]}
-    hyp3, chunks3 = B.chunk_graph(graph3, max_size=5)
-    check(graph3, chunks3, hyp3)
-    owner3 = _owner(chunks3)
-    assert owner3["a"] is owner3["b"] is owner3["c"]
-    assert owner3["t1"] is owner3["t2"] is owner3["a"]
+def test_a_definition_is_written_whole_first_on_the_cause_side():
+    """Cause side: the whole before its parts (each part written to fit the
+    whole it defines). Effect side: the parts before the whole (a joint
+    effect is written after its causes, closed over exactly them)."""
+    nodes = [_hyp("H")] + [_node(x) for x in ["t", "a", "b", "w", "p", "q"]]
+    graph = {"nodes": nodes,
+             "edges": [_e("t", "H"), _e("H", "p"), _e("H", "q")],
+             "conjunctions": [
+                 {"sources": ["a", "b"], "target": "t", "operator": "and", "leak": 0.0},
+                 {"sources": ["p", "q"], "target": "w", "operator": "or", "leak": 0.0}]}
+    order = check_order(graph)
+    pos = {n: i for i, n in enumerate(order)}
+    assert pos["t"] < pos["a"] and pos["t"] < pos["b"]
+    assert pos["p"] < pos["w"] and pos["q"] < pos["w"]
 
 
 # ── from test_downstream.py ────────────────────────────────────────────────────────
-# Effect cones below the hypothesis: geometry (pf_core), chunking,
+# Effect cones below the hypothesis: geometry (pf_core), the claim order,
 # hypothesis-outward ordering across both sides, the effect-side
 # annotation calls (incoming edges written at the effect), decoration
 # ownership by narrator, the gate geometry with the hypothesis as a cut
@@ -761,7 +708,7 @@ def test_effect_side_geometry():
     """Effects, narrators, effect cones and d-separated child groups."""
     down = pf_core.downstream_ids(GRAPH["nodes"], GRAPH["edges"])
     assert down == DOWN                       # co-causes are NOT effects
-    narr = chunking.narrators(GRAPH)
+    narr = S.narrators(GRAPH)
     for e in GRAPH["edges"]:
         k = (e["source"], e["target"])
         if e["target"] in DOWN:
@@ -770,7 +717,7 @@ def test_effect_side_geometry():
             assert narr[k] == e["source"], k  # written at the cause
     assert HYP not in narr.values()           # never a narrator
     # the cause-only fixture is untouched: every edge source-narrated
-    assert all(v == k[0] for k, v in chunking.narrators(UP_ONLY).items())
+    assert all(v == k[0] for k, v in S.narrators(UP_ONLY).items())
     assert pf_core.downstream_ids(UP_ONLY["nodes"], UP_ONLY["edges"]) == set()
     edges, all_ids = GRAPH["edges"], {n["id"] for n in GRAPH["nodes"]}
     a = pf_core.downstream_cone("node-20", edges, all_ids, HYP)
@@ -794,39 +741,26 @@ def test_upstream_cause_of_an_effect_stays_on_the_cause_side():
                     "lr": 4.0},
                    {"id": "e3", "source": "a", "target": "e",
                     "lr": 2.0}]}
-    narr = chunking.narrators(g)
+    narr = S.narrators(g)
     assert narr == {("a", "hypothesis"): "a", ("hypothesis", "e"): "e",
                     ("a", "e"): "e"}
     all_ids = {"hypothesis", "a", "e"}
     assert pf_core.downstream_cone("e", g["edges"], all_ids, HYP) == {"e"}
-    _, chunks = chunking.chunk_graph(g)
-    own = {n: c for c in chunks for n in c["own"]}
-    assert own["a"]["side"] == "up" and own["e"]["side"] == "down"
-    assert own["e"]["targets"] == ["a", "hypothesis"]
+    # the effect is written against both its causes
+    order = check_order(g)
+    assert order.index("e") > order.index("a")
 
 
-def test_chunk_graph_covers_both_sides_once():
-    hyp, chunks = chunking.chunk_graph(GRAPH)
-    owned = [n for c in chunks for n in c["own"]]
-    assert sorted(owned) == sorted(n["id"] for n in GRAPH["nodes"])
-    assert chunks[0]["own"] == [HYP] and chunks[0]["targets"] == []
-    by_node = {n: c for c in chunks for n in c["own"]}
-    for n in DOWN | CO_CAUSES:
-        assert by_node[n]["side"] == "down", n
-    for n in ("node-1", "node-9", "node-14", "node-6"):
-        assert by_node[n]["side"] == "up"
-    # an effect chunk is written against the hypothesis (its cause)
-    assert by_node["node-20"]["targets"] == [HYP]
-    assert by_node["node-24"]["targets"] == [HYP]
-    # the gate node of hypothesis -> node-20 lives with the NARRATOR
-    assert by_node[UC_DOWN] is by_node["node-20"]
-    assert (HYP, "node-20", UC_DOWN) in by_node["node-20"]["gatings"]
-    # cause-only chunking is byte-identical to before (side "up" added)
-    _, old = chunking.chunk_graph(UP_ONLY)
-    assert all(c["side"] == "up" for c in old)
-    assert [c["own"] for c in old] == [c["own"] for c in chunks[:len(old)]]
+def test_the_claim_order_covers_both_sides_once():
+    order = check_order(GRAPH)
+    pos = {n: i for i, n in enumerate(order)}
+    # the whole cause side before the effect strands
+    up = [n for n in order[1:] if n not in DOWN | CO_CAUSES | {UC_DOWN}]
+    assert max(pos[n] for n in up) < min(pos[n] for n in DOWN)
+    # the gate of hypothesis -> node-20 after that link's narrator
+    assert pos["node-20"] < pos[UC_DOWN]
     # the strands: cause strands first, then the effect strands
-    bs = chunking.top_level_branches(GRAPH)
+    bs = S.top_level_branches(GRAPH)
     sides = [(b["branch_id"], b["side"]) for b in bs]
     assert sides[:4] == [("node-1", "up"), ("node-14", "up"),
                          ("node-6", "up"), ("node-9", "up")]
@@ -841,7 +775,7 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     side), and each effect's call writes its incoming edges."""
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 log=lambda *a, **k: None)
+                 log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     ann = [(k, u) for k, _, u in prompts if k == "annotate_edges"]
     calls = [re.search(r"proposition for (\S+)\s+ONLY", u).group(1)
              for _, u in ann]
@@ -880,7 +814,7 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
 def test_every_edge_is_seeded_and_owned_by_its_narrator():
     kinds = []
     res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     n_def = len(GRAPH["edges"])
     assert sum("relation_reason" in e for e in res["gold"]["edges"]) == n_def
     assert kinds.count("edge_reasons") == 0          # all seeded
@@ -893,15 +827,16 @@ def test_every_edge_is_seeded_and_owned_by_its_narrator():
     # every claim, the hypothesis included, lands a starting-credence blurb
     nodes = {n["id"]: n for n in res["gold"]["nodes"]}
     assert all("credence_reason" in nodes[n] for n in ("node-21", "node-22", HYP))
-    # step-3 ownership: a chunk generates the edges it narrates
-    _, chunks = chunking.chunk_graph(GRAPH)
-    c20 = next(c for c in chunks if "node-20" in c["own"])
+    # step-3 ownership: a claim's call writes the edges it narrates
     topic = SimpleNamespace(world="w", tone="t")
-    out = reasons.edge_reasons_chunk(
-        LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH, c20,
+    out = reasons.claim_relations(
+        LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH, "node-20",
         res["glossary"], topic)
-    assert set(out) == {(HYP, "node-20"), ("node-20", "node-21"),
-                        ("node-22", "node-21")}
+    assert set(out) == {(HYP, "node-20")}
+    out = reasons.claim_relations(
+        LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH, "node-21",
+        res["glossary"], topic)
+    assert set(out) == {("node-20", "node-21"), ("node-22", "node-21")}
 
 
 def test_dependence_through_the_hypothesis_is_modelled_for_the_variety_nets():
@@ -932,7 +867,7 @@ def test_dependence_through_the_hypothesis_is_modelled_for_the_variety_nets():
     gl["node-21"] = "claim node-21 holds"
     gl["node-20"] = "claim node-20 holds"
     causes = sorted({e["source"] for e in GRAPH["edges"] if e["target"] == HYP})
-    strands = chunking.top_level_branches(GRAPH)
+    strands = S.top_level_branches(GRAPH)
     by_strand = {}
     for b in strands:
         for h in b["heads"]:
@@ -967,7 +902,8 @@ def test_coparent_gate_never_rewrites_the_hypothesis():
                                      r"(\S+) currently", user).group(1))
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), GRAPH, log=lambda *a, **k: None, qc_pass1_records=True)
+    res = pipeline.run(LLMClient(mock=stub), GRAPH, log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["coparent_gate"]
     assert rep["failures"] and rep["failures"][0]["target"] == "node-24"
     assert repairs == ["node-26"]
@@ -978,8 +914,8 @@ def test_coparent_gate_never_rewrites_the_hypothesis():
 # ── from test_side_effects.py ──────────────────────────────────────────────────────
 # Side effects: outcomes hanging off cause-side claims that are effects of
 # neither the hypothesis nor a gate node (pf 1.3's generator grows them
-# freely — the first generated graph crashed chunking with an unowned node).
-# They are effect-side nodes: chunked in their own cone grown away from the
+# freely — the first generated graph crashed the old chunker with an unowned
+# node). They are effect-side nodes, in their own cone grown away from the
 # cause they hang off, narrated at their own call, in the strand of that
 # cause. Hand-made skeleton; no probability-flow needed.
 
@@ -1004,26 +940,21 @@ def _graph():
     return {"nodes": nodes, "edges": edges, "conjunctions": []}
 
 
-def test_side_effects_are_effect_side_nodes_chunked_in_their_causes_strand():
+def test_side_effects_are_effect_side_nodes_in_their_causes_strand():
     g = _graph()
     assert pf_core.cause_core(g) == {"H", "A", "R", "B"}
     assert pf_core.side_effects(g) == {"S", "S2"}          # W is a co-cause root
     assert pf_core.effect_side(g) == {"E", "S", "S2"}
     ((anchor, cone),) = pf_core.side_effect_cones(g)
     assert anchor == "A" and cone == {"S", "S2", "W"}
-    narr = chunking.narrators(g)
+    narr = S.narrators(g)
     assert narr[("A", "S")] == "S" and narr[("W", "S")] == "S"   # narrated at the effect
     assert narr[("S", "S2")] == "S2" and narr[("A", "H")] == "A"
-    # chunking owns every node (the first generated graph crashed here)
-    hyp, chunks = chunking.chunk_graph(g)
-    owned = [n for c in chunks for n in c["own"]]
-    assert sorted(owned) == sorted(n["id"] for n in g["nodes"])    # no orphan
-    assert len(owned) == len(set(owned))
-    side_chunk = next(c for c in chunks if "S" in c["own"])
-    assert side_chunk["side"] == "down" and side_chunk["kind"] == "main"
-    assert {"S", "S2", "W"} <= set(side_chunk["own"])
-    assert "A" in side_chunk["targets"]              # written against its cause
-    branches = chunking.top_level_branches(g)
+    # the claim order covers every node (the first generated graph crashed
+    # the old chunker here); a side effect is written against its cause
+    order = check_order(g)
+    assert order.index("A") < order.index("S") < order.index("S2")
+    branches = S.top_level_branches(g)
     a_branch = next(b for b in branches if "A" in b["cone"])
     assert {"S", "S2", "W"} <= a_branch["cone"]      # the strand of the cause
 
@@ -1063,11 +994,10 @@ def _skeleton(with_gates=True):
     return g
 
 
-def _lines(graph, nid, kind="gate", own=None, case=None):
-    chunk = {"id": "c", "kind": kind, "own": own or [nid], "conjunctions": []}
+def _lines(graph, nid, case=None):
     geo = annotate._Geometry(graph)
     return "\n".join(annotate._neighbourhood_lines(
-        graph, chunk, nid, case or {"H": 1, "A": 1, "C": 1, "E": 1}, geo))
+        graph, nid, case or {"H": 1, "A": 1, "C": 1, "E": 1}, geo))
 
 
 GATE_COMMON = ("speaks only to HOW the cause's influence",
@@ -1077,8 +1007,6 @@ GATE_COMMON = ("speaks only to HOW the cause's influence",
 @pytest.mark.parametrize("nid, kind, wants", [
     ("G1", "gate", ["it GATES edge e1 [A -> H] (removed", "SWITCHES"]),
     ("G2", "gate", ["it GATES edge e2 [C -> H] (strengthened", "AMPLIFIES",
-                    # the gate-strand line names what this chunk's gate does
-                    "GATES a causal link elsewhere", "strengthens it",
                     # a gate with its own weight is also a plain cause
                     "it is a CAUSE of H (edge e3"]),
     ("G3", "gate", ["it GATES edge e4 [H -> E] (reversed", "REVERSES"]),
@@ -1088,7 +1016,7 @@ GATE_COMMON = ("speaks only to HOW the cause's influence",
     ("E", "main", ["is GATED by G3: a separate claim that reverses this link"]),
 ])
 def test_neighbourhood_lines_follow_the_gate_effect(nid, kind, wants):
-    text = _lines(_skeleton(), nid, kind=kind)
+    text = _lines(_skeleton(), nid)
     for w in wants:
         assert w in text, w
     if kind == "gate":

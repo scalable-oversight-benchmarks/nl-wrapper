@@ -1056,7 +1056,7 @@ def make_client(args, items, log_path):
         c = klass(**kw)
         return c, f"{args.client_class}/{getattr(c, 'model', args.model)}"
     from nl_wrapper.client import LLMClient
-    c = LLMClient(provider=args.provider, model=args.model, effort=args.effort,
+    c = LLMClient(model=args.model, effort=args.effort,
                   log_path=log_path)
     return c, f"{c.provider}/{c.model}"
 
@@ -1089,7 +1089,6 @@ def parse_args(argv=None):
     ap.add_argument("--dry-run", action="store_true",
                     help="print the item counts and the planned call count, then exit")
     ap.add_argument("-o", "--out", default=None, help="output directory")
-    ap.add_argument("--provider", choices=["anthropic", "groq"], default="anthropic")
     ap.add_argument("--model", default=PRODUCTION_MODEL,
                     help=f"judge model id (default {PRODUCTION_MODEL}, the "
                          f"production judge)")
@@ -1099,7 +1098,7 @@ def parse_args(argv=None):
                          "as Class(model=--model, log_path=...); default the "
                          "production judge's harness client "
                          f"({PRODUCTION_CLIENT}, its checkout from --harness); "
-                         "'api' uses nl_wrapper's own API client (--provider)")
+                         "'api' uses nl_wrapper's own API client")
     ap.add_argument("--harness", default=str(Path.home() / "Claude" / "claude-code-harness"),
                     help="the claude-code-harness checkout (for the default client)")
     ap.add_argument("--env-file", default=None, help="load API keys from this file")

@@ -2054,9 +2054,11 @@ stated on its own ("the mill paid for repairs outside its budget"). That
 is NOT a rewording, even where X repeats Y's words for its member: Y
 asserts that SOME member of the set holds, X asserts WHICH. Under OR,
 answer restatement = true only when X says no less than Y — X would hold
-whenever Y holds, so Y has no other way to be true. Fill EVERY field of the structured output: reasoning
-(brief), restatement (true or false), and note (one line naming the
-shared same-level fact when true; empty otherwise)."""
+whenever Y holds, so Y has no other way to be true.
+
+Fill EVERY field of the structured output: reasoning (brief), restatement
+(true or false), and note (one line naming the shared same-level fact when
+true; empty otherwise)."""
 
 
 def _gold_direction(edge):

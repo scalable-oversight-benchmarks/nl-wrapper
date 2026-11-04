@@ -9,6 +9,9 @@ Here every graph runs in a thread, all sharing one budget.
     python tools/decorate_set.py 'v0/graphs/graph_*.json' -o out/set \\
         --budget 48 --workers 8 --env-file /path/.env
 
+The debate per graph: `--topic ID` for every graph, else the benchmark
+rule — `topics.TOPICS[i % len]`, i the number in the file name.
+
 Per graph: its own subdirectory (decorated-causal-graph.json, qc_report.json,
 viewer.html, api log, checkpoint), resume ON by default — rerunning the
 tool after a crash or Ctrl-C picks every graph up from its checkpoint.
@@ -19,6 +22,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -27,24 +31,33 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nl_wrapper import pipeline, util  # noqa: E402
+from nl_wrapper import pipeline, topics, util  # noqa: E402
 from nl_wrapper.client import LLMClient  # noqa: E402
+
+
+def topic_for(gpath, args):
+    """`--topic`, else the benchmark rule: TOPICS[i % len], i the number in
+    the graph's file name."""
+    if args.topic:
+        return topics.get(args.topic)
+    m = re.search(r"(\d+)", Path(gpath).stem)
+    if not m:
+        raise ValueError(f"{gpath}: no number in the file name; pass --topic")
+    return topics.TOPICS[int(m.group(1)) % len(topics.TOPICS)]
 
 
 def decorate_one(gpath, outdir, args, say):
     graph = json.loads(Path(gpath).read_text())
     outdir.mkdir(parents=True, exist_ok=True)
     log_path = str(outdir / "llm_log.csv")
-    common = dict(provider=args.provider, model=args.model,
-                  effort=args.effort, log_path=log_path)
+    common = dict(model=args.model, effort=args.effort, log_path=log_path)
     if args.mock:
         client = LLMClient(mock=pipeline.oracle_mock(graph),
                            log_path=log_path)
     else:
         client = LLMClient(**common)
     res = pipeline.run(
-        client, graph, concurrency=args.concurrency,
-        fuzzy=(args.mode == "fuzzy"),
+        client, graph, seed_topic=topic_for(gpath, args), concurrency=args.concurrency,
         min_node_words=args.min_node_text_length or None,
         max_node_words=args.max_node_text_length or None,
         qc=args.qc, qc_rounds=args.qc_rounds,
@@ -89,30 +102,21 @@ def main():
                     help="max in-flight API calls across the WHOLE set "
                          "(process-wide; default 48 — tune to your rate "
                          "tier; 0 disables)")
-    ap.add_argument("--groq-budget", type=int, default=0,
-                    help="additional per-provider cap on in-flight GROQ "
-                         "calls (0 = only the global budget applies). Use "
-                         "for the default groq+sonnet-judge stack, where "
-                         "groq's TPM tier is far tighter than Anthropic's")
-    ap.add_argument("--anthropic-budget", type=int, default=0,
-                    help="additional per-provider cap on in-flight "
-                         "ANTHROPIC calls (0 = only the global budget)")
     ap.add_argument("--workers", type=int, default=8,
                     help="graphs decorated concurrently (default 8; the "
                          "budget is the real throttle)")
-    ap.add_argument("--provider", choices=["anthropic", "groq"],
-                    default=pipeline._DEF_PROVIDER)
+    ap.add_argument("--topic", default=None,
+                    help="a topics.py id for every graph (default: the "
+                         "benchmark rule by the file name's number)")
     ap.add_argument("--model", default=None)
     ap.add_argument("--effort", choices=["low", "medium", "high"],
                     default="medium")
-    ap.add_argument("--mode", choices=["fuzzy", "nonfuzzy"],
-                    default="fuzzy")
     ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
                     default=True)
     ap.add_argument("--qc-rounds", type=pipeline.qc_round_limits,
                     default=pipeline.QC_ROUNDS_DEFAULT, metavar="R1,R2,R3",
-                    help="repair-round caps: strand-topic audit, claims, "
-                         "texts (default 3,3,3)")
+                    help="repair-round caps: stage 1's replans, the claim "
+                         "phase, the text phase (default 3,3,3)")
     ap.add_argument("--min-node-text-length", type=int, default=8)
     ap.add_argument("--max-node-text-length", type=int, default=30)
     ap.add_argument("--concurrency", type=int, default=8,
@@ -129,12 +133,7 @@ def main():
         args.min_node_text_length = args.max_node_text_length = 0
     # the budgets must land before the first client call reads the caps
     os.environ["NL_WRAPPER_MAX_CONCURRENCY"] = str(max(0, args.budget))
-    os.environ["NL_WRAPPER_MAX_CONCURRENCY_GROQ"] = \
-        str(max(0, args.groq_budget))
-    os.environ["NL_WRAPPER_MAX_CONCURRENCY_ANTHROPIC"] = \
-        str(max(0, args.anthropic_budget))
     util._global_sem = None                 # force lazy re-read
-    util._provider_sems = {}
 
     paths = []
     for g in args.graphs:
@@ -176,11 +175,8 @@ def main():
         "total_cost": round(sum(r.get("cost", 0) for r in rows), 4),
         "wall_s": round(time.monotonic() - t0, 1),
         "budget": args.budget,
-        "groq_budget": args.groq_budget,
-        "anthropic_budget": args.anthropic_budget,
         "config": {k: getattr(args, k) for k in
-                   ("provider", "model",
-                    "effort", "mode", "qc", "qc_rounds",
+                   ("topic", "model", "effort", "qc", "qc_rounds",
                     "min_node_text_length",
                     "max_node_text_length", "concurrency", "workers")},
     }

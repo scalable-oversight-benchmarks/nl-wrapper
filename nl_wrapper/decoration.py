@@ -1,4 +1,4 @@
-"""Stages 3-5 of the pipeline — DECORATION, in two QC phases around the
+"""Stage 2 after annotation — DECORATION, in two QC phases around the
 writing of the generated texts (user plan, 2026-10-16):
 
   CLAIMS — the zero-call claim screens (`STEP1_DETS`) and the claim gates
@@ -23,7 +23,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from . import annotate, causal_graph, chunking, edit_plan, gating, reasons, slots, strands
+from . import annotate, causal_graph, edit_plan, gating, reasons, slots, strands, structure
 from . import calibration as C
 from . import qc as qc_checks
 from .client import warm_wait
@@ -36,11 +36,20 @@ def _norm(s):
     return " ".join(s.lower().split())
 
 
-def build_glossary(chunks, annotations, topic, hyp_id):
-    g = {}
-    for c in chunks:
-        for p in annotations[c["id"]].propositions:
-            g[p.node_id] = p.proposition
+def point(phase, event):
+    """A check phase's checkpoint label — a run's start / end point
+    (docs/master-config-plan.md §6): `stage2.claims.round2` after round 2's
+    repairs, `stage2.claims.end` when the claims are frozen; the text
+    phase's end is stage 2's end, `stage2.end`."""
+    if event == "end":
+        return "stage2.end" if phase == "texts" else f"stage2.{phase}.end"
+    return f"stage2.{phase}.round{event}"
+
+
+def build_glossary(annotations, topic, hyp_id):
+    """{claim: its text}: the written claims (`annotations`, {nid: text})
+    and the hypothesis, which is fixed input."""
+    g = dict(annotations)
     g[hyp_id] = topic.hypothesis
     return g
 
@@ -227,7 +236,7 @@ KEEP = (" Change only what this finding names — keep your claim's other "
 
 def _route_negation(d, f):
     nn, o, rel = d.nrole(f["source"], f["target"])
-    if nn not in d.owner:
+    if nn not in d.claims:
         return []
     return [(("prop", nn), f"negation:{o}",
              f"- your proposition for {nn} is a near-{f['kind']} of {rel} "
@@ -242,7 +251,7 @@ def _route_negation(d, f):
 
 def _route_duplicate(d, f):
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [(("prop", nid), "duplicate",
              f"- your proposition for {nid} repeats another claim of the "
@@ -253,7 +262,7 @@ def _route_duplicate(d, f):
 
 def _route_dangling(d, f):
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [(("prop", nid), f"dangling:{f['phrase']}",
              f"- your proposition for {nid} contains {f['phrase']!r} — a "
@@ -265,7 +274,7 @@ def _route_dangling(d, f):
 
 def _route_verdict(d, f):
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [(("prop", nid), f"verdict:{f['phrase']}",
              f"- your proposition for {nid} rules on a causal question "
@@ -276,7 +285,7 @@ def _route_verdict(d, f):
 
 def _route_claim_inference(d, f):
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [(("prop", nid), "claim_inference",
              f"- your proposition for {nid} builds in an inference "
@@ -325,13 +334,13 @@ def _prop_variety_item(d, f, nid, other):
 def _route_prop_variety(d, f):
     nid = d.repair_pick(f["nodes"])
     other = next(n for n in f["nodes"] if n != nid)
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [_prop_variety_item(d, f, nid, other)]
 
 
 def _route_stale_frame(d, nid):
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [(("blurb", nid), "stale_frame",
              f"- the blurb frame for {nid} quotes outdated claim text; write "
@@ -340,7 +349,7 @@ def _route_stale_frame(d, nid):
 
 def _route_blurb_echo(d, f):
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [(("blurb", nid), "echo",
              f"- your blurb for {nid} only states its band ({f['text']!r}); "
@@ -356,10 +365,10 @@ def _route_blurb_variety(d, f):
     blurb family."""
     later = min(f["nodes"], key=lambda n: (
         d.repair_cost(d.vbase(n)),
-        -d.cidx.get(d.owner.get(d.vbase(n)), -1), n))
+        -d._rank(d.vbase(n)), n))
     other = next(x for x in f["nodes"] if x != later)
     nid = d.vbase(later)
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     if later.endswith(_EV_SUFFIX):
         return [(("evidence", nid), f"variety:{other}",
@@ -387,7 +396,7 @@ def _route_coparent(d, f):
     # the most-bound offending channel keeps its text, the rest are
     # replaced; the hypothesis is never rewritten
     return [_coparent_item(d, f, nid)
-            for nid in d.repair_rest(f["offending"]) if nid in d.owner]
+            for nid in d.repair_rest(f["offending"]) if nid in d.claims]
 
 
 def _route_gate_family(d, f):
@@ -399,7 +408,7 @@ def _route_gate_family(d, f):
                                gating.effect_of(d.graph, nid, s, t))
             + KEEP + d.terr(nid))
            for nid in (d.repair_rest(f["offending"]) if f.get("offending") else [])
-           if nid in d.owner]
+           if nid in d.claims]
     return out
 
 
@@ -416,7 +425,7 @@ def _cluster_item(d, f, late, keep):
 def _route_cluster(d, f):
     late = d.repair_pick(f["nodes"])
     keep = next(x for x in f["nodes"] if x != late)
-    if late not in d.owner:
+    if late not in d.claims:
         return []
     return [_cluster_item(d, f, late, keep)]
 
@@ -438,7 +447,7 @@ def _route_presupposition(d, f):
     rewrite the OUTCOME claim (whichever was written later), so it stands
     whether or not the cause holds."""
     s, t = f["source"], f["target"]
-    if t not in d.owner:
+    if t not in d.claims:
         return []
     said = f.get("presupposed") or ""
     words = f" (your words: {said!r})" if said else ""
@@ -455,7 +464,7 @@ def _route_restatement(d, f):
     if f.get("kind") == "presupposes":
         return _route_presupposition(d, f)
     nn, o, rel = d.nrole(f["source"], f["target"])
-    if nn not in d.owner:
+    if nn not in d.claims:
         return []
     note = f.get("note", "")
     if f.get("kind") == "not_produced":
@@ -588,7 +597,7 @@ def _route_inference_language(d, f):
     """The zero-call screen's hit: the relation's clauses use inference
     wording -> regenerate that relation with the phrases quoted."""
     key = (f["source"], f["target"])
-    if key not in d.emap or d.narr.get(key) not in d.owner:
+    if key not in d.emap or d.narr.get(key) not in d.claims:
         return []
     said = ", ".join(repr(p) for p in f["phrases"])
     return [(("reason", key), "inference_language",
@@ -609,14 +618,14 @@ def _route_band_words(d, f):
     item = f.get("item")
     if item == "relation":
         key = (f["source"], f["target"])
-        if key not in d.emap or d.narr.get(key) not in d.owner:
+        if key not in d.emap or d.narr.get(key) not in d.claims:
             return []
         return [(("reason", key), "band_words",
                  f"- edge {key[0]} -> {key[1]}: your clauses ({f['note']}) "
                  f"{rule}; {d.must_read(d.emap[key])}")]
     if item == "gate_text":
         key = (f["gate"], f["source"], f["target"])
-        if key not in d.gate_keys or f["gate"] not in d.owner:
+        if key not in d.gate_keys or f["gate"] not in d.claims:
             return []
         g = d.gate_keys[key]
         return [(("gate_text", key), "band_words",
@@ -624,12 +633,12 @@ def _route_band_words(d, f):
                  f"clauses ({f['note']}) {rule}; while the gate holds the "
                  f"cause {C.factor_phrase(g['up'], g['down'], 'the outcome')}")]
     if item == "evidence":
-        if f["node"] not in d.owner:
+        if f["node"] not in d.claims:
             return []
         return [(("evidence", f["node"]), "band_words",
                  f"- your effect sentence for {f['node']} ({f['note']}) {rule}")]
     if item == "blurb":
-        if f["node"] not in d.owner:
+        if f["node"] not in d.claims:
             return []
         return [(("blurb", f["node"]), "band_words",
                  f"- your blurb for {f['node']} ({f['note']}) uses {words}, "
@@ -647,19 +656,19 @@ def _route_necessity_words(d, f):
             f"outcome is required, ruled out or the only possibility")
     if f.get("item") == "relation":
         key = (f["source"], f["target"])
-        if key not in d.emap or d.narr.get(key) not in d.owner:
+        if key not in d.emap or d.narr.get(key) not in d.claims:
             return []
         return [(("reason", key), "necessity_words",
                  f"- edge {key[0]} -> {key[1]}: your clauses ({f['note']}) "
                  f"{rule}; {d.must_read(d.emap[key])}")]
     if f.get("item") == "gate_text":
         key = (f["gate"], f["source"], f["target"])
-        if key not in d.gate_keys or f["gate"] not in d.owner:
+        if key not in d.gate_keys or f["gate"] not in d.claims:
             return []
         return [(("gate_text", key), "necessity_words",
                  f"- gate {f['gate']} on {f['source']} -> {f['target']}: "
                  f"your clauses ({f['note']}) {rule}")]
-    if f.get("item") == "evidence" and f["node"] in d.owner:
+    if f.get("item") == "evidence" and f["node"] in d.claims:
         return [(("evidence", f["node"]), "necessity_words",
                  f"- your effect sentence for {f['node']} ({f['note']}) {rule}")]
     return []
@@ -669,7 +678,7 @@ def _route_credence(d, f):
     """A blurb whose stance a blind judge read in the wrong credence band:
     regenerate it with the miss named — band words only, never numbers."""
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     words = f" ({f['grounds_words']!r})" if f.get("grounds_words") else ""
     out = [(("blurb", nid), f"grounds:{c}",
@@ -693,7 +702,7 @@ def _route_credence(d, f):
 
 
 def _route_evidence(d, f):
-    if f["node"] not in d.owner:
+    if f["node"] not in d.claims:
         return []
     return [(("evidence", f["node"]), "evidence_gate",
              f"- {f['node']}: {f['note']}")]
@@ -706,7 +715,7 @@ def _route_observation(d, f):
     words quoted), "denies_claim" (kind "observation_denies", with the
     denying words quoted), presupposition and a shared source."""
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     out = []
     if f.get("restates_claim"):
@@ -769,7 +778,7 @@ def _shared_source_items(d, a, b, note):
         return []
     pick = d.repair_pick([a, b])
     other = b if pick == a else a
-    if pick not in d.owner:
+    if pick not in d.claims:
         return []
     src = (d.evidence_texts.get(other) or {}).get("source", "")
     return [(("evidence", pick), f"shared_source:{other}",
@@ -783,7 +792,7 @@ def _shared_source_items(d, a, b, note):
 
 def _route_observation_overlap(d, f):
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [(("evidence", nid), "observation_overlap",
              f"- your observation for {nid} repeats its own claim's wording "
@@ -796,7 +805,7 @@ def _route_observation_overlap(d, f):
 
 def _route_dangling_observation(d, f):
     nid = f["node"]
-    if nid not in d.owner:
+    if nid not in d.claims:
         return []
     return [(("evidence", nid), f"dangling_observation:{f['phrase']}",
              f"- your observation for {nid} contains {f['phrase']!r} — a "
@@ -807,7 +816,7 @@ def _route_dangling_observation(d, f):
 
 def _route_gate_text(d, f):
     key = (f["gate"], f["source"], f["target"])
-    if key not in d.gate_keys or f["gate"] not in d.owner:
+    if key not in d.gate_keys or f["gate"] not in d.claims:
         return []
     g = d.gate_keys[key]
     return [(("gate_text", key), f.get("kind", "gate_text"),
@@ -827,7 +836,7 @@ _ATOMIC = ("parts are revealed one at a time, so write it about this part "
 
 def _route_constituent_screen(d, f):
     t = f["whole"]
-    if t not in d.owner:
+    if t not in d.claims:
         return []
     if f.get("kind") == "constituent_identity":
         return [(("constituent", t), f"constituent_identity:{f['part']}",
@@ -968,7 +977,7 @@ def _route_misfit(d, f):
     part, so trading one misfit for another is a trade."""
     t, out = f["whole"], []
     op = f.get("operator", "and")
-    whole_ok = t in d.owner and t != getattr(d, "hyp_id", None)
+    whole_ok = t in d.claims and t != getattr(d, "hyp_id", None)
     for m in f.get("misfits") or []:
         p = m["part"]
         with_whole = m["kind"] in _WHOLE_MISFITS and whole_ok
@@ -979,7 +988,7 @@ def _route_misfit(d, f):
             # the parts together do not settle the whole: rewrite the part
             # written last, to close the gap the exception names
             nn = d.repair_pick(list(d.parts_of.get(t, ())))
-            if nn not in d.owner:
+            if nn not in d.claims:
                 continue
             if with_whole:
                 out.append((("prop", nn), f"definition:*:{m['kind']}",
@@ -1001,11 +1010,11 @@ def _route_misfit(d, f):
         nn, o, _rel = d.nrole(p, t)
         if with_whole:
             # the whole is already rewritten above: the part follows it
-            if p in d.owner:
+            if p in d.claims:
                 out.append((("prop", p), f"definition:{p}:{m['kind']}",
                             _part_after_whole_line(d, p, t, op, m)))
             continue
-        if nn not in d.owner:
+        if nn not in d.claims:
             continue
         role = (f"the definitional claim {t}" if o == t
                 else f"its part {p}")
@@ -1029,7 +1038,7 @@ def _route_overlap(d, f):
     for o in f.get("overlaps") or []:
         late = d.repair_pick(o["parts"])
         keep = next(x for x in o["parts"] if x != late)
-        if late not in d.owner:
+        if late not in d.claims:
             continue
         out.append(_overlap_item(d, f, o, late, keep))
     return out
@@ -1074,7 +1083,7 @@ def _route_link_consistency(d, f):
 
 def _conflict_item(d, t, c, s, o):
     key = (s, t)
-    if key not in d.emap or d.narr.get(key) not in d.owner:
+    if key not in d.emap or d.narr.get(key) not in d.claims:
         return None
     return (("reason", key), f"conflict:{o}",
             f"- edge {s} -> {t}: your clauses and those of {o} -> "
@@ -1108,7 +1117,7 @@ def _isolation_carrier(d, f, x):
     if nn == getattr(d, "hyp_id", None):
         nn = o if nn == a else a
     if (nn == getattr(d, "hyp_id", None) or nn in (f.get("held") or ())
-            or nn not in d.owner):
+            or nn not in d.claims):
         return None
     return nn
 
@@ -1253,7 +1262,7 @@ def _pair_options(d, nodes, item):
     first = d.repair_pick(list(nodes))
     second = next(x for x in nodes if x != first)
     return [[_paired(item(n, o), o)] for n, o in ((first, second), (second, first))
-            if n in d.owner]
+            if n in d.claims]
 
 
 def _fixes_cluster(d, f):
@@ -1315,7 +1324,7 @@ def _fixes_isolation(d, f):
         nn = _isolation_carrier(d, f, x)
         cands = [n for n in ([nn] if nn else []) + [a, o]
                  if n not in held and n != getattr(d, "hyp_id", None)
-                 and n in d.owner]
+                 and n in d.claims]
         opts = [[_paired(_isolation_item(d, f, x, n), o if n == a else a)]
                 for n in dict.fromkeys(cands)]
         if not opts:
@@ -1378,7 +1387,7 @@ _ITEM_CLAIMS = {
 
 def _route_constituent(d, f):
     t = f["whole"]
-    if t not in d.owner:
+    if t not in d.claims:
         return []
     return [(("constituent", t), f"structure_leak:{p['part']}",
              f"- your text for part {p['part']} of the whole {t} "
@@ -1407,7 +1416,6 @@ class _Gate:
     name: str
     title: str
     noun: str
-    ctx: str
     run: object
     universe: object
     fkey: object
@@ -1431,7 +1439,6 @@ def _pair(f):
 
 NODE_GATES = (
     _Gate("coparent", "co-parent gate", "multi-parent targets",
-          "decorate:2-coparent-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_coparent_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ss in d.mpt.items() if t in gl
@@ -1443,7 +1450,6 @@ NODE_GATES = (
     # strand-pair screens, anchor-free — the general latent-coupling case;
     # screen-flagged node pairs confirmed by check_coupling
     _Gate("cluster", "cluster gate", "strand pairs screened",
-          "decorate:2c-cluster-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cluster_gate(
               cl, strands.cluster_pairs(d.graph, d.topic, gl, d.hyp_id,
                                         entity_hints=d.entity_hints),
@@ -1460,7 +1466,6 @@ NODE_GATES = (
           enabled=lambda d: bool(d.cl_ids)),
     # propositions only: restatement, causal direction, near-entailment
     _Gate("restatement", "restatement gate", "edges",
-          "decorate:2b-restatement-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime,
               hints=d.conflict_hints),
@@ -1476,7 +1481,6 @@ NODE_GATES = (
     # the collider family the co-parent gate cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
     _Gate("gate_family", "gate-family gate", "gate families",
-          "decorate:2a-gate-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {k for k, us in d.ufam.items()
@@ -1491,7 +1495,6 @@ NODE_GATES = (
     # parts are one fact beyond what they share upstream — judged with the
     # other claim checks, before any part text exists
     _Gate("definition", "definition gate", "definitions",
-          "decorate:2e-definition-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_definition_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ps in d.parts_of.items()
@@ -1505,7 +1508,6 @@ NODE_GATES = (
     # order of their links' strengths — ADVISORY ONLY, never repaired: the
     # whole-case review reads it
     _Gate("cause_order", "cause-order gate", "outcomes",
-          "decorate:2f-cause-order-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ps in d.cause_pairs.items()
@@ -1522,7 +1524,6 @@ NODE_GATES = (
     # fingerprint is the claim, its causes and the claims its latest
     # judgment linked it to
     _Gate("isolation", "isolation gate", "claims",
-          "decorate:2g-isolation-gate",
           run=_run_isolation,
           universe=lambda d, gl: {a for a, (held, _u, _t) in d.iso_ctx.items()
                                   if a in gl and all(p in gl for p in held)},
@@ -1540,7 +1541,6 @@ NODE_GATES = (
     # once at the end of the claim phase; on unless `plan_fidelity` is False
     # (CLI --no-plan-fidelity)
     _Gate("plan_fidelity", "plan-fidelity gate", "planned claims",
-          "decorate:2h-plan-fidelity-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_plan_fidelity_gate(
               cl, gl, d.planned, d.workers, only=only, prime=prime,
               if_false=d.planned_alt),
@@ -1555,7 +1555,7 @@ NODE_GATES = (
 
 TEXT_GATES = (
     # props + relation text; no template, no numbers
-    _Gate("edge", "edge gate", "edges", "decorate:4-edge-gate",
+    _Gate("edge", "edge gate", "edges",
           run=lambda d, cl, gl, only, prime: qc_checks.run_edge_gate(
               cl, d.graph, gl, d.relations, d.workers, only=only,
               prime=prime),
@@ -1568,7 +1568,6 @@ TEXT_GATES = (
     # each link account against its two claims as stated: a nearby version
     # of one of them, or no way the cause brings the outcome about
     _Gate("mechanism", "mechanism gate", "link accounts",
-          "decorate:4f-mechanism-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_gate(
               cl, gl, d.relations, d.workers, only=only, prime=prime,
               setting=getattr(d.topic, "world", None)),
@@ -1582,7 +1581,6 @@ TEXT_GATES = (
     # one outcome's link accounts read together: no two may take opposite
     # views of the same unstated fact
     _Gate("link_consistency", "link-consistency gate", "outcomes",
-          "decorate:4e-link-consistency-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_link_consistency_gate(
               cl, d.graph, gl, d.relations, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t in qc_checks.link_consistency_targets(
@@ -1594,7 +1592,7 @@ TEXT_GATES = (
           route=_route_link_consistency, advisory=True,
           enabled=lambda d: bool(d.relations)),
     # claim + blurb -> the starting credence it conveys
-    _Gate("credence", "credence gate", "blurbs", "decorate:4d-credence-gate",
+    _Gate("credence", "credence gate", "blurbs",
           run=lambda d, cl, gl, only, prime: qc_checks.run_credence_gate(
               cl, d.graph, gl, d.blurbs, d.workers, only=only, prime=prime,
               setting=getattr(d.topic, "world", None)),
@@ -1606,7 +1604,6 @@ TEXT_GATES = (
           enabled=lambda d: bool(d.blurbs)),
     # observation + two likelihoods -> rows
     _Gate("evidence", "evidence gate", "observations",
-          "decorate:5b-evidence-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_evidence_gate(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
@@ -1620,7 +1617,6 @@ TEXT_GATES = (
     # read on its own claim only — and vs the claim itself (no mere
     # re-assertion): EVERY observation, linked claims or not
     _Gate("observation", "observation gate", "observations",
-          "decorate:5c-observation-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_observation_gate(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
@@ -1633,7 +1629,7 @@ TEXT_GATES = (
           route=_route_observation, advisory=True,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair
-    _Gate("gate_text", "gate-text gate", "gates", "decorate:4b-gate-text-gate",
+    _Gate("gate_text", "gate-text gate", "gates",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_text_gate(
               cl, d.graph, gl, d.gate_texts, d.workers, only=only,
               prime=prime),
@@ -1646,7 +1642,6 @@ TEXT_GATES = (
     # every part text of one whole, in one call: does any part's text
     # reveal anything about the whole's other parts?
     _Gate("constituent", "constituent gate", "definitions",
-          "decorate:4c-constituent-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_constituent_gate(
               cl, d.graph, gl, d.constituent_texts, d.workers, only=only,
               prime=prime),
@@ -1761,7 +1756,7 @@ STEP1_DETS = (
 
 # blurb source variety: the first actual VERIFICATION of source variety —
 # the global no-shared-sources constraint otherwise rests on prompt trust
-# plus the serial used-list (which --batch drops entirely). Evidence
+# plus the serial used-list. Evidence
 # OBSERVATIONS join the net (keyed "<node>/evidence"): one instrument
 # reporting on two claims, or on a claim and vouching in another's blurb,
 # correlates them the same way.
@@ -1841,7 +1836,7 @@ def _route_entity_sources(d, f):
     keep = max(nodes, key=lambda n: (d.repair_cost(n), d._rank(n), n))
     out = []
     for n in nodes:
-        if n == keep or n not in d.owner:
+        if n == keep or n not in d.claims:
             continue
         out += [(("evidence", n), f"shared_source:{keep}",
                  f"- your observation for {n} draws on {f['entity']!r}, the "
@@ -1971,24 +1966,19 @@ class Decoration:
     validator rows share. Built by `decorate()`; nothing else constructs
     one."""
 
-    def __init__(self, client, graph, chunks, topic, hyp_id, annotations,
+    def __init__(self, client, graph, topic, hyp_id, annotations,
                  reannotate, workers, *, gates,
-                 preload=None, ckpt=None, fuzzy=True, log=None,
+                 preload=None, ckpt=None, log=None,
                  plan_fidelity=True):
         self.client = client
         self._log = log or (lambda *_a, **_k: None)
-        self.graph, self.chunks, self.topic, self.hyp_id = graph, chunks, topic, hyp_id
+        self.graph, self.topic, self.hyp_id = graph, topic, hyp_id
         self.annotations, self.reannotate, self.workers = annotations, reannotate, workers
-        self.gates, self.preload, self.ckpt, self.fuzzy = gates, preload or {}, ckpt, fuzzy
+        self.gates, self.preload, self.ckpt = gates, preload or {}, ckpt
         # the measure-only plan-fidelity gate (one call per planned claim at
         # the end of the claim phase, to measure drift — never repaired); on
         # by default, off with plan_fidelity=False (CLI --no-plan-fidelity)
         self.plan_fidelity = plan_fidelity
-        self.owner = {nid: c["id"] for c in chunks for nid in c["own"]}
-        # the annotation order (chunk order, then each chunk's own order)
-        self.claim_order = [nid for c in chunks for nid in c["own"]]
-        self.by_id = {c["id"]: c for c in chunks}
-        self.cidx = {c["id"]: i for i, c in enumerate(chunks)}
         self.index_graph(graph)
         # generated text families (filled in step 3)
         self.relations, self.blurbs = {}, {}
@@ -2012,7 +2002,7 @@ class Decoration:
         # "cannot both hold" questions (isolation, restatement)
         self.conflict_hints = {}
         self._register_fp = None
-        self.report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
+        self.report = {"mode": "fuzzy",
                        "semantics": C.SEMANTICS}
         self.lines = [f"number semantics: {C.SEMANTICS} — edges carry two "
                       "q-corrected odds factors (up / down), node numbers are "
@@ -2030,13 +2020,19 @@ class Decoration:
     def index_graph(self, graph):
         """Every structure-derived table, from `graph` (the skeleton): run
         at construction and again after a structure edit of the
-        whole-graph review (the chunks and their owners are kept)."""
+        whole-graph review."""
         self.graph = graph
+        # the claims, in the order they are written (structure.claim_order:
+        # the hypothesis first, then strand by strand); every claim is its
+        # own unit of writing, repair and regeneration
+        self.claim_order = structure.claim_order(graph)
+        self.claims = set(self.claim_order)
+        self.cidx = {n: i for i, n in enumerate(self.claim_order)}
         self.emap = {(e["source"], e["target"]): e for e in graph["edges"]}
         # every edge is narrated (written, regenerated, repaired) at ONE
         # endpoint: the source on the cause side, the target on the effect
         # side (pf_core.narrator); the hypothesis is never a narrator
-        self.narr = chunking.narrators(graph)
+        self.narr = structure.narrators(graph)
         # (part, whole) keys of the constitutive links — judged by the
         # restatement gate like edges, but repaired with definition wording
         self.conj_pairs = {(s, g["target"])
@@ -2095,8 +2091,7 @@ class Decoration:
                 "cost": round(b["cost"] - a["cost"], 4)}
 
     def glossary_now(self):
-        return build_glossary(self.chunks, self.annotations, self.topic,
-                              self.hyp_id)
+        return build_glossary(self.annotations, self.topic, self.hyp_id)
 
     def try_(self, desc, fn, default=None):
         """Decoration extras must never kill an expensive run: on failure,
@@ -2191,13 +2186,9 @@ class Decoration:
 
     def unreasoned(self):
         """Causal edges with no relation text at all — generation failed
-        per-edge (or a whole chunk's call errored). These skip the edge
+        per-edge (or the claim's whole call errored). These skip the edge
         gate, get template-only fuzzy, and are retried by the text phase's
-        repair rounds.
-        In the NON-FUZZY mode nothing generates relations, so nothing
-        counts."""
-        if not self.fuzzy:
-            return []
+        repair rounds."""
         return sorted(k for k in self.emap if k not in self.relations)
 
     def unwritten(self):
@@ -2208,13 +2199,11 @@ class Decoration:
         A generation that failed validation twice lands here (2026-10-19:
         s145's n1 report shipped as its claim with ":observation"); the
         text phase's repair rounds generate these, and what is still
-        missing is reported as an issue. Fuzzy mode only."""
-        if not self.fuzzy:
-            return {}
+        missing is reported as an issue."""
         gl, g = self.glossary, self.graph
         out = {"reason": self.unreasoned(),
                "blurb": sorted(n["id"] for n in g["nodes"]
-                               if n["id"] in gl and n["id"] in self.owner
+                               if n["id"] in gl and n["id"] in self.claims
                                and reasons.blurb_eligible(n)
                                and not self.blurbs.get(n["id"]))}
         if self.is_cg:
@@ -2235,19 +2224,15 @@ class Decoration:
     # The one whose rewrite disturbs the LEAST already-written decoration:
     # the member with the fewest OTHER nodes bound to its current text. A
     # proposition rewrite invalidates every text that quoted or was written
-    # against it — the propositions of chunks that saw it as a boundary
-    # input or target, the relation on each of its edges, the gate texts
-    # and constituent texts that name it — and those are what `_apply`
-    # rebuilds. Ties go to the LATER member in chunk order (the earlier
-    # text keeps its wording). The hypothesis is fixed input and never a
-    # candidate.
+    # against it — the claims joined to it by a link, the relation on each
+    # of its edges, the gate texts and constituent texts that name it —
+    # and those are what `_apply` rebuilds. Ties go to the LATER member in
+    # the claim order (the earlier text keeps its wording). The hypothesis
+    # is fixed input and never a candidate.
     def repair_cost(self, nid):
-        if nid == self.hyp_id or nid not in self.owner:
+        if nid == self.hyp_id or nid not in self.claims:
             return float("inf")
-        dep = set()
-        for c in self.chunks:
-            if nid in c["inputs"] or nid in c["targets"]:
-                dep.update(c["own"])
+        dep = set(self.linked_of.get(nid, ()))
         for s, t in self.relations:
             if nid == s:
                 dep.add(t)
@@ -2263,7 +2248,7 @@ class Decoration:
         return len(dep)
 
     def _rank(self, n):
-        return self.cidx.get(self.owner.get(n), -1)
+        return self.cidx.get(n, -1)
 
     def repair_pick(self, nodes):
         """The member of a flagged pair/set to rewrite (see above)."""
@@ -2277,7 +2262,7 @@ class Decoration:
         if not nodes:
             return []
         keep = max(nodes, key=lambda n: (self.repair_cost(n), self._rank(n), n))
-        return [n for n in nodes if n != keep and n in self.owner]
+        return [n for n in nodes if n != keep and n in self.claims]
 
     def nrole(self, s, t):
         """(rewritten node, other, phrase for the other) of the (s, t)
@@ -2337,30 +2322,31 @@ class Decoration:
               if k not in ex_e and k[0] not in ex_n and k[1] not in ex_n}
         return annotate.render_case_block(self.graph, case, lr)
 
-    def repair_chunks(self, fb_by_chunk, nodes_by_chunk, modes=None,
-                      fallbacks=None):
-        """Rewrite FLAGGED NODES with QC feedback (targeted: the chunk's
-        other propositions are preserved byte-identical), then re-enforce
-        global uniqueness. A failed rewrite keeps the chunk's previous
-        propositions. Each rewrite sees the current case ledger (minus the
-        text being rewritten). A chunk's feedback is {node: its own lines}
-        — no node is shown another's findings; `modes` {node: "passage"}
-        marks the nodes repaired by a passage edit (`fallbacks` collects
-        those rewritten whole when the edit failed)."""
-        for cid, fb in fb_by_chunk.items():
-            only = nodes_by_chunk.get(cid) or set(self.by_id[cid]["own"])
-            kw = {"modes": modes, "fallbacks": fallbacks} if modes else {}
-            new = self.try_(f"re-annotation of {cid}",
-                            lambda cid=cid, fb=fb, only=only:
-                            self.reannotate(cid, only, fb, self.glossary_now(),
-                                            dict(self.relations), **kw))
+    def repair_claims(self, fb_by_claim, modes=None, fallbacks=None):
+        """Rewrite the FLAGGED CLAIMS ({claim: its own feedback}) one at a
+        time, in the repair order (the claim order, a definition's whole
+        before its parts: `annotate.repair_order`); every other claim keeps
+        its text byte-identical. Each rewrite sees the current case (minus
+        the text being rewritten), the claims rewritten before it included.
+        A failed rewrite keeps the claim's previous text. `modes` {claim:
+        "passage"} marks the claims repaired by a passage edit
+        (`fallbacks` collects those rewritten whole when the edit
+        failed)."""
+        for nid in annotate.repair_order(self.graph, fb_by_claim, self.claim_order):
+            if nid == self.hyp_id or nid not in self.annotations:
+                continue
+            new = self.try_(f"repair of {nid}",
+                            lambda nid=nid: self.reannotate(
+                                nid, fb_by_claim[nid], self.glossary_now(),
+                                dict(self.relations),
+                                mode=(modes or {}).get(nid), fallbacks=fallbacks))
             if new is not None:
-                self.annotations[cid] = new
+                self.annotations[nid] = new
         self.glossary = self.glossary_now()
 
-    def write_relations(self, cid, keys, feedback=None, gl=None,
+    def write_relations(self, nid, keys, feedback=None, gl=None,
                         case_block=None, desc="relation regen"):
-        """Write the relations `keys` of chunk `cid` (one call), then hold
+        """Write the relations `keys` claim `nid` narrates (one call), then hold
         every new text to the inference-language screen BEFORE it is
         stored: a text that argues from the cause to the outcome ("means
         that", "suggests", …) is rewritten once with its phrases quoted.
@@ -2369,8 +2355,8 @@ class Decoration:
         gl = gl if gl is not None else self.glossary
 
         def _write(ks, fb, cb):
-            return reasons.edge_reasons_chunk(
-                self.client, self.graph, self.by_id[cid], gl, self.topic,
+            return reasons.claim_relations(
+                self.client, self.graph, nid, gl, self.topic,
                 only=ks, feedback=fb, case_block=cb)
 
         got = _write(keys, feedback, case_block if case_block is not None
@@ -2388,12 +2374,13 @@ class Decoration:
                        self.case_block(exclude_edges=ks))
         return {**got, **{k: v for k, v in retry.items() if k in ks}}
 
-    def regen_reasons(self, fb_by_chunk, keys_by_chunk, desc="edge-reason regen"):
-        """Regenerate the relations `keys_by_chunk[cid]` per chunk (only=,
-        so untouched approved pairs in the same chunk are never rewritten),
-        with the miss quoted back and the case ledger minus those edges."""
-        for cid, v in fb_by_chunk.items():
-            ks = keys_by_chunk[cid]
+    def regen_reasons(self, fb_by_claim, keys_by_claim, desc="edge-reason regen"):
+        """Regenerate the relations `keys_by_claim[nid]` per narrating
+        claim (only=, so its untouched approved relations are never
+        rewritten), with the miss quoted back and the case ledger minus
+        those edges."""
+        for cid, v in fb_by_claim.items():
+            ks = keys_by_claim[cid]
             got = self.try_(
                 f"{desc} for {cid}",
                 lambda cid=cid, v=v, ks=ks: self.write_relations(
@@ -2406,21 +2393,21 @@ class Decoration:
                 self.relations.pop(k, None)
             self.relations.update(ok)
 
-    def regen_blurbs(self, fb_by_chunk, only_by_chunk):
-        """Regenerate the blurbs of the flagged nodes (cid -> node ids);
-        chunkmates outside the set keep their text and are passed as
-        used-source context instead of being rewritten."""
+    def regen_blurbs(self, fb_by_claim, only_by_claim=None):
+        """Regenerate the blurbs of the flagged claims ({claim: feedback
+        lines}), one call each in the claim order; every other blurb (the
+        ones rewritten before it included) is the used-source context."""
         internal = reasons.internal_ids(self.graph)
-        for cid, fb in fb_by_chunk.items():
-            only = only_by_chunk.get(cid) or set()
-            other = [b for nid, b in self.blurbs.items() if nid not in only]
+        for nid in sorted(fb_by_claim, key=self._rank):
+            fb = fb_by_claim[nid]
+            other = [b for k, b in self.blurbs.items() if k != nid]
             self.blurbs.update(self.try_(
-                f"blurb regen for {cid}",
-                lambda cid=cid, other=other, fb=fb, only=only:
-                reasons.blurbs_chunk(
-                    self.client, self.graph, self.by_id[cid], self.glossary,
+                f"blurb regen for {nid}",
+                lambda nid=nid, other=other, fb=fb:
+                reasons.claim_blurb(
+                    self.client, self.graph, nid, self.glossary,
                     self.topic, internal=internal, used=other,
-                    feedback="\n".join(dict.fromkeys(fb)), only=only), {}))
+                    feedback="\n".join(dict.fromkeys(fb))), {}))
 
     def used_reports(self, exclude=()):
         """Every written report as the evidence writer's ALREADY-USED
@@ -2452,7 +2439,7 @@ class Decoration:
         text exists yet), so its cross-strand things reach the cluster gate
         as hints; the text phase re-reads it with every report and
         source."""
-        if not (self.fuzzy and (self.is_cg or self.evidence_texts)):
+        if not (self.is_cg or self.evidence_texts):
             return
         items = self.register_items(gl)
         fp = tuple(sorted(items.items()))
@@ -2487,27 +2474,28 @@ class Decoration:
         return [e.name for e in (reg.entities if reg else [])
                 if len(e.mentions) >= 1]
 
-    def regen_evidence(self, fb_by_chunk, only_by_chunk):
-        """Regenerate the evidence text of the flagged nodes (cid -> node
-        ids), with every other report (and its source) as context."""
-        for cid, fb in fb_by_chunk.items():
-            only = only_by_chunk.get(cid) or set()
-            other = self.used_reports(exclude=only)
+    def regen_evidence(self, fb_by_claim, only_by_claim=None):
+        """Regenerate the evidence text of the flagged claims ({claim:
+        feedback lines}), one call each in the claim order, with every
+        other report (and its source) as context."""
+        for nid in sorted(fb_by_claim, key=self._rank):
+            fb = fb_by_claim[nid]
+            other = self.used_reports(exclude={nid})
             self.evidence_texts.update(self.try_(
-                f"evidence regen for {cid}",
-                lambda cid=cid, fb=fb, only=only, other=other:
-                reasons.evidence_chunk(self.client, self.graph, self.by_id[cid],
+                f"evidence regen for {nid}",
+                lambda nid=nid, fb=fb, other=other:
+                reasons.claim_evidence(self.client, self.graph, nid,
                                        self.glossary, self.topic, used=other,
                                        feedback="\n".join(dict.fromkeys(fb)),
-                                       only=only, names=self.register_names()), {}))
+                                       names=self.register_names()), {}))
 
-    def regen_gate_texts(self, fb_by_chunk, only_by_chunk):
-        for cid, fb in fb_by_chunk.items():
+    def regen_gate_texts(self, fb_by_claim, only_by_claim):
+        for nid, fb in fb_by_claim.items():
             self.gate_texts.update(self.try_(
-                f"gate text regen for {cid}",
-                lambda cid=cid, fb=fb, only=only_by_chunk.get(cid):
-                reasons.gate_texts_chunk(
-                    self.client, self.graph, self.by_id[cid], self.glossary,
+                f"gate text regen for {nid}",
+                lambda nid=nid, fb=fb, only=only_by_claim.get(nid):
+                reasons.claim_gate_texts(
+                    self.client, self.graph, nid, self.glossary,
                     self.topic, feedback="\n".join(dict.fromkeys(fb)) or None,
                     only=only), {}))
 
@@ -2515,14 +2503,13 @@ class Decoration:
         """Regenerate EVERY part text of each listed whole (whole id ->
         feedback lines), one call per whole, the problems quoted back."""
         for t, fb in fb_by_whole.items():
-            if t not in self.owner:
+            if t not in self.claims:
                 continue
             keys = {(s, t) for s in self.parts_of.get(t, ())}
             self.constituent_texts.update(self.try_(
                 f"constituent text regen for {t}",
-                lambda t=t, fb=fb, keys=keys: reasons.constituent_texts_chunk(
-                    self.client, self.graph, self.by_id[self.owner[t]],
-                    self.glossary, self.topic,
+                lambda t=t, fb=fb, keys=keys: reasons.whole_constituent_texts(
+                    self.client, self.graph, t, self.glossary, self.topic,
                     feedback="\n".join(dict.fromkeys(fb)) or None,
                     only=keys), {}))
 
@@ -2555,54 +2542,52 @@ class Decoration:
         Returns the per-channel record for the report."""
         fb = {g: defaultdict(list) for g in _ITEM_GROUPS}
         only = {g: defaultdict(set) for g in _ITEM_GROUPS}
-        own = defaultdict(lambda: defaultdict(list))    # cid -> nid -> lines
+        own = defaultdict(list)                         # claim -> its lines
         for (group, ident), fb_lines in items:
             if group == "reason":
-                cid = self.owner[self.narr[ident]]
+                cid = self.narr[ident]
             elif group == "gate_text":
-                cid = self.owner[ident[0]]
+                cid = ident[0]
             elif group == "constituent":
                 cid = ident               # regenerated per whole
             else:
-                cid = self.owner[ident]
+                cid = ident
             only[group][cid].add(ident)
             fb[group][cid].extend(fb_lines)
             if group == "prop":
-                own[cid][ident].extend(fb_lines)
+                own[ident].extend(fb_lines)
         before = since if since is not None else dict(self.glossary)
         if fb["prop"]:
-            self.repair_chunks({cid: {nid: "\n".join(dict.fromkeys(v))
-                                      for nid, v in per.items()}
-                                for cid, per in own.items()},
-                               dict(only["prop"]), modes=modes,
-                               fallbacks=fallbacks)
+            self.repair_claims({nid: "\n".join(dict.fromkeys(v))
+                                for nid, v in own.items()},
+                               modes=modes, fallbacks=fallbacks)
         changed = {nid for nid, p in self.glossary.items()
                    if before.get(nid) != p}
         # dependents of rewritten propositions
         for s, t in list(self.relations):
             if s in changed or t in changed:
-                cid = self.owner[self.narr[(s, t)]]
+                cid = self.narr[(s, t)]
                 fb["reason"].setdefault(cid, [])
                 only["reason"][cid].add((s, t))
         for nid in changed:
-            if nid not in self.owner:
+            if nid not in self.claims:
                 continue
             if nid in self.blurbs:
-                only["blurb"][self.owner[nid]].add(nid)
-                fb["blurb"][self.owner[nid]].append(
+                only["blurb"][nid].add(nid)
+                fb["blurb"][nid].append(
                     f"- the claim for {nid} was rewritten; write a fresh "
                     f"blurb for its current text")
             if nid in self.evidence_texts:
-                only["evidence"][self.owner[nid]].add(nid)
-                fb["evidence"][self.owner[nid]].append(
+                only["evidence"][nid].add(nid)
+                fb["evidence"][nid].append(
                     f"- the claim for {nid} was rewritten; write a fresh "
                     f"observation for its current text")
         for key in list(self.gate_texts):
-            if any(n in changed for n in key) and key[0] in self.owner:
-                only["gate_text"][self.owner[key[0]]].add(key)
-                fb["gate_text"].setdefault(self.owner[key[0]], [])
+            if any(n in changed for n in key) and key[0] in self.claims:
+                only["gate_text"][key[0]].add(key)
+                fb["gate_text"].setdefault(key[0], [])
         for s, t in list(self.constituent_texts):
-            if (s in changed or t in changed) and t in self.owner:
+            if (s in changed or t in changed) and t in self.claims:
                 only["constituent"][t].add(t)
                 fb["constituent"].setdefault(t, [])
         if fb["reason"]:
@@ -2616,11 +2601,11 @@ class Decoration:
         if fb["constituent"]:
             self.regen_constituents(fb["constituent"])
         return {"changed": changed,
-                "reannotated_chunks": sorted(fb["prop"]),
-                "reason_regen_chunks": sorted(fb["reason"]),
-                "blurb_regen_chunks": sorted(fb["blurb"]),
-                "evidence_regen_chunks": sorted(fb["evidence"]),
-                "gate_text_regen_chunks": sorted(fb["gate_text"]),
+                "repaired_claims": sorted(fb["prop"]),
+                "reason_regen_claims": sorted(fb["reason"]),
+                "blurb_regen_claims": sorted(fb["blurb"]),
+                "evidence_regen_claims": sorted(fb["evidence"]),
+                "gate_text_regen_claims": sorted(fb["gate_text"]),
                 "constituent_regen_wholes": sorted(fb["constituent"])}
 
     def _items(self, routed):
@@ -2988,7 +2973,7 @@ class Decoration:
                         rec["exclusion_round"] = True
                         rec["usage"] = self.delta(u, self.usage())
                         rounds.append(rec)
-                        self.checkpoint(f"{phase}:{k}")
+                        self.checkpoint(point(phase, k))
                         continue
                 rec["usage"] = self.delta(u, self.usage())
                 rounds.append(rec)
@@ -3021,7 +3006,7 @@ class Decoration:
                              f"{len(p.get('deferred', []))} deferred")
             rec["usage"] = self.delta(u, self.usage())
             rounds.append(rec)
-            self.checkpoint(f"{phase}:{k}")
+            self.checkpoint(point(phase, k))
         if end_gates:
             self.ctx(f"{phase}:end")
             if any(r.get("exclusion_round") for r in rounds) or not excl_done:
@@ -3043,7 +3028,6 @@ class Decoration:
             self.say(f"{phase} end: judged on the final texts — "
                      + ", ".join(f"{g.title} {end_line(res_end[g.report_key])}"
                                  for g in end_gates if g.report_key in res_end))
-            self.checkpoint(f"{phase}:end")
         final_fixes = (edit_plan.merge(self.fixes(phase, last, dets, gates)[0])
                        if last else [])
         plans = [r["plan"] for r in rounds if r.get("plan")]
@@ -3088,7 +3072,7 @@ class Decoration:
                      f"{plan_end['rewrites']} other rewrite(s)); "
                      f"{len(plan_end['deferred_unattempted'])} deferred "
                      f"finding(s) never attempted")
-        self.checkpoint(f"{phase}:done")
+        self.checkpoint(point(phase, "end"))
         return residuals
 
     def _apply_texts(self, items):
@@ -3103,18 +3087,18 @@ class Decoration:
             if group == "prop":
                 continue
             if group == "reason":
-                cid = self.owner[self.narr[ident]]
+                cid = self.narr[ident]
             elif group == "gate_text":
-                cid = self.owner[ident[0]]
+                cid = ident[0]
             elif group == "constituent":
                 cid = ident
             else:
-                cid = self.owner[ident]
+                cid = ident
             only[group][cid].add(ident)
             fb[group][cid].extend(fb_lines)
         gen_missing = 0
         for s, t in self.unreasoned():
-            cid = self.owner[self.narr[(s, t)]]
+            cid = self.narr[(s, t)]
             only["reason"][cid].add((s, t))
             fb["reason"].setdefault(cid, [])
             gen_missing += 1
@@ -3123,15 +3107,15 @@ class Decoration:
         miss = self.unwritten()
         for group in ("evidence", "blurb"):
             for nid in miss.get(group, ()):
-                if nid in self.owner:
-                    only[group][self.owner[nid]].add(nid)
-                    fb[group].setdefault(self.owner[nid], [])
+                if nid in self.claims:
+                    only[group][nid].add(nid)
+                    fb[group].setdefault(nid, [])
         for k in miss.get("gate_text", ()):
-            if k[0] in self.owner:
-                only["gate_text"][self.owner[k[0]]].add(k)
-                fb["gate_text"].setdefault(self.owner[k[0]], [])
+            if k[0] in self.claims:
+                only["gate_text"][k[0]].add(k)
+                fb["gate_text"].setdefault(k[0], [])
         for t in miss.get("constituent", ()):
-            if t in self.owner:
+            if t in self.claims:
                 fb["constituent"].setdefault(t, [])
         n_unwritten = sum(len(v) for k, v in miss.items() if k != "reason")
         jobs = {}
@@ -3146,18 +3130,18 @@ class Decoration:
             ks = only["gate_text"][cid]
             jobs[("gate_text", cid)] = (lambda cid=cid, v=v, ks=ks: self.try_(
                 f"gate text regen for {cid}",
-                lambda: reasons.gate_texts_chunk(
-                    self.client, self.graph, self.by_id[cid], self.glossary,
+                lambda: reasons.claim_gate_texts(
+                    self.client, self.graph, cid, self.glossary,
                     self.topic, feedback="\n".join(dict.fromkeys(v)) or None,
                     only=ks), {}))
         for t, v in fb["constituent"].items():
-            if t not in self.owner:
+            if t not in self.claims:
                 continue
             keys = {(s, t) for s in self.parts_of.get(t, ())}
             jobs[("constituent", t)] = (lambda t=t, v=v, keys=keys: self.try_(
                 f"constituent text regen for {t}",
-                lambda: reasons.constituent_texts_chunk(
-                    self.client, self.graph, self.by_id[self.owner[t]],
+                lambda: reasons.whole_constituent_texts(
+                    self.client, self.graph, t,
                     self.glossary, self.topic,
                     feedback="\n".join(dict.fromkeys(v)) or None,
                     only=keys), {}))
@@ -3176,22 +3160,17 @@ class Decoration:
             self.regen_blurbs(fb["blurb"], only["blurb"])
         if fb["evidence"]:
             self.regen_evidence(fb["evidence"], only["evidence"])
-        return {"reason_regen_chunks": sorted(fb["reason"]),
+        return {"reason_regen_claims": sorted(fb["reason"]),
                 "reason_generated": gen_missing,
                 "unwritten_generated": n_unwritten,
-                "blurb_regen_chunks": sorted(fb["blurb"]),
-                "evidence_regen_chunks": sorted(fb["evidence"]),
-                "gate_text_regen_chunks": sorted(fb["gate_text"]),
+                "blurb_regen_claims": sorted(fb["blurb"]),
+                "evidence_regen_claims": sorted(fb["evidence"]),
+                "gate_text_regen_claims": sorted(fb["gate_text"]),
                 "constituent_regen_wholes": sorted(fb["constituent"])}
 
     # ── step 3: generate relations, blurbs, evidence / gate / part text ──
     def generate(self):
         self.ctx("generation")
-        if not self.fuzzy:
-            self.lines.append("mode: NON-FUZZY — reasons/blurbs and their gates "
-                              "skipped (gold ships template-only fuzzy)")
-            self.checkpoint("post-generation")
-            return
         pl, gl = self.preload, self.glossary
         # A resumed run preloads checkpointed texts and generates only what
         # is missing. Annotation seeds (relations written with the props)
@@ -3216,13 +3195,11 @@ class Decoration:
                               f"reason(s) kept, {n_stale} invalidated by "
                               f"proposition repairs")
         self.blurbs.update(pl.get("blurbs") or {})
+        # one call per narrating claim, for the relations it still lacks
         todo = {}
-        for c in self.chunks:
-            cown = set(c["own"])
-            missing = {k for k in self.emap
-                       if self.narr[k] in cown} - set(self.relations)
-            if missing:
-                todo[c["id"]] = missing
+        for k in self.emap:
+            if k not in self.relations:
+                todo.setdefault(self.narr[k], set()).add(k)
         cb3 = self.case_block()
         res = _parallel({cid: (lambda cid=cid, ks=ks: self.try_(
             f"edge reasons for {cid}",
@@ -3240,47 +3217,28 @@ class Decoration:
         self._generate_blurbs()
         if self.is_cg:
             self._generate_cg_texts()
-        self.checkpoint("post-generation")
+        self.checkpoint("stage2.generated")
 
     def _generate_blurbs(self):
+        """One call per claim, in the claim order, each seeing every blurb
+        written before it (serial: the used-source list grows). A resume
+        generates only the claims still missing one; the preloaded blurbs
+        join the used list."""
         internal = reasons.internal_ids(self.graph)
         node_of = {n["id"]: n for n in self.graph["nodes"]}
-
-        # resume: only nodes still missing a blurb are generated — a
-        # partially-covered chunk keeps its checkpoint-preserved blurbs
-        # (they join the used-source context) instead of being overwritten
-        def missing(c):
-            return {nid for nid in c["own"]
-                    if reasons.blurb_eligible(node_of[nid])
-                    and nid not in self.blurbs}
-        bchunks = [c for c in self.chunks if missing(c)]
-        if getattr(self.client, "batched", False):
-            # batch mode: one batch for all chunks. Forgoes the accumulated
-            # cross-chunk used-sources list (which forces serial generation
-            # and would cost one batch round trip PER CHUNK); within-chunk
-            # source variety and the variety net still apply.
-            res = _parallel({c["id"]: (lambda c=c, m=missing(c): self.try_(
-                f"prior blurbs for {c['id']}",
-                lambda: reasons.blurbs_chunk(
-                    self.client, self.graph, c, self.glossary, self.topic,
-                    internal=internal,
-                    used=list(self.blurbs.values()) or None, only=m),
-                {})) for c in bchunks}, self.workers)
-            for d in res.values():
-                self.blurbs.update(d)
-        else:
-            used = list(self.blurbs.values())  # preloaded blurbs count too
-            for c in bchunks:            # serial: accumulate used sources
-                d = self.try_(f"prior blurbs for {c['id']}",
-                              lambda c=c: reasons.blurbs_chunk(
-                                  self.client, self.graph, c, self.glossary,
-                                  self.topic, internal=internal, used=used,
-                                  only=missing(c)), {})
-                self.blurbs.update(d)
-                used.extend(d.values())
+        todo = [nid for nid in self.claim_order
+                if reasons.blurb_eligible(node_of[nid]) and nid not in self.blurbs]
+        n_pre = len(self.blurbs)
+        used = list(self.blurbs.values())  # preloaded blurbs count too
+        for nid in todo:
+            d = self.try_(f"prior blurb for {nid}",
+                          lambda nid=nid: reasons.claim_blurb(
+                              self.client, self.graph, nid, self.glossary,
+                              self.topic, internal=internal, used=used), {})
+            self.blurbs.update(d)
+            used.extend(d.values())
         self.lines.append(f"prior blurbs: {len(self.blurbs)} nodes"
-                          + (f" ({len(self.chunks) - len(bchunks)} chunk(s) preloaded)"
-                             if len(bchunks) < len(self.chunks) else ""))
+                          + (f" ({n_pre} preloaded)" if n_pre else ""))
 
     def _generate_cg_texts(self):
         """Evidence text (serial: observations join the used list), gate
@@ -3301,26 +3259,27 @@ class Decoration:
         n_pre = len(self.evidence_texts) + len(self.gate_texts) + len(self.constituent_texts)
         # reports only: blurbs are sourceless stances, so they name no
         # instrument an observation could repeat
-        for c in self.chunks:
-            miss = {nid for nid in c["own"]
-                    if nid in ev_ids and nid not in self.evidence_texts}
-            if not miss:
+        # one call per claim, in the claim order, each seeing every report
+        # written before it (serial: the used list grows)
+        for nid in self.claim_order:
+            if nid not in ev_ids or nid in self.evidence_texts:
                 continue
-            d = self.try_(f"evidence text for {c['id']}",
-                          lambda c=c, m=miss: reasons.evidence_chunk(
-                              self.client, graph, c, gl, self.topic,
-                              used=self.used_reports(), only=m), {})
+            d = self.try_(f"evidence text for {nid}",
+                          lambda nid=nid: reasons.claim_evidence(
+                              self.client, graph, nid, gl, self.topic,
+                              used=self.used_reports()), {})
             self.evidence_texts.update(d)
         self.lines.append(f"evidence text: {len(self.evidence_texts)} of "
                           f"{len(ev_ids)} evidence nodes"
                           + (f" ({n_pre} text(s) preloaded)" if n_pre else ""))
         gmiss = {k for k in self.gate_keys if k not in self.gate_texts}
         if gmiss:
-            res = _parallel({c["id"]: (lambda c=c: self.try_(
-                f"gate text for {c['id']}",
-                lambda: reasons.gate_texts_chunk(self.client, graph, c, gl,
+            # one call per gate claim, in parallel
+            res = _parallel({g: (lambda g=g: self.try_(
+                f"gate text for {g}",
+                lambda: reasons.claim_gate_texts(self.client, graph, g, gl,
                                                  self.topic, only=gmiss), {}))
-                for c in self.chunks if any(k[0] in c["own"] for k in gmiss)},
+                for g in sorted({k[0] for k in gmiss}, key=self._rank)},
                 self.workers)
             for d in res.values():
                 self.gate_texts.update(d)
@@ -3332,10 +3291,10 @@ class Decoration:
             # one call per whole: every missing part of it together
             res = _parallel({t: (lambda t=t: self.try_(
                 f"constituent text for {t}",
-                lambda: reasons.constituent_texts_chunk(
-                    self.client, graph, self.by_id[self.owner[t]], gl,
+                lambda: reasons.whole_constituent_texts(
+                    self.client, graph, t, gl,
                     self.topic, only={k for k in cmiss if k[1] == t}), {}))
-                for t in sorted({k[1] for k in cmiss}) if t in self.owner},
+                for t in sorted({k[1] for k in cmiss}) if t in self.claims},
                 self.workers)
             for d in res.values():
                 self.constituent_texts.update(d)
@@ -3346,9 +3305,7 @@ class Decoration:
     def _set_text(self, key, text):
         group, ident = key
         if group == "prop":
-            for p in self.annotations[self.owner[ident]].propositions:
-                if p.node_id == ident:
-                    p.proposition = text
+            self.annotations[ident] = text
         elif group == "reason":
             if self.framed({ident: text}, "relation revert"):
                 self.relations[ident] = text
@@ -3365,10 +3322,10 @@ class Decoration:
             self.blurbs[ident] = text
 
 
-def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
+def decorate(client, graph, topic, hyp_id, annotations, reannotate,
              workers, *, gates, qc_rounds=(3, 3), preload=None, ckpt=None,
-             fuzzy=True, extras_out=None, log=None, plan_fidelity=True):
-    """Stage 3 (see the module docstring), in two QC phases:
+             extras_out=None, log=None, plan_fidelity=True):
+    """Stage 2 after annotation (see the module docstring), in two QC phases:
 
       1. CLAIMS — the zero-call claim screens and the claim gates judge
          (the entity register read over the claims alongside; the cluster
@@ -3385,35 +3342,32 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
 
     Each phase's last judgment is its measurement: what it still flags is
     recorded as the phase's residuals. `gates=False` runs the zero-call
-    checks only. `fuzzy=False` runs the NON-FUZZY pipeline: the claim
-    phase only, with no generated text and none of its checks. `log`
-    streams one line per pass as it lands.
+    checks only. `log` streams one line per pass as it lands.
 
-    Mutates `annotations` in place when repairs re-annotate chunks. Returns
+    Mutates `annotations` ({claim: text}) in place when repairs rewrite
+    claims. Returns
     (glossary, blurbs, relations, report, reporter_lines)."""
     claim_rounds, text_rounds = qc_rounds
-    d = Decoration(client, graph, chunks, topic, hyp_id, annotations,
+    d = Decoration(client, graph, topic, hyp_id, annotations,
                    reannotate, workers, gates=gates,
-                   preload=preload, ckpt=ckpt, fuzzy=fuzzy, log=log,
+                   preload=preload, ckpt=ckpt, log=log,
                    plan_fidelity=plan_fidelity)
     u0 = d.usage()
     d.run_phase("claims", STEP1_DETS, NODE_GATES, claim_rounds, register=True)
     u1 = d.usage()
     d.generate()
     u2 = d.usage()
-    if fuzzy:
-        d.run_phase("texts", TEXT_DETS, TEXT_GATES, text_rounds, register=True)
+    d.run_phase("texts", TEXT_DETS, TEXT_GATES, text_rounds, register=True)
     u3 = d.usage()
 
     report, lines = d.report, d.lines
-    if fuzzy:
-        report["unreasoned_edges"] = [f"{s}->{t}" for s, t in d.unreasoned()]
-        report["unwritten"] = {
-            k: [("->".join(x) if isinstance(x, tuple) else x) for x in v]
-            for k, v in d.unwritten().items() if k != "reason"}
-        if report["unwritten"]:
-            d.lines.append("WARNING: texts never written: " + "; ".join(
-                f"{k} {', '.join(v)}" for k, v in report["unwritten"].items()))
+    report["unreasoned_edges"] = [f"{s}->{t}" for s, t in d.unreasoned()]
+    report["unwritten"] = {
+        k: [("->".join(x) if isinstance(x, tuple) else x) for x in v]
+        for k, v in d.unwritten().items() if k != "reason"}
+    if report["unwritten"]:
+        d.lines.append("WARNING: texts never written: " + "; ".join(
+            f"{k} {', '.join(v)}" for k, v in report["unwritten"].items()))
     if gates:
         report["coverage"] = {
             g.report_key: {"items": len(g.universe(d, d.glossary)),
@@ -3438,9 +3392,9 @@ def decorate(client, graph, chunks, topic, hyp_id, annotations, reannotate,
         f"generation ${d_gen['cost']:.4f} ({d_gen['calls']}), texts "
         f"${d_texts['cost']:.4f} ({d_texts['calls']}) — decoration total "
         f"${d_claims['cost'] + d_gen['cost'] + d_texts['cost']:.4f}")
-    d.checkpoint("decorated")
+    d.checkpoint(point("texts", "end"))
     if extras_out is not None:
-        # the live state, for the whole-graph review (stage 4)
+        # the live state, for the whole-graph review (stage 3)
         extras_out["decoration"] = d
         extras_out.update({"evidence_texts": dict(d.evidence_texts),
                            "gate_texts": dict(d.gate_texts),

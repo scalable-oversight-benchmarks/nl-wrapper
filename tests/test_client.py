@@ -1,22 +1,20 @@
-"""The LLM client: mock and providers, schema retries, batching, caching,
-concurrency and resume, model routing.
+"""The LLM client: mock and provider, schema retries, caching, concurrency
+and resume, model routing.
 
 Sections, one per former test file: test_client.py, test_schema_retry.py,
-test_batch_client.py, test_caching.py, test_resume_and_retry.py,
-test_model_routing.py."""
+test_caching.py, test_resume_and_retry.py, test_model_routing.py (the
+batch client and the groq provider were retired on 2026-11-05)."""
 import contextlib
 import csv
 import json
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from nl_wrapper import pipeline, reasons, util
-from nl_wrapper.batch_client import BatchLLMClient, schema_dict
 from nl_wrapper.client import (
     DEFAULT_MODELS,
     DEFAULT_PROVIDER,
@@ -26,13 +24,11 @@ from nl_wrapper.client import (
     ModelRouter,
 )
 from nl_wrapper.schemas import (
-    ChunkAnnotation,
-    ChunkBlurbs,
-    ChunkEdgeFactors,
+    BlurbList,
     FactorEstimate,
+    NodeAnnotationWithFactors,
     NodeBlurb,
     NodeProp,
-    TopicCore,
 )
 
 # ── from test_client.py ────────────────────────────────────────────────────────────
@@ -41,9 +37,9 @@ from nl_wrapper.schemas import (
 # real client with its provider's key unset fails clearly.
 
 def _mock(kind, schema, system, user):
-    if schema is ChunkAnnotation:
-        return ChunkAnnotation(theme="t", propositions=[
-            NodeProp(node_id="n1", proposition="the bridge is safe")])
+    if schema is NodeAnnotationWithFactors:
+        return NodeAnnotationWithFactors(propositions=[
+            NodeProp(node_id="n1", proposition="the bridge is safe")], reasons=[])
     return "pong"
 
 
@@ -52,8 +48,8 @@ def test_mock_no_key(monkeypatch):
     for spec in PROVIDERS.values():
         monkeypatch.delenv(spec["env_key"], raising=False)
     c = LLMClient(mock=_mock)
-    out = c.structured(kind="annotate", schema=ChunkAnnotation, system="s", user="u")
-    assert isinstance(out, ChunkAnnotation), type(out)
+    out = c.structured(kind="annotate", schema=NodeAnnotationWithFactors, system="s", user="u")
+    assert isinstance(out, NodeAnnotationWithFactors), type(out)
     assert c.text(kind="smoke", system="s", user="u") == "pong"
     u = c.usage_total()
     assert u["calls"] == 2
@@ -61,15 +57,16 @@ def test_mock_no_key(monkeypatch):
 
 
 def test_provider_selection_and_missing_key(monkeypatch):
-    """The provider picks its default model, an explicit model wins, an
-    unknown provider raises, and a real client names the missing key."""
-    for prov in ("anthropic", "groq"):
-        assert LLMClient(provider=prov, mock=_mock).model == PROVIDERS[prov]["default_model"]
-    assert LLMClient(mock=_mock).provider == DEFAULT_PROVIDER
-    assert LLMClient(provider="groq", model="llama-3.3-70b-versatile",
-                     mock=_mock).model == "llama-3.3-70b-versatile"
-    with pytest.raises(ValueError):
-        LLMClient(provider="bogus", mock=_mock)
+    """Anthropic is the only provider: its default model, an explicit model
+    wins, any other provider raises (groq was retired on 2026-11-05), and a
+    real client names the missing key."""
+    assert set(PROVIDERS) == {"anthropic"}
+    assert LLMClient(mock=_mock).model == PROVIDERS["anthropic"]["default_model"]
+    assert LLMClient(mock=_mock).provider == DEFAULT_PROVIDER == "anthropic"
+    assert LLMClient(model="claude-sonnet-5", mock=_mock).model == "claude-sonnet-5"
+    for bogus in ("groq", "bogus"):
+        with pytest.raises(ValueError):
+            LLMClient(provider=bogus, mock=_mock)
     for prov, spec in PROVIDERS.items():
         monkeypatch.delenv(spec["env_key"], raising=False)
         with pytest.raises(RuntimeError, match=spec["env_key"]):
@@ -166,161 +163,9 @@ def test_xml_drift_salvaged_without_api_call():
     assert out.reasoning.startswith("X and Y concern")
 
 
-# ── from test_batch_client.py ──────────────────────────────────────────────────────
-# Offline checks for batch_client.BatchLLMClient (no API): aggregation of
-# concurrent calls into one batch, schema validation + retry-once semantics,
-# usage/cost accounting at batch rates, strict schemas, the per-call log, and
-# the full decoration pipeline run through the batch client via an injected
-# fake transport.
-
+# The example graph the resume and routing tests decorate.
 GRAPH = json.loads((Path(__file__).resolve().parent.parent /
                     "examples" / "example-graph.json").read_text())
-
-
-class FakeTransport:
-    """answer(item) -> result record; every submit is recorded."""
-
-    def __init__(self, answer):
-        self.answer = answer
-        self.submits = []
-        self._batches = {}
-
-    def submit(self, items):
-        bid = f"b{len(self.submits)}"
-        self.submits.append(list(items))
-        self._batches[bid] = list(items)
-        return bid
-
-    def poll(self, bid):
-        return {i.custom_id: self.answer(i) for i in self._batches[bid]}
-
-
-def _ok(text, tin=100, tout=50):
-    return {"ok": True, "text": text, "error": None, "in": tin, "out": tout}
-
-
-def _client_batch(answer, **kw):
-    return BatchLLMClient(provider="groq", model="openai/gpt-oss-120b",
-                          transport=FakeTransport(answer), linger=0.05,
-                          poll_interval=0.01, **kw)
-
-
-def test_coalescing_and_accounting():
-    c = _client_batch(lambda item: _ok(
-        TopicCore(hypothesis=f"claim {item.custom_id}", world="w",
-                  tone="t").model_dump_json()))
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        futs = [ex.submit(c.structured, kind="topic", schema=TopicCore,
-                          system="s", user=f"u{i}") for i in range(8)]
-        outs = [f.result() for f in futs]
-    assert len(c.transport.submits) == 1, "8 concurrent calls != 1 batch"
-    assert len(c.transport.submits[0]) == 8
-    assert all(isinstance(o, TopicCore) for o in outs)
-    assert len({o.hypothesis for o in outs}) == 8   # routed by custom_id
-    u = c.usage_total()
-    assert u["calls"] == 8 and u["in"] == 800 and u["out"] == 400
-    # gpt-oss rates (0.15, 0.60) $/MTok, halved for batch
-    expect = 8 * (100 * 0.15 + 50 * 0.60) / 1e6 * 0.5
-    assert abs(u["cost"] - expect) < 1e-12, (u["cost"], expect)
-    # the schemas sent are strict, nested definitions included
-    assert schema_dict(TopicCore)["additionalProperties"] is False
-    s2 = schema_dict(ChunkEdgeFactors)
-    assert s2["additionalProperties"] is False
-    assert all(d.get("additionalProperties") is False
-               for d in s2.get("$defs", {}).values())
-
-
-def test_retry_once_then_error():
-    seen = {}
-
-    def answer(item):
-        n = seen[item.custom_id] = seen.get(item.custom_id, 0) + 1
-        if "flaky" in item.user and n == 1:
-            return {"ok": False, "text": None, "error": "transient",
-                    "in": 10, "out": 0}
-        if "dead" in item.user:
-            return {"ok": False, "text": None, "error": "permanent",
-                    "in": 10, "out": 0}
-        return _ok(TopicCore(hypothesis="r", world="w",
-                             tone="t").model_dump_json())
-
-    c = _client_batch(answer)
-    out = c.structured(kind="topic", schema=TopicCore, system="s",
-                       user="flaky one")
-    assert out.hypothesis == "r"
-    assert len(c.transport.submits) == 2        # original + retry batch
-    with pytest.raises(RuntimeError, match="failed twice"):
-        c.structured(kind="topic", schema=TopicCore, system="s",
-                     user="dead one")
-    # a reply that is valid JSON of the wrong shape fails validation: retried
-    calls = {"n": 0}
-
-    def wrong_shape_once(item):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            return _ok("{\"not\": \"the schema\"}")
-        return _ok(TopicCore(hypothesis="r", world="w",
-                             tone="t").model_dump_json())
-
-    out = _client_batch(wrong_shape_once).structured(kind="topic", schema=TopicCore,
-                                               system="s", user="u")
-    assert out.hypothesis == "r" and calls["n"] == 2
-
-
-def test_pipeline_e2e_through_batch_client():
-    """The whole decoration pipeline through the batch client: the fake
-    transport answers with the oracle mock's output serialized to JSON, so
-    the real parse/validate path runs on every item."""
-    mock = pipeline.oracle_mock(GRAPH)
-
-    def answer(item):
-        out = mock(kind=item.kind, schema=item.schema, system=item.system,
-                   user=item.user)
-        text = out.model_dump_json() if item.schema is not None else out
-        return _ok(text)
-
-    c = _client_batch(answer)
-    assert c.batched
-    res = pipeline.run(c, GRAPH, log=lambda *a, **k: None)
-    qc_rep = res["qc"]
-    for gate in ("negation", "dangling", "verdict", "coparent_gate",
-                 "edge_gate"):
-        assert (gate in qc_rep["pass-1"]
-                and qc_rep["pass-1"][gate]["failed_first"] == 0), gate
-    assert any("relation_reason" in e for e in res["gold"]["edges"])
-    assert any("credence_reason" in n for n in res["gold"]["nodes"])
-    assert c.usage_total()["cost"] > 0
-
-
-def test_per_call_csv_log_and_context(tmp_path):
-    """Batch calls land in the log_path CSV — full prompt, raw result text,
-    tokens/cost, and the stage/round context captured at ENQUEUE time."""
-    import csv
-    path = str(tmp_path / "llm_log.csv")
-    c = _client_batch(lambda item: _ok(
-        TopicCore(hypothesis=f"claim {item.custom_id}", world="w",
-                  tone="t").model_dump_json()), log_path=path)
-    c.set_context("decorate:2-coparent-gate")
-    c.structured(kind="topic", schema=TopicCore, system="sys-text",
-                 user="user-text")
-    with open(path, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    assert len(rows) == 1, rows
-    r = rows[0]
-    assert r["kind"] == "topic" and r["mode"] == "batch"
-    assert r["context"] == "decorate:2-coparent-gate"
-    assert r["system"] == "sys-text" and r["user"] == "user-text"
-    assert "claim" in r["output"] and float(r["cost"]) > 0
-    # a failing item logs a batch-failed row per attempt
-    c2 = _client_batch(lambda item: {"ok": False, "text": None,
-                               "error": "boom", "in": 1, "out": 0},
-                 log_path=path)
-    with pytest.raises(RuntimeError):
-        c2.structured(kind="topic", schema=TopicCore, system="s", user="u")
-    with open(path, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    fails = [r for r in rows if r["mode"] == "batch-failed"]
-    assert len(fails) == 2 and "boom" in fails[0]["output"], rows
 
 
 # ── from test_caching.py ───────────────────────────────────────────────────────────
@@ -328,11 +173,9 @@ def test_per_call_csv_log_and_context(tmp_path):
 # prompt shapes (run-stable context in the system prompt). Offline.
 
 def test_prompt_cache_kwargs_and_usage_fields():
-    """The prompt cache is requested by default (every provider), can be
-    switched off, and the usage total reports cache writes and reads."""
+    """The prompt cache is requested by default, can be switched off, and
+    the usage total reports cache writes and reads."""
     assert LLMClient(mock=lambda **k: "x")._reasoning_kwargs()["use_prompt_cache"] is True
-    assert LLMClient(mock=lambda **k: "x", provider="groq"
-                     )._reasoning_kwargs()["use_prompt_cache"] is True
     assert LLMClient(mock=lambda **k: "x", prompt_cache=False
                      )._reasoning_kwargs()["use_prompt_cache"] is False
     u = LLMClient(mock=lambda **k: "x").usage_total()
@@ -381,20 +224,18 @@ def test_prior_blurb_stable_context_lives_in_system():
     def stub(kind, schema, system, user):
         calls.append((system, user))
         ids = [i for i in ("node-1", "node-2") if f"- {i} (" in user]
-        return ChunkBlurbs(blurbs=[NodeBlurb(
+        return BlurbList(blurbs=[NodeBlurb(
             node_id=i, blurb=pipeline.mock_blurb(i, 0.4)) for i in ids])
 
     c = LLMClient(mock=stub)
-    reasons.blurbs_chunk(c, g, {"own": ["node-1"]}, gl, topic,
-                               internal=set())
-    reasons.blurbs_chunk(c, g, {"own": ["node-2"]}, gl, topic,
-                               internal=set(), used=["blurb one"],
-                               feedback="- fix it")
+    reasons.claim_blurb(c, g, "node-1", gl, topic, internal=set())
+    reasons.claim_blurb(c, g, "node-2", gl, topic, internal=set(),
+                        used=["blurb one"], feedback="- fix it")
     (s1, u1), (s2, u2) = calls
     assert s1 == s2                       # byte-identical cacheable prefix
     for marker in ("STARTING-CREDENCE", "World: a river kingdom"):
         assert marker in s1 and marker not in u1, marker
-    assert u1.startswith("Claims needing blurbs")
+    assert u1.startswith("The claim needing a blurb")
     # per-call material stays in the user message
     assert "blurb one" in u2 and "fix it" in u2
 
@@ -450,10 +291,9 @@ def test_call_with_retries_backoff_then_success():
 
 
 def test_concurrency_caps_count_actual_api_calls(monkeypatch):
-    """The caps live at the CLIENT per API call (a pmap thunk can make
+    """The cap lives at the CLIENT per API call (a pmap thunk can make
     several calls — votes, confirms, retries — so gating thunks
-    undercounted). A global cap of 1 never lets two provider calls overlap;
-    NL_WRAPPER_MAX_CONCURRENCY_<PROVIDER> binds only its own provider."""
+    undercounted): a global cap of 1 never lets two provider calls overlap."""
     active, peak, lock = {}, {}, threading.Lock()
 
     def make_agent(tag):
@@ -471,8 +311,8 @@ def test_concurrency_caps_count_actual_api_calls(monkeypatch):
                 return 0.0
         return _A()
 
-    def client(provider, tag):
-        c = LLMClient(mock=lambda **k: None, provider=provider)
+    def client(tag):
+        c = LLMClient(mock=lambda **k: None)
         c._mock = None
         c._agent = lambda system: make_agent(tag)
         return c
@@ -482,24 +322,15 @@ def test_concurrency_caps_count_actual_api_calls(monkeypatch):
                             system="S", user="U")
 
     # the global cap
-    one = client("anthropic", "global")
+    one = client("global")
     monkeypatch.setattr(util, "_global_sem", threading.BoundedSemaphore(1))
     out = util.pmap({i: (lambda: call(one)) for i in range(6)}, workers=6)
     assert len(out) == 6 and peak["global"] == 1
-    monkeypatch.undo()
-    # a per-provider cap
-    g, a = client("groq", "groq"), client("anthropic", "anthropic")
-    monkeypatch.setattr(util, "_provider_sems",
-                        {"GROQ": threading.BoundedSemaphore(1), "ANTHROPIC": False})
-    util.pmap({i: (lambda c=(g if i % 2 else a): call(c)) for i in range(8)},
-              workers=8)
-    assert peak["groq"] == 1          # serialized by its cap
-    assert peak["anthropic"] >= 2     # ran wide
 
 
 def test_checkpoint_resume_skips_generation(tmp_path):
     """Run once (checkpoint written at every stage), then resume with a
-    client that FORBIDS every generation call: topic, annotation, reasons,
+    client that FORBIDS every generation call: the plan, annotation, reasons,
     blurbs and reports all come from the checkpoint; only judging re-runs.
     The resumed output is identical. A checkpoint from a different
     graph/chunking never resumes: everything regenerates."""
@@ -512,10 +343,11 @@ def test_checkpoint_resume_skips_generation(tmp_path):
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res1 = pipeline.run(LLMClient(mock=recording), GRAPH,
-                        checkpoint_path=ckpt, log=lambda *a, **k: None)
+                        checkpoint_path=ckpt, log=lambda *a, **k: None,
+                        seed_topic=pipeline.MOCK_TOPIC)
     data = json.loads(Path(ckpt).read_text())
-    assert data["stage"] == "decorated" and data["relations"]
-    assert {"topic", "annotate_edges", "prior_blurbs"} <= set(made)
+    assert data["stage"] == "stage2.end" and data["relations"]
+    assert {"branches", "annotate_edges", "prior_blurbs"} <= set(made)
 
     def poisoned(kind, schema, system, user):
         assert kind not in GENERATION_KINDS, f"resume regenerated {kind}"
@@ -523,7 +355,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
 
     res2 = pipeline.run(LLMClient(mock=poisoned), GRAPH,
                         checkpoint_path=ckpt, resume=True,
-                        log=lambda *a, **k: None)
+                        log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     assert res2["glossary"] == res1["glossary"]
     assert res2["hypothesis_negated"] == res1["hypothesis_negated"]
     r1 = {(e["source"], e["target"]): e.get("relation_reason")
@@ -532,17 +364,17 @@ def test_checkpoint_resume_skips_generation(tmp_path):
           for e in res2["gold"]["edges"]}
     assert r1 == r2
 
-    # a stale checkpoint (other chunks) is ignored
+    # a stale checkpoint (another graph's claims) is ignored
     stale = tmp_path / "stale_checkpoint.json"
-    stale.write_text(json.dumps({"version": 1, "stage": "decorated",
+    stale.write_text(json.dumps({"version": pipeline.CHECKPOINT_VERSION,
+                                 "stage": "stage2.end",
                                  "topic": {}, "negate_hypothesis": False,
-                                 "annotations": {"cX": {"theme": "t",
-                                                        "propositions": {}}},
+                                 "claims": {"cX": "a claim of another graph"},
                                  "relations": {}, "blurbs": {}}))
     made.clear()
     res = pipeline.run(LLMClient(mock=recording), GRAPH,
                        checkpoint_path=str(stale), resume=True,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     assert "annotate_edges" in made                        # regenerated
     assert res["glossary"]
 
@@ -551,7 +383,7 @@ STAGE1_KINDS = frozenset(TASK_KINDS["topic"])
 
 
 def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
-    """Stage 1's topic reaches the checkpoint (stage "planned") before any
+    """Stage 1's topic reaches the checkpoint (stage `stage1.end`) before any
     claim is written: a run that dies in annotation resumes with that topic
     and makes no stage-1 call — it annotates everything afresh."""
     ckpt = str(tmp_path / "decoration_checkpoint.json")
@@ -564,9 +396,9 @@ def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
 
     with pytest.raises(RuntimeError):
         pipeline.run(LLMClient(mock=dies_annotating), GRAPH,
-                     checkpoint_path=ckpt, log=lambda *a, **k: None)
+                     checkpoint_path=ckpt, log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     data = json.loads(Path(ckpt).read_text())
-    assert data["stage"] == "planned" and data["annotations"] == {}
+    assert data["stage"] == "stage1.end" and data["claims"] == {}
     planned = data["topic"]
 
     def no_stage1(kind, schema, system, user):
@@ -574,7 +406,7 @@ def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=no_stage1), GRAPH, checkpoint_path=ckpt,
-                       resume=True, log=lambda *a, **k: None)
+                       resume=True, log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     assert res["hypothesis_negated"] == data["negate_hypothesis"]
     assert json.loads(Path(ckpt).read_text())["topic"] == planned
     assert len(res["glossary"]) == len(GRAPH["nodes"])
@@ -587,7 +419,7 @@ def test_a_given_topic_skips_stage_1(tmp_path):
     ckpt = str(tmp_path / "decoration_checkpoint.json")
     base = pipeline.oracle_mock(GRAPH)
     pipeline.run(LLMClient(mock=base), GRAPH, checkpoint_path=ckpt, qc=False,
-                 log=lambda *a, **k: None)
+                 log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     topic = pipeline.read_topic_file(ckpt)                 # a checkpoint
     plain = tmp_path / "topic.json"
     plain.write_text(json.dumps(topic.model_dump()))
@@ -655,8 +487,8 @@ def test_default_distribution_and_kind_effort(monkeypatch):
     assert (pipeline._DEF_PROVIDER, pipeline._DEF_MODEL) == \
         ("anthropic", "claude-opus-5")
     # the first plan runs at the default since the 2026-11-04 experiment
-    assert KIND_EFFORT == {"topic": "high",
-                           "subtopic_audit": "high",
+    # the topic call went with invented topics (2026-11-05)
+    assert KIND_EFFORT == {"subtopic_audit": "high",
                            "review": "high",          # the big review call (2026-10-26)
                            "review_merge": "high"}    # the hybrid review's merge (2026-11-02)
     assert effort_for("review_confirm") == "medium"
@@ -668,37 +500,36 @@ def test_default_distribution_and_kind_effort(monkeypatch):
                   model="claude-opus-5")
     assert c._reasoning_kwargs("branches")["output_config"] == \
         {"effort": "medium"}
-    assert c._reasoning_kwargs("topic")["output_config"] == {"effort": "high"}
+    assert c._reasoning_kwargs("subtopic_audit")["output_config"] == {"effort": "high"}
     assert c._reasoning_kwargs("qc_factors")["output_config"] == \
         {"effort": "medium"}
     assert c._reasoning_kwargs()["output_config"] == {"effort": "medium"}
 
 
 def test_router_builds_clients_from_specs(monkeypatch):
-    monkeypatch.setenv("GROQ_API_KEY", "test-key")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     base = LLMClient(mock=lambda **k: "x")
-    legacy = {"default": "groq/openai/gpt-oss-120b",
-              "restatement_gate": "anthropic/claude-sonnet-5"}
-    r = ModelRouter(base, legacy)
+    specs = {"default": "anthropic/claude-opus-5",
+             "restatement_gate": "anthropic/claude-sonnet-5"}
+    r = ModelRouter(base, specs)
     c = r._client("qc_restatement")
     assert (c.provider, c.model) == ("anthropic", "claude-sonnet-5")
     d = r._client("qc_factors")
-    assert (d.provider, d.model) == ("groq", "openai/gpt-oss-120b")
+    assert (d.provider, d.model) == ("anthropic", "claude-opus-5")
     # unrouted kinds (unknown ones included) go to the default client
     assert r._client("no_such_kind") is d and r._client("annotate") is d
     # identical specs share ONE client instance
-    r2 = ModelRouter(base, {"default": "groq/openai/gpt-oss-120b",
-                            "edge_gate": "groq/openai/gpt-oss-120b"})
+    r2 = ModelRouter(base, {"default": "anthropic/claude-sonnet-5",
+                            "edge_gate": "anthropic/claude-sonnet-5"})
     assert r2._client("qc_factors") is r2._client("annotate")
     # spec-built clients inherit the base client's settings
     base2 = LLMClient(mock=lambda **k: "x", effort="high",
                       prompt_cache=False)
-    r3 = ModelRouter(base2, {"edge_gate": "groq/openai/gpt-oss-120b"})
+    r3 = ModelRouter(base2, {"edge_gate": "anthropic/claude-sonnet-5"})
     c3 = r3._client("qc_factors")
     assert c3.effort == "high" and c3.prompt_cache is False
     with pytest.raises(ValueError, match="unknown task"):
-        ModelRouter(base, {"restatement": "groq/x"})
+        ModelRouter(base, {"restatement": "anthropic/x"})
 
 
 def test_run_routes_gates_to_override_clients():
@@ -711,7 +542,7 @@ def test_run_routes_gates_to_override_clients():
     res = pipeline.run(base, GRAPH_mr,
                        models={"edge_gate": override,
                                "coparent_gate": override},
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     assert set(ov_seen) == {"qc_factors", "qc_coparents"}
     assert not {"qc_factors", "qc_coparents"} & set(base_seen)
     assert {"annotate_edges", "prior_blurbs"} <= set(base_seen)
@@ -725,7 +556,7 @@ def test_run_routes_gates_to_override_clients():
 def test_task_kinds_cover_all_decoration_kinds():
     """Every decoration-path call kind is claimable by some task name."""
     covered = {k for kinds in TASK_KINDS.values() for k in kinds}
-    assert {"topic", "branches", "annotate_edges",
+    assert {"branches", "annotate_edges",
             "annotate_repair", "edge_reasons", "prior_blurbs"} <= covered
     # every judge kind the package calls is routable (a missing one would
     # silently fall through to the default client)

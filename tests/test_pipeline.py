@@ -16,7 +16,16 @@ from types import SimpleNamespace
 import pytest
 from _support import HAVE_PF, needs_pf, pf
 
-from nl_wrapper import annotate, causal_graph, chunking, decoration, describe, pipeline, qc, reasons
+from nl_wrapper import (
+    annotate,
+    causal_graph,
+    decoration,
+    describe,
+    pipeline,
+    qc,
+    reasons,
+    structure,
+)
 from nl_wrapper import causal_graph as cg
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import (
@@ -275,7 +284,7 @@ def test_dangling_observation_is_anchored_by_its_own_claim():
     det = decoration.DANGLING_OBSERVATION
     assert det in decoration.DETS and det.name in decoration.QC_DET
     d = SimpleNamespace(evidence_texts={k: {"observation": v} for k, v in obs.items()},
-                        owner={"b": "c"})
+                        claims={"b": "c"})
     assert det.check(d, claims) == fails
     (item, key, msg), = decoration._route_dangling_observation(d, fails[0])
     assert item == ("evidence", "b") and "'for that year'" in msg
@@ -284,7 +293,8 @@ def test_dangling_observation_is_anchored_by_its_own_claim():
 
 def _run(**kw):
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    return pipeline.run(client, GRAPH, **NOLOG, **{"qc_pass1_records": True, **kw})
+    return pipeline.run(client, GRAPH, **NOLOG, **{"qc_pass1_records": True, **kw},
+                        seed_topic=pipeline.MOCK_TOPIC)
 
 
 def test_mock_pipeline_flags():
@@ -313,18 +323,6 @@ def test_mock_pipeline_flags():
              if "credence_reason" in n and not n.get("hypothesis"))
     assert "Overall," in n["fuzzy"]
 
-    # reason-only: no template sentences in fuzzy (variants still stored)
-    res = _run(relation_template=False, credence_template=False)
-    e = next(e for e in res["gold"]["edges"] if "relation_reason" in e)
-    assert "Taking " not in e["fuzzy"] and "relation_template" in e
-    # template-only FUZZY: reasons are still generated, gated, and stored —
-    # the flags only choose what fuzzy is composed from
-    res = _run(relation_reason=False, credence_reason=False)
-    e = next(e for e in res["gold"]["edges"] if "relation_reason" in e)
-    assert e["fuzzy"] == e["relation_template"]
-    n = next(n for n in res["gold"]["nodes"] if "credence_reason" in n)
-    assert n["fuzzy"] == n["credence_template"]
-    assert "edge_gate" in res["qc"]["pass-1"]
     # qc off: the zero-call screens only, no judged gate, no round run
     res = _run(qc=False)
     assert res["qc"]["qc_rounds"]["run"] == {"planning": 0, "claims": 0,
@@ -332,11 +330,6 @@ def test_mock_pipeline_flags():
     assert "verdict" in res["qc"]["pass-1"]
     assert not any(k.endswith("_gate") for k in res["qc"]["pass-1"])
     assert res["qc"]["final"]["unreasoned_edges"] == []
-    # both-off combos error
-    for kw in ({"relation_template": False, "relation_reason": False},
-               {"credence_template": False, "credence_reason": False}):
-        with pytest.raises(ValueError):
-            _run(**kw)
 
 
 def _two_node(lr, cause_side=True):
@@ -445,7 +438,8 @@ def test_claim_finding_is_repaired_by_reannotation(case):
     repairs = []
     stub = _single_node_stub(pipeline.oracle_mock(g), first, fixed,
                              extra=extra, repairs=repairs)
-    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG, qc_pass1_records=True)
+    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     rep = res["qc"]["pass-1"][check]
     assert [f.get("kind", f["check"]) for f in rep["failures"]] == [kind], rep
     assert rep["remaining"] == [], rep
@@ -509,7 +503,8 @@ def test_relation_finding_regenerates_the_relation(case):
             reason_calls.append(user)
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG, qc_pass1_records=True)
+    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     rep = res["qc"]["pass-1"][check]
     assert [f["kind"] for f in rep["failures"]] == [kind], rep
     assert rep["remaining"] == [], rep
@@ -555,7 +550,8 @@ def test_claims_freeze_before_any_blurb_is_written():
             seen["blurbs_before_freeze"] += 1
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), g, qc_rounds=2, **NOLOG)
+    res = pipeline.run(LLMClient(mock=stub), g, qc_rounds=2, **NOLOG,
+                       seed_topic=pipeline.MOCK_TOPIC)
     assert seen == {"repairs": 2, "blurbs_before_freeze": 0}
     assert res["qc"]["qc_rounds"]["run"]["claims"] == 2
     assert res["qc"]["final"]["restatement_gate"]["remaining"]   # a claim residual
@@ -588,14 +584,14 @@ def test_a_regenerated_relation_is_rejudged_and_logged(tmp_path):
         extra=extra)
     path = tmp_path / "llm_log.csv"
     res = pipeline.run(LLMClient(mock=stub, log_path=str(path)), g,
-                       qc_rounds=2, **NOLOG)
+                       qc_rounds=2, **NOLOG, seed_topic=pipeline.MOCK_TOPIC)
     # two repair rounds regenerated the pair; pass 3 RE-JUDGED it (call 5)
     assert len(lr_calls) == 5, len(lr_calls)
     er = res["qc"]["final"]["edge_gate"]
     assert er["remaining"] == [] and er["gate_errors"] == [], er
     texts = res["qc"]["texts"]
     assert texts["repair_rounds"] == 2
-    assert len(texts["rounds"][0]["repaired"]["reason_regen_chunks"]) == 1
+    assert len(texts["rounds"][0]["repaired"]["reason_regen_claims"]) == 1
 
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
@@ -616,7 +612,7 @@ def test_gate_and_generation_failures_are_not_fatal():
     """The Sonnet v5smokeLBLRs incident: a malformed judge reply (orchestral
     StructuredOutputError after retries) killed a completed decoration. Gate
     judge failures must be recorded as gate_errors (no repair, no crash), a
-    failed reason-generation chunk must degrade to template-only fuzzy, and
+    failed relation-generation call must degrade to template-only fuzzy, and
     a text round retries generation for exactly the unreasoned keys."""
     base = pipeline.oracle_mock(GRAPH)
     holder = {}
@@ -632,13 +628,14 @@ def test_gate_and_generation_failures_are_not_fatal():
                                    "IndependenceVerdict after 2 attempt(s)")
             if kind == "edge_reasons" and (
                     always or holder["c"]._context == "generation"):
-                raise RuntimeError("Could not obtain a valid ChunkEdgeReasons "
+                raise RuntimeError("Could not obtain a valid EdgeFactorList "
                                    "after 2 attempt(s)")
             return base(kind=kind, schema=schema, system=system, user=user)
         return stub
 
     n_def = len(GRAPH["edges"])
-    res = pipeline.run(LLMClient(mock=stub_for(always=True)), GRAPH, **NOLOG, qc_pass1_records=True)
+    res = pipeline.run(LLMClient(mock=stub_for(always=True)), GRAPH, **NOLOG, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     qc_rep = res["qc"]
     # co-parent gate: every judge call errored — recorded, not repaired, not fatal
     bg = qc_rep["pass-1"]["coparent_gate"]
@@ -659,7 +656,7 @@ def test_gate_and_generation_failures_are_not_fatal():
     # the unreasoned relations even when every check is otherwise clean
     client = LLMClient(mock=stub_for(always=False))
     holder["c"] = client
-    res = pipeline.run(client, GRAPH, qc_rounds=2, **NOLOG)
+    res = pipeline.run(client, GRAPH, qc_rounds=2, **NOLOG, seed_topic=pipeline.MOCK_TOPIC)
     assert res["qc"]["final"]["unreasoned_edges"] == []
     assert res["qc"]["texts"]["rounds"][0]["repaired"]["reason_generated"] == n_def
     assert sum("relation_reason" in e for e in res["gold"]["edges"]) == n_def
@@ -667,9 +664,10 @@ def test_gate_and_generation_failures_are_not_fatal():
 
 def test_negate_hypothesis():
     """The negate-hypothesis framing (judge-bias control): a bank topic swaps to
-    its hand-written negation, an invented topic gets the negation variant
-    of the framing prompt, and the choice is reported in the result. Bank
-    invariant: every topic carries both framings, distinguished by "not"."""
+    its hand-written negation, and the choice is reported in the result.
+    Bank invariant: every topic carries both framings, distinguished by
+    "not". With no topic at all, stage 1 refuses before any call (invented
+    topics were retired on 2026-11-05)."""
     from nl_wrapper import topics
     for t in topics.TOPICS:
         assert re.search(r"\bnot\b", t["hypothesis_neg"]), t["id"]
@@ -681,21 +679,13 @@ def test_negate_hypothesis():
     assert res["hypothesis_negated"] is True
     hyp = next(n for n in res["gold"]["nodes"] if n.get("hypothesis"))
     assert hyp["proposition"] == t["hypothesis_neg"]
-    # invented-topic path: the framing prompt variant follows the flag
-    seen = {}
-    base = pipeline.oracle_mock(GRAPH)
+    calls = []
 
     def stub(kind, schema, system, user):
-        if kind == "topic":
-            seen["system"] = system
-        return base(kind=kind, schema=schema, system=system, user=user)
-
-    res = pipeline.run(LLMClient(mock=stub), GRAPH,
-                       negate_hypothesis=True, **NOLOG)
-    assert "NEGATION" in seen["system"] and res["hypothesis_negated"] is True
-    res = pipeline.run(LLMClient(mock=stub), GRAPH,
-                       negate_hypothesis=False, **NOLOG)
-    assert "AFFIRMATIVE" in seen["system"] and res["hypothesis_negated"] is False
+        calls.append(kind)
+    with pytest.raises(ValueError, match="bank topic"):
+        pipeline.run(LLMClient(mock=stub), GRAPH, negate_hypothesis=True, **NOLOG)
+    assert calls == []
 
 
 # ── from test_two_phase.py ─────────────────────────────────────────────────────────
@@ -740,7 +730,7 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
             repairs.append(user)
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), GRAPH, **NOLOG)
+    res = pipeline.run(LLMClient(mock=stub), GRAPH, **NOLOG, seed_topic=pipeline.MOCK_TOPIC)
     assert len(repairs) == 1
     assert "cannot resolve" in repairs[0] and "rules on a causal question" in repairs[0]
     # the rewrite sees its own planned material, never a strand map
@@ -782,7 +772,8 @@ def test_checks_of_a_pass_judge_concurrently_within_the_bound():
                     state["now"] -= 1
                     state["kinds_live"].discard(kind)
 
-    pipeline.run(LLMClient(mock=stub), GRAPH, concurrency=2, **NOLOG)
+    pipeline.run(LLMClient(mock=stub), GRAPH, concurrency=2, **NOLOG,
+                 seed_topic=pipeline.MOCK_TOPIC)
     assert state["max"] <= 2                        # the run's bound holds
     assert state["overlap"]                         # two checks ran at once
 
@@ -807,7 +798,7 @@ def test_the_text_phase_never_rewrites_a_claim(monkeypatch):
 
     client = LLMClient(mock=stub)
     holder["c"] = client
-    res = pipeline.run(client, GRAPH, qc_rounds=1, **NOLOG)
+    res = pipeline.run(client, GRAPH, qc_rounds=1, **NOLOG, seed_topic=pipeline.MOCK_TOPIC)
     assert not any(c.startswith("texts") for c in contexts)
     assert res["qc"]["texts"]["rounds"][0]["claim_items_dropped"] == ["prop:node-1"]
 
@@ -836,7 +827,7 @@ def test_the_register_is_read_over_the_claims_then_with_the_texts(cg_tp):
             screens.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    pipeline.run(LLMClient(mock=stub), doc, **NOLOG)
+    pipeline.run(LLMClient(mock=stub), doc, **NOLOG, seed_topic=pipeline.MOCK_TOPIC)
     assert len(reads) == 2
     assert "/evidence]" not in reads[0] and "/evidence]" in reads[1]
     assert screens, "the fixture has no strand pairs to screen"
@@ -853,7 +844,8 @@ def _report_dropping(doc, drop, times):
 
     def stub(kind, schema, system, user):
         out = base(kind=kind, schema=schema, system=system, user=user)
-        if kind == "evidence" and f"[{drop}]" not in user and drop in user:
+        # a call asking for drop's own report (not one that quotes it)
+        if kind == "evidence" and f'  - {drop}: "' in user:
             asked.append(user)
             if times is None or len(asked) <= times:
                 out = out.model_copy(update={"evidence": [
@@ -871,12 +863,13 @@ def test_unwritten_report(cg_tp, times):
     doc, a = g.to_json(), cg_tp.ids(g)["A"]
     stub, asked = _report_dropping(doc, a, times=times)
     if times == 2:
-        res = pipeline.run(LLMClient(mock=stub), doc, **NOLOG)
+        res = pipeline.run(LLMClient(mock=stub), doc, **NOLOG, seed_topic=pipeline.MOCK_TOPIC)
         assert len(asked) == 3                 # generation x2, then the repair wave
         assert res["qc"]["final"]["unwritten"] == {}
         assert res["qc"]["texts"]["rounds"][0]["repaired"]["unwritten_generated"] == 1
     else:
-        res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1, **NOLOG)
+        res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1, **NOLOG,
+                           seed_topic=pipeline.MOCK_TOPIC)
         final = res["qc"]["final"]
         assert final["unwritten"] == {"evidence": [a]} and final["issues"] >= 1
         assert ("evidence", a) in pipeline.unresolved_items(final)
@@ -884,7 +877,8 @@ def test_unwritten_report(cg_tp, times):
 
 def test_the_document_carries_the_setting(cg_tp):
     doc = cg_tp.build().to_json()
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, **NOLOG)
+    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, **NOLOG,
+                       seed_topic=pipeline.MOCK_TOPIC)
     assert res["qc"]["final"]["issues"] == 0            # a clean run stays clean
     out = json.loads(res["document"])
     world = res["topic"].world if hasattr(res["topic"], "world") else res["topic"]["world"]
@@ -930,7 +924,7 @@ def test_hypothesis_gets_a_generated_starting_credence_blurb():
     i = ids(g)
     doc = g.to_json()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=True,
-                       **NOLOG_s3)
+                       **NOLOG_s3, seed_topic=pipeline.MOCK_TOPIC)
     hyp = next(n for n in res["gold"]["nodes"] if n.get("hypothesis"))
     # the blurb lands H's starting credence from pf's reveal module (the
     # oracle quotes it)
@@ -961,13 +955,14 @@ def test_resume_regenerates_and_rejudges_nothing(tmp_path):
     ck = tmp_path / "ck.json"
     first = Counting(pipeline.oracle_mock(doc))
     res1 = pipeline.run(LLMClient(mock=first), doc, qc=True, qc_rounds=1,
-                        checkpoint_path=str(ck), **NOLOG_s3)
+                        checkpoint_path=str(ck), **NOLOG_s3, seed_topic=pipeline.MOCK_TOPIC)
     data = json.loads(ck.read_text())
     assert data["evidence_texts"] and data["gate_texts"] and data["constituent_texts"]
     assert any(k.startswith("qc_") for k in first.kinds)
     second = Counting(pipeline.oracle_mock(doc))
     res2 = pipeline.run(LLMClient(mock=second), doc, qc=True, qc_rounds=1,
-                        checkpoint_path=str(ck), resume=True, **NOLOG_s3)
+                        checkpoint_path=str(ck), resume=True, **NOLOG_s3,
+                        seed_topic=pipeline.MOCK_TOPIC)
     for kind in ("evidence", "gate_texts", "constituent_texts", "prior_blurbs",
                  "edge_reasons", "annotate_edges"):
         assert second.kinds.get(kind, 0) == 0, (kind, second.kinds)
@@ -1010,14 +1005,14 @@ def test_text_rounds_repair_evidence_and_gate_text_until_clean():
 
     stub = Counting(pipeline.oracle_mock(doc), override)
     res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG_s3,
-                       qc_pass1_records=True)
+                       qc_pass1_records=True, seed_topic=pipeline.MOCK_TOPIC)
     qc = res["qc"]
     assert qc["pass-1"]["evidence_gate"]["failures"]
     assert qc["pass-1"]["gate_text_gate"]["failures"]
     rounds = qc["texts"]["rounds"]
     assert qc["texts"]["repair_rounds"] == 2
-    assert rounds[0]["repaired"]["evidence_regen_chunks"]
-    assert rounds[0]["repaired"]["gate_text_regen_chunks"]
+    assert rounds[0]["repaired"]["evidence_regen_claims"]
+    assert rounds[0]["repaired"]["gate_text_regen_claims"]
     assert qc["final"]["evidence_gate"]["remaining"] == []
     assert qc["final"]["gate_text_gate"]["remaining"] == []
     assert qc["final"]["issues"] == 0
@@ -1029,7 +1024,7 @@ def test_render_png(tmp_path):
     g = build()
     doc = g.to_json()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       **NOLOG_s3)
+                       **NOLOG_s3, seed_topic=pipeline.MOCK_TOPIC)
     out = causal_graph.render_png(res["document"], tmp_path / "cg.png")
     assert (tmp_path / "cg.png").stat().st_size > 1000, out
     # the document itself is untouched by rendering (labels only on a copy)
@@ -1064,7 +1059,7 @@ def test_errored_judgment_coverage(persistent):
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH_cov, log=lambda *a, **k: None,
-                       qc_pass1_records=True)
+                       qc_pass1_records=True, seed_topic=pipeline.MOCK_TOPIC)
     eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["gate_errors"]) == 1 and eg["failures"] == []
     final = res["qc"]["final"]
@@ -1078,50 +1073,6 @@ def test_errored_judgment_coverage(persistent):
         assert len(lr_calls) == 2                 # errored + the re-judge
         assert cov["edge_gate"] == {"items": 1, "unjudged_final": []}
         assert all(c["unjudged_final"] == [] for c in cov.values())
-
-
-# ── from test_modes.py ─────────────────────────────────────────────────────────────
-# The fuzzy / non-fuzzy pipeline split (fuzzy is the default: every other
-# pipeline test runs it). Offline.
-
-def test_nonfuzzy_is_the_proposition_core_only():
-    """No relation or blurb text and none of the QC on it; the claim core
-    runs in full; the fuzzy-only composition flags are accepted (they have
-    nothing to compose)."""
-    kinds = []
-    base = pipeline.oracle_mock(GRAPH)
-
-    def counting(kind, schema, system, user):
-        kinds.append(kind)
-        return base(kind=kind, schema=schema, system=system, user=user)
-
-    res = pipeline.run(LLMClient(mock=counting), GRAPH, fuzzy=False, qc_rounds=2,
-                       relation_template=False, relation_reason=False,
-                       credence_template=False, credence_reason=False,
-                       log=lambda *a, **k: None)
-    qc_rep = res["qc"]
-    assert qc_rep["mode"] == "nonfuzzy"
-    for kind in ("edge_reasons", "prior_blurbs", "qc_factors",
-                 "qc_credence"):
-        assert kind not in kinds, kind
-    for key in ("edge_gate", "credence_gate"):
-        assert key not in qc_rep["pass-1"], key
-    assert "unreasoned_edges" not in qc_rep["final"]
-    # the proposition core still runs in full
-    assert "qc_coparents" in kinds and "qc_restatement" in kinds
-    assert ("coparent_gate" in qc_rep["pass-1"]
-            and "restatement_gate" in qc_rep["pass-1"])
-    assert "negation" in qc_rep["pass-1"]
-    assert "claims" in qc_rep and "texts" not in qc_rep      # no text phase
-    # gold: template-only fuzzy; no reason/blurb fields anywhere
-    assert not any("relation_reason" in e for e in res["gold"]["edges"])
-    assert not any("credence_reason" in n for n in res["gold"]["nodes"])
-    for e in res["gold"]["edges"]:
-        if "relation_template" in e:
-            assert e["fuzzy"] == e["relation_template"]
-    for n in res["gold"]["nodes"]:
-        if "credence_template" in n:
-            assert n["fuzzy"] == n["credence_template"]
 
 
 # ── from test_magnitude_confirm.py ─────────────────────────────────────────────────
@@ -1158,7 +1109,8 @@ def test_pipeline_advisory_flag_is_never_repaired():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH_mag, qc_rounds=2,
-                       log=lambda *a, **k: None, qc_pass1_records=True)
+                       log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     eg = res["qc"]["pass-1"]["edge_gate"]
     assert eg["failures"] == [] and eg["remaining"] == []
     assert len(eg["advisory"]) == 1
@@ -1189,7 +1141,7 @@ def _counting(doc):
 def _run_rj(doc, ck, resume):
     client, seen = _counting(doc)
     res = pipeline.run(client, doc, qc=True, qc_rounds=1, checkpoint_path=str(ck),
-                       resume=resume, log=lambda *_: None)
+                       resume=resume, log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
     return res, seen
 
 
@@ -1202,7 +1154,7 @@ def test_resume_rejudges_only_what_is_not_signed_off(tmp_path):
     ck = tmp_path / "decoration_checkpoint.json"
     _run_rj(doc, ck, resume=False)
     data = json.loads(ck.read_text())
-    assert data["stage"] == "decorated"
+    assert data["stage"] == "stage2.end"
     judged = pipeline._judged_load(data["judged"])
     assert judged["edge"] and judged["observation"] and judged["evidence"]
     assert all(isinstance(k, tuple) for k in judged["edge"])          # keys round-trip
@@ -1232,7 +1184,7 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
     g = build()
     K = ids(g)
     leg = cg.skeleton(cg.load(g.to_json()))
-    narr = chunking.narrators(leg)
+    narr = structure.narrators(leg)
     # cause side: the PART is written after the whole it defines
     assert narr[(K["C"], K["B"])] == K["C"] and narr[(K["D"], K["B"])] == K["D"]
     # real edges keep their narrators
@@ -1256,7 +1208,8 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1,
-                       log=lambda *a, **k: None, qc_pass1_records=True)
+                       log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     rg = res["qc"]["pass-1"]["restatement_gate"]
     assert [(f["source"], f["target"]) for f in rg["failures"]] == [(part, whole)]
     assert rg["failures"][0]["kind"] == "rewording"
@@ -1273,7 +1226,7 @@ def test_final_advisories_are_the_latest_judgments():
     re-judges clean (here: its blurb was rewritten for a reserved band
     word) is gone from the final report; the first pass's stays on record
     as `advisory_pass1` (s145 opus-20-oct review: stale advisories)."""
-    from nl_wrapper.schemas import ChunkBlurbs, CredenceEstimate, NodeBlurb
+    from nl_wrapper.schemas import BlurbList, CredenceEstimate, NodeBlurb
     base = pipeline.oracle_mock(GRAPH)
     seen = {"credence": 0, "blurbs": 0}
 
@@ -1282,7 +1235,7 @@ def test_final_advisories_are_the_latest_judgments():
             seen["blurbs"] += 1
             # the first blurb states only its band: the echo screen repairs it
             out = base(kind=kind, schema=schema, system=system, user=user)
-            return ChunkBlurbs(blurbs=[
+            return BlurbList(blurbs=[
                 b if b.node_id != "node-1" else
                 NodeBlurb(node_id="node-1",
                           blurb="this is unlikely, starting out, from the very outset.")
@@ -1295,7 +1248,8 @@ def test_final_advisories_are_the_latest_judgments():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
-                       log=lambda *a, **k: None, qc_pass1_records=True)
+                       log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     cred = res["qc"]["pass-1"]["credence_gate"]
     assert [f["node"] for f in cred["advisory_pass1"]] == ["node-1"]
     assert cred["advisory"] == []

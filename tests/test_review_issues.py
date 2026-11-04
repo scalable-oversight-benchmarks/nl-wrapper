@@ -18,7 +18,7 @@ def decorated():
     g = build()
     doc = g.to_json()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       log=lambda *_: None)
+                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
     return ids(g), res["document"]
 
 
@@ -86,10 +86,10 @@ def test_statuses_come_from_why_a_finding_was_not_fixed(decorated):
               _record("F5", "major", "mechanism", [f"{B}->{H}"], "refused",
                       "permission refused: the edit would not fix it"),
               _record("F6", "major", "sign", [f"{A}->{H}"], "fixed")]
-    last = {"round1": {"findings": findings, "hybrid": {"confirmation": {
+    last = {"step1": {"findings": findings, "hybrid": {"confirmation": {
                 "F1": _confirmed("major"), "F2": _confirmed("major"),
                 "F3": _confirmed("critical"), "F5": _confirmed("major", real=False)}}},
-            "report": {"round1": report}}
+            "report": {"step1": report}}
     cold = [_finding("C1", "major", "gate_alone", [G], summary="The gate pushes alone."),
             _finding("C2", "major", "underdescribed", [B]),
             _finding("C3", "major", "contradiction", [A, B]),
@@ -205,7 +205,7 @@ def test_the_reviewed_file_and_graph(decorated):
     edits = [{"actions": [], "numbers": [], "texts": {"relations": {f"{B}|{H}": {}}}}]
     f = review_issues.build(
         reviewed, sweep_final=after, pre_review=(text, before), edited={f"{B}->{H}"},
-        edits=edits, last_round={"round1": {"findings": []}, "report": {"round1": []}},
+        edits=edits, last_round={"step1": {"findings": []}, "report": {"step1": []}},
         rnd=1, cold=[], cold_confirmation={}, rounds=[])
     assert f["produced_by"] == "review" and f["document"] == "final-graph.json"
     hist = {x["kind"]: x["review"]["history"] for x in f["issues"]}

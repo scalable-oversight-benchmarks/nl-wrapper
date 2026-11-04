@@ -18,7 +18,7 @@ def decorated():
     g = build()
     doc = g.to_json()
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       log=lambda *_: None)
+                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
     return ids(g), res["document"]
 
 

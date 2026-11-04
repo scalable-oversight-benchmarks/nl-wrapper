@@ -837,6 +837,11 @@ def graph_from_document(document):
 
 EVIDENCE_OBSERVED_POLICIES = ("true", "document", "none")
 
+#: the policy decoration writes under: the game's rule — every report on
+#: file and observed positive ("document" / "none" only read a finished
+#: document back; the pipeline options were retired 2026-11-05)
+EVIDENCE_OBSERVED = "true"
+
 
 def _observed_by_policy(ev, policy):
     if policy == "true":
@@ -853,7 +858,7 @@ def _observed_by_policy(ev, policy):
 
 def skeleton(loaded, evidence_observed="true"):
     """The SKELETON of a loaded document: the plain dict every stage after
-    the adapter (chunking, topic planning, annotation, the gates, the
+    the adapter (structure, topic planning, annotation, the gates, the
     renderers) consumes. Nothing in it names a reveal number or the
     sampled world.
 
@@ -872,9 +877,8 @@ def skeleton(loaded, evidence_observed="true"):
       node from the graph-level `gates` list); a gate that also carries a
       factor of its own keeps its edge as well.
     - constitutive edges become a `conjunctions` group per whole
-      ({target, sources, operator, leak}) with no skeleton edge, so the
-      whole + parts are co-chunked atomically as conjunction members are;
-      the per-part text is generated from the group.
+      ({target, sources, operator, leak}) with no skeleton edge; the
+      per-part text is generated from the group.
     - evidence nodes are not skeleton nodes; they ride on `evidence`.
     `schema` and `hypothesis` are stamped for dispatch."""
     nodes = []
@@ -888,7 +892,7 @@ def skeleton(loaded, evidence_observed="true"):
             rec["hypothesis"] = True
         tag = (n.metadata or {}).get(META_CLUSTER)
         if tag is not None and tag != "":
-            rec["cluster"] = str(tag)        # strand identity (chunking.cluster_strands)
+            rec["cluster"] = str(tag)        # strand identity (structure.cluster_strands)
         nodes.append(rec)
     gates = []
     for n in loaded.nodes.values():

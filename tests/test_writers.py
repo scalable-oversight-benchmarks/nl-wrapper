@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from nl_wrapper import annotate, chunking, describe, pipeline, reasons
+from nl_wrapper import annotate, describe, pipeline, reasons, structure
 from nl_wrapper import calibration as C
 from nl_wrapper import describe as D
 from nl_wrapper.client import LLMClient
@@ -54,7 +54,7 @@ def test_combined_seeds_all_edge_reasons():
     edge-reason generation happens."""
     kinds = []
     res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     assert kinds.count("annotate_edges") == len(GRAPH["nodes"]) - 1
     assert "annotate" not in kinds and "plan" not in kinds
     assert kinds.count("edge_reasons") == 0
@@ -65,13 +65,13 @@ def test_combined_seeds_all_edge_reasons():
 
 def test_prefix_is_stable_and_ledger_append_only():
     """Cache shape: every call shares the byte-identical run-stable
-    prefix (chunk boundaries included), each call's ledger extends the
+    prefix (strand boundaries included), each call's ledger extends the
     previous call's, and the run-stable context (the ledger's rules, the
     strand map, the world) rides in the cached system prompt, never in
     the message."""
     kinds, prompts, systems = [], [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts, systems)), GRAPH,
-                 log=lambda *a, **k: None)
+                 log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     users = [u for k, u in prompts if k == "annotate_edges"
              and "PREVIOUS ATTEMPT" not in u]
     marker = "THE CASE SO FAR (in the order written):"
@@ -93,12 +93,12 @@ def test_prefix_is_stable_and_ledger_append_only():
 
 
 def test_topdown_order_and_edges_per_call():
-    """Within a chunk: targets before sources; each call's YOUR EDGES
+    """On the cause side targets before sources; each call's YOUR EDGES
     covers exactly the node's outgoing causal edges; the gate node
     comes after the gated edge's source and sees its written link."""
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 log=lambda *a, **k: None)
+                 log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
     users = [u for k, u in prompts if k == "annotate_edges"]
     seq = [u.split("YOUR NODE — ", 1)[1].split(" ", 1)[0] for u in users]
     pos = {n: i for i, n in enumerate(seq)}
@@ -130,7 +130,7 @@ def test_topdown_order_and_edges_per_call():
 
 def test_repair_invalidates_seed_and_step3_regenerates():
     """A step-1 repair rewrites ONLY the flagged proposition (one repair
-    call; chunkmates ship byte-identical); the stale seeds for edges
+    call; every other claim ships byte-identical); the stale seeds for edges
     touching it are dropped and regenerated — and BOTH repair prompts
     (re-annotation and edge-reason regeneration) carry the case ledger,
     minus the text being rewritten."""
@@ -156,12 +156,13 @@ def test_repair_invalidates_seed_and_step3_regenerates():
         return out
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH,
-                       log=lambda *a, **k: None, qc_pass1_records=True)
+                       log=lambda *a, **k: None, qc_pass1_records=True,
+                       seed_topic=pipeline.MOCK_TOPIC)
     assert res["qc"]["pass-1"]["dangling"]["failures"], "injection did not trigger"
     assert res["qc"]["pass-1"]["dangling"]["remaining"] == []
     assert kinds.count("edge_reasons") >= 1
     assert res["qc"]["final"]["unreasoned_edges"] == []
-    # targeted: one repair call, for node-2 only; chunkmates untouched
+    # targeted: one repair call, for node-2 only; the other claims untouched
     reps = [u for k, u in prompts if k == "annotate_repair"]
     assert len(reps) == 1
     rep = reps[0]
@@ -172,8 +173,8 @@ def test_repair_invalidates_seed_and_step3_regenerates():
     # ledger WITHOUT the node being rewritten...
     assert "THE CASE SO FAR" in rep
     assert '- node-2: "' not in rep          # being rewritten -> excluded
-    assert '- node-9: "claim node-9 holds"' in rep   # other chunk visible
-    assert '- node-1: "claim node-1 holds"' in rep   # chunkmate as written
+    assert '- node-9: "claim node-9 holds"' in rep   # the other claims visible
+    assert '- node-1: "claim node-1 holds"' in rep   # as written
     # ...and the edge-reason regeneration prompt carries it too
     regen = next(u for k, u in prompts if k == "edge_reasons")
     assert "THE CASE SO FAR" in regen and "Relation:" in regen
@@ -192,9 +193,8 @@ def test_repair_invalidates_seed_and_step3_regenerates():
 def test_failed_pair_tolerated_prop_kept():
     """A reason pair that fails validation twice is absent from the
     result; the proposition still lands."""
-    hyp_id, chunks = chunking.chunk_graph(GRAPH)
-    chunk = next(c for c in chunks if c["own"] == ["node-6", "node-7",
-                                                   "node-8"])
+    order = structure.claim_order(GRAPH)
+    hyp_id, order = order[0], order[1:]
     topic = SimpleNamespace(world="w", tone="t", hypothesis="rc")
     base = pipeline.oracle_mock(GRAPH)
     bad_edge = ("node-6", "hypothesis")
@@ -211,14 +211,13 @@ def test_failed_pair_tolerated_prop_kept():
                          for r in out.reasons])
         return out
 
-    ann, reasons = annotate.annotate_chunk_with_edges(
-        LLMClient(mock=stub), GRAPH, chunk, topic, hypothesis="rc",
+    props, reasons = annotate.annotate_claims(
+        LLMClient(mock=stub), GRAPH, order, topic, hypothesis="rc",
         hyp_id=hyp_id, case_props={hyp_id: "rc"})
     assert bad_edge not in reasons
-    assert [p.node_id for p in ann.propositions] == chunk["own"]
-    own_defeas = {(e["source"], e["target"]) for e in GRAPH["edges"]
-                  if e["source"] in chunk["own"]}
-    assert set(reasons) == own_defeas - {bad_edge}
+    assert list(props) == order
+    every = {(e["source"], e["target"]) for e in GRAPH["edges"]}
+    assert set(reasons) == every - {bad_edge}
 
 
 # ── from test_annotate_salvage.py ──────────────────────────────────────────────────
@@ -226,13 +225,10 @@ def test_failed_pair_tolerated_prop_kept():
 # layout, the exact-id rule, the retry with the deterministic error quoted
 # back, and the failure modes. Offline.
 
-HYP, CHUNKS = chunking.chunk_graph(GRAPH)
+HYP = structure.claim_order(GRAPH)[0]
 
 
-CHUNK = max(CHUNKS, key=lambda c: len(c["own"]))     # a multi-node chunk
-
-
-NID = CHUNK["own"][-1]
+NID = structure.claim_order(GRAPH)[-1]          # the last claim written
 
 
 TOPIC = SimpleNamespace(world="w", tone="neutral", hypothesis="claim r")
@@ -251,7 +247,7 @@ def _out(nid, text):
 
 def _repair(stub, **kw):
     return annotate.repair_node(
-        LLMClient(mock=stub), GRAPH, CHUNK, NID, TOPIC,
+        LLMClient(mock=stub), GRAPH, NID, TOPIC,
         current=CASE[NID], feedback="- vague", case_props=CASE,
         hypothesis="claim r", **kw)
 
@@ -270,8 +266,7 @@ def test_repair_prompt_layout():
     ((kind, system, user),) = calls
     assert kind == "annotate_repair"
     assert f'- {NID}: "' not in user            # being rewritten -> excluded
-    other = next(n for n in CASE if n != NID and n != HYP
-                 and n not in CHUNK["own"])
+    other = next(n for n in CASE if n != NID and n != HYP)
     assert f'- {other}: "claim {other} holds"' in user   # rest visible
     assert "TARGETED REPAIR" in user and f'"{CASE[NID]}"' in user and "- vague" in user
     assert f"Return a corrected proposition for {NID} ONLY" in user
@@ -300,11 +295,11 @@ def test_repair_retries_with_the_error_quoted(first, kw, quoted):
 @pytest.mark.parametrize("case, message", [
     # a reply keyed to a bare numeric id is discarded, not normalized
     ("bare_id", "EXACTLY this id"),
-    # a verbatim copy of a chunkmate's proposition
+    # a verbatim copy of another claim's proposition
     ("duplicate", "duplicates"),
 ])
 def test_repair_raises_after_its_budget(case, message):
-    other = next(n for n in CHUNK["own"] if n != NID)
+    other = next(n for n in CASE if n not in (NID, HYP))
     calls = []
 
     def stub(kind, schema, system, user):
@@ -374,7 +369,7 @@ def test_is_framed_relation():
 
 def _poison_seed(monkeypatch, tmp_path):
     """An annotation-time seed in the retired shape."""
-    real = annotate.annotate_chunk_with_edges
+    real = annotate.annotate_claims
     poisoned = []
 
     def seeding(*a, **k):
@@ -385,7 +380,7 @@ def _poison_seed(monkeypatch, tmp_path):
             rs = {**rs, key: OLD}
         return ann, rs
 
-    monkeypatch.setattr(annotate, "annotate_chunk_with_edges", seeding)
+    monkeypatch.setattr(annotate, "annotate_claims", seeding)
     return {}, poisoned
 
 
@@ -393,7 +388,8 @@ def _poison_checkpoint(monkeypatch, tmp_path):
     """A resumed checkpoint carrying a relation in the retired shape."""
     ckpt = tmp_path / "decoration_checkpoint.json"
     pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
-                 checkpoint_path=str(ckpt), log=lambda *a, **k: None)
+                 checkpoint_path=str(ckpt), log=lambda *a, **k: None,
+                 seed_topic=pipeline.MOCK_TOPIC)
     data = json.loads(ckpt.read_text())
     key = sorted(data["relations"])[0]
     data["relations"][key] = OLD
@@ -413,7 +409,7 @@ def test_old_shape_relation_is_dropped_and_regenerated(monkeypatch, tmp_path,
     kw, poisoned = poison(monkeypatch, tmp_path)
     kinds, prompts = [], []
     res = pipeline.run(LLMClient(mock=_recording_rf(kinds, prompts)), GRAPH,
-                       log=lambda *a, **k: None, **kw)
+                       log=lambda *a, **k: None, **kw, seed_topic=pipeline.MOCK_TOPIC)
     assert poisoned
     key = poisoned[0]
     regen = [_edge_pairs(u) for k, u in prompts if k == "edge_reasons"]
@@ -436,7 +432,7 @@ def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch,
     generator itself is stubbed to) stores nothing: the edge is reported
     unreasoned, each text repair round retries it, and the gold edge carries no
     relation_reason."""
-    real = annotate.annotate_chunk_with_edges
+    real = annotate.annotate_claims
     dropped = []
 
     def seeding(*a, **k):                # leave one edge for step 3
@@ -449,15 +445,16 @@ def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch,
 
     calls = []
 
-    def old_generator(client, graph, chunk, glossary, topic, *, only=None,
+    def old_generator(client, graph, nid, glossary, topic, *, only=None,
                       **_kw):
         calls.append(set(only or ()))
         return {k: OLD for k in only or ()}
 
-    monkeypatch.setattr(annotate, "annotate_chunk_with_edges", seeding)
-    monkeypatch.setattr(reasons, "edge_reasons_chunk", old_generator)
+    monkeypatch.setattr(annotate, "annotate_claims", seeding)
+    monkeypatch.setattr(reasons, "claim_relations", old_generator)
     res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
-                       qc_rounds=qc_rounds, log=lambda *a, **k: None)
+                       qc_rounds=qc_rounds, log=lambda *a, **k: None,
+                       seed_topic=pipeline.MOCK_TOPIC)
     key = dropped[0]
     assert calls and all(c == {key} for c in calls), calls
     # the generation, then one retry per text repair round
@@ -477,15 +474,15 @@ def test_store_sites_never_keep_an_unframed_relation(monkeypatch):
     (a revert) never stores an unframed baseline."""
     key, other = ("a", "b"), ("c", "d")
     d = SimpleNamespace(relations={key: FRAMED, other: FRAMED}, gen_errors=[],
-                        lines=[], by_id={"c1": {}}, graph={}, glossary={},
-                        topic=None, client=None, emap={}, narr={}, owner={},
+                        lines=[], graph={}, glossary={},
+                        topic=None, client=None, emap={}, narr={},
                         case_block=lambda **_k: "")
     d.framed = lambda r, desc: Decoration.framed(d, r, desc)
     d.write_relations = lambda *a, **k: Decoration.write_relations(d, *a, **k)
     d.try_ = lambda desc, fn, default=None: Decoration.try_(d, desc, fn, default)
-    monkeypatch.setattr(reasons, "edge_reasons_chunk",
+    monkeypatch.setattr(reasons, "claim_relations",
                         lambda *a, only=None, **k: {key: OLD})
-    Decoration.regen_reasons(d, {"c1": []}, {"c1": {key}})
+    Decoration.regen_reasons(d, {"a": []}, {"a": {key}})
     assert key not in d.relations and d.relations[other] == FRAMED
     assert d.gen_errors and "a->b" in d.gen_errors[0]["error"]
     # a revert
@@ -517,19 +514,19 @@ def test_inference_language_is_rewritten_before_storage(monkeypatch):
         "the booking means that the line is opened", "it stays shut")
     calls = []
 
-    def writer(client, graph, chunk, gl, topic, *, only=None, feedback=None,
+    def writer(client, graph, nid, gl, topic, *, only=None, feedback=None,
                case_block=None):
         calls.append((set(only), feedback))
         if len(calls) == 1:
             return {key: arguing, other: FRAMED}
         return {key: FRAMED}
 
-    monkeypatch.setattr(reasons, "edge_reasons_chunk", writer)
+    monkeypatch.setattr(reasons, "claim_relations", writer)
     d = SimpleNamespace(graph={}, glossary={}, topic=None, client=None,
-                        by_id={"c1": {}}, lines=[], emap={key: {}, other: {}},
-                        narr={key: "a", other: "c"}, owner={"a": "c1", "c": "c1"},
+                        lines=[], emap={key: {}, other: {}},
+                        narr={key: "a", other: "c"}, claims={"a", "b", "c", "d"},
                         must_read=lambda e: "", case_block=lambda **_k: "")
-    got = Decoration.write_relations(d, "c1", {key, other}, feedback="fix x")
+    got = Decoration.write_relations(d, "a", {key, other}, feedback="fix x")
     assert got == {key: FRAMED, other: FRAMED}
     assert calls[1][0] == {key}                     # only the arguing edge
     assert "'means that'" in calls[1][1] and calls[1][1].startswith("fix x")
