@@ -2144,7 +2144,8 @@ def fix_gate_direction(st, key, note=None):
                                  "if_false": reasons._unframed(out.if_false),
                                  "text": reasons.assemble_gate_relation(
                                      describe.quote(d.glossary[key[1]]),
-                                     out.if_true, out.if_false)}
+                                     out.if_true, out.if_false,
+                                     gate_q=describe.quote(d.glossary[key[0]]))}
             st.edited.add(("edge", (key[0], key[2])))
             return d.gate_texts[key]
     raise UnitFailed(f"the direction fix of gate {key[0]} failed validation")
