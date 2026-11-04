@@ -1011,6 +1011,27 @@ def test_check_restatement_kinds_and_majority():
         judge(restatement=False, brings_about=False), E, "X", "Y") is None
 
 
+def test_the_constitutive_judge_is_told_the_definition_rule():
+    """2026-11-04: under OR, one member of a closed set the whole names is
+    no rewording; the judge reads the rule from the user message, and the
+    gate passes each group's operator through."""
+    seen = []
+
+    def mock(kind, schema, system, user):
+        seen.append(user)
+        return RestatementVerdict(restatement=False)
+    graph = {"nodes": [{"id": n} for n in "wpqvab"], "edges": [],
+             "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": "or"},
+                              {"target": "v", "sources": ["a", "b"], "operator": "and"}]}
+    gl = {n: f"text {n}" for n in "wpqvab"}
+    keys, fails = qc.run_restatement_gate(LLMClient(mock=mock), graph, gl, workers=1,
+                                          prime=False)
+    assert set(keys) == {("p", "w"), ("q", "w"), ("a", "v"), ("b", "v")} and not fails
+    assert sum(u.startswith("Rule: OR") and 'Y: "text w"' in u for u in seen) == 2
+    assert sum(u.startswith("Rule: AND") and 'Y: "text v"' in u for u in seen) == 2
+    assert "Under OR, Y often names a CLOSED set" in qc.CONSTITUTIVE_PAIR_SYSTEM
+
+
 def test_check_factors_production_majority():
     """inference (production=false) and direction flags repair only when an
     independent second judgment agrees; unconfirmed, they are advisory."""

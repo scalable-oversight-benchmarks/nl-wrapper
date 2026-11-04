@@ -1231,13 +1231,17 @@ def test_a_definitions_parts_are_neutral_alone_and_independent():
     assert "never one particular way of meeting it" in r
     w = slots.role(sk, "w")
     assert w.startswith("acts on the hypothesis DIRECTLY")
-    assert "a DEFINITION over p and q (AND): ONE fact of its own, never a list" in w
-    assert "only in their combination" in w and "nothing it asserts is left open" in w
+    # one level up from its parts, closed over exactly them (2026-11-04)
+    assert "a DEFINITION over p and q (AND): ONE fact one level up from them" in w
+    assert "nor a wider umbrella" in w and "nothing it asserts is left open" in w
+    assert "no further condition w does not need" in r
     r = slots.role(slots.sketch(g("or")), "p")
     assert "one of the interchangeable ways w can hold" in r
     assert "which part made w hold must not matter" in r
-    assert "on its own it guarantees w" in r
-    assert "(OR): ONE fact of its own" in slots.role(slots.sketch(g("or")), "w")
+    assert "on its own it guarantees w" in r and "its own one kind" in r
+    w = slots.role(slots.sketch(g("or")), "w")
+    assert "(OR): ONE fact one level up" in w
+    assert "CLOSED set of named kinds whose members are exactly p and q" in w
 
 
 def _hyp_def_graph(op="and"):

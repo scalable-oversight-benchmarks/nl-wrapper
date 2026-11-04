@@ -1821,6 +1821,12 @@ def main():
             written.append("viewer.html")
         except Exception as e:  # noqa: BLE001
             print(f"viewer.html skipped: {e!r}", flush=True)
+        if not reviewed and res.get("qc") is not None:
+            # the outsider files; with --review the review writes its own
+            from . import issues
+            written += issues.write_final(out, res["document"], res["qc"],
+                                          graph=out.name,
+                                          log=lambda m: print(m, flush=True))
         u = res["usage"]
         print(f"\n=== DONE: decorated (causal-graph) | "
               f"{u['calls']} calls, {u['in']:,}+{u['out']:,} tok, "

@@ -407,6 +407,43 @@ def issues(report, data):
     return {"kinds": kinds, "counts": counts, "status": ISSUE_STATUS, "rule": CONFIRM_RULE}
 
 
+def issues_from_file(f, data):
+    """The viewer's issue list from an outsider issues file (`nl_wrapper.
+    issues`, final-issues.json) instead of the QC report: its kinds,
+    statuses and issues as they stand, each item mapped to the viewer's
+    click target."""
+    edge_of = {(e["source"], e["target"]): k for k, e in data["edges"].items()}
+
+    def ref(x):
+        t, i = x.get("type"), x.get("id")
+        if t == "claim":
+            return [f"node:{i}", i]
+        if t == "link":
+            k = edge_of.get((x.get("source"), x.get("target")))
+            return k and [f"edge:{k}", f"{x['source']} → {x['target']}"]
+        if t == "gate":
+            return [f"gate:{i}", f"gate {x.get('gate')} on {x.get('source')} → {x.get('target')}"]
+        if t == "report":
+            return [f"ev:{i}", f"report on {x.get('claim')}"]
+        if t == "part":
+            return [f"conj:{i}", f"part {x.get('part')} of {x.get('whole')}"]
+        return None
+    kinds = []
+    for k, kd in f["kinds"].items():
+        cards = [{"status": i["status"], "refs": [r for r in map(ref, i["items"]) if r],
+                  "head": i["summary"], "tag": i.get("severity"),
+                  "rows": [[d["label"], d["text"]] for d in i.get("details") or []]
+                  + ([["judgments", i["judgments"]]] if i.get("judgments") else [])}
+                 for i in f["issues"] if i["kind"] == k]
+        kinds.append({"key": k, "title": kd["title"], "desc": kd["description"],
+                      "never_repaired": not kd.get("repaired", True), "items": cards,
+                      "unjudged": []})
+    return {"kinds": kinds,
+            "counts": {s: f["counts"].get(s, 0) for s in f["statuses"]},
+            "status": {s: (s, t) for s, t in f["statuses"].items()},
+            "rule": f.get("judgment_rule", ""), "title": "Issues"}
+
+
 def _beliefs(document):
     """(marginals under the document's recorded observations, marginals with
     nothing observed, {evidence id: observed state}) by variable id, or
@@ -620,6 +657,8 @@ header #issuesbtn.bad{border-color:#c0502a;color:#a03c1c;font-weight:600}
 #panel .st-measured{background:#e4eaf7;color:#35538f} #panel details.iss.s-measured{border-left-color:#4a6fb5}
 #panel .st-unconfirmed{background:#eeeeea;color:#666} #panel details.iss.s-unconfirmed{border-left-color:#bbb}
 #panel .st-error{background:#f6ead0;color:#8a5a00} #panel details.iss.s-error{border-left-color:#c9a227}
+#panel .st-known{background:#e4eaf7;color:#35538f} #panel details.iss.s-known{border-left-color:#4a6fb5}
+#panel .st-unchecked{background:#eeeeea;color:#666} #panel details.iss.s-unchecked{border-left-color:#bbb}
 #panel .itag{font-size:11px;color:var(--muted);margin-right:4px}
 #panel .unjudged{font-size:12px;color:#666;margin-top:8px}
 #panel .clean{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
@@ -937,8 +976,9 @@ def build_html(svg, data, title, subtitle, wrap_class=""):
     button = ""
     if iss:
         c = iss["counts"]
-        notes = c["measured"] + c["unconfirmed"] + c["error"]
-        button = (f'<button id="issuesbtn" class="{"bad" if c["unresolved"] else ""}">QC issues: '
+        notes = sum(n for s, n in c.items() if s != "unresolved")
+        button = (f'<button id="issuesbtn" class="{"bad" if c["unresolved"] else ""}">'
+                  f'{iss.get("title", "QC issues")}: '
                   f'{c["unresolved"]} unresolved · {notes} note{"s" if notes != 1 else ""}</button>')
         hint += (" <b>QC issues</b> (top right) lists every finding and advisory "
                  "note of the run's checks by kind.")
@@ -1007,7 +1047,8 @@ def _report_beside(source):
     return json.loads(q.read_text()) if q.exists() else None
 
 
-def write_viewer(source, out, title=None, layout_name="tree", qc_report=None):
+def write_viewer(source, out, title=None, layout_name="tree", qc_report=None,
+                 issues_file=None):
     """Render a decorated causal-graph document (see `_load_source`) to a
     self-contained viewer.html at `out`. `layout_name` is "tree" (default —
     probability-flow's own picture, `viz.render`: causes above effects,
@@ -1015,13 +1056,20 @@ def write_viewer(source, out, title=None, layout_name="tree", qc_report=None):
     matplotlib, and falls back to "layered" without it) or "layered"
     (nl-wrapper's plain SVG, causes above effects, no numbers).
     `qc_report` (a dict or a path; default: the qc_report.json beside the
-    document) adds the Issues list (`issues`). Returns the output path."""
+    document) adds the Issues list (`issues`); `issues_file` (an outsider
+    issues file, `nl_wrapper.issues`, as a dict or a path) builds it from
+    that file alone instead (final-viewer.html). Returns the output path."""
     document, stem = _load_source(source)
     data = prepare(document)
-    if isinstance(qc_report, (str, Path)):
-        qc_report = json.loads(Path(qc_report).read_text())
-    data["issues"] = issues(qc_report if qc_report is not None
-                            else _report_beside(source), data)
+    if issues_file is not None:
+        if isinstance(issues_file, (str, Path)):
+            issues_file = json.loads(Path(issues_file).read_text())
+        data["issues"] = issues_from_file(issues_file, data)
+    else:
+        if isinstance(qc_report, (str, Path)):
+            qc_report = json.loads(Path(qc_report).read_text())
+        data["issues"] = issues(qc_report if qc_report is not None
+                                else _report_beside(source), data)
     wrap_class = ""
     svg = None
     n_nodes, n_edges = len(data["nodes"]), len(data["edges"])

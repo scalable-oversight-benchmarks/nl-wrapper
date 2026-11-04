@@ -354,8 +354,10 @@ def test_showcase_has_the_generators_document_shape():
     a, b = _doc_shape(show), _doc_shape(gen)
     # pf 1.4's generator fingerprints the code that drew a document (version,
     # and the commit when pf runs from a checkout): provenance of pf's
-    # generator, which the hand-built showcase must not claim
-    b["metadata"] -= {"generator_version", "generator_commit", "generator_dirty"}
+    # generator, which the hand-built showcase must not claim (pf 1.5 adds
+    # the spec it drew from and the checkout's remote)
+    b["metadata"] -= {"generator_version", "generator_commit", "generator_dirty",
+                      "generator_remote", "spec"}
     for part in b:
         assert b[part] <= a[part], f"{part}: showcase lacks {b[part] - a[part]}"
     # the showcase's extras are official format features the generator does
@@ -1029,3 +1031,25 @@ def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path):
     page = cg_viewer.write_viewer(text, tmp_path / "w.html", layout_name="layered",
                                   qc_report=folder / "qc_report.json").read_text()
     assert _data(page)["issues"]["counts"]["measured"] == 1
+
+
+@needs_pf
+def test_every_generator_knob_is_accounted_for():
+    """Each of pf's GraphSpec knobs is set by our POLICY or a preset, or is
+    named in PF_DEFAULTS as left to pf on purpose — a knob pf adds fails
+    here instead of being left to chance (user, 2026-11-04). The policy:
+    no noisy families, leak-free logical definitions, mixed gates."""
+    import dataclasses
+
+    from probability_flow.generation import GraphSpec
+    ours = set(generate_cg.POLICY) | {k for p in generate_cg.PRESETS.values() for k in p}
+    knobs = {f.name for f in dataclasses.fields(GraphSpec)}
+    assert knobs <= ours | set(generate_cg.PF_DEFAULTS), knobs - ours - set(generate_cg.PF_DEFAULTS)
+    assert not (set(generate_cg.PF_DEFAULTS) & ours)
+    spec = generate_cg.make_spec("large")
+    assert spec.definitional_leak_range == (0.0, 0.0)
+    assert spec.p_pure < 1 and spec.slab_fraction_range[0] < 0 < 1 < spec.slab_fraction_range[1]
+    assert spec.conjunction_prob == spec.disjunction_prob == 0
+    from probability_flow import logical
+    assert generate_cg.make_spec("small", {"definition_cpds": ["and"]}).definition_cpds == (
+        logical.And,)

@@ -702,9 +702,15 @@ _PART_NOTE = {
             "but never the other side of the whole's comparison as a part "
             "(\"the limit was below 30 mph\" beside \"Bob was going over 30 "
             "mph\"): it could be revealed false, leaving the whole "
-            "undetermined — the whole states that side in its own wording; "
-            "joined by AND, the parts must settle the whole fully"),
-    "or": ("; joined by OR, the parts must settle the whole fully"),
+            "undetermined — the whole states that side in its own wording. "
+            "State it concretely at its own level, and add no further "
+            "condition the whole does not need (an added event, place or "
+            "sequel makes it no longer necessary); joined by AND, the parts "
+            "must settle the whole fully"),
+    "or": (". State the whole's fact under its own one kind, concretely at "
+           "its own level, and add no further condition (no added event, "
+           "place or sequel): else the whole could hold with no part holding; "
+           "joined by OR, the parts must settle the whole fully"),
 }
 
 
@@ -712,13 +718,20 @@ _PART_NOTE = {
 #: to its parts as necessary (AND) or sufficient (OR) conditions, with one
 #: worked example each
 _WHOLE_RULE = {
-    "and": ("Write it as ONE fact of its own — a DIFFERENT fact from each of "
-            "them, never a list, summary or rewording of them — that cannot "
-            "be true unless every one of them is true, and that all of them "
-            "together guarantee: each is a NECESSARY condition of it, and it "
-            "contradicts none of them. (E.g. whole \"Bob broke the 30 mph "
-            "limit on Mill Road\" over \"Bob drove Mill Road at over 30 mph\" "
-            "and \"Mill Road's 30 mph limit was in force when he drove\".) "
+    "and": ("Write it as ONE fact one level up from them — the concept their "
+            "combination makes, a DIFFERENT fact from each of them, never a "
+            "list, summary or rewording of them (their own particulars strung "
+            "together) and never a wider umbrella that something else could "
+            "also make true — that cannot be true unless every one of them is "
+            "true, and that all of them together guarantee: each is a "
+            "NECESSARY condition of it, it asserts nothing they do not settle "
+            "between them, and it contradicts none of them. (E.g. a window "
+            "named by what it does, its two ends set by others: whole "
+            "\"Barges reaching Hallam could be worked at the wharf only in the "
+            "stretch between first light and midday\" over \"The keeper of "
+            "Hallam lock opened its gates to no barge before first light\" "
+            "and \"The Hallam wharf crane's driver stood it down at the noon "
+            "bell and lifted nothing after\".) "
             "Each part states the condition the whole needs, never one "
             "particular way of meeting it: a part that needs a quantity takes "
             "a BOUND (\"over 30 mph\"), never an exact figure (\"at 40 "
@@ -736,14 +749,21 @@ _WHOLE_RULE = {
             "by AND, the "
             "parts must settle the whole fully: once every one of them is "
             "known, nothing the whole asserts is left open."),
-    "or": ("Write it as ONE fact of its own — a DIFFERENT fact from each of "
-           "them, never a list, summary or rewording of them — that ANY ONE "
-           "of them guarantees on its own, and that cannot be true when none "
-           "of them is: each is a SUFFICIENT condition of it, and it "
-           "contradicts none of them. (E.g. whole \"The Merrow ferry lost "
-           "its river licence\" over \"The ferry failed its spring hull "
-           "survey\" and \"The ferry's master was convicted of carrying "
-           "passengers drunk\".) Joined by OR, the parts must settle the "
+    "or": ("Write it as ONE fact one level up from them — what happened, "
+           "under a CLOSED set of named kinds whose members are exactly its "
+           "parts — that ANY ONE of them guarantees on its own, and that "
+           "cannot be true when none of them is: each is a SUFFICIENT "
+           "condition of it, and it contradicts none of them. Name the kinds, "
+           "never the parts' own particulars strung together, and never a "
+           "wider umbrella (\"at least one of some wider sort\") that "
+           "something else could also make true; each part is a separate "
+           "event, never one event told under different grounds. (E.g. whole "
+           "\"In 1890 the Merrow ferry broke one of the river act's two "
+           "passenger rules: its licensed number or its daylight hours\" "
+           "over \"In 1890 the Merrow ferry carried more passengers on a "
+           "crossing than its licence allowed\" and \"In 1890 the Merrow "
+           "ferry made a passenger crossing after dark\".) Joined by OR, the "
+           "parts must settle the "
            "whole fully: once every one of them is known, nothing the whole "
            "asserts is left open."),
 }

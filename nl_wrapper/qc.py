@@ -2045,7 +2045,16 @@ X is an element of Y under a synonym — answer restatement = true.
 Answer restatement = false whenever X names a concrete carrier that Y
 does not (an act, decision, arrangement, or condition), even though Y
 is settled in part by it: a part should read as a step, and a step is not
-a paraphrase. Fill EVERY field of the structured output: reasoning
+a paraphrase.
+
+You are told the definition's RULE. Under OR, Y often names a CLOSED set
+of kinds or members ("the mill paid, outside its budget, under one of
+three heads: repairs, wages or legal fees") and X is ONE member of it,
+stated on its own ("the mill paid for repairs outside its budget"). That
+is NOT a rewording, even where X repeats Y's words for its member: Y
+asserts that SOME member of the set holds, X asserts WHICH. Under OR,
+answer restatement = true only when X says no less than Y — X would hold
+whenever Y holds, so Y has no other way to be true. Fill EVERY field of the structured output: reasoning
 (brief), restatement (true or false), and note (one line naming the
 shared same-level fact when true; empty otherwise)."""
 
@@ -2195,12 +2204,25 @@ def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
     return out
 
 
-def check_constitutive_pair(client, edge, src_prop, tgt_prop):
+#: the definition's rule, as the constitutive-pair judge is told it
+_PAIR_RULE = {
+    "and": "AND (Y holds only when every one of its parts does)",
+    "or": "OR (Y holds when any one of its parts does)",
+}
+
+
+def check_constitutive_pair(client, edge, src_prop, tgt_prop, op="and"):
     """Blind-judge one (part, whole) pair of a constitutive group for
     same-level paraphrase (the definition
-    licenses closeness, not rewording). Returns None on pass, else a
-    failure dict with kind="rewording" (same routing as restatement)."""
-    user = f'X: "{src_prop}"\nY: "{tgt_prop}"'
+    licenses closeness, not rewording). Told the operator: under OR, one
+    member of a closed set the whole names is no rewording (2026-11-04:
+    every closed OR rewording tested — charges B/C, officers B2/C2, the
+    prompt's own examples — had one part flagged about half the time,
+    worded no differently from the part that passed). Returns None on
+    pass, else a failure dict with kind="rewording" (same routing as
+    restatement)."""
+    user = (f"Rule: {_PAIR_RULE.get(op, _PAIR_RULE['and'])}\n"
+            f'X: "{src_prop}"\nY: "{tgt_prop}"')
     confirmed, _u, vs = majority(
         lambda _i: client.structured(kind="qc_restatement",
                                      schema=RestatementVerdict,
@@ -2236,7 +2258,8 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
     # definition licenses closeness, not rewording
     for g in graph.get("conjunctions") or []:
         if g.get("operator"):
-            pairs += [((s, g["target"]), {"source": s, "target": g["target"]},
+            pairs += [((s, g["target"]), {"source": s, "target": g["target"],
+                                          "operator": g["operator"]},
                        True) for s in g["sources"]]
     for key, e, strict in pairs:
         if only is not None and key not in only:
@@ -2244,8 +2267,9 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
         if e["source"] not in glossary or e["target"] not in glossary:
             continue
         fn = check_constitutive_pair if strict else check_restatement
-        extra = {} if strict or not (hints or {}).get(frozenset(key)) else \
-            {"hint": hints[frozenset(key)]}
+        extra = ({"op": e["operator"]} if strict else
+                 {"hint": hints[frozenset(key)]}
+                 if (hints or {}).get(frozenset(key)) else {})
         jobs[key] = (lambda e=e, fn=fn, extra=extra: _guard(
             {"check": "restatement_gate", "source": e["source"],
              "target": e["target"]},

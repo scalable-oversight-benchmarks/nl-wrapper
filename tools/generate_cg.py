@@ -41,7 +41,9 @@ viewer.html when --viewer). pf 1.4 samples a ground-truth world but no longer
 writes it into the document; each report's outcome is set by
 `GraphSpec.evidence_observed`, which `--observations` chooses.
 
-Presets (every knob can still be overridden by --spec JSON):
+Presets (every knob can still be overridden by --spec JSON; every one
+carries POLICY — no noisy families, leak-free logical definitions, mixed
+gates — and PF_DEFAULTS names the knobs left to pf on purpose):
   small    1 loopy structure of 4 — the generator's own default
   medium   loopy 5 + cause cone 4 + effect cone 3, gate components and definitions on
   large    two loopy structures, two cause cones, one effect cone (~25 claims)
@@ -55,26 +57,47 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+#: our policy, under every preset (user, 2026-11-04): no noisy CPD families
+#: (decoration refuses them); definitions are pure logic — leak 0; GATES ARE
+#: MIXED — about a third switch their link off (pf's spike, weight 0), the
+#: rest scale its weight by U(-0.5, 1.5): weakened, strengthened or reversed
+#: (pf 1.5 alone makes every gate a switch-off); uniform anchoring
+POLICY = {"conjunction_prob": 0.0, "disjunction_prob": 0.0,
+          "definitional_leak_range": [0.0, 0.0],
+          "p_pure": 0.3, "slab_fraction_range": [-0.5, 1.5],
+          "anchor_rule": "uniform"}
+
+#: pf's GraphSpec knobs we leave at pf's own defaults, on purpose: the CPD
+#: and evidence draws are pf's calibration; `definition_cpds` is AND / OR
+#: (all decoration writes); `evidence_observed` is set by --observations; the
+#: noisy-family knobs (`activation_range`, `leak_range`) are unused while
+#: those families are off. `tests` check every knob is in POLICY, a preset,
+#: or here, so a knob pf adds is never silently left to chance.
+PF_DEFAULTS = ("p_cause", "prior_range", "baseline_range", "weight_bits_range",
+               "p_attack", "activation_range", "leak_range", "evidence_observed",
+               "evidence_depth_tilt", "evidence_baseline_range",
+               "evidence_weight_bits_range", "p_evidence_against",
+               "definition_cpds", "hypothesis_name")
+
 PRESETS = {
-    "small": {},
+    "small": {**POLICY},
     "medium": {
+        **POLICY,
         "structures": [{"n": 1, "m": 1, "size": 5},
                        {"n": 2, "m": 0, "size": 4},
                        {"n": 0, "m": 1, "size": 3}],
-        "share_prob": 0.25, "gate_prob": 0.4, "gate_size_range": [1, 3],
+        "share_prob": 0.25, "gate_prob": 0.4,
         "definitional_prob": 0.4,
-        # no noisy CPD families (the mode refuses them); uniform anchoring
-        "conjunction_prob": 0.0, "disjunction_prob": 0.0, "anchor_rule": "uniform",
     },
     "large": {
+        **POLICY,
         "structures": [{"n": 1, "m": 1, "size": 6},
                        {"n": 1, "m": 1, "size": 5},
                        {"n": 2, "m": 0, "size": 5},
                        {"n": 1, "m": 0, "size": 4},
                        {"n": 0, "m": 2, "size": 4}],
-        "share_prob": 0.3, "gate_prob": 0.4, "gate_size_range": [1, 3],
+        "share_prob": 0.3, "gate_prob": 0.4,
         "definitional_prob": 0.4,
-        "conjunction_prob": 0.0, "disjunction_prob": 0.0, "anchor_rule": "uniform",
     },
 }
 
@@ -87,7 +110,16 @@ def make_spec(preset="small", overrides=None):
     knobs.update(overrides or {})
     if "structures" in knobs:
         knobs["structures"] = tuple(StructureSpec(**s) for s in knobs["structures"])
-    for k in ("gate_weight_bits_range", "gate_size_range", "prior_range",
+    # pf 1.5 dropped gate_size_range (never read) and gate_weight_bits_range
+    # (the gated weight is spike-and-slab: p_pure, slab_fraction_range)
+    if "definition_cpds" in knobs:       # JSON names: ["and", "or"] or {"and": 0.7, ...}
+        from probability_flow import logical
+        cls = {"and": logical.And, "or": logical.Or}
+        dc = knobs["definition_cpds"]
+        knobs["definition_cpds"] = ({cls[k.lower()]: v for k, v in dc.items()}
+                                    if isinstance(dc, dict) else
+                                    tuple(cls[k.lower()] for k in dc))
+    for k in ("slab_fraction_range", "prior_range",
               "baseline_range", "weight_bits_range", "activation_range", "leak_range",
               "definitional_leak_range", "evidence_baseline_range",
               "evidence_weight_bits_range"):

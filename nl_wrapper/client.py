@@ -587,16 +587,17 @@ DEFAULT_MODELS = {
     "default": "anthropic/claude-opus-5",
 }
 
-# per-call-kind reasoning effort: stage 1 (the topic + branch/gate
-# sub-topic planning) is a handful of calls whose output steers every
-# downstream annotation, gate, and avoid-list — it thinks at "high".
-# Every other call runs at the client's own default effort ("medium").
-# A stage-1 REPLAN ("branches_replan") is deliberately absent: it fixes
-# named findings against a full previous plan, and at "high" a Pier 9 replan
-# reasoned for 62k tokens and 887 s (2026-10-27) — it runs at the default.
+# per-call-kind reasoning effort: stage 1's topic and sub-topic audit
+# think at "high". Every other call runs at the client's own default
+# effort ("medium"). The stage-1 planner is deliberately absent, first
+# plan ("branches") and REPLAN ("branches_replan") alike: at "high" a Pier 9
+# replan reasoned for 62k tokens and 887 s (2026-10-27), and the first-plan
+# experiment (2026-11-04, gen-437, five plans an arm) found high no better
+# than medium — median plan-check weight 21 vs 22, best 16 vs 17, a wider
+# spread — at 2.4x the plan time and 2.5x the output tokens.
 # Every annotation call, the gate claim's included, runs at the default too:
 # stage 1 plans each gate strand, so no annotation call names one any more.
-KIND_EFFORT = {"topic": "high", "branches": "high", "subtopic_audit": "high",
+KIND_EFFORT = {"topic": "high", "subtopic_audit": "high",
                # the whole-graph review: ONE call reads the entire case and
                # answers with every finding and its edit (user, 2026-10-26);
                # its permission checks and text edits stay at the default

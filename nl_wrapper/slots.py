@@ -118,18 +118,32 @@ def role(sk, n):
 def _whole_rule(sk, w):
     """The whole's side of the definition rule (s145 opus-29-oct: both
     planned wholes were judged unsettled by their parts, and Meridian's
-    final whole was a list of them)."""
+    final whole was a list of them). One level up from its parts: the
+    concept they define, closed over exactly them (2026-11-04, the judge
+    and the part-whole restatement check on reworded gen-145 / gen-437
+    definitions: an umbrella wider than its parts never settled; a whole
+    stringing the parts' own words together settled but read as their
+    rewording; a window bounded by its two ends, and a charge under one of
+    three named heads, passed both)."""
     op, parts = sk["defs"][w]
     if op == "and":
-        return (f"a DEFINITION over {_names(sk, parts)} (AND): ONE fact of its "
-                f"own, never a list of them, that holds exactly when every one "
-                f"of them does — what it carries appears only in their "
-                f"combination, and once all of them are known nothing it "
-                f"asserts is left open (a comparison's other side, a date or a "
-                f"place it names is fixed in its own words, never left to a part)")
-    return (f"a DEFINITION over {_names(sk, parts)} (OR): ONE fact of its own, "
-            f"never a list of them, that any one of them guarantees and that "
-            f"cannot hold when none of them does")
+        return (f"a DEFINITION over {_names(sk, parts)} (AND): ONE fact one "
+                f"level up from them — the concept their combination makes, "
+                f"named by what it does (a working window, its two ends set by "
+                f"them), never their "
+                f"own particulars strung together nor a wider umbrella "
+                f"something else could also make true; it holds exactly when "
+                f"every one of them does, and once all of them are known "
+                f"nothing it asserts is left open (a comparison's other side, a "
+                f"date or a place it names is fixed in its own words, never "
+                f"left to a part)")
+    return (f"a DEFINITION over {_names(sk, parts)} (OR): ONE fact one level "
+            f"up from them — what happened, under a CLOSED set of named kinds "
+            f"whose members are exactly {_names(sk, parts)} (\"under one of "
+            f"three heads: …\"), never a wider umbrella something else could "
+            f"also make true, nor the parts' own particulars strung together; "
+            f"any one of them guarantees it, and it cannot hold when none of "
+            f"them does")
 
 
 def _part_rule(sk, w, op):
@@ -140,12 +154,16 @@ def _part_rule(sk, w, op):
     at the Glamorgan Bank")."""
     if op == "and":
         return (f"it states a condition {_names(sk, [w])} needs, as "
-                f"{_names(sk, [w])} needs it — a bound where it needs a "
-                f"quantity, a kind where it needs a kind of thing — never one "
-                f"particular way of meeting it (one exact figure, one named "
-                f"bank or office, one route or relation)")
+                f"{_names(sk, [w])} needs it, concretely at its own level — a "
+                f"bound where it needs a quantity, a kind where it needs a kind "
+                f"of thing — never one particular way of meeting it (one exact "
+                f"figure, one named bank or office, one route or relation), and "
+                f"no further condition {_names(sk, [w])} does not need")
     return (f"on its own it guarantees {_names(sk, [w])} — a full way for it "
-            f"to hold, never a step toward it")
+            f"to hold, never a step toward it: {_names(sk, [w])}'s fact under "
+            f"its own one kind, stated concretely at its own level, with no "
+            f"further condition (no added event, place or sequel) — else "
+            f"{_names(sk, [w])} could hold with no part holding")
 
 
 def _role(sk, n):

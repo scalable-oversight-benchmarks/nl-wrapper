@@ -654,7 +654,8 @@ def test_default_distribution_and_kind_effort(monkeypatch):
     assert PROVIDERS["anthropic"]["default_model"] == "claude-opus-5"
     assert (pipeline._DEF_PROVIDER, pipeline._DEF_MODEL) == \
         ("anthropic", "claude-opus-5")
-    assert KIND_EFFORT == {"topic": "high", "branches": "high",
+    # the first plan runs at the default since the 2026-11-04 experiment
+    assert KIND_EFFORT == {"topic": "high",
                            "subtopic_audit": "high",
                            "review": "high",          # the big review call (2026-10-26)
                            "review_merge": "high"}    # the hybrid review's merge (2026-11-02)
@@ -666,7 +667,8 @@ def test_default_distribution_and_kind_effort(monkeypatch):
     c = LLMClient(mock=lambda **k: "x", provider="anthropic",
                   model="claude-opus-5")
     assert c._reasoning_kwargs("branches")["output_config"] == \
-        {"effort": "high"}
+        {"effort": "medium"}
+    assert c._reasoning_kwargs("topic")["output_config"] == {"effort": "high"}
     assert c._reasoning_kwargs("qc_factors")["output_config"] == \
         {"effort": "medium"}
     assert c._reasoning_kwargs()["output_config"] == {"effort": "medium"}

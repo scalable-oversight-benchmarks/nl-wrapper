@@ -418,7 +418,7 @@ def _finish(plan):
 
 def _ask_plan(client, sk, hypothesis, world, tone, extra_hint=None,
               feedback=None, previous=None, allowed=None, edit=frozenset()):
-    """One planner call. The first plan is kind "branches" (high effort) and
+    """One planner call. The first plan is kind "branches" (default effort) and
     covers every strand and slot. A REPLAN — `feedback` holding the full
     previous plan and the findings, each assigned to one slot — is kind
     "branches_replan" (the same system prompt and sketch, at the client's

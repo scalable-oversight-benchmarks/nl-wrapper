@@ -734,13 +734,14 @@ def test_generator_skips_unwritable_definitions(tmp_path):
     spec = generate_cg.make_spec("medium", {
         "structures": [{"n": 1, "m": 1, "size": 7}, {"n": 2, "m": 0, "size": 5},
                        {"n": 0, "m": 2, "size": 7}],
-        "definitional_leak_range": [0.0, 0.0], "gate_prob": 0.4,
-        "gate_size_range": [1, 3]})
+        "definitional_leak_range": [0.0, 0.0], "gate_prob": 0.4})
+    # seed 26 under pf 1.5 draws two linked parts (pf now keeps the
+    # hypothesis out of every definition itself; seed 142 drew that before)
     logs = []
-    assert generate_cg.generate_documents([142], spec, tmp_path / "f",
+    assert generate_cg.generate_documents([26], spec, tmp_path / "f",
                                           log=logs.append) == []
-    assert "definitions:" in logs[0] and "n18" in logs[0]
-    (path,) = generate_cg.generate_documents([142], spec, tmp_path / "k",
+    assert "definitions:" in logs[0] and "are linked" in logs[0]
+    (path,) = generate_cg.generate_documents([26], spec, tmp_path / "k",
                                              log=logs.append,
                                              filter_definitions=False)
     assert generate_cg.definition_filter(path.read_text())
@@ -1128,8 +1129,19 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
         assert "If your text already fits it, keep it" in ln
     assert "a £40,000 balance" in lines[(("prop", "b"), "definition:*:not_settled")]
     whole = lines[(("prop", "w"), "definition_whole:a:not_necessary")]
-    assert "a: \"the deed's £20,000\"" in whole and "b: 'a balance under £2,000'" in whole
     assert "rewritten after it" in whole
+    # 2026-11-04: a definition repair no longer holds whole or parts to their
+    # planned material (the plan wrote the misfit); it keeps only the subject
+    # and shows the forms that settle (a concept one level up; for OR, a
+    # closed set of kinds)
+    assert "the deed's £20,000" not in whole and "planned material" not in whole
+    assert "one level up" in whole and "never a wider umbrella" in whole
+    part = lines[(("prop", "a"), "definition:a:not_necessary")]
+    assert "the deed's £20,000" in part and "does not bind what you assert" in part
+    assert "keep its subject" in part and "adding no further condition" in part
+    or_lines = {k: ln for _i, k, ln in _route_misfit(d, {**f, "operator": "or"})}
+    assert "CLOSED set of kinds" in or_lines["definition_whole:a:not_necessary"]
+    assert "its own one kind" in or_lines["definition:a:not_necessary"]
     # a contradiction is no whole-level misfit: the member nrole picks (here
     # the whole) gets the quoting line, naming the part — still current,
     # as the whole is rewritten first

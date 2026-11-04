@@ -857,30 +857,78 @@ _MISFIT = {
 _WHOLE_MISFITS = {"not_necessary", "not_sufficient", "not_settled"}
 
 
+#: the two forms of a definition that passed both the definition judge and
+#: the part-whole restatement check (2026-11-04, reworded gen-145 / gen-437
+#: definitions), per operator, for the whole's repair line
+_DEF_FORM = {
+    "and": ("Name the concept its parts' combination makes, one level up from "
+            "them, by what it does — a window, its two ends set by others "
+            "(\"Barges reaching Hallam could be worked at the wharf only in "
+            "the stretch between first light and midday\", over the lock "
+            "keeper's first-light opening and the crane driver's noon "
+            "stand-down) — never their own particulars strung together, and "
+            "never a wider umbrella something else could also make true"),
+    "or": ("Name what happened under a CLOSED set of kinds whose members are "
+           "exactly its parts, each part a separate event (\"In 1890 the "
+           "Merrow ferry broke one of the river act's two passenger rules: "
+           "its licensed number or its daylight hours\", over an overloaded "
+           "crossing and a crossing after dark) — never a wider umbrella "
+           "(\"at least one of some wider sort\") something else could also "
+           "make true, and never the parts' own particulars strung together"),
+}
+
+#: a part's side of `_DEF_FORM`: concrete at its own level, adding no
+#: condition the whole does not need (gen-437 officers: "and went to Leith
+#: as a dock gateman" left the whole holding with no part holding)
+_PART_FORM = {
+    "and": ("stated concretely at its own level, adding no further condition "
+            "the whole does not need"),
+    "or": ("the whole's fact under its own one kind, stated concretely at its "
+           "own level, adding no further condition (no added event, place or "
+           "sequel)"),
+}
+
+
+def _def_anchor(d, nid):
+    """The planned-material anchor for a DEFINITION repair: unlike `terr`,
+    it releases what the claim asserts and keeps only its subject. Stage 1's
+    plan writes the definitions this gate finds (every planned definition
+    the judge has read so far was broken: gen-145 AND n1 unresolved in 7 of
+    8 runs, gen-437 OR n17 in both), so anchoring the rewrite to that
+    material pins it to the misfit (2026-11-04)."""
+    m = (getattr(d, "planned", None) or {}).get(nid)
+    return (f" This claim's planned material ({m!r}) is where the definition "
+            f"went wrong, so it does not bind what you assert: keep its "
+            f"subject — its people, institution, place and period — and move "
+            f"what it says as far as fitting the definition needs."
+            if m else "")
+
+
 def _whole_line(d, t, op, m):
     """The repair line for a definitional whole whose parts do not fit it:
     restate it so the parts settle it (s145, four runs: rewriting only the
     part written last never moved a whole written as a comparison split
-    across its parts). It names each part's planned material: the parts
-    rewritten with it are held to theirs, so whole and parts meet on the
-    definition stage 1 vetted instead of chasing each other's latest wording
-    (s145 opus-29-oct, both topics: parts fitted to a stale whole drifted)."""
+    across its parts), in one of the forms that settle without reading as
+    the parts' rewording (`_DEF_FORM`). It no longer holds the whole or its
+    parts to their planned material (`_def_anchor`): until 2026-11-04 it
+    did, to stop whole and parts chasing each other's latest wording (s145
+    opus-29-oct), but that boxed both sides into the plan's misfit (gen-437
+    n17, both runs). The whole still goes first, and its parts are told to
+    fit its new wording."""
     parts = sorted(d.parts_of.get(t, ()))
     each = ("each one a condition it cannot hold without" if op == "and"
             else "each one enough on its own to make it hold")
-    planned = getattr(d, "planned", None) or {}
-    mats = "; ".join(f"{p}: {planned[p]!r}" for p in parts if planned.get(p))
-    on = (f" Fit it to its parts' planned material ({mats}) — the parts "
-          f"rewritten with it are held to theirs." if mats else "")
     return (f"- your proposition for {t} is the definitional claim over "
             f"{', '.join(parts)} ({op.upper()}), and its parts do not fit it: "
             f"{_MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}). Restate "
-            f"it as one fact its parts settle fully, {each}. When it compares "
+            f"it as one fact its parts settle fully, {each}, and that asserts "
+            f"nothing they leave open. {_DEF_FORM.get(op, _DEF_FORM['and'])}. "
+            f"When it compares "
             f"two quantities, ask whether the other side of the comparison "
             f"could be revealed false: if so, fix it in your own wording "
             f"(\"Bob broke the 30 mph limit on Mill Road\") — never leave it "
             f"to a part. Its parts are rewritten "
-            f"after it, against your new wording.{on}{KEEP}{d.terr(t)}")
+            f"after it, against your new wording.{_def_anchor(d, t)}")
 
 
 def _part_after_whole_line(d, nn, t, op, m):
@@ -904,8 +952,9 @@ def _part_after_whole_line(d, nn, t, op, m):
             f"to settle this: fit your part to its NEW wording in THE CASE SO "
             f"FAR, never to the wording judged — a genuine {cond} condition "
             f"of it{settle}, a different fact, neither presupposing nor "
-            f"contradicting it. If your text already fits it, keep it; change "
-            f"it only where it does not.{KEEP}{d.terr(nn)}")
+            f"contradicting it — {_PART_FORM.get(op, _PART_FORM['and'])}. If "
+            f"your text already fits it, keep it; change it only where it "
+            f"does not.{_def_anchor(d, nn)}")
 
 
 def _route_misfit(d, f):
@@ -945,8 +994,9 @@ def _route_misfit(d, f):
                         f"and {gap} ({m.get('note', '')}). Joined by "
                         f"{op.upper()}, the parts must settle the whole fully: "
                         f"rewrite this part so that, with its fellow parts, it "
-                        f"leaves nothing the whole asserts open.{KEEP}"
-                        f"{d.terr(nn)}"))
+                        f"leaves nothing the whole asserts open — "
+                        f"{_PART_FORM.get(op, _PART_FORM['and'])}."
+                        f"{_def_anchor(d, nn)}"))
             continue
         nn, o, _rel = d.nrole(p, t)
         if with_whole:
@@ -964,10 +1014,10 @@ def _route_misfit(d, f):
                     f"({d.glossary.get(o, '')!r}) do not fit the definition: "
                     f"{_MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}); "
                     f"rewrite it so that the part is a genuine "
-                    f"{'necessary' if f.get('operator', 'and') == 'and' else 'sufficient'} "
+                    f"{'necessary' if op == 'and' else 'sufficient'} "
                     f"condition of the whole — two different facts, neither "
                     f"presupposing nor contradicting the other.{KEEP}"
-                    f"{d.terr(nn)}"))
+                    f"{_def_anchor(d, nn)}"))
     return out
 
 

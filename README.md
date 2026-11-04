@@ -122,10 +122,15 @@ fixed sentence with band words), `fuzzy` (the written text) — and a
 `description` (template + fuzzy). An item that shipped with an issue the QC
 could not fix carries `metadata.unresolved`, one line per issue.
 
-**Output folder** (`-o`):
+**Output folder** (`-o`). The files named `final-*` are the ones an
+outsider is given, and only they carry the word; everything else is the
+internal record.
 
 | File | Contents |
 |---|---|
+| `final-graph.json` | the graph to use: the decorated document, each item an issue names carrying `metadata.issues` (with `--review`, the review writes its own `final-*`) |
+| `final-issues.json`, `final-issues.md` | what is still wrong with it, for someone running debates or judges on it (`nl_wrapper/issues.py`): every confirmed finding the shipped text still has (`unresolved`), the never-repaired checks' confirmed findings (`known`), items no check judged on their final text (`unchecked`), by group and kind, each with the items it names and their text and a plain summary; plan fidelity, unconfirmed flags and style warnings are left out and counted |
+| `final-graph.png`, `final-viewer.html` | pictures of the final graph; the viewer's issue list is final-issues.json |
 | `decorated-causal-graph.json` | the decorated document |
 | `qc_report.json` | `final` (what ships still flagged), `pass-1` (per check: items checked, failed on the first judgment, left at the end — counts; `--qc-pass1-records` keeps the full first-judgment records), `planning` / `claims` / `texts` (each QC phase's passes: findings, repairs, reverts, changes, residuals), input warnings, spend |
 | `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations, and every QC issue that names it; **QC issues** lists every finding and advisory note in `qc_report.json`'s `final` section by kind of check, each kind with what it checks, each issue with its status — unresolved, measured, unconfirmed, judge error — and links to every item it names) |
@@ -222,9 +227,12 @@ its strand, and writes the proposition — the planned material's fact, in
 its own words — together with the relations of the edges it narrates. A
 claim repair goes back to the same planned material where the claim had
 drifted from it, and leaves it only when the finding is about the
-material itself. Definitional wholes
+material itself; a definition repair keeps only the claim's subject, since
+the plan's definitions are where misfits start. Definitional wholes
 and parts get wording for their own rule only (AND: necessary conditions;
-OR: sufficient ones); every claim and text stays in the case's world, its
+OR: sufficient ones): the whole names the concept its parts define, one
+level up and closed over exactly them (for OR, a closed set of kinds, one
+part each), and no part adds a condition the whole does not need; every claim and text stays in the case's world, its
 main topic and one period (no sonar in a world of sail); a claim states
 the world, never where it is recorded
 (the record belongs to its report); joined by the rule, the parts settle
@@ -561,8 +569,9 @@ unless `--model` says otherwise, from `client.DEFAULT_MODELS`) and `groq`
 structured output, reasoning effort, prompt caching, retries with backoff,
 usage and cost, and the CSV log. `run(..., models={...})` or `--models`
 routes any task (`client.TASK_KINDS`) to another model; per-model spend
-appears in the QC report. Planning calls think at high effort, everything
-else at the run's effort, except the whole-graph review's main call
+appears in the QC report. The topic call and the sub-topic audit think at
+high effort; everything else, the planner's first plan and replans
+included, at the run's effort, except the whole-graph review's main call
 (`review`), which also thinks at high effort.
 
 Any object with the same `structured()` / `text()` surface can stand in
