@@ -967,7 +967,7 @@ def test_coparent_gate_never_rewrites_the_hypothesis():
                                      r"(\S+) currently", user).group(1))
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), GRAPH, log=lambda *a, **k: None)
+    res = pipeline.run(LLMClient(mock=stub), GRAPH, log=lambda *a, **k: None, qc_pass1_records=True)
     rep = res["qc"]["pass-1"]["coparent_gate"]
     assert rep["failures"] and rep["failures"][0]["target"] == "node-24"
     assert repairs == ["node-26"]

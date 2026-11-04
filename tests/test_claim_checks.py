@@ -365,7 +365,7 @@ def test_pipeline_cluster_gate_runs_and_repairs():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), graph,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, qc_pass1_records=True)
     rep = res["qc"]["pass-1"]["cluster_gate"]
     assert rep["failures"] and rep["failures"][0]["nodes"] == ["node-2",
                                                               "node-7"]

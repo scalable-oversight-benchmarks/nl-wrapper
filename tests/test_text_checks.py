@@ -365,7 +365,7 @@ def test_credence_gate_repairs_a_misread_blurb_in_band_words():
             blurb_users.append(user)
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *_: None)
+    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *_: None, qc_pass1_records=True)
     cg = res["qc"]["pass-1"]["credence_gate"]
     assert [f["node"] for f in cg["failures"]] == [target], cg
     assert cg["remaining"] == [], cg
@@ -596,7 +596,7 @@ def test_pipeline_regenerates_a_restating_observation():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=1,
-                       log=lambda *_: None)
+                       log=lambda *_: None, qc_pass1_records=True)
     og = res["qc"]["pass-1"]["observation_gate"]
     assert [f["kind"] for f in og["failures"]] == ["restates_claim"]
     assert og["remaining"] == []
@@ -884,7 +884,7 @@ def test_pipeline_regenerates_a_report_whose_source_serves_another():
                 for e in out.evidence]})
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *a, **k: None)
+    res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *a, **k: None, qc_pass1_records=True)
     es = res["qc"]["pass-1"]["entity_sources"]
     assert [f["entity"] for f in es["failures"]] == ["the mill crew"]
     assert es["remaining"] == [] and len(regen) == 1

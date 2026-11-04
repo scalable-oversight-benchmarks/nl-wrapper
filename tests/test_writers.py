@@ -156,7 +156,7 @@ def test_repair_invalidates_seed_and_step3_regenerates():
         return out
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, qc_pass1_records=True)
     assert res["qc"]["pass-1"]["dangling"]["failures"], "injection did not trigger"
     assert res["qc"]["pass-1"]["dangling"]["remaining"] == []
     assert kinds.count("edge_reasons") >= 1

@@ -188,7 +188,7 @@ def test_cross_branch_collision_repairs_the_later_claim():
                         for p in out.propositions]})
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None)
+    res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None, qc_pass1_records=True)
     rep = res["qc"]["pass-1"]["prop_variety"]
     assert rep["failures"], rep
     assert {f["kind"] for f in rep["failures"]} == {"shared_entity"}
@@ -340,7 +340,7 @@ def test_a_surviving_collision_gets_a_second_repair_round():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, qc_pass1_records=True)
     rep = res["qc"]["pass-1"]["blurb_variety"]
     assert rep["checked"] == 3          # every claim, the hypothesis included
     assert rep["failures"] and rep["remaining"] == [], rep
@@ -351,6 +351,7 @@ def test_a_surviving_collision_gets_a_second_repair_round():
     # once repaired, carries none
     assert {f["kind"] for f in rep["warnings_pass1"]} == {"shared_phrase"}
     assert rep["warnings"] == []
+    assert res["qc"]["final"]["warnings"]["blurb_variety"] == []
     texts = res["qc"]["texts"]
     assert texts["repair_rounds"] == 2
     assert [r["findings"].get("blurb_variety", 0) for r in texts["rounds"]][:2] != [0, 0]
@@ -549,7 +550,8 @@ def test_constituent_leak_regenerates_the_whole(via):
         return None
 
     stub = _Counting(pipeline.oracle_mock(doc), override)
-    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG)
+    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG,
+                       qc_pass1_records=True)
     q = res["qc"]
     check = "constituent_screen" if via == "screen" else "constituent_gate"
     p1 = q["pass-1"][check]
@@ -755,3 +757,19 @@ def test_model_vocabulary_spares_edge_in_its_ordinary_senses():
              "d": "A prior survey found nothing."}
     got = {f["item"]: f["words"] for f in qc.model_vocabulary(texts)}
     assert got == {"c": ["edge"], "d": ["prior"]}
+
+
+def test_shipped_warnings_survive_the_slim_pass1():
+    """pass-1 holds counts by default (2026-11-02), so a zero-call check's
+    warnings on the SHIPPED text live in `final["warnings"]` — the s437
+    review read them there; the first reading's are counted only."""
+    from nl_wrapper.decoration import structure_qc_report
+    flat = {"blurb_variety": {"checked": 3, "failures": [{"kind": "named_source"}],
+                              "remaining": [], "warnings": [{"kind": "shared_phrase"}],
+                              "warnings_pass1": [{"kind": "shared_phrase"}, {"kind": "x"}]}}
+    q = structure_qc_report(flat)
+    assert q["final"]["warnings"] == {"blurb_variety": [{"kind": "shared_phrase"}]}
+    assert q["pass-1"]["blurb_variety"] == {"checked": 3, "failed_first": 1,
+                                            "left_at_end": 0, "warnings_first": 2}
+    assert structure_qc_report(flat, pass1_records=True)["pass-1"]["blurb_variety"] == \
+        flat["blurb_variety"]

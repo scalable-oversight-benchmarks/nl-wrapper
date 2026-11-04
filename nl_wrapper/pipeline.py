@@ -597,7 +597,8 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
         hypothesis=None, evidence_observed="true", review=False, review_seed=0,
-        topic=None, plan_fidelity=True, review_rounds=None):
+        topic=None, plan_fidelity=True, review_rounds=None,
+        qc_pass1_records=False):
     """The MAIN pipeline: graph → topic → annotate → decorate → enriched
     gold graph. `topic` (a `Topic`, e.g. `read_topic_file`) skips stage 1:
     the debate and its plan are used as given.
@@ -651,7 +652,12 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
     runs the measure-only plan-fidelity gate once at the end of the claim
     phase: one judgment per planned claim of whether it still states its
     stage-1 slot entry's fact — reported under `plan_fidelity_gate`, never
-    repaired."""
+    repaired.
+
+    `qc_pass1_records` (CLI `--qc-pass1-records`) keeps every check's full
+    first-judgment records under the report's `pass-1`, for writer and
+    prompt experiments; by default it holds counts only
+    (`structure_qc_report`)."""
     # Annotation is one node per call, hypothesis outward, proposition +
     # outgoing relations together (the only mode since 2026-09-03).
     if fuzzy and not (relation_template or relation_reason):
@@ -702,7 +708,7 @@ def run(client, graph, *, seed_topic=None, domain_hint=None, tone_hint=None,
         preload=p["preload"],
         ckpt=p["save_ckpt"], fuzzy=fuzzy,
         extras_out=extras, log=log, plan_fidelity=plan_fidelity)
-    qc_report = structure_qc_report(qc_report)
+    qc_report = structure_qc_report(qc_report, pass1_records=qc_pass1_records)
     # stage 1's plan-check rounds join the phases' record
     rounds = getattr(p["topic"], "subtopic_rounds", None) or []
     qc_report.setdefault("qc_rounds", {}).setdefault("requested", {})["planning"] = limits[0]
@@ -1684,6 +1690,9 @@ def main():
                          "slot entry, once at the end of the claim phase (one "
                          "judgment per planned claim; reported, never "
                          "repaired). Default on")
+    ap.add_argument("--qc-pass1-records", action="store_true",
+                    help="keep every check's full first-judgment records in "
+                         "qc_report.json's pass-1 (default: counts only)")
     ap.add_argument("--review-seed", type=int, default=0,
                     help="seed of the noise in the numbers a review band "
                          "shift sets (default 0)")
@@ -1771,7 +1780,8 @@ def main():
               evidence_observed=args.evidence_observed,
               review=args.review, review_seed=args.review_seed,
               review_rounds=args.review_rounds,
-              plan_fidelity=args.plan_fidelity)
+              plan_fidelity=args.plan_fidelity,
+              qc_pass1_records=args.qc_pass1_records)
 
     reviewed = res.get("review") is not None
     written_qc = []

@@ -284,7 +284,7 @@ def test_dangling_observation_is_anchored_by_its_own_claim():
 
 def _run(**kw):
     client = LLMClient(mock=pipeline.oracle_mock(GRAPH))
-    return pipeline.run(client, GRAPH, **NOLOG, **kw)
+    return pipeline.run(client, GRAPH, **NOLOG, **{"qc_pass1_records": True, **kw})
 
 
 def test_mock_pipeline_flags():
@@ -445,7 +445,7 @@ def test_claim_finding_is_repaired_by_reannotation(case):
     repairs = []
     stub = _single_node_stub(pipeline.oracle_mock(g), first, fixed,
                              extra=extra, repairs=repairs)
-    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG)
+    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG, qc_pass1_records=True)
     rep = res["qc"]["pass-1"][check]
     assert [f.get("kind", f["check"]) for f in rep["failures"]] == [kind], rep
     assert rep["remaining"] == [], rep
@@ -509,7 +509,7 @@ def test_relation_finding_regenerates_the_relation(case):
             reason_calls.append(user)
         return out
 
-    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG)
+    res = pipeline.run(LLMClient(mock=stub), g, **NOLOG, qc_pass1_records=True)
     rep = res["qc"]["pass-1"][check]
     assert [f["kind"] for f in rep["failures"]] == [kind], rep
     assert rep["remaining"] == [], rep
@@ -638,7 +638,7 @@ def test_gate_and_generation_failures_are_not_fatal():
         return stub
 
     n_def = len(GRAPH["edges"])
-    res = pipeline.run(LLMClient(mock=stub_for(always=True)), GRAPH, **NOLOG)
+    res = pipeline.run(LLMClient(mock=stub_for(always=True)), GRAPH, **NOLOG, qc_pass1_records=True)
     qc_rep = res["qc"]
     # co-parent gate: every judge call errored — recorded, not repaired, not fatal
     bg = qc_rep["pass-1"]["coparent_gate"]
@@ -1009,7 +1009,8 @@ def test_text_rounds_repair_evidence_and_gate_text_until_clean():
         return None
 
     stub = Counting(pipeline.oracle_mock(doc), override)
-    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG_s3)
+    res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG_s3,
+                       qc_pass1_records=True)
     qc = res["qc"]
     assert qc["pass-1"]["evidence_gate"]["failures"]
     assert qc["pass-1"]["gate_text_gate"]["failures"]
@@ -1062,7 +1063,8 @@ def test_errored_judgment_coverage(persistent):
                 raise ValueError("simulated judge failure")
         return base(kind=kind, schema=schema, system=system, user=user)
 
-    res = pipeline.run(LLMClient(mock=stub), GRAPH_cov, log=lambda *a, **k: None)
+    res = pipeline.run(LLMClient(mock=stub), GRAPH_cov, log=lambda *a, **k: None,
+                       qc_pass1_records=True)
     eg = res["qc"]["pass-1"]["edge_gate"]
     assert len(eg["gate_errors"]) == 1 and eg["failures"] == []
     final = res["qc"]["final"]
@@ -1156,7 +1158,7 @@ def test_pipeline_advisory_flag_is_never_repaired():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH_mag, qc_rounds=2,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, qc_pass1_records=True)
     eg = res["qc"]["pass-1"]["edge_gate"]
     assert eg["failures"] == [] and eg["remaining"] == []
     assert len(eg["advisory"]) == 1
@@ -1254,7 +1256,7 @@ def test_flagged_constitutive_pair_is_repaired_not_fatal():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, qc_pass1_records=True)
     rg = res["qc"]["pass-1"]["restatement_gate"]
     assert [(f["source"], f["target"]) for f in rg["failures"]] == [(part, whole)]
     assert rg["failures"][0]["kind"] == "rewording"
@@ -1293,7 +1295,7 @@ def test_final_advisories_are_the_latest_judgments():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
-                       log=lambda *a, **k: None)
+                       log=lambda *a, **k: None, qc_pass1_records=True)
     cred = res["qc"]["pass-1"]["credence_gate"]
     assert [f["node"] for f in cred["advisory_pass1"]] == ["node-1"]
     assert cred["advisory"] == []
