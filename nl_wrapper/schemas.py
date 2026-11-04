@@ -383,6 +383,8 @@ class IndependenceVerdict(BaseModel):
 class CouplingVerdict(BaseModel):
     coupled: bool           # do the two claims inform each other beyond
     #                         the case's own inference channels?
+    shift: str = ""         # how far A moves a reader's expectation of B:
+    #                         "none" | "slight" | "clear" (only clear counts)
     carrier: str = ""       # the named shared thing carrying the coupling
     note: str = ""          # one line for the report
     reasoning: str = ""
@@ -528,6 +530,16 @@ class IsolationVerdict(BaseModel):
     reasoning: str = ""
 
 
+class GateAloneJudgment(BaseModel):
+    """A gate against the outcome of the link it gates (qc.GATE_ALONE_SYSTEM,
+    stage 1's plan check): apart from changing how the link's cause acts,
+    does the gate move the outcome by itself? Every field REQUIRED: no
+    answer is never a pass."""
+    acts_alone: bool
+    words: str              # the fewest words of the gate carrying the tie
+    reason: str
+
+
 class PlanFidelityVerdict(BaseModel):
     """Whether a claim states its stage-1 slot entry's fact
     (qc.PLAN_FIDELITY_SYSTEM): "same", "adjusted" (a change a writing rule
@@ -588,7 +600,7 @@ class ReviewAction(BaseModel):
     """One edit from the review's catalogue (nl_wrapper/graph-review-rubric.md,
     Part B). `items` are ids in the action's own order:
     shift_weight / flip_sign / regen_relation / add_edge / delete_edge:
-    [cause, outcome]; swap_weights: [outcome, cause_a, cause_b];
+    [cause, outcome]; swap_weights / align_links: [outcome, cause_a, cause_b];
     shift_report / flip_report / regen_report_effect / regen_credence /
     regen_observation / rewrite_claim / delete_node: [claim];
     regen_gate_text: [gate, outcome]; regen_part_text: [part, whole];
@@ -599,6 +611,8 @@ class ReviewAction(BaseModel):
     to_band: str = ""       # shift_weight / shift_report / add_edge: the
     #                         target scale word (faint … overwhelming)
     direction: str = ""     # add_edge: "promotes" or "inhibits"
+    shared_fact: str = ""   # align_links: the one fact both link accounts
+    #                         take as given (a sentence about the case's world)
     also_resolves: List[str] = []   # structure proposals: other finding ids
     rationale: str = ""
 
@@ -665,14 +679,6 @@ class ConfirmVerdict(BaseModel):
     real: bool
     severity: str = ""      # critical / major / minor, when real
     reason: str = ""
-
-
-class GateAloneVerdict(BaseModel):
-    """The review's gate-alone judge on a replaced gate claim (2026-11-04):
-    apart from changing how its link's cause acts, does the gate by itself
-    move the outcome? Every field REQUIRED: no answer is never a pass."""
-    acts_alone: bool
-    reason: str
 
 
 class ColdReviewResult(BaseModel):

@@ -320,11 +320,22 @@ def side_effect_cones(graph):
 
 
 def gate_cluster(graph, uc):
-    """The gate node `uc`'s whole side-debate: its upstream cone, its
-    effects (descendants over edges and conjunction links) and those
-    effects' upstream cones (their co-causes). Undercutter links are not
-    edges here, so the walk never enters the gated inference; nor does
-    the head's own edge into an attacked target (`_links_below`)."""
+    """The gate node `uc`'s whole side-debate. A document carrying pf's
+    cluster tags defines it directly: pf grows each gate's component as a
+    closed sub-graph tagged "<cluster>.<i>" (the gate's own edge is the only
+    one crossing its boundary), so it is every claim with the gate's tag —
+    a gate nested inside it has its own deeper tag and its own strand. A
+    claim that is an effect of the gate's cause but not of the gate (a side
+    effect inside the component) belongs to it too, which the walk below
+    misses. Without tags: its upstream cone, its effects (descendants over
+    edges and conjunction links) and those effects' upstream cones (their
+    co-causes). Undercutter links are not edges here, so the walk never
+    enters the gated inference; nor does the head's own edge into an
+    attacked target (`_links_below`)."""
+    tags = {n["id"]: str(n.get("cluster") or "") for n in graph["nodes"]}
+    tag = tags.get(uc, "")
+    if "." in tag:
+        return {n for n, t in tags.items() if t == tag}
     all_ids = {n["id"] for n in graph["nodes"]}
     links = _links_below(graph, uc)
     cluster = set()

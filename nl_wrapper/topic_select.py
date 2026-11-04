@@ -743,9 +743,16 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
     from . import qc as qc_checks
     ent = slots.check_texts(plan, hypothesis, sk["hyp"])
     anc = qc_checks.isolation_ancestors(graph)
+    gated = qc_checks.gated_outcomes(graph)
 
     def fp(a):
-        return (ent.get(a), tuple(ent.get(x) for x in anc.get(a, ())))
+        # a gate is also judged against the outcomes of the links it gates
+        # (descendants, so not among its ancestors): a replan of one of
+        # them re-judges the gate
+        base = (ent.get(a), tuple(ent.get(x) for x in anc.get(a, ())))
+        if a not in gated:
+            return base
+        return base + (tuple(ent.get(t) for _s, t in gated[a]),)
     only = {a for a in ent if judged.get(a) != fp(a)}
     hd = slots.hyp_definition(sk)
     if say:
@@ -928,16 +935,33 @@ def _link_line(sk, x):
             f"holds, in that direction")
 
 
+def gate_pair(sk, a, b):
+    """(gate, source, target) when the pair is a gate and the outcome of a
+    link it gates (the plan check's gate-alone test), else None."""
+    for row in sk.get("gates") or []:
+        for g in row.get("gates") or ():
+            if {a, b} == {g, row["target"]}:
+                return g, row["source"], row["target"]
+    return None
+
+
 def _pair_line(sk, a, b, f):
     def name(n):
         return "the hypothesis" if n == sk["hyp"] else n
     u, o = f["node"], f["other"]
     held = list(f.get("held") or [])
-    need = (f"with {', '.join(name(h) for h in held)} known either way, "
-            f"{name(u)} must tell a reader nothing about {name(o)}"
-            if held else
-            f"{name(u)} and {name(o)} must tell a reader nothing about "
-            f"each other")
+    gp = gate_pair(sk, a, b)
+    if gp:
+        g, s, t = gp
+        need = (f"{name(g)} GATES the link {name(s)} -> {name(t)}: it may change "
+                f"only how strongly {name(s)} brings {name(t)} about, and apart "
+                f"from that must tell a reader nothing about {name(t)}")
+    else:
+        need = (f"with {', '.join(name(h) for h in held)} known either way, "
+                f"{name(u)} must tell a reader nothing about {name(o)}"
+                if held else
+                f"{name(u)} and {name(o)} must tell a reader nothing about "
+                f"each other")
     return (f"{name(a)} / {name(b)}: {need} — the entries "
             + ("CANNOT BOTH HOLD, though the case lets both hold: "
                if f.get("excludes") else "do: ")
@@ -1015,12 +1039,17 @@ def _finding_keys(findings):
     return out
 
 
-def carrier_slot(f, pair, hyp):
+def carrier_slot(f, pair, hyp, gate=None):
     """The slot of `pair` most of the judgments put the link's carrier in
     (`votes`); None on a split or with no votes. A pair with the hypothesis
-    has one slot a replan can change, whatever the votes."""
+    has one slot a replan can change, whatever the votes; so does a gate
+    and the outcome of a link it gates (`gate`: that gate) — the outcome's
+    entry is drawn by its real causes, the gate is the slot that must stay
+    clear of it."""
     if hyp in pair:
         return pair[1] if pair[0] == hyp else pair[0]
+    if gate is not None:
+        return gate
     votes = {n: v for n, v in (f.get("votes") or {}).items() if n in pair}
     top = [n for n, v in votes.items() if v == max(votes.values())]
     return top[0] if len(top) == 1 else None
@@ -1075,7 +1104,8 @@ def assign_changes(findings, sk, plan, tried=None):
         key = ("pair", a, b)
         if len(tried.get(key, [])) >= PAIR_TRIES:
             exhausted.append(key)
-        elif (c := carrier_slot(f, (a, b), hyp)) is not None:
+        elif (c := carrier_slot(f, (a, b), hyp,
+                                (gate_pair(sk, a, b) or (None,))[0])) is not None:
             chosen[key] = c
         else:
             split.append(key)
@@ -1532,7 +1562,8 @@ class PlanState:
 
     # the pieces the loop works with, in their live shapes
     def judged(self):
-        return {a: (v[0], tuple(v[1])) for a, v in self.d["judged"].items()}
+        # (entry, ancestors' entries[, a gate's gated outcomes' entries])
+        return {a: (v[0], *(tuple(x) for x in v[1:])) for a, v in self.d["judged"].items()}
 
     def tried(self):
         return {_key_load(k): list(v) for k, v in self.d["tried"]}
@@ -1543,7 +1574,8 @@ class PlanState:
 
     def keep(self, judged=None, tried=None, history=None):
         if judged is not None:
-            self.d["judged"] = {a: [fp[0], list(fp[1])] for a, fp in judged.items()}
+            self.d["judged"] = {a: [fp[0], *(list(x) for x in fp[1:])]
+                                for a, fp in judged.items()}
         if tried is not None:
             self.d["tried"] = [[_key_dump(k), v] for k, v in tried.items()]
         if history is not None:

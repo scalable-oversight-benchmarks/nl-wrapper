@@ -267,12 +267,15 @@ def _pairs():
 
 @pytest.mark.parametrize("flag, confirm, n_confirm, outcome", [
     # the screen's flag is judgment 1; one agreeing confirmation settles it
-    (True, CouplingVerdict(coupled=True, carrier="one ledger",
+    (True, CouplingVerdict(coupled=True, shift="clear", carrier="one ledger",
                            note="ledger vouches twice"), 1, "confirmed"),
     # two confirmations naming no coupling: unconfirmed -> advisory
     (True, CouplingVerdict(coupled=False), 2, "advisory"),
     # a coupled vote that cannot name a carrier counts as uncoupled
     (True, CouplingVerdict(coupled=True, carrier="  "), 2, "advisory"),
+    # a coupling a reader would only slightly feel is no coupling
+    (True, CouplingVerdict(coupled=True, shift="slight", carrier="one ledger"),
+     2, "advisory"),
     # clean screens never reach the confirmation
     (False, None, 0, None),
 ])
@@ -320,7 +323,7 @@ def test_gate_strand_x_host_branch_flag_on_the_gated_link_is_advisory():
         def structured(self, *, kind, schema, system, user):
             calls.append(kind)
             if kind == "qc_coupling":
-                return CouplingVerdict(coupled=True, carrier="one installation")
+                return CouplingVerdict(coupled=True, shift="clear", carrier="one installation")
             if "claim u1" in user and "claim b2" in user:
                 return StrandScreen(reasoning="", coupled=[
                     CoupledPair(a=a, b="u1", carrier="one installation")])
@@ -357,7 +360,7 @@ def test_pipeline_cluster_gate_runs_and_repairs():
                                 carrier="one archive")])
             return StrandScreen(reasoning="", coupled=[])
         if kind == "qc_coupling" and "node-2" in user and "node-7" in user:
-            return CouplingVerdict(coupled=True, carrier="one archive",
+            return CouplingVerdict(coupled=True, shift="clear", carrier="one archive",
                                    note="same archive vouches twice")
         # a cluster finding names a shared thing: a passage edit
         if kind in ("annotate_repair", "annotate_edit"):
@@ -1972,3 +1975,34 @@ def test_cannot_both_hold_needs_most_of_the_judgments():
         out = qc_checks.check_isolation(LLMClient(mock=stub), "a", gl, [], [], ["b"],
                                         system="s", hyp_id="H")
         assert out and out[0]["links"][0]["excludes"] is want, (answers, out)
+
+
+def test_one_condition_along_a_chain_is_one_flag():
+    """Confirmed cross-strand flags sharing a partner, on one strand pair,
+    whose other claims lie on one chain are one defect: the flag on the
+    upstream claim stands and names the others; unrelated flags stay."""
+    from types import SimpleNamespace
+    geo = SimpleNamespace(anc={"c": {"a"}, "x": set()})
+
+    def flag(a, b, strands=("S1", "S2")):
+        return {"check": "cluster_gate", "nodes": [a, b], "strands": list(strands),
+                "confirmed": True, "carrier": "one season", "note": "n"}
+    flags = [flag("c", "p"), flag("a", "p"), flag("x", "p"), flag("c", "q", ("S1", "S3"))]
+    out = qc.merge_chain_flags(flags, geo)
+    assert [f["nodes"] for f in out] == [["a", "p"], ["x", "p"], ["c", "q"]]
+    assert out[0]["also_nodes"] == ["c"] and "between c and p" in out[0]["note"]
+    assert qc.merge_chain_flags(flags, None) == flags
+
+
+def test_the_coupling_judge_asks_for_words_in_both_claims_and_a_clear_shift():
+    """A shared condition must be stated or implied in both claims (never one
+    the judge supplies), shared wording is no carrier, and only a clear
+    shift counts — in the confirming judgment and in the screen."""
+    for prompt in (qc.COUPLING_GATE_SYSTEM, qc.coupling_system("unrelated"),
+                   qc.STRAND_SCREEN_SYSTEM):
+        assert "state or plainly imply" in prompt and "in the words of EACH claim" in prompt \
+            or "name the words in EACH claim" in prompt
+        assert "UNSTATED" not in prompt and "LATENT" not in prompt
+        assert "scope word or unit" in prompt
+    assert 'shift = "clear"' in qc.COUPLING_GATE_SYSTEM
+    assert "CLEARLY move" in qc.STRAND_SCREEN_SYSTEM

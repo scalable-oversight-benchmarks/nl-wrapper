@@ -277,8 +277,12 @@ def test_report_only_changes_nothing(plain_run, tmp_path):
     assert res["review"]["report_only"] and res["review"]["step1"]["plan"]
     # step 1 alone, hybrid: the editing review and the independent read, and
     # one confirmation per critical or major finding that proposes an edit
-    # (the mock's independent read finds nothing, so nothing to merge)
-    assert sorted(set(calls)) == ["review", "review_confirm"] and calls.count("review") == 2
+    # (the mock's independent read finds nothing, so nothing to merge); the
+    # independent read is the cold read at medium (2026-11-05)
+    assert sorted(set(calls)) == ["review", "review_cold", "review_confirm"]
+    assert calls.count("review") == calls.count("review_cold") == 1
+    # the cold read answered (a kind the mock did not know failed it quietly)
+    assert res["review"]["step1"]["hybrid"]["cold"] is not None
     conf = res["review"]["step1"]["hybrid"]["confirmation"]
     assert calls.count("review_confirm") == 2 * len(conf) and all(
         c["real"] for c in conf.values())
@@ -778,8 +782,11 @@ def _claim_edit_verdict(st, verdict):
 @needs_pf
 @pytest.mark.parametrize("verdict, fails", [
     (dict(kind="substitutive"), None),
-    (dict(kind="additive", new_content="a second ferry"), "adds content"),
+    # new content is allowed (user, 2026-11-05): held to the ties check and
+    # the strength checks instead of refused
+    (dict(kind="additive", new_content="a second ferry"), None),
     (dict(kind="substitutive", ties=["H"]), "ties it to H"),
+    (dict(kind="additive", new_content="a second ferry", ties=["H"]), "ties it to H"),
 ])
 def test_a_claim_rewrites_new_words_are_checked(plain_run, tmp_path, monkeypatch,
                                                 verdict, fails):
@@ -787,14 +794,113 @@ def test_a_claim_rewrites_new_words_are_checked(plain_run, tmp_path, monkeypatch
     st = _state(plain_run, tmp_path)
     gl0 = dict(st.d.glossary)
     seen = _claim_edit_verdict(st, ClaimEditCheck(**verdict))
-    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    rechecked = []
+
+    def recheck(st_, g, k):
+        rechecked.append(g)
+        return [], [], False
+    monkeypatch.setattr(R, "_recheck", recheck)
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=["K"])))
     ok = R.execute_unit(st, units[0])
     assert seen and "NEW WORDS" in seen[0]
     if fails is None:
-        assert ok and st.edits[-1]["claim_checks"]["K"]["kind"] == "substitutive"
+        chk = st.edits[-1]["claim_checks"]["K"]
+        assert ok and chk["kind"] == verdict["kind"]
+        if verdict["kind"] == "additive":
+            assert chk["new_content"] == "a second ferry"
+            # the links at K and its report are held to their numbers
+            assert "evidence" in rechecked or "K" not in st.d.evidence_texts
     else:
         assert not ok and fails in units[0][0].reason and st.d.glossary == gl0
+
+
+@needs_pf
+@pytest.mark.parametrize("flagged, why", [
+    ("edge", "no longer reads at its number (magnitude)"),
+    ("evidence", "its report reads at 9x"),
+])
+def test_an_additive_claim_rewrite_is_undone_when_a_link_or_report_moves(
+        plain_run, tmp_path, monkeypatch, flagged, why):
+    from nl_wrapper.schemas import ClaimEditCheck
+    st = _state(plain_run, tmp_path)
+    x = next(n for n in st.d.glossary if n in st.d.evidence_texts
+             and any(k in st.d.relations for k in R._links_at(st.d, n))
+             and n != st.d.hyp_id and not any(n in k for k in st.d.gate_keys)
+             and n not in st.d.parts_of and R._whole_of(st.d, n) is None)
+    gl0, rel0 = dict(st.d.glossary), dict(st.d.relations)
+    _claim_edit_verdict(st, ClaimEditCheck(kind="additive", new_content="a second ferry"))
+
+    def recheck(st_, g, k):
+        if g == flagged == "edge":
+            return ["- strength"], [{"kind": "magnitude", "note": "reads strong"}], False
+        if g == flagged == "evidence":
+            return ["- strength"], [{"kind": "magnitude", "graded_factor": 9,
+                                     "gold_factor": 2}], False
+        return [], [], False
+    monkeypatch.setattr(R, "_recheck", recheck)
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
+    assert not R.execute_unit(st, units[0]) and why in units[0][0].reason
+    assert st.d.glossary == gl0 and st.d.relations == rel0
+
+
+def _two_causes(st):
+    """An outcome with two causes whose accounts are written."""
+    by_t = {}
+    for (s, t) in st.d.relations:
+        by_t.setdefault(t, []).append(s)
+    y, xs = next((t, sorted(ss)) for t, ss in sorted(by_t.items()) if len(ss) >= 2)
+    return y, xs[0], xs[1]
+
+
+@needs_pf
+def test_align_links_is_legal_only_on_two_written_causes_with_a_fact(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    y, a, b = _two_causes(st)
+    fact = "the district had no money for new sets that year"
+    ok = ReviewAction(type="align_links", items=[y, a, b], shared_fact=fact)
+    assert R.check_action(st, ok) is None
+    assert "shared fact" in R.check_action(st, ok.model_copy(update={"shared_fact": " "}))
+    assert "not two causes" in R.check_action(
+        st, ok.model_copy(update={"items": [y, a, a]}))
+    assert "takes 3 item(s)" in R.check_action(
+        st, ok.model_copy(update={"items": [y, a]}))
+    assert a in R.legality(st.d)["links"][(b, y)]["align_with"]
+    assert R.action_size(st, ok) == 2 * R.W_EDGE
+
+
+@needs_pf
+@pytest.mark.parametrize("still_clashing", [False, True])
+def test_align_links_rewrites_both_accounts_on_one_fact(plain_run, tmp_path, monkeypatch,
+                                                        still_clashing):
+    st = _state(plain_run, tmp_path)
+    y, a, b = _two_causes(st)
+    fact = "the district had no money for new sets that year"
+    rel0 = dict(st.d.relations)
+    notes = []
+    real = R._regen_relations
+
+    def spy(st_, keys, note):
+        notes.append((sorted(keys), note))
+        return real(st_, keys, note)
+    monkeypatch.setattr(R, "_regen_relations", spy)
+
+    def recheck(st_, g, k):
+        if g == "link_consistency" and still_clashing:
+            return ["- clash"], [{"target": y, "conflicts": [
+                {"pair": sorted([a, b]), "fact": "money for new sets"}]}], False
+        return [], [], False
+    monkeypatch.setattr(R, "_recheck", recheck)
+    units, _ = _run(st, _finding(1, "major", ReviewAction(
+        type="align_links", items=[y, a, b], shared_fact=fact)))
+    ok = R.execute_unit(st, units[0])
+    written = {k for ks, _n in notes for k in ks}
+    assert written == {(a, y), (b, y)}
+    assert all(fact in n for _k, n in notes)
+    if still_clashing:
+        assert not ok and "still assume opposite things" in units[0][0].reason
+        assert st.d.relations == rel0
+    else:
+        assert ok, units[0][0].reason
 
 
 @needs_pf
@@ -1020,7 +1126,10 @@ def test_plan_from_reuses_an_earlier_reviews_round1(plain_run, tmp_path):
     kinds = _counting(client)
     res = R.review_folder(plain_run, client, out=tmp_path / "ed", log=lambda *_: None,
                           plan_from=tmp_path / "ro" / "review.json")
-    assert kinds.count("review") == 1           # the final review only
+    # no step-1 read; each round's cold review after its edits only
+    assert kinds.count("review") == 0
+    assert (kinds.count(R.COLD_KIND) + kinds.count(R.COLD_KIND_LAST)
+            == len(res["review"]["rounds"]))
     assert [f["id"] for f in res["review"]["step1"]["findings"]] == \
         [f["id"] for f in first["review"]["step1"]["findings"]]
     assert res["review"]["step1"]["ledger"] == first["review"]["step1"]["ledger"]
@@ -1251,7 +1360,7 @@ def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
 
     def mock(kind, schema, system, user):
         calls.append(kind)
-        if kind == "review" and schema is ColdReviewResult:
+        if kind in (R.COLD_KIND, R.COLD_KIND_LAST) and schema is ColdReviewResult:
             return cold
         if kind == "review_merge":
             first = re.search(r"^- (F\d+) ", user.split("EDITING REVIEW'S FINDINGS:")[1],
@@ -1397,7 +1506,7 @@ def _rounds_client(doc, final_finding=True):
 
     def mock(kind, schema, system, user):
         calls.append((kind, getattr(schema, "__name__", ""), user))
-        if kind == "review" and schema is ColdReviewResult and final_finding:
+        if kind in (R.COLD_KIND, R.COLD_KIND_LAST) and schema is ColdReviewResult and final_finding:
             return ColdReviewResult(verdict="not_ready", findings=[ColdReviewFinding(
                 id="F1", severity="major", category="claim_meaning", items=["K"],
                 why_it_misleads="still reads as a verdict")])
@@ -1422,9 +1531,12 @@ def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
         assert not list((out / f"round-{k}").glob("final-*"))
     # one cold review beside round 1's editing review; later rounds reuse
     # the previous round's cold review after its edits
-    finals = [c for c in calls if c[0] == "review" and c[1] == "ColdReviewResult"]
+    finals = [c for c in calls if c[0] in (R.COLD_KIND, R.COLD_KIND_LAST)
+              and c[1] == "ColdReviewResult"]
     edits = [c for c in calls if c[0] == "review" and c[1] == "ReviewResult"]
     assert len(finals) == 4 and len(edits) == 3
+    # at medium, but the third (last) round's after its edits, at high
+    assert [c[0] for c in finals] == [R.COLD_KIND] * 3 + [R.COLD_KIND_LAST]
     assert "EARLIER ROUNDS" not in edits[0][2]
     assert "EARLIER ROUNDS" in edits[1][2] and "Round 1:" in edits[1][2]
     assert "Round 2:" in edits[2][2]
@@ -1500,7 +1612,7 @@ def test_a_finding_the_cold_review_rated_higher_is_confirmed_and_edited(plain_ru
     fix = ReviewAction(type="regen_credence", items=["K"], rationale="at major")
 
     def mock(kind, schema, system, user, real_after=True):
-        if kind == "review" and schema is ColdReviewResult:
+        if kind in (R.COLD_KIND, R.COLD_KIND_LAST) and schema is ColdReviewResult:
             return cold
         if kind == "review_merge":
             minor = re.search(r"^- (F\d+) \(minor, prose\)",
@@ -1606,7 +1718,7 @@ def _replacing(st, monkeypatch, *, acts_alone=False, ties=(), flagged=None):
     """Mocks for a replace_fact unit: the claim-edit check finds new
     content (and `ties`), the gate-alone judge answers `acts_alone`, and the
     re-checks pass except `flagged` (a check name)."""
-    from nl_wrapper.schemas import ClaimEditCheck, GateAloneVerdict
+    from nl_wrapper.schemas import ClaimEditCheck, GateAloneJudgment
     seen, asked = [], []
     real_rean, real = st.d.reannotate, st.d.client._mock
 
@@ -1620,7 +1732,8 @@ def _replacing(st, monkeypatch, *, acts_alone=False, ties=(), flagged=None):
                                   ties=list(ties))
         if kind == "review_gate_alone":
             asked.append(user)
-            return GateAloneVerdict(acts_alone=acts_alone, reason="the same subject")
+            return GateAloneJudgment(acts_alone=acts_alone, words="the posting rule",
+                                     reason="the same subject")
         return real(kind=kind, schema=schema, system=system, user=user)
     monkeypatch.setattr(st.d, "reannotate", spy)
     st.d.client._mock = mock
@@ -1666,7 +1779,7 @@ def test_replace_fact_on_a_gate_is_judged_again_inside_the_edit(plain_run, tmp_p
     assert chk["kind"] == "replacing" and chk["new_content"] == "a seniority list"
     assert {"gate_family", "gate_text"} <= set(rechecked)
     assert asked and "While G holds, the link is" in asked[0]
-    assert f'"{st.d.glossary[g]}"' in asked[0]
+    assert st.d.glossary[g] in asked[0]          # stage 1's judge (qc.check_gate_alone)
 
 
 @needs_pf
@@ -1740,3 +1853,109 @@ def test_minor_findings_are_counted_apart():
     head, _, line = R.rounds_table_md([row])
     assert "| minor findings |" in head and "| minor left |" in head
     assert line.startswith("| 1 | 2 | 1 | 2 | 1 | repairable | 1 | 3 | 4 |")
+
+
+@needs_pf
+@pytest.mark.parametrize("rounds", [1, 2])
+def test_only_the_last_rounds_cold_review_reads_at_high_effort(plain_run, tmp_path, rounds):
+    """The cold read runs at medium (kind review_cold) except the last
+    round's cold review after the edits (review_cold_last), which the
+    outsider issues file is built from (user, 2026-11-05)."""
+    from nl_wrapper import client as C
+    from nl_wrapper import pipeline
+    from nl_wrapper.client import LLMClient
+    assert C.effort_for(R.COLD_KIND) == "medium" and C.effort_for(R.COLD_KIND_LAST) == "high"
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    base, calls = pipeline.oracle_mock(json.loads(doc)), []
+
+    def counting(kind, **kw):
+        calls.append(kind)
+        return base(kind, **kw)
+    res = R.review_folder(plain_run, LLMClient(mock=counting), out=tmp_path / "r",
+                          rounds=rounds, log=lambda *_: None)
+    ran = len(res["review"]["rounds"])
+    assert calls.count(R.COLD_KIND_LAST) == (1 if ran == rounds else 0)
+    # step 1's own cold read in round 1, and every earlier round's after-edits read
+    assert calls.count(R.COLD_KIND) == 1 + (ran - 1) + (1 if ran < rounds else 0)
+
+
+# ── gates with sub-graphs of their own, and nested gates ────────────────────
+
+NESTED = Path(__file__).resolve().parent.parent / "examples" / "nested-gates-20.causal-graph.json"
+
+
+@needs_pf
+def test_a_graph_with_nested_gate_subgraphs_is_reviewed(tmp_path):
+    """pf grows gate components and gates their edges ("0.0" inside "0",
+    "0.0.0" inside "0.0", …). The whole review runs on such a graph, every
+    gate at every depth is in the gate table, and the issues file treats a
+    gate's sub-graph as a strand of its own."""
+    from nl_wrapper import pipeline
+    from nl_wrapper import review_issues as RI
+    doc = NESTED.read_text()
+    tags = {v["id"]: str((v.get("metadata") or {}).get("cluster"))
+            for v in json.loads(doc)["variables"]}
+    assert max(t.count(".") for t in tags.values()) >= 2          # nested two deep at least
+    res = pipeline.run(_client(doc), json.loads(doc), negate_hypothesis=False, review=True,
+                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
+    rv = res["review"]
+    assert rv["step1"]["findings"] and rv["step1"]["hybrid"]["cold"] is not None
+    assert res["document"] != res["document_pre_review"]
+    # gates sit in the outcome's cpd: (gate, the parent it modulates, outcome)
+    keys = [(gt["source"], gt["modulates"], c["variable"])
+            for c in json.loads(doc)["cpds"] for gt in (c["cpd"].get("gates") or [])]
+    assert any(tags[s].count(".") >= 1 for _g, s, _t in keys), \
+        "a gate on a link inside a gate's own sub-graph"
+    out = json.loads(res["document"])
+    gated = {(gt["source"], gt["modulates"], c["variable"])
+             for c in out["cpds"] for gt in (c["cpd"].get("gates") or [])}
+    assert gated == set(keys)                                     # every gate kept
+    texts = {(e["source"], e["target"]) for e in out["edges"]
+             if (e.get("metadata") or {}).get("decorations")}
+    assert texts                                                  # link texts written
+    reader = RI.Reader(res["document"])
+    inner = next(n for n, t in tags.items() if t.count(".") >= 2)
+    host = next(n for n, t in tags.items() if t == tags[inner].split(".")[0])
+    assert reader.across_branches([inner, host])                  # its own strand
+    assert res["review"].get("final_issues") is not None
+
+
+@needs_pf
+@pytest.mark.parametrize("flagged", [None, "gate_text"])
+def test_a_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run, tmp_path, monkeypatch,
+                                                          flagged):
+    """A rewrite_claim on a gate claim (the rubric's fix for a gate tied to
+    its outcome) gets the gate checks replace_fact gets: gate family, gate
+    text, the gate-alone judge (2026-11-05)."""
+    from nl_wrapper.schemas import ClaimEditCheck, GateAloneJudgment
+    st = _state(plain_run, tmp_path)
+    g = next(iter(sorted(st.d.gate_keys)))[0]
+    gl0 = dict(st.d.glossary)
+    real = st.d.client._mock
+    asked = []
+
+    def mock(kind, schema, system, user):
+        if kind == "review_claim_edit":
+            return ClaimEditCheck(kind="substitutive")
+        if kind == "review_gate_alone":
+            asked.append(user)
+            return GateAloneJudgment(acts_alone=False, words="", reason="gates only")
+        return real(kind=kind, schema=schema, system=system, user=user)
+    st.d.client._mock = mock
+    rechecked = []
+
+    def recheck(st_, name, key):
+        rechecked.append(name)
+        if name == flagged:
+            return [f"- {name}: flagged"], [{"note": f"{name} flagged"}], False
+        return [], [], False
+    monkeypatch.setattr(R, "_recheck", recheck)
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[g])))
+    ok = R.execute_unit(st, units[0])
+    assert {"gate_family", "gate_text"} <= set(rechecked)
+    if flagged:
+        assert not ok and "fails the gate_text check" in units[0][0].reason
+        assert st.d.glossary == gl0
+    else:
+        assert ok, units[0][0].reason
+        assert asked                                              # the gate-alone judge ran

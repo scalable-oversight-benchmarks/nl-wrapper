@@ -207,10 +207,13 @@ about once its causes are known. A **shape audit** first judges each
 strand as a whole (one whose entries read a single object); a flagged
 strand is rewritten once — every slot of it — and audited again. The **plan check** then judges every slot's
 entry against the entries it must stay independent of (one call per slot,
-in parallel), beside an audit of the entries (one pointing at a slot it
+in parallel; each gate is also judged, in a call of its own, against the
+outcome of the link it gates: apart from changing how that link's cause
+acts, it must not move the outcome by itself), beside an audit of the entries (one pointing at a slot it
 is not linked to; a drawn link the two entries do not carry, a gate that
 acts on its link's outcome by itself included). Each finding goes to ONE
-slot — for a linked pair, the slot the judgments say carries the link —
+slot — for a linked pair, the slot the judgments say carries the link;
+for a gate and its gated outcome, always the gate —
 and a replan rewrites only those slots, each shown the findings it was
 part of before; a pair gets at most three rewrites. On the first, a slot
 whose findings are all links whose carrying words it holds is EDITED IN
@@ -534,7 +537,12 @@ and no summary or `final-*` files: its findings are in `review.json` and
 pipeline, most of them the edits' own texts and checks and the sweep (20
 isolation judgments plus whatever the edits changed); later rounds have
 fewer findings and edits. The review call is one long call at high
-effort.
+effort. The cold read runs at medium, except the last round's cold review
+after the edits (`review_cold_last`), which the outsider issues file is
+built from: it runs at high. A review that stops early keeps its medium
+one as the last. The 2026-11-05 effort test (Junction 9, five cold reads
+an arm) found medium as good on confirmed critical and major findings per
+read, at under half the time, but less steady on any one issue.
 
 **Progress.** The review saves its progress in its output folder (never
 the run's checkpoint). Each round saves in its own `round-k/` folder:
@@ -608,7 +616,9 @@ routes any task (`client.TASK_KINDS`) to another model; per-model spend
 appears in the QC report. Stage 1's audits think at high effort;
 everything else, the planner's first plan and replans included, at the
 run's effort, except the whole-graph review's main call
-(`review`), which also thinks at high effort.
+(`review`) and its merge (`review_merge`), which also think at high
+effort, as does the last round's cold review (`review_cold_last`); the
+other cold reads (`review_cold`) run at medium.
 
 Any object with the same `structured()` / `text()` surface can stand in
 for the client, so other backends plug in without changing the pipeline.

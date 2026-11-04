@@ -581,7 +581,12 @@ KIND_EFFORT = {"subtopic_audit": "high",
                "review": "high",
                # the hybrid review's merge assigns the independent read's
                # new findings their edits, as the review does (2026-11-02)
-               "review_merge": "high"}
+               "review_merge": "high",
+               # the cold read (rubric Part A, no pipeline findings): medium,
+               # except the last round's cold review after the edits, which
+               # the outsider issues file is built from (user, 2026-11-05;
+               # the effort test: review.COLD_KIND)
+               "review_cold": "medium", "review_cold_last": "high"}
 
 
 def effort_for(kind, default="medium"):
@@ -591,7 +596,8 @@ def effort_for(kind, default="medium"):
 # task name -> the call `kind`s it covers. Kinds not listed under any task
 # route to the default client.
 TASK_KINDS = {
-    "topic": ("branches", "branches_replan", "subtopic_audit", "plan_isolation"),
+    "topic": ("branches", "branches_replan", "subtopic_audit", "plan_isolation",
+              "plan_gate_alone"),
     "annotate": ("annotate_edges", "annotate_repair", "annotate_edit"),
     "reasons": ("edge_reasons", "gate_texts", "constituent_texts"),
     "blurbs": ("prior_blurbs", "evidence"),
@@ -612,7 +618,8 @@ TASK_KINDS = {
     "gate_effect_gate": ("qc_gate_effect",),
     # the whole-graph review (stage 3): the review calls, the permission
     # check per edit, and the minimal text edits
-    "review": ("review", "review_permission", "review_edit", "review_stances"),
+    "review": ("review", "review_cold", "review_cold_last", "review_permission",
+               "review_edit", "review_stances"),
 }
 
 

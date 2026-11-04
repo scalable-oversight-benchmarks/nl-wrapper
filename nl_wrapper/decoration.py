@@ -2001,6 +2001,8 @@ class Decoration:
         # the register's conflicts between two claims: hints for the
         # "cannot both hold" questions (isolation, restatement)
         self.conflict_hints = {}
+        # the claims the two hint families were last derived from
+        self._hints_claims = None
         self._register_fp = None
         self.report = {"mode": "fuzzy",
                        "semantics": C.SEMANTICS}
@@ -2438,7 +2440,14 @@ class Decoration:
         register. In the claim phase it reads the claims alone (no other
         text exists yet), so its cross-strand things reach the cluster gate
         as hints; the text phase re-reads it with every report and
-        source."""
+        source.
+
+        The hints (cross-strand things for the cluster gate, claims that
+        cannot both hold for isolation and restatement) are part of those
+        claim checks' fingerprints, so they are re-derived only when a claim
+        changed: a re-read over the same claims (the text phase's, with the
+        reports and sources added) would otherwise make pairs judged
+        against unchanged claims look unjudged at the end."""
         if not (self.is_cg or self.evidence_texts):
             return
         items = self.register_items(gl)
@@ -2454,10 +2463,13 @@ class Decoration:
         if reg is not None:
             self._register_fp = fp
             self.entity_register = reg
-            self.entity_hints = qc_checks.entity_cluster_hints(
-                qc_checks.entity_name_warnings(reg, self.n2s))
-            self.conflict_hints = qc_checks.conflict_pairs(
-                reg, {*self.n2s, self.hyp_id})
+            claims = tuple(sorted((gl if gl is not None else self.glossary).items()))
+            if claims != self._hints_claims:
+                self._hints_claims = claims
+                self.entity_hints = qc_checks.entity_cluster_hints(
+                    qc_checks.entity_name_warnings(reg, self.n2s))
+                self.conflict_hints = qc_checks.conflict_pairs(
+                    reg, {*self.n2s, self.hyp_id})
 
     @property
     def report_lowers(self):

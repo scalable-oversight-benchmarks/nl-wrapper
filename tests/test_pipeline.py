@@ -1254,3 +1254,34 @@ def test_final_advisories_are_the_latest_judgments():
     assert [f["node"] for f in cred["advisory_pass1"]] == ["node-1"]
     assert cred["advisory"] == []
     assert res["qc"]["final"]["credence_gate"]["advisory"] == []
+
+
+def test_register_hints_change_only_with_the_claims(monkeypatch):
+    """The cluster and isolation hints are part of claim checks'
+    fingerprints: a register re-read over the same claims (the text phase's,
+    reports and sources added) keeps them, so no pair judged against
+    unchanged claims looks unjudged at the end; a changed claim re-derives
+    them."""
+    from types import SimpleNamespace
+    reads = []
+    monkeypatch.setattr(qc, "build_entity_register",
+                        lambda client, items, **kw: reads.append(dict(items)) or object())
+    monkeypatch.setattr(qc, "entity_name_warnings", lambda reg, n2s: [])
+    monkeypatch.setattr(qc, "entity_cluster_hints", lambda w: {"read": len(reads)})
+    monkeypatch.setattr(qc, "conflict_pairs", lambda reg, ids: {"read": len(reads)})
+    d = SimpleNamespace(is_cg=True, evidence_texts={}, _register_fp=None,
+                        entity_register=None, _hints_claims=None, entity_hints={},
+                        conflict_hints={}, n2s={}, hyp_id="H", client=None,
+                        topic=SimpleNamespace(world="w", hypothesis="h"),
+                        glossary={"a": "claim a"})
+    d.try_ = lambda desc, fn, default=None: fn()
+    d.register_items = lambda gl=None: dict(gl or d.glossary, **{
+        f"{k}/evidence": v for k, v in d.evidence_texts.items()})
+    decoration.Decoration.refresh_register(d)
+    assert d.entity_hints == {"read": 1} and d.conflict_hints == {"read": 1}
+    d.evidence_texts = {"a": "a report"}        # the text phase: claims unchanged
+    decoration.Decoration.refresh_register(d)
+    assert len(reads) == 2 and d.entity_hints == {"read": 1}
+    d.glossary = {"a": "claim a, rewritten"}    # a claim edit
+    decoration.Decoration.refresh_register(d)
+    assert d.entity_hints == {"read": 3} and d.conflict_hints == {"read": 3}

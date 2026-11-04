@@ -57,8 +57,8 @@ _SEV = ("critical", "major")
 
 class Reader:
     """The reviewed document's items as the issues file names them, and its
-    branches: each claim's strand tag (`metadata.cluster`, the pipeline's
-    strands; "1.0", a gate strand, belongs to branch "1")."""
+    strands: each claim's strand tag (`metadata.cluster`, the pipeline's
+    strands; "1.0", a gate's sub-graph, is a strand of its own)."""
 
     def __init__(self, document):
         from .cg_viewer import prepare
@@ -66,7 +66,12 @@ class Reader:
         self.items = issues.Items(self.data)
         self.claim_of_ev = {ev: c for c, ev in self.items.ev_of.items()}
         j = json.loads(document) if isinstance(document, str) else document
-        tags = {v["id"]: str(tag).split(".")[0] for v in j.get("variables") or []
+        # the full tag: a gate's own sub-graph ("1.0", nested "1.0.0") is a
+        # strand of its own, as the pipeline's strands have it
+        # (`structure.cluster_strands`; its coupling check judges a gate
+        # strand against its host branch), so a tie between them is
+        # cross-strand coupling here too and merges with the pipeline's flag
+        tags = {v["id"]: str(tag) for v in j.get("variables") or []
                 if (tag := (v.get("metadata") or {}).get("cluster")) not in (None, "H")}
         # {claim: its branches}: the strand tags, or with none recorded, the
         # hypothesis's causes each claim leads to

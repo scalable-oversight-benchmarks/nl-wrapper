@@ -256,7 +256,8 @@ and says what a judge would do with it.
     act doing the work), carries a link the model does not have. The
     link's own gate is the exception: a link's text may speak to the
     condition its gate controls. The same defect appears when two causes'
-    texts for one outcome assume opposite things about some unstated fact.
+    texts for one outcome assume opposite things about some unstated fact
+    (fixed with `align_links`).
 11. **Underdescribed.** A claim or link that only works if some fact holds
     that nothing in the case states: an unstated place, an unstated
     arrangement, an assumption that would make two claims trivially true
@@ -284,7 +285,14 @@ and says what a judge would do with it.
 13. **Gates.** A gate matters for ONE link only. It MAY change the
     cause's influence through the link's own process or through a route of
     its own, and may speak of either end's people, instruments or
-    procedures. Flag one that:
+    procedures. A gate may have a sub-graph of its own: claims that cause
+    it or that it causes, its own side story (its own strand in the
+    legality index, tagged under its host: "1.0" inside branch 1), and the
+    links inside that side story may carry gates in turn ("1.0.0"). The
+    side story is judged as a strand: its claims bear on the gate through
+    their links, and on nothing in the host branch — the gated link's
+    cause and outcome included — except through the gate's change to its
+    link. Flag one that:
     - acts on the cause or the outcome by itself: makes its outcome
       possible or impossible, easier or harder whatever the cause does (a
       limit on the equipment the outcome needs, a condition the outcome
@@ -498,7 +506,8 @@ of one cause read out of order are fixed with `shift_weight`.
 
 | Action | Rewrites |
 |---|---|
-| `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, clashing co-cause accounts, underdescribed links (drop the assumption; state it only when it is about the link's own two claims or the setting, never a new fact of the case), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
+| `regen_relation(x→y)` | the link's two-clause account; use for wrong mechanisms (a clue rather than a cause, a softened cause), non-cause reliance, underdescribed links (drop the assumption; state it only when it is about the link's own two claims or the setting, never a new fact of the case), a half that says whether the outcome happened, terms a lay judge cannot follow, connective errors |
+| `align_links(y; x1, x2)` with `shared_fact` | the accounts of x1→y and x2→y, rewritten together: use when two causes' accounts of one outcome assume opposite things about one fact the case never states ("the pegged account leaves no money for new sets" against "sets are changed as each comes due"). Decide the fact once — the reading that keeps both links' mechanisms and numbers — and give it as `shared_fact`, one sentence about the case's world (never about the hypothesis); both accounts are written to take it as given, then read together again and each held to its number. Rewriting one of the two accounts alone (`regen_relation`) leaves the other's assumption standing |
 | `regen_gate_text(g→y)` | the gate's sentence about the link it controls; use whenever the gate TEXT is at fault — it contradicts its own gate claim, or describes a change the claim's condition cannot produce (write the change the condition does produce, e.g. a switch-off). Rewrite the gate claim itself (`rewrite_claim`) when the claim is wrong — and it is wrong when its own wording ties it to the link's cause or outcome: a gate claim that by itself says what the outcome is about, or that a condition holds which by itself makes the outcome likelier or less likely, carries a link no gate text can remove (Junction 9: n11 "headquarters recruits and posts the district's linemen" against the outcome "relay replacement booked to the headquarters gangs"; n7's buffers that "soak up the surge" whatever the cause does). Then name in your rationale the words of the claim that make the tie |
 | `regen_part_text(p→w)` | a definition part's text |
 | `regen_report_effect(x)` | the report's "Given this, …" clause; use when it adds facts of its own (A6.12); when the observation alone supports a different step, `shift_report` comes first (the clause then follows the new number) |
@@ -512,7 +521,7 @@ text):
 |---|---|
 | `regen_credence(x)` | x's starting-credence text |
 | `regen_observation(x)` | x's report: its observation and effect clause. Also the way to separate two reports that observe the same object. |
-| `rewrite_claim(x)` | x's statement, as the smallest change; every link text around x is rewritten to fit. For a MINOR finding it may only REMOVE words (a borrowed object's reference, an insinuating detail): an edit that brings in any word is refused |
+| `rewrite_claim(x)` | x's statement, as the smallest change (below: remove, replace or add the words at fault); every link text around x is rewritten to fit. For a MINOR finding it may only REMOVE words (a borrowed object's reference, an insinuating detail): an edit that brings in any word is refused |
 | `replace_fact(g)` | ONLY a gate claim alone in its cluster: the fact it asserts, where the fault IS that fact — the gate is on its outcome's own subject, so taking the words out leaves nothing (Junction 9 n11: "posted by the chief signal engineer's headquarters establishment" against relay work "booked to the headquarters gangs"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how strongly its link's cause acts and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and what kind of fact replaces them |
 | `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), followed by a check that the whole structure still reads right. Target the member at fault; never fold the parts' content into the whole: the whole stays a different fact from each part (A4). A whole whose wording covers MORE ways than its parts give (it would hold in ways none of them is) is narrowed to them: the model holds it almost only through its parts (Port Eldin n17, "a paid place changed hands", read as almost always true against three named changes) |
 
@@ -523,11 +532,16 @@ it has no link to (A6.8, A6.14), far from the finding. Choose
 can carry the fix, and name in your rationale the exact words that must
 change: only those words are replaced, and everything else in the claim
 stays as written. A claim rewrite REMOVES words (a name, a qualifier, an
-insinuating detail) or REPLACES them with words in the same role (another
-name, plain words for a term of art); it never adds a fact, detail,
-person, place, time or record. The same holds for a definition member. A
-rewrite that brings in new words is checked: one that adds content, or whose new words tie the claim to
-another beyond the case's links, is refused. When two claims are tied by
+insinuating detail), REPLACES them (another name, plain words for a term
+of art, a different detail of the same kind where the fault is the
+detail itself — a place or office another branch also uses moves to one
+of this branch's own), or ADDS the few words the finding asks for (the
+time or place an underdescribed claim lacks). It brings in nothing that
+names or bears on another claim. The same holds for a definition member.
+A rewrite that brings in new words is checked: one whose new words tie the
+claim to another beyond the case's links is refused, and one that adds
+content is undone when any link at the claim, or its report, no longer
+reads at its number. Say in your rationale what the new words will be. When two claims are tied by
 their wording and the tie is a real cause and effect within one branch,
 add the link instead (`add_edge`), with the claim rewrite as its fallback.
 

@@ -889,8 +889,8 @@ def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
 GATE_EFFECT_SYSTEM = """\
 You will be given one causal link from a fictional case file — a cause X
 acting on an outcome Y — how the link works normally, a GATE claim, and
-the case's account of the link WHILE THE GATE HOLDS ("While the gate
-holds, should X hold, … Should it not, …"). Assume this world runs on the
+the case's account of the link WHILE THE GATE HOLDS ("While “<the gate
+claim>” holds, should X hold, … Should it not, …"). Assume this world runs on the
 same physical, causal and social regularities as the real world.
 
 Answer two questions.
@@ -2739,8 +2739,20 @@ this takes:
   - SHARED WARRANT across strands: the same named instrument, expert,
     record system, or institution is vouching in both claims — one
     calibration, one insider, one archive vouching twice.
-  - SHARED UNSTATED EVENT or CONDITION: both claims stem from one
-    occurrence or state the case never asserts as a claim of its own.
+  - ONE ACTOR IN BOTH: the same person, office or body acts in both
+    claims — named in one, and in the other acting on something that
+    plainly falls within that actor's stated remit (an agent retained for
+    "all the firm's shipping", and the bills of lading the other claim's
+    cargo travelled on).
+  - ONE DECIDES THE OTHER: one claim's fact settles which rule, category
+    or standard the other claim's fact falls under, or whether it applies
+    at all (a record that a cargo was perishable, and the customs schedule
+    the other claim says its duty was charged under).
+  - SHARED CONDITION: both claims state or plainly imply one and the
+    same occurrence or state — name the words in EACH claim that carry it.
+    A condition you must supply yourself to connect them (a prosperous
+    year, the size of the population, the state of the local economy) is
+    the case's setting, not a carrier.
   - TEMPORAL MECHANISM: both claims report dated events, and the earlier
     one plausibly produces, enables, or constrains the later one — a
     causal path through time the case does not model.
@@ -2752,15 +2764,24 @@ Do NOT report coupling for:
     carrier is the meeting claim itself, which is the intended design;
   - a shared setting, era, or topic (the case's furniture), or two claims
     that merely involve the same KIND of factor on different facts;
+  - two claims using the same general word, scope word or unit ("every",
+    "all", a season, a year) about different things: shared wording is not
+    shared information;
   - two dated events with no plausible causal or evidential path between
     them — coincidence of era or season is furniture, not a mechanism;
   - generic hypotheticals ("one forger could have faked both") with no
     specific shared actor, instrument, or mechanism.
 
+Then say how far learning that A holds would move a careful reader's
+expectation of B through that carrier: "none", "slight" (a reader might
+nudge it) or "clear" (a reader would plainly expect B more, or less). Only
+a CLEAR shift counts: answer coupled = true only with shift = "clear".
+
 A coupled verdict that cannot name a specific carrier will be discarded —
 if you cannot name it, answer coupled = false. Fill EVERY field of the
-structured output: reasoning (brief), coupled (true or false), carrier
-(the named shared thing, empty when not coupled), and note (one line)."""
+structured output: reasoning (brief), coupled (true or false), shift
+(none, slight or clear), carrier (the named shared thing, empty when not
+coupled), and note (one line)."""
 
 # The two framings of a judged pair (ruling 2026-10-08, side-aware
 # framings). Over the full DAG a cause of the hypothesis and an effect of
@@ -2815,7 +2836,7 @@ def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop):
     both strands act on, or None when nothing joins the pair (the
     "unrelated" framing). Returns None on pass, else a failure dict. A
     coupled vote that cannot name a carrier is a misapplication and counts
-    as an uncoupled vote."""
+    as an uncoupled vote, and so does one whose shift is not "clear"."""
     lines = [f'Claim A: "{a_prop}"', f'Claim B: "{b_prop}"', ""]
     if meet_prop:
         lines.append(f'The claim where their strands meet: "{meet_prop}"')
@@ -2828,7 +2849,8 @@ def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop):
     def _vote(_i):
         v = client.structured(kind="qc_coupling", schema=CouplingVerdict,
                               system=system, user=user)
-        if not v.coupled or not (v.carrier or "").strip():
+        if (not v.coupled or not (v.carrier or "").strip()
+                or (v.shift or "").strip().lower() != "clear"):
             return None
         return (v.carrier.strip(), v.note)
 
@@ -2873,10 +2895,19 @@ for:
     which all flow from that actor's single underlying assessment;
   - a CAUSAL or ARITHMETIC chain: one claim's fact produces, constrains,
     or is computed from the other's;
-  - a shared LATENT STATE: both claims are readouts of one underlying
-    condition the case never states as a claim of its own.
-Mere shared setting or subject matter is the case's furniture — name the
-carrier concretely or do not flag the pair. This is a SCREEN: flag every
+  - ONE DECIDES THE OTHER: one claim's fact settles which rule, category
+    or standard the other's fact falls under, or whether it applies;
+  - a SHARED CONDITION: both claims state or plainly imply one and the
+    same occurrence or state — in the words of EACH claim. A condition
+    you would supply yourself to connect them (a prosperous year, the size
+    of the population, the state of the local economy) is the case's
+    setting, not a carrier.
+Mere shared setting or subject matter is the case's furniture, and so is
+shared wording: the same general word, scope word or unit ("every", "all",
+a season, a year) used of different things carries no information. Name
+the carrier concretely or do not flag the pair, and flag it only when
+learning one claim would CLEARLY move a careful reader's expectation of
+the other. This is a SCREEN: flag every
 pair you genuinely suspect (each flagged pair gets an independent
 confirming judgment afterwards), but a pair whose only connection runs
 through the meeting claim itself must not be flagged.
@@ -2891,7 +2922,7 @@ produces the effect); two DOWNSTREAM claims share it as a common cause;
 two UPSTREAM claims connect only by acting on it. Flag only a carrier
 BEYOND those designed connections — a shared warrant, one actor's
 discretion, a causal or arithmetic chain between the claims' own facts, a
-shared latent state the case never asserts.
+shared condition both claims state or plainly imply.
 
 Return `coupled`: one entry per suspected pair — `a` (a claim id from
 the FIRST cluster), `b` (a claim id from the SECOND cluster), and the
@@ -3017,13 +3048,60 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
             lambda: _confirm_screen_flag(client, a, glossary[a], b,
                                          glossary[b], meet)))
     cres = _pmap(cjobs, workers, prime=False)
+    confirmed = []
     for (a, b), f in cres.items():
         if f:
             f["check"] = "cluster_gate"
             f["strands"] = list(flagged[(a, b)][0])
             f.setdefault("screen_carrier", flagged[(a, b)][1])
-            failures.append(f)
+            (confirmed if f.get("confirmed") else failures).append(f)
+    failures += merge_chain_flags(confirmed, geometry)
     return checked, failures
+
+
+def merge_chain_flags(flags, geometry=None):
+    """One condition, one flag: confirmed cross-strand flags that share a
+    partner, on one strand pair, whose other claims lie on one chain (one
+    an ancestor of the other, `geometry.anc`) are one defect — judged pair
+    by pair, a condition is otherwise flagged once per claim along the
+    chain. The flag on the most upstream claim stands, naming the others
+    (`also_nodes`); the others are dropped. Repairing it changes the strand
+    pair's texts, so the pair is screened again and anything still coupled
+    is flagged afresh. Without `geometry`, nothing merges."""
+    if geometry is None or len(flags) < 2:
+        return list(flags)
+    anc = geometry.anc
+
+    def depth(f):
+        return sum(len(anc.get(n, ())) for n in f["nodes"])
+
+    flags = sorted(flags, key=depth)          # the most upstream first
+    out, gone = [], set()
+    for i, f in enumerate(flags):
+        if i in gone:
+            continue
+        also, partner = [], None
+        for j in range(i + 1, len(flags)):
+            g = flags[j]
+            if j in gone or set(g["strands"]) != set(f["strands"]):
+                continue
+            shared = set(f["nodes"]) & set(g["nodes"])
+            if len(shared) != 1:
+                continue
+            (p,) = shared
+            x = next(n for n in f["nodes"] if n != p)
+            y = next(n for n in g["nodes"] if n != p)
+            if x in anc.get(y, ()) or y in anc.get(x, ()):
+                also.append(y)
+                partner = p
+                gone.add(j)
+        if also:
+            f = {**f, "also_nodes": sorted(also),
+                 "note": (f"{f.get('note', '')} (one flag: the same condition was "
+                          f"also found between {', '.join(sorted(also))} and "
+                          f"{partner})").strip()}
+        out.append(f)
+    return out
 
 
 # ── blind gate: a claim's observation on file vs its linked claims ─────────
@@ -4648,13 +4726,90 @@ way one holds makes the other false: a mill that stood idle the whole week,
 against flour it ground that week). Leave links empty when nothing links them."""
 
 
+def gated_outcomes(graph):
+    """{gate: [(source, target), …]}: every link each gate claim gates."""
+    out = {}
+    for e in graph["edges"]:
+        for g in _edge_gates(e):
+            out.setdefault(g, []).append((e["source"], e["target"]))
+    return out
+
+
+GATE_ALONE_SYSTEM = """\
+You check ONE GATE claim of a fictional case file. A gate sits on one
+causal link, a cause X acting on an outcome Y: while the gate holds it may
+change ONLY how strongly X brings Y about. You get X, Y, the gate claim G
+and the change G makes to the link.
+
+The question: APART FROM changing how X acts on Y, does G by itself make Y
+likelier or less likely? Test it this way: picture X's own subject gone
+from the case. Would learning that G holds still move a careful reader's
+expectation of Y?
+
+A gate has to speak of the link's own setting — the objects, people, places
+and arrangements through which X acts on Y. Sharing them is NOT a tie. It
+IS a tie when:
+  - G brings Y about, or holds it off, by itself: through a group, object,
+    rule or arrangement that is there whether or not X holds;
+  - G and Y state one and the same fact, practice or arrangement, so a
+    reader expects them to hold or fail together;
+  - G is a sign of Y, a step towards it or a verdict on it.
+
+  SOUND: X "the night watch was stood down", Y "the strongroom was
+  entered", G "the strongroom corridor lay outside the beat the watch
+  patrolled". G names the watch and the strongroom, but it only stops the
+  stand-down mattering; with no watch in the story, G says nothing about
+  entry.
+  ACTS ALONE: G "the strongroom's lock had been broken for a month". Entry
+  is likelier whatever the watch did.
+
+Answer acts_alone (true or false), words (the fewest words of G that carry
+the tie, quoted exactly; empty when there is none) and a one-paragraph
+reason."""
+
+
+def check_gate_alone(client, g, s, t, texts, effect, kind="plan_gate_alone"):
+    """Does gate g, apart from changing how s acts on t, move t by itself?
+    One dedicated judgment (`GATE_ALONE_SYSTEM`, tuned on 28 reviewed gates
+    2026-11-05, docs/gate-outcome-plan-check.md), decided by `majority`.
+    `texts` {id: text}; `effect` the gate's change (removed / weakened /
+    strengthened / reversed). Returns [] or one finding row in the
+    isolation shape (`check_isolation`): confirmed, or advisory when the
+    judgments split."""
+    from .describe import quote
+    from .schemas import GateAloneJudgment
+    change = _CHANGE_OF.get(effect or "removed", "switched off")
+    user = (f"X (the cause): {quote(texts[s])}\nY (the outcome): {quote(texts[t])}\n"
+            f"G (the gate): {quote(texts[g])}\nWhile G holds, the link is {change}.")
+    confirmed, unconfirmed, vs = majority(
+        lambda _i: client.structured(kind=kind, schema=GateAloneJudgment,
+                                     system=GATE_ALONE_SYSTEM, user=user),
+        lambda v: {"alone"} if v.acts_alone else set())
+    if not (confirmed or unconfirmed):
+        return []
+    first = next(v for v in vs if v.acts_alone)
+    k = sum(1 for v in vs if v.acts_alone)
+    row = {"other": t, "inference": first.reason.strip(),
+           "carrier": first.words.strip(), "carrier_in": g,
+           "votes": {g: k}, "carriers": {g: first.words.strip()}, "excludes": False}
+    flag = {"confirmed": True} if confirmed else {"advisory": True}
+    tag = "" if confirmed else "NOT confirmed — advisory only: "
+    return [{"check": "gate_alone", "node": g, "held": [], "unknown": [], **flag,
+             "links": [row],
+             "note": f"{tag}{g} gates {s} -> {t} and moves {t} by itself: "
+                     f"{first.reason.strip()}"}]
+
+
 def run_plan_isolation(client, graph, entries, workers, only=None):
     """The PLAN CHECK: every slot's entry against every entry it must not
     inform (`isolation_contexts` — its parents held, its descendants
-    unknown), one call per slot, ALL IN PARALLEL (no call changes any
-    text), one cached system prompt; each pair decided by `majority`.
-    `entries` {slot: entry} includes the hypothesis's text. `only`: the
-    slots to judge. Returns ({slot: failures}, judged slots)."""
+    unknown), one call per slot, and each GATE against the outcome of
+    every link it gates (`check_gate_alone`: that outcome is the gate's
+    child in the model, so the isolation question never asks it), ALL IN
+    PARALLEL (no call changes any text), one cached system prompt; each
+    pair decided by `majority`. `entries` {slot: entry} includes the
+    hypothesis's text. `only`: the slots to judge. Returns ({slot:
+    failures}, judged slots)."""
     contexts = isolation_contexts(graph)
     hyp = _hypothesis_of(graph)
     system = isolation_case_system(entries, hyp, intro=PLAN_ISOLATION_SYSTEM,
@@ -4673,11 +4828,20 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
                                     system=system, hyp_id=hyp,
                                     kind="plan_isolation", noun="entry",
                                     quote_held=True)))
+    for g, s, t in ((g, s, t) for g, links in gated_outcomes(graph).items()
+                    for s, t in links):
+        if (only is not None and g not in only) or not all(x in entries for x in (g, s, t)):
+            continue
+        eff = gating.effect_of(graph, g, s, t)
+        jobs[("gate_alone", g, t)] = (lambda g=g, s=s, t=t, eff=eff: _guard(
+            {"check": "gate_alone", "node": g},
+            lambda: check_gate_alone(client, g, s, t, entries, eff)))
     res = _pmap(jobs, workers, prime=True)
     out = {}
     for a, r in res.items():
-        out[a] = r if isinstance(r, list) else ([r] if r else [])
-    return out, list(jobs)
+        rows = r if isinstance(r, list) else ([r] if r else [])
+        out.setdefault(a[1] if isinstance(a, tuple) else a, []).extend(rows)
+    return out, sorted({a[1] if isinstance(a, tuple) else a for a in jobs})
 
 
 def constituent_gate_system(op):

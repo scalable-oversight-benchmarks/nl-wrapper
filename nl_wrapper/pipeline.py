@@ -1179,6 +1179,9 @@ def oracle_mock(graph, plan_gates=True):
         if kind == "plan_isolation":
             from .schemas import IsolationVerdict
             return IsolationVerdict()
+        if kind == "plan_gate_alone":
+            from .schemas import GateAloneJudgment
+            return GateAloneJudgment(acts_alone=False, words="", reason="mock: gates only")
         if kind == "annotate_repair":
             # a QC repair rewrites ONE node against the case ledger; the
             # oracle hands back the node's canonical text (tests that need
@@ -1218,7 +1221,7 @@ def oracle_mock(graph, plan_gates=True):
             return NodeAnnotationWithFactors(
                 propositions=[NodeProp(node_id=nid, proposition=prop(nid))],
                 reasons=rs)
-        if kind == "review":
+        if kind in ("review", "review_cold", "review_cold_last"):
             from .schemas import ColdReviewResult
             if schema is ColdReviewResult:
                 return ColdReviewResult(verdict="ready", case_map_notes="mock",
@@ -1245,8 +1248,8 @@ def oracle_mock(graph, plan_gates=True):
             return ConfirmVerdict(real=True, severity=sev.group(1) if sev else "major",
                                   reason="mock: confirmed")
         if kind == "review_gate_alone":
-            from .schemas import GateAloneVerdict
-            return GateAloneVerdict(acts_alone=False, reason="mock: gates only")
+            from .schemas import GateAloneJudgment
+            return GateAloneJudgment(acts_alone=False, words="", reason="mock: gates only")
         if kind == "review_claim_edit":
             from .schemas import ClaimEditCheck
             return ClaimEditCheck(kind="substitutive", reason="mock: no new content")

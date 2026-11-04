@@ -490,7 +490,9 @@ def test_default_distribution_and_kind_effort(monkeypatch):
     # the topic call went with invented topics (2026-11-05)
     assert KIND_EFFORT == {"subtopic_audit": "high",
                            "review": "high",          # the big review call (2026-10-26)
-                           "review_merge": "high"}    # the hybrid review's merge (2026-11-02)
+                           "review_merge": "high",    # the hybrid review's merge (2026-11-02)
+                           # the cold read: medium, the last round's high (2026-11-05)
+                           "review_cold": "medium", "review_cold_last": "high"}
     assert effort_for("review_confirm") == "medium"
     assert effort_for("review_permission") == effort_for("review_edit") == "medium"
     assert effort_for("annotate_edges") == "medium"     # gate claims too

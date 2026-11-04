@@ -28,6 +28,7 @@ from nl_wrapper import structure as S
 from nl_wrapper.client import LLMClient
 from nl_wrapper.schemas import (
     BranchPlan,
+    GateAloneJudgment,
     IndependenceVerdict,
     IsolationLink,
     IsolationVerdict,
@@ -195,6 +196,8 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
             plan_calls.append((kind, system))
             return _slot_plan("the Karvel ledger" if len(asks) == 1
                               else "a lighthouse lamp")
+        if kind == "plan_gate_alone":
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         if kind == "plan_isolation":
             head = user.split("\n", 1)[0]
             judged.append(re.search(r"under test, (\S+):", head).group(1))
@@ -427,6 +430,8 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
                 if dies:
                     raise RuntimeError("session ended")
                 return _slot_plan("a lighthouse lamp")
+            if kind == "plan_gate_alone":
+                return GateAloneJudgment(acts_alone=False, words="", reason="r")
             if kind == "plan_isolation":
                 head = user.split("\n", 1)[0]
                 if "under test, a1:" in head and "Karvel" in head:
@@ -1533,6 +1538,8 @@ def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
                         e.entry = "changed " + e.entry
             p.branch_hints[1].domain = "a new territory"
             return p
+        if kind == "plan_gate_alone":
+            return GateAloneJudgment(acts_alone=False, words="", reason="r")
         if kind == "plan_isolation":
             head = user.split("\n", 1)[0]
             judged.append(re.search(r"under test, (\S+):", head).group(1))
@@ -1876,3 +1883,125 @@ def test_a_first_plan_re_ask_asks_only_for_the_missing_slots():
     assert "Return ONLY these slots: b1, b2." in users[1]
     assert "slots without an entry or an if_false: b1, b2" in users[1]
     assert slots.entries_of(plan)["a1"] == "the Karvel ledger"
+
+
+# ── a gate against the outcome of the link it gates (docs/gate-outcome-plan-
+# check.md): the plan check asks it, the replan changes the gate ───────────────
+
+GATE_G = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "t", "s", "g", "x")],
+          "edges": [{"source": "t", "target": "H", "lr": 2.0},
+                    {"source": "s", "target": "t", "lr": 3.0, "gate_id": "g"},
+                    {"source": "x", "target": "H", "lr": 2.0}]}
+
+
+def _gate_plan(t="relay renewals booked to headquarters gangs"):
+    def slot(n, entry):
+        return {"node_id": n, "entry": entry, "if_false": f"not {n}"}
+    return BranchPlan(
+        branch_hints=[{"branch_id": "t", "domain": "dT",
+                       "slots": [slot("t", t), slot("s", "a frozen district account")]},
+                      {"branch_id": "x", "domain": "dX", "slots": [slot("x", "a tide table")]}],
+        gate_strands=[{"edge": "s->t", "gate_domain": "dG",
+                       "slots": [slot("g", "linemen posted by headquarters")]}])
+
+
+def test_the_plan_check_asks_a_gate_about_the_outcome_it_gates():
+    """The plan check judges each gate against the outcome of the link it
+    gates in a call of its own (`qc.check_gate_alone`); a confirmed tie is a
+    pair finding on the gate, quoting the gate's words. The isolation calls
+    are unchanged (the outcome stays among the gate's unknowns)."""
+    assert "t" in qc.isolation_contexts(GATE_G)["g"][1]
+    calls = {}
+
+    def stub(kind, schema, system, user):
+        calls.setdefault(kind, []).append(user)
+        if kind == "plan_gate_alone":
+            return GateAloneJudgment(acts_alone=True, words="posted by headquarters",
+                                     reason="both turn on headquarters control")
+        return IsolationVerdict(reasoning="r", links=[])
+
+    ent = slots.check_texts(_gate_plan(), "the hypothesis", "H")
+    fails, ran = qc.run_plan_isolation(LLMClient(mock=stub), GATE_G, ent, 2)
+    assert "g" in ran
+    (row,) = [f for f in fails["g"] if f["check"] == "gate_alone"]
+    assert row["confirmed"] and row["links"][0]["other"] == "t"
+    assert row["links"][0]["carrier"] == "posted by headquarters"
+    assert row["links"][0]["carrier_in"] == "g"
+    asked = calls["plan_gate_alone"][0]
+    assert "G (the gate): “linemen posted by headquarters [if it fails: not g]”" in asked
+    assert "While G holds, the link is" in asked and len(calls["plan_gate_alone"]) == 2
+    assert not any("GATE:" in u for u in calls["plan_isolation"])
+    # a gate the judge clears raises nothing
+    clear = LLMClient(mock=lambda kind, schema, system, user: (
+        GateAloneJudgment(acts_alone=False, words="", reason="only through s")
+        if kind == "plan_gate_alone" else IsolationVerdict(reasoning="r", links=[])))
+    fails, _ = qc.run_plan_isolation(clear, GATE_G, ent, 2, only={"g"})
+    assert fails.get("g") == []
+
+
+def test_a_gate_and_its_outcome_go_to_the_gate_with_the_gate_wording():
+    """A flagged (gate, gated outcome) pair is replanned on the gate whatever
+    the votes, and its line says what the gate may and may not do."""
+    sk, plan = slots.sketch(GATE_G), _gate_plan()
+    pair = _pair("g", "t", "g", "t", "t", {"t": 2})
+    asg = topic_select.assign_changes(_found(pairs=pair), sk, plan)
+    assert asg["pairs"] == {("pair", "g", "t"): "g"}
+    line = asg["by_slot"]["g"][0]
+    assert "g GATES the link s -> t" in line and "apart from that" in line
+    assert "the words carrying it are not in this entry" in line
+
+
+def test_a_replanned_gated_outcome_re_judges_its_gate():
+    """A gate's plan-check fingerprint holds its gated outcomes' entries: a
+    replan of the outcome re-judges the gate; other slots keep theirs."""
+    sk = slots.sketch(GATE_G)
+    judged_nodes = []
+    base = pipeline.oracle_mock(GATE_G)
+
+    def stub(kind, schema, system, user):
+        if kind == "plan_isolation":
+            judged_nodes.append(re.search(r"The entry under test, (\S+):", user).group(1))
+            return IsolationVerdict(reasoning="r", links=[])
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    client, judged = LLMClient(mock=stub), {}
+    topic_select.check_plan(client, GATE_G, sk, "the hypothesis", _gate_plan(), judged)
+    assert set(judged_nodes) >= {"g", "x"} and len(judged["g"]) == 3
+    judged_nodes.clear()
+    topic_select.check_plan(client, GATE_G, sk, "the hypothesis",
+                            _gate_plan(t="relay renewals done by district gangs"), judged)
+    assert "g" in judged_nodes and "x" not in judged_nodes
+
+
+def test_a_gates_plan_check_fingerprint_survives_a_resume(tmp_path):
+    st = topic_select.PlanState(str(tmp_path / "s.json"), "k", resume=False)
+    judged = {"g": ("e", ("a",), ("t entry",)), "x": ("e2", ())}
+    st.keep(judged=judged)
+    st.save()
+    again = topic_select.PlanState(str(tmp_path / "s.json"), "k", resume=True)
+    assert again.judged() == judged
+
+
+def test_a_gate_strand_is_its_tagged_component_side_effects_included():
+    """pf tags each gate's component "<cluster>.<i>" (closed by
+    construction): the gate's strand is every claim with its tag — here n6,
+    an effect of the gate's cause n5 but not of the gate, which the
+    untagged walk misses — and a nested gate (tag "0.0.0") is its own
+    strand."""
+    def node(i, tag, hyp=False):
+        return {"id": i, "cluster": tag, "credence": 0.5, **({"hypothesis": True} if hyp else {})}
+    g = {"nodes": [node("H", "", True), node("a", "0"), node("b", "0"), node("g", "0.0"),
+                   node("c", "0.0"), node("d", "0.0"), node("u", "0.0.0")],
+         "edges": [{"source": "a", "target": "H", "lr": 2.0},
+                   {"source": "b", "target": "a", "lr": 2.0, "gate_id": "g"},
+                   {"source": "c", "target": "g", "lr": 2.0},
+                   {"source": "c", "target": "d", "lr": 2.0, "gate_id": "u"}]}
+    assert S.gate_cluster(g, "g") == {"g", "c", "d"}
+    assert S.gate_cluster(g, "u") == {"u"}
+    sk = slots.sketch(g)
+    rows = {r["label"]: r["slots"] for r in sk["gates"]}
+    assert rows == {"b->a/gate": ["c", "d", "g"], "c->d/gate": ["u"]}
+    covered = [n for s in sk["strands"] + sk["gates"] for n in s["slots"]]
+    assert sorted(covered) == ["a", "b", "c", "d", "g", "u"]
+    order = check_order(g)
+    assert order.index("b") < order.index("g") and order.index("c") < order.index("u")
