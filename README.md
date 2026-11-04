@@ -139,11 +139,14 @@ internal record.
 | `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to; columns a backend may fill besides (`notional_usd`, `effort`, `retries`, `timeouts`, `waited_s`, and `error` on a failed call) |
 
 With `--review`, `decorated-causal-graph.json` and `qc_report.json` stay the
-pipeline's own output, and the folder also holds the review's: the reviewed
-graph, `reviewed-graph.json`; `final-review.json` and `final-review.md`,
-every finding still standing after the review; and the full record,
-`review.json` and `review.md`. The png and the viewer show the reviewed
-graph ([Whole-graph review](#whole-graph-review)).
+pipeline's own output, and the folder also holds the review's: the
+outsider files (`final-graph.json`, `final-issues.json` / `.md`,
+`final-graph.png`, `final-viewer.html`) for the reviewed graph, in place of
+the pipeline's; the reviewed graph, `reviewed-graph.json`;
+`review-summary.json` and `review-summary.md`, our summary of every finding
+still standing after the review; and the full record, `review.json` and
+`review.md`. The png and the viewer show the reviewed graph
+([Whole-graph review](#whole-graph-review)).
 
 ---
 
@@ -470,9 +473,36 @@ annotation calls.
 before and after — the generator's numbers stay recoverable — the plan
 entries the review replaced, and the structure proposals);
 edited items carry `metadata.review_edited`; the last cold review's
-findings and the sweep's issues join `metadata.unresolved`. The deliverables are
-`reviewed-graph.json` and `final-review.json` / `final-review.md`: every
-finding still standing — the last cold review of the reviewed graph, the
+findings and the sweep's issues join `metadata.unresolved`.
+
+The **outsider files** (`nl_wrapper/review_issues.py`, built on
+`issues.py`; docs/issues-format.md) are written into the review's output
+folder; the run folder keeps the pipeline's own. `final-issues.json` is the
+issues file for the reviewed graph, one issue per defect: the pipeline's
+checks on the reviewed graph (each marked `persisting`, `new_on_edited` or
+`new_elsewhere`), and the review's critical and major findings it did not
+fix. Before the file is written, the last cold review's critical and major
+findings get the same confirmation as step 1's (two judgments, a third on a
+split): it is one read, and a flag only one judgment raised is not an
+issue. The review's categories map onto the pipeline's kinds (a link's
+`relative_strength` is `link_strength`, a cross-branch `hidden_link` is
+`cross_strand_coupling`, …). New kinds are added only for what no check
+judges (`gate_alone`, `contradiction`, `terms_of_art`, …). A review finding
+on the same kind and item as a pipeline issue joins that issue, with both
+origins. Statuses come from why a finding was not fixed:
+- `unresolved`: the edit was refused, failed and was undone, or ran over a
+  limit;
+- `known`: recorded by rule (era, insinuation), or a structure proposal.
+
+Minor and unconfirmed review findings are counted in `not_shown`. A
+`changes` block counts the links and reports renumbered and the texts
+rewritten: the document's numbers are the answer key. `final-graph.json`
+lists the changed items under `metadata.review.changes` and keeps none of
+the review's bookkeeping.
+
+Our summary is `review-summary.json` / `review-summary.md`: every
+finding still standing — the last cold review of the reviewed graph (with
+its confirmation), the
 pipeline checks still flagging (persisting, newly flagged on
 edited items, newly flagged elsewhere), the last round's findings not
 fixed with the reason each was not, the structure proposals, and a table
@@ -484,7 +514,7 @@ rounds' full records; `review.md` is the readable digest. Each round's own
 record, its reviewed graph and its `round-summary.json` / `.md` are in
 `round-k/`. A
 report-only or `--cold` run edits nothing, so it writes no reviewed graph
-and no final-review files: its findings are in `review.json` and
+and no summary or `final-*` files: its findings are in `review.json` and
 `review.md`.
 
 **Cost**, a 20-claim graph: roughly 80–150 calls a round on top of the

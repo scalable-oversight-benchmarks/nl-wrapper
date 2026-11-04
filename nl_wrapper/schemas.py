@@ -627,6 +627,8 @@ class ReviewFinding(BaseModel):
     items: List[str] = []   # claim ids and "x->y" links
     quote: str = ""
     why_it_misleads: str = ""
+    # one plain sentence for an outsider (the issues file, 2026-11-04)
+    summary: str = ""
     action: ReviewAction = ReviewAction()
     fallback: ReviewAction = ReviewAction()   # used ONLY if `action` is refused
 
@@ -652,6 +654,7 @@ class ColdReviewFinding(BaseModel):
     items: List[str] = []
     quote: str = ""
     why_it_misleads: str = ""
+    summary: str = ""       # one plain sentence for an outsider
 
 
 class MergeLink(BaseModel):

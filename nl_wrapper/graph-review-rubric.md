@@ -428,7 +428,9 @@ conclude.
     `claim_meaning`, `prose`, `other`);
   - items;
   - the quoted words;
-  - what is wrong and what a judge would do with it.
+  - what is wrong and what a judge would do with it;
+  - a one-sentence summary of what is wrong, plain enough for a reader who
+    has never seen this rubric.
 
 ---
 

@@ -1807,6 +1807,11 @@ def main():
                     res.get("review_markdown")).items():
                 (out / name).write_text(text)
                 written.append(name)
+            # the outsider files' pictures (final-graph.png, final-viewer.html);
+            # the review wrote final-graph.json and final-issues.json above
+            from . import review_issues
+            written += review_issues.write_final_pictures(
+                out, title=out.name, log=lambda m: print(m, flush=True))
         try:
             causal_graph.render_png(res["document"], out / "causal-graph.png",
                                     title=out.name)

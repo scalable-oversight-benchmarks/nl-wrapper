@@ -33,9 +33,10 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
 from . import calibration as C
-from . import causal_graph, describe, gating, reasons, slots
+from . import causal_graph, describe, gating, reasons, review_issues, slots
 from . import qc as qc_checks
 from .decoration import (
     DETS,
@@ -563,7 +564,9 @@ OUTPUT. Return:
   "endorse" or "dismiss" and a reason;
 - findings: your findings. Each has an id (F1, F2, …), severity
   (critical / major / minor), category, items (claim ids and "x->y" links),
-  quote (the words at fault), why_it_misleads, ONE action and an optional
+  quote (the words at fault), why_it_misleads, summary (ONE plain sentence
+  saying what is wrong, for a reader who never saw this rubric: item ids
+  allowed, no rubric terms), ONE action and an optional
   fallback (used only if the action is refused; leave its type empty for
   none). An action has `type` (one of the actions in Part B), `items` in the
   action's order, `to_band` for a shift (a scale word), `direction` for
@@ -581,8 +584,10 @@ rewrite_definition: [the whole or the part to rewrite]; delete_part:
 
 _OUTPUT_COLD = """\
 OUTPUT. Return a verdict ("ready" / "not_ready"), a short map of the
-branches, and your findings: id, severity, category, items, quote and
-why_it_misleads. Propose no edits."""
+branches, and your findings: id, severity, category, items, quote,
+why_it_misleads and summary (ONE plain sentence saying what is wrong, for a
+reader who never saw this rubric: item ids allowed, no rubric terms).
+Propose no edits."""
 
 
 def review_system():
@@ -695,8 +700,8 @@ cold review:
   Part B of the rubric and the legality index — the severity is then
   judged separately; otherwise leave the link's action empty;
 - otherwise add it to `added` as a finding of the editing review would be:
-  id X1, X2, …; severity, category, items, quote and why_it_misleads as the
-  cold review gave them (correct only an id or an obvious slip); ONE
+  id X1, X2, …; severity, category, items, quote, why_it_misleads and
+  summary as the cold review gave them (correct only an id or an obvious slip); ONE
   action and an optional fallback, chosen by Part B of the rubric and the
   legality index exactly as the editing review chooses them.
 Every cold-review finding appears exactly once, in one list or the other."""
@@ -745,19 +750,22 @@ def _needs_confirming(f):
     return (f.severity or "").lower() in ("critical", "major") and bool(edits)
 
 
-def confirm_findings(st, doc, findings, workers=8):
+def confirm_findings(st, doc, findings, workers=8, *, only=False):
     """Each critical or major finding that proposes an edit, judged on its
     own: two judgments, a third when they split on whether it is real. A
     finding confirmed real takes the severity most of its confirming
     judgments gave (the milder on a tie); one not confirmed is recorded,
     never edited. Returns {finding id: record}; findings are changed in
-    place (severity, or action and fallback set to record)."""
+    place (severity, or action and fallback set to record). `only`: judge
+    exactly `findings` (proposing an edit or not, e.g. a cold review's)
+    and change nothing in place."""
     system = confirm_system(doc)
     rank = {"critical": 0, "major": 1, "minor": 2}
 
     def judge(f):
-        user = ("THE FINDING:\n" + _finding_lines([f], False)
-                + f"\n\nThe reviewer proposes: {describe_action(f.action)}.")
+        user = "THE FINDING:\n" + _finding_lines([f], False)
+        if getattr(f, "action", None) is not None and f.action.type:
+            user += f"\n\nThe reviewer proposes: {describe_action(f.action)}."
 
         def one():
             return st.client.structured(kind="review_confirm", schema=ConfirmVerdict,
@@ -767,7 +775,7 @@ def confirm_findings(st, doc, findings, workers=8):
             vs.append(one())
         return vs
 
-    todo = [f for f in findings if _needs_confirming(f)]
+    todo = list(findings) if only else [f for f in findings if _needs_confirming(f)]
     failed = object()
     with ThreadPoolExecutor(max_workers=max(1, min(8, workers))) as ex:
         res = list(ex.map(lambda f: st.d.try_(f"confirm {f.id}", lambda: judge(f), failed),
@@ -787,8 +795,10 @@ def confirm_findings(st, doc, findings, workers=8):
                 sev = max((s for s in set(sevs) if sevs.count(s) == best), key=rank.get)
         out[f.id] = {"real": real, "severity_before": f.severity,
                      "severity": sev or (f.severity if real else None),
-                     "verdicts": [v.model_dump() for v in vs],
-                     "action_before": f.action.model_dump()}
+                     "verdicts": [v.model_dump() for v in vs]}
+        if only:
+            continue
+        out[f.id]["action_before"] = f.action.model_dump()
         if not real:
             why = ("no verdict" if not vs else
                    f"{sum(v.real for v in vs)} of {len(vs)} judgments found it real")
@@ -3661,23 +3671,66 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     last = results[-1]
     if "next_document" not in last:
         return last
+    u0 = d.client.usage_total()
+    cold_conf = confirm_last_cold(d, last, progress, log=log)
+    u1 = d.client.usage_total()
+    conf_usage = {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
+                  if isinstance(u1.get(k), (int, float))}
     review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
               "plan_entries": history.plan_edits,
-              "earlier_rounds": [r["review"] for r in results[:-1]]}
+              "earlier_rounds": [r["review"] for r in results[:-1]],
+              "last_cold_confirmation": cold_conf}
     qc_out = dict(qc_report or {})
     # the review of the whole structure: the last round's report
     qc_out["final_report"] = last["qc_report"].get("round_report")
     qc_out["review"] = {**(last["qc_report"].get("review") or {}),
                         "rounds": len(results), "stopped": stopped,
                         "committed": sum(r["committed"] for r in table),
-                        "usage": _sum_usage(r["review"]["usage"] for r in results)}
+                        "usage": _sum_usage([*(r["review"]["usage"] for r in results),
+                                             conf_usage])}
     review["usage"] = qc_out["review"]["usage"]
+    try:
+        review["final_issues"] = review_issues.build(
+            last["document"], sweep_final=(last["review"].get("sweep") or {}).get("final"),
+            pre_review=(document, (qc_report or {}).get("final")),
+            edited={_item_label(kind, ref) for kind, ref in history.edited},
+            edits=history.edits, last_round=last["review"], rnd=len(results),
+            cold=last["review"]["cold_review"]["findings"], cold_confirmation=cold_conf,
+            rounds=history.rounds)
+    except Exception as e:  # noqa: BLE001 — the outsider file never fails a review
+        log(f"review: the outsider issues file failed: {e!r}")
+        review["final_issues_error"] = repr(e)
     md = [f"# Whole-graph review: {len(results)} round(s)", "",
           f"Stopped: {stopped}", "", *rounds_table_md(table), ""]
     for k, r in enumerate(results, 1):
         md += [f"# Round {k}", "", r.get("markdown") or ""]
     return {"document": last["document"], "pre_review_document": document, "review": review,
             "qc_report": qc_out, "markdown": "\n".join(md)}
+
+
+def confirm_last_cold(d, res, progress=None, log=print):
+    """The last cold review's critical and major findings, confirmed as the
+    review's step 1 confirms (`confirm_findings`: two judgments, a third on
+    a split, the majority's severity) before the outsider issues file is
+    written (user, 2026-11-04: a flag only one judgment raised is not an
+    issue, and the cold review is one read). Returns {cold id: record};
+    saved in the last round's progress."""
+    if progress is not None and "cold_confirmed" in progress.state:
+        log("review: the last cold review's confirmation reused from saved progress")
+        return progress.state["cold_confirmed"]
+    cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
+    todo = [f for f in cold.findings if (f.severity or "").lower() in ("critical", "major")]
+    out = {}
+    if todo:
+        d.ctx("review:confirm-cold")
+        ctx = SimpleNamespace(client=d.client, d=d)
+        out = confirm_findings(ctx, strip_for_cold(res["next_document"]), todo,
+                               workers=d.workers, only=True)
+        log(f"review: the last cold review's {len(todo)} critical/major finding(s): "
+            f"{sum(c['real'] for c in out.values())} confirmed")
+    if progress is not None:
+        progress.put_state("cold_confirmed", out)
+    return out
 
 
 def _sum_usage(usages):
@@ -3852,16 +3905,17 @@ def infer_compose(doc):
             "relation_template": rt, "relation_reason": rr}
 
 
-#: the review's deliverables (user, 2026-10-30): the reviewed graph, and one
-#: summary of every finding still standing after it — the FINAL review of
-#: the whole structure (after the last round); each round's own summary is
-#: a round summary (user, 2026-11-02: "final" only for the whole structure)
+#: the review's files (user, 2026-10-30): the reviewed graph, and our
+#: summary of every finding still standing after it (review-summary.*;
+#: each round's own: round-summary.*). Only the files an outsider is given
+#: carry "final" (user, 2026-11-04): final-graph.json, final-issues.json /
+#: .md, final-graph.png, final-viewer.html (`review_issues`).
 REVIEWED_FILE = "reviewed-graph.json"
-FINAL_REVIEW_FILES = ("final-review.json", "final-review.md")
+SUMMARY_FILES = ("review-summary.json", "review-summary.md")
 ROUND_SUMMARY_FILES = ("round-summary.json", "round-summary.md")
 
 
-def final_review_summary(review, report):
+def review_summary(review, report):
     """Every finding still standing after the review (or after one round),
     from every source: the last cold review of the reviewed graph; the
     pipeline checks the sweep still flags (persisting, newly flagged on
@@ -3875,6 +3929,7 @@ def final_review_summary(review, report):
         "issues": report.get("issues"),
         "edits_committed": len(review.get("edits") or []),
         "cold_review": (review.get("cold_review") or {}).get("findings") or [],
+        "cold_confirmation": review.get("last_cold_confirmation") or {},
         "pipeline_checks": {k: report.get(k) or {}
                             for k in ("persisting", "regressions", "spill_over")},
         "round1_not_fixed": [r for r in report.get("round1") or []
@@ -3887,7 +3942,7 @@ def final_review_summary(review, report):
     }
 
 
-def render_final_md(s, title="Final review: the findings still standing"):
+def render_summary_md(s, title="Review summary: the findings still standing"):
     sev = {"critical": 0, "major": 1, "minor": 2}
     lines = [f"# {title}", "",
              f"Verdict (the last cold review): **{s['verdict']}** · issues: {s['issues']} · "
@@ -3900,8 +3955,20 @@ def render_final_md(s, title="Final review: the findings still standing"):
                       f"{', '.join(sorted(s['plan_entries'], key=slots._nat))}", ""]
     lines += ["## The last cold review of the reviewed graph (rubric Part A, no pipeline "
               "findings)", ""]
+    conf = s.get("cold_confirmation") or {}
+
+    def confirmed(f):
+        c = conf.get(f["id"])
+        if not c:
+            return ""
+        n = sum(bool(v.get("real")) for v in c.get("verdicts") or [])
+        return (f" {{confirmed {n} of {len(c.get('verdicts') or [])}"
+                + (f", {c['severity_before']} → {c['severity']}"
+                   if c.get("severity") != c.get("severity_before") else "") + "}"
+                if c.get("real") else
+                f" {{NOT confirmed: {n} of {len(c.get('verdicts') or [])} found it real}}")
     lines += [f"- **{f['id']}** ({f['severity']}, {f['category']}) "
-              f"[{', '.join(f['items'])}]: {f['why_it_misleads']}"
+              f"[{', '.join(f['items'])}]{confirmed(f)}: {f['why_it_misleads']}"
               + (f" — quoted: \"{f['quote']}\"" if f.get("quote") else "")
               for f in sorted(s["cold_review"], key=lambda f: sev.get(f["severity"], 3))
               ] or ["- none"]
@@ -3934,25 +4001,28 @@ def output_files(document, review, qc_report, markdown=None, *, round_no=None):
     """{file name: text} of the review's outputs, for every writer (this
     module's, the pipeline CLI's `--review`, the harness drivers): always
     the full record (review.json, review.md); after a review that ran its
-    edits, the reviewed graph (`reviewed-graph.json`) and the summary of
-    every finding still standing (final-review.json / .md; for one round,
-    `round_no`, round-summary.json / .md). The pipeline's own document and
-    QC report are never replaced."""
+    edits, the reviewed graph (`reviewed-graph.json`) and our summary of
+    every finding still standing (review-summary.json / .md; for one round,
+    `round_no`, round-summary.json / .md); after the last round, the
+    outsider files final-graph.json and final-issues.json / .md
+    (`review_issues`; their pictures: `review_issues.write_final_pictures`).
+    The pipeline's own document and QC report are never replaced."""
     files = {"review.json": json.dumps(review, indent=2, default=str)}
     if markdown:
         files["review.md"] = markdown
     if review.get("report_only") or review.get("skipped") or review.get("error"):
         return files
     qc_report = qc_report or {}
-    s = final_review_summary(review, qc_report.get("final_report")
-                             or qc_report.get("round_report"))
+    s = review_summary(review, qc_report.get("final_report")
+                       or qc_report.get("round_report"))
     files[REVIEWED_FILE] = document
     if round_no is None:
-        files[FINAL_REVIEW_FILES[0]] = json.dumps(s, indent=2, default=str)
-        files[FINAL_REVIEW_FILES[1]] = render_final_md(s)
+        files[SUMMARY_FILES[0]] = json.dumps(s, indent=2, default=str)
+        files[SUMMARY_FILES[1]] = render_summary_md(s)
+        files.update(review_issues.final_files(document, review))
     else:
         files[ROUND_SUMMARY_FILES[0]] = json.dumps(s, indent=2, default=str)
-        files[ROUND_SUMMARY_FILES[1]] = render_final_md(
+        files[ROUND_SUMMARY_FILES[1]] = render_summary_md(
             s, title=f"Round {round_no}: the findings still standing")
     return files
 
@@ -3969,6 +4039,8 @@ def write_outputs(out, res, *, title=None):
         cg_viewer.write_viewer(res["document"], out / "viewer.html", title=title or out.name)
     except Exception as e:  # noqa: BLE001
         print(f"viewer.html skipped: {e!r}", flush=True)
+    review_issues.write_final_pictures(out, title=title or out.name,
+                                       log=lambda m: print(m, flush=True))
 
 
 def cold_review(client, document, qc_report, *, log=print):

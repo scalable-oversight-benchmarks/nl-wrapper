@@ -1,0 +1,522 @@
+"""The whole-graph review's outsider files (docs/issues-format.md;
+docs/issues-tasks-2026-11-04.md, the review session's tasks): the issues
+file for the REVIEWED graph, built with the shared module `issues`.
+
+One issue per defect. Its sources:
+- the pipeline's checks on the reviewed graph (the last round's sweep),
+  through `issues.pipeline_issues`; each carries `review.history`:
+  persisting (flagged before the review too), new_on_edited or
+  new_elsewhere;
+- the last cold review's critical and major findings that the confirmation
+  after the last round judged real (`review.confirm_findings`, `only=`);
+- the last round's critical and major findings, confirmed before its edits,
+  that it did not fix: refused, failed, over a limit (`unresolved`), or
+  recorded by rule or proposed as a structure change (`known`).
+
+The review's categories map onto the pipeline's kinds (`CATEGORY_KIND`,
+`kind_for`); a review finding and a pipeline finding of one kind on the same
+item are one issue with both origins. Minor review findings and findings no
+confirmation judged real are counted in `not_shown`. The review's own
+bookkeeping (plan entries, dead ends, rounds, severity disputes, permission
+verdicts) never enters the file.
+
+The outsider files, written into the review's output folder (user,
+2026-11-04, D1): final-graph.json (the reviewed graph, each item an issue
+names carrying `metadata.issues`, `metadata.review` replaced by the list of
+what the review changed), final-issues.json / .md, final-graph.png and
+final-viewer.html (its issue list from final-issues.json alone).
+"""
+import json
+import re
+
+from . import issues
+
+#: review category -> kind, where the kind does not depend on the items
+CATEGORY_KIND = {
+    "mechanism": "missing_mechanism", "non_parent_mechanism": "missing_mechanism",
+    "credence_text": "starting_credence", "report_scope": "report_reaches_other_claims",
+    "object_clash": "report_reaches_other_claims", "definition": "definition_misfit",
+    "readability": "terms_of_art", "report_direction": "report_strength",
+    **{c: c for c in ("gate_alone", "gate_mechanism", "contradiction", "insinuation",
+                      "knows_truth", "underdescribed", "era", "prose", "other")},
+}
+#: categories whose kind follows the items (`kind_for`)
+ITEM_CATEGORIES = ("relative_strength", "sign", "hidden_link", "shared_detail",
+                   "claim_meaning")
+#: categories the review records by rule, never edits (review.RECORD_ONLY_CATEGORIES)
+RECORD_ONLY = ("era", "insinuation")
+_REPORT_CATEGORIES = ("report_direction", "report_scope", "object_clash")
+#: claim_meaning findings a pipeline kind covers, by the finding's own words
+_MEANING = [("verdict_claim", r"\bverdict\b|rules? on (?:the|whether)|causal denial"),
+            ("dangling_reference", r"\bdangl|points? (?:back )?at|refers? to (?:something|a|an) "
+                                   r"(?:\w+ ){0,3}(?:never|not) (?:stated|named)|unresolv"),
+            ("restatement", r"\brestat|\brewords?\b|\bentails?\b|says the same|same fact")]
+_UNFIXED_UNRESOLVED = ("refused", "carry_over", "pending")
+_SEV = ("critical", "major")
+
+
+class Reader:
+    """The reviewed document's items as the issues file names them, and its
+    branches: each claim's strand tag (`metadata.cluster`, the pipeline's
+    strands; "1.0", a gate strand, belongs to branch "1")."""
+
+    def __init__(self, document):
+        from .cg_viewer import prepare
+        self.data = prepare(document)
+        self.items = issues.Items(self.data)
+        self.claim_of_ev = {ev: c for c, ev in self.items.ev_of.items()}
+        j = json.loads(document) if isinstance(document, str) else document
+        tags = {v["id"]: str(tag).split(".")[0] for v in j.get("variables") or []
+                if (tag := (v.get("metadata") or {}).get("cluster")) not in (None, "H")}
+        # {claim: its branches}: the strand tags, or with none recorded, the
+        # hypothesis's causes each claim leads to
+        self.branch = {n: {t} for n, t in tags.items()} or self._heads()
+
+    def _heads(self):
+        hyp, parents = self.data.get("hypothesis"), {}
+        for e in self.data["edges"].values():
+            parents.setdefault(e["target"], set()).add(e["source"])
+        for g in self.data["gates"].values():
+            parents.setdefault(g["target"], set()).add(g["node"])
+        for k in self.data["conj"]:                 # "part->whole"
+            part, _, whole = k.partition("->")
+            parents.setdefault(whole, set()).add(part)
+        heads = {}
+        for head in parents.get(hyp, ()):
+            todo, seen = [head], set()
+            while todo:
+                n = todo.pop()
+                if n not in seen:
+                    seen.add(n)
+                    heads.setdefault(n, set()).add(head)
+                    todo += list(parents.get(n, ()))
+        return heads
+
+    def across_branches(self, claims):
+        bs = [self.branch[c] for c in claims if c in self.branch]
+        return any(not (a & b) for i, a in enumerate(bs) for b in bs[i + 1:])
+
+    def item_list(self, finding_items, category):
+        """The issue items of a review finding's items ("n7", "n10->n9",
+        "n9-ve", "report of n9"), in the pipeline's manner: a link or a
+        report with its claims."""
+        out, ids = [], set()
+
+        def add(x):
+            if x and x["id"] not in ids:
+                ids.add(x["id"])
+                out.append(x)
+        claims = []
+        for raw in finding_items:
+            it = str(raw).strip()
+            if it.startswith("report of "):
+                it = self.items.ev_of.get(it[len("report of "):], it)
+            if "->" in it:
+                s, t = it.split("->", 1)
+                add(self.items.pair(s, t))
+                claims += [s, t]
+            elif it in self.claim_of_ev:
+                add(self.items.report(self.claim_of_ev[it]))
+                claims.append(self.claim_of_ev[it])
+            elif category in _REPORT_CATEGORIES:
+                add(self.items.report(it))
+                claims.append(it)
+            else:
+                claims.append(it)
+        for c in claims:
+            add(self.items.claim(c))
+        return out
+
+
+def kind_for(category, items, reader=None, text=""):
+    """The public kind of a review finding: its category's kind, or for the
+    item-dependent categories, by what it names."""
+    cat = (category or "other").lower()
+    if cat in CATEGORY_KIND:
+        return CATEGORY_KIND[cat]
+    types = [x["type"] for x in items]
+    links = [x for x in items if x["type"] == "link"]
+    if cat == "relative_strength":
+        if len({x["target"] for x in links}) < len(links):
+            return "cause_order"
+        return "report_strength" if "report" in types else (
+            "link_strength" if links or "gate" in types else "other")
+    if cat == "sign":
+        return "link_strength" if links else (
+            "report_strength" if "report" in types else "other")
+    if cat in ("hidden_link", "shared_detail"):
+        claims = [x["id"] for x in items if x["type"] == "claim"]
+        across = reader is not None and reader.across_branches(claims)
+        return "cross_strand_coupling" if across else "claims_inform_each_other"
+    if cat == "claim_meaning":
+        for kind, pat in _MEANING:
+            if re.search(pat, text or "", re.I):
+                return kind
+        return "claim_meaning"
+    return "other"
+
+
+def _sentence(text, limit=300):
+    """The first sentence of a text: a summary when the reviewer gave none."""
+    s = " ".join(str(text or "").split())
+    m = re.match(r"(.+?[.!?])(?:\s+[A-Z(\"']|$)", s)
+    s = m.group(1) if m else s
+    return s if len(s) <= limit else s[:limit].rsplit(" ", 1)[0] + " …"
+
+
+def _principal(issue):
+    """The ids an issue is about: its non-claim items, else its claims."""
+    ids = {x["id"] for x in issue["items"] if x["type"] != "claim"}
+    return ids or {x["id"] for x in issue["items"]}
+
+
+def _same_defect(a, b):
+    """One defect: the same kind, and the same items, a principal item in
+    common (a link, gate, part or report; else a claim), or one's items all
+    among the other's (a gate finding naming only the gate claim)."""
+    if a["kind"] != b["kind"]:
+        return False
+    ia, ib = ({x["id"] for x in y["items"]} for y in (a, b))
+    return ia == ib or bool(_principal(a) & _principal(b)) or ia <= ib or ib <= ia
+
+
+def _labels(issue):
+    """An issue's items as the review's round report labels them
+    (`review._item_label`): claim ids, "s->t" edges (a gate on its edge),
+    "report of <claim>"."""
+    out = set()
+    for x in issue["items"]:
+        if x["type"] == "report":
+            out.add(f"report of {x['claim']}")
+        elif x["type"] == "gate":
+            out.add(f"{x['gate']}->{x['target']}")
+        else:
+            out.add(x["id"])
+    return out
+
+
+def _review_issue(f, kind, items, status, severity, judgments, history, rnd, reason, ref):
+    details = [{"label": "Why it misleads", "text": " ".join(str(f.get("why_it_misleads")
+                                                                or "").split())}]
+    if f.get("quote"):
+        details.append({"label": "Words at fault", "text": f["quote"]})
+    x = {"kind": kind, "status": status, "severity": severity, "items": items,
+         "summary": f.get("summary") or _sentence(f.get("why_it_misleads")),
+         "details": [d for d in details if d["text"]],
+         "origin": {"stage": "review", "check": f.get("category"), "ref": ref},
+         "review": {"history": history, "round": rnd}}
+    if judgments:
+        x["judgments"] = judgments
+    if reason:
+        x["review"]["reason"] = reason
+    return x
+
+
+_REASONS = [(r"^unit failed:\s*(?:UnitFailed:\s*)?", "The edit was made, then undone: "),
+            (r"^permission refused:\s*", "The edit was refused on a second reading: "),
+            (r"^refused:\s*", "The edit was refused: ")]
+
+
+#: internal names in a refusal's reason, in outsider words
+_PLAIN = [(r"\bgate_text check\b", "gate-text check"),
+          (r"\bgate_family check\b", "gate-independence check"),
+          (r"\bthe evidence check\b", "the report check"),
+          (r"\bevidence text\b", "report"), (r"\bgold\b", "the number"),
+          (r"\bUnitFailed:\s*", "")]
+
+
+def _reason(rec, rnd=None):
+    """Why a round left a finding unfixed, in words an outsider can read."""
+    out, why = rec.get("outcome"), " ".join(str(rec.get("reason") or "").split())
+    if out == "record" and (not why or why == "record"):
+        sev = rec.get("severity")
+        return (f"Recorded{f' as {sev}' if sev else ''}{f' in round {rnd}' if rnd else ''}: "
+                f"no edit was made for it.")
+    if out == "proposal":
+        return "Proposed as a change to the graph's structure, which the review never carries out."
+    for pat, rep in _REASONS:
+        if re.match(pat, why):
+            why = re.sub(pat, rep, why)
+            break
+    for pat, rep in _PLAIN:
+        why = re.sub(pat, rep, why)
+    return why or out
+
+
+def _tally(rec):
+    vs = (rec or {}).get("verdicts") or []
+    return f"confirmed {sum(bool(v.get('real')) for v in vs)} of {len(vs)}" if vs else None
+
+
+def _earlier(rounds, f):
+    """The first round whose findings raised `f` again (same category, an
+    item in common), with that finding's record."""
+    for r in rounds or []:
+        for g in r.get("findings") or []:
+            if ((g.get("category") or "").lower() == (f.get("category") or "").lower()
+                    and set(g.get("items") or []) & set(f.get("items") or [])):
+                return r["round"], g
+    return None, None
+
+
+def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds):
+    """The review's issues (confirmed, critical or major, not fixed) and the
+    counts it leaves out. `last_round`: the last round's review record
+    (`round1` with its hybrid confirmation, `report`); `cold`: the last
+    cold review's findings (dicts); `cold_confirmation`: {cold id: record};
+    `rounds`: every round's record (`History.rounds`)."""
+    out, minor, unconfirmed = [], set(), set()
+    conf = ((last_round.get("round1") or {}).get("hybrid") or {}).get("confirmation") or {}
+    by_id = {f["id"]: f for f in (last_round.get("round1") or {}).get("findings") or []}
+    # the last round's findings it did not fix
+    for r in (last_round.get("report") or {}).get("round1") or []:
+        if r["outcome"] in ("fixed", "persisting"):
+            continue                  # fixed; or the cold review raises it again (below)
+        f = {**by_id.get(r["id"], {}), **{k: r[k] for k in ("id", "category", "items")}}
+        items = reader.item_list(f.get("items") or [], f.get("category"))
+        kind = kind_for(f.get("category"), items, reader, f.get("why_it_misleads"))
+        key = (kind, tuple(sorted(x["id"] for x in items)))
+        c = conf.get(r["id"])
+        sev = ((c or {}).get("severity") or r.get("severity") or "").lower()
+        if sev not in _SEV:
+            minor.add(key)
+            continue
+        if not (c and c.get("real")):
+            unconfirmed.add(key)
+            continue
+        cat = (f.get("category") or "").lower()
+        status = ("known" if r["outcome"] == "proposal" or (r["outcome"] == "record"
+                                                              and cat in RECORD_ONLY)
+                  else "unresolved")
+        first, _g = _earlier(rounds, f)
+        out.append(_review_issue(f, kind, items, status, sev, _tally(c), "not_fixed",
+                                 first or rnd, _reason(r, rnd=rnd),
+                                 f"round {rnd} {r['id']}"))
+    # the last cold review, confirmed after the last round
+    for f in cold or []:
+        items = reader.item_list(f.get("items") or [], f.get("category"))
+        kind = kind_for(f.get("category"), items, reader, f.get("why_it_misleads"))
+        key = (kind, tuple(sorted(x["id"] for x in items)))
+        c = (cold_confirmation or {}).get(f["id"])
+        sev = ((c or {}).get("severity") if (c or {}).get("real") else None) \
+            or (f.get("severity") or "").lower()
+        if sev not in _SEV:
+            minor.add(key)
+            continue
+        if not (c and c.get("real")):
+            unconfirmed.add(key)
+            continue
+        x = _review_issue(f, kind, items,
+                          "known" if (f.get("category") or "").lower() in RECORD_ONLY
+                          else "unresolved", sev, _tally(c), "found_after_review", rnd,
+                          None, f"cold review after round {rnd} {f['id']}")
+        same = next((y for y in out if _same_defect(x, y)), None)
+        if same is not None:          # the round raised it and did not fix it
+            same["origin"] = [*_origins(same), x["origin"]]
+            same["severity"] = sev
+            same["judgments"] = f"{same.get('judgments') or 'confirmed'}; again after the " \
+                                f"round, {x['judgments']}"
+            continue
+        first, g = _earlier(rounds, f)
+        if first is not None:
+            x["review"] = {"history": "not_fixed", "round": first,
+                           "reason": _reason(g, rnd=first)}
+        out.append(x)
+    seen = {issues.identity(x) for x in out}
+    return (out, len(minor - seen - unconfirmed),
+            len(unconfirmed - seen))
+
+
+def _origins(x):
+    o = x["origin"]
+    return o if isinstance(o, list) else [o]
+
+
+def merge(pipeline_list, review_list):
+    """One issue per defect: a review issue on a pipeline issue's kind and
+    item becomes part of it (both origins, both judgments, the review's
+    severity and summary; unresolved when either says so)."""
+    out = [dict(x) for x in pipeline_list]
+    for r in review_list:
+        p = next((x for x in out if _same_defect(x, r)), None)
+        if p is None:
+            out.append(r)
+            continue
+        p["origin"] = [*_origins(p), *_origins(r)]
+        p["judgments"] = "; ".join(
+            s for s in (f"pipeline {p['judgments']}" if p.get("judgments") else None,
+                        f"review {r['judgments']}" if r.get("judgments") else None) if s)
+        p["severity"] = r["severity"]
+        if r["status"] == "unresolved":
+            p["status"] = "unresolved"
+        if p.get("summary") and p["summary"] != r["summary"]:
+            p["details"] = [{"label": "Automated check", "text": p["summary"]},
+                            *(p.get("details") or [])]
+        p["summary"] = r["summary"]
+        p["details"] = [*(p.get("details") or []), *r["details"]]
+        p["review"] = r["review"]
+        ids = {x["id"] for x in p["items"]}
+        p["items"] = [*p["items"], *[x for x in r["items"] if x["id"] not in ids]]
+    return out
+
+
+def _history(issue, before, edited, rnd):
+    """A pipeline issue on the reviewed graph: flagged before the review
+    too (the same kind on the same item), else newly flagged on an item the
+    review edited, or on one it left alone."""
+    if any(_same_defect(issue, b) for b in before):
+        return {"history": "persisting", "round": None}
+    if _labels(issue) & edited:
+        return {"history": "new_on_edited", "round": rnd}
+    return {"history": "new_elsewhere", "round": rnd}
+
+
+# ── what the review changed ─────────────────────────────────────────────────
+
+_LINK_NUMBERS = ("shift_weight", "flip_sign", "swap_weights")
+_REPORT_NUMBERS = ("shift_report", "flip_report")
+
+
+_TEXT_GROUPS = {"propositions": "claims", "relations": "links", "gate_texts": "gates",
+                "reports": "reports", "credence_texts": "starting_credences",
+                "constituents": "parts", "part_texts": "parts"}
+
+
+def _text_id(group, key, ev_of):
+    """A rewritten text's id as the issues file names its item: a link
+    "a->b", a gate "g|s->t", a part "p->w", a report its evidence id, a
+    claim or starting credence its claim id."""
+    k = [x for x in re.split(r"\|", str(key)) if x]
+    if group in ("relations", "constituents", "part_texts") and len(k) == 2:
+        return f"{k[0]}->{k[1]}"
+    if group == "gate_texts" and len(k) == 3:
+        return f"{k[0]}|{k[1]}->{k[2]}"
+    if group == "reports":
+        return ev_of.get(str(key), f"report of {key}")
+    return str(key)
+
+
+def changes(edits, ev_of=None):
+    """(the file's `changes` counts, the item lists for the graph's
+    `metadata.review.changes`) of every edit the review committed.
+    `ev_of`: {claim: its evidence id}, to name rewritten reports."""
+    links, reports, gates, added, removed = set(), set(), set(), set(), set()
+    texts = {}
+    for e in edits or []:
+        for n in e.get("numbers") or []:
+            a, its = n.get("action"), n.get("items") or []
+            if a in _LINK_NUMBERS and its:
+                out = its[0] if a == "swap_weights" else its[-1]
+                links |= {f"{c}->{out}" for c in (n.get("weights") or {})}
+                gates |= {str(g) for g in (n.get("gates") or {})}
+            elif a in _REPORT_NUMBERS and its:
+                reports.add((ev_of or {}).get(its[0], its[0]))
+        for a in e.get("actions") or []:
+            its = a.get("items") or []
+            if a.get("type") == "add_edge" and len(its) >= 2:
+                added.add(f"{its[0]}->{its[1]}")
+            elif a.get("type") == "delete_node" and its:
+                removed.add(its[0])
+        for group, by_key in (e.get("texts") or {}).items():
+            name = _TEXT_GROUPS.get(group, group)
+            texts.setdefault(name, set()).update(_text_id(group, k, ev_of or {})
+                                                 for k in by_key or {})
+    counts = {"links_renumbered": len(links), "reports_renumbered": len(reports),
+              "gates_renumbered": len(gates), "links_added": len(added),
+              "claims_removed": len(removed),
+              "texts_rewritten": sum(len(v) for v in texts.values())}
+    listed = {"links_renumbered": sorted(links), "reports_renumbered": sorted(reports),
+              "gates_renumbered": sorted(gates), "links_added": sorted(added),
+              "claims_removed": sorted(removed),
+              "texts_rewritten": {k: sorted(v) for k, v in sorted(texts.items()) if v}}
+    return counts, {k: v for k, v in listed.items() if v}
+
+
+CHANGES_NOTE = ("This document's numbers are the answer key; the review changed them from "
+                "the generator's on the items listed in the graph's metadata.review.changes. "
+                "Items the review did not edit keep the verdicts the automated checks gave "
+                "them before the review: those checks were not run on them again.")
+
+
+# ── the file ────────────────────────────────────────────────────────────────
+
+def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
+          cold, cold_confirmation, rounds, graph=None):
+    """The issues file (a dict) for the reviewed graph `document`.
+    `sweep_final`: the last round's sweep (`final`); `pre_review`: (the
+    pipeline's document, its QC `final`) before the review; `edited`: the
+    item labels any round edited (`review._item_label`)."""
+    reader = Reader(document)
+    p = issues.pipeline_issues(document, {"final": sweep_final or {}}, graph=graph)
+    before = issues.pipeline_issues(pre_review[0], {"final": pre_review[1] or {}})["issues"]
+    plist = []
+    for x in p["issues"]:
+        x = dict(x)
+        x.pop("id", None)
+        if x["status"] != "unchecked":
+            x["review"] = _history(x, before, set(edited), rnd)
+        plist.append(x)
+    rlist, n_minor, n_unconf = review_findings(
+        reader, last_round=last_round, rnd=rnd, cold=cold,
+        cold_confirmation=cold_confirmation, rounds=rounds)
+    merged = merge(plist, rlist)
+    counts, _listed = changes(edits, reader.items.ev_of)
+    ns = dict(p.get("not_shown") or {})
+    ns.update({"unconfirmed_review_findings": n_unconf, "minor_review_findings": n_minor})
+    return issues.file_dict(
+        merged, document=issues.FINAL_GRAPH, produced_by="review", graph=p.get("graph"),
+        hypothesis=p.get("hypothesis"),
+        checked=set(p["kinds"]) | {x["kind"] for x in rlist}, not_shown=ns,
+        changes={**counts, "note": CHANGES_NOTE})
+
+
+def final_graph(document, f, edits):
+    """final-graph.json: the reviewed graph as an outsider gets it — each
+    item an issue names carrying `metadata.issues` (`issues.final_document`),
+    the review's internal record (`metadata.review`, `review_edited`)
+    replaced by the list of what it changed."""
+    j = json.loads(issues.final_document(document, f))
+    _counts, listed = changes(edits, Reader(document).items.ev_of)
+    j.setdefault("metadata", {})["review"] = {"changes": listed}
+    for it in [*j.get("variables", []), *j.get("edges", [])]:
+        (it.get("metadata") or {}).pop("review_edited", None)
+    return json.dumps(j, indent=2, ensure_ascii=False)
+
+
+def final_files(document, review):
+    """{file name: text}: final-graph.json, final-issues.json / .md, from
+    the issues file the review stored (`review["final_issues"]`); empty when
+    there is none (a report-only, skipped or failed review)."""
+    f = review.get("final_issues")
+    if not f:
+        return {}
+    return {issues.FINAL_GRAPH: final_graph(document, f, review.get("edits")),
+            issues.FINAL_ISSUES: json.dumps(f, indent=2, ensure_ascii=False),
+            issues.FINAL_ISSUES_MD: issues.render_md(f)}
+
+
+def write_final_pictures(out, *, title=None, log=print):
+    """final-graph.png and final-viewer.html beside final-graph.json and
+    final-issues.json in `out` (written first); the viewer's issue list is
+    final-issues.json alone. Returns the names written."""
+    from pathlib import Path
+    out = Path(out)
+    gpath, ipath = out / issues.FINAL_GRAPH, out / issues.FINAL_ISSUES
+    if not (gpath.exists() and ipath.exists()):
+        return []
+    doc, f = gpath.read_text(), json.loads(ipath.read_text())
+    written = []
+    try:
+        from . import causal_graph
+        causal_graph.render_png(doc, out / issues.FINAL_PNG, title=title or "")
+        written.append(issues.FINAL_PNG)
+    except Exception as e:  # noqa: BLE001 — a picture of the graph
+        log(f"({issues.FINAL_PNG} skipped: {e})")
+    try:
+        from . import cg_viewer
+        cg_viewer.write_viewer(doc, out / issues.FINAL_VIEWER, title=title or None,
+                               issues_file=f)
+        written.append(issues.FINAL_VIEWER)
+    except Exception as e:  # noqa: BLE001
+        log(f"({issues.FINAL_VIEWER} skipped: {e!r})")
+    return written

@@ -221,15 +221,27 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
     out = tmp_path / "review"
     res = R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
     assert hashlib.sha256(ck.read_bytes()).hexdigest() == ck_hash   # the run's own checkpoint
-    for f in ("reviewed-graph.json", "final-review.json", "final-review.md",
-              "review.json", "review.md", "qc_report.json"):
+    for f in ("reviewed-graph.json", "review-summary.json", "review-summary.md",
+              "review.json", "review.md", "qc_report.json",
+              "final-graph.json", "final-issues.json", "final-issues.md",
+              "final-viewer.html"):
         assert (out / f).exists(), f
+    # "final" names only the outsider files (user, 2026-11-04)
+    assert not list(out.glob("final-review*"))
     assert (out / "reviewed-graph.json").read_text() == res["document"]
-    fr = json.loads((out / "final-review.json").read_text())
+    fr = json.loads((out / "review-summary.json").read_text())
     assert fr["verdict"] and fr["edits_committed"] == len(res["review"]["edits"])
     assert {r["id"] for r in fr["round1_not_fixed"]} == {
         r["id"] for r in res["qc_report"]["final_report"]["round1"] if r["outcome"] != "fixed"}
-    assert "# Final review" in (out / "final-review.md").read_text()
+    assert "# Review summary" in (out / "review-summary.md").read_text()
+    fi = json.loads((out / "final-issues.json").read_text())
+    assert fi["produced_by"] == "review" and fi["document"] == "final-graph.json"
+    assert fi["changes"]["texts_rewritten"] > 0 and fi["changes"]["links_renumbered"] > 0
+    assert {"unconfirmed_review_findings", "minor_review_findings"} <= set(fi["not_shown"])
+    fg = json.loads((out / "final-graph.json").read_text())
+    assert set(fg["metadata"]["review"]) == {"changes"}      # no internal record
+    assert not any("unresolved" in (v.get("metadata") or {}) or "review_edited"
+                   in (v.get("metadata") or {}) for v in fg["variables"])
     new = json.loads(res["document"])
     edits = new["metadata"]["review"]["edits"]
     done = {a["type"] for e in edits for a in e["actions"]}
@@ -1423,7 +1435,7 @@ def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
     for k in (1, 2, 3):
         # a round's summary is a round summary, never a "final" review
         assert (out / f"round-{k}" / "round-summary.json").exists()
-        assert not (out / f"round-{k}" / "final-review.json").exists()
+        assert not list((out / f"round-{k}").glob("final-*"))
     # one cold review beside round 1's editing review; later rounds reuse
     # the previous round's cold review after its edits
     finals = [c for c in calls if c[0] == "review" and c[1] == "ColdReviewResult"]
@@ -1443,9 +1455,15 @@ def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
     j = json.loads((out / "reviewed-graph.json").read_text())
     assert {e["round"] for e in j["metadata"]["review"]["edits"]} >= {1, 2}
     assert j["metadata"]["review"]["rounds"] == 3
-    s = json.loads((out / "final-review.json").read_text())
+    s = json.loads((out / "review-summary.json").read_text())
     assert len(s["rounds"]) == 3 and s["stopped"] == "the round cap (3)"
-    assert "## Rounds" in (out / "final-review.md").read_text()
+    assert "## Rounds" in (out / "review-summary.md").read_text()
+    # the last cold review's major finding is confirmed before the outsider
+    # file is written: two more judgments, the case as the cold review read it
+    assert set(rv["last_cold_confirmation"]) == {"F1"}
+    confirms = [c for c in calls if c[0] == "review_confirm"]
+    assert confirms and "still reads as a verdict" in confirms[-1][2]
+    assert "The reviewer proposes" not in confirms[-1][2]
     total = rv["rounds"][-1]["total_shift_bits"]
     assert total <= R.MODEL_MAX_TOTAL_BITS + 1e-9
 

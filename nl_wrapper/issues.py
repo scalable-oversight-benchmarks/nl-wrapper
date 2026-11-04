@@ -83,6 +83,20 @@ KINDS = {
     "empty_starting_credence": ("Empty starting-credence text", "wording", "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.", True),
     "reused_source": ("Reused source", "wording", "One named source vouching for two claims, in starting-credence texts or reports.", True),
     "shared_invented_entity": ("Shared invented entity", "wording", "Unlinked claims on independent strands that share an invented entity or phrase.", True),
+    # the whole-graph review's own kinds: what no pipeline check judges
+    # (review_issues.CATEGORY_KIND maps the rest of its categories onto the
+    # kinds above); a review finding in the file is one it did not fix
+    "gate_alone": ("Gate acts alone", "independence", "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.", False),
+    "insinuation": ("Insinuation", "independence", "A claim's wording hints at the answer to the question through a route the case's links do not contain.", False),
+    "gate_mechanism": ("Gate mechanism", "soundness", "A gate's text must give a way its condition changes how the cause acts on the outcome.", False),
+    "contradiction": ("Contradiction", "soundness", "The case's world contradicts itself: two of its texts cannot both be true.", False),
+    "knows_truth": ("Knows the answer", "soundness", "A text is written from a vantage that knows which way the question was settled.", False),
+    "underdescribed": ("Underdescribed", "soundness", "A claim or link says too little for a judge to estimate how much it should move anything.", False),
+    "era": ("Out of period", "soundness", "A detail that does not belong to the case's time and place.", False),
+    "claim_meaning": ("Claim meaning", "soundness", "A claim whose wording misleads about what it asserts.", False),
+    "other": ("Other", "soundness", "A problem a careful judge would be misled by that fits no other kind.", False),
+    "terms_of_art": ("Terms of art", "wording", "Unexplained technical terms a lay judge cannot weigh.", False),
+    "prose": ("Prose", "wording", "Wording that obscures what a text says.", False),
 }
 
 #: internal check -> kind; the observation gate splits by finding kind
