@@ -443,9 +443,12 @@ def test_blurb_fallback_lands_the_claims_own_band():
     (lambda R: R.assemble_factor_relation("Should the cause hold, x lifts them",
                                           "should it not, y lowers them"),
      "Should the cause hold, x lifts them. Should it not, y lowers them."),
+    (lambda R: R.assemble_gate_relation("“C”", "while “G” holds, should “C” hold, "
+                                        "it lifts them", "it eases them", gate_q="“G”"),
+     "While “G” holds, should “C” hold, it lifts them. Should it not, it eases them."),
     (lambda R: R.assemble_gate_relation("“C”", "while the gate holds, should “C” hold, "
-                                        "it lifts them", "it eases them"),
-     "While the gate holds, should “C” hold, it lifts them. Should it not, it eases them."),
+                                        "it lifts them", "it eases them", gate_q="“G”"),
+     "While “G” holds, should “C” hold, it lifts them. Should it not, it eases them."),
     (lambda R: R.evidence_effect_sentence("given that the log is kept, odds rise"),
      "Given this, given that the log is kept, odds rise."),      # not a frame
 ])

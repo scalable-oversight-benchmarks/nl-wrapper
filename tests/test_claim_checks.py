@@ -1889,3 +1889,70 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
     end = res["qc"]["claims"]["rounds"][-1]["end_of_phase"]
     assert {"isolation", "plan_fidelity"} <= set(end["checks"])
     assert "isolation_gate" in res["qc"]["final"]
+
+
+def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
+    """The isolation gate measures and never repairs — except two claims
+    that CANNOT BOTH HOLD (s437 review, C2: a proxy poll with no station on
+    the day beside boxes carted from the polling-day hall): after the claim
+    phase's end-of-phase judgment they get one repair round, one more pass
+    re-judges what changed, and what still excludes ships unresolved."""
+    from nl_wrapper import decoration, pipeline
+    from nl_wrapper import qc as qc_checks
+    from nl_wrapper.client import LLMClient
+    graph = _example_graph()
+    calls, picked = [], {}
+    real = qc_checks.run_isolation_gate
+
+    def fake(client, g, gl, workers, only=None, prime=True, contexts=None, hints=None):
+        keys = [a for a, (_h, _u, t) in contexts.items()
+                if a in gl and t and (only is None or a in only)]
+        calls.append(sorted(keys))
+        if len(calls) == 1:
+            a = next(a for a in keys if a != "H" and contexts[a][2])
+            picked.update(a=a, b=contexts[a][2][0])
+            return keys, [{"check": "isolation_gate", "node": a, "held": [],
+                           "confirmed": True,
+                           "links": [{"other": picked["b"], "inference": "one rules out the other",
+                                      "carrier": "w", "carrier_in": a, "excludes": True}]}]
+        return keys, []
+    monkeypatch.setattr(qc_checks, "run_isolation_gate", fake)
+    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(graph)), graph,
+                       qc_rounds=(1, 1, 1), log=lambda *a, **k: None)
+    rounds = res["qc"]["claims"]["rounds"]
+    ex = [r for r in rounds if r.get("exclusion_round")]
+    assert len(ex) == 1 and ex[0]["plan"]["targets"], ex
+    assert len(calls) == 2 and picked["a"] in calls[1]       # re-judged after the repair
+    assert res["qc"]["final"]["isolation_gate"]["remaining"] == []
+    # measure-only otherwise: a confirmed link that does not exclude is an advisory
+    f = {"check": "isolation_gate", "node": "a", "confirmed": True,
+         "links": [{"other": "b", "excludes": False}, {"other": "c", "excludes": True}]}
+    adv, = [x for x in decoration._measure_only(f) if x.get("advisory")]
+    exc, = [x for x in decoration._measure_only(f) if x.get("kind") == "exclusion"]
+    assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]
+    assert [x["other"] for x in exc["links"]] == ["c"] and "cannot both hold" in exc["note"]
+    assert real is not fake
+
+
+def test_cannot_both_hold_needs_most_of_the_judgments():
+    """`excludes` stands on a link when most judgments taken say so — one
+    judgment's word is not enough, as for the link itself."""
+    from nl_wrapper import qc as qc_checks
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import IsolationLink, IsolationVerdict
+    gl = {"a": "The mill stood idle the whole week.", "b": "The mill ground flour that week.",
+          "H": "h"}
+    # each judgment: None raises no link, else the link with its `excludes`
+    for answers, want in (([True, True], True),          # 2 of 2
+                          ([True, False], False),        # 1 of 2: the link stands, not this
+                          ([True, None, True], True)):   # a split link: 2 of 3
+        it = iter(answers)
+
+        def stub(kind, schema, system, user):
+            ex = next(it)
+            return IsolationVerdict(links=[] if ex is None else [IsolationLink(
+                other="b", inference="one rules out the other", carrier="stood idle",
+                carrier_in="a", excludes=ex)])
+        out = qc_checks.check_isolation(LLMClient(mock=stub), "a", gl, [], [], ["b"],
+                                        system="s", hyp_id="H")
+        assert out and out[0]["links"][0]["excludes"] is want, (answers, out)

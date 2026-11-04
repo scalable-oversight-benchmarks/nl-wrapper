@@ -258,7 +258,20 @@ plausibly bring about, and a cause is something that would plausibly act on
 its effects. A link marked HELD OFF / HOLDS OFF runs against its target:
 the cause makes the target LESS likely — a check that prevents it, a
 consequence the hypothesis rules out — so write both ends to read that way,
-never as a cause that brings its target about.
+never as a cause that brings its target about, and as a juror in this case
+would read them: a consequence the hypothesis holds off must not read as a
+sign of it (a ledger burned soon after a disputed audit reads as a
+cover-up). A link moves likelihood, never certainty: a cause makes its
+target likelier or less likely, never certain or impossible, so linked
+entries can always both hold, or both fail — a target held off stays
+possible while its cause holds. And an entry never takes a linked entry's
+fact for granted ("the boat park's night watchman" when its cause is that
+the council posts one): it still reads as possible were that entry to
+fail.
+
+ONE TENSE. Write every entry in the hypothesis's tense: when it tells of a
+past event, standing arrangements are told in the past too ("the council
+kept its business with one agent", not "keeps").
 
 GATES. A gate strand is about HOW its link operates — a condition under
 which the cause acts differently on the outcome, as the sketch says
@@ -340,16 +353,28 @@ job is each ENTRY and each LINK the sketch draws:
    limit or requirement the outcome must meet whatever brings it about —
    where = the gate, other = that outcome). A link marked HELD OFF / HOLDS OFF makes its target LESS
    likely: one whose entries read the other way (the cause making the
-   target more likely) is broken too. Judge only the links the sketch
+   target more likely) is broken too — read as a juror in this case
+   would: a consequence the question in dispute holds off that reads as a
+   sign of it (a ledger burned soon after a disputed audit reads as a
+   cover-up) is broken. So is a link whose entries cannot both hold (the
+   cause rules its target out): a link makes its target likelier or less
+   likely, never certain or impossible. Judge only the links the sketch
    draws, each in the direction it gives; a weak but real mechanism is not
    broken.
+3. BORROWED FACTS: an entry that takes for granted what a LINKED slot's
+   entry asserts — it names that slot's person, object or arrangement as
+   given ("the boat park's night watchman" when the slot it is linked to
+   says the council posts one) — so it cannot read as possible were that
+   entry to fail.
 
 When in doubt, do not flag. Fill every field: reasoning (brief);
 cross_refs (where = the slot id,
 other = the slot it points at, note quoting the words); broken_links (where
 = the slot whose entry should change for the link to hold, other = the slot
-at the link's other end, note naming the missing mechanism) — empty lists
-when every entry is clean."""
+at the link's other end, note naming the missing mechanism); borrowed
+(where = the slot whose entry takes the fact for granted, other = the
+linked slot whose fact it is, note quoting the words) — empty lists when
+every entry is clean."""
 
 
 def plan_lines(plan, sk):
@@ -700,7 +725,9 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
                    for x in getattr(a, "cross_refs", None) or []
                    if not shape and x.where in ids and x.other in ids}
                 | {("link", x.where, x.other)
-                   for x in getattr(a, "broken_links", None) or [] if drawn(x)})
+                   for x in getattr(a, "broken_links", None) or [] if drawn(x)}
+                | {("borrow", x.where, x.other)
+                   for x in getattr(a, "borrowed", None) or [] if drawn(x)})
 
     known = labels | ids | {sk["hyp"]}
     # a one-object strand needs two slots the sketch keeps apart: a strand
@@ -718,9 +745,13 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
         # labels)
         for x in ((getattr(a, "one_object", None) or [])
                   + (getattr(a, "cross_refs", None) or [])
-                  + (getattr(a, "broken_links", None) or [])):
+                  + (getattr(a, "broken_links", None) or [])
+                  + (getattr(a, "borrowed", None) or [])):
             x.where, x.other = plain_label(x.where, known), plain_label(x.other, known)
-        for x in getattr(a, "broken_links", None) or []:
+        for x in getattr(a, "borrowed", None) or []:
+            x.kind = "borrowed"
+        for x in ((getattr(a, "broken_links", None) or [])
+                  + (getattr(a, "borrowed", None) or [])):
             if x.where == sk["hyp"]:      # the hypothesis is fixed: its end changes
                 x.where, x.other = x.other, x.where
         return a
@@ -738,8 +769,9 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
             if k in confirmed and k not in seen:
                 seen.add(k)
                 xref.append(x)
-        for x in getattr(a, "broken_links", None) or []:
-            k = ("link", x.where, x.other)
+        for x in ((getattr(a, "broken_links", None) or [])
+                  + (getattr(a, "borrowed", None) or [])):
+            k = ("borrow" if x.kind == "borrowed" else "link", x.where, x.other)
             if k in confirmed and k not in seen:
                 seen.add(k)
                 links.append(x)
@@ -906,6 +938,12 @@ def _def_line(sk, x):
             f"{_DEF_MISFIT.get(x['kind'], x['kind'])} ({x['note']}). {rule}")
 
 
+def _n_links(findings, borrowed):
+    """How many of a check's broken links are borrowed facts (or are not)."""
+    return sum((getattr(x, "kind", "") == "borrowed") == borrowed
+               for x in findings.get("broken_links") or ())
+
+
 def _count(findings):
     return (len(findings["pairs"]) + len(findings["argumentative"])
             + len(findings["one_object"]) + len(findings["cross_refs"])
@@ -921,16 +959,23 @@ def _hyp_pairs(findings, sk):
 def _weight(findings, sk):
     """A check's findings for choosing the plan to keep: a pair with the
     hypothesis counts double — those are the links that matter most — and
-    so does a misfit of the hypothesis's own definition."""
-    return _count(findings) + _hyp_pairs(findings, sk) + len(_def_items(findings))
+    so do a pair of entries that cannot both hold (an incoherent case) and a
+    misfit of the hypothesis's own definition."""
+    return (_count(findings) + _hyp_pairs(findings, sk) + len(_def_items(findings))
+            + sum(1 for f in findings["pairs"].values() if f.get("excludes")))
 
 
 def _link_line(sk, x):
     """A broken link, phrased against the sketch: which way it runs, and
-    what the entries miss."""
+    what the entries miss — or, kind "borrowed", the fact an entry takes
+    for granted from the slot it is linked to."""
     def name(n):
         return "the hypothesis" if n == sk["hyp"] else n
     a, b = x.where, x.other
+    if getattr(x, "kind", "") == "borrowed":
+        return (f"{name(a)}'s entry takes for granted what {name(b)}'s asserts: "
+                f"{x.note} — {name(a)}'s entry must still read as possible were "
+                f"{name(b)}'s to fail; write it so it does not presuppose it")
     s, t = (b, a) if b in sk["parents"].get(a, ()) else (a, b)
     how = ("is a part of" if s in sk["defs"].get(t, ("", []))[1] else
            "gates the link into" if any(s in ucs for (_g, tt), ucs
@@ -951,8 +996,10 @@ def _pair_line(sk, a, b, f):
             if held else
             f"{name(u)} and {name(o)} must tell a reader nothing about "
             f"each other")
-    return (f"{name(a)} / {name(b)}: {need} — the entries do: "
-            f"{f.get('inference', '')} (carried by {f.get('carrier', '')!r} "
+    return (f"{name(a)} / {name(b)}: {need} — the entries "
+            + ("CANNOT BOTH HOLD, though the case lets both hold: "
+               if f.get("excludes") else "do: ")
+            + f"{f.get('inference', '')} (carried by {f.get('carrier', '')!r} "
             f"in {name(f.get('carrier_in', u))})")
 
 
@@ -1019,7 +1066,8 @@ def _finding_keys(findings):
     for x in findings["cross_refs"]:
         out[("xref", x.where, x.other)] = x
     for x in findings.get("broken_links") or []:
-        out[("link", x.where, x.other)] = x
+        kind = "borrow" if getattr(x, "kind", "") == "borrowed" else "link"
+        out[(kind, x.where, x.other)] = x
     for k, x in _def_items(findings):
         out[k] = x
     return out
@@ -1177,6 +1225,8 @@ def _why(sk, key, f, n):
         return f"read as linked to {name(other)}: {_clip(f.get('inference', ''))}"
     if key[0] == "link":
         return f"its link with {name(key[2])} did not hold: {_clip(f.note)}"
+    if key[0] == "borrow":
+        return f"it took {name(key[2])}'s fact for granted: {_clip(f.note)}"
     if key[0] == "xref":
         return f"pointed at {name(key[2])}: {_clip(f.note)}"
     if key[0] == "obj":
@@ -1261,7 +1311,7 @@ def remember(history, findings, sk, plan, rnd):
         elif key[0] == "obj":
             names = members.get(key[1], [])
             line = f"[{key[1]}] reads as successive states of one object: {f.note}"
-        elif key[0] == "link":
+        elif key[0] in ("link", "borrow"):
             names, line = [key[1]], _link_line(sk, f)
         elif key[0] in ("def", "defo"):
             # every part is rewritten for it, so every part remembers it
@@ -1693,7 +1743,8 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                            "argumentative": len(found["argumentative"]),
                            "one_object": len(found["one_object"]),
                            "cross_refs": len(found["cross_refs"]),
-                           "broken_links": len(found.get("broken_links") or ()),
+                           "broken_links": _n_links(found, False),
+                           "borrowed": _n_links(found, True),
                            **({"definition_misfits": len(_def_items(found))}
                               if slots.hyp_definition(sk) else {}),
                            "unconfirmed": found["unconfirmed"],
@@ -1706,7 +1757,8 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
                 f"{len(found['pairs'])} linked pair(s), "
                 f"{len(found['argumentative'])} argumentative entr(ies), "
                 f"{len(found['cross_refs'])} cross-reference(s), "
-                f"{len(found.get('broken_links') or ())} broken link(s)"
+                f"{_n_links(found, False)} broken link(s), "
+                f"{_n_links(found, True)} borrowed fact(s)"
                 + (f", {len(_def_items(found))} misfit(s) of the hypothesis's "
                    f"definition" if slots.hyp_definition(sk) else "")
                 + verdict

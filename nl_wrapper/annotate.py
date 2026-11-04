@@ -379,6 +379,11 @@ Rules for propositions:
       BAD:  "A remote-vehicle survey of the harbour bed found the anchor."
             (in a world of sailing ships)
       GOOD: "A diver working from the harbour launch found the anchor."
+  - ONE TENSE. Write in the tense of the question in dispute: when it
+    tells of a past event, standing arrangements are told in the past too.
+      BAD:  "The miller keeps his accounts with one bank." (beside "the
+            mill was flooded deliberately")
+      GOOD: "The miller kept his accounts with one bank."
   - SAY NOTHING BEYOND YOUR CAUSES. Your claim must tell a reader NOTHING
     about any other claim — the question in dispute above all — beyond
     what the claims that bring it about already say. No detail that hints

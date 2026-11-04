@@ -1344,3 +1344,76 @@ def test_a_link_account_about_a_nearby_fact_is_regenerated():
     # a claim not yet written: its account is not judged
     keys, _f = qc.run_mechanism_gate(LLMClient(mock=stub), {"n4": "x"}, rel, 1, prime=False)
     assert keys == []
+
+
+def test_a_link_half_against_the_setting_is_a_mechanism_finding():
+    """s437 review C1: the "should it not" half of n0 -> n3 argued from "a
+    result nobody has cause to reopen" while the setting reopens it. The
+    mechanism judge sees the setting and asks whether either half
+    contradicts it; a confirmed flag regenerates the account."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import MechanismVerdict
+    sys_ = qc.mechanism_case_system({"a": "x"}, "An inquiry sits on the loss.")
+    assert "THE CASE'S SETTING: An inquiry sits on the loss." in sys_
+    assert "3. AGAINST THE SETTING" in qc.MECHANISM_SYSTEM
+
+    def stub(kind, schema, system, user):
+        return MechanismVerdict(setting=True,
+                                setting_why="nobody reopening it, against the inquiry")
+    f = qc.check_mechanism(LLMClient(mock=stub), "a", "b", "x", "y", "rel", system=sys_)
+    assert f["kind"] == "setting" and f["setting"] and f["confirmed"]
+    assert "against the inquiry" in f["note"]
+    d = SimpleNamespace(emap={("a", "b"): "e1"}, must_read=lambda e: "")
+    (_k, kind, line), = decoration._route_mechanism(d, f)
+    assert "relies on something the case's setting says is not so" in line
+
+
+def test_an_event_the_claims_leave_free_to_come_first_is_not_produced():
+    """s437 n0 -> n19 and Junction 9 n0 -> n18: an outcome tied to a time
+    that could as well have come before its cause. The restatement judge's
+    "can X bring Y about" question names that case."""
+    assert "could as well have come BEFORE X" in " ".join(qc.RESTATEMENT_SYSTEM.split())
+
+
+def test_register_conflicts_read_by_the_numbers():
+    """s437 review: four name conflicts were a claim against its own report
+    that LOWERS it (counter-evidence by design) — dropped; one whose report
+    should RAISE its claim (n16) stays; a conflict between two different
+    claims becomes a hint for the "cannot both hold" questions."""
+    from nl_wrapper.schemas import EntityConflict, EntityRegister
+    reg = EntityRegister(conflicts=[
+        EntityConflict(entity="the poll papers", items=["n3", "n3/evidence"],
+                       note="n3 has them gone; n3/evidence finds them sealed"),
+        EntityConflict(entity="the tidewaiter", items=["n16", "n16/evidence"],
+                       note="moved, against struck off"),
+        EntityConflict(entity="the poll", items=["n7", "n8/evidence"],
+                       note="proxy papers, against a polling-day hall"),
+        # a register read before `items`: the tags are read from the note
+        EntityConflict(entity="the papers", note="n3 against n3/evidence")])
+    strand_of = {n: "s" for n in ("n3", "n7", "n8", "n16")}
+    w = qc.entity_name_warnings(reg, strand_of, lowers={"n3"})
+    assert [x["entity"] for x in w if x["kind"] == "name_conflict"] == [
+        "the tidewaiter", "the poll"]
+    assert qc.conflict_pairs(reg, set(strand_of)) == {
+        frozenset(("n7", "n8")): "the poll: proxy papers, against a polling-day hall"}
+
+
+def test_conflict_hints_reach_both_cannot_both_hold_questions():
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import IsolationVerdict, RestatementVerdict
+    seen = []
+
+    def stub(kind, schema, system, user):
+        seen.append(user)
+        return (IsolationVerdict() if schema is IsolationVerdict else
+                RestatementVerdict(restatement=False, brings_about=True,
+                                   combination_a="ordinary", combination_b="ordinary"))
+    gl = {"a": "x", "b": "y", "H": "h"}
+    qc.check_isolation(LLMClient(mock=stub), "a", gl, [], [], ["b"], system="s",
+                       hyp_id="H", hints={"b": "the poll: proxy papers vs a hall"})
+    qc.check_restatement(LLMClient(mock=stub), {"source": "a", "target": "b", "up": 2.0,
+                                                "down": 0.5}, "x", "y",
+                         hint="the poll: proxy papers vs a hall")
+    assert all("NOTE: a reading of the whole case set these two at odds" in u
+               and "Judge it yourself" in u for u in seen), seen
+    assert "a and b: the poll" in seen[0]

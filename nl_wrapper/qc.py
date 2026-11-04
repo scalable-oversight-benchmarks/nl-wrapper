@@ -546,6 +546,12 @@ def band_word_screen(graph, glossary, relations=None, gate_texts=None,
 # call, and no single judgment ever repairs anything: an unconfirmed
 # finding is reported as advisory.
 
+def _hint_line(note):
+    """A register conflict handed to a judge as a hint, never a verdict."""
+    return (f"NOTE: a reading of the whole case set these two at odds — {note}. "
+            f"Judge it yourself: it may be a misreading.")
+
+
 def majority(judge, flags):
     """`judge(i)` -> one verdict; `flags(verdict)` -> the findings it raises
     (hashable keys: a kind, a part id, a pair). Only the FIRST judgment's
@@ -842,7 +848,7 @@ def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
             continue
         ctx = (f'Established gate: "{glossary[key[0]]}" — the account '
                f'below describes the link WHILE this gate holds. It reads '
-               f'"While the gate holds, should X hold, …" for X turning out '
+               f'"While “<the gate>” holds, should X hold, …" for X turning out '
                f'TRUE and "Should it not, …" for X turning out FALSE.')
         edge = {"source": g["source"], "target": g["target"]}
         ungated = next((e for e in graph.get("edges") or []
@@ -1966,6 +1972,11 @@ when Y is:
     duplicate seals of the charter"; Y: "the archivist's gambling debts
     fell due in the spring" — a motive one might infer, which the sale
     cannot have produced);
+  - an EVENT tied to a time (a term, a season, a date) that, read with X,
+    could as well have come BEFORE X — nothing in either claim, nor the
+    ordinary course of things, puts it after (X: "the regatta was
+    sabotaged"; Y: "the club engaged a new boatman at the Lady Day term",
+    the regatta undated) — an outcome comes after what brings it about;
   - unrelated to X altogether.
 Answer brings_about = true whenever such a process exists, however weak:
 a condition X promotes or inhibits, an act X prompts, and the records,
@@ -2089,7 +2100,7 @@ def entailed_halves(edge, verdict):
     return out
 
 
-def check_restatement(client, edge, src_prop, tgt_prop):
+def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
     """Blind-judge one edge's PROPOSITIONS for restatement, for causal
     direction, and for near-entailment. Returns None on pass, else a
     failure dict: kind="restatement" (same routing key the edge gate uses:
@@ -2110,7 +2121,8 @@ def check_restatement(client, edge, src_prop, tgt_prop):
     gold = _gold_direction(edge)
     combos = _EXCEPTIONS[gold or "likelier"]
     user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n\n'
-            f"COMBINATION A: {combos[0][1]}\nCOMBINATION B: {combos[1][1]}")
+            f"COMBINATION A: {combos[0][1]}\nCOMBINATION B: {combos[1][1]}"
+            + (f"\n\n{_hint_line(hint)}" if hint else ""))
 
     def ask():
         return client.structured(kind="qc_restatement", schema=RestatementVerdict,
@@ -2211,7 +2223,7 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop):
 
 
 def run_restatement_gate(client, graph, glossary, workers, only=None,
-                         prime=True):
+                         prime=True, hints=None):
     """Judge every edge's proposition pair (reason text not needed, so
     unreasoned edges are covered too): causal edges for restatement,
     CONSTITUTIVE edges for same-level paraphrase (`check_constitutive_pair`).
@@ -2232,11 +2244,13 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
         if e["source"] not in glossary or e["target"] not in glossary:
             continue
         fn = check_constitutive_pair if strict else check_restatement
-        jobs[key] = (lambda e=e, fn=fn: _guard(
+        extra = {} if strict or not (hints or {}).get(frozenset(key)) else \
+            {"hint": hints[frozenset(key)]}
+        jobs[key] = (lambda e=e, fn=fn, extra=extra: _guard(
             {"check": "restatement_gate", "source": e["source"],
              "target": e["target"]},
             lambda: fn(client, e, glossary[e["source"]],
-                       glossary[e["target"]])))
+                       glossary[e["target"]], **extra)))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
@@ -3845,16 +3859,27 @@ claims AS STATED:
    reader could not take for granted? A weak but real process is NOT
    missing, nor is one the case's world makes ordinary.
 
+3. AGAINST THE SETTING. Does either half of the account — what follows
+   should X hold, or should it not — contradict THE CASE'S SETTING, given
+   after these instructions: it relies on something the setting says is
+   not so (the setting has an inquiry sitting on the loss, and one half
+   says nobody has cause to look into it)? Both halves happen inside the
+   setting.
+
 When in doubt, do not flag. Fill every field: reasoning (brief); nearby
 (true/false); nearby_why (one line, empty when false); missing
-(true/false); missing_why (one line, empty when false)."""
+(true/false); missing_why (one line, empty when false); setting
+(true/false); setting_why (one line, empty when false)."""
 
 
-def mechanism_case_system(glossary):
-    """The mechanism judge's system prompt: its instructions, then every
-    claim of the case — one prefix per sweep."""
+def mechanism_case_system(glossary, setting=None):
+    """The mechanism judge's system prompt: its instructions, the case's
+    setting (the World line), then every claim of the case — one prefix
+    per sweep."""
     from .describe import quote
-    return "\n".join([MECHANISM_SYSTEM, "", "THE CASE'S CLAIMS:",
+    return "\n".join([MECHANISM_SYSTEM, "",
+                      f"THE CASE'S SETTING: {setting or '(none given)'}", "",
+                      "THE CASE'S CLAIMS:",
                       *[f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]])
 
 
@@ -3870,7 +3895,7 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
     system = system or MECHANISM_SYSTEM
 
     def flags(v):
-        return {k for k in ("nearby", "missing") if getattr(v, k, False)}
+        return {k for k in ("nearby", "missing", "setting") if getattr(v, k, False)}
     confirmed, _u, vs = majority(
         lambda _i: client.structured(kind="qc_mechanism", schema=MechanismVerdict,
                                      system=system, user=user), flags)
@@ -3883,14 +3908,13 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
         return next((str(getattr(v, f"{k}_why", "") or "").strip() for v in vs
                      if getattr(v, k, False) and str(getattr(v, f"{k}_why", "") or "").strip()), "")
     out = {"check": "mechanism_gate", "source": s, "target": t,
-           "kind": "nearby" if "nearby" in on else "missing",
-           "relation": relation, "nearby": "nearby" in on,
-           "missing": "missing" in on}
-    if out["nearby"]:
-        out["nearby_why"] = why("nearby")
-    if out["missing"]:
-        out["missing_why"] = why("missing")
-    out["note"] = "; ".join(x for x in (out.get("nearby_why"), out.get("missing_why")) if x)
+           "kind": next(k for k in ("nearby", "missing", "setting") if k in on),
+           "relation": relation, **{k: k in on for k in ("nearby", "missing", "setting")}}
+    for k in ("nearby", "missing", "setting"):
+        if out[k]:
+            out[f"{k}_why"] = why(k)
+    out["note"] = "; ".join(x for x in (out.get("nearby_why"), out.get("missing_why"),
+                                       out.get("setting_why")) if x)
     if not confirmed:
         return {**out, "advisory": True,
                 "note": f"flag NOT confirmed ({out['note']}) — advisory only"}
@@ -3898,12 +3922,12 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
 
 
 def run_mechanism_gate(client, glossary, relations, workers, only=None,
-                       prime=True):
+                       prime=True, setting=None):
     """Judge every written link account (`relations` {(s, t): text}) whose
     two claims are written — `check_mechanism`, one system prompt for the
     sweep. `only` restricts to the given (s, t) keys. Returns (checked
     keys, failures)."""
-    system = mechanism_case_system(glossary)
+    system = mechanism_case_system(glossary, setting)
     jobs = {}
     for (s, t), text in relations.items():
         if s not in glossary or t not in glossary or not text:
@@ -4248,7 +4272,10 @@ the other), carrier (the FEWEST words that carry it — a name, a phrase, a
 figure — quoted exactly from one of the two texts; quote a whole claim only
 when the link is that claim's whole subject, not any words in it) and
 carrier_in (the id of the claim whose text holds those words: the claim
-under test's or the other's). Leave links empty when nothing links them."""
+under test's or the other's) and excludes (true only when the two CANNOT
+BOTH HOLD — every way one holds makes the other false: a mill that stood
+idle the whole week, against flour it ground that week). Leave links empty when nothing links
+them."""
 
 
 def _descendants(children, a):
@@ -4340,7 +4367,7 @@ def isolation_user(node_id, prop, held, unknown, targets, noun="claim",
 
 def check_isolation(client, node_id, glossary, held, unknown, targets,
                     system=None, hyp_id=None, kind="qc_isolation", noun="claim",
-                    quote_held=False):
+                    quote_held=False, hints=None):
     """Blind-judge one claim against every target at once (`held`, `unknown`,
     `targets`: one `isolation_contexts` row). A link counts only when it
     names a target and quotes a carrier; each (claim, target) pair is
@@ -4351,6 +4378,9 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
     system = system or isolation_case_system(glossary, hyp_id)
     user = isolation_user(node_id, glossary[node_id], held, unknown, targets,
                           noun=noun, held_texts=glossary if quote_held else None)
+    if hints:
+        user += "\n\n" + "\n".join(_hint_line(f"{node_id} and {o}: {h}")
+                                    for o, h in sorted(hints.items()))
     tset = set(targets)
 
     def links(v):
@@ -4367,7 +4397,8 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
                          and low not in str(glossary[node_id]).lower()
                          else node_id)
             out.setdefault(o, {"other": o, "inference": x.inference.strip(),
-                               "carrier": carrier, "carrier_in": where})
+                               "carrier": carrier, "carrier_in": where,
+                               "excludes": bool(getattr(x, "excludes", False))})
         return out
 
     confirmed, _u, vs = majority(
@@ -4389,6 +4420,10 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
                 votes[where] = votes.get(where, 0) + 1
                 carriers.setdefault(where, ls[o]["carrier"])
         row["votes"], row["carriers"] = votes, carriers
+        # "cannot both hold" stands when most judgments taken say so (2 of
+        # 2, 2 of 3), as the link itself does
+        row["excludes"] = sum(1 for ls in every
+                              if ls.get(o, {}).get("excludes")) >= 2
     out = []
     for done in (True, False):
         rows = [r for o, r in sorted(first.items()) if (o in confirmed) == done]
@@ -4407,7 +4442,7 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
 
 
 def run_isolation_gate(client, graph, glossary, workers, only=None,
-                       prime=True, contexts=None):
+                       prime=True, contexts=None, hints=None):
     """Gate every claim with targets against them (`check_isolation`), one
     system prompt for the whole pass. `only` restricts to the given claim
     ids; `contexts` is `isolation_contexts(graph)` when the caller already
@@ -4422,10 +4457,11 @@ def run_isolation_gate(client, graph, glossary, workers, only=None,
         targets = [t for t in targets if t in glossary]
         if not targets:
             continue
-        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets: _guard(
+        mine = {o: h for o, h in ((hints or {}).get(a) or {}).items() if o in targets}
+        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets, mine=mine: _guard(
             {"check": "isolation_gate", "node": a},
             lambda: check_isolation(client, a, glossary, held, unknown, targets,
-                                    system=system, hyp_id=hyp)))
+                                    system=system, hyp_id=hyp, hints=mine)))
     res = _pmap(jobs, workers, prime=prime)
     fails = []
     for r in res.values():          # a list of failures, or a gate_error dict
@@ -4580,8 +4616,10 @@ Fill EVERY field: reasoning (brief) and links — one per entry to check that
 the entry under test informs or is informed by, each with other (its id
 exactly as listed), inference (one line: what a reader would infer about the
 one from the other), carrier (the FEWEST words that carry it, quoted exactly
-from one of the two entries) and carrier_in (the id of the entry holding
-those words). Leave links empty when nothing links them."""
+from one of the two entries), carrier_in (the id of the entry holding
+those words) and excludes (true only when the two CANNOT BOTH HOLD — every
+way one holds makes the other false: a mill that stood idle the whole week,
+against flour it ground that week). Leave links empty when nothing links them."""
 
 
 def run_plan_isolation(client, graph, entries, workers, only=None):
@@ -4756,8 +4794,8 @@ different items (two home ports, two different vessel types, two ranks
 for one person).
 
 Fill EVERY field of the structured output: reasoning (brief), entities
-(name, kind, setting, mentions), conflicts (entity, note; empty when
-none)."""
+(name, kind, setting, mentions), conflicts (entity, items — the tags of
+the items in conflict, exactly as given —, note; empty when none)."""
 
 
 def build_entity_register(client, items, world="", hypothesis=""):
@@ -4801,14 +4839,59 @@ def entity_shared_sources(register):
     return out
 
 
-def entity_name_warnings(register, strand_of=None):
+_TAG_RE = re.compile(r"[\w-]+(?:/(?:evidence|source|blurb))?")
+
+
+def conflict_tags(c, ids):
+    """The item tags a register conflict involves: its `items`, else the
+    tags its note names (a register read before `items` existed) — only
+    those of the case's claims `ids`."""
+    tags = list(getattr(c, "items", None) or []) or _TAG_RE.findall(getattr(c, "note", "") or "")
+    return [t for t in dict.fromkeys(tags) if _tag_node(t) in ids]
+
+
+def own_report_counter(c, ids, lowers):
+    """Whether a register conflict is a claim against its OWN report where
+    that report lowers the claim (`lowers`: the claims whose report on file
+    lowers their odds) — counter-evidence by design, no conflict (s437 and
+    Junction 9 reviews). One whose report should raise its claim stays."""
+    tags = conflict_tags(c, ids)
+    claims = {_tag_node(t) for t in tags}
+    return (len(claims) == 1 and any(t.endswith("/evidence") for t in tags)
+            and next(iter(claims)) in lowers)
+
+
+def conflict_pairs(register, ids):
+    """{frozenset of two claims: note} for every register conflict that
+    sets two DIFFERENT claims (or their reports) against each other — the
+    hints the "cannot both hold" questions get (the isolation gate for an
+    unlinked pair, the restatement gate for a linked one). s437: the
+    register named the proxy poll against the polling-day hall in its first
+    reading; no check heard it."""
+    out = {}
+    for c in (register.conflicts if register else []):
+        claims = sorted({_tag_node(t) for t in conflict_tags(c, ids)})
+        for i, a in enumerate(claims):
+            for b in claims[i + 1:]:
+                line = f"{c.entity}: {c.note}".strip()
+                k = frozenset((a, b))
+                out[k] = f"{out[k]}; {line}" if k in out else line
+    return out
+
+
+def entity_name_warnings(register, strand_of=None, lowers=()):
     """Warnings from the register: every conflict it lists (one thing under
-    incompatible names or attributes), and every invented thing (not of the
-    shared scene) mentioned in items of two or more strands (`strand_of`:
-    node id -> strand label)."""
+    incompatible names or attributes) but a claim against its own report
+    that lowers it (`own_report_counter`), and every invented thing (not of
+    the shared scene) mentioned in items of two or more strands
+    (`strand_of`: node id -> strand label)."""
+    ids = set(strand_of or ()) | {_tag_node(t) for c in (register.conflicts if register else [])
+                                  for t in (getattr(c, "items", None) or [])}
     out = [{"check": "entity_names", "kind": "name_conflict", "entity": c.entity,
+            "items": conflict_tags(c, ids),
             "note": c.note or "incompatible names or attributes"}
-           for c in (register.conflicts if register else [])]
+           for c in (register.conflicts if register else [])
+           if not own_report_counter(c, ids, set(lowers))]
     for e in (register.entities if register else []):
         if e.setting or not strand_of:
             continue

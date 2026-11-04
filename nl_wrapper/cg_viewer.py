@@ -134,7 +134,7 @@ ISSUE_KINDS = {
     "plan_fidelity_gate": ("Plan fidelity", "Measured, never repaired. Each claim should still state the fact its stage-1 plan entry planned; a departure lists what changed."),
     # text checks
     "edge_gate": ("Link strength", "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers."),
-    "mechanism_gate": ("Link mechanism", "A link's account must be about the two claims as stated (not a nearby version of either) and give a way the cause brings the outcome about."),
+    "mechanism_gate": ("Link mechanism", "A link's account must be about the two claims as stated (not a nearby version of either), give a way the cause brings the outcome about, and keep both its halves inside the case's setting."),
     "link_consistency_gate": ("Link consistency", "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact."),
     "credence_gate": ("Starting credence", "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band."),
     "evidence_gate": ("Report strength", "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor."),

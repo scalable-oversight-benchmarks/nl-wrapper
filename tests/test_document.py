@@ -520,11 +520,12 @@ def test_document_write_back_and_sidecar():
     for part, rec in grp["parts"].items():                    # constitutive
         part_dec = edges[(part, grp["target"])]["metadata"]["decorations"]
         assert part_dec["template"] == rec["template"]
-    for gt in gold["gates"]:                                  # gate: names its cause
+    for gt in gold["gates"]:                    # gate: names itself and its cause
         dec = edges[(gt["node"], gt["target"])]["metadata"]["decorations"]
-        assert dec["fuzzy"].startswith("While the gate holds, should “")
+        assert "the gate" not in dec["fuzzy"]
         assert dec["fuzzy"].startswith(
-            f"While the gate holds, should {describe.quote(res['glossary'][gt['source']])} hold, ")
+            f"While {describe.quote(res['glossary'][gt['node']])} holds, should "
+            f"{describe.quote(res['glossary'][gt['source']])} hold, ")
     for cid, ev in gold["evidence"].items():                  # evidence: LR+ and its bearing
         dec = edges[(cid, ev["id"])]["metadata"]["decorations"]
         assert dec["fuzzy"].startswith("Given this, ")

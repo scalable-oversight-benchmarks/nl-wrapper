@@ -565,6 +565,10 @@ def _route_mechanism(d, f):
     if f.get("missing"):
         bits.append("they give no way the cause as stated brings the outcome "
                     f"about ({f.get('missing_why', '')})")
+    if f.get("setting"):
+        bits.append("one of them relies on something the case's setting says "
+                    f"is not so ({f.get('setting_why', '')}); both happen inside "
+                    f"the setting")
     return [(("reason", key), f"mechanism:{f.get('kind', 'mechanism')}",
              f"- edge {key[0]} -> {key[1]}: a blind judge read your clauses "
              f"as follows — {'; and '.join(bits)}. Rewrite them about the two "
@@ -1062,6 +1066,13 @@ def _isolation_carrier(d, f, x):
 def _isolation_item(d, f, x, nn):
     a, held = f["node"], list(f.get("held") or ())
     partner = x["other"] if nn == a else a
+    if x.get("excludes"):
+        return (("prop", nn), f"exclusion:{partner}",
+                f"- your proposition for {nn} and the one for {partner} "
+                f"({d.glossary.get(partner, '')!r}) cannot both hold: "
+                f"{x.get('inference', '')} — carried by {x.get('carrier', '')!r}. "
+                f"The case lets both hold together; change only the words that "
+                f"rule the other out, so the two can both be true.{KEEP}{d.terr(nn)}")
     known = (f"with whether {', '.join(held)} "
              f"{'holds' if len(held) == 1 else 'hold'} already known "
              f"(either way), " if held else "even with nothing else known, ")
@@ -1081,7 +1092,8 @@ def _run_isolation(d, cl, gl, only, prime):
     fingerprint: `_iso_fp`)."""
     keys, fails = qc_checks.run_isolation_gate(cl, d.graph, gl, d.workers,
                                                only=only, prime=prime,
-                                               contexts=d.iso_ctx)
+                                               contexts=d.iso_ctx,
+                                               hints=_iso_hints(d))
     errored = {f.get("node") for f in fails if f.get("kind") == "gate_error"}
     linked = defaultdict(set)
     for f in fails:
@@ -1104,7 +1116,20 @@ def _iso_fp(d, k, gl):
     return (gl.get(k),
             tuple((a, gl.get(a)) for a in d.iso_anc.get(k, ())),
             tuple((p, gl.get(p)) for p in
-                  (getattr(d, "iso_partners", None) or {}).get(k, ())))
+                  (getattr(d, "iso_partners", None) or {}).get(k, ())),
+            tuple(sorted(_iso_hints(d).get(k, {}).items())))
+
+
+def _iso_hints(d):
+    """{claim: {target: note}} — the register's conflicts between a claim and
+    one of its isolation targets, handed to that claim's judgment."""
+    out = {}
+    for pair, note in (getattr(d, "conflict_hints", None) or {}).items():
+        a, b = sorted(pair)
+        for x, y in ((a, b), (b, a)):
+            if y in (d.iso_ctx.get(x) or ((), (), ()))[2]:
+                out.setdefault(x, {})[y] = note
+    return out
 
 
 # ── fixes: a finding's alternative edits and the texts its judgment read ────
@@ -1387,13 +1412,16 @@ NODE_GATES = (
     _Gate("restatement", "restatement gate", "edges",
           "decorate:2b-restatement-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_gate(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
+              cl, d.graph, gl, d.workers, only=only, prime=prime,
+              hints=d.conflict_hints),
           universe=lambda d, gl: {
               (e["source"], e["target"]) for e in d.graph["edges"]
               if e["source"] in gl and e["target"] in gl}
           | {k for k in d.conj_pairs if k[0] in gl and k[1] in gl},
           fkey=_pair,
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1])),
+          # a register conflict hint is part of what the judgment saw
+          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
+                               d.conflict_hints.get(frozenset(k))),
           route=_route_restatement, advisory=True),
     # the collider family the co-parent gate cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
@@ -1492,7 +1520,8 @@ TEXT_GATES = (
     _Gate("mechanism", "mechanism gate", "link accounts",
           "decorate:4f-mechanism-gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_gate(
-              cl, gl, d.relations, d.workers, only=only, prime=prime),
+              cl, gl, d.relations, d.workers, only=only, prime=prime,
+              setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: {k for k in d.relations
                                   if k[0] in gl and k[1] in gl},
           fkey=_pair,
@@ -1590,6 +1619,29 @@ MEASURE_ONLY_GATES = {"isolation", "plan_fidelity"}
 
 #: gates that report advisories only, by design (never a repairable finding)
 ADVISORY_ONLY_GATES = {"cause_order"}
+
+
+def _measure_only(f):
+    """A confirmed finding of a gate that never repairs, as it is reported:
+    an advisory flag marked "measure_only" — except the links of two claims
+    that CANNOT BOTH HOLD (`excludes`, decided by the judgments' majority),
+    which stay a finding of kind "exclusion": a case that allows both is
+    incoherent (s437 review, C2: a proxy poll with no station on the day
+    beside boxes carted from the polling-day hall)."""
+    if f.get("kind") == "gate_error" or f.get("advisory"):
+        return [f]
+    ex = [x for x in f.get("links") or () if x.get("excludes")]
+    rest = [x for x in f.get("links") or () if not x.get("excludes")]
+    out = []
+    if ex:
+        out.append({**f, "links": ex, "kind": "exclusion",
+                    "note": "; ".join(f"{f['node']} and {x['other']} cannot both hold "
+                                      f"({x.get('inference', '')}): {x.get('carrier', '')!r} "
+                                      f"in {x.get('carrier_in', f['node'])}" for x in ex)})
+    if rest or not ex:
+        out.append({**f, **({"links": rest} if ex else {}),
+                    "advisory": True, "measure_only": True})
+    return out
 
 
 def end_of_phase(name):
@@ -1759,7 +1811,8 @@ ENTITY_SOURCES = _Det(
 ENTITY_NAMES = _Det(
     "entity_names", "entity-name check", "entities",
     check=lambda d, gl: [],
-    warnings=lambda d, gl: qc_checks.entity_name_warnings(d.entity_register, d.n2s),
+    warnings=lambda d, gl: qc_checks.entity_name_warnings(d.entity_register, d.n2s,
+                                                          lowers=d.report_lowers),
     count=lambda d, gl: len(d.entity_register.entities) if d.entity_register else 0,
     route=lambda d, f: [])
 
@@ -1843,7 +1896,7 @@ TEXT_DETS = (STALE_FRAMES, INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
 _REGISTER_DETS = {"entity_sources", "entity_names"}
 #: gates whose judgment reads the register (its cross-strand hints): in a
 #: pass they start once the register read is done, the rest alongside it
-_REGISTER_GATES = {"cluster"}
+_REGISTER_GATES = {"cluster", "restatement"}
 DETS = (*STEP1_DETS, *TEXT_DETS)
 
 # the persisted qc_report layout (see structure_qc_report)
@@ -1905,6 +1958,9 @@ class Decoration:
         # when a text it reads changed) and the cluster-gate hints it yields
         self.entity_register = None
         self.entity_hints = {}
+        # the register's conflicts between two claims: hints for the
+        # "cannot both hold" questions (isolation, restatement)
+        self.conflict_hints = {}
         self._register_fp = None
         self.report = {"mode": "fuzzy" if fuzzy else "nonfuzzy",
                        "semantics": C.SEMANTICS}
@@ -2363,6 +2419,16 @@ class Decoration:
             self.entity_register = reg
             self.entity_hints = qc_checks.entity_cluster_hints(
                 qc_checks.entity_name_warnings(reg, self.n2s))
+            self.conflict_hints = qc_checks.conflict_pairs(
+                reg, {*self.n2s, self.hyp_id})
+
+    @property
+    def report_lowers(self):
+        """The claims whose report on file lowers their odds — a register
+        conflict between such a claim and its report is counter-evidence."""
+        return {c for c, e in (self.graph.get("evidence") or {}).items()
+                if (e.get("factor") if e.get("factor") is not None
+                    else e.get("lr_plus", 1)) < 1}
 
     def register_names(self):
         """The case's named things under their canonical names (the entity
@@ -2600,9 +2666,7 @@ class Decoration:
             results = [(g, futs[g.name].result()) for g in live]
         for g, (ks, fails) in results:
             if g.name in MEASURE_ONLY_GATES:
-                for f in fails:
-                    if f.get("kind") != "gate_error" and not f.get("advisory"):
-                        f["advisory"] = f["measure_only"] = True
+                fails = [x for f in fails for x in _measure_only(f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
             fails, errs = _split_gate_errors(fails)
             fails, adv = _split_advisory(fails) if g.advisory else (fails, [])
@@ -2794,6 +2858,30 @@ class Decoration:
 
         def _akey(k):
             return tuple(k) if isinstance(k, list) else k
+        # the gates that never repair (`end_of_phase`), judged on the final
+        # texts; a claim judged before and not re-judged keeps its verdict
+        end_res, end_usage, excl_done = {}, [], False
+
+        def judge_end():
+            u0 = self.usage()
+            r = self._judge_pass([], end_gates, self.glossary, True)
+            for g in end_gates:
+                v = r.get(g.report_key)
+                if v is None:
+                    continue
+                prev = end_res.get(g.report_key)
+                if prev is not None:
+                    again = {_akey(x) for x in v.get("keys") or ()}
+                    for f in ("failures", "advisory", "gate_errors"):
+                        v[f] = ([x for x in prev.get(f) or ()
+                                 if _akey(g.fkey(x)) not in again]
+                                + list(v.get(f) or ()))
+                    v["keys"] = list({*map(_akey, prev.get("keys") or ()), *again})
+                    v["checked"] = len(v["keys"])
+                end_res[g.report_key] = v
+                adv_now[g.report_key] = {_akey(g.fkey(f)): f
+                                         for f in v.get("advisory") or ()}
+            end_usage.append(self.delta(u0, self.usage()))
         k = 0
         while True:
             k += 1
@@ -2829,6 +2917,29 @@ class Decoration:
                     extra, cap = waiting, cap + 1
                     rec["extra_round"] = sorted(waiting)
             if not todo or k > cap:
+                if end_gates and not excl_done:
+                    # the end-of-phase judgment; two claims it finds CANNOT
+                    # BOTH HOLD (`_measure_only`) get one repair round of
+                    # their own, then one more pass re-judges what changed
+                    excl_done = True
+                    self.ctx(f"{phase}:end")
+                    judge_end()
+                    ex = {n: v for n, v in end_res.items() if v["failures"]}
+                    if ex and max_rounds > 0:
+                        n_ex = sum(len(v["failures"]) for v in ex.values())
+                        self.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
+                                 + (f" [{summary}]" if summary else "")
+                                 + f", {adv} advisory — end of phase: {n_ex} "
+                                   f"claim(s) that cannot both hold with another: "
+                                   f"repairing them")
+                        self.ctx(f"{phase}:repair-{k}")
+                        rec.update(self._repair_round(phase, ex, [], end_gates,
+                                                      ratchet, planner))
+                        rec["exclusion_round"] = True
+                        rec["usage"] = self.delta(u, self.usage())
+                        rounds.append(rec)
+                        self.checkpoint(f"{phase}:{k}")
+                        continue
                 rec["usage"] = self.delta(u, self.usage())
                 rounds.append(rec)
                 self.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
@@ -2862,24 +2973,25 @@ class Decoration:
             rounds.append(rec)
             self.checkpoint(f"{phase}:{k}")
         if end_gates:
-            # the gates that never repair: one judgment, on the final texts
             self.ctx(f"{phase}:end")
-            u = self.usage()
-            res_end = self._judge_pass([], end_gates, self.glossary, True)
-            for g in end_gates:
-                v = res_end.get(g.report_key)
-                if v is not None:
-                    adv_now[g.report_key] = {_akey(g.fkey(f)): f
-                                             for f in v.get("advisory") or ()}
+            if any(r.get("exclusion_round") for r in rounds) or not excl_done:
+                judge_end()       # after the exclusion round: what it changed
+            res_end = end_res
             first, last = {**first, **res_end}, {**last, **res_end}
             rounds[-1].setdefault("advisory", {}).update(
                 {n: len(v["advisory"]) for n, v in res_end.items() if v.get("advisory")})
-            rounds[-1]["end_of_phase"] = {"checks": [g.name for g in end_gates],
-                                          "usage": self.delta(u, self.usage())}
-            self.say(f"{phase} end: judged once on the final texts — "
-                     + ", ".join(f"{g.title} {len(res_end.get(g.report_key, {}).get('advisory') or [])} advisory"
-                                 + (f" ({len(res_end[g.report_key]['gate_errors'])} judge error(s))"
-                                    if res_end.get(g.report_key, {}).get("gate_errors") else "")
+            rounds[-1]["end_of_phase"] = {
+                "checks": [g.name for g in end_gates],
+                "usage": ({k2: sum(x.get(k2, 0) for x in end_usage) for k2 in end_usage[0]}
+                          if end_usage else {})}
+            def end_line(v):
+                return (f"{len(v.get('advisory') or [])} advisory"
+                        + (f", {len(v['failures'])} that cannot both hold"
+                           if v.get("failures") else "")
+                        + (f" ({len(v['gate_errors'])} judge error(s))"
+                           if v.get("gate_errors") else ""))
+            self.say(f"{phase} end: judged on the final texts — "
+                     + ", ".join(f"{g.title} {end_line(res_end[g.report_key])}"
                                  for g in end_gates if g.report_key in res_end))
             self.checkpoint(f"{phase}:end")
         final_fixes = (edit_plan.merge(self.fixes(phase, last, dets, gates)[0])

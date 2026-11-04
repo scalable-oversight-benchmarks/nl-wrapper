@@ -57,6 +57,7 @@ def _clause(s):
 #: this, given this, …" in six evidence texts of the r3 lighthouse run)
 _FRAME_LEADS = re.compile(
     r"^(?:should the cause hold|should it not|while the gate holds"
+    r"|while\s+[“\"][^”\"]*[”\"]\s+holds"
     r"|should\s+[“\"][^”\"]*[”\"]\s+hold|given this|had it not been so)"
     r"\s*,\s*", re.IGNORECASE)
 
@@ -1076,10 +1077,11 @@ them on its own.
 
 For each listed gate write TWO clauses describing the modulated link
 WHILE THE GATE HOLDS, one per truth state of the cause. They are joined
-mechanically as 'While the gate holds, should “<the cause's claim>” hold,
-{if_true}. Should it not, {if_false}.', so the cause is named for you:
+mechanically as 'While “<the gate's claim>” holds, should “<the cause's
+claim>” hold, {if_true}. Should it not, {if_false}.', so the gate and the
+cause are named for you:
   - if_true: what the CAUSE turning out TRUE then does to the odds of the
-    outcome — completes "While the gate holds, should “<cause>” hold, …";
+    outcome — completes "While “<gate>” holds, should “<cause>” hold, …";
     land the stated band (for a switched-off link: the odds are left where
     they stand).
   - if_false: what the CAUSE turning out FALSE then does — completes
@@ -1110,18 +1112,21 @@ target ids exactly as given."""
 
 
 #: A gate text names the cause it modulates (user, 2026-10-13): the generic
-#: "Should the cause hold" read as the GATE on the gate's own edge.
-GATE_FRAME_TRUE = "While the gate holds, should {cause} hold, "
+#: "Should the cause hold" read as the GATE on the gate's own edge. It names
+#: the gate by its claim, as the template does (2026-11-04: "While the gate
+#: holds" put the model's vocabulary into the case, s437 review).
+GATE_FRAME_TRUE = "While {gate} holds, should {cause} hold, "
 GATE_FRAME_FALSE = "Should it not, "
 
 
-def assemble_gate_relation(cause_q, if_true, if_false):
-    """'While the gate holds, should “cause” hold, {if_true}. Should it not,
-    {if_false}.' — `cause_q` is the QUOTED claim of the cause whose link the
-    gate modulates; the two clauses are indexed by that cause's truth while
-    the gate holds."""
-    return (f"{GATE_FRAME_TRUE.format(cause=cause_q)}{_unframed(if_true)}. "
-            f"{GATE_FRAME_FALSE}{_unframed(if_false)}.")
+def assemble_gate_relation(cause_q, if_true, if_false, gate_q=None):
+    """'While “gate” holds, should “cause” hold, {if_true}. Should it not,
+    {if_false}.' — `gate_q` and `cause_q` are the QUOTED claims of the gate
+    and of the cause whose link it modulates; the two clauses are indexed by
+    that cause's truth while the gate holds. Without `gate_q` the gate is
+    "the gate" (a caller not yet passing it)."""
+    return (f"{GATE_FRAME_TRUE.format(gate=gate_q or 'the gate', cause=cause_q)}"
+            f"{_unframed(if_true)}. {GATE_FRAME_FALSE}{_unframed(if_false)}.")
 
 
 def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
@@ -1180,7 +1185,8 @@ def gate_texts_chunk(client, graph, chunk, glossary, topic, *, feedback=None,
                                "if_false": _unframed(x.if_false),
                                "text": assemble_gate_relation(
                                    describe.quote(glossary[key[1]]),
-                                   x.if_true, x.if_false)}
+                                   x.if_true, x.if_false,
+                                   gate_q=describe.quote(glossary[key[0]]))}
         pending -= set(result)
         if not pending:
             break

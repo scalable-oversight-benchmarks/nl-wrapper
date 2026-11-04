@@ -114,6 +114,9 @@ class PlanFlag(BaseModel):
     where: str
     other: str = ""
     note: str = ""
+    # a broken link's kind, set in code: "" (the entries do not carry it) or
+    # "borrowed" (an entry takes the linked slot's fact for granted)
+    kind: SkipJsonSchema[str] = ""
 
 
 class SubtopicAudit(BaseModel):
@@ -129,6 +132,7 @@ class SubtopicAudit(BaseModel):
     one_object: List[PlanFlag] = []
     cross_refs: List[PlanFlag] = []
     broken_links: List[PlanFlag] = []
+    borrowed: List[PlanFlag] = []
 
 
 class ShapeAudit(BaseModel):
@@ -147,6 +151,7 @@ class EntryAudit(BaseModel):
     reasoning: str
     cross_refs: List[PlanFlag] = []
     broken_links: List[PlanFlag] = []
+    borrowed: List[PlanFlag] = []
 
 
 class Topic(BaseModel):
@@ -455,6 +460,8 @@ class MechanismVerdict(BaseModel):
     nearby_why: str = ""
     missing: bool = False
     missing_why: str = ""
+    setting: bool = False   # a half of the account contradicts the setting
+    setting_why: str = ""
 
 
 class ConstituentLeak(BaseModel):
@@ -526,6 +533,7 @@ class IsolationLink(BaseModel):
     inference: str = ""     # what a careful reader would infer, one line
     carrier: str = ""       # the quoted words that carry it
     carrier_in: str = ""    # the id of the claim whose text holds them
+    excludes: bool = False  # the two cannot both hold
 
 
 class IsolationVerdict(BaseModel):
@@ -582,6 +590,7 @@ class Entity(BaseModel):
 
 class EntityConflict(BaseModel):
     entity: str             # the canonical name
+    items: List[str] = []   # the item tags of the texts in conflict
     note: str = ""          # the incompatible names or attributes
 
 

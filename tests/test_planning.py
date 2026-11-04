@@ -1331,6 +1331,53 @@ def test_stage1_judges_the_hypothesiss_definition_only_when_it_is_one(monkeypatc
     assert back["definitions"] == found
 
 
+def test_an_entry_that_borrows_a_linked_entrys_fact_is_a_finding():
+    """s437 review M1: n9 named "the corps' paid staff-sergeant", the fact of
+    its cause n10, so it could not hold were n10 to fail. The entry audit's
+    BORROWED FACTS question: confirmed by both judgments, it goes to the
+    borrowing slot as a broken link of kind "borrowed", kept apart from a
+    broken link on the same pair; one between unlinked slots is dropped."""
+    from nl_wrapper.schemas import PlanFlag
+    sk, plan = slots.sketch(G), _slot_plan()
+    flags = [PlanFlag(where="a1", other="a2", note="'the tide table's keeper'"),
+             PlanFlag(where="a1", other="b2", note="not linked")]
+
+    def stub(kind, schema, system, user):
+        return SubtopicAudit(reasoning="", borrowed=[x.model_copy() for x in flags])
+    _a, _o, _x, unconf, links = topic_select.audit_plan(
+        LLMClient(mock=stub), sk, "rc", plan, "entries")
+    assert [(x.where, x.other, x.kind) for x in links] == [("a1", "a2", "borrowed")]
+    found = _found(broken_links=links)
+    assert ("borrow", "a1", "a2") in topic_select._finding_keys(found)
+    line = topic_select.assign_changes(found, sk, plan)["by_slot"]["a1"][0]
+    assert line.startswith("a1's entry takes for granted what a2's asserts")
+    assert "must still read as possible were a2's to fail" in line
+    assert "3. BORROWED FACTS" in topic_select.ENTRY_AUDIT_SYSTEM
+    assert topic_select._n_links(found, True) == 1 and topic_select._n_links(found, False) == 0
+
+
+def test_link_rules_reach_the_planner_and_the_audit():
+    """s437 review: a held-off link the planner wrote as ruling its target
+    out (C2), a held-off consequence that read as a sign of the hypothesis
+    (C1), and present-tense standing arrangements beside past events."""
+    b, a = (" ".join(x.split()) for x in (topic_select.BRANCH_SYSTEM,
+                                          topic_select.ENTRY_AUDIT_SYSTEM))
+    assert "A link moves likelihood, never certainty" in b
+    assert "as a juror in this case" in b and "as a juror in this case" in a
+    assert "never takes a linked entry's fact for granted" in b
+    assert "ONE TENSE" in b
+    assert "cannot both hold (the cause rules its target out)" in a
+
+
+def test_entries_that_cannot_both_hold_weigh_double_and_say_so():
+    sk = slots.sketch(G)
+    pair = {("a1", "b2"): {"node": "a1", "other": "b2", "held": [], "inference": "i",
+                           "carrier": "w", "carrier_in": "a1", "excludes": True}}
+    f = _found(pairs=pair)
+    assert topic_select._weight(f, sk) == 2
+    assert "CANNOT BOTH HOLD" in topic_select._pair_line(sk, "a1", "b2", pair[("a1", "b2")])
+
+
 def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
     """The entry audit's third question: a drawn link the entries do not
     carry (replay 8: n13 'notes made out at the shed office' is no
