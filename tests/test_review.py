@@ -244,7 +244,7 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
     rep = res["qc_report"]["final_report"]
     assert rep["regressions"] == {} and rep["spill_over"] == {}
     # the final review read the case cold
-    assert "review" not in json.loads(R.strip_for_final(res["document"])).get("metadata", {})
+    assert "review" not in json.loads(R.strip_for_cold(res["document"])).get("metadata", {})
 
 
 @needs_pf
@@ -359,12 +359,18 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
     res = ReviewResult(verdict="not_ready", findings=[
         _finding(1, "critical", ReviewAction(type="rewrite_claim", items=[whole])),
         _finding(2, "major", ReviewAction(type="rewrite_claim", items=[parts[0]])),
-        _finding(3, "minor", ReviewAction(type="rewrite_claim", items=[leaf])),
+        _finding(3, "minor", ReviewAction(type="regen_credence", items=[leaf])),
+        # a minor finding's claim edit only removes words: admitted
+        _finding(4, "minor", ReviewAction(type="rewrite_claim", items=[leaf])),
+        # a definition member's minor edit is a rewrite_definition: refused
+        _finding(5, "minor", ReviewAction(type="rewrite_claim", items=[parts[1]])),
     ])
     _units, planned = R.prescreen(st, res)
     by = {p.finding.id: p for p in planned}
     assert by["F1"].action.type == by["F2"].action.type == "rewrite_definition"
     assert by["F3"].status == "record" and "critical or major" in by["F3"].reason
+    assert by["F4"].status == "pending" and R._subtract_only(by["F4"])
+    assert by["F5"].status == "record" and "critical or major" in by["F5"].reason
     era = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[ReviewFinding(
         id="E1", severity="major", category="era", items=[leaf],
         action=ReviewAction(type="rewrite_claim", items=[leaf]))]))[1][0]
@@ -649,7 +655,7 @@ def test_a_legal_add_edge_is_carried_out(plain_run, tmp_path):
     assert k[0] in {p.id for p in g[k[1]].parents}
     rec = st.edits[-1]
     assert rec["structure"][0]["action"] == "add_edge"
-    assert rec["impact"]["shift_bits"] <= R.MODEL_MAX_SHIFT_BITS
+    assert rec["impact"]["shift_bits"] <= R.MODEL_MAX_TOTAL_BITS
 
 
 @needs_pf
@@ -665,7 +671,7 @@ def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tm
     units, planned = _run(st, f)
     assert planned[0].action.type == "add_edge"
     assert [b.type for b, _fb in planned[0].alts] == ["rewrite_claim"]
-    monkeypatch.setattr(R, "MODEL_MAX_SHIFT_BITS", -1.0)
+    monkeypatch.setattr(R, "MODEL_MAX_TOTAL_BITS", -1.0)
     graph0, doc0, emap0 = st.d.graph, st.doc, set(st.d.emap)
     assert R.execute_unit(st, units[0]) is False
     assert "full-reveal" in planned[0].reason
@@ -716,7 +722,7 @@ def test_a_number_edit_over_the_impact_limit_fits_the_text_instead(plain_run, tm
     units, planned = _run(st, _finding(1, "critical", ReviewAction(
         type="flip_sign", items=list(k))))
     assert [b.type for b, _fb in planned[0].alts] == ["regen_relation"]
-    monkeypatch.setattr(R, "MODEL_MAX_SHIFT_BITS", -1.0)
+    monkeypatch.setattr(R, "MODEL_MAX_TOTAL_BITS", -1.0)
     assert R.execute_unit(st, units[0]) is False
     assert "full-reveal" in planned[0].reason and st.d.emap[k] == w0
     alts = R.alternative_units(st, planned)
@@ -736,7 +742,7 @@ def test_the_total_limit_counts_the_edits_already_committed(plain_run, tmp_path)
             type="shift_weight", items=[s, t],
             to_band=R.BAND_NAMES[cur + 1 if cur < 6 else cur - 1])))[0][0]
     assert R.execute_unit(st, shift(1, s1, t1))
-    assert st.edits[-1]["impact"]["round_shift_bits"] <= R.MODEL_MAX_SHIFT_BITS
+    assert st.edits[-1]["impact"]["round_shift_bits"] <= R.MODEL_MAX_TOTAL_BITS
     st.h_start = 0.001                   # as if earlier edits had moved it far
     u = shift(2, s2, t2)
     assert R.execute_unit(st, u) is False and "the review so far" in u[0].reason
@@ -1229,18 +1235,18 @@ def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
     from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import (
+        ColdReviewFinding,
+        ColdReviewResult,
         ConfirmVerdict,
-        FinalReviewFinding,
-        FinalReviewResult,
         MergeLink,
         MergeResult,
     )
     doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
     base = pipeline.oracle_mock(json.loads(doc))
-    cold = FinalReviewResult(verdict="not_ready", findings=[
-        FinalReviewFinding(id="F1", severity="major", category="mechanism", items=["A0->A1"],
+    cold = ColdReviewResult(verdict="not_ready", findings=[
+        ColdReviewFinding(id="F1", severity="major", category="mechanism", items=["A0->A1"],
                            why_it_misleads="a clue, not a cause"),
-        FinalReviewFinding(id="F2", severity="major", category="prose", items=["K"],
+        ColdReviewFinding(id="F2", severity="major", category="prose", items=["K"],
                            why_it_misleads="a twin of an editing finding")])
     added = ReviewFinding(id="F1", severity="major", category="mechanism", items=["A0->A1"],
                           why_it_misleads="a clue, not a cause",
@@ -1249,7 +1255,7 @@ def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
 
     def mock(kind, schema, system, user):
         calls.append(kind)
-        if kind == "review" and schema is FinalReviewResult:
+        if kind == "review" and schema is ColdReviewResult:
             return cold
         if kind == "review_merge":
             first = re.search(r"^- (F\d+) ", user.split("EDITING REVIEW'S FINDINGS:")[1],
@@ -1389,14 +1395,14 @@ def _rounds_client(doc, final_finding=True):
     finding (so the rounds go on) and a record of every prompt."""
     from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
-    from nl_wrapper.schemas import FinalReviewFinding, FinalReviewResult
+    from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
     base = pipeline.oracle_mock(json.loads(doc))
     calls = []
 
     def mock(kind, schema, system, user):
         calls.append((kind, getattr(schema, "__name__", ""), user))
-        if kind == "review" and schema is FinalReviewResult and final_finding:
-            return FinalReviewResult(verdict="not_ready", findings=[FinalReviewFinding(
+        if kind == "review" and schema is ColdReviewResult and final_finding:
+            return ColdReviewResult(verdict="not_ready", findings=[ColdReviewFinding(
                 id="F1", severity="major", category="claim_meaning", items=["K"],
                 why_it_misleads="still reads as a verdict")])
         return base(kind=kind, schema=schema, system=system, user=user)
@@ -1409,16 +1415,18 @@ def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
     doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
     client, calls = _rounds_client(doc)
     out = tmp_path / "rv"
-    res = R.review_folder(plain_run, client, out=out, log=lambda *_: None)
+    res = R.review_folder(plain_run, client, out=out, log=lambda *_: None, rounds=3)
     rv = res["review"]
     assert [r["round"] for r in rv["rounds"]] == [1, 2, 3]
     assert rv["stopped"] == "the round cap (3)"
     assert len(rv["earlier_rounds"]) == 2
     for k in (1, 2, 3):
-        assert (out / f"round-{k}" / "review.json").exists()
-    # one independent read in round 1; later rounds reuse the previous
-    # round's final review as theirs
-    finals = [c for c in calls if c[0] == "review" and c[1] == "FinalReviewResult"]
+        # a round's summary is a round summary, never a "final" review
+        assert (out / f"round-{k}" / "round-summary.json").exists()
+        assert not (out / f"round-{k}" / "final-review.json").exists()
+    # one cold review beside round 1's editing review; later rounds reuse
+    # the previous round's cold review after its edits
+    finals = [c for c in calls if c[0] == "review" and c[1] == "ColdReviewResult"]
     edits = [c for c in calls if c[0] == "review" and c[1] == "ReviewResult"]
     assert len(finals) == 4 and len(edits) == 3
     assert "EARLIER ROUNDS" not in edits[0][2]
@@ -1464,3 +1472,248 @@ def test_a_finished_round_is_reused_on_resume(plain_run, tmp_path):
                             resume=True)
     assert calls == [] and again["document"] == first["document"]
     assert again["review"]["rounds"] == first["review"]["rounds"]
+
+
+@needs_pf
+def test_a_finding_the_cold_review_rated_higher_is_confirmed_and_edited(plain_run, tmp_path):
+    """Junction 9 n7 (2026-11-02): major in every cold review, minor in
+    every editing review, so never edited. The cold severity and the
+    merge's edit go to the confirmation, which decides."""
+    from nl_wrapper import pipeline
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import (
+        ColdReviewFinding,
+        ColdReviewResult,
+        ConfirmVerdict,
+        MergeLink,
+        MergeResult,
+    )
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    base = pipeline.oracle_mock(json.loads(doc))
+    cold = ColdReviewResult(verdict="not_ready", findings=[
+        ColdReviewFinding(id="C1", severity="major", category="prose", items=["K"],
+                          why_it_misleads="reads as a verdict"),
+        ColdReviewFinding(id="C2", severity="critical", category="prose", items=["K"],
+                          why_it_misleads="the same, rated critical")])
+    fix = ReviewAction(type="regen_credence", items=["K"], rationale="at major")
+
+    def mock(kind, schema, system, user, real_after=True):
+        if kind == "review" and schema is ColdReviewResult:
+            return cold
+        if kind == "review_merge":
+            minor = re.search(r"^- (F\d+) \(minor, prose\)",
+                              user.split("EDITING REVIEW'S FINDINGS:")[1], flags=re.M).group(1)
+            flip = re.search(r"^- (F\d+) \(critical, sign\)",
+                             user.split("EDITING REVIEW'S FINDINGS:")[1], flags=re.M).group(1)
+            return MergeResult(duplicates=[
+                MergeLink(cold_id="C1", same_as=minor, action=fix),
+                MergeLink(cold_id="C2", same_as=flip)])      # not more severe: no dispute
+        if kind == "review_confirm" and "reads as a verdict" not in user and \
+                "(minor, prose)" not in user and "regen_credence" in user:
+            return ConfirmVerdict(real=True, severity="major")
+        return base(kind=kind, schema=schema, system=system, user=user)
+    res = R.review_folder(plain_run, LLMClient(mock=mock), out=tmp_path / "h",
+                          report_only=True, log=lambda *_: None)
+    r1 = res["review"]["round1"]
+    disputes = r1["hybrid"]["severity_disputes"]
+    (fid, dsp), = disputes.items()
+    assert dsp["editing"] == "minor" and dsp["cold"] == "major"
+    assert dsp["outcome"] == "confirmed major"
+    f = next(x for x in r1["findings"] if x["id"] == fid)
+    assert f["severity"] == "major" and f["action"]["type"] == "regen_credence"
+    assert r1["hybrid"]["confirmation"][fid]["real"]
+
+
+def test_a_dispute_not_confirmed_gives_the_editing_review_its_edit_back():
+    from nl_wrapper.schemas import ReviewFinding
+    f = ReviewFinding(id="F1", severity="minor", action=ReviewAction(type="record"))
+    result = ReviewResult(verdict="not_ready", findings=[f])
+    rec = {"severity_disputes": {"F1": {"cold": "major", "editing": "minor",
+                                        "action_before": f.action.model_dump(),
+                                        "fallback_before": ReviewAction().model_dump()}}}
+    f.severity, f.action = "major", ReviewAction(type="regen_credence", items=["K"])
+    rec["confirmation"] = {"F1": {"real": True, "severity": "minor"}}
+    R._settle_disputes(result, rec)
+    assert f.action.type == "record" and f.severity == "major"
+    assert rec["severity_disputes"]["F1"]["outcome"] == "confirmed only minor"
+    f.action = ReviewAction(type="regen_credence", items=["K"])
+    rec["confirmation"] = {"F1": {"real": False, "severity": None}}
+    R._settle_disputes(result, rec)
+    assert f.action.type == "record" and f.severity == "minor"
+
+
+@needs_pf
+def test_a_claim_rewrite_fits_the_reports_observation_to_the_words_it_lost(
+        plain_run, tmp_path, monkeypatch):
+    """Junction 9 n7 (2026-11-02): the claim lost its buffers; its report
+    kept "refitted under the later fittings programme"."""
+    st = _state(plain_run, tmp_path)
+    x = next(n for n in st.d.evidence_texts if n in st.d.owner and n != st.d.hyp_id)
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    seen = []
+    real = R.fit_report_to_claim
+
+    def spy(st_, x_, instruction):
+        seen.append(instruction)
+        return real(st_, x_, instruction)
+    monkeypatch.setattr(R, "fit_report_to_claim", spy)
+    before = st.d.glossary[x] + " fitted with long-travel buffers"
+    st.d.evidence_texts[x] = dict(st.d.evidence_texts[x])
+    R._claim_cascade(st, x, {}, before=before)
+    assert seen and "no longer says: buffer, fitted, long-travel" in seen[0]
+    seen.clear()
+    st.written.clear()
+    R._claim_cascade(st, x, {}, before=st.d.glossary[x])    # nothing lost: effect only
+    assert not seen
+
+
+
+@needs_pf
+@pytest.mark.parametrize("new_words", [False, True])
+def test_a_minor_findings_claim_edit_only_removes_words(plain_run, tmp_path, monkeypatch,
+                                                        new_words):
+    st = _state(plain_run, tmp_path)
+    x = "K"
+    words = st.d.glossary[x].rstrip(".").split()
+    after = " ".join(words[:-1] + (["obsidian"] if new_words else [])) + "."
+    seen = []
+
+    def edit(cid, only, feedback, *a, **kw):
+        seen.append(feedback)
+        ann = st.d.annotations[cid]
+        return ann.model_copy(update={"propositions": [
+            q.model_copy(update={"proposition": after}) if q.node_id == x else q
+            for q in ann.propositions]})
+    monkeypatch.setattr(st.d, "reannotate", edit)
+    monkeypatch.setattr(R, "_recheck", lambda st_, g, k: ([], [], False))
+    units, _ = _run(st, _finding(1, "minor", ReviewAction(type="rewrite_claim", items=[x])))
+    ok = R.execute_unit(st, units[0])
+    assert "replace nothing and add nothing" in seen[0]
+    if new_words:
+        assert not ok and "only removes words" in units[0][0].reason
+    else:
+        assert ok and st.d.glossary[x] == after
+        assert st.edits[-1]["claim_checks"][x]["kind"] == "subtractive"
+
+
+def _lone_gate(st):
+    g = next((k[0] for k in st.d.gate_keys if R._gate_cluster(st.d, k[0]) == {k[0]}), None)
+    if g is None:
+        pytest.skip("no gate alone in its cluster in this graph")
+    return g
+
+
+def _replacing(st, monkeypatch, *, acts_alone=False, ties=(), flagged=None):
+    """Mocks for a replace_fact unit: the claim-edit check finds new
+    content (and `ties`), the gate-alone judge answers `acts_alone`, and the
+    re-checks pass except `flagged` (a check name)."""
+    from nl_wrapper.schemas import ClaimEditCheck, GateAloneVerdict
+    seen, asked = [], []
+    real_rean, real = st.d.reannotate, st.d.client._mock
+
+    def spy(cid, only, feedback, *a, **kw):
+        seen.append(feedback)
+        return real_rean(cid, only, feedback, *a, **kw)
+
+    def mock(kind, schema, system, user):
+        if kind == "review_claim_edit":
+            return ClaimEditCheck(kind="additive", new_content="a seniority list",
+                                  ties=list(ties))
+        if kind == "review_gate_alone":
+            asked.append(user)
+            return GateAloneVerdict(acts_alone=acts_alone, reason="the same subject")
+        return real(kind=kind, schema=schema, system=system, user=user)
+    monkeypatch.setattr(st.d, "reannotate", spy)
+    st.d.client._mock = mock
+    rechecked = []
+
+    def recheck(st_, name, key):
+        rechecked.append(name)
+        if name == flagged:
+            return [f"- {name}: flagged"], [{"note": f"{name} flagged"}], False
+        return [], [], False
+    monkeypatch.setattr(R, "_recheck", recheck)
+    return seen, asked, rechecked
+
+
+@needs_pf
+def test_replace_fact_is_for_a_gate_alone_in_its_cluster_only(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    leaf = next(n for n in st.d.glossary if n != st.d.hyp_id
+                and not any(k[0] == n for k in st.d.gate_keys))
+    assert "gate claim only" in R.check_action(
+        st, ReviewAction(type="replace_fact", items=[leaf]))
+    crowded = next((k[0] for k in st.d.gate_keys
+                    if R._gate_cluster(st.d, k[0]) != {k[0]}), None)
+    if crowded:
+        assert "alone in its cluster" in R.check_action(
+            st, ReviewAction(type="replace_fact", items=[crowded]))
+    g = _lone_gate(st)
+    assert R.check_action(st, ReviewAction(type="replace_fact", items=[g])) is None
+
+
+@needs_pf
+def test_replace_fact_on_a_gate_is_judged_again_inside_the_edit(plain_run, tmp_path,
+                                                                monkeypatch):
+    st = _state(plain_run, tmp_path)
+    g = _lone_gate(st)
+    st.d.planned = {**(st.d.planned or {}), g: "the material planned for the gate"}
+    seen, asked, rechecked = _replacing(st, monkeypatch)
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="replace_fact", items=[g])))
+    assert R.execute_unit(st, units[0]), units[0][0].reason
+    assert "still changes how strongly its link's cause" in seen[0]
+    assert "the material planned for the gate" not in seen[0]      # no plan anchor
+    chk = st.edits[-1]["claim_checks"][g]
+    assert chk["kind"] == "replacing" and chk["new_content"] == "a seniority list"
+    assert {"gate_family", "gate_text"} <= set(rechecked)
+    assert asked and "While G holds, the link is" in asked[0]
+    assert f'"{st.d.glossary[g]}"' in asked[0]
+
+
+@needs_pf
+@pytest.mark.parametrize("how, why", [
+    ({"acts_alone": True}, "by itself"),
+    ({"flagged": "gate_family"}, "gate_family check"),
+    ({"ties": ["H"]}, "ties it to H"),
+])
+def test_a_replaced_gate_that_fails_a_check_is_undone(plain_run, tmp_path, monkeypatch,
+                                                      how, why):
+    st = _state(plain_run, tmp_path)
+    g = _lone_gate(st)
+    gl0, rel0 = dict(st.d.glossary), dict(st.d.relations)
+    _replacing(st, monkeypatch, **how)
+    units, _ = _run(st, _finding(1, "major", ReviewAction(type="replace_fact", items=[g])))
+    assert not R.execute_unit(st, units[0]) and why in units[0][0].reason
+    assert st.d.glossary == gl0 and st.d.relations == rel0
+
+
+@needs_pf
+def test_a_cross_branch_finding_is_edited_only_by_a_quoted_claim_edit(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    a, b = "K", next(n for n in st.d.glossary if n not in ("K", st.d.hyp_id))
+    st.record_only_pairs = [(a, b)]
+    k = next(iter(st.d.relations))
+
+    def f(i, action, quote="the shared embankment"):
+        return ReviewFinding(id=f"F{i}", severity="major", category="hidden_link",
+                             items=[a, b], quote=quote, action=action)
+    _units, planned = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[
+        f(1, ReviewAction(type="rewrite_claim", items=[a])),
+        f(2, ReviewAction(type="rewrite_claim", items=[b]), quote=""),
+        f(3, ReviewAction(type="regen_relation", items=list(k)))]))
+    by = {p.finding.id: p for p in planned}
+    assert by["F1"].status == "pending"
+    assert by["F2"].status == "record" and "quoted words" in by["F2"].reason
+    assert by["F3"].status == "record" and "compares whole branches" in by["F3"].reason
+
+
+def test_the_ledger_drops_what_is_not_a_defect():
+    ids = {"n3", "n4"}
+    own = {"kind": "name_conflict", "note": "n3 has two gangs; n3/evidence has one crane"}
+    two = {"kind": "name_conflict", "note": "n3 has two gangs; n4 has one crane"}
+    assert R._not_a_defect("entity_names", own, ids)
+    assert not R._not_a_defect("entity_names", two, ids)
+    assert R._not_a_defect("observation_overlap",
+                           {"level": "warning", "own_instrument": "house"}, ids)
+    assert not R._not_a_defect("observation_overlap",
+                               {"level": "failure", "own_instrument": None}, ids)

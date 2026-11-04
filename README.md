@@ -358,19 +358,20 @@ Two principles govern every edit:
 
 | Step | Calls | What happens |
 |---|---|---|
-| set-up | 0 | Save the pre-review document; re-run the screens on the final text; number every residual and advisory the pipeline left (P1, P2, …) — variety warnings made only of scale wording are dropped and each check's remaining warnings folded into one entry; compute which edits are legal where |
-| review | 2 + 1 + ~2 per finding | **Hybrid** (`--single` for one call): the editing review — one model with the whole graph JSON, the [rubric](nl_wrapper/graph-review-rubric.md) (Parts A and B) and the pipeline's findings, returning a verdict, a stance on every P entry, and findings each with ONE edit and an optional fallback — and, in parallel, an independent read (Part A only, no pipeline findings, the graph stripped of its notes). One merge call adds the independent read's new findings (X1, X2, …) with edits chosen as the editing review chooses them. Then every critical or major finding that proposes an edit is confirmed on its own: two judgments, a third on a split; it takes the severity most of its confirming judgments gave (the milder on a tie), and one not confirmed is recorded, never edited. One read finds about half the problems and severity drifts between reads (Junction 9: four reads, ~23 distinct issues, 11–13 each) |
+| set-up | 0 | Save the pre-review document; re-run the screens on the final text; number every residual and advisory the pipeline left (P1, P2, …). Some warnings are dropped: variety warnings made only of scale wording; an observation that repeats its claim's words but names its own instrument; a name conflict between a claim and its own report (counter-evidence, not a defect). Each check's remaining warnings are folded into one entry. Compute which edits are legal where |
+| review | 2 + 1 + ~2 per finding | **Hybrid** (`--single` for one call): the editing review — one model with the whole graph JSON, the [rubric](nl_wrapper/graph-review-rubric.md) (Parts A and B) and the pipeline's findings, returning a verdict, a stance on every P entry, and findings each with ONE edit and an optional fallback — and, in parallel, a **cold review** (Part A only, no pipeline findings, the graph stripped of its notes). One merge call adds the cold review's new findings (X1, X2, …) with edits chosen as the editing review chooses them. A defect both raised but the cold review rated more severe takes the cold review's severity and the merge's edit for it, and goes to confirmation like the rest. Then every critical or major finding that proposes an edit is confirmed on its own: two judgments, a third on a split; it takes the severity most of its confirming judgments gave (the milder on a tie), and one not confirmed is recorded, never edited. A disputed finding not confirmed at critical or major gets the editing review's own edit back. One read finds about half the problems and severity drifts between reads (Junction 9: four reads, ~23 distinct issues, 11–13 each) |
 | pre-screen | 0 | Refuse what is illegal (taking the fallback), merge edits that touch one item, refuse contradictory edits on one number, admit within the limits by priority |
 | permission | 1–3 per edit | A second opinion on each edit (the majority rule); a defect the hybrid review confirmed is not judged again, only the edit; a refused edit is recorded, and so is one whose check errored — no verdict, no edit |
 | stage and commit | ~10–25 | Each edit is staged on a copy with the texts it needs; it is committed only when ALL of it succeeded — a failed edit leaves no trace, is logged in full, and carries over. After a claim rewrite every link at the claim is judged again: a link that now reads the other way from its number, or a check that errors, fails the edit. Every link account the edit wrote is judged by the mechanism check: flagged, it is rewritten once with the judge's reading, and flagged again (or no verdict) fails the edit. A claim rewrite takes replacement words from the claim's stage-1 slot entry where the words at fault drifted off it, and leaves the rest of the claim as written. Each text is rewritten at most ONCE in the round, with every finding about it — labelled critical / major / minor, recorded and over-the-limit ones included — as its feedback |
-| sweep ∥ final review | ~40–80 + 1 | In parallel and independently: every pipeline check once over the new graph, and a fresh review that sees only the new graph and Part A of the rubric. The sweep is incremental: each check re-judges only the items whose inputs changed since the pipeline signed them off (its own fingerprint — the item's text and the texts its judgment reads) and the items the pipeline left flagged; the others keep the pipeline's verdict, their advisory flags carried over. Isolation re-judges every claim, since an edit anywhere can change it |
+| sweep ∥ cold review | ~40–80 + 1 | In parallel and independently: every pipeline check once over the new graph, and a cold review that sees only the new graph and Part A of the rubric. The sweep is incremental: each check re-judges only the items whose inputs changed since the pipeline signed them off (its own fingerprint — the item's text and the texts its judgment reads) and the items the pipeline left flagged; the others keep the pipeline's verdict, their advisory flags carried over. Isolation re-judges every claim, since an edit anywhere can change it |
 | report | 0 | The round's findings fixed / persisting / not attempted; regressions (edited items newly flagged); spill-over (untouched items newly flagged); band words left by design |
 
 That is one **round**. The review then runs again on its own output, up
-to 3 rounds (`--rounds`, `--review-rounds`). Round k+1 reads round k's
-reviewed case. Its pipeline findings are round k's sweep. Its independent
-read is round k's final review (the same Part A read of the same text, so
-no new call). The editing review and the merge also see what earlier
+to 2 rounds (`--rounds`, `--review-rounds`). Round k+1 reads round k's
+reviewed case. Its pipeline findings are round k's sweep. Its cold review
+is round k's cold review after the edits (the same Part A read of the same
+text, so no new call). Only the last round's results are the **final
+review** of the whole structure. The editing review and the merge also see what earlier
 rounds did: the committed edits, and each finding left unedited with its
 reason. What the rounds carry, enforced in code:
 
@@ -392,11 +393,16 @@ reason. What the rounds carry, enforced in code:
 The one-rewrite-per-text rule and the edit limits apply per round.
 
 The review stops after a round when any of these holds:
-- the final review raised no critical or major finding;
+- the round's cold review after the edits raised no critical or major
+  finding;
 - the round committed no edit;
 - every critical or major finding left is one an earlier round refused,
   failed or recorded (same category, an item in common);
-- 3 rounds have run.
+- 2 rounds have run.
+
+(On Junction 9, three rounds committed 7, 3 and 2 edits. Every round left
+four critical or major findings, and the ones that came back each round
+were blocked by the rules, not by too few attempts.)
 
 **The edits** (the reviewer names a target band, never a raw number):
 
@@ -404,30 +410,31 @@ The review stops after a round when any of these holds:
 |---|---|---|
 | number edits (preferred; ≤ 10) | `shift_weight` (a link to a band at most 2 steps away), `swap_weights` (two same-direction causes of one outcome), `shift_report` (a report to a band at most 4 steps away: its reading follows the observation, not its scale word; the shifted report is then read by the report check, and one that reads two or more steps from its new number hands the finding to a shift to the step it reads at, within 4 steps of the old number), `flip_sign`, `flip_report` | Critical or major findings only. The number is set near the band's median, with seeded noise inside the band. Every weight edit moves the outcome's baseline so its **starting credence does not change** (checked to 1e-9). The written account is kept; its strength words follow the new number — a shifted or swapped link's two halves (a minimal edit of the strength words only), a shifted report's "Given this, …" sentence (the scale word and nothing else: a clause that gives a reason is refused) — because, kept, the old words pin a blind reading to the old number (the Junction 9 band-word test: 4 of 8 shifted halves read two or more steps under the new number with the old words, none with the new); templates and numeric texts follow the new number. Flips only on a clear sign mismatch between the text, read with its claims, and the number; their direction words are then fixed. Allowed on the hypothesis's links too. Held to the full-reveal limit below; over it, the text is fitted to the number instead (the reviewer's text fallback, else the link's account or the report's observation) |
 | edge texts (no limit) | `regen_relation`, `regen_gate_text`, `regen_part_text`, `regen_report_effect` | Through the pipeline's own writers, the finding as feedback. `regen_report_effect` writes a bare strength sentence at the report's current step and the report check then reads the report: one that reads at another step (once its sentence carries strength only, the observation decides) fails the edit and hands the finding to a `shift_report` — the reviewer's, else one to the step the check read |
-| restricted (≤ 5) | `regen_credence`, `regen_observation`, `rewrite_claim`, `rewrite_definition` | Texts other texts were written against: critical or major findings only, never on the hypothesis. A claim rewrite rewrites every edge text around it and re-checks its starting-credence text and report in the same step. It changes only the words at fault and may remove or replace words, never add content: when it brings in new words, one check (the majority rule) asks whether they add content or tie the claim to another beyond the case's links, and either fails the edit. A definition rewrite is the same passage edit with the same check, then sanity-checked (the definition check) and fixed again before its cascade. In the cascade a report that no longer fits its reworded claim is fitted by a minimal edit that keeps its source and what it observed |
+| restricted (≤ 5) | `regen_credence`, `regen_observation`, `rewrite_claim`, `replace_fact`, `rewrite_definition` | Texts other texts were written against: critical or major findings only, never on the hypothesis. The exception: a minor finding may get a `rewrite_claim` that only REMOVES words (a borrowed object's reference); one that brings in any word fails. `replace_fact` is for a gate claim alone in its cluster whose fault IS the fact it asserts, where removing the words leaves nothing (Junction 9's n11, on its outcome's own subject): only the words the finding names are replaced, with a different fact; the new content is allowed, but a tie to another claim fails it, and the plan anchor is off. Inside the edit, after its cascade, the gate is judged again — the gate-family check, the gate-text check, a gate-alone judge (does it move the outcome apart from the link?) and its report's strength — and any flag or missing verdict undoes the edit. Not on other claims: a new fact there can break the causal links the claim sits in while their numbers stay. A claim rewrite rewrites every edge text around it and re-checks its starting-credence text and report in the same step. It changes only the words at fault and may remove or replace words, never add content: when it brings in new words, one check (the majority rule) asks whether they add content or tie the claim to another beyond the case's links, and either fails the edit. A definition rewrite is the same passage edit with the same check, then sanity-checked (the definition check) and fixed again before its cascade. In the cascade a report that no longer fits its reworded claim is fitted by a minimal edit that keeps its source and what it observed. When the rewrite took words out of the claim, the report's observation is always fitted to the claim as it now stands, not only its strength sentence |
 | structure, carried out (≤ 2) | `add_edge` (a link within one branch, with its account written; the outcome's other link accounts are judged again and rewritten when they lean on the new cause), `delete_node` (a claim with its report and every link at it) | Critical or major findings only, after a legality check. Every claim keeps its starting credence; held to the full-reveal limit below, and over it the fallback runs |
 | structure, proposals only | `delete_edge`, `delete_part`, `delete_gate` | Checked for legality and recorded with the findings each would resolve — never carried out. A proposed `delete_gate` always comes with a rewrite of that gate's text, which is carried out |
 | `record` | | No edit; the finding is reported |
 
 Enforced in code, not only asked of the reviewer: number and restricted
 edits only on critical or major findings; a `rewrite_claim` on a
-definition's whole or part becomes a `rewrite_definition`; findings that
-compare whole branches, era findings and insinuation findings are recorded
-only (the report counts the last two, to decide later whether they get
-edits); a stance on every automated finding (one follow-up call for any
+definition's whole or part becomes a `rewrite_definition`; a finding that
+ties claims of two branches gets only a claim edit (`rewrite_claim` or
+`replace_fact`) on the words it quotes, and is recorded otherwise; era
+findings and insinuation findings are recorded only (the report counts
+them, to decide later whether they get edits); a stance on every automated finding (one follow-up call for any
 left out); flips only past the permission check's sign question.
 
 **The full-reveal limit.** The numbers are the answer key. Every number or
 structure edit is measured by the hypothesis's credence where the game
-ends (every claim revealed, the reports as observed): a unit may move it
-by at most 1 bit of log-odds. All the review's committed edits together,
-every round's, may move it by at most 1.5 bits against the pipeline's
-graph. Over either limit, the unit fails and the finding's text edit is
-tried instead. (The per-unit limit started at 0.5 bits; on Junction 9
-that blocked the faint → moderate shift the reviewers asked for on the
-hypothesis's most direct cause, 0.59 bits. The total is meant to leave
-room for edits that push and pull. If the rounds spend it all in one
-direction, it will be lowered.)
+ends (every claim revealed, the reports as observed). All the review's
+committed edits together, every round's, may move it by at most 1.5 bits
+of log-odds against the pipeline's graph. Over that limit, the unit fails
+and the finding's text edit is tried instead. There is no limit on a
+single edit. A per-edit limit (0.5 bits, then 1) was dropped: on Junction
+9 it refused the n9→n0 swap at 1.11 bits while all three rounds together
+had moved the hypothesis 0.06 bits. The total is meant to leave room for
+edits that push and pull. If the rounds spend it all in one direction, it
+will be lowered.
 
 Priority within a limit: severity, then the smaller change (counted from
 the graph: a number or an edge text is 1, a claim-side text 3, a rewrite's
@@ -454,21 +461,23 @@ annotation calls.
 `metadata.review` (verdict, every edit of every round with its numbers
 before and after — the generator's numbers stay recoverable — the plan
 entries the review replaced, and the structure proposals);
-edited items carry `metadata.review_edited`; the final review's findings
-and the sweep's issues join `metadata.unresolved`. The deliverables are
+edited items carry `metadata.review_edited`; the last cold review's
+findings and the sweep's issues join `metadata.unresolved`. The deliverables are
 `reviewed-graph.json` and `final-review.json` / `final-review.md`: every
-finding still standing — the final review's cold read of the reviewed
-graph, the pipeline checks still flagging (persisting, newly flagged on
+finding still standing — the last cold review of the reviewed graph, the
+pipeline checks still flagging (persisting, newly flagged on
 edited items, newly flagged elsewhere), the last round's findings not
 fixed with the reason each was not, the structure proposals, and a table
 of the rounds with the reason the review stopped. `review.json` holds
 everything: the last round's review result and plan (pre-screen,
-permission, commit or failure log per edit), the sweep, the final review
-and the report, every round's edits, and the earlier rounds' full
-records; `review.md` is the readable digest. Each round's own record
-(and its reviewed graph) is in `round-k/`. A
+permission, commit or failure log per edit), the sweep, the cold review
+after the edits and the report, every round's edits, and the earlier
+rounds' full records; `review.md` is the readable digest. Each round's own
+record, its reviewed graph and its `round-summary.json` / `.md` are in
+`round-k/`. A
 report-only or `--cold` run edits nothing, so it writes no reviewed graph
-and no final review: its findings are in `review.json` and `review.md`.
+and no final-review files: its findings are in `review.json` and
+`review.md`.
 
 **Cost**, a 20-claim graph: roughly 80–150 calls a round on top of the
 pipeline, most of them the edits' own texts and checks and the sweep (20
@@ -480,7 +489,7 @@ effort.
 the run's checkpoint). Each round saves in its own `round-k/` folder:
 - the review result and each permission verdict, as they arrive;
 - the state after the edits;
-- the sweep and the final review;
+- the sweep and the cold review after the edits;
 - once the round is done, everything the next round needs.
 
 `--resume` skips whatever is saved: a finished round is not re-run. A
@@ -530,7 +539,7 @@ python -m nl_wrapper <document.json> [options]
                             stage-1 slot entry, once at the end of the claim
                             phase (reported, never repaired; default on)
   --review                  the whole-graph review as a last stage (default off)
-  --review-rounds N         at most N review rounds (default 3)
+  --review-rounds N         at most N review rounds (default 2)
   --review-seed N           seed of the noise in the numbers a review shift sets
   --mock                    offline oracle, no API key
   --env-file PATH           credentials from a KEY=VALUE file
@@ -601,7 +610,7 @@ retries with backoff, and progress is checkpointed after every QC pass.
 | `reasons` | relation, starting-credence, report, gate and part-text writers |
 | `gating` | gate effects and their wording |
 | `decoration`, `edit_plan` | stages 3–5: every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
-| `review` | the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the final review, the report; the standalone CLI |
+| `review` | the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the cold review, the round loop, the report; the standalone CLI |
 | `qc` | the screens and judged checks |
 | `calibration` | bands, reserved words, implied conditionals |
 | `describe` | templates and numeric sentences |

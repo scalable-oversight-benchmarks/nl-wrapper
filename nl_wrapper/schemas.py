@@ -636,7 +636,7 @@ class ReviewResult(BaseModel):
     findings: List[ReviewFinding] = []
 
 
-class FinalReviewFinding(BaseModel):
+class ColdReviewFinding(BaseModel):
     id: str
     severity: str
     category: str = "other"
@@ -646,12 +646,17 @@ class FinalReviewFinding(BaseModel):
 
 
 class MergeLink(BaseModel):
-    cold_id: str            # the independent read's finding
+    cold_id: str            # the cold review's finding
     same_as: str            # the editing review's finding it duplicates
+    # when the cold review rated the defect MORE severe than the editing
+    # review: the edit at the cold review's severity (the confirmation
+    # judges then decide the severity; 2026-11-02)
+    action: ReviewAction = ReviewAction()
+    fallback: ReviewAction = ReviewAction()
 
 
 class MergeResult(BaseModel):
-    """The hybrid review's merge (2026-11-02): the independent read's
+    """The hybrid review's merge (2026-11-02): the cold review's
     findings, each either a duplicate of an editing-review finding or added
     with an action of its own (ids X1, X2, …)."""
     duplicates: List[MergeLink] = []
@@ -667,11 +672,20 @@ class ConfirmVerdict(BaseModel):
     reason: str = ""
 
 
-class FinalReviewResult(BaseModel):
-    """The final review (step 7b): judging only."""
+class GateAloneVerdict(BaseModel):
+    """The review's gate-alone judge on a replaced gate claim (2026-11-04):
+    apart from changing how its link's cause acts, does the gate by itself
+    move the outcome? Every field REQUIRED: no answer is never a pass."""
+    acts_alone: bool
+    reason: str
+
+
+class ColdReviewResult(BaseModel):
+    """A cold review: rubric Part A, no pipeline findings, judging only —
+    beside the editing review, and after each round's edits."""
     verdict: str
     case_map_notes: str = ""
-    findings: List[FinalReviewFinding] = []
+    findings: List[ColdReviewFinding] = []
 
 
 class PermissionVerdict(BaseModel):

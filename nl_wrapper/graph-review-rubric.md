@@ -442,9 +442,12 @@ conclude.
   numbered in another) appear here as advisories: the pipeline records
   them by design rather than repairing them, and they are yours to judge.
   For every entry, ENDORSE it (then you may act on it) or DISMISS it, with a
-  reason. Findings that compare whole branches are recorded only, and so
-  are era findings (category `era`) and insinuation findings (category
-  `insinuation`): no edit acts on them for now. Report them all the same.
+  reason. A finding that ties claims of different branches is edited only
+  by a claim edit (`rewrite_claim` or `replace_fact`) on the claim whose
+  words carry the tie: quote those words; any other edit on it is
+  recorded. Era findings (category `era`) and insinuation findings
+  (category `insinuation`) are recorded only: no edit acts on them for
+  now. Report them all the same.
 - **A legality index:** per item, which actions are allowed.
 
 ## B2. How to fix: numbers first
@@ -498,16 +501,18 @@ of one cause read out of order are fixed with `shift_weight`.
 | `regen_part_text(p→w)` | a definition part's text |
 | `regen_report_effect(x)` | the report's "Given this, …" clause; use when it adds facts of its own (A6.12); when the observation alone supports a different step, `shift_report` comes first (the clause then follows the new number) |
 
-**Restricted edits** (critical or major findings only, when nothing above
-resolves them; at most 5; never the hypothesis's own statement or
-starting-credence text):
+**Restricted edits** (critical or major findings only — except a
+`rewrite_claim` that only removes words — when nothing above resolves
+them; at most 5; never the hypothesis's own statement or starting-credence
+text):
 
 | Action | Changes |
 |---|---|
 | `regen_credence(x)` | x's starting-credence text |
 | `regen_observation(x)` | x's report: its observation and effect clause. Also the way to separate two reports that observe the same object. |
-| `rewrite_claim(x)` | x's statement, as the smallest change; every link text around x is rewritten to fit |
-| `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), followed by a check that the whole structure still reads right. Target the member at fault; never fold the parts' content into the whole: the whole stays a different fact from each part (A4) |
+| `rewrite_claim(x)` | x's statement, as the smallest change; every link text around x is rewritten to fit. For a MINOR finding it may only REMOVE words (a borrowed object's reference, an insinuating detail): an edit that brings in any word is refused |
+| `replace_fact(g)` | ONLY a gate claim alone in its cluster: the fact it asserts, where the fault IS that fact — the gate is on its outcome's own subject, so taking the words out leaves nothing (Junction 9 n11: "posted by the chief signal engineer's headquarters establishment" against relay work "booked to the headquarters gangs"). Only the words the finding names are replaced, with a different fact of the same kind that still changes how strongly its link's cause acts and says nothing else about the outcome or the cause (a new fact is allowed here, a tie is not); the gate's checks and its report are judged again before the edit is kept. Name in your rationale the words to replace and what kind of fact replaces them |
+| `rewrite_definition(target)` | a definition's whole or one part, as a passage edit like a claim rewrite (below), followed by a check that the whole structure still reads right. Target the member at fault; never fold the parts' content into the whole: the whole stays a different fact from each part (A4). A whole whose wording covers MORE ways than its parts give (it would hold in ways none of them is) is narrowed to them: the model holds it almost only through its parts (Port Eldin n17, "a paid place changed hands", read as almost always true against three named changes) |
 
 A claim rewrite is the LAST resort among these. Every other claim in the
 case is read against x's wording, so new words in x can tie it to claims

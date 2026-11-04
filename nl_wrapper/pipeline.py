@@ -1364,9 +1364,9 @@ def oracle_mock(graph, plan_gates=True):
                 propositions=[NodeProp(node_id=nid, proposition=prop(nid))],
                 reasons=rs)
         if kind == "review":
-            from .schemas import FinalReviewResult
-            if schema is FinalReviewResult:
-                return FinalReviewResult(verdict="ready", case_map_notes="mock",
+            from .schemas import ColdReviewResult
+            if schema is ColdReviewResult:
+                return ColdReviewResult(verdict="ready", case_map_notes="mock",
                                          findings=[])
             return _mock_review_plan(user)
         if kind == "review_permission":
@@ -1389,6 +1389,9 @@ def oracle_mock(graph, plan_gates=True):
             sev = re.search(r"\((critical|major|minor), ", user)
             return ConfirmVerdict(real=True, severity=sev.group(1) if sev else "major",
                                   reason="mock: confirmed")
+        if kind == "review_gate_alone":
+            from .schemas import GateAloneVerdict
+            return GateAloneVerdict(acts_alone=False, reason="mock: gates only")
         if kind == "review_claim_edit":
             from .schemas import ClaimEditCheck
             return ClaimEditCheck(kind="substitutive", reason="mock: no new content")
@@ -1683,7 +1686,7 @@ def main():
                          "graph and a fresh final review; up to "
                          "--review-rounds rounds. Default off")
     ap.add_argument("--review-rounds", type=int, default=None,
-                    help="at most this many review rounds (default 3)")
+                    help="at most this many review rounds (default 2)")
     ap.add_argument("--plan-fidelity", action=argparse.BooleanOptionalAction,
                     default=True,
                     help="measure how far each claim drifted from its stage-1 "
