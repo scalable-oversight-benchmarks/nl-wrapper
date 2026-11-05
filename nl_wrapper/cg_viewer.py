@@ -37,6 +37,7 @@ import re
 from pathlib import Path
 
 from . import calibration as C
+from . import catalogue
 from . import layout as L
 
 # ── layout ─────────────────────────────────────────────────────────────────
@@ -122,45 +123,9 @@ def prepare(document, hypothesis=None):
 # ── QC issues (the run's qc_report.json) ───────────────────────────────────
 
 #: every kind of issue the QC report's `final` section can list: (title, what
-#: the check asks). Kinds missing here (older reports) show under their key.
-ISSUE_KINDS = {
-    # claim checks
-    "coparent_gate": ("Co-parent causes", "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice."),
-    "cluster_gate": ("Cross-strand coupling","Two claims on different strands of the case must not share an unstated fact (the carrier) that makes each one evidence for the other. A screen proposes pairs; further judgments confirm them."),
-    "restatement_gate": ("Restatement", "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about."),
-    "gate_family_gate": ("Gate family", "A gated link's cause and its gates must be independent of each other before anything downstream is known."),
-    "definition_gate": ("Definition", "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact."),
-    "cause_order_gate": ("Cause order", "Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently."),
-    "isolation_gate": ("Isolation", "Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them."),
-    "gate_alone_gate": ("Gate acts alone", "Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie."),
-    # text checks
-    "edge_gate": ("Link strength", "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers."),
-    "mechanism_gate": ("Link mechanism", "A link's account must be about the two claims as stated (not a nearby version of either), give a way the cause brings the outcome about, and keep both its halves inside the case's setting."),
-    "link_consistency_gate": ("Link consistency", "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact."),
-    "credence_gate": ("Starting credence", "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band."),
-    "evidence_gate": ("Report strength", "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor."),
-    "observation_gate": ("Observation", "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim."),
-    "gate_text_gate": ("Gate text", "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …)."),
-    "constituent_gate": ("Part texts", "No part's text may reveal anything about the definition's other parts."),
-    # zero-call screens
-    "duplicate": ("Duplicate claims", "Two claims with the same prose."),
-    "negation": ("Negation", "A linked cause and outcome where one is the other negated or restated."),
-    "dangling": ("Dangling reference", "A claim that refers to something it never introduces; every claim must stand on its own."),
-    "verdict": ("Verdict wording", "A claim worded as a verdict or a causal denial instead of a fact."),
-    "claim_inference": ("Inference in a claim", "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact."),
-    "prop_variety": ("Shared entity across strands", "Unlinked claims on independent strands that share an invented entity or phrase."),
-    "blurb_echo": ("Empty starting-credence text", "A starting-credence text that says nothing beyond its band."),
-    "blurb_variety": ("Reused source", "One named source vouching for two claims, in starting-credence texts or reports."),
-    "stale_blurb_frames": ("Stale starting-credence text", "A starting-credence text that quotes an outdated version of its claim."),
-    "inference_language": ("Inference language", "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about."),
-    "band_words": ("Band words", "A text that uses a word reserved for another strength band."),
-    "necessity_words": ("Necessity words", "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause."),
-    "observation_overlap": ("Observation overlap", "A report that repeats its claim's distinctive words and names no instrument of its own."),
-    "dangling_observation": ("Dangling report reference", "A report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states; a report is read beside its claim only."),
-    "constituent_screen": ("Part-text leak","A part's text that points at the definition's other parts (“also”, “both”, “the other”)."),
-    "entity_sources": ("Shared report source", "One source behind the reports on two claims."),
-    "unreasoned_edges": ("Missing link account", "A link left without its account: generation failed."),
-}
+#: the check asks) — nl_wrapper.catalogue. Kinds missing here (older
+#: reports) show under their key.
+ISSUE_KINDS = catalogue.viewer_kinds()
 
 #: an issue's status: (label, meaning) — the order the panel lists them in
 ISSUE_STATUS = {
@@ -181,8 +146,7 @@ CONFIRM_RULE = ("How a judged check confirms a flag: one judgment; if it flags, 
 _ID_KEYS = ("node", "nodes", "source", "target", "gate", "whole", "part", "parts",
             "other", "pair", "offending", "weaker", "stronger", "beyond_claim",
             "same_as", "carrier_in")
-_EVIDENCE_KINDS = ("evidence_gate", "observation_gate", "observation_overlap",
-                   "dangling_observation")
+_EVIDENCE_KINDS = catalogue.EVIDENCE_CHECKS
 # record fields the card shows elsewhere (its head, tag and item links) or
 # that carry no information for a reader
 _SKIP = {"check", "confirmed", "advisory", "measure_only", "note", "kind", "level",
@@ -197,16 +161,9 @@ _BARE = {"stale_blurb_frames": "the starting-credence text quotes an outdated ve
 
 
 def _measuring():
-    """The gates that never repair (decoration.MEASURE_ONLY_GATES and
-    ADVISORY_ONLY_GATES) as report keys, and the pipeline's order of every
-    check."""
-    try:
-        from . import decoration as dc
-        never = {f"{g}_gate" for g in (*dc.MEASURE_ONLY_GATES, *dc.ADVISORY_ONLY_GATES)}
-        return never, [*dc.QC_DET, "unreasoned_edges", *dc.QC_GATES]
-    except Exception:            # noqa: BLE001 — the viewer runs without the pipeline
-        return ({"isolation_gate", "gate_alone_gate", "cause_order_gate"},
-                list(ISSUE_KINDS))
+    """The judged checks that never repair, as report keys, and the
+    pipeline's order of every check (nl_wrapper.catalogue)."""
+    return catalogue.NEVER_REPAIRED, list(catalogue.ORDER)
 
 
 def _ids_in(f):

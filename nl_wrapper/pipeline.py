@@ -23,7 +23,7 @@ import random
 import time
 from pathlib import Path
 
-from . import annotate, causal_graph, describe, pf_core, reasons, structure, topic_select
+from . import annotate, catalogue, causal_graph, describe, pf_core, reasons, structure, topic_select
 from . import calibration as C
 from . import layout as L
 from .client import DEFAULT_MODELS, ModelRouter
@@ -735,8 +735,7 @@ def write_document(loaded, gold, log=None, qc_final=None, setting=None):
 
 #: checks whose node-level findings concern a claim's OBSERVATION: they mark
 #: the claim -> evidence edge, which carries the report's decorations
-_EVIDENCE_CHECKS = ("evidence_gate", "observation_gate", "observation_overlap",
-                    "dangling_observation")
+_EVIDENCE_CHECKS = catalogue.EVIDENCE_CHECKS
 
 
 def issue_targets(check, f):

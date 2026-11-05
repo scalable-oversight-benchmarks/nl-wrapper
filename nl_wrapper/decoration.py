@@ -26,7 +26,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from . import annotate, edit_plan, gating, reasons, slots, strands, structure
+from . import annotate, catalogue, edit_plan, gating, reasons, slots, strands, structure
 from . import calibration as C
 from . import qc as qc_checks
 from .client import warm_wait
@@ -1730,14 +1730,13 @@ def item_name(k):
     k = _hk(k)
     return "->".join(map(str, k)) if isinstance(k, tuple) else str(k)
 
-#: gates judged and REPORTED but never repaired: every confirmed finding is
-#: an advisory flag marked "measure_only" (user, 2026-10-27: the isolation
-#: check moved to the stage-1 plan entries — the claim-level gate measures
-#: what the plan check misses, without the churn its repairs caused)
-MEASURE_ONLY_GATES = {"isolation", "gate_alone"}
-
-#: gates that report advisories only, by design (never a repairable finding)
-ADVISORY_ONLY_GATES = {"cause_order"}
+#: gates judged and REPORTED but never repaired (nl_wrapper.catalogue):
+#: measured only — every confirmed finding is an advisory flag marked
+#: "measure_only" (user, 2026-10-27: the isolation check moved to the
+#: stage-1 plan entries — the claim-level gate measures what the plan check
+#: misses, without the churn its repairs caused) — or advisory by design
+MEASURE_ONLY_GATES = catalogue.MEASURE_ONLY_GATES
+ADVISORY_ONLY_GATES = catalogue.ADVISORY_ONLY_GATES
 
 
 def _measure_only(f):
@@ -2018,11 +2017,8 @@ _REGISTER_GATES = {"cluster", "restatement"}
 DETS = (*STEP1_DETS, *TEXT_DETS)
 
 # the persisted qc_report layout (see structure_qc_report)
-QC_DET = ("duplicate", "negation", "dangling", "verdict", "claim_inference", "prop_variety",
-          "blurb_echo", "blurb_variety", "stale_blurb_frames", "inference_language",
-          "band_words", "necessity_words", "observation_overlap", "dangling_observation",
-          "constituent_screen", "entity_sources", "entity_names",
-          "prose_warnings")
+QC_DET = tuple(c for c in catalogue.ORDER
+               if not c.endswith("_gate") and c != "unreasoned_edges")
 QC_GATES = tuple(g.report_key for g in GATES)
 QC_META = ("semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")

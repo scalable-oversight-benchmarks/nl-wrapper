@@ -155,3 +155,20 @@ def test_the_review_merges_under_one_identity(decorated):
     assert f["counts"]["by_severity"] == {"major": 1, "ungraded": 1}
     assert "Changes: links renumbered 1. n" in issues.render_md(f)
     assert cg_viewer.issues_from_file(f, {"edges": {}})["counts"]["unresolved"] == 2
+
+
+def test_the_catalogue_names_every_check_stage2_runs():
+    """nl_wrapper.catalogue holds what each check is; stage 2's rows say
+    which checks run. They must agree: every screen and judged check has a
+    catalogue row, in the pipeline's order, and every public kind a row
+    names is defined."""
+    from nl_wrapper import catalogue, decoration
+    assert catalogue.ORDER == [*decoration.QC_DET, "unreasoned_edges", *decoration.QC_GATES]
+    assert {d.name for d in decoration.DETS} <= set(catalogue.CHECKS)
+    assert {g.report_key for g in decoration.GATES} == {
+        c for c in catalogue.CHECKS if c.endswith("_gate")}
+    assert {g.name for g in decoration.GATES} >= (catalogue.MEASURE_ONLY_GATES
+                                                 | catalogue.ADVISORY_ONLY_GATES)
+    assert all(x.kind in catalogue.KINDS for x in catalogue.CHECKS.values() if x.kind)
+    assert {issues.kind_of("observation_gate", {"kind": k}) for k in ("bears_beyond", "restates")} \
+        <= set(catalogue.KINDS)

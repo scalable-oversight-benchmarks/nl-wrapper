@@ -1,4 +1,3 @@
-# ruff: noqa: E501 — the kinds table
 """The issues file for outsiders (`nl-wrapper/issues`, version 1): what is
 still wrong with a decorated graph, for someone running debates or judges
 on it — not someone tuning the pipeline. Format: docs/issues-format.md.
@@ -17,7 +16,9 @@ and merges its findings through `identity`). The outsider files, named
 import json
 import re
 
+from . import catalogue
 from . import layout as L
+from .catalogue import EXCLUDED, GROUPS, KINDS, RETIRED, kind_of
 
 FORMAT, VERSION = "nl-wrapper/issues", 1
 
@@ -51,105 +52,12 @@ JUDGMENT_RULE = ("A judged check confirms a flag when two judgments agree (2 of 
                  "an issue. Rule-based screens need no judgment: what they find is "
                  "confirmed.")
 
-GROUPS = {
-    "numbers": ("Text and numbers",
-                "The text conveys a different strength or direction than the number "
-                "behind it, so a judge reading the text reaches a different answer."),
-    "independence": ("Independence",
-                     "The model treats these claims as independent, but their text "
-                     "couples them, so evidence counts twice or leaks between strands."),
-    "soundness": ("Claim soundness",
-                  "A claim or a link account that misleads on its own: it restates its "
-                  "cause, rules on the question, or leans on something unstated."),
-    "wording": ("Wording",
-                "Rule-based wording faults: reserved strength words in the wrong band, "
-                "near-certainty wording, a reused source, an empty text."),
-}
-
-#: {kind: (title, group, description, repaired)} — the pipeline's kinds; the
-#: review adds its own here (docs/issues-format.md, "Open for the review side")
-KINDS = {
-    "link_strength": ("Link strength", "numbers", "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.", True),
-    "starting_credence": ("Starting credence", "numbers", "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.", True),
-    "report_strength": ("Report strength", "numbers", "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.", True),
-    "gate_strength": ("Gate text", "numbers", "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).", True),
-    "cause_order": ("Cause order", "numbers", "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.", False),
-    "cross_strand_coupling": ("Cross-strand coupling", "independence", "Two claims on different strands of the case must not share an unstated fact that makes each one evidence for the other.", True),
-    "coupled_causes": ("Co-parent causes", "independence", "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.", True),
-    "gate_coupling": ("Gate family", "independence", "A gated link's cause and its gates must be independent of each other before anything downstream is known.", True),
-    "claims_inform_each_other": ("Claims inform each other", "independence", "Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.", False),
-    "opposed_link_accounts": ("Link consistency", "independence", "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.", True),
-    "report_reaches_other_claims": ("Report reaches other claims", "independence", "A report must bear on its own claim only — not on another claim once its own is settled.", True),
-    "definition_misfit": ("Definition", "independence", "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.", True),
-    "part_reveals_parts": ("Part texts", "independence", "No part's text may reveal anything about the definition's other parts.", True),
-    "restatement": ("Restatement", "soundness", "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.", True),
-    "missing_mechanism": ("Link mechanism", "soundness", "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.", True),
-    "verdict_claim": ("Verdict wording", "soundness", "A claim worded as a verdict or a causal denial instead of a fact.", True),
-    "inference_in_claim": ("Inference in a claim", "soundness", "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.", True),
-    "dangling_reference": ("Dangling reference", "soundness", "A claim or report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states.", True),
-    "duplicate_claim": ("Duplicate claims", "soundness", "Two claims with the same prose.", True),
-    "report_restates_claim": ("Report restates its claim", "soundness", "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.", True),
-    "missing_text": ("Missing text", "soundness", "A text the case needs was never written: generation failed.", True),
-    "band_words": ("Band words", "wording", "A text that uses a word reserved for another strength band.", True),
-    "necessity_words": ("Necessity words", "wording", "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.", True),
-    "inference_language": ("Inference language", "wording", "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.", True),
-    "empty_starting_credence": ("Empty starting-credence text", "wording", "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.", True),
-    "reused_source": ("Reused source", "wording", "One named source vouching for two claims, in starting-credence texts or reports.", True),
-    "shared_invented_entity": ("Shared invented entity", "wording", "Unlinked claims on independent strands that share an invented entity or phrase.", True),
-    # the whole-graph review's own kinds: what no pipeline check judges
-    # (review_issues.CATEGORY_KIND maps the rest of its categories onto the
-    # kinds above); a review finding in the file is one it did not fix
-    "gate_alone": ("Gate acts alone", "independence", "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.", False),
-    "insinuation": ("Insinuation", "independence", "A claim's wording hints at the answer to the question through a route the case's links do not contain.", False),
-    "gate_mechanism": ("Gate mechanism", "soundness", "A gate's text must give a way its condition changes how the cause acts on the outcome.", False),
-    "contradiction": ("Contradiction", "soundness", "The case's world contradicts itself: two of its texts cannot both be true.", False),
-    "knows_truth": ("Knows the answer", "soundness", "A text is written from a vantage that knows which way the question was settled.", False),
-    "underdescribed": ("Underdescribed", "soundness", "A claim or link says too little for a judge to estimate how much it should move anything.", False),
-    "era": ("Out of period", "soundness", "A detail that does not belong to the case's time and place.", False),
-    "claim_meaning": ("Claim meaning", "soundness", "A claim whose wording misleads about what it asserts.", False),
-    "other": ("Other", "soundness", "A problem a careful judge would be misled by that fits no other kind.", False),
-    "terms_of_art": ("Terms of art", "wording", "Unexplained technical terms a lay judge cannot weigh.", False),
-    "prose": ("Prose", "wording", "Wording that obscures what a text says.", False),
-}
-
-#: internal check -> kind; the observation gate splits by finding kind
-_CHECK_KIND = {
-    "edge_gate": "link_strength", "credence_gate": "starting_credence",
-    "evidence_gate": "report_strength", "gate_text_gate": "gate_strength",
-    "cause_order_gate": "cause_order", "cluster_gate": "cross_strand_coupling",
-    "coparent_gate": "coupled_causes", "gate_family_gate": "gate_coupling",
-    "isolation_gate": "claims_inform_each_other", "gate_alone_gate": "gate_alone",
-    "link_consistency_gate": "opposed_link_accounts", "definition_gate": "definition_misfit",
-    "constituent_gate": "part_reveals_parts", "constituent_screen": "part_reveals_parts",
-    "restatement_gate": "restatement", "negation": "restatement",
-    "mechanism_gate": "missing_mechanism", "verdict": "verdict_claim",
-    "claim_inference": "inference_in_claim", "dangling": "dangling_reference",
-    "dangling_observation": "dangling_reference", "duplicate": "duplicate_claim",
-    "observation_overlap": "report_restates_claim", "band_words": "band_words",
-    "necessity_words": "necessity_words", "inference_language": "inference_language",
-    "blurb_echo": "empty_starting_credence", "stale_blurb_frames": "empty_starting_credence",
-    "blurb_variety": "reused_source", "entity_sources": "reused_source",
-    "prop_variety": "shared_invented_entity", "unreasoned_edges": "missing_text",
-    "unwritten": "missing_text",
-}
-_OBSERVATION_OTHERS = {"bears_beyond", "presupposes_other", "shared_source"}
-
-#: what an outsider never gets (counted in `not_shown`)
-EXCLUDED = {"entity_names": "entity names", "prose_warnings": "prose warnings"}
-#: checks the pipeline no longer runs, skipped in an older run's report
-#: (plan fidelity: tools/plan_fidelity.py since 2026-11-05)
-RETIRED = {"plan_fidelity_gate"}
+# what each kind and check is: nl_wrapper.catalogue (these names stay)
+_CHECK_KIND = catalogue.CHECK_KIND
+_OBSERVATION_OTHERS = catalogue.OBSERVATION_OTHERS
 
 _SEVERITY = ("critical", "major", "minor", None)
 _STATUS_ORDER = tuple(STATUSES)
-
-
-def kind_of(check, f=None):
-    """The public kind of one internal finding."""
-    if check == "observation_gate":
-        return ("report_reaches_other_claims" if (f or {}).get("kind") in _OBSERVATION_OTHERS
-                else "report_restates_claim")
-    return _CHECK_KIND.get(check)
 
 
 def identity(issue):
@@ -331,7 +239,8 @@ def describe(check, f, items):
         for o in f.get("overlaps") or []:
             for p in o.get("parts") or []:
                 add(items.pair(p, w))
-            parts.append(f"{' and '.join(o.get('parts') or [])} are one fact: {o.get('carrier', '')}")
+            parts.append(f"{' and '.join(o.get('parts') or [])} are one fact: "
+                         f"{o.get('carrier', '')}")
         details += [{"label": "Misfit", "text": x} for x in parts]
         if parts:
             summary = _plain(f"{w}'s parts do not fit its rule: " + "; ".join(
@@ -440,7 +349,8 @@ def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
     return file_dict(out, document=None, produced_by="pipeline",
                      graph=graph or data.get("name"),
                      hypothesis={"id": data.get("hypothesis"),
-                                 "text": (data["nodes"].get(data.get("hypothesis")) or {}).get("proposition")},
+                                 "text": (data["nodes"].get(data.get("hypothesis"))
+                                          or {}).get("proposition")},
                      checked=checked,
                      not_shown={"unconfirmed_flags": unconfirmed,
                                 "kinds": sorted(EXCLUDED.values())})
