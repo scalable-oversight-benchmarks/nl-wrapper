@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
-nl-wrapper = "nl_wrapper.pipeline:main"
+nl-wrapper = "nl_wrapper.runner:main"
 
 [tool.setuptools]
 packages = ["nl_wrapper"]

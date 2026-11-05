@@ -262,3 +262,18 @@ def test_a_phases_repair_memory_survives_its_checkpoint():
     again.load(json.loads(json.dumps(r.dump())))          # through the checkpoint's JSON
     assert again._items == r._items
     assert again.baseline(("reason", ("a", "b"))) == "a text"
+
+
+def test_the_console_script_and_the_example_config(capsys):
+    """The installed `nl-wrapper` command names a function that exists (it
+    pointed at the retired pipeline.main until cleanup E7), and the
+    example config checks out."""
+    import importlib
+    import tomllib
+    root = Path(__file__).resolve().parent.parent
+    target = tomllib.loads((root / "pyproject.toml").read_text())["project"]["scripts"][
+        "nl-wrapper"]
+    module, _, attr = target.partition(":")
+    assert callable(getattr(importlib.import_module(module), attr))
+    assert runner.main([str(root / "examples" / "run.toml"), "--check"]) == 0
+    assert "config ok" in capsys.readouterr().out
