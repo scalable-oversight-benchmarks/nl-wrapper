@@ -194,11 +194,11 @@ def rounds_table_md(table):
     return out
 
 
-#: the review's files (user, 2026-10-30): the reviewed graph, and our
-#: summary of every finding still standing after it (review-summary.*;
-#: each round's own: round-summary.*). Only the files an outsider is given
-#: carry "final" (user, 2026-11-04): final-graph.json, final-issues.json /
-#: .md, final-graph.png, final-viewer.html (`review_issues`).
+#: the review's files: the reviewed graph, and our summary of every
+#: finding still standing after it (review-summary.*; each round's own:
+#: round-summary.*). Only the files an outsider is given carry "final":
+#: final-graph.json, final-issues.json / .md, final-graph.png,
+#: final-viewer.html (`review_issues`) # D-73
 REVIEWED_FILE = L.REVIEWED_FILE
 
 

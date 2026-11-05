@@ -7,7 +7,7 @@ from .catalogue import SEVERITY_RANK
 
 @dataclass
 class History:
-    """What one round leaves the next (user, 2026-11-02). Per-round
+    """What one round leaves the next (D-55). Per-round
     bookkeeping (the one rewrite per element, the limits) starts afresh
     each round; this does not."""
     round: int = 1

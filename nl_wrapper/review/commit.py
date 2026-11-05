@@ -119,7 +119,7 @@ def execute_unit(st, unit):
 
 
 def _plan_follows(st, snap):
-    """The stage-1 plan follows the review (user, 2026-11-02): a claim the
+    """The stage-1 plan follows the review (D-61): a claim the
     unit rewrote gets its new text as its plan entry, and its false-case
     line is retired, so the next round's claim writer and the plan anchor
     read the claim as the review left it rather than
@@ -165,8 +165,7 @@ def _text_diff(d, snap):
 
 def _write_unit_texts(st, unit, notes):
     """The texts one unit needs, each written ONCE with all its findings'
-    notes (2026-10-26 review: a relation rewrite merged with a flip on the
-    same link was skipped yet recorded as done):
+    notes (D-62):
 
     1. claim and definition rewrites, each with its whole cascade;
     2. per link: the reviewer's rewrite when asked (written against the new
@@ -176,7 +175,7 @@ def _write_unit_texts(st, unit, notes):
        rewrite, else a flip's direction fix); starting-credence texts;
     4. after any claim rewrite, every link at a rewritten claim is judged
        again by the edge check: a confirmed DIRECTION miss, or no verdict,
-       fails the unit (the 19-oct n9 inversion must not happen here)."""
+       fails the unit."""
     w = _UnitTexts(st, unit, notes)
     w.claims()
     w.new_links()
@@ -277,8 +276,8 @@ class _UnitTexts:
 
     def aligned_links(self):
         """Two accounts of one outcome brought onto ONE fact (`align_links`,
-        user 2026-11-05): written together, each told the fact; judged
-        again by `check_aligned`."""
+        D-52): written together, each told the fact; judged again by
+        `check_aligned`."""
         st, notes, done = self.st, self.notes, self.done
         for p in self.acts.get("align_links", []):
             y, x1, x2 = p.action.items
@@ -308,10 +307,7 @@ class _UnitTexts:
             write_once(st, ("link",) + k)
             fix_relation_direction(st, *k, note=st.notes.get(("link",) + k))
             done.add(k)
-        # a swap or a shift: each text's strength words follow its new number
-        # (user, 2026-11-02). The Junction 9 band-word test: kept, the old words
-        # pin a blind reading to the old number (4 of 8 shifted halves read two
-        # or more steps under the new one); rewritten, all within one step
+        # a swap or a shift: each text's strength words follow its new number # D-63
         swapped = {(x, p.action.items[0]) for p in acts.get("swap_weights", [])
                    for x in p.action.items[1:]}
         swapped |= {tuple(p.action.items) for p in acts.get("shift_weight", [])}
@@ -347,8 +343,7 @@ class _UnitTexts:
     def reports(self):
         """A report's "Given this, …" clause carries its strength and nothing
         else, so a shifted or flipped report always gets it rewritten for the
-        new number (Junction 9 F6, 2026-10-30: kept as written, the clause
-        still read the old step, with an invented fact talking it down)."""
+        new number (D-63)."""
         st, notes, done, acts = self.st, self.notes, self.done, self.acts
         reports = sorted({p.action.items[0] for t in ("regen_observation", "regen_report_effect",
                                                       "flip_report", "shift_report")
@@ -372,9 +367,7 @@ class _UnitTexts:
                                       "claim's odds move.")
             else:
                 rewrite_effect(st, x, BARE_STRENGTH, bare=True)
-                # the reviewer's step is held to the report check too (the
-                # hybrid Junction 9 test: n14 shifted weak -> substantial read
-                # dramatic, 10x, once its sentence was bare)
+                # the reviewer's step is held to the report check too # D-63
                 report_reads_at_its_number(st, x)
             done.add(("report", x))
 
@@ -403,7 +396,7 @@ class _UnitTexts:
 
     def check_mechanisms(self):
         """Every link account the unit wrote is judged by the mechanism check
-        (2026-10-30): an account about a fact near one of its claims, or with
+        (D-62): an account about a fact near one of its claims, or with
         no way the cause brings the outcome about, is rewritten ONCE with the
         judge's reading; still flagged, or no verdict, fails the unit."""
         st, d, notes = self.st, self.d, self.notes

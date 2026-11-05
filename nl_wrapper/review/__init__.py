@@ -13,13 +13,20 @@ reads the new graph. That is one round; the review runs again on its own
 output (`review_rounds`). The review of the whole structure is the last
 round's: its reviewed graph and every finding still standing.
 
-Two principles govern every edit (user rulings): INTERNAL CONSISTENCY of
+Two principles govern every edit (D-49): INTERNAL CONSISTENCY of
 the invented world, and NUMBERS FIRST — fit the number to the text; text is
 changed only when no number edit resolves the finding.
 
 Entry point: `review_folder`, over a finished run folder (rebuilt from
 its checkpoint; the runner's stage 3, `run.end = "stage3.end"`). It runs
 `review_rounds`; one round is `review_decoration`.
+
+The modules, in import order: `catalogue` (actions, limits, the rubric),
+`bands`, `state` (`ReviewState`, `History`, `Planned`), `ledger`,
+`legality`, `prompts`, `sweep`, `permission`, `hybrid` (step 1), `plan`
+(step 2, the pre-screen), `stage` (steps 4-6), `recheck`, `writers`,
+`claims`, `commit` (`execute_unit`), `report`, `progress`, `rounds`. This
+package's names are its modules' public names, imported here.
 """
 from __future__ import annotations
 
@@ -68,14 +75,8 @@ from .catalogue import (  # noqa: F401  (the package's API)
     rubric,
 )
 from .claims import (  # noqa: F401  (the package's API)
-    _FUNCTION_WORDS,
-    _PASSAGE_RULE,
-    _REMOVE_RULE,
-    _REPLACE_RULE,
-    _WORD_RE,
     CLAIM_EDITS,
     CLAIM_RULES,
-    _plan_anchor,
     check_claim_edit,
     check_gates_at,
     check_replaced_gate,
@@ -87,18 +88,11 @@ from .claims import (  # noqa: F401  (the package's API)
     subtract_only,
 )
 from .commit import (  # noqa: F401  (the package's API)
-    _plan_follows,
-    _text_diff,
-    _write_unit_texts,
     execute_unit,
 )
 from .hybrid import (  # noqa: F401  (the package's API)
     COLD_KIND,
     COLD_KIND_LAST,
-    _escalate,
-    _finding_lines,
-    _needs_confirming,
-    _settle_disputes,
     confirm_findings,
     confirmation_note,
     earlier_rounds_text,
@@ -108,12 +102,6 @@ from .hybrid import (  # noqa: F401  (the package's API)
     run_review,
 )
 from .ledger import (  # noqa: F401  (the package's API)
-    _SCALE_WORDS,
-    _SHARED_RE,
-    _is_cm,
-    _not_a_defect,
-    _sev,
-    _tidy_ledger,
     counts_text,
     findings_list,
     findings_list_text,
@@ -122,15 +110,6 @@ from .ledger import (  # noqa: F401  (the package's API)
     split_md,
 )
 from .legality import (  # noqa: F401  (the package's API)
-    _PRIMARY,
-    _across_rounds,
-    _band_targets,
-    _check_static,
-    _key_label,
-    _need,
-    _parts_joined,
-    _primary_key,
-    _primary_keys,
     action_direction,
     action_kind,
     action_size,
@@ -144,15 +123,10 @@ from .legality import (  # noqa: F401  (the package's API)
     touch_keys,
 )
 from .permission import (  # noqa: F401  (the package's API)
-    _verdict_key,
     describe_action,
     permission,
 )
 from .plan import (  # noqa: F401  (the package's API)
-    _as_definition_rewrite,
-    _record_only,
-    _shift_to_reading,
-    _text_alternative,
     alternative_units,
     gate_rewrite_for,
     prescreen,
@@ -160,20 +134,16 @@ from .plan import (  # noqa: F401  (the package's API)
 from .progress import (  # noqa: F401  (the package's API)
     ST_SAVED,
     Progress,
-    _apply_plan_edits,
     plan_from_review,
     restore_decoration,
     restore_saved,
 )
 from .prompts import (  # noqa: F401  (the package's API)
-    _OUTPUT_COLD,
-    _OUTPUT_EDIT,
     CLAIM_EDIT_SYSTEM,
     CONFIRM_TASK,
     EDIT_SYSTEM,
     MERGE_TASK,
     PERMISSION_TASK,
-    _compact,
     cold_message,
     cold_system,
     confirm_system,
@@ -183,7 +153,6 @@ from .prompts import (  # noqa: F401  (the package's API)
     review_system,
 )
 from .recheck import (  # noqa: F401  (the package's API)
-    _gate_by_name,
     recheck_item,
     run_recheck,
 )
@@ -191,7 +160,6 @@ from .report import (  # noqa: F401  (the package's API)
     REVIEWED_FILE,
     ROUND_SUMMARY_FILES,
     SUMMARY_FILES,
-    _items_of_unresolved,
     annotate_document,
     output_files,
     render_md,
@@ -203,20 +171,12 @@ from .report import (  # noqa: F401  (the package's API)
     sum_usage,
 )
 from .rounds import (  # noqa: F401  (the package's API)
-    _complete_stances,
-    _record_dead_ends,
-    _report_only,
-    _round_record,
-    _settled,
     confirm_last_cold,
     review_decoration,
     review_rounds,
     stop_reason,
 )
 from .stage import (  # noqa: F401  (the package's API)
-    _finding_keys,
-    _gate_follows,
-    _skeleton,
     apply_structure,
     build_notes,
     model_impact,
@@ -240,18 +200,15 @@ from .state import (  # noqa: F401  (the package's API)
     whole_of,
 )
 from .sweep import (  # noqa: F401  (the package's API)
-    SWEEP_FULL_GATES,
+    SWEEP_FULL_CHECKS,
     document_text,
     strip_for_cold,
     sweep,
     sweep_judge_failures,
 )
 from .writers import (  # noqa: F401  (the package's API)
-    _REASONING_RE,
     BARE_CURRENT,
     BARE_STRENGTH,
-    _band_words,
-    _edit_clauses,
     fit_report_to_claim,
     fix_gate_direction,
     fix_relation_direction,
@@ -264,53 +221,6 @@ from .writers import (  # noqa: F401  (the package's API)
     report_reads_at_its_number,
     rewrite_effect,
 )
-
-# ── the catalogue and its limits (spec §6, §7) ─────────────────────────────
-
-
-# ── bands and numbers ───────────────────────────────────────────────────────
-
-
-# ── the state the review works on ───────────────────────────────────────────
-
-
-# ── R0: the findings list and the legality index ────────────────────────────
-
-
-# ── prompts ─────────────────────────────────────────────────────────────────
-
-
-# ── step 1: the review call ─────────────────────────────────────────────────
-
-
-# ── step 1, hybrid (user, 2026-11-02) ───────────────────────────────────────
-# One full read finds about half the problems (Junction 9: four reads, ~23
-# distinct issues, 11-13 each), and severity drifts between reads. So two
-# reads run side by side — the editing review (with the pipeline's
-# findings) and a cold review (rubric Part A only, no findings) — one call
-# merges them, and every critical or major finding that proposes an edit
-# is confirmed by separate judgments before any edit is planned.
-
-
-# ── step 2: the pre-screen ──────────────────────────────────────────────────
-
-
-# ── step 3: the permission check ────────────────────────────────────────────
-
-
-# ── steps 4–6: stage, write, commit ─────────────────────────────────────────
-
-
-# ── structure edits (2026-10-27): pf first, then the live decoration ───────
-
-
-# ── step 7: the sweep and the cold review ───────────────────────────────────
-
-
-# ── step 8: the report ──────────────────────────────────────────────────────
-
-
-# ── entry points ────────────────────────────────────────────────────────────
 
 
 def write_outputs(out, res, *, title=None):

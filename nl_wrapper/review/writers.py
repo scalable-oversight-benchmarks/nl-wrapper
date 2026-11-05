@@ -82,7 +82,7 @@ def fix_relation_direction(st, s, t, note=None):
 def fix_relation_strength(st, s, t, note=None):
     """Rewrite only the STRENGTH words of the relation s->t to match its
     (new) numbers; the account and the direction are kept. Used after a
-    swap or a shift (user, 2026-11-02): a swap leaves each text saying the
+    swap or a shift (D-63): a swap leaves each text saying the
     other's strength, and a shifted text's old band words pin a blind
     reading to the old number."""
     return _fix_relation(
@@ -129,9 +129,7 @@ def fix_gate_direction(st, key, note=None):
 
 
 #: the strength sentence of a shifted report: its scale word and nothing
-#: else (Junction 9 band-word test, 2026-11-02: told only "strength, no
-#: facts", the writer added reasons — "since locked wheels would almost
-#: certainly have left such marks" — and both reports read a step strong)
+#: else # D-63
 BARE_STRENGTH = ("The report's STRENGTH changed. Rewrite the clause as a bare statement "
                   "of how far the claim's odds move: the new strength's scale word and "
                   "nothing else — no reason, explanation, cause, circumstance or argument, "
@@ -140,9 +138,7 @@ BARE_STRENGTH = ("The report's STRENGTH changed. Rewrite the clause as a bare st
                   "substantially\".")
 
 
-#: the same, for a report whose number stays (`regen_report_effect`): the
-#: fresh Junction 9 review dropped n14's invented discount and the writer
-#: wrote "rise strongly, since …" on a weak number
+#: the same, for a report whose number stays (`regen_report_effect`) # D-63
 BARE_CURRENT = ("Rewrite the clause as a bare statement of how far the claim's odds move "
                  "at the strength stated above: its scale word and nothing else — no "
                  "reason, explanation, cause, circumstance or argument, no 'since', "
@@ -270,13 +266,11 @@ def report_reads_at_its_number(st, x):
 
 
 def fit_report_to_claim(st, x, instruction):
-    """A MINIMAL edit of x's report after its claim was reworded (user,
-    2026-11-02): the source (record, test or witness) and what it observed
-    are kept; only the words that no longer fit the claim, or that the
-    report check names, change. The Junction 9 test's cascade had the
-    report writer replace "a fortnight's census of Junction 9 movements"
-    with an unrelated invented record. `regen_observation` (the reviewer's
-    own action) still writes a new report."""
+    """A MINIMAL edit of x's report after its claim was reworded (D-66):
+    the source (record, test or witness) and what it observed are kept; only
+    the words that no longer fit the claim, or that the report check names,
+    change. `regen_observation` (the reviewer's own action) still writes a
+    new report."""
     d = st.d
     ev = d.evidence_texts.get(x)
     if not ev:

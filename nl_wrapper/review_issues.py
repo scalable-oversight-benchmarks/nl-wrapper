@@ -197,7 +197,7 @@ def _same_defect(a, b):
 
 def _labels(issue):
     """An issue's items as the review's round report labels them
-    (`review._item_label`): claim ids, "s->t" edges (a gate on its edge),
+    (`review.ledger.item_label`): claim ids, "s->t" edges (a gate on its edge),
     "report of <claim>"."""
     out = set()
     for x in issue["items"]:
@@ -578,7 +578,7 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
     """The issues file (a dict) for the reviewed graph `document`.
     `sweep_final`: the last round's sweep (`final`); `pre_review`: (the
     pipeline's document, its QC `final`) before the review; `edited`: the
-    item labels any round edited (`review._item_label`)."""
+    item labels any round edited (`review.ledger.item_label`)."""
     reader = Reader(document)
     p = issues.pipeline_issues(document, {"final": sweep_final or {}}, graph=graph,
                                with_unconfirmed=True)

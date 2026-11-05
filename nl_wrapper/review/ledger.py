@@ -28,7 +28,7 @@ def _is_cm(f):
 
 def severity_counts(findings):
     """{critical_major, minor}. Minor findings are always counted apart,
-    never in one total with the critical and major ones (user, 2026-11-04)."""
+    never in one total with the critical and major ones (D-59)."""
     fs = list(findings or [])
     cm = sum(_is_cm(f) for f in fs)
     return {"critical_major": cm, "minor": len(fs) - cm}
@@ -52,7 +52,7 @@ def split_md(entries, line, empty="- none"):
 
 def _not_a_defect(check, f):
     """Warnings the independent reviews and the pipeline agree are not
-    defects (review handoff 2026-11-02, §3), kept out of the ledger: an
+    defects (D-60), kept out of the ledger: an
     observation that repeats its claim's words but names its own
     instrument. (A register conflict between a claim and its own report
     that lowers it is counter-evidence; the register drops those itself,
@@ -122,9 +122,8 @@ _SHARED_RE = re.compile(r"share the wording '([^']*)'")
 
 def _tidy_ledger(entries):
     """Drop the variety warnings whose shared phrase is only scale wording
-    (2026-10-26: 24 of 38 ledger entries on opus-16-oct — endorsed there,
-    dismissed on 19-oct; no reviewer can act on them), then fold every
-    remaining WARNING of one check into one entry, and renumber."""
+    (D-60), then fold every remaining WARNING of one check into one entry,
+    and renumber."""
     kept = []
     for p in entries:
         m = _SHARED_RE.search(p["note"]) if p["status"] == "warning" else None

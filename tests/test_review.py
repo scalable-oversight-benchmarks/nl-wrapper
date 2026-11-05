@@ -499,7 +499,7 @@ def test_the_ledger_drops_scale_only_warnings_and_folds_the_rest():
         {"ref": "?", "check": "edge_gate", "status": "residual", "items": ["a->b"],
          "note": "off", "record_only": False},
     ]
-    out = R._tidy_ledger(entries)
+    out = R.ledger._tidy_ledger(entries)
     assert [p["ref"] for p in out] == ["P1", "P2"]
     bv = next(p for p in out if p["check"] == "blurb_variety")
     assert bv["note"].startswith("2 warnings") and set(bv["items"]) == {"n15", "n18"}
@@ -515,7 +515,7 @@ def test_missing_stances_get_one_follow_up(plain_run, tmp_path):
               "record_only": False}]
     res = ReviewResult(verdict="not_ready",
                        findings_list=[FindingStance(ref="P1", stance="dismiss")])
-    left = R._complete_stances(st, res, st.doc, plist, R.legality(st.d))
+    left = R.rounds._complete_stances(st, res, st.doc, plist, R.legality(st.d))
     assert left == [] and {s.ref for s in res.findings_list} == {"P1", "P2"}
 
 
@@ -1268,7 +1268,7 @@ def test_a_shifted_reports_strength_sentence_gives_no_reason():
                         ("the claim's odds drop sharply, since such marks survive", True),
                         ("the odds fall a good deal, as the marks would show", True),
                         ("the claim's odds rise substantially for twelve-hour shifts", True)):
-        assert bool(R._REASONING_RE.search(clause)) is bad, clause
+        assert bool(R.writers._REASONING_RE.search(clause)) is bad, clause
 
 
 @needs_pf
@@ -1652,12 +1652,12 @@ def test_a_dispute_not_confirmed_gives_the_editing_review_its_edit_back():
                                         "fallback_before": ReviewAction().model_dump()}}}
     f.severity, f.action = "major", ReviewAction(type="regen_credence", items=["K"])
     rec["confirmation"] = {"F1": {"real": True, "severity": "minor"}}
-    R._settle_disputes(result, rec)
+    R.hybrid._settle_disputes(result, rec)
     assert f.action.type == "record" and f.severity == "major"
     assert rec["severity_disputes"]["F1"]["outcome"] == "confirmed only minor"
     f.action = ReviewAction(type="regen_credence", items=["K"])
     rec["confirmation"] = {"F1": {"real": False, "severity": None}}
-    R._settle_disputes(result, rec)
+    R.hybrid._settle_disputes(result, rec)
     assert f.action.type == "record" and f.severity == "minor"
 
 
@@ -1828,10 +1828,10 @@ def test_the_ledger_drops_what_is_not_a_defect():
     # a claim against its own report is the register's to drop (22a034f):
     # whatever reaches the ledger as a name conflict stays
     own = {"kind": "name_conflict", "note": "n3 has two gangs; n3/evidence has one crane"}
-    assert not R._not_a_defect("entity_names", own)
-    assert R._not_a_defect("observation_overlap",
+    assert not R.ledger._not_a_defect("entity_names", own)
+    assert R.ledger._not_a_defect("observation_overlap",
                            {"level": "warning", "own_instrument": "house"})
-    assert not R._not_a_defect("observation_overlap",
+    assert not R.ledger._not_a_defect("observation_overlap",
                                {"level": "failure", "own_instrument": None})
 
 

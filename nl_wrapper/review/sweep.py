@@ -12,22 +12,22 @@ from ..stage2 import (
 
 #: checks the sweep re-judges on EVERY item, edited or not: a claim's
 #: isolation is judged against every claim it has no link to, so an edit
-#: anywhere can change it (user, 2026-10-30)
-SWEEP_FULL_GATES = ("isolation",)
+#: anywhere can change it # D-71
+SWEEP_FULL_CHECKS = ("isolation",)
 
 
 def sweep(st):
     """Every pipeline check ONCE over the new graph, no repairs —
-    INCREMENTAL (user, 2026-10-30): a check re-judges only the items whose
+    INCREMENTAL (D-71): a check re-judges only the items whose
     inputs changed since the pipeline signed them off (each check's own
     fingerprint: the item's text and the texts its judgment reads), and
-    items the pipeline left flagged; isolation (`SWEEP_FULL_GATES`) re-judges
+    items the pipeline left flagged; isolation (`SWEEP_FULL_CHECKS`) re-judges
     every claim. An item not re-judged keeps the pipeline's verdict: its
     advisory flags are carried into the result, marked `carried_over`.
     Returns the structured report (the pipeline's `final` shape under
     "final", with `sweep`: per check, how many items were re-judged and
     how many carried over); the pipeline's own report is left as it was."""
-    out, unwritten, live, universe, rejudge = st.d.rejudge(full=SWEEP_FULL_GATES)
+    out, unwritten, live, universe, rejudge = st.d.rejudge(full=SWEEP_FULL_CHECKS)
     final = out.setdefault("final", {})
     final["unwritten"] = unwritten
     # the pipeline's verdicts on what was not re-judged stand
@@ -58,7 +58,7 @@ def sweep_judge_failures(final):
     """The sweep's judge calls that still failed, in stage 2's shape
     (`final.judge_failures`: {check: [{"item", "error"}]}): reported in the
     review's QC report, log and the runner's summary, never as issues
-    (user, 2026-11-05)."""
+    (D-71)."""
     out = {}
     for g in CHECK_ROWS:
         errs = (final.get(g.report_key) or {}).get("gate_errors") or []

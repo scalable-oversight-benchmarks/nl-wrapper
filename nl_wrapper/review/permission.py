@@ -111,8 +111,7 @@ def permission(st, system, units, progress=None):
                                            lambda: ask_saving(p), failed), jobs))
     for p, r in zip(jobs, res):
         if r is failed:
-            # no verdict is no permission (2026-10-26 review: an errored
-            # check let a flip through)
+            # no verdict is no permission # D-68
             p.permission = []
             p.status = "refused"
             p.reason = "permission check failed: no verdict, so no edit"

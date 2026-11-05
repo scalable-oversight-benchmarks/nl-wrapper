@@ -9,7 +9,7 @@ from .stage import refresh_numbers
 
 
 class Progress:
-    """The review's own checkpoint (2026-10-30), in its output folder —
+    """The review's own checkpoint (D-72), in its output folder —
     never the run's. `review_progress.json` keeps the round-1 result (with
     its ledger) and every permission verdict as it arrives;
     `review_state.pkl` keeps the live state after the edits, then the sweep
@@ -101,9 +101,8 @@ def plan_from_review(path):
     reads <run.from>/review/review.json), so the edits run on a plan already
     read — the
     test then measures the edit machinery, not a new sample of findings.
-    Its own ledger comes with it (the stances are numbered against it). A
-    review.json written before 2026-11-04 names step 1 "round1":
-    docs/local-tools/upgrade_review_json.py rewrites it (not committed)."""
+    Its own ledger comes with it (the stances are numbered against it). An
+    older review.json names step 1 "round1" (D-72)."""
     j = json.loads(Path(path).read_text())
     if "step1" not in j:
         raise SystemExit(f"{path}: no step-1 result (a review.json from before 2026-11-04 "

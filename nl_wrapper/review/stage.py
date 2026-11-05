@@ -1,5 +1,9 @@
 """Steps 4-6, staging: numbers and structure into the pf graph, the model's
-movement against its budget, the notes each element's rewrite reads."""
+movement against its budget, the notes each element's rewrite reads.
+
+A structure edit is staged on the pf graph first, then the live
+decoration follows it (D-53).
+"""
 
 from .. import causal_graph
 from .bands import band_factor, band_index, item_rng, weight_for_factor

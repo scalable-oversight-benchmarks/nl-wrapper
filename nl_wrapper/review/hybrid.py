@@ -1,6 +1,13 @@
 """Step 1: the editing review call, the cold review, their merge, the
 confirmation of critical and major findings and the settling of disputes
-(`hybrid_step1`)."""
+(`hybrid_step1`).
+
+One full read finds about half the problems, and severity drifts between
+reads (D-50). So two reads run side by side: the editing review (with the
+pipeline's findings) and a cold review (rubric Part A only, no findings).
+One call merges them, and every critical or major finding that proposes an
+edit is confirmed by separate judgments before any edit is planned.
+"""
 
 from ..schemas import (
     ColdReviewResult,
@@ -33,8 +40,8 @@ def run_review(client, doc, plist, leg, earlier=""):
 
 
 def earlier_rounds_text(h):
-    """What earlier rounds did, for the editing review and the merge (user,
-    2026-11-02): the case it reads is their result. Their committed edits,
+    """What earlier rounds did, for the editing review and the merge (D-50):
+    the case it reads is their result. Their committed edits,
     and the findings they left unedited with the reason, so a dead end is
     not proposed again and a settled edit is not undone."""
     if not h.rounds:
@@ -55,15 +62,10 @@ def earlier_rounds_text(h):
     return "\n".join(out)
 
 
-#: the cold read's call kinds, each with its own effort (`client.KIND_EFFORT`;
-#: user, 2026-11-05). The effort test (runs/effort-test-2026-11-05, Junction
-#: 9, five cold reads an arm) found medium as good on confirmed critical and
-#: major findings per read (median 4 and 4) at under half the time (137 s
-#: vs 299 s) and a third of the output tokens, but less steady on any one
-#: issue (n14's report: 5 of 5 high reads, 3 or 4 of 5 medium). So every
-#: cold read runs at medium except the LAST round's cold review after the
-#: edits, which the outsider issues file is built from: high. A review that
-#: stops early (`stop_reason`) keeps its medium one as the last.
+#: the cold read's call kinds, each with its own effort (`client.KIND_EFFORT`):
+#: every cold read runs at medium except the LAST round's cold review after
+#: the edits, which the outsider issues file is built from: high. A review
+#: that stops early (`stop_reason`) keeps its medium one as the last # D-51
 COLD_KIND, COLD_KIND_LAST = "review_cold", "review_cold_last"
 
 
@@ -236,9 +238,7 @@ def hybrid_step1(st, doc, plist, leg, cold=None):
     the same Part A read of the same text) — then only the editing review
     is called. A defect both raised, the cold review more severely, takes
     the cold review's severity and the merge's edit for it, and goes to the
-    confirmation, which decides (user, 2026-11-02: Junction 9's n7 report
-    was major in every cold review and minor in every editing review, so
-    never edited). Returns (ReviewResult with the merged findings, the
+    confirmation, which decides (D-50). Returns (ReviewResult with the merged findings, the
     hybrid record) or (None, record) when the editing review failed."""
     d = st.d
     earlier = earlier_rounds_text(st.history)

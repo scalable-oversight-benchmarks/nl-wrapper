@@ -287,7 +287,7 @@ def stop_reason(history, res, k, rounds):
 
 def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=False,
                   key="", log=print, plan_from=None, **kw):
-    """The review run again on its own output (user, 2026-11-02), at most
+    """The review run again on its own output (D-55), at most
     `rounds` times. Round k+1 reads round k's reviewed case, with round k's
     sweep as its pipeline findings, round k's cold review after the edits
     as its own cold review (the same Part A read of the same text), and what
@@ -406,8 +406,7 @@ def confirm_last_cold(d, res, progress=None, log=print):
     """The last cold review's critical and major findings, confirmed as the
     review's step 1 confirms (`confirm_findings`: two judgments, a third on
     a split, the majority's severity) before the outsider issues file is
-    written (user, 2026-11-04: a flag only one judgment raised is not an
-    issue, and the cold review is one read). Returns {cold id: record};
+    written (D-74). Returns {cold id: record};
     saved in the last round's progress."""
     if progress is not None and "cold_confirmed" in progress.state:
         log("review: the last cold review's confirmation reused from saved progress")

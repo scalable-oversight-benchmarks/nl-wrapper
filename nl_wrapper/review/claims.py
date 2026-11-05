@@ -27,15 +27,13 @@ from .writers import (
 
 
 def _plan_anchor(d, x):
-    """The review's plan anchor (2026-10-30): the claim's stage-1 slot entry
+    """The review's plan anchor (D-64): the claim's stage-1 slot entry
     was vetted to tell nothing about the claims it must stay apart from, so
     the words that replace the ones at fault come from it where they can.
     Narrower than the pipeline's (`Decoration.terr`): the review fixes the
     words a finding names and nothing else, so a claim that drifted off its
-    material elsewhere stays as written (Junction 9 n1: drifted far; going
-    back to the plan would be a whole new claim) — and words the finding
-    names INSIDE the material are not taken back (n17: the presupposition
-    came from the plan)."""
+    material elsewhere stays as written — and words the finding names
+    INSIDE the material are not taken back."""
     material = (getattr(d, "planned", None) or {}).get(x)
     if not material:
         return ""
@@ -53,7 +51,7 @@ def rewrite_claim_text(st, x, note, *, passage=False, anchor=True):
     claim it is held against for isolation, so the least new content wins.
     Which one ran is kept in `st.claim_modes`. `anchor`: the plan anchor
     (`_plan_anchor`); off for `replace_fact`, whose fact at fault came from
-    the plan (Junction 9 n11)."""
+    the plan (D-64)."""
     d = st.d
     before = d.glossary.get(x)
     fallbacks = []
@@ -92,18 +90,16 @@ def new_words(before, after):
 
 
 def check_claim_edit(st, x, before, *, replacing=False):
-    """A claim rewrite reaches every claim it is held against (user,
-    2026-10-27), so its NEW words are judged (user, 2026-10-28): one that
+    """A claim rewrite reaches every claim it is held against, so its NEW
+    words are judged (D-65): one that
     only removed words passes; one whose new words tie the claim to another
     beyond the case's links fails the unit (confirmed by `qc.majority`; no
-    verdict is a failure). New content alone no longer fails it (user,
-    2026-11-05: the refusal left the cross-branch ties and the gates that
-    act alone unfixable, since moving a shared detail or a gate's fact
-    needs a different one): an additive rewrite is held instead to the two
+    verdict is a failure). New content alone no longer fails it: an
+    additive rewrite is held instead to the two
     risks the refusal guarded — this ties check, and after the cascade the
     strength check on every link at the claim and on its report
-    (`check_strength_after_rewrite`). `replacing` (`replace_fact`, user
-    2026-11-02) is recorded as such. Returns the record."""
+    (`check_strength_after_rewrite`). `replacing` (`replace_fact`) is
+    recorded as such. Returns the record."""
     d = st.d
     after = d.glossary.get(x)
     new = new_words(before, after)
@@ -146,7 +142,7 @@ def check_claim_edit(st, x, before, *, replacing=False):
 
 
 def check_strength_after_rewrite(st, x):
-    """An additive claim rewrite (user, 2026-11-05) changed what x states,
+    """An additive claim rewrite (D-65) changed what x states,
     so every link at x and x's report may now read stronger or weaker than
     its number, though each was rewritten for its number: the edge check
     (direction AND magnitude) on each link, the report check on its report.
@@ -181,10 +177,7 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None):
     then re-check its starting-credence text and observation and rewrite
     them in the same step when flagged (A4). `before`: the claim's text
     before the rewrite — when the rewrite took words out, the report's
-    observation is fitted as well as its effect (user, 2026-11-02: Junction
-    9's n7 lost its "long-travel buffers", and its report kept "refitted
-    under the later fittings programme", a powerful factor for something
-    the claim no longer says)."""
+    observation is fitted as well as its effect (D-66)."""
     d = st.d
     done = done if done is not None else set()
     tell = f"- the claim {x} was rewritten; write this text for its current wording"
@@ -252,7 +245,7 @@ def claim_cascade(st, x, notes, *, all_parts=False, done=None, before=None):
 
 def check_replaced_gate(st, g):
     """A `replace_fact` on gate claim g, judged INSIDE the unit after the
-    cascade (user, 2026-11-04): the gate checks on every link g gates
+    cascade (D-67): the gate checks on every link g gates
     (`check_gates_at`) and g's report (it still reads on the new fact at
     its strength). Any flag, or no verdict, fails the unit — nothing of it
     is kept."""
@@ -275,9 +268,7 @@ def check_gates_at(st, x):
     link's cause), the gate-text check (the gated numbers recovered from
     the text, and the condition producing the change), and the gate-alone
     judge (the gate does not move the outcome by itself). Any flag, or no
-    verdict, fails the unit (2026-11-05: until then only `replace_fact` was
-    judged so, and a `rewrite_claim` of a gate claim — the rubric's fix for
-    a gate tied to its outcome — was judged by none)."""
+    verdict, fails the unit (D-67)."""
     d = st.d
     keys = sorted(k for k in d.gate_keys if x in k)
     for name, key, g in ([("gate_family", (k[1], k[2]), k[0]) for k in keys]
@@ -288,10 +279,8 @@ def check_gates_at(st, x):
                              + (": no verdict" if err else ": " + _trunc(
                                  " ".join(lines) or found[0].get("note", ""), 300)))
     # the gate-alone judge is stage 1's (`qc.check_gate_alone`, one judge for
-    # both stages; pipeline note 2026-11-05): the review's own prompt counted
-    # "G and Y about the same arrangement, object, body or person" as a tie,
-    # and on the 28 reviewed gates it flagged 2 of 3 sound ones — a working
-    # gate has to be about the people and things through which its cause acts
+    # both stages): a working gate has to be about the people and things
+    # through which its cause acts # D-67
     failed = object()
     for g, s, t in keys:
         rows = d.try_(f"gate-alone check {g}", lambda g=g, s=s, t=t: qc_checks.check_gate_alone(
@@ -312,10 +301,7 @@ CLAIM_EDITS = ("rewrite_claim", "rewrite_definition", "replace_fact")
 
 
 def subtract_only(p):
-    """A `rewrite_claim` of a minor finding only removes words (user,
-    2026-11-02: Junction 9's n17 "crossing posts", a borrowed object,
-    recorded three rounds running because claim edits needed a major
-    finding)."""
+    """A `rewrite_claim` of a minor finding only removes words (D-65)."""
     return p.action.type == "rewrite_claim" and (p.finding.severity or "").lower() == "minor"
 
 
@@ -335,10 +321,10 @@ _REPLACE_RULE = ("- the fault is the fact this GATE claim asserts: replace ONLY 
                  "person, place or record from elsewhere in the case; keep every other word")
 
 
-#: a claim edit may bring in what its fault needs (user, 2026-11-05: a
-#: detail shared with another branch is moved by naming a different one, an
-#: underdescribed claim gains its time or place); the new words are then
-#: checked for ties and for what they do to the claim's links
+#: a claim edit may bring in what its fault needs (a detail shared with
+#: another branch is moved by naming a different one, an underdescribed claim
+#: gains its time or place); the new words are then checked for ties and for
+#: what they do to the claim's links # D-65
 _PASSAGE_RULE = ("- change only the words at fault: remove them, replace them with a "
                  "different detail of the same kind (another place, person, record, time "
                  "or condition), or add the few words the finding asks for. Bring in "
@@ -351,16 +337,14 @@ CLAIM_RULES = {"passage": _PASSAGE_RULE, "remove": _REMOVE_RULE, "replace": _REP
 
 def rewrite_definition(st, target, note, notes):
     """`rewrite_definition` (spec §6.6): rewrite the target, sanity-check the
-    whole structure (the definition gate), fix the SAME target again with the
+    whole structure (the definition check), fix the SAME target again with the
     check's findings if flagged, re-check once; only then cascade."""
     d = st.d
     w = target if target in d.parts_of else whole_of(d, target)
     write_once(st, ("claim", target))
     note = "\n".join([note_for(st, notes, ("claim", target), note), _PASSAGE_RULE])
     before = d.glossary.get(target)
-    # a passage edit with the new-words check, like a claim rewrite (user,
-    # 2026-11-02: the Junction 9 test rewrote n1 whole and folded its parts'
-    # content into it, and the cascade then replaced its report)
+    # a passage edit with the new-words check, like a claim rewrite # D-65
     rewrite_claim_text(st, target, note, passage=True)
     st.claim_checks[target] = check_claim_edit(st, target, before)
     lines, _f, err = run_recheck(st, "definition", w)

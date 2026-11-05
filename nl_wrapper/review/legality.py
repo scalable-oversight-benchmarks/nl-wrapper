@@ -191,7 +191,7 @@ def move_sign(st, a, q):
 
 
 def _across_rounds(st, a):
-    """What earlier rounds settled (user, 2026-11-02): no edit reverses an
+    """What earlier rounds settled (D-69): no edit reverses an
     earlier round's number edit (a shift back the other way, a second flip,
     the same swap again); no text is rewritten more than `REWRITE_CAP`
     times; an edit refused or failed in `DEAD_END_CAP` earlier rounds is not
@@ -346,7 +346,7 @@ def _check_static(st, a):
         if x == hyp:
             return "no restricted edit on the hypothesis"
         if t == "replace_fact":
-            # gate claims alone in their cluster only (user, 2026-11-04): a
+            # gate claims alone in their cluster only (D-70): a
             # new fact on a claim with causes and effects can break every
             # link it sits in while the numbers stay, and the cascade's
             # writers would explain the broken links away

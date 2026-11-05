@@ -31,7 +31,7 @@ def report_band(lr):
 def band_factor(index, rng):
     """A factor NEAR the band's median (its measured representative), with
     noise drawn uniformly in log space within ±1/2 of the distance from the
-    median to the nearer band edge (user, 2026-10-23), so it never leaves the
+    median to the nearer band edge (D-58), so it never leaves the
     band. The open top band draws within ×0.8–×1.25 of its median."""
     lo, hi, _name, _words, rep = C.FACTOR_BINS[index]
     if math.isinf(hi):

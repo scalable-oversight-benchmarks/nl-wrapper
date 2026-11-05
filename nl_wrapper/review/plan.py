@@ -20,8 +20,7 @@ from .state import Planned, whole_of
 def _as_definition_rewrite(st, a):
     """A `rewrite_claim` on a definition's whole or part is a
     `rewrite_definition`: it gets the definition check and the part texts
-    (2026-10-26 review: a whole's rewrite left every part text on the old
-    wording)."""
+    (D-68)."""
     if a.type == "rewrite_claim" and a.items:
         x = a.items[0]
         if x in st.d.parts_of or whole_of(st.d, x):
@@ -32,17 +31,14 @@ def _as_definition_rewrite(st, a):
 def _record_only(st, f):
     """True when a finding covers both claims of a record-only pipeline
     entry (a strand-level cluster finding): recorded, unless its edit is a
-    claim edit on the words it quotes (user, 2026-11-02: Junction 9's
-    cross-branch ties — one embankment in two branches, one headquarters
-    staff regime — were recorded every round, yet each sat in a few words
-    of one claim)."""
+    claim edit on the words it quotes (D-68)."""
     items = {i for x in f.items for i in x.split("->")}
     return any(set(pair) <= items for pair in st.record_only_pairs)
 
 
 def gate_rewrite_for(st, a):
-    """The gate-text rewrite that always precedes a `delete_gate` (user,
-    2026-10-26): the gate's own text, rewritten with the finding as
+    """The gate-text rewrite that always precedes a `delete_gate` (D-68):
+    the gate's own text, rewritten with the finding as
     feedback — does a rewrite alone fix it? None for a non-gate."""
     g = a.items[0] if a.items else None
     key = next((k for k in st.d.gate_keys if k[0] == g), None)
@@ -95,9 +91,9 @@ def _candidates(st, f):
     pair = [(f.action, False), (f.fallback, True)]
     if (f.fallback and f.fallback.type == "add_edge" and f.action
             and f.action.type == "rewrite_claim"):
-        # a legal link is preferred over a claim rewrite (user,
-        # 2026-10-27): a rewrite's new words reach every claim it is
-        # held against; the rewrite stays as the runtime alternative
+        # a legal link is preferred over a claim rewrite: a rewrite's new
+        # words reach every claim it is held against; the rewrite stays as
+        # the runtime alternative # D-68
         pair.reverse()
     for a, is_fb in pair:
         if not a or not a.type:
@@ -105,7 +101,7 @@ def _candidates(st, f):
         cands.append((a, is_fb))
         if a.type == "delete_gate":
             # a gate-text rewrite ALWAYS runs before a gate deletion, to
-            # see whether a rewrite can fix it (user, 2026-10-26)
+            # see whether a rewrite can fix it # D-68
             rw = gate_rewrite_for(st, a)
             if rw is not None:
                 cands.append((rw, True))
@@ -168,9 +164,9 @@ def _why_not_edit(st, f, a, k):
     if why is None and k in ("restricted", "number") and \
             (f.severity or "").lower() not in ("critical", "major") and \
             a.type != "rewrite_claim":
-        # a minor finding changes nothing a judge concludes: the
-        # model never moves for prose (user, 2026-10-28); a claim
-        # edit that only REMOVES words is the exception (2026-11-02)
+        # a minor finding changes nothing a judge concludes: the model
+        # never moves for prose; a claim edit that only REMOVES words is the
+        # exception # D-68
         why = f"{k} edits need a critical or major finding"
     if why is None and k != "record" and \
             (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
