@@ -1072,6 +1072,36 @@ def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypat
 
 
 @needs_pf
+def test_a_resumed_review_ends_where_an_uninterrupted_one_does(plain_run, tmp_path,
+                                                              monkeypatch):
+    """The saved state (`round-k/review_state.pkl`, `review_progress.json`)
+    round-trips: a review that crashes in its sweep and resumes writes the
+    same reviewed graph, edits and outsider issues as one that never
+    stopped (cleanup A5: it guards moving the review's classes, and any
+    change of the saved format)."""
+    from nl_wrapper import pipeline
+    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    whole = R.review_folder(plain_run, _client(doc), out=tmp_path / "whole",
+                            log=lambda *_: None)
+    out = tmp_path / "resumed"
+    real_sweep = R.sweep
+
+    def crash(st):
+        raise RuntimeError("the sweep crashed")
+    monkeypatch.setattr(R, "sweep", crash)
+    with pytest.raises(RuntimeError):
+        R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
+    monkeypatch.setattr(R, "sweep", real_sweep)
+    resumed = R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None,
+                              resume=True)
+    assert resumed["document"] == whole["document"]
+    assert resumed["review"]["edits"] == whole["review"]["edits"]
+    assert resumed["review"]["final_issues"] == whole["review"]["final_issues"]
+    for f in ("reviewed-graph.json", "final-issues.json", "final-graph.json"):
+        assert (out / f).read_text() == (tmp_path / "whole" / f).read_text(), f
+
+
+@needs_pf
 def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path):
     from nl_wrapper import pipeline
     doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
