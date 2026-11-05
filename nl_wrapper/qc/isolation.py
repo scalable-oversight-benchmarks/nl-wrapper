@@ -9,7 +9,7 @@ from .factors import CHANGE_OF
 from .geometry import gated_outcomes, hypothesis_of, isolation_contexts
 from .judge import hint_line, majority, run_guarded
 
-ISOLATION_GATE_SYSTEM = """\
+ISOLATION_CHECK_SYSTEM = """\
 You are checking one claim of a fictional case file against the case's
 other claims. THE CASE'S CLAIMS, after these instructions, are every claim
 of the case file; one of them is the question in dispute. NONE of them is
@@ -63,7 +63,7 @@ def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S
     every claim of one pass (the cached prefix). `intro` / `heading`: the
     plan check's own (PLAN_ISOLATION_SYSTEM)."""
     from ..describe import quote
-    lines = [intro or ISOLATION_GATE_SYSTEM, "", heading, ""]
+    lines = [intro or ISOLATION_CHECK_SYSTEM, "", heading, ""]
     lines += [f"  - {nid}"
               + (" (the question in dispute)" if nid == hyp_id else "")
               + f": {quote(p)}" for nid, p in glossary.items()]
@@ -177,7 +177,7 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
     return out
 
 
-def run_isolation_gate(client, graph, glossary, workers, only=None,
+def run_isolation_check(client, graph, glossary, workers, only=None,
                        prime=True, contexts=None, hints=None):
     """Gate every claim with targets against them (`check_isolation`), one
     system prompt for the whole pass. `only` restricts to the given claim
@@ -333,7 +333,7 @@ def check_gate_alone(client, g, s, t, texts, effect, kind="plan_gate_alone"):
                      f"{first.reason.strip()}"}]
 
 
-def run_gate_alone_gate(client, graph, glossary, workers, only=None, prime=True):
+def run_gate_alone_check(client, graph, glossary, workers, only=None, prime=True):
     """Stage 2's gate-alone measure: every gated link (gate, source, target)
     with its WRITTEN claims, judged by `check_gate_alone` (call kind
     qc_gate_alone). `only`: the keys to judge. Returns (keys judged,

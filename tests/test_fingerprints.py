@@ -158,7 +158,7 @@ def test_a_definition_reads_the_claims_its_parts_share():
         def structured(self, kind, schema, system, user):
             seen.append(f"{system}\n{user}")
             return schema()
-    qc.run_definition_gate(Rec(), graph, gl, 1, prime=False)
+    qc.run_definition_check(Rec(), graph, gl, 1, prime=False)
     read = {i for i in gl if gl[i].split()[0] in "\n".join(seen)}
     assert "U" in read                                   # the shared upstream claim
     assert read <= set(D.definition_reads(graph)["W"])
@@ -241,7 +241,7 @@ def test_a_check_that_crashes_in_the_final_pass_fails_every_item(finished, tmp_p
 
     def boom(*_a, **_k):
         raise RuntimeError("simulated crash")
-    monkeypatch.setattr(qc, "run_observation_gate", boom)
+    monkeypatch.setattr(qc, "run_observation_check", boom)
     g = D.GATE_BY_KEY["observation_gate"]
     stale = d.stale(g, d.glossary)
     checks = d.final_pass()
@@ -265,7 +265,7 @@ def test_a_check_that_always_crashes_ends_in_judge_failures(monkeypatch):
 
     def boom(*_a, **_k):
         raise RuntimeError("simulated crash")
-    monkeypatch.setattr(qc, "run_mechanism_gate", boom)
+    monkeypatch.setattr(qc, "run_mechanism_check", boom)
     res = pipeline.run(LLMClient(mock=oracle_mock(doc)), doc,
                        negate_hypothesis=False, log=lambda *_: None,
                        seed_topic=MOCK_TOPIC)

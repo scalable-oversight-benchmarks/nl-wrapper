@@ -60,7 +60,7 @@ def test_synthetic_items_cover_every_band():
     assert all(it["text"] == D.claim_template(
         {"credence": it["gold"]["credence"], "kind": "additive",
          "hypothesis": it["meta"]["frame"] == "hypothesis"}) for it in items)
-    assert all(it["system"] == qc.CREDENCE_GATE_SYSTEM and it["kind"] == "qc_credence"
+    assert all(it["system"] == qc.CREDENCE_CHECK_SYSTEM and it["kind"] == "qc_credence"
                for it in items)
 
     # relation: every promote and every inhibit pair, plus "none"
@@ -75,10 +75,10 @@ def test_synthetic_items_cover_every_band():
     assert {(a, b) for a in ups for b in downs} <= pairs
     assert {(b, a) for a in ups for b in downs} <= pairs
     # the production judge, with the probe-only template line on top
-    assert all(it["system"].startswith(qc.FACTOR_GATE_SYSTEM)
+    assert all(it["system"].startswith(qc.FACTOR_CHECK_SYSTEM)
                and it["kind"] == "qc_factors" for it in items)
     assert all(it["user"].startswith(P.TEMPLATE_CONTEXT["relation"]) for it in items)
-    assert P.TEMPLATE_CONTEXT["relation"] not in qc.FACTOR_GATE_SYSTEM
+    assert P.TEMPLATE_CONTEXT["relation"] not in qc.FACTOR_CHECK_SYSTEM
 
     # gate: every band both promoting and inhibiting, across the effects
     items = g["gate/template"]
@@ -98,7 +98,7 @@ def test_synthetic_items_cover_every_band():
     # evidence: reports on file only
     items = g["evidence/template"]
     assert {it["gold_bands"]["lr"] for it in items} == ALL_FACTOR_LABELS
-    assert all(it["system"] == qc.EVIDENCE_FACTOR_GATE_SYSTEM for it in items)
+    assert all(it["system"] == qc.EVIDENCE_FACTOR_CHECK_SYSTEM for it in items)
     assert all(it["user"].startswith(P.TEMPLATE_CONTEXT["evidence"]) for it in items)
     assert "evidence-rows/template" not in g
 

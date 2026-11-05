@@ -360,9 +360,9 @@ def test_the_prompts():
         "qc.coupling_system(shared_outcome)": qc.coupling_system("shared_outcome"),
         "qc.coupling_system(unrelated)": qc.coupling_system("unrelated"),
         "qc.gate_family_system()": qc.gate_family_system(),
-        **{f"qc.definition_gate_system({op})": qc.definition_gate_system(op)
+        **{f"qc.definition_check_system({op})": qc.definition_check_system(op)
            for op in ("and", "or")},
-        **{f"qc.constituent_gate_system({op})": qc.constituent_gate_system(op)
+        **{f"qc.constituent_check_system({op})": qc.constituent_check_system(op)
            for op in ("and", "or")},
         **{f"reasons.constituent_system({op})": reasons.constituent_system(op)
            for op in ("and", "or")},

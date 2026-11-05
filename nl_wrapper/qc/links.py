@@ -97,7 +97,7 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
     return {**out, "confirmed": True}
 
 
-def run_mechanism_gate(client, glossary, relations, workers, only=None,
+def run_mechanism_check(client, glossary, relations, workers, only=None,
                        prime=True, setting=None):
     """Judge every written link account (`relations` {(s, t): text}) whose
     two claims are written — `check_mechanism`, one system prompt for the
@@ -185,7 +185,7 @@ def check_link_consistency(client, target, tgt_prop, causes, accounts):
     return out
 
 
-def run_link_consistency_gate(client, graph, glossary, relations, workers,
+def run_link_consistency_check(client, graph, glossary, relations, workers,
                               only=None, prime=True):
     """Gate every outcome with two or more written link accounts
     (`check_link_consistency`). Returns (checked outcomes, failures)."""
@@ -292,7 +292,7 @@ def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
     return out
 
 
-def run_cause_order_gate(client, graph, glossary, workers, only=None,
+def run_cause_order_check(client, graph, glossary, workers, only=None,
                          prime=True):
     """Gate the cause order of every outcome with a pair of causes whose
     links differ by at least CAUSE_ORDER_GAP bands (`check_cause_order`).

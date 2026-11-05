@@ -8,7 +8,7 @@ from ..pf_core import edge_gates as _edge_gates
 from ..util import pmap as _pmap
 from .judge import majority, run_guarded, tally_note
 
-FACTOR_GATE_SYSTEM = """\
+FACTOR_CHECK_SYSTEM = """\
 You will be given two claims, X and Y, describing a fictional world, and
 the case file's account of how X acts on Y. Arrows run from CAUSE to
 EFFECT: X is put forward as a causal factor acting on the outcome Y.
@@ -66,7 +66,7 @@ def edge_case_system(glossary):
     question, then THE CASE'S CLAIMS — every claim, the same for every
     edge of one pass, so the list sits in the cached prefix."""
     from ..describe import quote
-    lines = [FACTOR_GATE_SYSTEM + EDGE_RELIANCE_RULES, "", "THE CASE'S CLAIMS", ""]
+    lines = [FACTOR_CHECK_SYSTEM + EDGE_RELIANCE_RULES, "", "THE CASE'S CLAIMS", ""]
     lines += [f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]
     return "\n".join(lines)
 
@@ -137,7 +137,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     from ..schemas import FactorEstimate
 
     system = (edge_case_system(case_claims) if case_claims
-              else FACTOR_GATE_SYSTEM)
+              else FACTOR_CHECK_SYSTEM)
     others = (set(case_claims or ()) - {edge["source"], edge["target"]}
               - set(own_gates or ()))
 
@@ -236,7 +236,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
 _SEVERITY = {"magnitude": 0, "direction": 1, "inference": 2, "mismatch": 3}
 
 
-def run_edge_gate(client, graph, glossary, relations, workers,
+def run_edge_check(client, graph, glossary, relations, workers,
                   only=None, prime=True):
     """Gate every causal edge that has reason text (optionally only the
     (source, target) keys in `only`): the judge recovers the two odds
@@ -261,7 +261,7 @@ def run_edge_gate(client, graph, glossary, relations, workers,
     return list(jobs), [f for f in res.values() if f]
 
 
-def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
+def run_gate_text_check(client, graph, glossary, gate_texts, workers,
                        only=None, prime=True):
     """Gate every gate text ({(gate, source, target): {"text", ...}}): the
     judge, told the gate holds, must recover the GATED factor pair from
@@ -398,7 +398,7 @@ def _with_gate(fail, gate):
     return fail
 
 
-EVIDENCE_FACTOR_GATE_SYSTEM = """\
+EVIDENCE_FACTOR_CHECK_SYSTEM = """\
 You will be given an entry from a fictional case file: a claim (quoted),
 then a FACT on file about it — what some record, test, witness, log, or
 instrument reported; this report is true — followed by a sentence,
@@ -429,7 +429,7 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
 
     def _ask(_i=0):
         est = client.structured(kind="qc_evidence", schema=EvidenceFactorEstimate,
-                                system=EVIDENCE_FACTOR_GATE_SYSTEM, user=user)
+                                system=EVIDENCE_FACTOR_CHECK_SYSTEM, user=user)
         return float(est.factor)
 
     def ok(f):
@@ -457,7 +457,7 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
     return {**out, "confirmed": True}
 
 
-CREDENCE_GATE_SYSTEM = """\
+CREDENCE_CHECK_SYSTEM = """\
 You will be given a claim (quoted) describing a fictional world, and the
 case file's account of how far the claim should be believed before
 anything else in the case is revealed. Assume this world operates under
@@ -500,7 +500,7 @@ def credence_case_system(glossary, setting=None):
     instructions, then THE CASE — its setting and every claim — the same
     for every claim of one pass (the cached prefix)."""
     from ..describe import quote
-    lines = [CREDENCE_GATE_SYSTEM + CREDENCE_CASE_RULES, "", "THE CASE", ""]
+    lines = [CREDENCE_CHECK_SYSTEM + CREDENCE_CASE_RULES, "", "THE CASE", ""]
     if setting:
         lines += [f"The setting: {setting}", ""]
     lines += ["The case's claims:"]
@@ -547,7 +547,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
     from ..schemas import CredenceEstimate
     user = credence_user(claim_prop, blurb)
     system = (credence_case_system(case_claims, setting) if case_claims
-              else CREDENCE_GATE_SYSTEM)
+              else CREDENCE_CHECK_SYSTEM)
     others = set(case_claims or ()) - {node_id}
 
     def ask():
@@ -612,7 +612,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
             f"{note1}; CONFIRMED ({tally}; judgments read {reads})"}
 
 
-def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
+def run_credence_check(client, graph, glossary, blurbs, workers, only=None,
                       prime=True, setting=None):
     """Gate every claim's starting-credence blurb (`blurbs`: {node id: the
     framed blurb}); the judge sees the claim and the blurb without its
@@ -634,7 +634,7 @@ def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
     return list(jobs), [f for f in res.values() if f]
 
 
-def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
+def run_evidence_check(client, graph, glossary, evidence_texts, workers,
                       only=None, prime=True):
     ev = graph.get("evidence") or {}
     jobs = {}

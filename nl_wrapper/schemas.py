@@ -332,7 +332,7 @@ class GateEffectVerdict(BaseModel):
 
 
 class CredenceEstimate(BaseModel):
-    """The credence gate's answer (qc.CREDENCE_GATE_SYSTEM): the one
+    """The credence gate's answer (qc.CREDENCE_CHECK_SYSTEM): the one
     probability a starting-credence blurb conveys for its claim."""
     probability: float      # P(claim) before anything else is revealed
     # (credence gate, with the case) what the account rests on: "general"
@@ -395,7 +395,7 @@ class CouplingVerdict(BaseModel):
 
 
 class ObservationIndependence(BaseModel):
-    """The observation gate's verdict (qc.OBSERVATION_GATE_SYSTEM). Screening
+    """The observation gate's verdict (qc.OBSERVATION_CHECK_SYSTEM). Screening
     off is the focused SCREENING judge's (`ScreeningVerdict`, 2026-10-29):
     the three fields below are kept out of the schema the judge fills."""
     bears_beyond: SkipJsonSchema[bool] = False
@@ -461,7 +461,7 @@ class ConstituentLeak(BaseModel):
 
 
 class ConstituentLeakVerdict(BaseModel):
-    """The constituent gate's verdict (qc.constituent_gate_system): every
+    """The constituent gate's verdict (qc.constituent_check_system): every
     part of one whole whose text reveals anything about the other parts."""
     leaks: List[ConstituentLeak]
     reasoning: str = ""
@@ -486,7 +486,7 @@ class DefinitionPart(BaseModel):
 
 
 class DefinitionVerdict(BaseModel):
-    """The definition gate's verdict (qc.definition_gate_system), on the
+    """The definition gate's verdict (qc.definition_check_system), on the
     CLAIMS of one whole and its parts, read plainly (2026-10-29: calibrated
     against built controls — no hunting for "ordinary" exceptions): each
     part's answer; the converse (AND: with every part true, is the whole
@@ -528,7 +528,7 @@ class IsolationLink(BaseModel):
 class IsolationVerdict(BaseModel):
     """With the held texts known either way and nothing else known, every
     text to check that the text under test and it inform each other."""
-    # the claim-level isolation gate (qc.ISOLATION_GATE_SYSTEM) and the
+    # the claim-level isolation gate (qc.ISOLATION_CHECK_SYSTEM) and the
     # stage-1 plan check (qc.PLAN_ISOLATION_SYSTEM)
     links: List[IsolationLink] = []
     reasoning: str = ""

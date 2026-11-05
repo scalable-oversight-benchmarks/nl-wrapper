@@ -49,7 +49,7 @@ def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
     carries `host_pair` = True, the gated link's two ends (`gated`) and
     which cluster is the host branch (`host_side`, "a" or "b"): a flag on
     one of those two ends is advisory: that pair is owned by the
-    gate-family and gate-alone checks (see `qc.run_cluster_gate`).
+    gate-family and gate-alone checks (see `qc.run_cluster_check`).
     Stage-1 audit residual notes ride along as screen hints."""
     strands, n2s = strand_map(graph, topic)
     members = {}

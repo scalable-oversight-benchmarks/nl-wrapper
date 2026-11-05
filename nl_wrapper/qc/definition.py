@@ -46,7 +46,7 @@ _DEFINITION_CONVERSE_Q = {
 }
 
 
-def definition_gate_system(op):
+def definition_check_system(op):
     """The definition gate's prompt for one whole, worded for its rule
     (`op`: "and" / "or") only. Claims only — no part text exists yet."""
     op = op if op in _CONSTITUENT_RULES else "and"
@@ -119,7 +119,7 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     "part_overlap" for the whole, confirmed findings and unconfirmed
     (advisory) ones in separate entries."""
     from ..schemas import DefinitionVerdict
-    system = definition_gate_system(op)
+    system = definition_check_system(op)
     user = _definition_user(whole_prop, parts, shared, linked)
 
     def judge():
@@ -188,7 +188,7 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     return out
 
 
-def run_definition_gate(client, graph, glossary, workers, only=None,
+def run_definition_check(client, graph, glossary, workers, only=None,
                         prime=True):
     """Gate every definitional whole on its CLAIMS (`check_definition`),
     before any part text is written. `only` restricts to the given whole
@@ -218,7 +218,7 @@ def run_definition_gate(client, graph, glossary, workers, only=None,
     return list(jobs), fails
 
 
-def constituent_gate_system(op):
+def constituent_check_system(op):
     """The constituent gate's prompt for one whole: its part TEXTS only
     (the claims' fit is the definition gate's)."""
     op = op if op in _CONSTITUENT_RULES else "and"
@@ -262,7 +262,7 @@ def check_constituents(client, whole_id, whole_prop, parts, op="and"):
     decided by `majority`. Returns a list with at most one confirmed
     "structure_leak" failure (the text repair) and one advisory one."""
     from ..schemas import ConstituentLeakVerdict
-    system, user = constituent_gate_system(op), _constituent_user(whole_prop, parts)
+    system, user = constituent_check_system(op), _constituent_user(whole_prop, parts)
     texts = {pid: text for pid, _, text in parts}
 
     def leaks(v):
@@ -291,7 +291,7 @@ def check_constituents(client, whole_id, whole_prop, parts, op="and"):
     return out
 
 
-def run_constituent_gate(client, graph, glossary, constituent_texts, workers,
+def run_constituent_check(client, graph, glossary, constituent_texts, workers,
                          only=None, prime=True):
     """Gate every definitional whole that has constituent text: one blind
     call per whole with all its part texts shown (`check_constituents`).

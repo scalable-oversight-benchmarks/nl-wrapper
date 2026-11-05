@@ -163,7 +163,7 @@ def test_gate_text_gate_findings(gold, effect, read, change, want):
         assert kind == "qc_factors" and "Established gate" in user
         return FactorEstimate(up=read[0], down=read[1])
 
-    keys, fails = qc.run_gate_text_gate(LLMClient(mock=stub), graph, gl,
+    keys, fails = qc.run_gate_text_check(LLMClient(mock=stub), graph, gl,
                                         {("g", "s", "t"): {"text": "x"}}, workers=1,
                                         prime=False)
     assert keys == [("g", "s", "t")]
@@ -464,7 +464,7 @@ def test_observation_prompt_rulings():
     assert "never re-asserts the claim's content" in s
     assert "GOOD:" in s and "BAD:" in s
     assert "is true or that it is false" in s
-    g = qc.OBSERVATION_GATE_SYSTEM
+    g = qc.OBSERVATION_CHECK_SYSTEM
     assert "RE-ASSERT its own claim" in g and "DENY its own claim" in g
     assert "denies_claim (true or false)" in g and "SCREENING OFF" not in g
     assert "bears_beyond" not in g and "judged separately" in g
@@ -613,7 +613,7 @@ def test_universe_covers_every_evidence_node():
                         linked_of=qc.linked_claims(graph))
     assert row.universe(d, gl) == {"a", "b"}
     c, seen = _judge(ObservationIndependence(bears_beyond=False))
-    keys, fails = qc.run_observation_gate(c, graph, gl, texts, workers=1,
+    keys, fails = qc.run_observation_check(c, graph, gl, texts, workers=1,
                                           prime=False)
     assert sorted(keys) == ["a", "b"] and fails == []
     assert any("(none)" in u for _, u in seen)
@@ -623,7 +623,7 @@ def test_universe_covers_every_evidence_node():
     graph = {"nodes": [{"id": k} for k in gl], "edges": []}
     ev = {k: {"observation": f"reading {k}", "source": f"source {k}"} for k in gl}
     c, seen = _judge(ObservationIndependence(bears_beyond=False))
-    qc.run_observation_gate(c, graph, dict(gl), ev, workers=2)
+    qc.run_observation_check(c, graph, dict(gl), ev, workers=2)
     assert len(seen) == len(gl) and len({s for s, _ in seen}) == 1
     assert len({u for _, u in seen}) == len(gl)
 
@@ -1017,7 +1017,7 @@ def test_the_constitutive_judge_is_told_the_definition_rule():
              "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": "or"},
                               {"target": "v", "sources": ["a", "b"], "operator": "and"}]}
     gl = {n: f"text {n}" for n in "wpqvab"}
-    keys, fails = qc.run_restatement_gate(LLMClient(mock=mock), graph, gl, workers=1,
+    keys, fails = qc.run_restatement_check(LLMClient(mock=mock), graph, gl, workers=1,
                                           prime=False)
     assert set(keys) == {("p", "w"), ("q", "w"), ("a", "v"), ("b", "v")} and not fails
     assert sum(u.startswith("Rule: OR") and 'Y: "text w"' in u for u in seen) == 2
@@ -1167,7 +1167,7 @@ def test_cause_order_records_an_inverted_pair_as_advisory():
         CausePair(first="h", second="x", stronger="second", why="x nearly sinks her"),
         CausePair(first="h", second="y", stronger="comparable"),
         CausePair(first="x", second="y", stronger="comparable")])
-    _keys, fails = qc.run_cause_order_gate(_client(inverted, inverted), graph, GL_xc, 1)
+    _keys, fails = qc.run_cause_order_check(_client(inverted, inverted), graph, GL_xc, 1)
     (f,) = fails
     # recorded for the whole-case review, never repaired
     assert f["confirmed"] and f["advisory"]
@@ -1175,7 +1175,7 @@ def test_cause_order_records_an_inverted_pair_as_advisory():
     row = next(g for g in decoration.GATES if g.name == "cause_order")
     assert row.route(_D_xc, f) == []
     fine = CauseOrderVerdict(pairs=[CausePair(first="h", second="x", stronger="first")])
-    assert qc.run_cause_order_gate(_client(fine), graph, GL_xc, 1)[1] == []
+    assert qc.run_cause_order_check(_client(fine), graph, GL_xc, 1)[1] == []
 
 
 def test_echo_screen_catches_a_band_only_starting_credence_text():
@@ -1240,7 +1240,7 @@ def test_link_accounts_that_assume_opposite_things_rewrite_both():
     rel = {("x", "z"): "rel x", ("h", "z"): "rel h"}
     assert qc.link_consistency_targets(graph, rel) == {"z": ["h", "x"]}
     v = LinkConsistencyVerdict(conflicts=[LinkConflict(a="x", b="h", fact="cash in hand")])
-    _keys, (f,) = qc.run_link_consistency_gate(_client(v, v), graph, GL_xc, rel, 1)
+    _keys, (f,) = qc.run_link_consistency_check(_client(v, v), graph, GL_xc, rel, 1)
     assert f["confirmed"] and f["conflicts"][0]["pair"] == ["h", "x"]
     d = SimpleNamespace(emap={("x", "z"): {}, ("h", "z"): {}},
                         narr={("x", "z"): "x", ("h", "z"): "h"},
@@ -1281,7 +1281,7 @@ def test_observation_direction_against_the_reports_number():
     flat = ObservationIndependence(bears_beyond=False, points="neither")
     f = qc.check_observation(judge(flat, flat), "n3", "c", "obs", {}, factor=3.0)
     assert f["kind"] == "reads_neutral" and f["advisory"]
-    assert "DIRECTION" in qc.OBSERVATION_GATE_SYSTEM
+    assert "DIRECTION" in qc.OBSERVATION_CHECK_SYSTEM
 
 
 def test_world_vocabulary_and_places_are_not_flagged():
@@ -1344,7 +1344,7 @@ def test_a_link_account_about_a_nearby_fact_is_regenerated():
     gl = {"n4": "The Mutual's loss", "n3": "The agency's cargo insurance", "n9": "x"}
     rel = {("n4", "n3"): "Should the cause hold, … Should it not, …",
            ("n9", "n3"): "Should the cause hold, … Should it not, …"}
-    keys, (f, _g) = qc.run_mechanism_gate(LLMClient(mock=stub), gl, rel, 1, prime=False)
+    keys, (f, _g) = qc.run_mechanism_check(LLMClient(mock=stub), gl, rel, 1, prime=False)
     assert sorted(keys) == [("n4", "n3"), ("n9", "n3")]
     assert f["confirmed"] and f["kind"] == "nearby" and not f["missing"]
     assert {k for k, _s in seen} == {"qc_mechanism"}
@@ -1356,7 +1356,7 @@ def test_a_link_account_about_a_nearby_fact_is_regenerated():
     row = next(g for g in decoration.GATES if g.name == "mechanism")
     assert row in decoration.TEXT_GATES and row.route is decoration._route_mechanism
     # a claim not yet written: its account is not judged
-    keys, _f = qc.run_mechanism_gate(LLMClient(mock=stub), {"n4": "x"}, rel, 1, prime=False)
+    keys, _f = qc.run_mechanism_check(LLMClient(mock=stub), {"n4": "x"}, rel, 1, prime=False)
     assert keys == []
 
 

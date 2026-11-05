@@ -8,7 +8,7 @@ from .geometry import hypothesis_of, linked_claims
 from .judge import majority, run_guarded
 from .restatement import NEAR_CERTAIN_BAND
 
-OBSERVATION_GATE_SYSTEM = """\
+OBSERVATION_CHECK_SYSTEM = """\
 You are checking one OBSERVATION ON FILE from a fictional case file: the
 report of the single instrument — record, test, log, witness, inspection,
 measurement — that reads on one claim (quoted at the start of the entry).
@@ -87,7 +87,7 @@ def observation_case_system(case):
     case sits in the cached prompt prefix and only the entry under test
     and its linked claims change per call."""
     from ..describe import quote
-    lines = [OBSERVATION_GATE_SYSTEM, "", "THE CASE ON FILE", "",
+    lines = [OBSERVATION_CHECK_SYSTEM, "", "THE CASE ON FILE", "",
              "The case's claims:"]
     lines += [f"  - {nid}: {quote(p)}" for nid, p in (case.get("claims") or {}).items()]
     lines += ["", "The reports on file:"]
@@ -324,7 +324,7 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     return {**out, "confirmed": True}
 
 
-def run_observation_gate(client, graph, glossary, evidence_texts, workers,
+def run_observation_check(client, graph, glossary, evidence_texts, workers,
                          only=None, prime=True):
     """Gate EVERY observation on file: against its claim's linked claims
     (when it has any), against its own claim (restatement, denial), and

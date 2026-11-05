@@ -9,7 +9,7 @@ from ..util import pmap as _pmap
 from .geometry import coparent_sets, gate_families, licensed_coparent_pairs
 from .judge import majority, run_guarded
 
-COPARENT_GATE_SYSTEM = """\
+COPARENT_CHECK_SYSTEM = """\
 You will be given an OUTCOME claim from a fictional world and several
 claims the case puts forward as its CAUSES — its co-parents (arrows run
 from cause to effect: each is a condition, act, or event acting on the
@@ -150,7 +150,7 @@ def check_coparents(client, target_id, target_prop, sources,
     def _vote(_i):
         v = client.structured(kind="qc_coparents",
                               schema=IndependenceVerdict,
-                              system=COPARENT_GATE_SYSTEM, user=user)
+                              system=COPARENT_CHECK_SYSTEM, user=user)
         off = [i for i in v.offending if i in sources]
         off = _unlicensed(off) if exempt else off
         if v.independent or len(off) < 2:
@@ -188,7 +188,7 @@ def _agreed_ids(named):
     return agreed if len(agreed) >= 2 else sorted(counts)
 
 
-def run_coparent_gate(client, graph, glossary, workers, only=None,
+def run_coparent_check(client, graph, glossary, workers, only=None,
                      prime=True):
     jobs = {}
     licensed = licensed_coparent_pairs(graph)
@@ -324,7 +324,7 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
     return {**out, "confirmed": True}
 
 
-def run_gate_family_gate(client, graph, glossary, workers, only=None,
+def run_gate_family_check(client, graph, glossary, workers, only=None,
                       prime=True):
     """The judged pass over `gate_families`. Returns (list of edge
     keys checked, failures). `only` restricts to the given (source,
@@ -454,7 +454,7 @@ structured output: reasoning (brief), coupled (true or false), shift
 coupled), and note (one line).""")
 
 
-COUPLING_GATE_SYSTEM = coupling_system("shared_outcome")
+COUPLING_CHECK_SYSTEM = coupling_system("shared_outcome")
 
 
 def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop):
@@ -594,7 +594,7 @@ def _confirm_screen_flag(client, a, a_prop, b, b_prop, meet_prop):
                     "judgments named no carrier) — advisory only"}
 
 
-def run_cluster_gate(client, pairs, glossary, workers, only=None,
+def run_cluster_check(client, pairs, glossary, workers, only=None,
                      prime=True, geometry=None):
     """The judged pass over prepared strand pairs. `pairs` is a list of
     {"key": (label_a, label_b), "a": {nid: prop}, "b": {nid: prop},

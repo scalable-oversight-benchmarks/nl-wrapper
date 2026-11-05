@@ -146,7 +146,7 @@ def test_system_prompt_is_strength_neutral():
 def test_coparent_gate_prompt_keeps_the_marginal_test():
     # ruling 2026-10-06: the operative test is MARGINAL — the target is
     # left unsettled, never conditioned on
-    s = qc.COPARENT_GATE_SYSTEM
+    s = qc.COPARENT_CHECK_SYSTEM
     assert "left UNSETTLED" in s
     assert "BESIDES the outcome's own assertion" in s
     assert "settle the target claim FALSE" not in s

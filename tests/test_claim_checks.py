@@ -189,12 +189,12 @@ def test_run_coparent_gate_exemptions():
     # exempt targets are skipped
     gl = {n: f"claim {n} holds" for n in ("t", "z", "x", "y", "hypothesis", "a", "b")}
     c, _ = _judge([PASS] * 10)
-    assert qc.run_coparent_gate(c, G_CONJ, gl, workers=2) == (["hypothesis"], [])
+    assert qc.run_coparent_check(c, G_CONJ, gl, workers=2) == (["hypothesis"], [])
     # licensed pairs reach the judge; a vote naming only the chain pair a,b
     # must NOT register as a failure
     gl = {n: f"claim {n} holds" for n in ("hypothesis", "a", "b", "c", "d", "e", "f")}
     c, calls = _judge([(False, ["a", "b"])] * 10)
-    assert qc.run_coparent_gate(c, G_GEO, gl, workers=2) == (["hypothesis"], [])
+    assert qc.run_coparent_check(c, G_GEO, gl, workers=2) == (["hypothesis"], [])
     assert "a & b" in calls[0] and "c & d" in calls[0]
 
 
@@ -300,7 +300,7 @@ def test_run_cluster_gate_screen_then_confirm(flag, confirm, n_confirm, outcome)
             assert kind == "qc_coupling"
             return confirm
 
-    ks, fails = qc.run_cluster_gate(_C(), _pairs(), GL, workers=2)
+    ks, fails = qc.run_cluster_check(_C(), _pairs(), GL, workers=2)
     assert len(ks) == len(_pairs())            # every strand pair screened
     assert calls.count("qc_coupling") == n_confirm
     if outcome is None:
@@ -336,12 +336,12 @@ def test_gate_strand_x_host_branch_flag_on_the_gated_link_is_advisory():
     (host,) = [p for p in _pairs() if p["host_pair"]]
     assert host["gated"] == ["b1", "hypothesis"] and host["host_side"] == "a"
     a = "b1"
-    _ks, (f,) = qc.run_cluster_gate(_C(), [host], GL, workers=1)
+    _ks, (f,) = qc.run_cluster_check(_C(), [host], GL, workers=1)
     assert f["advisory"] and f["host_pair"] and f["nodes"] == ["b1", "u1"]
     assert f["strands"] == ["b1", "b1->hypothesis/gate"]
     assert calls == ["qc_cluster"]             # no confirmation calls
     a = "b2"
-    _ks, (f,) = qc.run_cluster_gate(_C(), [host], GL, workers=1)
+    _ks, (f,) = qc.run_cluster_check(_C(), [host], GL, workers=1)
     assert f["confirmed"] and not f.get("host_pair")
     assert calls.count("qc_coupling") == 1
 
@@ -481,13 +481,13 @@ def test_gate_family_votes(script, outcome, n_calls):
 
 def test_run_gate_family_gate_keys_and_only():
     c, _calls = _judge_gf([(True, [])] * 9)
-    ks, fails = qc.run_gate_family_gate(c, G_gf, BASE, workers=2)
+    ks, fails = qc.run_gate_family_check(c, G_gf, BASE, workers=2)
     assert ks == [("b1", "hypothesis")] and fails == []
-    ks2, _ = qc.run_gate_family_gate(c, G_gf, BASE, workers=2, only=set())
+    ks2, _ = qc.run_gate_family_check(c, G_gf, BASE, workers=2, only=set())
     assert ks2 == []
     # a family with an unannotated member is skipped, not crashed
     gl = {k: v for k, v in BASE.items() if k != "u1"}
-    ks3, _ = qc.run_gate_family_gate(c, G_gf, gl, workers=2)
+    ks3, _ = qc.run_gate_family_check(c, G_gf, gl, workers=2)
     assert ks3 == []
 
 
@@ -513,7 +513,7 @@ def test_run_restatement_gate_enumeration_and_only():
         seen.append((system, user))
         return RestatementVerdict(restatement=False)
 
-    ks, fails = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH,
+    ks, fails = qc.run_restatement_check(LLMClient(mock=stub), GRAPH,
                                         glossary, workers=4)
     n_all = len(GRAPH["edges"])
     assert len(ks) == n_all == len(seen) and fails == []
@@ -522,7 +522,7 @@ def test_run_restatement_gate_enumeration_and_only():
     e0 = GRAPH["edges"][0]
     key = (e0["source"], e0["target"])
     seen.clear()
-    ks, _ = qc.run_restatement_gate(LLMClient(mock=stub), GRAPH, glossary,
+    ks, _ = qc.run_restatement_check(LLMClient(mock=stub), GRAPH, glossary,
                                     workers=4, only={key})
     assert ks == [key] and len(seen) == 1
 
@@ -805,12 +805,12 @@ def test_r3_phase_a_prompt_rulings():
                            ("or", "SUFFICIENT", "NECESSARY")):
         w = reasons.constituent_system(op)
         assert own in w and other not in w and "CONDITION LANGUAGE" in w
-        g = qc.definition_gate_system(op)
+        g = qc.definition_check_system(op)
         assert own in g and other not in g
         assert ("ONLY WHEN this part is true" in g) == (op == "and")
         assert ("WHENEVER this part is true" in g) == (op == "or")
         assert "CONVERSE" in g and "most ordinary circumstance" not in g
-        c = qc.constituent_gate_system(op)       # the texts' gate: leaks only
+        c = qc.constituent_check_system(op)       # the texts' gate: leaks only
         assert "ATOMIC" in c and "not_necessary" not in c and "OVERLAPS" not in c
     assert "LEAK" in reasons.constituent_system("and", 0.01)
     assert "LEAK" not in reasons.constituent_system("and", 0.0)
@@ -883,7 +883,7 @@ def test_designed_overlap_is_named_to_the_judge():
     assert shared == {("b", "c"): ["u"]} and linked == []
     seen = []
     gl = {"u": "A storm struck the coast", **PARTS, "w": "The claim"}
-    qc.run_definition_gate(LLMClient(mock=_verdicts(([], []), seen=seen)), graph, gl,
+    qc.run_definition_check(LLMClient(mock=_verdicts(([], []), seen=seen)), graph, gl,
                            workers=1, prime=False)
     assert 'Parts b and c both stem from u ("A storm struck the coast")' in seen[0]
     # parts with no shared ancestor get no allowance
@@ -1320,10 +1320,10 @@ def test_check_isolation_confirmed_advisory_and_invalid_links():
 
 def test_run_isolation_gate_covers_every_claim_with_targets():
     c, calls = _iso_client([[]] * 20)
-    keys, fails = qc.run_isolation_gate(c, G_iso, GL_iso, 2)
+    keys, fails = qc.run_isolation_check(c, G_iso, GL_iso, 2)
     assert set(keys) == set(qc.isolation_contexts(G_iso)) == set(GL_iso)
     assert fails == [] and len(calls) == len(keys)
-    keys, _f = qc.run_isolation_gate(c, G_iso, GL_iso, 2, only={"a"})
+    keys, _f = qc.run_isolation_check(c, G_iso, GL_iso, 2, only={"a"})
     assert keys == ["a"]
     row = next(g for g in decoration.GATES if g.name == "isolation")
     assert row.report_key == "isolation_gate"
@@ -1834,7 +1834,7 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     from nl_wrapper.client import LLMClient
     graph = _example_graph()
     calls, picked = [], {}
-    real = qc_checks.run_isolation_gate
+    real = qc_checks.run_isolation_check
 
     def fake(client, g, gl, workers, only=None, prime=True, contexts=None, hints=None):
         keys = [a for a, (_h, _u, t) in contexts.items()
@@ -1848,7 +1848,7 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
                            "links": [{"other": picked["b"], "inference": "one rules out the other",
                                       "carrier": "w", "carrier_in": a, "excludes": True}]}]
         return keys, []
-    monkeypatch.setattr(qc_checks, "run_isolation_gate", fake)
+    monkeypatch.setattr(qc_checks, "run_isolation_check", fake)
     res = pipeline.run(LLMClient(mock=oracle_mock(graph)), graph,
                        qc_rounds=(1, 1, 1), log=lambda *a, **k: None,
                        seed_topic=MOCK_TOPIC)
@@ -1912,13 +1912,13 @@ def test_the_coupling_judge_asks_for_words_in_both_claims_and_a_clear_shift():
     """A shared condition must be stated or implied in both claims (never one
     the judge supplies), shared wording is no carrier, and only a clear
     shift counts — in the confirming judgment and in the screen."""
-    for prompt in (qc.COUPLING_GATE_SYSTEM, qc.coupling_system("unrelated"),
+    for prompt in (qc.COUPLING_CHECK_SYSTEM, qc.coupling_system("unrelated"),
                    qc.STRAND_SCREEN_SYSTEM):
         assert "state or plainly imply" in prompt and "in the words of EACH claim" in prompt \
             or "name the words in EACH claim" in prompt
         assert "UNSTATED" not in prompt and "LATENT" not in prompt
         assert "scope word or unit" in prompt
-    assert 'shift = "clear"' in qc.COUPLING_GATE_SYSTEM
+    assert 'shift = "clear"' in qc.COUPLING_CHECK_SYSTEM
     assert "CLEARLY move" in qc.STRAND_SCREEN_SYSTEM
 
 

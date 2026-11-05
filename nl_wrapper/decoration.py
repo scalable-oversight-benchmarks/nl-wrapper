@@ -1165,7 +1165,7 @@ def _isolation_item(d, f, x, nn):
 
 def _run_isolation(d, cl, gl, only, prime):
     """The isolation gate's run over the claims' fixed contexts."""
-    return qc_checks.run_isolation_gate(cl, d.graph, gl, d.workers, only=only, prime=prime,
+    return qc_checks.run_isolation_check(cl, d.graph, gl, d.workers, only=only, prime=prime,
                                         contexts=d.iso_ctx, hints=_iso_hints(d))
 
 
@@ -1484,7 +1484,7 @@ def _pair(f):
 
 NODE_GATES = (
     _Gate("coparent", "co-parent gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_coparent_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_coparent_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ss in d.mpt.items() if t in gl
                                   and all(s in gl for s in ss)},
@@ -1495,7 +1495,7 @@ NODE_GATES = (
     # strand-pair screens, anchor-free — the general latent-coupling case;
     # screen-flagged node pairs confirmed by check_coupling
     _Gate("cluster", "cluster gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_cluster_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_cluster_check(
               cl, strands.cluster_pairs(d.graph, d.topic, gl, d.hyp_id,
                                         entity_hints=d.entity_hints),
               gl, d.workers, only=only, prime=prime,
@@ -1511,7 +1511,7 @@ NODE_GATES = (
           enabled=lambda d: bool(d.cl_ids)),
     # propositions only: restatement, causal direction, near-entailment
     _Gate("restatement", "restatement gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime,
               hints=d.conflict_hints),
           universe=lambda d, gl: {
@@ -1526,7 +1526,7 @@ NODE_GATES = (
     # the collider family the co-parent gate cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
     _Gate("gate_family", "gate-family gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {k for k, us in d.ufam.items()
                                   if k[0] in gl and k[1] in gl
@@ -1540,7 +1540,7 @@ NODE_GATES = (
     # parts are one fact beyond what they share upstream — judged with the
     # other claim checks, before any part text exists
     _Gate("definition", "definition gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_definition_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_definition_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ps in d.parts_of.items()
                                   if t in gl and any(s in gl for s in ps)},
@@ -1553,7 +1553,7 @@ NODE_GATES = (
     # order of their links' strengths — ADVISORY ONLY, never repaired: the
     # whole-case review reads it
     _Gate("cause_order", "cause-order gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ps in d.cause_pairs.items()
                                   if t in gl and all(x in gl for a, b, _s in ps
@@ -1584,7 +1584,7 @@ NODE_GATES = (
     # the entries; this measures what still gets past it, and wording that
     # drifted from a sound plan
     _Gate("gate_alone", "gate-alone check",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_alone_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_alone_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {k for k in d.gate_keys if all(n in gl for n in k)},
           fkey=lambda f: tuple(f.get("key") or ()),
@@ -1596,7 +1596,7 @@ NODE_GATES = (
 TEXT_GATES = (
     # props + relation text; no template, no numbers
     _Gate("edge", "edge gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_edge_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_edge_check(
               cl, d.graph, gl, d.relations, d.workers, only=only,
               prime=prime),
           universe=lambda d, gl: set(d.relations),
@@ -1609,7 +1609,7 @@ TEXT_GATES = (
     # each link account against its two claims as stated: a nearby version
     # of one of them, or no way the cause brings the outcome about
     _Gate("mechanism", "mechanism gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_check(
               cl, gl, d.relations, d.workers, only=only, prime=prime,
               setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: {k for k in d.relations
@@ -1623,7 +1623,7 @@ TEXT_GATES = (
     # one outcome's link accounts read together: no two may take opposite
     # views of the same unstated fact
     _Gate("link_consistency", "link-consistency gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_link_consistency_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_link_consistency_check(
               cl, d.graph, gl, d.relations, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t in qc_checks.link_consistency_targets(
               d.graph, d.relations) if t in gl},
@@ -1635,7 +1635,7 @@ TEXT_GATES = (
           enabled=lambda d: bool(d.relations)),
     # claim + blurb -> the starting credence it conveys
     _Gate("credence", "credence gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_credence_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_credence_check(
               cl, d.graph, gl, d.blurbs, d.workers, only=only, prime=prime,
               setting=getattr(d.topic, "world", None)),
           universe=lambda d, gl: {nid for nid, b in d.blurbs.items()
@@ -1648,7 +1648,7 @@ TEXT_GATES = (
           enabled=lambda d: bool(d.blurbs)),
     # observation + the report's odds factor
     _Gate("evidence", "evidence gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_evidence_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_evidence_check(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
           universe=lambda d, gl: set(d.evidence_texts),
@@ -1661,7 +1661,7 @@ TEXT_GATES = (
     # read on its own claim only — and vs the claim itself (no mere
     # re-assertion): EVERY observation, linked claims or not
     _Gate("observation", "observation gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_observation_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_observation_check(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
           universe=lambda d, gl: {nid for nid in d.evidence_texts
@@ -1675,7 +1675,7 @@ TEXT_GATES = (
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair
     _Gate("gate_text", "gate-text gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_text_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_text_check(
               cl, d.graph, gl, d.gate_texts, d.workers, only=only,
               prime=prime),
           universe=lambda d, gl: set(d.gate_texts),
@@ -1687,7 +1687,7 @@ TEXT_GATES = (
     # every part text of one whole, in one call: does any part's text
     # reveal anything about the whole's other parts?
     _Gate("constituent", "constituent gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_constituent_gate(
+          run=lambda d, cl, gl, only, prime: qc_checks.run_constituent_check(
               cl, d.graph, gl, d.constituent_texts, d.workers, only=only,
               prime=prime),
           universe=lambda d, gl: {t for _s, t in d.constituent_texts if t in gl},

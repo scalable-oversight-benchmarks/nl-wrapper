@@ -31,11 +31,11 @@ gate's own tolerance and its median signed error is under 0.5 bits.
     python tools/probe_calibration.py --source synthetic --votes 3 -o out/probe
 
 The judge prompts are the production gates' own: the prompt for every
-relation, gate and evidence item is CAPTURED from qc.run_edge_gate /
-run_gate_text_gate / run_evidence_gate (a capturing client records the
+relation, gate and evidence item is CAPTURED from qc.run_edge_check /
+run_gate_text_check / run_evidence_check (a capturing client records the
 first call and aborts it), so the probe asks exactly what the gate asks.
 Credence uses the production credence gate's prompt, schema and call
-kind (qc.CREDENCE_GATE_SYSTEM, schemas.CredenceEstimate, "qc_credence").
+kind (qc.CREDENCE_CHECK_SYSTEM, schemas.CredenceEstimate, "qc_credence").
 
 Outputs in -o: probe_results.json (config, per-group stats, every item and
 every vote), probe_summary.md (tables, bias, band confusion, the WORST
@@ -101,8 +101,8 @@ CLAIM_EVIDENCE = "Condition R holds in the case"
 # ── the credence decoder (new: there is no production credence gate) ──────
 
 # the production credence gate's own prompt, schema and user message
-# (qc.run_credence_gate), so the probe decodes blurbs exactly as it does
-CREDENCE_PROBE_SYSTEM = qc.CREDENCE_GATE_SYSTEM
+# (qc.run_credence_check), so the probe decodes blurbs exactly as it does
+CREDENCE_PROBE_SYSTEM = qc.CREDENCE_CHECK_SYSTEM
 credence_user = qc.credence_user
 
 
@@ -151,19 +151,19 @@ def _capture(run_gate, *args):
 
 def relation_prompt(up, down, src, tgt, text):
     edge = {"source": "x", "target": "y", "up": float(up), "down": float(down)}
-    return _capture(qc.run_edge_gate, {"edges": [edge]},
+    return _capture(qc.run_edge_check, {"edges": [edge]},
                     {"x": src, "y": tgt}, {("x", "y"): text})
 
 
 def gate_prompt(gate, gate_prop, src, tgt, text):
     g = {**gate, "node": "g", "source": "x", "target": "y"}
-    return _capture(qc.run_gate_text_gate, {"gates": [g]},
+    return _capture(qc.run_gate_text_check, {"gates": [g]},
                     {"g": gate_prop, "x": src, "y": tgt},
                     {("g", "x", "y"): {"text": text}})
 
 
 def evidence_prompt(ev, claim, text):
-    return _capture(qc.run_evidence_gate, {"evidence": {"c": dict(ev)}},
+    return _capture(qc.run_evidence_check, {"evidence": {"c": dict(ev)}},
                     {"c": claim}, {"c": {"text": text}})
 
 

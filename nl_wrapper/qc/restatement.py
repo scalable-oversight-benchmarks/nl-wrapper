@@ -422,7 +422,7 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop, op="and"):
     return {**out, "confirmed": True}
 
 
-def run_restatement_gate(client, graph, glossary, workers, only=None,
+def run_restatement_check(client, graph, glossary, workers, only=None,
                          prime=True, hints=None):
     """Judge every edge's proposition pair (reason text not needed, so
     unreasoned edges are covered too): causal edges for restatement,
