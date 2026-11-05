@@ -1,7 +1,7 @@
 """The stage 1 -> stage 2 hand-over: everything stage 2 takes from stage 1,
 as one typed object (cleanup D0).
 
-Stage 1 (`topic_select`) ends in a `Stage1Result`: the debate and its plan
+Stage 1 (`stage1.select`) ends in a `Stage1Result`: the debate and its plan
 (`schemas.Topic`), the hypothesis framing, the hypothesis id, and where
 stage 1 saved its working state. Stage 2 (annotation, the claim and text
 phases) and the review read the plan only through it: the planned entries,

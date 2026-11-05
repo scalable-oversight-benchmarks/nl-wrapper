@@ -125,7 +125,8 @@ def check_start(cfg, doc):
     """Every problem with the start point, before any call: its snapshot
     exists in `run.from` (or `run.out`), it belongs to this graph, and the
     run that left it decorated this graph with this topic."""
-    from . import causal_graph, checkpoint, topic_select
+    from . import causal_graph, checkpoint
+    from .stage1.state import PlanState
     start, src = cfg.run.start, _source(cfg)
     if start == "stage1.start":
         return []
@@ -152,7 +153,7 @@ def check_start(cfg, doc):
                 errs.append(f"run.start {start}: {path} is not a checkpoint of this graph")
             elif kind == STAGE1_STATE:
                 key = json.loads(path.read_text()).get("key")
-                if key != topic_select.PlanState.graph_key(graph):
+                if key != PlanState.graph_key(graph):
                     errs.append(f"run.start {start}: {path} is stage 1 of another graph")
     prev = src / L.RUN_CONFIG_FILE
     if prev.exists() and not errs:
@@ -210,12 +211,13 @@ def apply_advanced(cfg, shared_budget=False):
     """The process-wide settings: the call budget (unless a set holds one
     for all its graphs), the per-kind effort table, stage 1's method
     constants."""
-    from . import client, topic_select, util
+    from . import client, util
+    from .stage1 import replan
     if not shared_budget:
         util.set_call_budget(cfg.run.concurrency)
     client.KIND_EFFORT.update(cfg.advanced.effort_by_kind)
-    topic_select.PAIR_TRIES = cfg.advanced.pair_tries
-    topic_select.HUB_PAIRS = cfg.advanced.hub_pairs
+    replan.PAIR_TRIES = cfg.advanced.pair_tries
+    replan.HUB_PAIRS = cfg.advanced.hub_pairs
 
 
 def execute(cfg, log=print, shared_budget=False):

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from _support import needs_pf
 
-from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons, topic_select
+from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons
 from nl_wrapper import calibration as C
 from nl_wrapper import edit_plan as EP
 from nl_wrapper.checkpoint import _checkpoint_extras, _write_checkpoint
@@ -38,6 +38,8 @@ from nl_wrapper.schemas import (
     Topic,
 )
 from nl_wrapper.stage1 import strands
+from nl_wrapper.stage1.prompts import ENTRY_AUDIT_SYSTEM
+from nl_wrapper.stage1.select import select_topic
 
 # ── from test_coparent_gate.py ─────────────────────────────────────────────────────
 # `qc.majority` (one judgment; a flag gets a second; both -> confirmed; a
@@ -953,7 +955,7 @@ def test_argumentative_entries_are_no_longer_audited():
     is replanned for it and nothing reaches the topic."""
     from nl_wrapper.schemas import EntryAudit
     assert "argumentative" not in EntryAudit.model_fields
-    assert "ARGUMENTATIVE" not in topic_select.ENTRY_AUDIT_SYSTEM
+    assert "ARGUMENTATIVE" not in ENTRY_AUDIT_SYSTEM
     calls = {"branches": []}
 
     def stub(kind, schema, system, user):
@@ -968,7 +970,7 @@ def test_argumentative_entries_are_no_longer_audited():
         calls["branches"].append(user)
         return _plan()
 
-    topic = topic_select.select_topic(
+    topic = select_topic(
         LLMClient(mock=stub), G_def,
         seed_topic={"hypothesis": "rc", "world": "w", "tone": "t"})
     assert len(calls["branches"]) == 1                     # no replan

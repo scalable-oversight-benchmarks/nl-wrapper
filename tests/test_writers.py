@@ -18,6 +18,7 @@ from nl_wrapper.decoration import Decoration
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp, Topic
 from nl_wrapper.stage1 import structure
+from nl_wrapper.stage1.prompts import BRANCH_SYSTEM
 
 # ── from test_annotate_combined.py ─────────────────────────────────────────────────
 # Combined node+edge annotation (--annotate-edges), v6 contract:
@@ -591,8 +592,8 @@ def test_every_writer_keeps_one_world_and_one_era():
     """User, 2026-10-21 (s145 opus-20-oct review: sonar and remote vehicles
     in a world of steam tramps): the planner, the claim writer and every
     text writer stay in the case's world, its main topic and one period."""
-    from nl_wrapper import annotate, reasons, topic_select
-    assert "ONE WORLD, ONE ERA" in topic_select.BRANCH_SYSTEM
+    from nl_wrapper import annotate, reasons
+    assert "ONE WORLD, ONE ERA" in BRANCH_SYSTEM
     assert "ONE WORLD, ONE ERA" in annotate.combined_system_prompt()
     for name in ("EDGE_FACTORS_SYSTEM", "CREDENCE_SYSTEM", "EVIDENCE_SYSTEM",
                  "GATE_SYSTEM"):
@@ -606,8 +607,8 @@ def test_planner_and_claim_writer_leave_classes_open():
     claims, each coupled two claims the graph keeps apart): neither the
     planner nor the claim writer closes a class of the world, and an OR
     whole's closed set is drawn no wider than its parts."""
-    from nl_wrapper import annotate, topic_select
-    for text in (topic_select.BRANCH_SYSTEM, annotate.combined_system_prompt()):
+    from nl_wrapper import annotate
+    for text in (BRANCH_SYSTEM, annotate.combined_system_prompt()):
         flat = " ".join(text.split())
         assert "NO CLOSING WORDS" in flat
         assert "drawn no wider than" in flat

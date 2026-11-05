@@ -102,7 +102,7 @@ def hyp_definition(sk):
     --definitional-hypothesis makes one), else None. Its parts are the
     hypothesis spelled out, not neutral conditions of a further fact: their
     role (`_role`), the sketch's opening (`sketch_lines`) and stage 1's
-    definition check (topic_select.check_hyp_definition) say so — and only
+    definition check (check.check_hyp_definition) say so — and only
     for such a graph."""
     return sk["defs"].get(sk["hyp"])
 

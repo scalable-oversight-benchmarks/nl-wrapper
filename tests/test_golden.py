@@ -346,8 +346,9 @@ def test_the_prompts():
     # keyed by NAME, not module, so moving a constant is not a change; a
     # name two modules use for different texts keeps both
     by_name = {}
-    for m in pkgutil.iter_modules(nl_wrapper.__path__):
-        mod = importlib.import_module(f"nl_wrapper.{m.name}")
+    # every module, the subpackages' too (cleanup D: stage1/, qc/, ...)
+    for m in pkgutil.walk_packages(nl_wrapper.__path__, "nl_wrapper."):
+        mod = importlib.import_module(m.name)
         for k, v in vars(mod).items():
             if k.lstrip("_").isupper() and isinstance(v, str) and len(v) > 200:
                 by_name.setdefault(k, set()).add(v)

@@ -2,7 +2,7 @@
 """
 Orchestrator for a decoration run (see README), in three stages:
 
-  stage 1  graph -> topic and plan (topic_select)
+  stage 1  graph -> topic and plan (stage1)
   stage 2  the main pipeline: annotation (one claim per call), the claim
            phase, generation, the text phase (decoration)
   stage 3  the whole-graph review, on the finished run folder
@@ -24,7 +24,7 @@ import random
 import time
 from pathlib import Path
 
-from . import annotate, causal_graph, describe, pf_core, topic_select
+from . import annotate, causal_graph, describe, pf_core
 from . import calibration as C
 from . import layout as L
 from .checkpoint import ANNOTATED, STAGE1_END, Checkpointer, load_checkpoint, preload_from
@@ -39,6 +39,7 @@ from .handover import Stage1Result, Stage2Start
 from .preflight import refuse_undecoratable, refuse_unsupported_definitions
 from .schemas import Topic
 from .stage1 import structure
+from .stage1.select import saved_framing, select_topic
 from .util import trunc as _trunc
 
 # CLI defaults derive from the model distribution (see
@@ -47,7 +48,7 @@ from .util import trunc as _trunc
 DEFAULT_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
 
 #: the default repair-round caps: (stage-1 plan, claims, texts) — the plan
-#: is checked slot by slot and rewritten as a whole (topic_select); the
+#: is checked slot by slot and rewritten as a whole (stage1); the
 #: phases plan their edits (edit_plan), deferring what waits on a changing
 #: text, so their rounds are smaller and there are more of them
 QC_ROUNDS_DEFAULT = (3, 3, 3)
@@ -191,7 +192,7 @@ def _framing(graph, ck, topic, negate_hypothesis, resume, state_path):
     elif topic is not None:
         negate_hypothesis = _topic_framing(topic, negate_hypothesis)
     elif resume and state_path and (
-            saved := topic_select.saved_framing(state_path, graph)) is not None:
+            saved := saved_framing(state_path, graph)) is not None:
         negate_hypothesis = saved
     elif negate_hypothesis is None:
         negate_hypothesis = random.random() < 0.5
@@ -204,7 +205,7 @@ def run_stage1(client, graph, hyp_id, *, ck=None, seed_topic=None, topic=None,
                on_point=None):
     """Stage 1: the topic and its strand plan, as a `Stage1Result` — from
     the checkpoint `ck` when it holds one, a given `topic` (stage 1
-    skipped), or `topic_select.select_topic` (a bank topic, or a saved
+    skipped), or `stage1.select.select_topic` (a bank topic, or a saved
     stage-1 state resumed)."""
     negate_hypothesis = _framing(graph, ck, topic, negate_hypothesis, resume,
                                  state_path)
@@ -217,7 +218,7 @@ def run_stage1(client, graph, hyp_id, *, ck=None, seed_topic=None, topic=None,
         _check_topic_fits(topic, graph)
         source = "given topic (stage 1 skipped)"
     else:
-        topic = topic_select.select_topic(client, graph,
+        topic = select_topic(client, graph,
                                           seed_topic=seed_topic,
                                           negate_hypothesis=negate_hypothesis,
                                           max_rounds=planning_rounds,
@@ -280,7 +281,7 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
     decorates.
 
     Stage 1 saves its working state after every step beside the checkpoint
-    (`stage1_state.json`, `topic_select.PlanState`) and the finished topic
+    (`stage1_state.json`, `stage1.state.PlanState`) and the finished topic
     into the checkpoint itself (stage `stage1.end`) before any annotation, so
     `resume` never plans twice. `topic` (a `Topic`) skips stage 1: the
     debate and plan are taken as given (the runner's `topic.source = "file"`)."""

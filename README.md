@@ -701,7 +701,7 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 |---|---|
 | `pipeline` | `run()` (stages 1 and 2; returns data); the oracle mock; the input checks; the checkpoint's reading and writing; writing the document, with each item's issues (`issue_targets`) |
 | `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back, and the review's number edits (weights with the compensating baseline, report rows) |
-| `topic_select`, `topics`, `slots`, `strands` | stage 1: debate, the slot sketch, the plan, the shape audit, the plan check and its replans; the topic bank; the plan flattened for annotation |
+| `stage1/` (`select`, `plan`, `check`, `findings`, `replan`, `state`, `prompts`, `topics`, `slots`, `strands`, `structure`) | stage 1: debate, the slot sketch, the plan, the shape audit, the plan check and its replans; the topic bank; the plan flattened for annotation |
 | `structure`, `pf_core` | graph structure: strands, the claim order, narrators, cones, gate clusters, the definition filter |
 | `annotate` | stage 2's annotation: one claim per call with its relations; claim repair |
 | `reasons` | relation, starting-credence, report, gate and part-text writers |

@@ -20,7 +20,6 @@ from nl_wrapper import (
     pipeline,
     qc,
     reasons,
-    topic_select,
 )
 from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
@@ -32,8 +31,38 @@ from nl_wrapper.schemas import (
     IsolationVerdict,
     SubtopicAudit,
 )
+from nl_wrapper.stage1 import check as stage1_check
 from nl_wrapper.stage1 import slots, topics
 from nl_wrapper.stage1 import structure as S
+from nl_wrapper.stage1.check import (
+    HYP_DEF_KEY,
+    audit_plan,
+    check_hyp_definition,
+    check_plan,
+    kept_apart,
+    plain_label,
+)
+from nl_wrapper.stage1.findings import (
+    count_findings,
+    finding_lines,
+    hyp_pairs,
+    n_links,
+    pair_line,
+    weight,
+)
+from nl_wrapper.stage1.plan import ask_plan, plan_error
+from nl_wrapper.stage1.prompts import BRANCH_SYSTEM, ENTRY_AUDIT_SYSTEM, SHAPE_AUDIT_SYSTEM
+from nl_wrapper.stage1.replan import (
+    DEF_TRIED,
+    PAIR_TRIES,
+    _finding_keys,
+    _links_line,
+    assign_changes,
+    plan_feedback,
+    rejected_lessons,
+)
+from nl_wrapper.stage1.select import select_branch_subtopics, select_topic
+from nl_wrapper.stage1.state import PlanState, found_dump, found_load
 
 # ── from test_topics.py ────────────────────────────────────────────────────────────
 # Topic bank: clash grades and the clash / category filters.
@@ -209,7 +238,7 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
         assert kind == "subtopic_audit"
         return SubtopicAudit(reasoning="")
 
-    plan, found, rounds = topic_select.select_branch_subtopics(
+    plan, found, rounds = select_branch_subtopics(
         LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=3,
         log=logged.append, workers=4)
     assert "THE CASE'S SLOTS" in asks[0] and "[b1->hypothesis/gate]" in asks[0]
@@ -218,7 +247,7 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
     assert len(asks) == 2
     # the replan is its own call kind (default effort), same system prompt
     assert [k for k, _ in plan_calls] == ["branches", "branches_replan"]
-    assert plan_calls[0][1] == plan_calls[1][1] == topic_select.BRANCH_SYSTEM
+    assert plan_calls[0][1] == plan_calls[1][1] == BRANCH_SYSTEM
     fb = asks[1]
     assert "YOUR PREVIOUS PLAN, in full:" in fb and "a1: the Karvel ledger" in fb
     assert ("a1 / b2: with a2 known either way, a1 must tell a reader nothing "
@@ -262,7 +291,7 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
             return SubtopicAudit(reasoning="")
         raise AssertionError(kind)
 
-    topic = topic_select.select_topic(
+    topic = select_topic(
         LLMClient(mock=stub), G, seed_topic={"hypothesis": "rc", "world": "w",
                                              "tone": "t"}, max_rounds=1)
     assert set(topic.slot_notes) == {"a1", "b2"}
@@ -290,7 +319,7 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
     shown or merged."""
     # G's strands are each one cause and its effect (no two slots kept
     # apart): let them be judged, as a strand with slots kept apart is
-    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
+    monkeypatch.setattr(stage1_check, "kept_apart", lambda sk, members: True)
     from nl_wrapper.schemas import PlanFlag
     asks, calls = [], []
 
@@ -314,14 +343,14 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
                                    note="no weighbridge sways the case")],
             cross_refs=[PlanFlag(where="a2", other="b1", note="'that weighbridge'")],
             one_object=[PlanFlag(where="a1", note="one ledger's states")])
-        if system == topic_select.SHAPE_AUDIT_SYSTEM:
+        if system == SHAPE_AUDIT_SYSTEM:
             if calls.count("branches_replan"):     # the reshaped plan is sound
                 return SubtopicAudit(reasoning="")
         else:
-            assert system == topic_select.ENTRY_AUDIT_SYSTEM
+            assert system == ENTRY_AUDIT_SYSTEM
         return SubtopicAudit(reasoning="", **flags)
 
-    plan, found, rounds = topic_select.select_branch_subtopics(
+    plan, found, rounds = select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1)
     # the shape replan ran before the first slot call
     assert calls.index("branches_replan") < calls.index("plan_isolation")
@@ -356,19 +385,19 @@ def test_an_audit_label_written_as_the_plan_shows_it_still_counts(monkeypatch):
     (or bracketed) names strand a1 — not an unknown label to drop."""
     # G's strands are each one cause and its effect (no two slots kept
     # apart): let them be judged, as a strand with slots kept apart is
-    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
+    monkeypatch.setattr(stage1_check, "kept_apart", lambda sk, members: True)
     from nl_wrapper.schemas import PlanFlag
     known = {"a1", "b1", "a2", "b1->hypothesis/gate"}
     for raw in ("a1", "[a1]", "[a1] dA", "a1 dA", " [a1]  the ledger "):
-        assert topic_select.plain_label(raw, known) == "a1", raw
-    assert topic_select.plain_label("[b1->hypothesis/gate] dU", known) == "b1->hypothesis/gate"
-    assert topic_select.plain_label("[zz] x", known) == "[zz] x"
+        assert plain_label(raw, known) == "a1", raw
+    assert plain_label("[b1->hypothesis/gate] dU", known) == "b1->hypothesis/gate"
+    assert plain_label("[zz] x", known) == "[zz] x"
     flags = iter([[PlanFlag(where="[a1] dA", note="one ledger")],
                   [PlanFlag(where="[a1]", note="one ledger")]])
 
     def stub(kind, schema, system, user):
         return SubtopicAudit(reasoning="", one_object=next(flags))
-    _arg, obj, _x, unconf, _links = topic_select.audit_plan(
+    _arg, obj, _x, unconf, _links = audit_plan(
         LLMClient(mock=stub), slots.sketch(G), "rc", _slot_plan(), "shape")
     assert [x.where for x in obj] == ["a1"] and unconf == 0
 
@@ -380,7 +409,7 @@ def test_a_replan_that_returns_a_named_slot_unchanged_is_asked_again(monkeypatch
     fix is — separate kinds of thing, never another reading of the object."""
     # G's strands are each one cause and its effect (no two slots kept
     # apart): let them be judged, as a strand with slots kept apart is
-    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
+    monkeypatch.setattr(stage1_check, "kept_apart", lambda sk, members: True)
     from nl_wrapper.schemas import PlanFlag
     asks = []
 
@@ -396,12 +425,12 @@ def test_a_replan_that_returns_a_named_slot_unchanged_is_asked_again(monkeypatch
             return p
         if kind == "plan_isolation":
             return IsolationVerdict()
-        if system == topic_select.SHAPE_AUDIT_SYSTEM and not asks:
+        if system == SHAPE_AUDIT_SYSTEM and not asks:
             return SubtopicAudit(reasoning="", one_object=[
                 PlanFlag(where="b1", note="one mill's states")])
         return SubtopicAudit(reasoning="")
 
-    plan, _f, _r = topic_select.select_branch_subtopics(
+    plan, _f, _r = select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=0)
     assert len(asks) == 2
     assert "slots returned unchanged: b2 — every slot named above must get a NEW entry" in asks[1]
@@ -416,7 +445,6 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
     again — and the resumed replan sees the same findings; the re-check
     judges only the slots the replan changed (check 0's fingerprints were
     kept). A state for another graph, or no resume, starts fresh."""
-    from nl_wrapper import topic_select as ts
     path = str(tmp_path / "stage1_state.json")
 
     def stub(dies):
@@ -445,30 +473,30 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
     seed = {"hypothesis": "rc", "hypothesis_neg": "not rc", "world": "w", "tone": "t"}
     dying, _c1 = stub(True)
     with pytest.raises(RuntimeError):
-        ts.select_topic(LLMClient(mock=_replan_edits(dying)), G, seed_topic=seed, max_rounds=2,
+        select_topic(LLMClient(mock=_replan_edits(dying)), G, seed_topic=seed, max_rounds=2,
                         state_path=path)
     saved = json.loads(Path(path).read_text())
     assert saved["next"] == {"rnd": 0, "do": "replan", "inc": 0} and len(saved["checked"]) == 1
     assert saved["core"]["hypothesis"] == "rc" and saved["shape"]["stage"] == "done"
 
     answer, calls = stub(False)
-    topic = ts.select_topic(LLMClient(mock=_replan_edits(answer)), G, seed_topic=seed,
+    topic = select_topic(LLMClient(mock=_replan_edits(answer)), G, seed_topic=seed,
                             max_rounds=2, state_path=path, resume=True)
     kinds = [k for k, _s in calls]
     assert "branches" not in kinds and kinds.count("branches_replan") == 1
-    assert not any(s == ts.SHAPE_AUDIT_SYSTEM for _k, s in calls)
+    assert not any(s == SHAPE_AUDIT_SYSTEM for _k, s in calls)
     assert kinds.count("plan_isolation") == 2      # a1 and the hypothesis only
     assert [r["round"] for r in topic.subtopic_rounds] == [0, 1]
     assert topic.subtopic_rounds[0]["changed_slots"] == ["a1"]
     assert slots.entries_of(topic)["a1"] == "a lighthouse lamp"
     # no resume, or a state for another graph: stage 1 starts fresh
     fresh, calls = stub(False)
-    ts.select_topic(LLMClient(mock=_replan_edits(fresh)), G, seed_topic=seed, max_rounds=2,
+    select_topic(LLMClient(mock=_replan_edits(fresh)), G, seed_topic=seed, max_rounds=2,
                     state_path=path)
     assert [k for k, _s in calls].count("branches") == 1
     other = {**G, "nodes": [*G["nodes"], {"id": "z9", "credence": 0.5}],
              "edges": [*G["edges"], {"source": "z9", "target": "a1", "lr": 2.0}]}
-    assert ts.PlanState(path, ts.PlanState.graph_key(other), resume=True).resumed is False
+    assert PlanState(path, PlanState.graph_key(other), resume=True).resumed is False
 
 
 def test_a_one_object_strand_needs_two_slots_kept_apart():
@@ -487,8 +515,8 @@ def test_a_one_object_strand_needs_two_slots_kept_apart():
                    {"source": "x", "target": "z", "lr": 2.0}]}
     sk = slots.sketch(g)
     labels = {s["label"]: s["slots"] for s in sk["strands"]}
-    assert not topic_select.kept_apart(sk, labels["k"])
-    assert topic_select.kept_apart(sk, labels["x"])        # z tells nothing about c
+    assert not kept_apart(sk, labels["k"])
+    assert kept_apart(sk, labels["x"])        # z tells nothing about c
     plan = BranchPlan(branch_hints=[
         {"branch_id": s["label"],
          "slots": [{"node_id": n, "entry": f"e {n}", "if_false": f"not {n}"}
@@ -498,11 +526,11 @@ def test_a_one_object_strand_needs_two_slots_kept_apart():
         return SubtopicAudit(reasoning="", one_object=[
             PlanFlag(where="k", note="one watch roster"),
             PlanFlag(where="x", note="one start list")])
-    _a, obj, _x, _u, _l = topic_select.audit_plan(
+    _a, obj, _x, _u, _l = audit_plan(
         LLMClient(mock=stub), sk, "rc", plan, "shape")
     assert [x.where for x in obj] == ["x"]
     assert "A cause and the effect it\nbrings about may concern one arrangement" in \
-        topic_select.SHAPE_AUDIT_SYSTEM
+        SHAPE_AUDIT_SYSTEM
 
 
 def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
@@ -511,7 +539,7 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
     claim writers as a plan note beside the slot findings."""
     # G's strands are each one cause and its effect (no two slots kept
     # apart): let them be judged, as a strand with slots kept apart is
-    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
+    monkeypatch.setattr(stage1_check, "kept_apart", lambda sk, members: True)
     from nl_wrapper.schemas import PlanFlag
     calls = []
 
@@ -526,17 +554,17 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
             return p
         if kind == "plan_isolation":
             return IsolationVerdict()
-        if system == topic_select.SHAPE_AUDIT_SYSTEM:
+        if system == SHAPE_AUDIT_SYSTEM:
             return SubtopicAudit(reasoning="", one_object=[
                 PlanFlag(where="b1", note="one mill's states")])
         return SubtopicAudit(reasoning="")
 
-    _p, found, rounds = topic_select.select_branch_subtopics(
+    _p, found, rounds = select_branch_subtopics(
         LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
     assert calls.count("branches_replan") == 1          # the shape replan only
     assert rounds[0]["shape"]["left"] == 1 and rounds[0]["one_object"] == 0
     assert [r["repaired"] for r in rounds] == [False]
-    assert topic_select.finding_lines(found, slots.sketch(G)) == {
+    assert finding_lines(found, slots.sketch(G)) == {
         "[b1]": ["[b1] reads as successive states of one object: one mill's states"]}
 
 
@@ -1048,7 +1076,7 @@ def test_audit_confirms_what_either_judgment_raises(monkeypatch):
     findings are in play)."""
     # G's strands are each one cause and its effect (no two slots kept
     # apart): let them be judged, as a strand with slots kept apart is
-    monkeypatch.setattr(topic_select, "kept_apart", lambda sk, members: True)
+    monkeypatch.setattr(stage1_check, "kept_apart", lambda sk, members: True)
     from nl_wrapper.schemas import PlanFlag
     asks, n = [], {"audit": 0}
 
@@ -1066,7 +1094,7 @@ def test_audit_confirms_what_either_judgment_raises(monkeypatch):
 
     # the first two judgments run in parallel: whichever lands second, one
     # raises the strand, the other does not, and the third confirms it
-    _p, found, rounds = topic_select.select_branch_subtopics(
+    _p, found, rounds = select_branch_subtopics(
         LLMClient(mock=stub), G, "rc", "w", "t", max_rounds=1, workers=1)
     assert rounds[0]["shape"]["one_object"] == 1
     assert "reads as successive states of one object: one ledger read three ways" in asks[1]
@@ -1076,7 +1104,7 @@ def test_planner_rules_cover_the_patterns_behind_plan_findings():
     """Pier 9's first plan check (20 pairs): chains of one kind of factor
     (opportunity, then more opportunity), strands built on the question's
     own object, and payoff carried by effects and gates."""
-    sysp = " ".join(topic_select.BRANCH_SYSTEM.split())
+    sysp = " ".join(BRANCH_SYSTEM.split())
     # the plan check's own test leads, with the failure modes it found
     assert sysp.index("THE TEST") < sysp.index("ONE WORLD, ONE ERA")
     for rule in ("STAKES IN THE WRONG SLOT",
@@ -1239,31 +1267,31 @@ def test_stage1_judges_the_hypothesiss_definition_only_when_it_is_one(monkeypatc
     ent = {"H": "the folio was stolen", "p": "it was shelved", "q": "it is gone",
            "c": "c", "e": "e", "w": "w", "r": "r", "s": "s"}
     judged = {}
-    found, unconf = topic_select.check_hyp_definition(None, g, sk, ent, judged)
+    found, unconf = check_hyp_definition(None, g, sk, ent, judged)
     assert [w for w, _t in calls] == ["H"] and len(found) == 1 and unconf == 0
-    assert topic_select.HYP_DEF_KEY not in judged
+    assert HYP_DEF_KEY not in judged
     # a clean verdict is remembered: unchanged entries are not judged again
     monkeypatch.setattr(qc_checks, "check_definition", lambda *a, **k: [])
-    assert topic_select.check_hyp_definition(None, g, sk, ent, judged) == ([], 0)
-    assert topic_select.HYP_DEF_KEY in judged
+    assert check_hyp_definition(None, g, sk, ent, judged) == ([], 0)
+    assert HYP_DEF_KEY in judged
     monkeypatch.setattr(qc_checks, "check_definition", lambda *a, **k: 1 / 0)
-    assert topic_select.check_hyp_definition(None, g, sk, ent, judged) == ([], 0)
+    assert check_hyp_definition(None, g, sk, ent, judged) == ([], 0)
     # never for a hypothesis that is no definition
-    assert topic_select.check_hyp_definition(None, G, slots.sketch(G), ent, {}) == ([], 0)
+    assert check_hyp_definition(None, G, slots.sketch(G), ent, {}) == ([], 0)
 
     f = _found(definitions=found)
-    assert topic_select._count(f) == 1 and topic_select._weight(f, sk) == 2
-    asg = topic_select.assign_changes(f, sk, None)
+    assert count_findings(f) == 1 and weight(f, sk) == 2
+    asg = assign_changes(f, sk, None)
     assert set(asg["by_slot"]) == {"p", "q"} and asg["definition"] == ["p", "q"]
     assert not asg["edit"]
     assert "the parts together: the parts together leave the hypothesis open " \
            "(theft left open)" in asg["by_slot"]["p"][0]
-    notes = topic_select.finding_lines(f, sk)
+    notes = finding_lines(f, sk)
     assert set(notes) == {"p", "q"}
-    spent = {topic_select.DEF_TRIED: [0, 1, 2]}
-    asg = topic_select.assign_changes(f, sk, None, spent)
-    assert not asg["by_slot"] and topic_select.DEF_TRIED in asg["exhausted"]
-    back = topic_select._found_load(topic_select._found_dump(
+    spent = {DEF_TRIED: [0, 1, 2]}
+    asg = assign_changes(f, sk, None, spent)
+    assert not asg["by_slot"] and DEF_TRIED in asg["exhausted"]
+    back = found_load(found_dump(
         {**f, "broken_links": [], "unconfirmed": 0, "judged_slots": 0, "flagged_in": set()}))
     assert back["definitions"] == found
 
@@ -1281,24 +1309,24 @@ def test_an_entry_that_borrows_a_linked_entrys_fact_is_a_finding():
 
     def stub(kind, schema, system, user):
         return SubtopicAudit(reasoning="", borrowed=[x.model_copy() for x in flags])
-    _a, _o, _x, unconf, links = topic_select.audit_plan(
+    _a, _o, _x, unconf, links = audit_plan(
         LLMClient(mock=stub), sk, "rc", plan, "entries")
     assert [(x.where, x.other, x.kind) for x in links] == [("a1", "a2", "borrowed")]
     found = _found(broken_links=links)
-    assert ("borrow", "a1", "a2") in topic_select._finding_keys(found)
-    line = topic_select.assign_changes(found, sk, plan)["by_slot"]["a1"][0]
+    assert ("borrow", "a1", "a2") in _finding_keys(found)
+    line = assign_changes(found, sk, plan)["by_slot"]["a1"][0]
     assert line.startswith("a1's entry takes for granted what a2's asserts")
     assert "must still read as possible were a2's to fail" in line
-    assert "3. BORROWED FACTS" in topic_select.ENTRY_AUDIT_SYSTEM
-    assert topic_select._n_links(found, True) == 1 and topic_select._n_links(found, False) == 0
+    assert "3. BORROWED FACTS" in ENTRY_AUDIT_SYSTEM
+    assert n_links(found, True) == 1 and n_links(found, False) == 0
 
 
 def test_link_rules_reach_the_planner_and_the_audit():
     """s437 review: a held-off link the planner wrote as ruling its target
     out (C2), a held-off consequence that read as a sign of the hypothesis
     (C1), and present-tense standing arrangements beside past events."""
-    b, a = (" ".join(x.split()) for x in (topic_select.BRANCH_SYSTEM,
-                                          topic_select.ENTRY_AUDIT_SYSTEM))
+    b, a = (" ".join(x.split()) for x in (BRANCH_SYSTEM,
+                                          ENTRY_AUDIT_SYSTEM))
     assert "A link moves likelihood, never certainty" in b
     assert "as a juror in this case" in b and "as a juror in this case" in a
     assert "never takes a linked entry's fact for granted" in b
@@ -1311,8 +1339,8 @@ def test_entries_that_cannot_both_hold_weigh_double_and_say_so():
     pair = {("a1", "b2"): {"node": "a1", "other": "b2", "held": [], "inference": "i",
                            "carrier": "w", "carrier_in": "a1", "excludes": True}}
     f = _found(pairs=pair)
-    assert topic_select._weight(f, sk) == 2
-    assert "CANNOT BOTH HOLD" in topic_select._pair_line(sk, "a1", "b2", pair[("a1", "b2")])
+    assert weight(f, sk) == 2
+    assert "CANNOT BOTH HOLD" in pair_line(sk, "a1", "b2", pair[("a1", "b2")])
 
 
 def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
@@ -1327,20 +1355,20 @@ def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
              PlanFlag(where="a2", other="b2", note="not linked at all")]
 
     def stub(kind, schema, system, user):
-        assert system == topic_select.ENTRY_AUDIT_SYSTEM
+        assert system == ENTRY_AUDIT_SYSTEM
         return SubtopicAudit(reasoning="", broken_links=[x.model_copy() for x in flags])
-    _a, _o, _x, unconf, links = topic_select.audit_plan(
+    _a, _o, _x, unconf, links = audit_plan(
         LLMClient(mock=stub), sk, "rc", plan, "entries")
     assert [(x.where, x.other) for x in links] == [("a1", "hypothesis")] and unconf == 0
     found = _found(broken_links=links)
-    asg = topic_select.assign_changes(found, sk, plan)
+    asg = assign_changes(found, sk, plan)
     line = asg["by_slot"]["a1"][0]
     assert line.startswith("a1 brings about the hypothesis in the sketch, but the entries "
                            "carry no such link: a ledger leads to no motive")
     assert "a1's entry must change so the link holds" in line
-    assert topic_select._count(found) == 1
-    assert topic_select.finding_lines(found, sk, plan) == {"a1": [line]}
-    assert "2. BROKEN LINKS" in topic_select.ENTRY_AUDIT_SYSTEM
+    assert count_findings(found) == 1
+    assert finding_lines(found, sk, plan) == {"a1": [line]}
+    assert "2. BROKEN LINKS" in ENTRY_AUDIT_SYSTEM
 
 
 def test_every_slot_carries_its_role():
@@ -1388,12 +1416,12 @@ def test_plan_findings_go_to_the_carrier_and_a_kept_hub_is_watched():
            **_pair("a2", "b1", "a2", "b1", "a2", {"a2": 2, "b1": 1}),
            **_pair("b1", "u2", "u2", "b1", "u2", {"u2": 2})}
     hub[("a1", "b1")]["carriers"] = {"a1": "the Karvel ledger"}
-    asg = topic_select.assign_changes(_found(pairs=hub), sk, plan)
+    asg = assign_changes(_found(pairs=hub), sk, plan)
     assert asg["pairs"] == {("pair", "a1", "b1"): "a1", ("pair", "a2", "b1"): "a2",
                             ("pair", "b1", "u2"): "u2"}
     assert "'the Karvel ledger' in a1" in asg["by_slot"]["a1"][0]
     assert asg["hubs"] == {s: {"b1": 3} for s in ("a1", "a2", "u2")}
-    fb, allowed, _ = topic_select._plan_feedback(_found(pairs=hub), plan, sk)
+    fb, allowed, _ = plan_feedback(_found(pairs=hub), plan, sk)
     assert allowed == {"a1", "a2", "u2"}
     assert fb.count("WATCH b1: it sits in 3 of this check's linked pairs") == 3
 
@@ -1405,13 +1433,13 @@ def test_split_carrier_votes_fall_back_to_the_cover():
     sk, plan = slots.sketch(G), _slot_plan()
     split = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 1, "b2": 1}),
              **_pair("a2", "b2", "a2", "b2", "a2", {})}
-    asg = topic_select.assign_changes(_found(pairs=split), sk, plan)
+    asg = assign_changes(_found(pairs=split), sk, plan)
     assert set(asg["pairs"].values()) == {"b2"}
     one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 1, "b2": 1})
-    asg = topic_select.assign_changes(_found(pairs=one, flagged_in={"b2"}), sk, plan)
+    asg = assign_changes(_found(pairs=one, flagged_in={"b2"}), sk, plan)
     assert asg["pairs"] == {("pair", "a1", "b2"): "b2"}
     busy = {**one, **_pair("a1", "u2", "u2", "a1", "a1", {"a1": 2})}
-    asg = topic_select.assign_changes(_found(pairs=busy, flagged_in={"b2"}), sk, plan)
+    asg = assign_changes(_found(pairs=busy, flagged_in={"b2"}), sk, plan)
     assert asg["pairs"][("pair", "a1", "b2")] == "a1"
 
 
@@ -1423,7 +1451,7 @@ def test_links_with_the_hypothesis_come_first_and_count_double():
     pairs = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 2}),
              **_pair("b1", "hypothesis", "hypothesis", "b1", "b1", {"b1": 2}),
              **_pair("a1", "hypothesis", "hypothesis", "a1", "a1", {"a1": 2})}
-    fb, _allowed, _g = topic_select._plan_feedback(_found(pairs=pairs), plan, sk)
+    fb, _allowed, _g = plan_feedback(_found(pairs=pairs), plan, sk)
     body = fb.split("THE PLAN CHECK FOUND", 1)[1]
     assert "A link WITH THE HYPOTHESIS matters most" in body
     assert body.index("\n  a1 — ROLE") < body.index("\n  b1 — ROLE")
@@ -1435,14 +1463,14 @@ def test_links_with_the_hypothesis_come_first_and_count_double():
     # comes before one that holds none
     only_b = {**_pair("a2", "b2", "a2", "b2", "a2", {"a2": 2}),
               **_pair("b1", "hypothesis", "hypothesis", "b1", "b1", {"b1": 2})}
-    fb2, _a, _g = topic_select._plan_feedback(_found(pairs=only_b), plan, sk)
+    fb2, _a, _g = plan_feedback(_found(pairs=only_b), plan, sk)
     assert fb2.index("\n  b1 — ROLE") < fb2.index("\n  a2 — ROLE")
     # weight: two plain pairs tie with one pair with the hypothesis
     one_h = _found(pairs=_pair("a1", "hypothesis", "hypothesis", "a1", "a1"))
     two = _found(pairs={**_pair("a1", "b2", "a1", "b2", "a1"),
                         **_pair("a2", "b1", "a2", "b1", "a2")})
-    assert topic_select._weight(one_h, sk) == topic_select._weight(two, sk) == 2
-    assert topic_select._hyp_pairs(one_h, sk) == 1
+    assert weight(one_h, sk) == weight(two, sk) == 2
+    assert hyp_pairs(one_h, sk) == 1
 
 
 def test_a_link_still_carried_by_the_rewritten_slot_goes_back_to_it():
@@ -1453,25 +1481,25 @@ def test_a_link_still_carried_by_the_rewritten_slot_goes_back_to_it():
     sk, plan = slots.sketch(G), _slot_plan()
     one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
     key = ("pair", "a1", "b2")
-    asg = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1"]})
+    asg = assign_changes(_found(pairs=one), sk, plan, {key: ["a1"]})
     assert asg["pairs"] == {key: "a1"}
-    assert topic_select.PAIR_TRIES == 3
+    assert PAIR_TRIES == 3
     assert ("attempt 2 of 3: this slot was rewritten for this pair before"
             in asg["by_slot"]["a1"][0])
     moved = _pair("a1", "b2", "a1", "b2", "b2", {"b2": 2})
-    asg = topic_select.assign_changes(_found(pairs=moved), sk, plan, {key: ["a1"]})
+    asg = assign_changes(_found(pairs=moved), sk, plan, {key: ["a1"]})
     assert "the other slot was rewritten" in asg["by_slot"]["b2"][0]
-    asg = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1", "b2"]})
+    asg = assign_changes(_found(pairs=one), sk, plan, {key: ["a1", "b2"]})
     assert asg["pairs"] == {key: "a1"}
     assert "attempt 3 of 3: the other slot was rewritten" in asg["by_slot"]["a1"][0]
-    asg = topic_select.assign_changes(_found(pairs=one), sk, plan,
+    asg = assign_changes(_found(pairs=one), sk, plan,
                                       {key: ["a1", "b2", "a1"]})
     assert asg["pairs"] == {} and asg["exhausted"] == [key]
     hp = _pair("a2", "hypothesis", "hypothesis", "a2", "hypothesis", {"hypothesis": 2})
     hkey = ("pair", "a2", "hypothesis")
     for done, want in (([], {hkey: "a2"}), (["a2"], {hkey: "a2"}),
                        (["a2", "a2"], {hkey: "a2"}), (["a2", "a2", "a2"], {})):
-        asg = topic_select.assign_changes(_found(pairs=hp), sk, plan, {hkey: done})
+        asg = assign_changes(_found(pairs=hp), sk, plan, {hkey: done})
         assert asg["pairs"] == want, done
 
 
@@ -1502,7 +1530,7 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
             return IsolationVerdict()
         return SubtopicAudit(reasoning="")
 
-    topic_select.select_branch_subtopics(LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t",
+    select_branch_subtopics(LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t",
                                          max_rounds=2)
     second = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
     assert "  a1 — ROLE:" in second and "a1 / b1:" in second
@@ -1515,7 +1543,7 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
     stale = {"a1": [{"round": 0, "key": ("pair", "a1", "b2"), "line": "x",
                      "why": "read as linked to b2: one lamp",
                      "entry": "a lighthouse lamp"}]}
-    fb, _a, _g = topic_select._plan_feedback(found, plan, sk, {}, stale, 1)
+    fb, _a, _g = plan_feedback(found, plan, sk, {}, stale, 1)
     assert "ITS EARLIER ENTRIES" not in fb
 
 
@@ -1550,7 +1578,7 @@ def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
             return IsolationVerdict()
         return SubtopicAudit(reasoning="")
 
-    plan, _found_, rounds = topic_select.select_branch_subtopics(
+    plan, _found_, rounds = select_branch_subtopics(
         LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
     ent = slots.entries_of(plan)
     assert ent["a1"] == "a lighthouse lamp" and ent["b2"] == "a mill's gearing"
@@ -1584,7 +1612,7 @@ def test_a_linked_slot_rewritten_in_the_same_replan_is_named_not_quoted():
     sk, plan = slots.sketch(G), _slot_plan()
     both = {**_pair("a1", "b2", "a1", "b2", "a1", {"a1": 2}),
             **_pair("a2", "b1", "a2", "b1", "a2", {"a2": 2})}
-    fb, allowed, _g = topic_select._plan_feedback(_found(pairs=both), plan, sk)
+    fb, allowed, _g = plan_feedback(_found(pairs=both), plan, sk)
     assert allowed == {"a1", "a2"}
     assert "its links: brought about by a2 (also being rewritten); brings about " \
            "the hypothesis" in fb
@@ -1603,7 +1631,7 @@ def test_a_replan_that_leaves_out_an_assigned_slot_is_asked_again():
             return BranchPlan(branch_hints=[])     # the assigned slot missing
         return BranchPlan(branch_hints=[{"branch_id": "a1", "slots": [
             {"node_id": "a1", "entry": "a tide gauge", "if_false": "no tide gauge"}]}])
-    plan = topic_select._ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w",
+    plan = ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w",
                                   "t", feedback="fb", previous=_slot_plan(),
                                   allowed={"a1"})
     assert len(calls) == 2
@@ -1630,7 +1658,7 @@ def test_a_slot_edited_in_place_takes_only_its_edits():
         def stub(kind, schema, system, user):
             users.append(user)
             return next(seq)
-        plan = topic_select._ask_plan(LLMClient(mock=stub), sk, "rc", "w", "t",
+        plan = ask_plan(LLMClient(mock=stub), sk, "rc", "w", "t",
                                       feedback="fb", previous=prev, allowed={"a1"},
                                       edit={"a1"})
         return slots.entries_of(plan)["a1"], users
@@ -1651,13 +1679,13 @@ def test_only_first_attempt_links_carried_in_the_slot_are_edited_in_place():
     sk, plan = slots.sketch(G), _slot_plan()
     key = ("pair", "a1", "b2")
     here = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
-    assert topic_select.assign_changes(_found(pairs=here), sk, plan, {})["edit"] == {"a1"}
-    assert topic_select.assign_changes(_found(pairs=here), sk, plan, {key: ["a1"]})["edit"] == set()
+    assert assign_changes(_found(pairs=here), sk, plan, {})["edit"] == {"a1"}
+    assert assign_changes(_found(pairs=here), sk, plan, {key: ["a1"]})["edit"] == set()
     far = _pair("a1", "b2", "a1", "b2", "b2", {"a1": 2})
-    assert topic_select.assign_changes(_found(pairs=far), sk, plan, {})["edit"] == set()
+    assert assign_changes(_found(pairs=far), sk, plan, {})["edit"] == set()
     from nl_wrapper.schemas import PlanFlag
     mixed = {**_found(pairs=here), "broken_links": [PlanFlag(where="a1", other="a2", note="n")]}
-    assert topic_select.assign_changes(mixed, sk, plan, {})["edit"] == set()
+    assert assign_changes(mixed, sk, plan, {})["edit"] == set()
 
 
 
@@ -1684,7 +1712,7 @@ def test_slot_check_quotes_held_entries_with_both_sides():
 
 
 def test_the_planner_asks_for_statements_and_a_clean_worked_example():
-    sysp = " ".join(topic_select.BRANCH_SYSTEM.split())
+    sysp = " ".join(BRANCH_SYSTEM.split())
     assert "EVERY ENTRY IS A STATEMENT THAT CAN HOLD OR FAIL" in sysp
     assert "`if_false`" in sysp and "A WORKED EXAMPLE" in sysp
     # the example's stakes sit only in its direct causes
@@ -1708,7 +1736,7 @@ def test_the_plan_check_example_tool_reads_the_prompts_example():
     assert tool.main(["--mock", "--runs", "1"]) == 0
     # a prompt whose example lacks a slot of the graph is refused
     with pytest.raises(ValueError, match="slots"):
-        tool.example_plan(topic_select.BRANCH_SYSTEM.replace(' z (bears', ' (bears'))
+        tool.example_plan(BRANCH_SYSTEM.replace(' z (bears', ' (bears'))
 
 
 def test_a_gates_role_says_how_it_reaches_the_hypothesis():
@@ -1761,7 +1789,7 @@ def test_a_rejected_plan_teaches_only_what_still_exists_in_the_incumbent():
                           **_pair("b1", "b2", "b1", "b2", "b1"),      # both rewritten
                           **_pair("a1", "u2", "a1", "u2", "a1"),      # both unchanged, a2 above a1
                           **_pair("a1", "u1", "a1", "u1", "a1")})     # the incumbent's own
-    les = topic_select.rejected_lessons(found, rej, inc_found, inc, sk, 2)
+    les = rejected_lessons(found, rej, inc_found, inc, sk, 2)
     assert set(les) == {"a2"}
     whys = [r["why"] for r in les["a2"]]
     assert "read as linked to u2: i" in whys
@@ -1770,7 +1798,7 @@ def test_a_rejected_plan_teaches_only_what_still_exists_in_the_incumbent():
                for r in les["a2"])
     # shown under the slot, marked, beside its other earlier entries
     asg_found = _found(pairs=_pair("a2", "u1", "a2", "u1", "a2", {"a2": 2}))
-    fb, _al, _g = topic_select._plan_feedback(asg_found, inc, sk, {}, les, 3)
+    fb, _al, _g = plan_feedback(asg_found, inc, sk, {}, les, 3)
     assert "- check 2 (tried in a replan that was rejected): 'a new tide clock' — " in fb
 
 
@@ -1780,15 +1808,15 @@ def test_a_first_attempt_changes_only_the_carrier_words():
     sk, plan = slots.sketch(G), _slot_plan()
     one = _pair("a1", "b2", "a1", "b2", "a1", {"a1": 2})
     key = ("pair", "a1", "b2")
-    line = topic_select.assign_changes(_found(pairs=one), sk, plan, {})["by_slot"]["a1"][0]
+    line = assign_changes(_found(pairs=one), sk, plan, {})["by_slot"]["a1"][0]
     assert "attempt 1 of 3: change only the words quoted as carrying it" in line
     far = _pair("a1", "b2", "a1", "b2", "b2", {"a1": 2})
-    line = topic_select.assign_changes(_found(pairs=far), sk, plan, {})["by_slot"]["a1"][0]
+    line = assign_changes(_found(pairs=far), sk, plan, {})["by_slot"]["a1"][0]
     assert "the words carrying it are not in this entry" in line
-    line = topic_select.assign_changes(_found(pairs=one), sk, plan,
+    line = assign_changes(_found(pairs=one), sk, plan,
                                        {key: ["a1"]})["by_slot"]["a1"][0]
     assert "attempt 2 of 3" in line and "you may change this entry's subject" in line
-    fb, _al, _g = topic_select._plan_feedback(_found(pairs=one), plan, sk, {}, {}, 1)
+    fb, _al, _g = plan_feedback(_found(pairs=one), plan, sk, {}, {}, 1)
     assert "For a link on its FIRST attempt, change only the words" in fb
     assert "the fix is a different subject" not in fb
 
@@ -1797,10 +1825,10 @@ def test_a_rewritten_cause_sees_which_slots_below_it_are_clean():
     """A slot that holds the rewritten one as a cause and passes its check
     now is marked; one flagged in its own call, or rewritten too, is not."""
     sk, plan = slots.sketch(G), _slot_plan()
-    line = topic_select._links_line(sk, plan, "a2", {"a2"}, {"a1", "hypothesis"})
+    line = _links_line(sk, plan, "a2", {"a2"}, {"a1", "hypothesis"})
     assert "brings about a1 ('the Karvel ledger'; clean now — it rests on yours" in line
-    assert "clean now" not in topic_select._links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
-    assert "clean now" not in topic_select._links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
+    assert "clean now" not in _links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
+    assert "clean now" not in _links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
 
 
 def test_each_replan_starts_from_the_incumbent():
@@ -1829,7 +1857,7 @@ def test_each_replan_starts_from_the_incumbent():
             return IsolationVerdict()
         return SubtopicAudit(reasoning="")
 
-    plan, _f, rounds = topic_select.select_branch_subtopics(
+    plan, _f, rounds = select_branch_subtopics(
         LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=2)
     assert [r["incumbent"] for r in rounds] == [0, 0, 2]
     third = asks[2]
@@ -1856,7 +1884,7 @@ def test_a_re_ask_keeps_every_slot_the_first_answer_got_right():
     def stub(kind, schema, system, user):
         users.append(user)
         return next(answers)
-    plan = topic_select._ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w", "t",
+    plan = ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w", "t",
                                   feedback="fb", previous=_slot_plan(),
                                   allowed={"a1", "b2"})
     ent = slots.entries_of(plan)
@@ -1879,8 +1907,8 @@ def test_a_first_plan_re_ask_asks_only_for_the_missing_slots():
     def stub(kind, schema, system, user):
         users.append(user)
         return next(answers)
-    plan = topic_select._ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w", "t")
-    assert topic_select._plan_error(plan, slots.sketch(G)) is None
+    plan = ask_plan(LLMClient(mock=stub), slots.sketch(G), "rc", "w", "t")
+    assert plan_error(plan, slots.sketch(G)) is None
     assert "Return ONLY these slots: b1, b2." in users[1]
     assert "slots without an entry or an if_false: b1, b2" in users[1]
     assert slots.entries_of(plan)["a1"] == "the Karvel ledger"
@@ -1945,7 +1973,7 @@ def test_a_gate_and_its_outcome_go_to_the_gate_with_the_gate_wording():
     the votes, and its line says what the gate may and may not do."""
     sk, plan = slots.sketch(GATE_G), _gate_plan()
     pair = _pair("g", "t", "g", "t", "t", {"t": 2})
-    asg = topic_select.assign_changes(_found(pairs=pair), sk, plan)
+    asg = assign_changes(_found(pairs=pair), sk, plan)
     assert asg["pairs"] == {("pair", "g", "t"): "g"}
     line = asg["by_slot"]["g"][0]
     assert "g GATES the link s -> t" in line and "apart from that" in line
@@ -1966,20 +1994,20 @@ def test_a_replanned_gated_outcome_re_judges_its_gate():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     client, judged = LLMClient(mock=stub), {}
-    topic_select.check_plan(client, GATE_G, sk, "the hypothesis", _gate_plan(), judged)
+    check_plan(client, GATE_G, sk, "the hypothesis", _gate_plan(), judged)
     assert set(judged_nodes) >= {"g", "x"} and len(judged["g"]) == 3
     judged_nodes.clear()
-    topic_select.check_plan(client, GATE_G, sk, "the hypothesis",
+    check_plan(client, GATE_G, sk, "the hypothesis",
                             _gate_plan(t="relay renewals done by district gangs"), judged)
     assert "g" in judged_nodes and "x" not in judged_nodes
 
 
 def test_a_gates_plan_check_fingerprint_survives_a_resume(tmp_path):
-    st = topic_select.PlanState(str(tmp_path / "s.json"), "k", resume=False)
+    st = PlanState(str(tmp_path / "s.json"), "k", resume=False)
     judged = {"g": ("e", ("a",), ("t entry",)), "x": ("e2", ())}
     st.keep(judged=judged)
     st.save()
-    again = topic_select.PlanState(str(tmp_path / "s.json"), "k", resume=True)
+    again = PlanState(str(tmp_path / "s.json"), "k", resume=True)
     assert again.judged() == judged
 
 

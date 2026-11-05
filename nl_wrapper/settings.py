@@ -99,8 +99,8 @@ class Advanced:
     call_timeout_s: float = _f(0.0, "claude-code: the per-call ceiling in seconds (0 = the "
                                "harness's default)")
     timeout_by_kind: dict = _f({}, "claude-code: {call kind: seconds}, over its table")
-    pair_tries: int = _f(3, "stage 1: replans one linked pair may take (topic_select.PAIR_TRIES)")
-    hub_pairs: int = _f(3, "stage 1: pairs that make a kept slot a hub (topic_select.HUB_PAIRS)")
+    pair_tries: int = _f(3, "stage 1: replans one linked pair may take (stage1.replan.PAIR_TRIES)")
+    hub_pairs: int = _f(3, "stage 1: pairs that make a kept slot a hub (stage1.replan.HUB_PAIRS)")
 
 
 @dataclass

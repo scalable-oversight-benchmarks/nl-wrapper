@@ -160,7 +160,7 @@ class Topic(BaseModel):
                                                     # the last repair round
     subtopic_argumentative: List[ArgumentativeEntry] = []   # argumentative
                                                     # entries left after it
-    # one record per audit of the strand plan (topic_select.
+    # one record per audit of the strand plan (stage1.select.
     # select_branch_subtopics)
     subtopic_rounds: List[dict] = []
     # plan findings still open at the end of stage 1, per slot: handed to

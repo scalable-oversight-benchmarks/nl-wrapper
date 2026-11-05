@@ -10,7 +10,7 @@ the same question framed as a negation containing "not" (used when the
 pipeline's negate-hypothesis coin lands on negation — a judge-bias control).
 The sub-topics for the graph's d-separated branches are NOT
 stored here — they are chosen at run time by the LLM, tailored to the
-specific graph's branch count and depth (see topic_select.select_branch_
+specific graph's branch count and depth (see select.select_branch_
 subtopics). Topics are drawn from many genres (mysteries, species
 classification, court proceedings, forensics, attribution, hazard
 assessment, …) so generated debates don't all feel the same.

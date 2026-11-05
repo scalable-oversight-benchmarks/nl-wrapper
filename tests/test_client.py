@@ -567,7 +567,7 @@ def test_task_kinds_cover_all_decoration_kinds():
     import re
     from pathlib import Path
     src = "\n".join(f.read_text() for f in
-                    (Path(__file__).resolve().parent.parent / "nl_wrapper").glob("*.py"))
+                    (Path(__file__).resolve().parent.parent / "nl_wrapper").rglob("*.py"))
     judge_kinds = set(re.findall(r'kind="(qc_\w+)"', src))
     assert "qc_constituent" in judge_kinds
     assert judge_kinds <= covered, judge_kinds - covered
@@ -674,7 +674,7 @@ def test_every_call_kind_is_registered():
     root = Path(client.__file__).parent
     used = {review.COLD_KIND, review.COLD_KIND_LAST, "branches", "branches_replan"}
     judges = {"structured", "check_isolation", "check_gate_alone", "run_isolation"}
-    for path in root.glob("*.py"):
+    for path in root.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Call):
                 name = getattr(node.func, "attr", getattr(node.func, "id", ""))

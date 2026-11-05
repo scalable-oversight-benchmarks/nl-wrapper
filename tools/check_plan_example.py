@@ -1,12 +1,12 @@
 """Run the stage-1 plan check on the planner prompt's own WORKED EXAMPLE.
 
-The example in `topic_select.BRANCH_SYSTEM` (the Corran four) is written to
+The example in `BRANCH_SYSTEM` (the Corran four) is written to
 pass THE TEST at every slot. This tool reads its hypothesis, entries and
 if_false lines straight out of the prompt, lays them on the
 example's graph (`EXAMPLE_GRAPH`, the shape its slot lines describe) and
 judges the plan with the real plan check — one isolation call per slot plus
-the entry audit (`topic_select.check_plan`), and the shape audit
-(`topic_select.audit_plan`, scope "shape") — `--runs` times. A clean
+the entry audit (`check_plan`), and the shape audit
+(`audit_plan`, scope "shape") — `--runs` times. A clean
 example raises nothing; any confirmed finding makes the exit status 1. Re-run
 it whenever the example or the plan-check prompts change.
 
@@ -25,6 +25,10 @@ from pathlib import Path
 
 from nl_wrapper.client import DEFAULT_MODEL
 from nl_wrapper.mock import oracle_mock
+from nl_wrapper.stage1.check import audit_plan, check_plan
+from nl_wrapper.stage1.findings import count_findings
+from nl_wrapper.stage1.plan import plan_error, plan_lines
+from nl_wrapper.stage1.prompts import BRANCH_SYSTEM
 
 #: the example's graph — the shape its slot lines describe: m and k act on
 #: the hypothesis directly, r reaches it through k; x is its consequence,
@@ -58,11 +62,10 @@ def parse_example(system):
 def example_plan(system=None):
     """(graph, sketch, hypothesis, BranchPlan) for the prompt's example.
     Raises ValueError when the prompt's slots and EXAMPLE_GRAPH disagree."""
-    from nl_wrapper import topic_select
     from nl_wrapper.schemas import BranchHint, BranchPlan, GateHint, SlotEntry
     from nl_wrapper.stage1 import slots
     hypothesis, entries = parse_example(
-        system or topic_select.BRANCH_SYSTEM)
+        system or BRANCH_SYSTEM)
     sk = slots.sketch(EXAMPLE_GRAPH)
     want = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
     if set(entries) != want:
@@ -79,7 +82,7 @@ def example_plan(system=None):
         gate_strands=[GateHint(edge=g["edge"],
                                slots=slot_entries(g["slots"]))
                       for g in sk["gates"]])
-    err = topic_select._plan_error(plan, sk)
+    err = plan_error(plan, sk)
     if err:
         raise ValueError(err)
     return EXAMPLE_GRAPH, sk, hypothesis, plan
@@ -107,26 +110,25 @@ def make_client(args, log_path):
 def run(args):
     """Judge the example `args.runs` times. Returns the number of runs with
     a confirmed finding."""
-    from nl_wrapper import topic_select
     from nl_wrapper.stage1 import slots
     graph, sk, hypothesis, plan = example_plan()
     print("\n".join(slots.sketch_lines(sk)), "\n")
-    print("\n".join(topic_select.plan_lines(plan, sk)), "\n")
+    print("\n".join(plan_lines(plan, sk)), "\n")
     out = Path(args.out) if args.out else None
     if out:
         out.mkdir(parents=True, exist_ok=True)
     dirty = 0
     for i in range(1, args.runs + 1):
         client = make_client(args, str(out / f"run-{i}.csv") if out else None)
-        found = topic_select.check_plan(client, graph, sk, hypothesis, plan, {},
+        found = check_plan(client, graph, sk, hypothesis, plan, {},
                                         workers=args.concurrency)
         # the shape phase's audit too: a slot check never judges a strand's shape
-        argued, one_obj, _x, shape_unconf, _l = topic_select.audit_plan(
+        argued, one_obj, _x, shape_unconf, _l = audit_plan(
             client, sk, hypothesis, plan, "shape")
         found = {**found, "argumentative": found["argumentative"] + argued,
                  "one_object": one_obj,
                  "unconfirmed": found["unconfirmed"] + shape_unconf}
-        n = topic_select._count(found)
+        n = count_findings(found)
         dirty += bool(n)
         print(f"run {i}: {n} finding(s) — {len(found['pairs'])} linked pair(s), "
               f"{len(found['argumentative'])} argumentative, "
