@@ -156,8 +156,7 @@ _LABELS = {"texts": "claims", "offending_texts": "claims", "offending": "coupled
            "unknown": "left unknown", "carrier_in": "carrier lies in"}
 # zero-call checks that only ever warn: never listed as clean
 _WARNINGS_ONLY = {"entity_names", "prose_warnings"}
-_BARE = {"stale_blurb_frames": "the starting-credence text quotes an outdated version of its claim",
-         "unreasoned_edges": "no link account was written"}
+_BARE = {"unreasoned_edges": "no link account was written"}
 
 
 def _measuring():

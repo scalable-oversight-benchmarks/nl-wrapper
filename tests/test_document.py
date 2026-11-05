@@ -949,7 +949,8 @@ def _qc_report(i):
     A, B, C, H = i["A"], i["B"], i["C"], i["H"]
     return {"final": {
         "duplicate": [],
-        "stale_blurb_frames": [A],
+        "stale_blurb_frames": [{"check": "stale_blurb_frames", "kind": "stale_frame",
+                                "node": A, "note": "quotes an outdated version of its claim"}],
         "entity_names": [],
         "cluster_gate": {
             "remaining": [{"check": "cluster_gate", "nodes": [A, C], "texts": {A: "a", C: "c"},

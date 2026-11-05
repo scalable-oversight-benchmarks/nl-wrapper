@@ -296,9 +296,7 @@ def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
         if isinstance(f, str):            # a bare id or "s->t"
             its = [x for x in ([items.pair(*f.split("->", 1))] if "->" in f
                                else [items.claim(f)]) if x]
-            summary = {"stale_blurb_frames": "The starting-credence text quotes an outdated "
-                                             "version of its claim.",
-                       "unreasoned_edges": "No link account was written."}.get(check, "Flagged.")
+            summary = {"unreasoned_edges": "No link account was written."}.get(check, "Flagged.")
             details = []
         else:
             its, summary, details = describe(check, f, items)

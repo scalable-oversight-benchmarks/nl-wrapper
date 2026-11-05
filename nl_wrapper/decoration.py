@@ -351,7 +351,8 @@ def _route_prop_variety(d, f):
     return [_prop_variety_item(d, f, nid, other)]
 
 
-def _route_stale_frame(d, nid):
+def _route_stale_frame(d, f):
+    nid = f["node"]
     if nid not in d.claims:
         return []
     return [(("blurb", nid), "stale_frame",
@@ -1853,8 +1854,11 @@ BLURB_ECHO = _Det(
 # a blurb whose frame quotes a proposition that has since been rewritten
 STALE_FRAMES = _Det(
     "stale_blurb_frames", "stale blurb frames",
-    check=lambda d, gl: sorted(nid for nid, b in d.blurbs.items()
-                               if nid in gl and not reasons.frame_ok(b, gl[nid])),
+    check=lambda d, gl: [
+        {"check": "stale_blurb_frames", "kind": "stale_frame", "node": nid,
+         "note": "the starting-credence text quotes an outdated version of its claim"}
+        for nid in sorted(nid for nid, b in d.blurbs.items()
+                          if nid in gl and not reasons.frame_ok(b, gl[nid]))],
     count=lambda d, gl: len(d.blurbs),
     route=_route_stale_frame)
 
