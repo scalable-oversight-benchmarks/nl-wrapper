@@ -36,6 +36,7 @@ from types import SimpleNamespace
 
 from . import calibration as C
 from . import causal_graph, describe, gating, pf_core, reasons, review_issues, slots
+from . import layout as L
 from . import qc as qc_checks
 from .decoration import (
     DETS,
@@ -3452,8 +3453,8 @@ class Progress:
 
     def __init__(self, out, key, resume=False, log=print):
         import threading
-        self.json_path = Path(out) / "review_progress.json"
-        self.pkl_path = Path(out) / "review_state.pkl"
+        self.json_path = Path(out) / L.REVIEW_PROGRESS_FILE
+        self.pkl_path = Path(out) / L.REVIEW_STATE_FILE
         self.lock = threading.Lock()
         self.data, self.state = {"key": key}, {}
         if not resume:
@@ -4029,8 +4030,8 @@ def load_folder(folder, client, *, workers=8, log=print, scratch=None):
     doc = (folder / pipeline.DOCUMENT_FILE).read_text()
     loaded = causal_graph.load(doc)
     graph = causal_graph.skeleton(loaded, evidence_observed=causal_graph.EVIDENCE_OBSERVED)
-    ck_src = folder / "decoration_checkpoint.json"
-    ck = Path(scratch or folder) / "review_checkpoint.json"
+    ck_src = folder / L.CHECKPOINT_FILE
+    ck = Path(scratch or folder) / L.REVIEW_CHECKPOINT_FILE
     shutil.copyfile(ck_src, ck)
     hyp_id = pf_core.hypothesis_id(graph["nodes"])
     if pipeline.load_checkpoint(str(ck), graph, hyp_id) is None:
@@ -4046,7 +4047,7 @@ def load_folder(folder, client, *, workers=8, log=print, scratch=None):
     d.evidence_texts = dict(pre.get("evidence_texts") or {})
     d.gate_texts = dict(pre.get("gate_texts") or {})
     d.constituent_texts = dict(pre.get("constituent_texts") or {})
-    qc = json.loads((folder / "qc_report.json").read_text())
+    qc = json.loads((folder / L.QC_REPORT_FILE).read_text())
     return d, doc, qc
 
 
@@ -4055,9 +4056,9 @@ def load_folder(folder, client, *, workers=8, log=print, scratch=None):
 #: each round's own: round-summary.*). Only the files an outsider is given
 #: carry "final" (user, 2026-11-04): final-graph.json, final-issues.json /
 #: .md, final-graph.png, final-viewer.html (`review_issues`).
-REVIEWED_FILE = "reviewed-graph.json"
-SUMMARY_FILES = ("review-summary.json", "review-summary.md")
-ROUND_SUMMARY_FILES = ("round-summary.json", "round-summary.md")
+REVIEWED_FILE = L.REVIEWED_FILE
+SUMMARY_FILES = L.SUMMARY_FILES
+ROUND_SUMMARY_FILES = L.ROUND_SUMMARY_FILES
 
 
 def review_summary(review, report):
@@ -4156,9 +4157,9 @@ def output_files(document, review, qc_report, markdown=None, *, round_no=None):
     outsider files final-graph.json and final-issues.json / .md
     (`review_issues`; their pictures: `review_issues.write_final_pictures`).
     The pipeline's own document and QC report are never replaced."""
-    files = {"review.json": json.dumps(review, indent=2, default=str)}
+    files = {L.REVIEW_FILE: json.dumps(review, indent=2, default=str)}
     if markdown:
-        files["review.md"] = markdown
+        files[L.REVIEW_MD] = markdown
     if review.get("report_only") or review.get("skipped") or review.get("error"):
         return files
     qc_report = qc_report or {}
@@ -4182,10 +4183,10 @@ def write_outputs(out, res, *, title=None):
     for name, text in output_files(res["document"], res["review"], res["qc_report"],
                                    res.get("markdown")).items():
         (out / name).write_text(text)
-    (out / "qc_report.json").write_text(json.dumps(res["qc_report"], indent=2, default=str))
+    (out / L.QC_REPORT_FILE).write_text(json.dumps(res["qc_report"], indent=2, default=str))
     try:
         from . import cg_viewer
-        cg_viewer.write_viewer(res["document"], out / "viewer.html", title=title or out.name)
+        cg_viewer.write_viewer(res["document"], out / L.VIEWER_FILE, title=title or out.name)
     except Exception as e:  # noqa: BLE001
         print(f"viewer.html skipped: {e!r}", flush=True)
     review_issues.write_final_pictures(out, title=title or out.name,
@@ -4199,7 +4200,7 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False,
     continues from the saved progress in `out`; `plan_from` (a review.json
     of an earlier review of this run) supplies round 1's step-1 result
     instead of a review call."""
-    out = Path(out or Path(folder) / "review")
+    out = Path(out or Path(folder) / L.REVIEW_DIR)
     out.mkdir(parents=True, exist_ok=True)
     d, doc, qc = load_folder(folder, client, workers=workers, log=log, scratch=out)
     plan = plan_from_review(plan_from) if plan_from else None

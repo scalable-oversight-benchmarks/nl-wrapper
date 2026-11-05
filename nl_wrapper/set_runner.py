@@ -35,6 +35,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import layout as L
 from . import runner
 from . import settings as S
 from .settings import ConfigError
@@ -170,7 +171,7 @@ def execute_set(sc, log=print):
 
     def one(name, cfg):
         Path(cfg.run.out).mkdir(parents=True, exist_ok=True)
-        with open(Path(cfg.run.out) / "runner.log", "a", encoding="utf-8") as fh:
+        with open(Path(cfg.run.out) / L.RUNNER_LOG_FILE, "a", encoding="utf-8") as fh:
             def say(m):
                 fh.write(f"{m}\n")
                 fh.flush()
@@ -179,7 +180,7 @@ def execute_set(sc, log=print):
                 return runner.execute(cfg, log=say, shared_budget=True)
             except Exception as e:  # noqa: BLE001 — one graph's failure stops it alone
                 say(f"FAILED: {type(e).__name__}: {e}")
-                prev = Path(cfg.run.out) / "summary.json"
+                prev = Path(cfg.run.out) / L.SUMMARY_FILE
                 row = json.loads(prev.read_text()) if prev.exists() else {}
                 return {**row, "status": "failed", "error": f"{type(e).__name__}: {e}"}
 
@@ -195,5 +196,5 @@ def execute_set(sc, log=print):
                "calls": sum(r.get("calls") or 0 for r in rows.values()),
                "notional_usd": round(sum(r.get("notional_usd") or 0 for r in rows.values()), 4),
                "wall_s": round(time.monotonic() - t0, 1)}
-    (out / "set_summary.json").write_text(json.dumps(summary, indent=1, default=str))
+    (out / L.SET_SUMMARY_FILE).write_text(json.dumps(summary, indent=1, default=str))
     return summary

@@ -21,12 +21,13 @@ import sys
 import time
 from pathlib import Path
 
+from . import layout as L
 from . import settings as S
 from .settings import ConfigError
 
-DOCUMENT_FILE = "decorated-causal-graph.json"
-CHECKPOINT = "decoration_checkpoint.json"
-STAGE1_STATE = "stage1_state.json"
+DOCUMENT_FILE = L.DOCUMENT_FILE
+CHECKPOINT = L.CHECKPOINT_FILE
+STAGE1_STATE = L.STAGE1_STATE_FILE
 SNAPSHOTS = "checkpoints"
 
 #: backend name -> factory(cfg, log_path, document_text) -> client;
@@ -129,13 +130,13 @@ def check_start(cfg, doc):
     errs = []
     rank = S.point_rank(start)
     if start == "stage3.round1.review":
-        if not (src / "review" / "review.json").exists():
+        if not (src / L.REVIEW_DIR / L.REVIEW_FILE).exists():
             errs.append(f"run.start {start}: no review in {src}/review (review.json)")
     elif rank and rank[0] == 9 or start == "stage3.end":
         errs.append(f"run.start {start}: a review can be started at stage2.end or "
                     f"stage3.round1.review only")
     elif start == "stage2.end":
-        for f in (DOCUMENT_FILE, "qc_report.json", CHECKPOINT):
+        for f in (DOCUMENT_FILE, L.QC_REPORT_FILE, CHECKPOINT):
             if not (src / f).exists():
                 errs.append(f"run.start stage2.end: {src}/{f} is missing (a finished stage 2)")
     else:
@@ -151,7 +152,7 @@ def check_start(cfg, doc):
                 key = json.loads(path.read_text()).get("key")
                 if key != topic_select.PlanState.graph_key(graph):
                     errs.append(f"run.start {start}: {path} is stage 1 of another graph")
-    prev = src / "run-config.json"
+    prev = src / L.RUN_CONFIG_FILE
     if prev.exists() and not errs:
         old = json.loads(prev.read_text()).get("settings", {})
         mine = cfg.to_dict()
@@ -188,22 +189,22 @@ def write_run_files(out, res, log=print):
     from . import causal_graph
     out, written = Path(out), []
     if res.get("qc") is not None:
-        (out / "qc_report.json").write_text(json.dumps(res["qc"], indent=2, default=str))
-        written.append("qc_report.json")
+        (out / L.QC_REPORT_FILE).write_text(json.dumps(res["qc"], indent=2, default=str))
+        written.append(L.QC_REPORT_FILE)
     if res.get("document") is None:
         return written
     (out / DOCUMENT_FILE).write_text(res["document"])
     written.append(DOCUMENT_FILE)
     try:
-        causal_graph.render_png(res["document"], out / "causal-graph.png", title=out.name)
-        written.append("causal-graph.png")
+        causal_graph.render_png(res["document"], out / L.GRAPH_PNG_FILE, title=out.name)
+        written.append(L.GRAPH_PNG_FILE)
     except Exception as e:  # noqa: BLE001
         log(f"(causal-graph.png skipped: {e!r})")
     try:
         from . import cg_viewer
-        cg_viewer.write_viewer(res["document"], out / "viewer.html", title=out.name,
+        cg_viewer.write_viewer(res["document"], out / L.VIEWER_FILE, title=out.name,
                                qc_report=res.get("qc"))
-        written.append("viewer.html")
+        written.append(L.VIEWER_FILE)
     except Exception as e:  # noqa: BLE001
         log(f"(viewer.html skipped: {e!r})")
     if res.get("qc") is not None:
@@ -245,11 +246,11 @@ def execute(cfg, log=print, shared_budget=False):
     if errs:
         raise ConfigError("the run cannot start:\n" + "\n".join(f"  - {e}" for e in errs))
     seed, given, negate = resolve_topic(cfg)
-    (out / "run-config.json").write_text(json.dumps(
+    (out / L.RUN_CONFIG_FILE).write_text(json.dumps(
         {"settings": cfg.to_dict(), "digest": cfg.digest(),
          "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
     apply_advanced(cfg, shared_budget)
-    client = BACKENDS[cfg.run.backend](cfg, str(out / "llm_log.csv"), doc)
+    client = BACKENDS[cfg.run.backend](cfg, str(out / L.LLM_LOG_FILE), doc)
     summary = {"graph": cfg.run.graph, "start": cfg.run.start, "end": cfg.run.end,
                "status": "running"}
     written = []
@@ -298,8 +299,8 @@ def execute(cfg, log=print, shared_budget=False):
         summary.update(status="stopped", stopped_at=e.point)
         if e.point == "stage1.end":
             ck = json.loads((out / CHECKPOINT).read_text())
-            (out / "topic.json").write_text(json.dumps(ck["topic"], indent=1))
-            written.append("topic.json")
+            (out / L.TOPIC_FILE).write_text(json.dumps(ck["topic"], indent=1))
+            written.append(L.TOPIC_FILE)
         log(f"stopped at {e.point} (run.end); its snapshot: {out / SNAPSHOTS}")
     except Exception as e:
         summary.update(status="failed", error=f"{type(e).__name__}: {e}")
@@ -309,7 +310,7 @@ def execute(cfg, log=print, shared_budget=False):
         summary.update(calls=u.get("calls"), cost_usd=round(u.get("cost", 0.0), 4),
                        notional_usd=round(getattr(client, "notional_cost_usd", 0.0), 4),
                        written=written, wall_s=round(time.monotonic() - t0, 1))
-        (out / "summary.json").write_text(json.dumps(summary, indent=1, default=str))
+        (out / L.SUMMARY_FILE).write_text(json.dumps(summary, indent=1, default=str))
     return summary
 
 
@@ -321,14 +322,14 @@ def run_review(cfg, client, out, log):
     src = out if S.point_rank(start) < (8,) else _source(cfg)
     pr = S.point_round(end)
     rounds = pr[1] if pr and pr[0] == "reviewed" else cfg.stage3.rounds
-    plan = (str(_source(cfg) / "review" / "review.json")
+    plan = (str(_source(cfg) / L.REVIEW_DIR / L.REVIEW_FILE)
             if start == "stage3.round1.review" else None)
-    res = review.review_folder(src, client, out=out / "review", seed=cfg.stage3.seed,
+    res = review.review_folder(src, client, out=out / L.REVIEW_DIR, seed=cfg.stage3.seed,
                                report_only=end == "stage3.round1.review",
                                workers=cfg.run.concurrency, log=log, resume=cfg.run.resume,
                                plan_from=plan, rounds=rounds)
     rep = res["qc_report"].get("final_report") or {}
-    return {"folder": str(out / "review"), "verdict": rep.get("verdict"),
+    return {"folder": str(out / L.REVIEW_DIR), "verdict": rep.get("verdict"),
             "issues": rep.get("issues"),
             "rounds": len(res["review"].get("rounds") or []) or None,
             "judge_failures": res["qc_report"].get("judge_failures") or {}}
@@ -407,7 +408,7 @@ def main_set(args, relaunch=None):
     if sc.detach and not args.detach_child:
         out = Path(sc.out)
         out.mkdir(parents=True, exist_ok=True)
-        log = out / "set.log"
+        log = out / L.SET_LOG_FILE
         cmd = (relaunch or [sys.executable, "-u", "-m", "nl_wrapper"]) + [
             str(Path(args.config).resolve()), *[x for s in args.sets for x in ("--set", s)],
             "--detach-child"]
@@ -431,7 +432,7 @@ def detach(cfg, args, relaunch=None):
     session that started it), logging to <out>/runner.log."""
     out = Path(cfg.run.out)
     out.mkdir(parents=True, exist_ok=True)
-    log = out / "runner.log"
+    log = out / L.RUNNER_LOG_FILE
     cmd = (relaunch or [sys.executable, "-u", "-m", "nl_wrapper"]) + [
         str(Path(args.config).resolve()), *[x for s in args.sets for x in ("--set", s)],
         "--set", "run.detach=false"]

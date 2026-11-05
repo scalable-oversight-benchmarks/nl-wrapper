@@ -37,6 +37,7 @@ import re
 from pathlib import Path
 
 from . import calibration as C
+from . import layout as L
 
 # ── layout ─────────────────────────────────────────────────────────────────
 
@@ -1030,7 +1031,7 @@ def _load_source(source):
 def _document_in(folder):
     """The decorated document in an output folder: the current file name,
     or the one runs before 2026-10-13 used."""
-    for name in ("decorated-causal-graph.json", "decorated.causal-graph.json"):
+    for name in (L.DOCUMENT_FILE, L.LEGACY_DOCUMENT_FILE):
         if (folder / name).exists():
             return folder / name
     return None
@@ -1043,7 +1044,7 @@ def _report_beside(source):
                                     and source.lstrip().startswith("{")):
         return None
     p = Path(source)
-    q = (p if p.is_dir() else p.parent) / "qc_report.json"
+    q = (p if p.is_dir() else p.parent) / L.QC_REPORT_FILE
     return json.loads(q.read_text()) if q.exists() else None
 
 
@@ -1127,7 +1128,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     p = Path(args.graph)
     out = Path(args.out) if args.out else (
-        p / "viewer.html" if p.is_dir() else p.with_suffix(".viewer.html"))
+        p / L.VIEWER_FILE if p.is_dir() else p.with_suffix(".viewer.html"))
     write_viewer(args.graph, out, title=args.title, layout_name=args.layout,
                  qc_report=args.qc)
     print(out)

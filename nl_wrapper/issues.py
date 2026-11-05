@@ -17,11 +17,12 @@ and merges its findings through `identity`). The outsider files, named
 import json
 import re
 
+from . import layout as L
+
 FORMAT, VERSION = "nl-wrapper/issues", 1
 
-#: the outsider file names (`write_final`)
-FINAL_GRAPH, FINAL_ISSUES, FINAL_ISSUES_MD = (
-    "final-graph.json", "final-issues.json", "final-issues.md")
+#: the outsider file names (`write_final`; nl_wrapper.layout)
+FINAL_GRAPH, FINAL_ISSUES, FINAL_ISSUES_MD = L.FINAL_GRAPH, L.FINAL_ISSUES, L.FINAL_ISSUES_MD
 
 STATUSES = {
     "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed "
@@ -553,7 +554,7 @@ def final_document(document, f):
     return json.dumps(doc, indent=2, ensure_ascii=False)
 
 
-FINAL_PNG, FINAL_VIEWER = "final-graph.png", "final-viewer.html"
+FINAL_PNG, FINAL_VIEWER = L.FINAL_PNG, L.FINAL_VIEWER
 
 
 def write_final(out_dir, document, qc_report, *, graph=None, log=print):

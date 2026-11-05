@@ -14,6 +14,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import layout as L
+
 BACKENDS = ("claude-code", "api", "mock")
 EFFORTS = ("low", "medium", "high")
 TOPIC_SOURCES = ("bank", "benchmark", "file")
@@ -307,7 +309,7 @@ def validate(cfg):
         errs.append("run.end in stage 3 needs stage2.qc (the review reads the QC report)")
     if t.source == "bank" and not t.id and r.backend != "mock" and rs == (0,):
         saved = r.out and any((Path(r.out) / f).exists()
-                              for f in ("stage1_state.json", "decoration_checkpoint.json"))
+                              for f in (L.STAGE1_STATE_FILE, L.CHECKPOINT_FILE))
         if not (r.resume and saved):
             errs.append("topic.id: a bank topic id is required (or source = benchmark / file)")
     if t.source == "file":

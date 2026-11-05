@@ -25,6 +25,7 @@ from pathlib import Path
 
 from . import annotate, causal_graph, describe, pf_core, reasons, structure, topic_select
 from . import calibration as C
+from . import layout as L
 from .client import DEFAULT_MODELS, ModelRouter
 from .decoration import (
     QC_DET,
@@ -70,11 +71,7 @@ def qc_round_limits(qc_rounds=QC_ROUNDS_DEFAULT):
     return tuple(vals)
 
 
-#: the main output's file name; runs before 2026-10-13 wrote it as
-#: "decorated.causal-graph.json" (`LEGACY_DOCUMENT_FILE`), which readers of an
-#: output folder still accept
-DOCUMENT_FILE = "decorated-causal-graph.json"
-LEGACY_DOCUMENT_FILE = "decorated.causal-graph.json"
+DOCUMENT_FILE, LEGACY_DOCUMENT_FILE = L.DOCUMENT_FILE, L.LEGACY_DOCUMENT_FILE
 
 
 class _Reporter:
@@ -331,7 +328,7 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
     ck = (load_checkpoint(checkpoint_path, graph, hyp_id)
           if (resume and checkpoint_path) else None)
     annotated = ck is not None and bool(ck.get("claims"))
-    state_path = (str(Path(checkpoint_path).with_name("stage1_state.json"))
+    state_path = (str(Path(checkpoint_path).with_name(L.STAGE1_STATE_FILE))
                   if checkpoint_path else None)
     # Hypothesis framing (a judge-bias control): None flips a 50/50 coin —
     # deterministic when the caller has seeded the module RNG (--seed) or
