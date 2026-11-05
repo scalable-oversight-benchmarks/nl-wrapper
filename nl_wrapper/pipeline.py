@@ -178,8 +178,6 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
     data = {"version": CHECKPOINT_VERSION, "stage": stage,
             "judged": _judged_dump(extras.get("judged")),
             "seen": _judged_dump(extras.get("seen")),
-            "iso_partners": {k: list(v) for k, v in
-                             (extras.get("iso_partners") or {}).items()},
             "phase_rounds": extras.get("phase_rounds") or {},
             "report": _tuples_to_lists(extras.get("report") or {}),
             "topic": topic.model_dump(),
@@ -214,8 +212,6 @@ def _checkpoint_extras(ck):
             "judged": _judged_load(ck.get("judged")),
             # (older checkpoints have none: the decoration falls back on judged)
             "seen": _judged_load(ck.get("seen")) if ck.get("seen") else None,
-            "iso_partners": {k: list(v) for k, v in
-                             (ck.get("iso_partners") or {}).items()},
             "phase_rounds": ck.get("phase_rounds") or {},
             "report": _lists_to_tuples(ck.get("report") or {}),
             "stage": ck.get("stage")}

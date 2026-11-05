@@ -5,7 +5,6 @@
   "constituent_texts": {},
   "evidence_texts": {},
   "gate_texts": {},
-  "iso_partners": {},
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},
@@ -244,28 +243,6 @@
     "if_true": "str",
     "text": "str"
    }
-  },
-  "iso_partners": {
-   "n0": [],
-   "n1": [],
-   "n10": [],
-   "n11": [],
-   "n12": [],
-   "n13": [],
-   "n14": [],
-   "n15": [],
-   "n16": [],
-   "n17": [],
-   "n18": [],
-   "n19": [],
-   "n2": [],
-   "n3": [],
-   "n4": [],
-   "n5": [],
-   "n6": [],
-   "n7": [],
-   "n8": [],
-   "n9": []
   },
   "judged": {
    "cause_order": [
@@ -904,28 +881,6 @@
     "text": "str"
    }
   },
-  "iso_partners": {
-   "n0": [],
-   "n1": [],
-   "n10": [],
-   "n11": [],
-   "n12": [],
-   "n13": [],
-   "n14": [],
-   "n15": [],
-   "n16": [],
-   "n17": [],
-   "n18": [],
-   "n19": [],
-   "n2": [],
-   "n3": [],
-   "n4": [],
-   "n5": [],
-   "n6": [],
-   "n7": [],
-   "n8": [],
-   "n9": []
-  },
   "judged": {
    "cause_order": [
     "list"
@@ -1377,7 +1332,6 @@
   "constituent_texts": {},
   "evidence_texts": {},
   "gate_texts": {},
-  "iso_partners": {},
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},

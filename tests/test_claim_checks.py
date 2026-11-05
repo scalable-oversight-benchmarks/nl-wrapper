@@ -1756,10 +1756,10 @@ def test_claim_level_isolation_is_measured_never_repaired():
     assert calls["iso"] == len(qc.isolation_contexts(graph)) + 1
 
 
-def test_isolation_partners_survive_a_checkpoint():
-    """The partners a claim's latest isolation judgment linked it to are part
-    of its fingerprint; they are checkpointed beside the fingerprints, so a
-    resume does not re-judge every claim that had a finding."""
+def test_judgments_survive_a_checkpoint():
+    """The fingerprints each check signed off are checkpointed, so a resume
+    does not re-judge what was judged. An older checkpoint's
+    `iso_partners` (never read; removed 2026-11-06) is ignored."""
     import json
 
     from nl_wrapper import pipeline
@@ -1773,10 +1773,10 @@ def test_isolation_partners_survive_a_checkpoint():
                                    extras={"iso_partners": {"n15": ["n13"]},
                                            "judged": {"isolation": {"n15": ("A", ())}}})
         ck = json.loads(path.read_text())
-    extras = pipeline._checkpoint_extras(ck)
-    assert extras["iso_partners"] == {"n15": ["n13"]}
+    assert "iso_partners" not in ck
+    extras = pipeline._checkpoint_extras(dict(ck, iso_partners={"n15": ["n13"]}))
+    assert "iso_partners" not in extras
     assert extras["judged"]["isolation"]["n15"] == ("A", ())
-    assert pipeline._checkpoint_extras({})["iso_partners"] == {}
 
 
 def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():

@@ -1162,22 +1162,9 @@ def _isolation_item(d, f, x, nn):
 
 
 def _run_isolation(d, cl, gl, only, prime):
-    """The isolation gate's run over the claims' fixed contexts. Records,
-    per judged claim, the partners its judgment linked it to (part of its
-    fingerprint: `_iso_fp`)."""
-    keys, fails = qc_checks.run_isolation_gate(cl, d.graph, gl, d.workers,
-                                               only=only, prime=prime,
-                                               contexts=d.iso_ctx,
-                                               hints=_iso_hints(d))
-    errored = {f.get("node") for f in fails if f.get("kind") == "gate_error"}
-    linked = defaultdict(set)
-    for f in fails:
-        for x in f.get("links") or ():
-            linked[f.get("node")].add(x.get("other"))
-    for k in keys:
-        if k not in errored:
-            d.iso_partners[k] = sorted(p for p in linked.get(k, ()) if p)
-    return keys, fails
+    """The isolation gate's run over the claims' fixed contexts."""
+    return qc_checks.run_isolation_gate(cl, d.graph, gl, d.workers, only=only, prime=prime,
+                                        contexts=d.iso_ctx, hints=_iso_hints(d))
 
 
 def _iso_fp(d, k, gl):
@@ -2084,9 +2071,6 @@ class Decoration:
                              or self.preload.get("judged") or {}).items():
             if check in self.seen:
                 self.seen[check].update(items)
-        # the partners each claim's latest isolation judgment linked it to
-        # (recorded with each judgment; no longer part of its fingerprint)
-        self.iso_partners.update(self.preload.get("iso_partners") or {})
         # each check phase's progress — the rounds done, their records, its
         # cap and whether the extra round was used — so a run resumed from a
         # round's checkpoint counts on from there (`run_phase`)
@@ -2159,7 +2143,6 @@ class Decoration:
         # each claim linked it to (part of the claim's fingerprint)
         self.iso_ctx = qc_checks.isolation_contexts(graph)
         self.iso_anc = qc_checks.isolation_ancestors(graph)
-        self.iso_partners = {}
         self.ufam = qc_checks.gate_families(graph)
         self.linked_of = qc_checks.linked_claims(graph)
         # cluster-gate membership is fixed once annotation is done; texts
@@ -2231,7 +2214,7 @@ class Decoration:
                 "gate_texts": self.gate_texts,
                 "constituent_texts": self.constituent_texts,
                 "judged": self.judged, "seen": self.seen, "report": self.report,
-                "iso_partners": self.iso_partners, "phase_rounds": self.phase_rounds}
+                "phase_rounds": self.phase_rounds}
 
     def keep_phase(self, phase, k, rounds, cap, extra, planner, ratchet):
         """Record a check phase's progress for the checkpoint — the rounds

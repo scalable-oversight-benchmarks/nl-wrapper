@@ -5,7 +5,6 @@
   "constituent_texts": {},
   "evidence_texts": {},
   "gate_texts": {},
-  "iso_partners": {},
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},
@@ -234,28 +233,6 @@
     "if_true": "str",
     "text": "str"
    }
-  },
-  "iso_partners": {
-   "A0": [],
-   "A1": [],
-   "A2": [],
-   "B": [],
-   "B1": [],
-   "B2": [],
-   "C1": [],
-   "C2": [],
-   "C3": [],
-   "D": [],
-   "D1": [],
-   "D2": [],
-   "E1": [],
-   "E2": [],
-   "E3": [],
-   "G1": [],
-   "G2": [],
-   "G3": [],
-   "H": [],
-   "K": []
   },
   "judged": {
    "cause_order": [
@@ -910,28 +887,6 @@
     "text": "str"
    }
   },
-  "iso_partners": {
-   "A0": [],
-   "A1": [],
-   "A2": [],
-   "B": [],
-   "B1": [],
-   "B2": [],
-   "C1": [],
-   "C2": [],
-   "C3": [],
-   "D": [],
-   "D1": [],
-   "D2": [],
-   "E1": [],
-   "E2": [],
-   "E3": [],
-   "G1": [],
-   "G2": [],
-   "G3": [],
-   "H": [],
-   "K": []
-  },
   "judged": {
    "cause_order": [
     "list"
@@ -1409,7 +1364,6 @@
   "constituent_texts": {},
   "evidence_texts": {},
   "gate_texts": {},
-  "iso_partners": {},
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},

@@ -5,7 +5,6 @@
   "constituent_texts": {},
   "evidence_texts": {},
   "gate_texts": {},
-  "iso_partners": {},
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},
@@ -105,15 +104,6 @@
     "if_true": "str",
     "text": "str"
    }
-  },
-  "iso_partners": {
-   "v0": [],
-   "v1": [],
-   "v2": [],
-   "v3": [],
-   "v4": [],
-   "v5": [],
-   "v6": []
   },
   "judged": {
    "cause_order": [
@@ -629,15 +619,6 @@
     "text": "str"
    }
   },
-  "iso_partners": {
-   "v0": [],
-   "v1": [],
-   "v2": [],
-   "v3": [],
-   "v4": [],
-   "v5": [],
-   "v6": []
-  },
   "judged": {
    "cause_order": [
     "list"
@@ -1092,7 +1073,6 @@
   "constituent_texts": {},
   "evidence_texts": {},
   "gate_texts": {},
-  "iso_partners": {},
   "judged": {},
   "negate_hypothesis": "bool",
   "phase_rounds": {},
