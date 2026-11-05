@@ -685,10 +685,10 @@ def test_necessity_screen_reads_weak_clauses_only(monkeypatch):
         graph, gate_texts, evidence_texts = GRAPH_lc, {}, {}
         relations = {("a", "b"): "Should the cause hold, no ground exists, "
                                  "mildly. Should it not, weakly."}
-    assert qc.NECESSITY_BLOCKING is True
+    assert qc.text_screens.NECESSITY_BLOCKING is True
     assert len(decoration._necessity(D, "failure")) == 1
     assert decoration._necessity(D, "warning") == []
-    monkeypatch.setattr(qc, "NECESSITY_BLOCKING", False)
+    monkeypatch.setattr(qc.text_screens, "NECESSITY_BLOCKING", False)
     assert decoration._necessity(D, "failure") == []
     assert len(decoration._necessity(D, "warning")) == 1
 

@@ -663,7 +663,7 @@ def _route_band_words(d, f):
 
 def _route_necessity_words(d, f):
     """Near-certainty wording under a faint-to-moderate factor: regenerate
-    the text with the words quoted (`qc.NECESSITY_BLOCKING`)."""
+    the text with the words quoted (`qc.text_screens.NECESSITY_BLOCKING`)."""
     words = ", ".join(repr(w) for c in f["clauses"] for w in c["words"])
     rule = (f"uses {words}, wording that claims near-certainty, under a "
             f"weak link; say how much the odds move without claiming the "
@@ -1892,12 +1892,12 @@ BAND_SCREEN = _Det(
 def _necessity(d, level):
     found = qc_checks.necessity_screen(d.graph, d.relations, d.gate_texts,
                                        d.evidence_texts)
-    blocking = qc_checks.NECESSITY_BLOCKING
+    blocking = qc_checks.text_screens.NECESSITY_BLOCKING
     return found if (level == "failure") == blocking else []
 
 
 # near-certainty wording ("requires", "only", "no ground exists") in a
-# faint-to-moderate clause; blocking (qc.NECESSITY_BLOCKING; off = warnings)
+# faint-to-moderate clause; blocking (qc.text_screens.NECESSITY_BLOCKING; off = warnings)
 NECESSITY_SCREEN = _Det(
     "necessity_words", "necessity-word screen",
     check=lambda d, gl: _necessity(d, "failure"),
