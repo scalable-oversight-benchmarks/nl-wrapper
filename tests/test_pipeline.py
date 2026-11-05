@@ -784,7 +784,7 @@ def test_checks_of_a_pass_judge_concurrently_within_the_bound():
 def test_the_text_phase_never_rewrites_a_claim(monkeypatch):
     """Even a text-phase finding that routes to a claim is dropped (and
     recorded), never repaired."""
-    rogue = stage2._Det(
+    rogue = stage2.table._Det(
         "rogue", "rogue",
         check=lambda d, gl: [{"node": "node-1"}],
         count=lambda d, gl: 1,

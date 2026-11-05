@@ -686,11 +686,11 @@ def test_necessity_screen_reads_weak_clauses_only(monkeypatch):
         relations = {("a", "b"): "Should the cause hold, no ground exists, "
                                  "mildly. Should it not, weakly."}
     assert qc.text_screens.NECESSITY_BLOCKING is True
-    assert len(stage2._necessity(D, "failure")) == 1
-    assert stage2._necessity(D, "warning") == []
+    assert len(stage2.table._necessity(D, "failure")) == 1
+    assert stage2.table._necessity(D, "warning") == []
     monkeypatch.setattr(qc.text_screens, "NECESSITY_BLOCKING", False)
-    assert stage2._necessity(D, "failure") == []
-    assert len(stage2._necessity(D, "warning")) == 1
+    assert stage2.table._necessity(D, "failure") == []
+    assert len(stage2.table._necessity(D, "warning")) == 1
 
 
 # ── from test_definitions.py ───────────────────────────────────────────────────────
@@ -1548,7 +1548,7 @@ def test_fixes_from_an_isolation_finding():
     first, never a held claim or the hypothesis; one pair kind."""
     from types import SimpleNamespace
 
-    from nl_wrapper.stage2 import _fixes_isolation
+    from nl_wrapper.stage2.fixes import _fixes_isolation
     d = SimpleNamespace(claims={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
                         glossary={"a": "the ledger was kept in the shed",
                                   "b": "B", "c": "C", "H": "H"},
@@ -1966,12 +1966,12 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
 
 
 def test_every_definition_misfit_kind_has_its_wording():
-    """The writer is told what a misfit means (`stage2._MISFIT`), never
+    """The writer is told what a misfit means (`stage2.routes._MISFIT`), never
     shown the raw kind: every kind the definition check emits, the
     whole-level "not_settled" included (cleanup E6)."""
     from nl_wrapper import stage2
     assert {"not_necessary", "not_sufficient", "contradicts", "not_settled"} \
-        <= set(stage2._MISFIT)
+        <= set(stage2.routes._MISFIT)
 
 
 def test_the_planner_keeps_its_passage_edits_across_a_checkpoint():

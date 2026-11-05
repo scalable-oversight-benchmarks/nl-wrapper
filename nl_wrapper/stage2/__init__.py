@@ -44,21 +44,8 @@ from .decoration import (  # noqa: F401  (the package's API)
     decorate,
 )
 from .fixes import (  # noqa: F401  (the package's API)
-    _FIX_BUILDERS,
-    _ID_FIELDS,
     ITEM_CLAIMS,
     PASSAGE_FAMILIES,
-    _failure_claims,
-    _fid,
-    _fixes_cluster,
-    _fixes_coparent,
-    _fixes_definition,
-    _fixes_isolation,
-    _fixes_link_consistency,
-    _fixes_prop_variety,
-    _pair_fid,
-    _pair_options,
-    _paired,
     claim_items,
     fixes_of,
     implicated,
@@ -75,15 +62,8 @@ from .report import (  # noqa: F401  (the package's API)
     structure_qc_report,
 )
 from .routes import (  # noqa: F401  (the package's API)
-    _DEF_FORM,
-    _MISFIT,
-    _PART_FORM,
-    _WHOLE_MISFITS,
     KEEP,
     SHARED_INVENTION,
-    _def_anchor,
-    _part_after_whole_line,
-    _whole_line,
     cluster_item,
     coparent_item,
     iso_fp,
@@ -111,7 +91,6 @@ from .routes import (  # noqa: F401  (the package's API)
     shared_invention,
 )
 from .table import (  # noqa: F401  (the package's API)
-    _KEY_FIELDS,
     ADVISORY_ONLY_CHECKS,
     BAND_SCREEN,
     BLURB_ECHO,
@@ -140,13 +119,6 @@ from .table import (  # noqa: F401  (the package's API)
     TEXT_CHECKS,
     TEXT_DETS,
     USAGE_KEYS,
-    _Check,
-    _Det,
-    _necessity,
-    _obs_overlap,
-    _pair,
-    _prose_warnings,
-    _reports,
     cluster_reads,
     definition_reads,
     end_of_phase,
@@ -157,8 +129,6 @@ from .table import (  # noqa: F401  (the package's API)
     measure_only,
 )
 from .text_routes import (  # noqa: F401  (the package's API)
-    _ATOMIC,
-    _PRODUCTION,
     conflict_item,
     route_band_words,
     route_blurb_echo,
