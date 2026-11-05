@@ -23,9 +23,8 @@ the run's state and the operations the rows share — one phase engine
 memory (`Ratchet`) — so adding a check is adding a row, not a block."""
 import json
 from collections import defaultdict
-from dataclasses import dataclass, field
 
-from .. import annotate, catalogue, edit_plan, reasons
+from .. import annotate, edit_plan, reasons
 from .. import calibration as C
 from .. import qc as qc_checks
 from ..client import SharedSlots
@@ -105,6 +104,52 @@ from .routes import (  # noqa: F401  (the package's API)
     run_isolation,
     shared_invention,
 )
+from .table import (  # noqa: F401  (the package's API)
+    _KEY_FIELDS,
+    ADVISORY_ONLY_GATES,
+    BAND_SCREEN,
+    BLURB_ECHO,
+    BLURB_VARIETY,
+    CONSTITUENT_SCREEN,
+    DANGLING_OBSERVATION,
+    DETS,
+    ENTITY_NAMES,
+    ENTITY_SOURCES,
+    GATE_BY_KEY,
+    GATES,
+    INFERENCE_SCREEN,
+    ITEM_GROUPS,
+    MEASURE_ONLY_GATES,
+    NECESSITY_SCREEN,
+    NODE_GATES,
+    OBSERVATION_OVERLAP,
+    PROSE_WARNINGS,
+    QC_DET,
+    QC_GATES,
+    QC_META,
+    REGISTER_CHECKS,
+    REGISTER_DETS,
+    STALE_FRAMES,
+    STEP1_DETS,
+    TEXT_DETS,
+    TEXT_GATES,
+    USAGE_KEYS,
+    _Det,
+    _Gate,
+    _necessity,
+    _obs_overlap,
+    _pair,
+    _prose_warnings,
+    _reports,
+    cluster_reads,
+    definition_reads,
+    end_of_phase,
+    gate_error,
+    is_measure_only,
+    item_key,
+    item_name,
+    measure_only,
+)
 from .text_routes import (  # noqa: F401  (the package's API)
     _ATOMIC,
     _PRODUCTION,
@@ -156,608 +201,10 @@ from .text_routes import (  # noqa: F401  (the package's API)
 # run (the topic's plan notes and overlap notes) are left out.
 
 
-def _reports(d):
-    """Every report on file as the observation judge reads it: its claim,
-    its source and its observation."""
-    return tuple(sorted((k, (v or {}).get("source", ""), (v or {}).get("observation", ""))
-                        for k, v in d.evidence_texts.items()))
-
-
-def cluster_reads(graph, topic, hyp_id):
-    """{strand-pair key: every claim its judgments read}: both strands'
-    claims; where they meet (the hypothesis, or for a gate strand with its
-    host branch the gated link's outcome); and the meet of each cross pair
-    the confirmation can judge (`PairGeometry.meet`)."""
-    ids = {n["id"]: "" for n in graph["nodes"]}
-    geo = qc_checks.pair_geometry(ids, graph, hyp_id)
-    out = {}
-    for sp in strands.cluster_pairs(graph, topic, ids, hyp_id):
-        read = set(sp["a"]) | set(sp["b"])
-        read.add(sp["gated"][1] if sp.get("host_pair") else hyp_id)
-        for a in sp["a"]:
-            for b in sp["b"]:
-                if not geo.exempt(a, b) and geo.meet(a, b):
-                    read.add(geo.meet(a, b))
-        out[tuple(sp["key"])] = sorted(read)
-    return out
-
-
-def definition_reads(graph):
-    """{whole: every claim its judgment reads}: the whole, its parts and
-    the claims upstream that two parts share (`qc.part_geometry`)."""
-    out = {}
-    for g in graph.get("conjunctions") or []:
-        if not g.get("operator"):
-            continue
-        ups, _linked = qc_checks.part_geometry(graph, {s: "" for s in g["sources"]})
-        out[g["target"]] = sorted({g["target"], *g["sources"],
-                                   *(u for us in ups.values() for u in us)})
-    return out
-
-
 # ── the gate table ──────────────────────────────────────────────────────────
-
-@dataclass(frozen=True)
-class _Gate:
-    """One judged QC family.
-
-    `run(d, client, gl, only, prime)` -> (keys judged, failures);
-    `universe(d, gl)` -> the item keys the gate covers on glossary `gl`
-    (a phase's first-pass scope, and the final coverage report);
-    `fkey(f)` -> a failure's item key; `fp(d, key, gl)` -> the fingerprint
-    of every text the judgment of `key` depends on (an item is covered
-    iff its CURRENT fingerprint carries a successful judgment — a phase's
-    next pass re-judges exactly the uncovered items);
-    `route(d, f)` -> repair items. `enabled(d)` gates the family. Every
-    family splits unconfirmed flags out of its failures (advisory)."""
-    name: str
-    title: str
-    run: object
-    universe: object
-    fkey: object
-    fp: object
-    route: object
-    enabled: object = field(default=lambda d: True)
-
-    @property
-    def report_key(self):
-        return f"{self.name}_gate"
-
-
-def _pair(f):
-    return (f.get("source"), f.get("target"))
-
-
-NODE_GATES = (
-    _Gate("coparent", "co-parent gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_coparent_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
-          universe=lambda d, gl: {t for t, ss in d.mpt.items() if t in gl
-                                  and all(s in gl for s in ss)},
-          fkey=lambda f: f.get("target"),
-          fp=lambda d, k, gl: (gl.get(k), tuple(
-              gl.get(s) for s in sorted(d.mpt.get(k, [])))),
-          route=route_coparent),
-    # strand-pair screens, anchor-free — the general latent-coupling case;
-    # screen-flagged node pairs confirmed by check_coupling
-    _Gate("cluster", "cluster gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_cluster_check(
-              cl, strands.cluster_pairs(d.graph, d.topic, gl, d.hyp_id,
-                                        entity_hints=d.entity_hints),
-              gl, d.workers, only=only, prime=prime,
-              geometry=qc_checks.pair_geometry(gl, d.graph, d.hyp_id)),
-          universe=lambda d, gl: {k for k, ids in d.cl_ids.items()
-                                  if all(n in gl for n in ids)},
-          fkey=lambda f: tuple(f.get("strands") or ("?", "?")),
-          # the strands' claims, every meet its judgments read, and the
-          # entity-register hint (a new hint re-judges the pair)
-          fp=lambda d, k, gl: (tuple((n, gl.get(n)) for n in d.cl_reads.get(k, ())),
-                               d.entity_hints.get(frozenset(k))),
-          route=route_cluster,
-          enabled=lambda d: bool(d.cl_ids)),
-    # propositions only: restatement, causal direction, near-entailment
-    _Gate("restatement", "restatement gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime,
-              hints=d.conflict_hints),
-          universe=lambda d, gl: {
-              (e["source"], e["target"]) for e in d.graph["edges"]
-              if e["source"] in gl and e["target"] in gl}
-          | {k for k in d.conj_pairs if k[0] in gl and k[1] in gl},
-          fkey=_pair,
-          # a register conflict hint is part of what the judgment saw
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
-                               d.conflict_hints.get(frozenset(k))),
-          route=route_restatement),
-    # the collider family the co-parent gate cannot see and the anchor
-    # nets deliberately exempt (see qc.gate_families)
-    _Gate("gate_family", "gate-family gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
-          universe=lambda d, gl: {k for k, us in d.ufam.items()
-                                  if k[0] in gl and k[1] in gl
-                                  and all(u in gl for u in us)},
-          fkey=lambda f: tuple(f.get("edge") or ("?", "?")),
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]), tuple(
-              gl.get(u) for u in d.ufam.get(k, []))),
-          route=route_gate_family,
-          enabled=lambda d: bool(d.ufam)),
-    # a definition's CLAIMS: each part fits the whole's rule, and no two
-    # parts are one fact beyond what they share upstream — judged with the
-    # other claim checks, before any part text exists
-    _Gate("definition", "definition gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_definition_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
-          universe=lambda d, gl: {t for t, ps in d.parts_of.items()
-                                  if t in gl and any(s in gl for s in ps)},
-          fkey=lambda f: f.get("whole"),
-          # the whole, its parts and the claims upstream two parts share
-          fp=lambda d, k, gl: tuple((n, gl.get(n)) for n in d.def_reads.get(k, ())),
-          route=route_definition,
-          enabled=lambda d: bool(d.parts_of)),
-    # the order of an outcome's causes, read from the claims, against the
-    # order of their links' strengths — ADVISORY ONLY, never repaired: the
-    # whole-case review reads it
-    _Gate("cause_order", "cause-order gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
-          universe=lambda d, gl: {t for t, ps in d.cause_pairs.items()
-                                  if t in gl and all(x in gl for a, b, _s in ps
-                                                     for x in (a, b))},
-          fkey=lambda f: f.get("target"),
-          fp=lambda d, k, gl: (gl.get(k), tuple(
-              (c, gl.get(c)) for c in d.cause_ids.get(k, ()))),
-          route=lambda d, f: [],
-          enabled=lambda d: bool(d.cause_pairs)),
-    # each claim against every claim that is neither its cause nor
-    # downstream of it, its causes known either way: by the local Markov
-    # property they must not inform each other (qc.isolation_contexts). The
-    # fingerprint is every claim (`iso_fp`)
-    _Gate("isolation", "isolation gate",
-          run=run_isolation,
-          universe=lambda d, gl: {a for a, (held, _u, _t) in d.iso_ctx.items()
-                                  if a in gl and all(p in gl for p in held)},
-          fkey=lambda f: f.get("node"),
-          fp=iso_fp,
-          route=route_isolation,
-          enabled=lambda d: bool(d.iso_ctx)),
-    # (a claim's drift from its stage-1 slot entry is measured on completed
-    # runs by tools/plan_fidelity.py — 2026-11-05: in the run, most
-    # departures it flagged were ones a plan note or a finding on the
-    # material called for)
-    # a gate against the outcome of the link it gates, on the written
-    # claims: measure-only (user, 2026-11-05) — stage 1's plan check judges
-    # the entries; this measures what still gets past it, and wording that
-    # drifted from a sound plan
-    _Gate("gate_alone", "gate-alone check",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_alone_check(
-              cl, d.graph, gl, d.workers, only=only, prime=prime),
-          universe=lambda d, gl: {k for k in d.gate_keys if all(n in gl for n in k)},
-          fkey=lambda f: tuple(f.get("key") or ()),
-          fp=lambda d, k, gl: tuple(gl.get(n) for n in k),
-          route=lambda d, f: [],
-          enabled=lambda d: bool(d.gate_keys)),
-)
-
-TEXT_GATES = (
-    # props + relation text; no template, no numbers
-    _Gate("edge", "edge gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_edge_check(
-              cl, d.graph, gl, d.relations, d.workers, only=only,
-              prime=prime),
-          universe=lambda d, gl: set(d.relations),
-          fkey=_pair,
-          # every claim rides in the judge's system prompt (the
-          # screening-off question)
-          fp=lambda d, k, gl: (case_fp(gl), d.relations.get(k)),
-          route=route_edge,
-          enabled=lambda d: bool(d.relations)),
-    # each link account against its two claims as stated: a nearby version
-    # of one of them, or no way the cause brings the outcome about
-    _Gate("mechanism", "mechanism gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_check(
-              cl, gl, d.relations, d.workers, only=only, prime=prime,
-              setting=getattr(d.topic, "world", None)),
-          universe=lambda d, gl: {k for k in d.relations
-                                  if k[0] in gl and k[1] in gl},
-          fkey=_pair,
-          # every claim and the setting ride in the judge's system prompt
-          fp=lambda d, k, gl: (case_fp(gl), getattr(d.topic, "world", None),
-                               d.relations.get(k)),
-          route=route_mechanism,
-          enabled=lambda d: bool(d.relations)),
-    # one outcome's link accounts read together: no two may take opposite
-    # views of the same unstated fact
-    _Gate("link_consistency", "link-consistency gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_link_consistency_check(
-              cl, d.graph, gl, d.relations, d.workers, only=only, prime=prime),
-          universe=lambda d, gl: {t for t in qc_checks.link_consistency_targets(
-              d.graph, d.relations) if t in gl},
-          fkey=lambda f: f.get("target"),
-          fp=lambda d, k, gl: (gl.get(k), tuple(
-              (s, gl.get(s), d.relations.get((s, k))) for s in
-              qc_checks.link_consistency_targets(d.graph, d.relations).get(k, ()))),
-          route=route_link_consistency,
-          enabled=lambda d: bool(d.relations)),
-    # claim + blurb -> the starting credence it conveys
-    _Gate("credence", "credence gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_credence_check(
-              cl, d.graph, gl, d.blurbs, d.workers, only=only, prime=prime,
-              setting=getattr(d.topic, "world", None)),
-          universe=lambda d, gl: {nid for nid, b in d.blurbs.items()
-                                  if b and nid in gl},
-          fkey=lambda f: f.get("node"),
-          # every claim and the setting ride in the judge's system prompt
-          fp=lambda d, k, gl: (case_fp(gl), getattr(d.topic, "world", None),
-                               d.blurbs.get(k)),
-          route=route_credence,
-          enabled=lambda d: bool(d.blurbs)),
-    # observation + the report's odds factor
-    _Gate("evidence", "evidence gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_evidence_check(
-              cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
-              prime=prime),
-          universe=lambda d, gl: set(d.evidence_texts),
-          fkey=lambda f: f.get("node"),
-          fp=lambda d, k, gl: (gl.get(k),
-                               (d.evidence_texts.get(k) or {}).get("text")),
-          route=route_evidence,
-          enabled=lambda d: bool(d.evidence_texts)),
-    # the fact on file vs the claim's linked claims — the instrument must
-    # read on its own claim only — and vs the claim itself (no mere
-    # re-assertion): EVERY observation, linked claims or not
-    _Gate("observation", "observation gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_observation_check(
-              cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
-              prime=prime),
-          universe=lambda d, gl: {nid for nid in d.evidence_texts
-                                  if nid in gl},
-          fkey=lambda f: f.get("node"),
-          # the whole case: every claim and every report's source and
-          # observation, its own included — a rewritten report can change
-          # the verdict on another (a shared source, a presupposition)
-          fp=lambda d, k, gl: (case_fp(gl), _reports(d)),
-          route=route_observation,
-          enabled=lambda d: bool(d.evidence_texts)),
-    # the gated factor pair
-    _Gate("gate_text", "gate-text gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_text_check(
-              cl, d.graph, gl, d.gate_texts, d.workers, only=only,
-              prime=prime),
-          universe=lambda d, gl: set(d.gate_texts),
-          fkey=lambda f: (f.get("gate"), f.get("source"), f.get("target")),
-          fp=lambda d, k, gl: (tuple(gl.get(x) for x in k),
-                               (d.gate_texts.get(k) or {}).get("text")),
-          route=route_gate_text,
-          enabled=lambda d: bool(d.gate_texts)),
-    # every part text of one whole, in one call: does any part's text
-    # reveal anything about the whole's other parts?
-    _Gate("constituent", "constituent gate",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_constituent_check(
-              cl, d.graph, gl, d.constituent_texts, d.workers, only=only,
-              prime=prime),
-          universe=lambda d, gl: {t for _s, t in d.constituent_texts if t in gl},
-          fkey=lambda f: f.get("whole"),
-          fp=lambda d, k, gl: (gl.get(k), tuple(
-              (s, gl.get(s), d.constituent_texts.get((s, k)))
-              for s in d.parts_of.get(k, ()))),
-          route=route_constituent,
-          enabled=lambda d: bool(d.constituent_texts)),
-)
-
-GATES = NODE_GATES + TEXT_GATES
-GATE_BY_KEY = {g.report_key: g for g in GATES}
-
-
-def _hk(k):
-    """An item key, hashable (a key read back from JSON is a list)."""
-    return tuple(_hk(x) for x in k) if isinstance(k, (list, tuple)) else k
-
-
-#: the fields each check's failure records carry its item key in (its
-#: `fkey` reads them back): one field holding the whole key, or one field
-#: per part of a tuple key
-_KEY_FIELDS = {"coparent": "target", "cluster": "strands",
-               "restatement": ("source", "target"), "gate_family": "edge",
-               "definition": "whole", "cause_order": "target", "isolation": "node",
-               "gate_alone": "key", "edge": ("source", "target"),
-               "mechanism": ("source", "target"), "link_consistency": "target",
-               "credence": "node", "evidence": "node", "observation": "node",
-               "gate_text": ("gate", "source", "target"), "constituent": "whole"}
-
-
-def gate_error(gate, k, note):
-    """A judge failure on item `k` of `gate`, shaped like the check's own
-    gate errors (its `fkey` gives `k` back)."""
-    f = _KEY_FIELDS[gate.name]
-    k = _hk(k)
-    fields = (dict(zip(f, k)) if isinstance(f, tuple)
-              else {f: list(k) if isinstance(k, tuple) else k})
-    return {"check": gate.report_key, **fields, "kind": "gate_error", "note": note}
-
-
-def item_name(k):
-    """An item key as the report names it: "a->b" for a pair (a gate
-    text's (gate, source, target): "gate->source->target")."""
-    k = _hk(k)
-    return "->".join(map(str, k)) if isinstance(k, tuple) else str(k)
-
-#: gates judged and REPORTED but never repaired (nl_wrapper.catalogue):
-#: measured only — every confirmed finding is an advisory flag marked
-#: "measure_only" (user, 2026-10-27: the isolation check moved to the
-#: stage-1 plan entries — the claim-level gate measures what the plan check
-#: misses, without the churn its repairs caused) — or advisory by design
-MEASURE_ONLY_GATES = catalogue.MEASURE_ONLY_GATES
-ADVISORY_ONLY_GATES = catalogue.ADVISORY_ONLY_GATES
-
-
-def _measure_only(f):
-    """A confirmed finding of a gate that never repairs, as it is reported:
-    an advisory flag marked "measure_only" — except the links of two claims
-    that CANNOT BOTH HOLD (`excludes`, decided by the judgments' majority),
-    which stay a finding of kind "exclusion": a case that allows both is
-    incoherent (s437 review, C2: a proxy poll with no station on the day
-    beside boxes carted from the polling-day hall)."""
-    if f.get("kind") == "gate_error" or f.get("advisory"):
-        return [f]
-    ex = [x for x in f.get("links") or () if x.get("excludes")]
-    rest = [x for x in f.get("links") or () if not x.get("excludes")]
-    out = []
-    if ex:
-        out.append({**f, "links": ex, "kind": "exclusion",
-                    "note": "; ".join(f"{f['node']} and {x['other']} cannot both hold "
-                                      f"({x.get('inference', '')}): {x.get('carrier', '')!r} "
-                                      f"in {x.get('carrier_in', f['node'])}" for x in ex)})
-    if rest or not ex:
-        out.append({**f, **({"links": rest} if ex else {}),
-                    "advisory": True, "measure_only": True})
-    return out
-
-
-def end_of_phase(name):
-    """Whether gate `name` never repairs anything — a measure-only gate or
-    an advisory-only one — and so judges ONCE, at the end of its phase, on
-    the final texts: judged every pass, the Pier 9 full run (opus-29-oct)
-    spent 94 isolation and 40 drift-measure calls re-judging claims whose
-    verdicts were then replaced, when only the last one is reported."""
-    return name in MEASURE_ONLY_GATES or name in ADVISORY_ONLY_GATES
 
 
 # ── the deterministic validators ────────────────────────────────────────────
-
-@dataclass(frozen=True)
-class _Det:
-    """One zero-call validator: `check(d, gl)` -> the live failures,
-    `warnings(d, gl)` -> advisory findings (levelled nets only),
-    `count(d, gl)` -> how many items it looked at, `route(d, f)` -> the
-    repair items for one failure."""
-    name: str
-    title: str
-    check: object
-    count: object
-    route: object
-    warnings: object = None
-
-
-STEP1_DETS = (
-    # identical claim prose (the annotation-order later one is rewritten)
-    _Det("duplicate", "duplicate-claim screen",
-         check=lambda d, gl: duplicate_claims(gl, d.claim_order, skip={d.hyp_id}),
-         count=lambda d, gl: len(gl),
-         route=route_duplicate),
-    # negation/restatement across causal edges (the hypothesis is fixed
-    # input, exempt)
-    _Det("negation", "negation check",
-         check=lambda d, gl: qc_checks.negation_pairs(d.graph, gl),
-         count=lambda d, gl: len(d.graph["edges"]),
-         route=route_negation),
-    # dangling references (claims must stand alone)
-    _Det("dangling", "dangling-ref check",
-         check=lambda d, gl: qc_checks.dangling_refs(gl, skip={d.hyp_id}),
-         count=lambda d, gl: len(gl),
-         route=route_dangling),
-    # verdict-shaped causal denials
-    _Det("verdict", "verdict check",
-         check=lambda d, gl: qc_checks.verdict_shaped(gl, skip={d.hyp_id}),
-         count=lambda d, gl: len(gl),
-         route=route_verdict),
-    # an inference built into a claim ("…, which marks …", "a sign that")
-    _Det("claim_inference", "claim-inference screen",
-         check=lambda d, gl: qc_checks.claim_inference(gl, skip={d.hyp_id}),
-         count=lambda d, gl: len(gl),
-         route=route_claim_inference),
-    # cross-strand proposition variety
-    _Det("prop_variety", "prop-variety net",
-         check=lambda d, gl: [f for f in d.pv_check(gl)
-                              if f["level"] == "failure"],
-         warnings=lambda d, gl: [f for f in d.pv_check(gl)
-                                 if f["level"] == "warning"],
-         count=lambda d, gl: len(gl) - 1,
-         route=route_prop_variety),
-)
-
-# blurb source variety: the first actual VERIFICATION of source variety —
-# the global no-shared-sources constraint otherwise rests on prompt trust
-# plus the serial used-list. Evidence
-# OBSERVATIONS join the net (keyed "<node>/evidence"): one instrument
-# reporting on two claims, or on a claim and vouching in another's blurb,
-# correlates them the same way.
-BLURB_VARIETY = _Det(
-    "blurb_variety", "blurb variety net",
-    check=lambda d, gl: [f for f in d.variety_all() if f["level"] == "failure"],
-    warnings=lambda d, gl: [f for f in d.variety_all()
-                            if f["level"] == "warning"],
-    count=lambda d, gl: len(d.blurbs) + len(d.evidence_texts),
-    route=route_blurb_variety)
-
-# a starting-credence text that says nothing beyond its band (the
-# writer's fallback, or a blurb shrunk to the band alone)
-BLURB_ECHO = _Det(
-    "blurb_echo", "starting-credence echo screen",
-    check=lambda d, gl: qc_checks.blurb_echoes(
-        {nid: reasons.strip_blurb_frame(b, gl[nid])
-         for nid, b in d.blurbs.items() if b and nid in gl}),
-    count=lambda d, gl: len(d.blurbs),
-    route=route_blurb_echo)
-
-# a blurb whose frame quotes a proposition that has since been rewritten
-STALE_FRAMES = _Det(
-    "stale_blurb_frames", "stale blurb frames",
-    check=lambda d, gl: [
-        {"check": "stale_blurb_frames", "kind": "stale_frame", "node": nid,
-         "note": "the starting-credence text quotes an outdated version of its claim"}
-        for nid in sorted(nid for nid, b in d.blurbs.items()
-                          if nid in gl and not reasons.frame_ok(b, gl[nid]))],
-    count=lambda d, gl: len(d.blurbs),
-    route=route_stale_frame)
-
-# relation clauses that argue from the cause to the outcome ("suggests",
-# "implies", "must be", …) instead of describing production; runs after
-# generation, in every pass of the text phase
-INFERENCE_SCREEN = _Det(
-    "inference_language", "inference-language screen",
-    check=lambda d, gl: qc_checks.inference_language(d.relations),
-    count=lambda d, gl: len(d.relations),
-    route=route_inference_language)
-
-# a generated text that uses a RESERVED band word of another band
-# (calibration.RESERVED_FACTOR_WORDS / RESERVED_CREDENCE_WORDS): relation
-# and gate clauses against their own factor's band, evidence effect
-# sentences against the report's, blurbs against the claim's credence band;
-# runs after generation, in every pass of the text phase
-BAND_SCREEN = _Det(
-    "band_words", "band-word screen",
-    check=lambda d, gl: qc_checks.band_word_screen(
-        d.graph, gl, d.relations, d.gate_texts, d.evidence_texts, d.blurbs),
-    count=lambda d, gl: (len(d.relations) + len(d.gate_texts)
-                         + len(d.evidence_texts) + len(d.blurbs)),
-    route=route_band_words)
-
-def _necessity(d, level):
-    found = qc_checks.necessity_screen(d.graph, d.relations, d.gate_texts,
-                                       d.evidence_texts)
-    blocking = qc_checks.text_screens.NECESSITY_BLOCKING
-    return found if (level == "failure") == blocking else []
-
-
-# near-certainty wording ("requires", "only", "no ground exists") in a
-# faint-to-moderate clause; blocking (qc.text_screens.NECESSITY_BLOCKING; off = warnings)
-NECESSITY_SCREEN = _Det(
-    "necessity_words", "necessity-word screen",
-    check=lambda d, gl: _necessity(d, "failure"),
-    warnings=lambda d, gl: _necessity(d, "warning"),
-    count=lambda d, gl: (len(d.relations) + len(d.gate_texts)
-                         + len(d.evidence_texts)),
-    route=route_necessity_words)
-
-
-# the entity register's rules (one judged extraction, then zero calls): one
-# source behind two reports FAILS; names / places / strands WARN
-ENTITY_SOURCES = _Det(
-    "entity_sources", "entity-source check",
-    check=lambda d, gl: qc_checks.entity_shared_sources(d.entity_register),
-    count=lambda d, gl: len(d.evidence_texts),
-    route=route_entity_sources)
-ENTITY_NAMES = _Det(
-    "entity_names", "entity-name check",
-    check=lambda d, gl: [],
-    warnings=lambda d, gl: qc_checks.entity_name_warnings(d.entity_register, d.n2s,
-                                                          lowers=d.report_lowers),
-    count=lambda d, gl: len(d.entity_register.entities) if d.entity_register else 0,
-    route=lambda d, f: [])
-
-
-def _prose_warnings(d, gl):
-    """Model vocabulary in any generated text, and endings repeated across
-    relation clauses or blurbs (warnings only)."""
-    texts = {}
-    for (s, t), r in d.relations.items():
-        head, _, tail = r.partition("Should it not,")
-        texts[f"{s}->{t}/if_true"] = head.replace("Should the cause hold,", "")
-        texts[f"{s}->{t}/if_false"] = tail
-    clauses = dict(texts)
-    blurbs = {nid: reasons.strip_blurb_frame(b, gl.get(nid, ""))
-              for nid, b in d.blurbs.items() if b}
-    texts.update({f"{nid}/blurb": b for nid, b in blurbs.items()})
-    for nid, v in d.evidence_texts.items():
-        texts[f"{nid}/evidence"] = f"{v.get('observation', '')} {v.get('effect', '')}"
-    for k, v in d.gate_texts.items():
-        texts[f"{k[0]}|{k[1]}->{k[2]}/gate"] = v.get("text", "")
-    for (s, t), v in d.constituent_texts.items():
-        texts[f"{s}->{t}/part"] = v
-    world = [*gl.values(), getattr(d.topic, "world", ""),
-             getattr(d.topic, "hypothesis", "")]
-    return (qc_checks.model_vocabulary(texts, world_texts=world)
-            + qc_checks.repeated_endings(clauses, "relation clauses")
-            + qc_checks.repeated_endings(blurbs, "blurbs")
-            + qc_checks.repeated_closings(blurbs, "blurbs"))
-
-
-# model vocabulary and repeated endings (r3 review): WARNINGS only
-PROSE_WARNINGS = _Det(
-    "prose_warnings", "prose warnings",
-    check=lambda d, gl: [],
-    warnings=_prose_warnings,
-    count=lambda d, gl: (len(d.relations) + len(d.blurbs)
-                         + len(d.evidence_texts) + len(d.gate_texts)),
-    route=lambda d, f: [])
-
-
-def _obs_overlap(d, gl, level):
-    obs = {nid: v["observation"] for nid, v in d.evidence_texts.items()}
-    return [f for f in qc_checks.observation_overlap(
-        obs, gl, exempt_texts=d.pv_exempt) if f["level"] == level]
-
-
-# an observation that repeats its own claim's distinctive wording and names
-# no instrument of its own (qc.observation_overlap) — the zero-call screen
-# beside the observation gate's restatement question
-OBSERVATION_OVERLAP = _Det(
-    "observation_overlap", "observation-overlap screen",
-    check=lambda d, gl: _obs_overlap(d, gl, "failure"),
-    warnings=lambda d, gl: _obs_overlap(d, gl, "warning"),
-    count=lambda d, gl: len(d.evidence_texts),
-    route=route_observation_overlap)
-
-# an observation whose demonstrative ("for that quarter", "those
-# entries") neither it nor its own claim anchors (qc.dangling_observations)
-# — the claims' dangling-reference screen, for reports; zero calls
-DANGLING_OBSERVATION = _Det(
-    "dangling_observation", "dangling-observation screen",
-    check=lambda d, gl: qc_checks.dangling_observations(
-        {nid: v.get("observation") for nid, v in d.evidence_texts.items()}, gl),
-    count=lambda d, gl: len(d.evidence_texts),
-    route=route_dangling_observation)
-
-# constituent text that points at the whole's other parts ("also",
-# "another", "the other", "both", "one of the", …) — atomicity, zero calls
-CONSTITUENT_SCREEN = _Det(
-    "constituent_screen", "constituent screen",
-    check=lambda d, gl: qc_checks.constituent_leaks(d.constituent_texts, gl),
-    count=lambda d, gl: len(d.constituent_texts),
-    route=route_constituent_screen)
-
-#: the text phase's zero-call checks, in the order their findings are
-#: listed (and merged into repairs); the entity checks read the register
-TEXT_DETS = (STALE_FRAMES, INFERENCE_SCREEN, BAND_SCREEN, NECESSITY_SCREEN,
-             BLURB_ECHO, BLURB_VARIETY, OBSERVATION_OVERLAP, DANGLING_OBSERVATION,
-             CONSTITUENT_SCREEN,
-             ENTITY_SOURCES, ENTITY_NAMES, PROSE_WARNINGS)
-_REGISTER_DETS = {"entity_sources", "entity_names"}
-#: gates whose judgment reads the register (its cross-strand hints): in a
-#: pass they start once the register read is done, the rest alongside it
-_REGISTER_GATES = {"cluster", "restatement"}
-DETS = (*STEP1_DETS, *TEXT_DETS)
-
-# the persisted qc_report layout (see structure_qc_report)
-QC_DET = catalogue.SCREEN_CHECKS
-QC_GATES = tuple(g.report_key for g in GATES)
-QC_META = ("semantics", "usage", "qc_rounds", "generation_errors",
-           "resumed")
-
-_USAGE_KEYS = ("calls", "in", "out", "cache_write", "cache_read")
-_ITEM_GROUPS = ("prop", "reason", "blurb", "evidence", "gate_text",
-                "constituent")
 
 
 # ── the decoration run ──────────────────────────────────────────────────────
@@ -906,11 +353,11 @@ class Decoration:
 
     def usage(self):
         u = self.client.usage_total()
-        return {**{k: u.get(k, 0) for k in _USAGE_KEYS}, "cost": u["cost"]}
+        return {**{k: u.get(k, 0) for k in USAGE_KEYS}, "cost": u["cost"]}
 
     @staticmethod
     def delta(a, b):
-        return {**{k: b[k] - a[k] for k in _USAGE_KEYS},
+        return {**{k: b[k] - a[k] for k in USAGE_KEYS},
                 "cost": round(b["cost"] - a["cost"], 4)}
 
     def glossary_now(self):
@@ -1499,17 +946,17 @@ class Decoration:
             results = [(g, futs[g.name].result()) for g in gates]
         checks = {}
         for g, (ks, fails) in results:
-            if g.name in MEASURE_ONLY_GATES:
-                fails = [x for f in fails for x in _measure_only(f)]
+            if is_measure_only(g.name):
+                fails = [x for f in fails for x in measure_only(f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
             fails, errs = split_judge_errors(fails)
             fails, adv = split_advisory(fails)
             fails = [{**f, "final_pass": True} for f in fails]
             adv = [{**f, "final_pass": True} for f in adv]
-            again = {_hk(k) for k in ks}
+            again = {item_key(k) for k in ks}
 
             def keep(lst, again=again, g=g):
-                return [f for f in lst or () if _hk(g.fkey(f)) not in again]
+                return [f for f in lst or () if item_key(g.fkey(f)) not in again]
             e = self.report.setdefault(g.report_key, {"checked": 0, "failures": [],
                                                       "remaining": []})
             e["remaining"] = keep(e.get("remaining")) + fails
@@ -1558,7 +1005,7 @@ class Decoration:
                     "warnings": det.warnings(self, gl) if det.warnings else []}
 
         out = {det.name: det_entry(det) for det in dets
-               if det.name not in _REGISTER_DETS}
+               if det.name not in REGISTER_DETS}
         live = [g for g in gates if g.enabled(self)]
         slots = SharedSlots(self.client, self.workers)
 
@@ -1582,16 +1029,16 @@ class Decoration:
         with ThreadPool(max_workers=len(live) + 1) as ex:
             reg = ex.submit(self.refresh_register, gl) if register else None
             futs = {g.name: ex.submit(run, g) for g in live
-                    if reg is None or g.name not in _REGISTER_GATES}
+                    if reg is None or g.name not in REGISTER_CHECKS}
             if reg is not None:
                 reg.result()
                 for g in live:
-                    if g.name in _REGISTER_GATES:
+                    if g.name in REGISTER_CHECKS:
                         futs[g.name] = ex.submit(run, g)
             results = [(g, futs[g.name].result()) for g in live]
         for g, (ks, fails) in results:
-            if g.name in MEASURE_ONLY_GATES:
-                fails = [x for f in fails for x in _measure_only(f)]
+            if is_measure_only(g.name):
+                fails = [x for f in fails for x in measure_only(f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
             fails, errs = split_judge_errors(fails)
             fails, adv = split_advisory(fails)
@@ -1599,7 +1046,7 @@ class Decoration:
                                  "advisory": adv, "gate_errors": errs,
                                  "keys": list(ks)}
         for det in dets:
-            if det.name in _REGISTER_DETS:
+            if det.name in REGISTER_DETS:
                 out[det.name] = det_entry(det)
         return out
 
@@ -1811,15 +1258,15 @@ class Decoration:
                     continue
                 prev = end_res.get(g.report_key)
                 if prev is not None:
-                    again = {_hk(x) for x in v.get("keys") or ()}
+                    again = {item_key(x) for x in v.get("keys") or ()}
                     for f in ("failures", "advisory", "gate_errors"):
                         v[f] = ([x for x in prev.get(f) or ()
-                                 if _hk(g.fkey(x)) not in again]
+                                 if item_key(g.fkey(x)) not in again]
                                 + list(v.get(f) or ()))
-                    v["keys"] = list({*map(_hk, prev.get("keys") or ()), *again})
+                    v["keys"] = list({*map(item_key, prev.get("keys") or ()), *again})
                     v["checked"] = len(v["keys"])
                 end_res[g.report_key] = v
-                adv_now[g.report_key] = {_hk(g.fkey(f)): f
+                adv_now[g.report_key] = {item_key(g.fkey(f)): f
                                          for f in v.get("advisory") or ()}
             end_usage.append(self.delta(u0, self.usage()))
         while True:
@@ -1836,9 +1283,9 @@ class Decoration:
                     continue
                 cur = adv_now.setdefault(g.report_key, {})
                 for item in v.get("keys") or ():
-                    cur.pop(_hk(item), None)
+                    cur.pop(item_key(item), None)
                 for f in v.get("advisory") or ():
-                    cur[_hk(g.fkey(f))] = f
+                    cur[item_key(g.fkey(f))] = f
             found = {n: len(v["failures"]) for n, v in res.items() if v["failures"]}
             adv = sum(len(v.get("advisory") or []) for v in res.values())
             rec = {"pass": k, "findings": found,
@@ -1858,7 +1305,7 @@ class Decoration:
             if not todo or k > cap:
                 if end_gates and not excl_done:
                     # the end-of-phase judgment; two claims it finds CANNOT
-                    # BOTH HOLD (`_measure_only`) get one repair round of
+                    # BOTH HOLD (`measure_only`) get one repair round of
                     # their own, then one more pass re-judges what changed
                     excl_done = True
                     self.ctx(f"{phase}:end")
@@ -1987,8 +1434,8 @@ class Decoration:
         IN PARALLEL; starting-credence texts and reports keep their serial
         order (each sees what the others already wrote). Edges with no
         relation text at all are (re)generated in the same wave."""
-        fb = {g: defaultdict(list) for g in _ITEM_GROUPS}
-        only = {g: defaultdict(set) for g in _ITEM_GROUPS}
+        fb = {g: defaultdict(list) for g in ITEM_GROUPS}
+        only = {g: defaultdict(set) for g in ITEM_GROUPS}
         for (group, ident), fb_lines in items:
             if group == "prop":
                 continue
@@ -2300,7 +1747,7 @@ def decorate(client, graph, stage1, annotations, workers, *, gates,
         # text: anything else is a bug
         report["coverage"] = {}
         for g in GATES:
-            errored = {_hk(g.fkey(f)) for f in failed[g.report_key]}
+            errored = {item_key(g.fkey(f)) for f in failed[g.report_key]}
             left = sorted(item_name(k) for k in d.stale(g, d.glossary) - errored)
             report["coverage"][g.report_key] = {"items": len(g.universe(d, d.glossary)),
                                                 "unjudged_final": left}

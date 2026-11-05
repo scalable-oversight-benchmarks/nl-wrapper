@@ -223,7 +223,7 @@ def test_a_judge_failure_names_its_item(tagged, gate):
     g = next(x for x in D.GATES if x.name == gate)
     for k in g.universe(d, gl):
         f = D.gate_error(g, k, "x")
-        assert D._hk(g.fkey(f)) == D._hk(k) and f["kind"] == "gate_error"
+        assert D.item_key(g.fkey(f)) == D.item_key(k) and f["kind"] == "gate_error"
 
 
 @needs_pf
@@ -250,7 +250,7 @@ def test_a_check_that_crashes_in_the_final_pass_fails_every_item(finished, tmp_p
     assert {e["node"] for e in errs} == stale
     assert all("simulated crash" in e["note"] for e in errs)
     # every stale item is a judge failure, so coverage has nothing left
-    assert d.stale(g, d.glossary) - {D._hk(g.fkey(e)) for e in errs} == set()
+    assert d.stale(g, d.glossary) - {D.item_key(g.fkey(e)) for e in errs} == set()
     assert any("failed in the final judgment" in ln for ln in d.lines)
 
 

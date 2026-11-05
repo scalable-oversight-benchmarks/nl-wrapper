@@ -1632,7 +1632,7 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
     it. Each passage edit sees only its own claim's lines, and no claim a
     finding does not blame changes. (The claim-level isolation gate is
     measure-only by default; here it drives repairs.)"""
-    monkeypatch.setattr(stage2, "MEASURE_ONLY_GATES", set())
+    monkeypatch.setattr(stage2.table, "MEASURE_ONLY_GATES", set())
     graph = _example_graph()
     base = oracle_mock(graph)
     from nl_wrapper.schemas import IsolationLink, IsolationVerdict
@@ -1680,7 +1680,7 @@ def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypa
     """node-10's passage edits fail validation both tries: the same round
     rewrites it whole (counted as a fallback). node-16's edit goes through
     but the finding stays: next round it is rewritten whole (escalated)."""
-    monkeypatch.setattr(stage2, "MEASURE_ONLY_GATES", set())
+    monkeypatch.setattr(stage2.table, "MEASURE_ONLY_GATES", set())
     graph = _example_graph()
     base = oracle_mock(graph)
     from nl_wrapper.schemas import (
@@ -1860,8 +1860,8 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     # measure-only otherwise: a confirmed link that does not exclude is an advisory
     f = {"check": "isolation_gate", "node": "a", "confirmed": True,
          "links": [{"other": "b", "excludes": False}, {"other": "c", "excludes": True}]}
-    adv, = [x for x in stage2._measure_only(f) if x.get("advisory")]
-    exc, = [x for x in stage2._measure_only(f) if x.get("kind") == "exclusion"]
+    adv, = [x for x in stage2.measure_only(f) if x.get("advisory")]
+    exc, = [x for x in stage2.measure_only(f) if x.get("kind") == "exclusion"]
     assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]
     assert [x["other"] for x in exc["links"]] == ["c"] and "cannot both hold" in exc["note"]
     assert real is not fake

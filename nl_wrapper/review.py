@@ -58,7 +58,7 @@ from .stage2 import (
     STEP1_DETS,
     TEXT_DETS,
     TEXT_GATES,
-    _hk,
+    item_key,
     item_name,
     structure_qc_report,
 )
@@ -3223,7 +3223,7 @@ def sweep(st):
     rejudge, mark = {}, d.mark_judged
 
     def recording(gate, keys, *a, **kw):
-        rejudge.setdefault(gate.report_key, set()).update(_hk(k) for k in keys)
+        rejudge.setdefault(gate.report_key, set()).update(item_key(k) for k in keys)
         return mark(gate, keys, *a, **kw)
     d.mark_judged = recording
     try:
@@ -3236,7 +3236,7 @@ def sweep(st):
         out = structure_qc_report(d.report)
         gl = d.glossary
         live = [g for g in GATES if g.enabled(d)]
-        universe = {g.report_key: {_hk(k) for k in g.universe(d, gl)} for g in live}
+        universe = {g.report_key: {item_key(k) for k in g.universe(d, gl)} for g in live}
     finally:
         del d.mark_judged                    # the class's method again
         report, d.report = d.report, saved
@@ -3252,7 +3252,7 @@ def sweep(st):
         for lst in ("advisory", "remaining"):
             for f in (pre.get(rk) or {}).get(lst) or []:
                 try:
-                    k = _hk(g.fkey(f))
+                    k = item_key(g.fkey(f))
                 except Exception:  # noqa: BLE001 — a malformed entry is not carried
                     continue
                 if k in kept:
