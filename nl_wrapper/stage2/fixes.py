@@ -15,6 +15,7 @@ from .routes import (
     route_misfit,
 )
 from .text_routes import conflict_item
+from .view import RepairView
 
 #: the finding kinds a PASSAGE EDIT repairs — each names a shared thing or
 #: quotes the words that carry it, so only those words change; every other
@@ -33,7 +34,7 @@ _ID_FIELDS = ("node", "nodes", "source", "target", "whole", "edge",
               "offending", "held", "same_as")
 
 
-def _failure_claims(d, f, fields=_ID_FIELDS):
+def _failure_claims(d: RepairView, f, fields=_ID_FIELDS):
     out = set()
     for k in fields:
         v = f.get(k)
@@ -43,14 +44,14 @@ def _failure_claims(d, f, fields=_ID_FIELDS):
     return out
 
 
-def implicated(d, f):
+def implicated(d: RepairView, f):
     """The claims a failure BLAMES — every claim it names except the ones
     its judgment merely held fixed (isolation's `held`), plus an isolation
     link's partners and a definition's parts. Only these are ever
     rewritten: a claim no finding blames is never touched."""
     out = _failure_claims(d, f, tuple(k for k in _ID_FIELDS if k != "held"))
     out |= {x["other"] for x in f.get("links") or [] if x.get("other") in d.glossary}
-    if f.get("whole") in getattr(d, "parts_of", {}):
+    if f.get("whole") in d.parts_of:
         out |= set(d.parts_of[f["whole"]])
     for o in f.get("overlaps") or []:
         out |= set(o.get("parts") or ())
@@ -77,7 +78,7 @@ def _paired(item, partner):
     return (key, f"pair:{partner}", line)
 
 
-def _pair_options(d, nodes, item):
+def _pair_options(d: RepairView, nodes, item):
     """The two single-claim alternatives of a pair finding, the route's
     choice (`repair_pick`) first; `item(nid, other)`."""
     first = d.repair_pick(list(nodes))
@@ -86,7 +87,7 @@ def _pair_options(d, nodes, item):
             if n in d.claims]
 
 
-def _fixes_cluster(d, f):
+def _fixes_cluster(d: RepairView, f):
     a, b = f["nodes"][:2]
     return [edit_plan.Fix(_pair_fid(a, b),
                           _pair_options(d, (a, b),
@@ -95,7 +96,7 @@ def _fixes_cluster(d, f):
                           note=f"coupled through {f.get('carrier', 'a shared factor')!r}")]
 
 
-def _fixes_prop_variety(d, f):
+def _fixes_prop_variety(d: RepairView, f):
     a, b = f["nodes"][:2]
     return [edit_plan.Fix(_pair_fid(a, b),
                           _pair_options(d, (a, b),
@@ -104,7 +105,7 @@ def _fixes_prop_variety(d, f):
                           note=f"the two share {f.get('phrase', '')!r}")]
 
 
-def _fixes_coparent(d, f):
+def _fixes_coparent(d: RepairView, f):
     t, off = f.get("target"), list(f.get("offending") or ())
     ctx = claim_items({t, *off, *d.mpt.get(t, ())} - {None})
     if len(off) == 2:
@@ -117,7 +118,7 @@ def _fixes_coparent(d, f):
                            source="co-parent")] if items else [])
 
 
-def _fixes_definition(d, f):
+def _fixes_definition(d: RepairView, f):
     t = f["whole"]
     ctx = claim_items({t, *d.parts_of.get(t, ())})
     if f.get("kind") == "part_overlap":
@@ -133,7 +134,7 @@ def _fixes_definition(d, f):
                            source="definition")] if items else [])
 
 
-def _fixes_isolation(d, f):
+def _fixes_isolation(d: RepairView, f):
     """One fix per linked pair, keyed by the PAIR — the pair judged from
     both of its claims' calls, or by another check, is one finding.
     Alternatives: the carrier's claim, then the other (never the hypothesis
@@ -144,7 +145,7 @@ def _fixes_isolation(d, f):
         o = x["other"]
         nn = isolation_carrier(d, f, x)
         cands = [n for n in ([nn] if nn else []) + [a, o]
-                 if n not in held and n != getattr(d, "hyp_id", None)
+                 if n not in held and n != d.hyp_id
                  and n in d.claims]
         opts = [[_paired(isolation_item(d, f, x, n), o if n == a else a)]
                 for n in dict.fromkeys(cands)]
@@ -158,7 +159,7 @@ def _fixes_isolation(d, f):
     return out
 
 
-def _fixes_link_consistency(d, f):
+def _fixes_link_consistency(d: RepairView, f):
     """One fix per conflict: rewrite ONE of the two link accounts (the
     weaker link first), never both."""
     t, out = f["target"], []
@@ -180,7 +181,7 @@ _FIX_BUILDERS = {"cluster": _fixes_cluster, "prop_variety": _fixes_prop_variety,
                  "link_consistency": _fixes_link_consistency}
 
 
-def fixes_of(d, name, route, f):
+def fixes_of(d: RepairView, name, route, f):
     """A failure's Fixes: the check's own builder, else its route's items as
     one edit judged against the claims the failure names."""
     if name in _FIX_BUILDERS:

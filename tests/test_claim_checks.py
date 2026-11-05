@@ -1015,6 +1015,8 @@ def test_named_sources_ignore_the_entrys_own_claim(src, own, want):
 class _D_rm:
     claims = {"n4": "c4", "n5": "c1", "n2": "c1"}
     glossary = {"n4": "runnel", "n5": "inspection", "n2": "tarpaulin"}
+    linked_of = {}
+    gate_keys = {}
 
     @staticmethod
     def repair_pick(nodes):
@@ -1086,7 +1088,7 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     from nl_wrapper.stage2 import route_misfit
     d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "W", "a": "A", "b": "B"},
-                        parts_of={"w": ["a", "b"]}, hyp_id="h",
+                        parts_of={"w": ["a", "b"]}, hyp_id="h", planned={},
                         terr=lambda n: "",
                         repair_pick=lambda ns: sorted(ns)[-1],
                         nrole=lambda p, t: (p, t, "the whole it is a part of"))

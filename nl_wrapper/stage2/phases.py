@@ -57,12 +57,12 @@ class Phases:
         dep.discard(nid)
         return len(dep)
 
-    def _rank(self, n):
+    def claim_rank(self, n):
         return self.cidx.get(n, -1)
 
     def repair_pick(self, nodes):
         """The member of a flagged pair/set to rewrite (see above)."""
-        return min(nodes, key=lambda n: (self.repair_cost(n), -self._rank(n), n))
+        return min(nodes, key=lambda n: (self.repair_cost(n), -self.claim_rank(n), n))
 
     def repair_rest(self, nodes):
         """For a flagged SET: every rewritable member except the one most
@@ -71,7 +71,7 @@ class Phases:
         nodes = list(dict.fromkeys(nodes))
         if not nodes:
             return []
-        keep = max(nodes, key=lambda n: (self.repair_cost(n), self._rank(n), n))
+        keep = max(nodes, key=lambda n: (self.repair_cost(n), self.claim_rank(n), n))
         return [n for n in nodes if n != keep and n in self.claims]
 
     # ── the edit plan's cost order (see edit_plan) ──────────────────────
@@ -94,8 +94,8 @@ class Phases:
         the weaker link first."""
         group, ident = key
         if group == "prop":
-            return (getattr(self, "_blast", {}).get(ident, 0),
-                    self.repair_cost(ident), -self._rank(ident))
+            return (self._blast.get(ident, 0),
+                    self.repair_cost(ident), -self.claim_rank(ident))
         if group == "reason":
             band = qc_checks.link_strength_band(self.emap.get(ident) or {})
             return (0, band if band is not None else 0, 0)

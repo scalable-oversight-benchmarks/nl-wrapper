@@ -793,7 +793,7 @@ class _D_wc:
         return {"n1": 3, "n2": 1, "n3": 2}[n]
 
     @staticmethod
-    def _rank(n):
+    def claim_rank(n):
         return 0
 
 
@@ -1203,7 +1203,8 @@ def test_definition_parts_and_the_converse():
     assert kinds == {("a", "not_necessary"), ("*", "not_settled")}
     d = SimpleNamespace(claims={"a": "c1", "b": "c1", "w": "c1"},
                         glossary={"w": "W", "a": "A", "b": "B"},
-                        parts_of={"w": ["a", "b"]}, terr=lambda n: "",
+                        parts_of={"w": ["a", "b"]}, hyp_id="h", planned={},
+                        terr=lambda n: "",
                         repair_pick=lambda ns: sorted(ns)[-1],
                         nrole=lambda p, t: (p, t, "the whole it is a part of"))
     routed = {(item, kind) for item, kind, _l in route_misfit(d, f)}

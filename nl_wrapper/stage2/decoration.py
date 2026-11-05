@@ -70,6 +70,9 @@ class Decoration(Phases, Texts):
         # round's checkpoint counts on from there (`run_phase`)
         self.phase_rounds = dict(self.preload.get("phase_rounds") or {})
         self.gen_errors = []
+        # each claim's blast radius in the current claim repair round
+        # (`Phases._repair_round`, read by `plan_cost`)
+        self._blast = {}
         # the case's entity register (read in the text phase, re-read only
         # when a text it reads changed) and the cluster-gate hints it yields
         self.entity_register = None
@@ -426,7 +429,7 @@ class Decoration(Phases, Texts):
     def register_names(self):
         """The case's named things under their canonical names (the entity
         register; empty before it is first built)."""
-        reg = getattr(self, "entity_register", None)
+        reg = self.entity_register
         return [e.name for e in (reg.entities if reg else [])
                 if len(e.mentions) >= 1]
 

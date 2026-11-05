@@ -6,6 +6,7 @@ the violation and what to keep (`KEEP`)."""
 from .. import gating
 from .. import qc as qc_checks
 from .common import case_fp
+from .view import RepairView
 
 #: the smallest-change instruction every claim repair carries — except a
 #: restatement or a claim that cannot bring its outcome about, which need a
@@ -15,7 +16,7 @@ KEEP = (" Change only what this finding names — keep your claim's other "
         "facts, actors and records.")
 
 
-def route_negation(d, f):
+def route_negation(d: RepairView, f):
     nn, o, rel = d.nrole(f["source"], f["target"])
     if nn not in d.claims:
         return []
@@ -30,7 +31,7 @@ def route_negation(d, f):
              + d.terr(nn))]
 
 
-def route_duplicate(d, f):
+def route_duplicate(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
         return []
@@ -41,7 +42,7 @@ def route_duplicate(d, f):
              f"wording AND meaning){d.terr(nid)}")]
 
 
-def route_dangling(d, f):
+def route_dangling(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
         return []
@@ -53,7 +54,7 @@ def route_dangling(d, f):
              f"actor) instead of pointing at it.{KEEP}")]
 
 
-def route_verdict(d, f):
+def route_verdict(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
         return []
@@ -64,7 +65,7 @@ def route_verdict(d, f):
              f"outcome to the edge's relation.{KEEP}")]
 
 
-def route_claim_inference(d, f):
+def route_claim_inference(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
         return []
@@ -83,7 +84,7 @@ SHARED_INVENTION = ("if the shared thing is an invented place, institution, "
                     "office of the same body")
 
 
-def shared_invention(d, nid):
+def shared_invention(d: RepairView, nid):
     """SHARED_INVENTION for claim `nid`, with the things it must NOT replace:
     whatever it shares with a claim it is linked to (`qc.linked_claims`; for
     a gate, the ends of the link it gates) belongs to that link. s145
@@ -91,18 +92,18 @@ def shared_invention(d, nid):
     society bars helpers" swapped the tally society for "the Marrowgate
     weighers", and the gate on the bank's credit swapped the Dunmore banks
     for "the Teversall houses" — each then bound nothing on its link."""
-    linked = list((getattr(d, "linked_of", None) or {}).get(nid, ()))
+    linked = list((d.linked_of or {}).get(nid, ()))
     if not linked:
         return SHARED_INVENTION
     ends = next((" — for a gate, the cause and outcome of the link it gates"
-                 for k in getattr(d, "gate_keys", ()) if k[0] == nid), "")
+                 for k in d.gate_keys if k[0] == nid), "")
     return (f"{SHARED_INVENTION}. Never replace one your claim shares with a "
             f"claim it is linked to ({', '.join(linked)}{ends}): that one "
             f"belongs to the link and stays — change instead the words that "
             f"tie your claim to the other claim")
 
 
-def prop_variety_item(d, f, nid, other):
+def prop_variety_item(d: RepairView, f, nid, other):
     what = "the entity" if f["kind"] == "shared_entity" else "the wording"
     return (("prop", nid), "prop_variety",
             f"- your proposition for {nid} shares {what} {f['phrase']!r} "
@@ -112,7 +113,7 @@ def prop_variety_item(d, f, nid, other):
             f"own — {shared_invention(d, nid)}.{KEEP}{d.terr(nid)}")
 
 
-def route_prop_variety(d, f):
+def route_prop_variety(d: RepairView, f):
     nid = d.repair_pick(f["nodes"])
     other = next(n for n in f["nodes"] if n != nid)
     if nid not in d.claims:
@@ -120,7 +121,7 @@ def route_prop_variety(d, f):
     return [prop_variety_item(d, f, nid, other)]
 
 
-def coparent_item(d, f, nid):
+def coparent_item(d: RepairView, f, nid):
     return (("prop", nid), f"coparent:{f.get('target')}",
             f"- {nid} reads as correlated with a co-parent cause of the "
             f"same outcome ({f['note']}); remove what ties it to that "
@@ -128,14 +129,14 @@ def coparent_item(d, f, nid):
             f"fail independently.{KEEP}{d.terr(nid)}")
 
 
-def route_coparent(d, f):
+def route_coparent(d: RepairView, f):
     # the most-bound offending channel keeps its text, the rest are
     # replaced; the hypothesis is never rewritten
     return [coparent_item(d, f, nid)
             for nid in d.repair_rest(f["offending"]) if nid in d.claims]
 
 
-def route_gate_family(d, f):
+def route_gate_family(d: RepairView, f):
     s, t = f["edge"]
     # the most-bound member of the family keeps its text (in practice the
     # source, which the main chain is written against)
@@ -148,7 +149,7 @@ def route_gate_family(d, f):
     return out
 
 
-def cluster_item(d, f, late, keep):
+def cluster_item(d: RepairView, f, late, keep):
     return (("prop", late), f"cluster:{keep}",
             f"- {late} reads as coupled with a claim in the independent "
             f"strand [{f['strands'][0]}] ({d.glossary.get(keep, '')!r}) "
@@ -158,7 +159,7 @@ def cluster_item(d, f, late, keep):
             f"{shared_invention(d, late)}.{KEEP}{d.terr(late)}")
 
 
-def route_cluster(d, f):
+def route_cluster(d: RepairView, f):
     late = d.repair_pick(f["nodes"])
     keep = next(x for x in f["nodes"] if x != late)
     if late not in d.claims:
@@ -178,7 +179,7 @@ _EXCEPTION_WORDS = {
 }
 
 
-def route_presupposition(d, f):
+def route_presupposition(d: RepairView, f):
     """The outcome's wording takes for granted what its cause asserts:
     rewrite the OUTCOME claim (whichever was written later), so it stands
     whether or not the cause holds."""
@@ -196,7 +197,7 @@ def route_presupposition(d, f):
              f"{d.terr(t)}")]
 
 
-def route_restatement(d, f):
+def route_restatement(d: RepairView, f):
     if f.get("kind") == "presupposes":
         return route_presupposition(d, f)
     nn, o, rel = d.nrole(f["source"], f["target"])
@@ -311,14 +312,14 @@ _PART_FORM = {
 }
 
 
-def _def_anchor(d, nid):
+def _def_anchor(d: RepairView, nid):
     """The planned-material anchor for a DEFINITION repair: unlike `terr`,
     it releases what the claim asserts and keeps only its subject. Stage 1's
     plan writes the definitions this gate finds (every planned definition
     the judge has read so far was broken: gen-145 AND n1 unresolved in 7 of
     8 runs, gen-437 OR n17 in both), so anchoring the rewrite to that
     material pins it to the misfit (2026-11-04)."""
-    m = (getattr(d, "planned", None) or {}).get(nid)
+    m = (d.planned or {}).get(nid)
     return (f" This claim's planned material ({m!r}) is where the definition "
             f"went wrong, so it does not bind what you assert: keep its "
             f"subject — its people, institution, place and period — and move "
@@ -326,7 +327,7 @@ def _def_anchor(d, nid):
             if m else "")
 
 
-def _whole_line(d, t, op, m):
+def _whole_line(d: RepairView, t, op, m):
     """The repair line for a definitional whole whose parts do not fit it:
     restate it so the parts settle it (s145, four runs: rewriting only the
     part written last never moved a whole written as a comparison split
@@ -353,7 +354,7 @@ def _whole_line(d, t, op, m):
             f"after it, against your new wording.{_def_anchor(d, t)}")
 
 
-def _part_after_whole_line(d, nn, t, op, m):
+def _part_after_whole_line(d: RepairView, nn, t, op, m):
     """The repair line for a part rewritten in the same group edit as its
     whole. The whole is rewritten FIRST (`Decoration._repair_round` orders a
     whole before its parts), so the line never quotes the whole's judged
@@ -379,7 +380,7 @@ def _part_after_whole_line(d, nn, t, op, m):
             f"does not.{_def_anchor(d, nn)}")
 
 
-def route_misfit(d, f):
+def route_misfit(d: RepairView, f):
     """A part whose CLAIM does not fit the whole's rule: rewrite the
     later-written member of the (part, whole) pair (`d.nrole`), with the
     rule stated as conditions between two different facts. A misfit the
@@ -390,7 +391,7 @@ def route_misfit(d, f):
     part, so trading one misfit for another is a trade."""
     t, out = f["whole"], []
     op = f.get("operator", "and")
-    whole_ok = t in d.claims and t != getattr(d, "hyp_id", None)
+    whole_ok = t in d.claims and t != d.hyp_id
     for m in f.get("misfits") or []:
         p = m["part"]
         with_whole = m["kind"] in _WHOLE_MISFITS and whole_ok
@@ -443,7 +444,7 @@ def route_misfit(d, f):
     return out
 
 
-def route_overlap(d, f):
+def route_overlap(d: RepairView, f):
     """Two parts of one whole that are not separate facts: rewrite the
     later-written part, changing only the named shared thing. The kind
     names the partner, so trading one overlap for another is a trade."""
@@ -457,7 +458,7 @@ def route_overlap(d, f):
     return out
 
 
-def overlap_item(d, f, o, late, keep):
+def overlap_item(d: RepairView, f, o, late, keep):
     t = f["whole"]
     designed = (f" (what both share through "
                 f"{', '.join(o['shared_upstream'])} is by design and may "
@@ -474,13 +475,13 @@ def overlap_item(d, f, o, late, keep):
             f"condition of the whole.{d.terr(late)}")
 
 
-def route_definition(d, f):
+def route_definition(d: RepairView, f):
     if f.get("kind") == "part_overlap":
         return route_overlap(d, f)
     return route_misfit(d, f)
 
 
-def route_isolation(d, f):
+def route_isolation(d: RepairView, f):
     """A claim and a non-descendant that inform each other beyond the
     claim's causes: a smallest-change rewrite of the claim whose text
     carries the link (`carrier_in`; the claim under test by default) —
@@ -495,21 +496,21 @@ def route_isolation(d, f):
     return out
 
 
-def isolation_carrier(d, f, x):
+def isolation_carrier(d: RepairView, f, x):
     """The claim a link's repair rewrites: the carrier's (`carrier_in`; the
     claim under test by default), the other one when the carrier is the
     hypothesis; None when that is held or not rewritable."""
     a, o = f["node"], x["other"]
     nn = x.get("carrier_in") if x.get("carrier_in") in (a, o) else a
-    if nn == getattr(d, "hyp_id", None):
+    if nn == d.hyp_id:
         nn = o if nn == a else a
-    if (nn == getattr(d, "hyp_id", None) or nn in (f.get("held") or ())
+    if (nn == d.hyp_id or nn in (f.get("held") or ())
             or nn not in d.claims):
         return None
     return nn
 
 
-def isolation_item(d, f, x, nn):
+def isolation_item(d: RepairView, f, x, nn):
     a, held = f["node"], list(f.get("held") or ())
     partner = x["other"] if nn == a else a
     if x.get("excludes"):
@@ -532,13 +533,13 @@ def isolation_item(d, f, x, nn):
             f"{partner} beyond that.{KEEP}{d.terr(nn)}")
 
 
-def run_isolation(d, cl, gl, only, prime):
+def run_isolation(d: RepairView, cl, gl, only, prime):
     """The isolation gate's run over the claims' fixed contexts."""
     return qc_checks.run_isolation_check(cl, d.graph, gl, d.workers, only=only, prime=prime,
                                         contexts=d.iso_ctx, hints=iso_hints(d))
 
 
-def iso_fp(d, k, gl):
+def iso_fp(d: RepairView, k, gl):
     """The isolation fingerprint: EVERY claim — the judge's prompt lists
     the whole case, its descendants included ("assume nothing about
     these"), so a rewrite anywhere can change its verdict (user,
@@ -547,11 +548,11 @@ def iso_fp(d, k, gl):
     return (case_fp(gl), tuple(sorted(iso_hints(d).get(k, {}).items())))
 
 
-def iso_hints(d):
+def iso_hints(d: RepairView):
     """{claim: {target: note}} — the register's conflicts between a claim and
     one of its isolation targets, handed to that claim's judgment."""
     out = {}
-    for pair, note in (getattr(d, "conflict_hints", None) or {}).items():
+    for pair, note in (d.conflict_hints or {}).items():
         a, b = sorted(pair)
         for x, y in ((a, b), (b, a)):
             if y in (d.iso_ctx.get(x) or ((), (), ()))[2]:

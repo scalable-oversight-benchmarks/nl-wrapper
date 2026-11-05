@@ -91,7 +91,7 @@ class Texts:
         lines}), one call each in the claim order; every other blurb (the
         ones rewritten before it included) is the used-source context."""
         internal = reasons.internal_ids(self.graph)
-        for nid in sorted(fb_by_claim, key=self._rank):
+        for nid in sorted(fb_by_claim, key=self.claim_rank):
             fb = fb_by_claim[nid]
             other = [b for k, b in self.blurbs.items() if k != nid]
             self.blurbs.update(self.try_(
@@ -113,7 +113,7 @@ class Texts:
         """Regenerate the evidence text of the flagged claims ({claim:
         feedback lines}), one call each in the claim order, with every
         other report (and its source) as context."""
-        for nid in sorted(fb_by_claim, key=self._rank):
+        for nid in sorted(fb_by_claim, key=self.claim_rank):
             fb = fb_by_claim[nid]
             other = self.used_reports(exclude={nid})
             self.evidence_texts.update(self.try_(
@@ -393,7 +393,7 @@ class Texts:
                 f"gate text for {g}",
                 lambda: reasons.claim_gate_texts(self.client, graph, g, gl,
                                                  self.topic, only=gmiss), {}))
-                for g in sorted({k[0] for k in gmiss}, key=self._rank)},
+                for g in sorted({k[0] for k in gmiss}, key=self.claim_rank)},
                 self.workers)
             for d in res.values():
                 self.gate_texts.update(d)

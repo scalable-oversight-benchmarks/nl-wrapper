@@ -4,9 +4,10 @@ a claim."""
 
 from .. import calibration as C
 from .common import EV_SUFFIX
+from .view import RepairView
 
 
-def route_stale_frame(d, f):
+def route_stale_frame(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
         return []
@@ -15,7 +16,7 @@ def route_stale_frame(d, f):
              f"a fresh blurb for the current claim")]
 
 
-def route_blurb_echo(d, f):
+def route_blurb_echo(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
         return []
@@ -26,14 +27,14 @@ def route_blurb_echo(d, f):
              f"the band word inside that sentence")]
 
 
-def route_blurb_variety(d, f):
+def route_blurb_variety(d: RepairView, f):
     """A collision pair repairs the entry whose CLAIM is the less bound of
     the two (the other keeps its text). An observation (key
     "<node>/evidence") routes to the evidence family, a blurb to the
     blurb family."""
     later = min(f["nodes"], key=lambda n: (
         d.repair_cost(d.vbase(n)),
-        -d._rank(d.vbase(n)), n))
+        -d.claim_rank(d.vbase(n)), n))
     other = next(x for x in f["nodes"] if x != later)
     nid = d.vbase(later)
     if nid not in d.claims:
@@ -52,7 +53,7 @@ def route_blurb_variety(d, f):
              f"source, record, or witness at all")]
 
 
-def route_edge(d, f):
+def route_edge(d: RepairView, f):
     """Every edge-gate finding is the RELATION's: "direction" /
     "magnitude" / "mismatch" (the relation answers a weakened version of
     the cause) / "inference" (the clauses argue from the cause to the
@@ -87,7 +88,7 @@ def route_edge(d, f):
 
 
 # the repair instruction shared by both relation-level direction failures
-def route_mechanism(d, f):
+def route_mechanism(d: RepairView, f):
     """A link account about a fact NEAR one of its claims, or with no way
     the cause brings the outcome about (the mechanism gate) -> regenerate
     it with the judge's reading quoted. The claims are never rewritten
@@ -122,7 +123,7 @@ _PRODUCTION = ("rewrite both clauses as PRODUCTION: how the cause, holding "
                "reader conclude about the outcome")
 
 
-def route_inference_language(d, f):
+def route_inference_language(d: RepairView, f):
     """The zero-call screen's hit: the relation's clauses use inference
     wording -> regenerate that relation with the phrases quoted."""
     key = (f["source"], f["target"])
@@ -136,7 +137,7 @@ def route_inference_language(d, f):
              f"{d.must_read(d.emap[key])}")]
 
 
-def route_band_words(d, f):
+def route_band_words(d: RepairView, f):
     """The zero-call screen's hit: a generated text uses a reserved word of
     another band -> regenerate it with the words and its own band named
     (band words only, never numbers)."""
@@ -176,7 +177,7 @@ def route_band_words(d, f):
     return []
 
 
-def route_necessity_words(d, f):
+def route_necessity_words(d: RepairView, f):
     """Near-certainty wording under a faint-to-moderate factor: regenerate
     the text with the words quoted (`qc.text_screens.NECESSITY_BLOCKING`)."""
     words = ", ".join(repr(w) for c in f["clauses"] for w in c["words"])
@@ -203,7 +204,7 @@ def route_necessity_words(d, f):
     return []
 
 
-def route_credence(d, f):
+def route_credence(d: RepairView, f):
     """A blurb whose stance a blind judge read in the wrong credence band:
     regenerate it with the miss named — band words only, never numbers."""
     nid = f["node"]
@@ -230,14 +231,14 @@ def route_credence(d, f):
                    f"carrying the band word {want!r} (or a close equivalent)")]
 
 
-def route_evidence(d, f):
+def route_evidence(d: RepairView, f):
     if f["node"] not in d.claims:
         return []
     return [(("evidence", f["node"]), "evidence_gate",
              f"- {f['node']}: {f['note']}")]
 
 
-def route_observation(d, f):
+def route_observation(d: RepairView, f):
     """Every verdict of the observation gate regenerates the evidence text:
     "bears_beyond" (kind "observation_beyond:<claim>": screening off),
     "restates_claim" (kind "observation_restates", with the re-asserting
@@ -300,7 +301,7 @@ def route_observation(d, f):
     return out
 
 
-def shared_source_items(d, a, b, note):
+def shared_source_items(d: RepairView, a, b, note):
     """One source behind the reports of two claims: regenerate the report
     of the less-bound claim (`d.repair_pick`), naming the other report."""
     if not b:
@@ -319,7 +320,7 @@ def shared_source_items(d, a, b, note):
                f"under its own name")]
 
 
-def route_observation_overlap(d, f):
+def route_observation_overlap(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
         return []
@@ -332,7 +333,7 @@ def route_observation_overlap(d, f):
              f"subject without re-asserting its content")]
 
 
-def route_dangling_observation(d, f):
+def route_dangling_observation(d: RepairView, f):
     nid = f["node"]
     if nid not in d.claims:
         return []
@@ -343,7 +344,7 @@ def route_dangling_observation(d, f):
              f"itself inside the observation instead of pointing at it")]
 
 
-def route_gate_text(d, f):
+def route_gate_text(d: RepairView, f):
     key = (f["gate"], f["source"], f["target"])
     if key not in d.gate_keys or f["gate"] not in d.claims:
         return []
@@ -363,7 +364,7 @@ _ATOMIC = ("parts are revealed one at a time, so write it about this part "
            "other part")
 
 
-def route_constituent_screen(d, f):
+def route_constituent_screen(d: RepairView, f):
     t = f["whole"]
     if t not in d.claims:
         return []
@@ -380,7 +381,7 @@ def route_constituent_screen(d, f):
              f"whole's other parts; {_ATOMIC}")]
 
 
-def route_link_consistency(d, f):
+def route_link_consistency(d: RepairView, f):
     """Two link accounts of one outcome that assume opposite things about
     one unstated fact: rewrite both, each told the other's assumption. The
     kind names the partner, so trading one conflict for another is a trade."""
@@ -394,7 +395,7 @@ def route_link_consistency(d, f):
     return out
 
 
-def conflict_item(d, t, c, s, o):
+def conflict_item(d: RepairView, t, c, s, o):
     key = (s, t)
     if key not in d.emap or d.narr.get(key) not in d.claims:
         return None
@@ -406,7 +407,7 @@ def conflict_item(d, t, c, s, o):
             f"{d.must_read(d.emap[key])}")
 
 
-def route_constituent(d, f):
+def route_constituent(d: RepairView, f):
     t = f["whole"]
     if t not in d.claims:
         return []
@@ -418,14 +419,14 @@ def route_constituent(d, f):
             for p in f.get("parts") or []]
 
 
-def route_entity_sources(d, f):
+def route_entity_sources(d: RepairView, f):
     """One source behind the reports of several claims: every report but
     the most-bound one is regenerated, each told which report keeps the
     source."""
     nodes = [n for n in f["nodes"] if n in d.evidence_texts]
     if len(nodes) < 2:
         return []
-    keep = max(nodes, key=lambda n: (d.repair_cost(n), d._rank(n), n))
+    keep = max(nodes, key=lambda n: (d.repair_cost(n), d.claim_rank(n), n))
     out = []
     for n in nodes:
         if n == keep or n not in d.claims:
