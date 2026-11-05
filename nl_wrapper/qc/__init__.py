@@ -16,23 +16,23 @@ import textwrap
 from collections import Counter
 from pathlib import Path
 
-from . import calibration as C
-from . import gating, pf_core
-from .pf_core import edge_gates as _edge_gates
-from .schemas import (
+from .. import calibration as C
+from .. import gating, pf_core
+from ..pf_core import edge_gates as _edge_gates
+from ..schemas import (
     CouplingVerdict,
     IndependenceVerdict,
     RestatementVerdict,
     StrandScreen,
 )
-from .util import pmap as _pmap
+from ..util import pmap as _pmap
 
 
 def _wordlist(name, kind=set):
     """A word list from nl_wrapper/wordlists/<name>.txt: one word per line;
     blank lines and `#` comments (what the list is for, where it came from)
     are skipped."""
-    path = Path(__file__).resolve().parent / "wordlists" / f"{name}.txt"
+    path = Path(__file__).resolve().parent.parent / "wordlists" / f"{name}.txt"
     return kind(w for w in (line.strip() for line in path.read_text().splitlines())
                 if w and not w.startswith("#"))
 
@@ -499,7 +499,7 @@ def band_word_screen(graph, glossary, relations=None, gate_texts=None,
     stripped) to its claim's starting-credence band. Propositions,
     observations and constituent texts state facts, not strengths, and are
     not screened. Zero API calls. One failure per item."""
-    from .reasons import strip_blurb_frame
+    from ..reasons import strip_blurb_frame
     fails = []
     E = {(e["source"], e["target"]): e for e in graph["edges"]}
     for (s, t), text in sorted((relations or {}).items()):
@@ -646,7 +646,7 @@ def edge_case_system(glossary):
     """The edge gate's system prompt: the factor instructions, the reliance
     question, then THE CASE'S CLAIMS — every claim, the same for every
     edge of one pass, so the list sits in the cached prefix."""
-    from .describe import quote
+    from ..describe import quote
     lines = [FACTOR_GATE_SYSTEM + EDGE_RELIANCE_RULES, "", "THE CASE'S CLAIMS", ""]
     lines += [f"  - {nid}: {quote(p)}" for nid, p in glossary.items()]
     return "\n".join(lines)
@@ -715,7 +715,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
             f'Account on file: "{reason_text}"')
     if context:
         user = context + "\n" + user
-    from .schemas import FactorEstimate
+    from ..schemas import FactorEstimate
 
     system = (edge_case_system(case_claims) if case_claims
               else FACTOR_GATE_SYSTEM)
@@ -941,7 +941,7 @@ def check_gate_effect(client, gate_prop, src_prop, tgt_prop, normal, text, effec
     mechanism the gate claim produces. A mismatch (or a mechanism that does
     not fit) is decided by `majority`; unconfirmed, advisory. Returns None
     on pass, else one failure (kind "effect_mismatch")."""
-    from .schemas import GateEffectVerdict
+    from ..schemas import GateEffectVerdict
     want = _CHANGE_OF.get(effect or "removed", "switched off")
     user = (f'X (the cause): "{src_prop}"\nY (the outcome): "{tgt_prop}"\n'
             f"Normally, the cause {normal}.\n"
@@ -1005,8 +1005,8 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
     (advisory when not confirmed). (A report without a factor, whose two
     row probabilities were graded instead, cannot occur on pf 1.x graphs:
     removed 2026-11-06.)"""
-    from .describe import quote
-    from .schemas import EvidenceFactorEstimate
+    from ..describe import quote
+    from ..schemas import EvidenceFactorEstimate
     user = f"{quote(claim_prop)}: {text}"
 
     def _ask(_i=0):
@@ -1089,7 +1089,7 @@ def credence_case_system(glossary, setting=None):
     """The credence gate's system prompt with the grounds question: the
     instructions, then THE CASE — its setting and every claim — the same
     for every claim of one pass (the cached prefix)."""
-    from .describe import quote
+    from ..describe import quote
     lines = [CREDENCE_GATE_SYSTEM + CREDENCE_CASE_RULES, "", "THE CASE", ""]
     if setting:
         lines += [f"The setting: {setting}", ""]
@@ -1099,7 +1099,7 @@ def credence_case_system(glossary, setting=None):
 
 
 def credence_user(claim_prop, blurb):
-    from .describe import quote
+    from ..describe import quote
     return f'Claim: {quote(claim_prop)}\nAccount on file: "{blurb}"'
 
 
@@ -1134,7 +1134,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
     the case, is a finding of its own (`leans_on` / `invented`), decided
     by `majority` apart from the credence miss. Returns None on pass, else
     a failure dict; an unconfirmed flag is advisory."""
-    from .schemas import CredenceEstimate
+    from ..schemas import CredenceEstimate
     user = credence_user(claim_prop, blurb)
     system = (credence_case_system(case_claims, setting) if case_claims
               else CREDENCE_GATE_SYSTEM)
@@ -1207,7 +1207,7 @@ def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
     """Gate every claim's starting-credence blurb (`blurbs`: {node id: the
     framed blurb}); the judge sees the claim and the blurb without its
     frame. Axioms carry no blurb. Returns (checked node ids, failures)."""
-    from .reasons import strip_blurb_frame
+    from ..reasons import strip_blurb_frame
     cred = {n["id"]: n.get("credence") for n in graph["nodes"]}
     jobs = {}
     for nid, filled in blurbs.items():
@@ -1303,7 +1303,7 @@ def blurb_core(filled):
     `“claim”: core SUFFIX`) — frame quote and suffix stripped. The suffix
     is removed wherever it occurs: old graphs predate the double-frame
     validator and may embed it mid-text."""
-    from .reasons import FRAME_SUFFIX
+    from ..reasons import FRAME_SUFFIX
     s = str(filled).replace(FRAME_SUFFIX, " ")
     if "”: " in s:
         s = s.split("”: ", 1)[1]
@@ -1394,7 +1394,7 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
         return (ph in ex_phrases
                 or any(_norm_token(w) in ex_tokens for w in ph.split()))
     vocab = set()
-    from .reasons import FRAME_SUFFIX
+    from ..reasons import FRAME_SUFFIX
     vocab.update(_norm_token(t) for t in _tokens(FRAME_SUFFIX))
 
     def prescribed(window):
@@ -3150,7 +3150,7 @@ def observation_case_system(case):
     "observation"}]}). The same for every entry of one sweep, so the whole
     case sits in the cached prompt prefix and only the entry under test
     and its linked claims change per call."""
-    from .describe import quote
+    from ..describe import quote
     lines = [OBSERVATION_GATE_SYSTEM, "", "THE CASE ON FILE", "",
              "The case's claims:"]
     lines += [f"  - {nid}: {quote(p)}" for nid, p in (case.get("claims") or {}).items()]
@@ -3196,7 +3196,7 @@ def screening_case_system(case):
     """The screening judge's system prompt: its instructions, then THE CASE
     ON FILE with the question in dispute first (`case`["hypothesis"]), every
     other claim, and every report with its source — one prefix per sweep."""
-    from .describe import quote
+    from ..describe import quote
     claims, hyp = case.get("claims") or {}, case.get("hypothesis")
     lines = [SCREENING_SYSTEM, "", "THE CASE ON FILE", ""]
     if hyp in claims:
@@ -3216,8 +3216,8 @@ def check_screening(client, node_id, claim_prop, observation, known,
     own is settled, either way (SCREENING_SYSTEM). `known`: the claim ids a
     finding may name. Each claim named is decided by `majority`. Returns
     (confirmed ids, ids the first judgment named, {id: why})."""
-    from .describe import quote
-    from .schemas import ScreeningVerdict
+    from ..describe import quote
+    from ..schemas import ScreeningVerdict
     user = "\n".join([f"THE REPORT UNDER TEST — on {node_id}: {quote(claim_prop)}",
                       f"its source: {source or '(not stated)'}",
                       f"its observation: {observation}"])
@@ -3265,8 +3265,8 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     failure — unconfirmed, the failure is advisory. A report whose
     `factor` is dramatic or stronger against its claim (`strong_against`)
     is accepted even when it reads as a denial."""
-    from .describe import quote
-    from .schemas import ObservationIndependence
+    from ..describe import quote
+    from ..schemas import ObservationIndependence
     case = case or {}
     lines = [f"THE ENTRY UNDER TEST — the report on {node_id}:",
              f"{quote(claim_prop)}: {observation}"]
@@ -3747,7 +3747,7 @@ def check_definition(client, whole_id, whole_prop, parts, op="and",
     list of failures: at most one "definition_misfit" and at most one
     "part_overlap" for the whole, confirmed findings and unconfirmed
     (advisory) ones in separate entries."""
-    from .schemas import DefinitionVerdict
+    from ..schemas import DefinitionVerdict
     system = definition_gate_system(op)
     user = _definition_user(whole_prop, parts, shared, linked)
 
@@ -3899,7 +3899,7 @@ def mechanism_case_system(glossary, setting=None):
     """The mechanism judge's system prompt: its instructions, the case's
     setting (the World line), then every claim of the case — one prefix
     per sweep."""
-    from .describe import quote
+    from ..describe import quote
     return "\n".join([MECHANISM_SYSTEM, "",
                       f"THE CASE'S SETTING: {setting or '(none given)'}", "",
                       "THE CASE'S CLAIMS:",
@@ -3911,8 +3911,8 @@ def check_mechanism(client, s, t, src_prop, tgt_prop, relation, system=None):
     text) against its claims as stated: a NEARBY version of one of them, or
     a MISSING mechanism. Each flag is decided by `majority`. Returns None on
     pass, else one finding (kind "nearby" or "missing"; both ride on it)."""
-    from .describe import quote
-    from .schemas import MechanismVerdict
+    from ..describe import quote
+    from ..schemas import MechanismVerdict
     user = (f"X — {s}: {quote(src_prop)}\nY — {t}: {quote(tgt_prop)}\n\n"
             f"THE ACCOUNT: {relation}")
     system = system or MECHANISM_SYSTEM
@@ -3998,8 +3998,8 @@ def check_link_consistency(client, target, tgt_prop, causes, accounts):
     opposite things about one unstated fact is a finding, decided per pair
     by `majority`. Returns [] on pass, else failures: one confirmed entry
     and/or one advisory entry, each listing its conflicts."""
-    from .describe import quote
-    from .schemas import LinkConsistencyVerdict
+    from ..describe import quote
+    from ..schemas import LinkConsistencyVerdict
     lines = [f"Y (the outcome): {quote(tgt_prop)}", "", "Its causes and the "
              "case's account of each:"]
     for cid in sorted(accounts):
@@ -4153,8 +4153,8 @@ def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
     review, never repaired); a confirmed one also says `confirmed`.
     Returns [] on pass, else one entry for the confirmed inversions and/or
     one for the unconfirmed."""
-    from .describe import quote
-    from .schemas import CauseOrderVerdict
+    from ..describe import quote
+    from ..schemas import CauseOrderVerdict
     bands = bands or {}
     lines = [f"Y (the outcome): {quote(tgt_prop)}", "", "The causes of Y:"]
     lines += [f"  - {cid}: {quote(p)}" for cid, p in sorted(causes.items())]
@@ -4352,7 +4352,7 @@ def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S
     CLAIMS — every claim, the question in dispute marked — the same for
     every claim of one pass (the cached prefix). `intro` / `heading`: the
     plan check's own (PLAN_ISOLATION_SYSTEM)."""
-    from .describe import quote
+    from ..describe import quote
     lines = [intro or ISOLATION_GATE_SYSTEM, "", heading, ""]
     lines += [f"  - {nid}"
               + (" (the question in dispute)" if nid == hyp_id else "")
@@ -4366,7 +4366,7 @@ def isolation_user(node_id, prop, held, unknown, targets, noun="claim",
     case's claims are in the system prompt). `noun`: "entry" for the plan
     check, which also quotes each held entry (`held_texts`) in the message
     and asks about each holding OR failing."""
-    from .describe import quote
+    from ..describe import quote
     plural = "entries" if noun == "entry" else f"{noun}s"
     lines = [f"The {noun} under test, {node_id}: {quote(prop)}"]
     if held and held_texts:
@@ -4397,7 +4397,7 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
     decided by `majority`. Returns [] on pass, else one entry for the
     confirmed links (a finding) and/or one for the unconfirmed (advisory),
     each listing its links with the held and unknown claims."""
-    from .schemas import IsolationVerdict
+    from ..schemas import IsolationVerdict
     system = system or isolation_case_system(glossary, hyp_id)
     user = isolation_user(node_id, glossary[node_id], held, unknown, targets,
                           noun=noun, held_texts=glossary if quote_held else None)
@@ -4608,8 +4608,8 @@ def check_gate_alone(client, g, s, t, texts, effect, kind="plan_gate_alone"):
     strengthened / reversed). Returns [] or one finding row in the
     isolation shape (`check_isolation`): confirmed, or advisory when the
     judgments split."""
-    from .describe import quote
-    from .schemas import GateAloneJudgment
+    from ..describe import quote
+    from ..schemas import GateAloneJudgment
     change = _CHANGE_OF.get(effect or "removed", "switched off")
     user = (f"X (the cause): {quote(texts[s])}\nY (the outcome): {quote(texts[t])}\n"
             f"G (the gate): {quote(texts[g])}\nWhile G holds, the link is {change}.")
@@ -4746,7 +4746,7 @@ def check_constituents(client, whole_id, whole_prop, parts, op="and"):
     text revealing anything about the other parts), each part's leak
     decided by `majority`. Returns a list with at most one confirmed
     "structure_leak" failure (the text repair) and one advisory one."""
-    from .schemas import ConstituentLeakVerdict
+    from ..schemas import ConstituentLeakVerdict
     system, user = constituent_gate_system(op), _constituent_user(whole_prop, parts)
     texts = {pid: text for pid, _, text in parts}
 
@@ -4847,7 +4847,7 @@ def build_entity_register(client, items, world="", hypothesis=""):
     """One judged extraction over the case's texts (`items`: {tag: text},
     tags as in ENTITY_REGISTER_SYSTEM). Returns an EntityRegister whose
     mentions name known tags only."""
-    from .schemas import EntityRegister
+    from ..schemas import EntityRegister
     lines = [f"WORLD: {world}", f"HYPOTHESIS: {hypothesis}", ""]
     lines += [f"[{tag}] {text}" for tag, text in items.items() if text]
     reg = client.structured(kind="entity_register", schema=EntityRegister,
