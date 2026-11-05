@@ -1726,21 +1726,15 @@
  "sweep": {
   "claims": {
    "plan": {
-    "claims_changed": [
-     "v0",
-     "v1",
-     "v2",
-     "v3",
-     "v6"
-    ],
+    "claims_changed": [],
     "deferred_unattempted": [],
     "extra_round": false,
     "passage_edits": 0,
     "rewrite_escalated": 0,
     "rewrite_fallback": 0,
-    "rewrites": 11
+    "rewrites": 0
    },
-   "repair_rounds": 3,
+   "repair_rounds": 0,
    "residuals": {
     "restatement_gate": [
      {
@@ -1801,166 +1795,6 @@
    "rounds": [
     {
      "advisory": {},
-     "changes": {},
-     "findings": {
-      "restatement_gate": 5
-     },
-     "items": 4,
-     "pass": 1,
-     "plan": {
-      "deferred": [
-       "restatement:prop:v3=restatement:v5"
-      ],
-      "findings": 5,
-      "ineligible": [],
-      "multi_check": {},
-      "passage": [],
-      "rewrite": [
-       "v0",
-       "v1",
-       "v2",
-       "v6"
-      ],
-      "rewrite_escalated": [],
-      "rewrite_fallback": [],
-      "targets": [
-       "prop:v0",
-       "prop:v1",
-       "prop:v2",
-       "prop:v6"
-      ]
-     },
-     "repaired": {
-      "blurb_regen_claims": [],
-      "constituent_regen_wholes": [],
-      "evidence_regen_claims": [],
-      "gate_text_regen_claims": [],
-      "reason_regen_claims": [],
-      "repaired_claims": [
-       "v0",
-       "v1",
-       "v2",
-       "v6"
-      ]
-     },
-     "reverted": [],
-     "usage": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "calls": 24,
-      "cost": 0.0,
-      "in": 0,
-      "out": 0
-     }
-    },
-    {
-     "advisory": {},
-     "changes": {},
-     "findings": {
-      "restatement_gate": 5
-     },
-     "items": 3,
-     "pass": 2,
-     "plan": {
-      "deferred": [
-       "restatement:prop:v1=restatement:v3",
-       "restatement:prop:v2=restatement:v3"
-      ],
-      "findings": 5,
-      "ineligible": [],
-      "multi_check": {},
-      "passage": [],
-      "rewrite": [
-       "v0",
-       "v3",
-       "v6"
-      ],
-      "rewrite_escalated": [],
-      "rewrite_fallback": [],
-      "targets": [
-       "prop:v0",
-       "prop:v3",
-       "prop:v6"
-      ]
-     },
-     "repaired": {
-      "blurb_regen_claims": [],
-      "constituent_regen_wholes": [],
-      "evidence_regen_claims": [],
-      "gate_text_regen_claims": [],
-      "reason_regen_claims": [],
-      "repaired_claims": [
-       "v0",
-       "v3",
-       "v6"
-      ]
-     },
-     "reverted": [],
-     "usage": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "calls": 13,
-      "cost": 0.0,
-      "in": 0,
-      "out": 0
-     }
-    },
-    {
-     "advisory": {},
-     "changes": {},
-     "findings": {
-      "restatement_gate": 5
-     },
-     "items": 4,
-     "pass": 3,
-     "plan": {
-      "deferred": [
-       "restatement:prop:v3=restatement:v5"
-      ],
-      "findings": 5,
-      "ineligible": [],
-      "multi_check": {},
-      "passage": [],
-      "rewrite": [
-       "v0",
-       "v1",
-       "v2",
-       "v6"
-      ],
-      "rewrite_escalated": [],
-      "rewrite_fallback": [],
-      "targets": [
-       "prop:v0",
-       "prop:v1",
-       "prop:v2",
-       "prop:v6"
-      ]
-     },
-     "repaired": {
-      "blurb_regen_claims": [],
-      "constituent_regen_wholes": [],
-      "evidence_regen_claims": [],
-      "gate_text_regen_claims": [],
-      "reason_regen_claims": [],
-      "repaired_claims": [
-       "v0",
-       "v1",
-       "v2",
-       "v6"
-      ]
-     },
-     "reverted": [],
-     "usage": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "calls": 14,
-      "cost": 0.0,
-      "in": 0,
-      "out": 0
-     }
-    },
-    {
-     "advisory": {},
      "end_of_phase": {
       "checks": [
        "cause_order",
@@ -1979,7 +1813,7 @@
      "findings": {
       "restatement_gate": 5
      },
-     "pass": 4,
+     "pass": 1,
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
@@ -2656,7 +2490,7 @@
     "rewrite_fallback": 0,
     "rewrites": 0
    },
-   "repair_rounds": 3,
+   "repair_rounds": 0,
    "residuals": {
     "edge_gate": [
      {
@@ -2718,142 +2552,10 @@
    "rounds": [
     {
      "advisory": {},
-     "changes": {},
      "findings": {
       "edge_gate": 2
      },
-     "items": 2,
      "pass": 1,
-     "plan": {
-      "deferred": [],
-      "findings": 2,
-      "ineligible": [],
-      "multi_check": {},
-      "passage": [],
-      "rewrite": [],
-      "rewrite_escalated": [],
-      "rewrite_fallback": [],
-      "targets": [
-       "reason:v0->v5",
-       "reason:v5->v6"
-      ]
-     },
-     "repaired": {
-      "blurb_regen_claims": [],
-      "constituent_regen_wholes": [],
-      "evidence_regen_claims": [],
-      "gate_text_regen_claims": [],
-      "reason_generated": 0,
-      "reason_regen_claims": [
-       "v0",
-       "v6"
-      ],
-      "unwritten_generated": 0
-     },
-     "reverted": [],
-     "usage": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "calls": 40,
-      "cost": 0.0,
-      "in": 0,
-      "out": 0
-     }
-    },
-    {
-     "advisory": {},
-     "changes": {},
-     "findings": {
-      "edge_gate": 2
-     },
-     "items": 2,
-     "pass": 2,
-     "plan": {
-      "deferred": [],
-      "findings": 2,
-      "ineligible": [],
-      "multi_check": {},
-      "passage": [],
-      "rewrite": [],
-      "rewrite_escalated": [],
-      "rewrite_fallback": [],
-      "targets": [
-       "reason:v0->v5",
-       "reason:v5->v6"
-      ]
-     },
-     "repaired": {
-      "blurb_regen_claims": [],
-      "constituent_regen_wholes": [],
-      "evidence_regen_claims": [],
-      "gate_text_regen_claims": [],
-      "reason_generated": 0,
-      "reason_regen_claims": [
-       "v0",
-       "v6"
-      ],
-      "unwritten_generated": 0
-     },
-     "reverted": [],
-     "usage": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "calls": 6,
-      "cost": 0.0,
-      "in": 0,
-      "out": 0
-     }
-    },
-    {
-     "advisory": {},
-     "changes": {},
-     "findings": {
-      "edge_gate": 2
-     },
-     "items": 2,
-     "pass": 3,
-     "plan": {
-      "deferred": [],
-      "findings": 2,
-      "ineligible": [],
-      "multi_check": {},
-      "passage": [],
-      "rewrite": [],
-      "rewrite_escalated": [],
-      "rewrite_fallback": [],
-      "targets": [
-       "reason:v0->v5",
-       "reason:v5->v6"
-      ]
-     },
-     "repaired": {
-      "blurb_regen_claims": [],
-      "constituent_regen_wholes": [],
-      "evidence_regen_claims": [],
-      "gate_text_regen_claims": [],
-      "reason_generated": 0,
-      "reason_regen_claims": [
-       "v0",
-       "v6"
-      ],
-      "unwritten_generated": 0
-     },
-     "reverted": [],
-     "usage": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "calls": 6,
-      "cost": 0.0,
-      "in": 0,
-      "out": 0
-     }
-    },
-    {
-     "advisory": {},
-     "findings": {
-      "edge_gate": 2
-     },
-     "pass": 4,
      "usage": {
       "cache_read": 0,
       "cache_write": 0,

@@ -3068,12 +3068,14 @@ class Decoration:
         check's first judgment and phase-end residual under its report key
         (the `pass-1` view), and returns the residuals. The gates that never
         repair (`end_of_phase`) judge once, after the last pass, on the
-        phase's final texts."""
+        phase's final texts. `max_rounds` 0 judges once and never repairs
+        (stage 3's sweep): a saved phase state is not resumed then, since
+        its cap would allow repairs and its records are not this pass's."""
         gates = gates if self.gates else ()
         end_gates = [g for g in gates if end_of_phase(g.name)]
         gates = [g for g in gates if not end_of_phase(g.name)]
         ratchet, rounds, first, last = Ratchet(), [], None, None
-        saved = self.phase_rounds.get(phase)
+        saved = self.phase_rounds.get(phase) if max_rounds > 0 else None
         planner = edit_plan.EditPlanner(self.plan_cost, self.plan_depth)
         # each item's LATEST judgment decides whether it ships an advisory
         # flag: a re-judged item replaces (or clears) its earlier one

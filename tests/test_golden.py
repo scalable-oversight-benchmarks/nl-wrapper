@@ -273,9 +273,9 @@ def swept_on_a_repaired_checkpoint(tmp_path_factory):
 
 
 @needs_pf
-@pytest.mark.xfail(strict=True, reason="critique §0.1: the sweep resumes stage 2's phase "
-                                       "state and repairs (fixed by cleanup step E1)")
 def test_the_sweep_never_repairs(swept_on_a_repaired_checkpoint):
+    """Critique §0.1, fixed in cleanup E1: the sweep resumed stage 2's
+    saved phase state (its cap and records) and ran a repair round."""
     calls = swept_on_a_repaired_checkpoint
     assert not [k for k in calls if ":repair" in k[0]], sorted(calls)
 

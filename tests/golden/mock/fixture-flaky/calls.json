@@ -108,15 +108,15 @@
   "claims:1",
   "",
   "d07e87f0a89a",
-  "7c622d13ba38",
+  "0b4d595a12ee",
   "db56c43fab8f"
  ],
  [
   "entity_register",
-  "claims:2",
+  "claims:1",
   "",
   "d07e87f0a89a",
-  "0b4d595a12ee",
+  "7c622d13ba38",
   "db56c43fab8f"
  ],
  [
@@ -508,6 +508,14 @@
   "texts:1",
   "",
   "09f5eda5b49d",
+  "1ddf884a2ca7",
+  "7bd3aac260f5"
+ ],
+ [
+  "qc_evidence",
+  "texts:1",
+  "",
+  "09f5eda5b49d",
   "5af0b326f930",
   "f3d331db3e2b"
  ],
@@ -544,14 +552,6 @@
   "f3d331db3e2b"
  ],
  [
-  "qc_evidence",
-  "texts:2",
-  "",
-  "09f5eda5b49d",
-  "1ddf884a2ca7",
-  "7bd3aac260f5"
- ],
- [
   "qc_factors",
   "texts:1",
   "",
@@ -566,6 +566,14 @@
   "773f6113a703",
   "43fbb4654bc3",
   "00e62425095b"
+ ],
+ [
+  "qc_factors",
+  "texts:1",
+  "",
+  "773f6113a703",
+  "7638b9af3dfa",
+  "7a53f785c3cf"
  ],
  [
   "qc_factors",
@@ -598,14 +606,6 @@
   "773f6113a703",
   "2932fd578eea",
   "849397c944e0"
- ],
- [
-  "qc_factors",
-  "texts:2",
-  "",
-  "773f6113a703",
-  "7638b9af3dfa",
-  "7a53f785c3cf"
  ],
  [
   "qc_factors",
@@ -769,10 +769,10 @@
  ],
  [
   "qc_link_consistency",
-  "texts:2",
+  "texts:1",
   "",
   "88ed4ed475e1",
-  "8928ca2d610c",
+  "f99953f20d6c",
   "d51c06932fff"
  ],
  [
@@ -780,7 +780,7 @@
   "texts:2",
   "",
   "88ed4ed475e1",
-  "f99953f20d6c",
+  "8928ca2d610c",
   "d51c06932fff"
  ],
  [
@@ -812,6 +812,14 @@
   "texts:1",
   "",
   "27ea44efbc3d",
+  "dd0f466ad90d",
+  "0b71940e8959"
+ ],
+ [
+  "qc_mechanism",
+  "texts:1",
+  "",
+  "27ea44efbc3d",
   "ef1835b69c3d",
   "0b71940e8959"
  ],
@@ -829,14 +837,6 @@
   "",
   "27ea44efbc3d",
   "58ca5f21114d",
-  "0b71940e8959"
- ],
- [
-  "qc_mechanism",
-  "texts:2",
-  "",
-  "27ea44efbc3d",
-  "dd0f466ad90d",
   "0b71940e8959"
  ],
  [
@@ -1001,7 +1001,7 @@
  ],
  [
   "review_cold",
-  "claims:2",
+  "claims:1",
   "",
   "79b17c406bb1",
   "501938c61b45",

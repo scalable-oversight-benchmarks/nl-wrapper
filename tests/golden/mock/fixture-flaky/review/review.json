@@ -1336,69 +1336,17 @@
  "sweep": {
   "claims": {
    "plan": {
-    "claims_changed": [
-     "v0"
-    ],
+    "claims_changed": [],
     "deferred_unattempted": [],
     "extra_round": false,
     "passage_edits": 0,
     "rewrite_escalated": 0,
     "rewrite_fallback": 0,
-    "rewrites": 1
+    "rewrites": 0
    },
-   "repair_rounds": 1,
+   "repair_rounds": 0,
    "residuals": {},
    "rounds": [
-    {
-     "advisory": {},
-     "changes": {
-      "propositions": {
-       "v0": {
-        "after": "the v0 claim stands",
-        "before": "claim v0 holds"
-       }
-      }
-     },
-     "findings": {
-      "restatement_gate": 1
-     },
-     "items": 1,
-     "pass": 1,
-     "plan": {
-      "deferred": [],
-      "findings": 1,
-      "ineligible": [],
-      "multi_check": {},
-      "passage": [],
-      "rewrite": [
-       "v0"
-      ],
-      "rewrite_escalated": [],
-      "rewrite_fallback": [],
-      "targets": [
-       "prop:v0"
-      ]
-     },
-     "repaired": {
-      "blurb_regen_claims": [],
-      "constituent_regen_wholes": [],
-      "evidence_regen_claims": [],
-      "gate_text_regen_claims": [],
-      "reason_regen_claims": [],
-      "repaired_claims": [
-       "v0"
-      ]
-     },
-     "reverted": [],
-     "usage": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "calls": 17,
-      "cost": 0.0,
-      "in": 0,
-      "out": 0
-     }
-    },
     {
      "advisory": {},
      "end_of_phase": {
@@ -1417,7 +1365,7 @@
       }
      },
      "findings": {},
-     "pass": 2,
+     "pass": 1,
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
@@ -1985,70 +1933,13 @@
     "rewrite_fallback": 0,
     "rewrites": 0
    },
-   "repair_rounds": 1,
+   "repair_rounds": 0,
    "residuals": {},
    "rounds": [
     {
      "advisory": {},
-     "changes": {
-      "reasons": {
-       "v3->v5": {
-        "after": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
-        "before": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall necessarily and overwhelmingly. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall."
-       },
-       "v5->v6": {
-        "after": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
-        "before": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall necessarily and overwhelmingly. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall."
-       }
-      }
-     },
-     "findings": {
-      "band_words": 2,
-      "edge_gate": 1,
-      "necessity_words": 1
-     },
-     "items": 2,
-     "pass": 1,
-     "plan": {
-      "deferred": [],
-      "findings": 4,
-      "ineligible": [],
-      "multi_check": {},
-      "passage": [],
-      "rewrite": [],
-      "rewrite_escalated": [],
-      "rewrite_fallback": [],
-      "targets": [
-       "reason:v3->v5",
-       "reason:v5->v6"
-      ]
-     },
-     "repaired": {
-      "blurb_regen_claims": [],
-      "constituent_regen_wholes": [],
-      "evidence_regen_claims": [],
-      "gate_text_regen_claims": [],
-      "reason_generated": 0,
-      "reason_regen_claims": [
-       "v3",
-       "v6"
-      ],
-      "unwritten_generated": 0
-     },
-     "reverted": [],
-     "usage": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "calls": 39,
-      "cost": 0.0,
-      "in": 0,
-      "out": 0
-     }
-    },
-    {
-     "advisory": {},
      "findings": {},
-     "pass": 2,
+     "pass": 1,
      "usage": {
       "cache_read": 0,
       "cache_write": 0,
