@@ -38,8 +38,7 @@ def structure_qc_report(report, pass1_records=False):
         advisory_first, gate_errors_first, warnings_first) — the writers'
         first-draft quality, check by check. With `pass1_records` the full
         records instead (`failures`, `advisory`, `gate_errors`, `checked`,
-        `remaining`) — for writer and prompt experiments (2026-11-02: the
-        records were half the report and describe drafts nobody receives);
+        `remaining`) — for writer and prompt experiments (D-47);
       - `claims` / `texts` — each phase's passes (findings per check, the
         round's edit plan, what was repaired, reverted and changed), its
         residuals, and its plan at the end (findings deferred and never

@@ -147,7 +147,7 @@ class Phases:
         return {k for k in universe if seen.get(k) != gate.fp(self, k, gl)}
 
     def final_pass(self):
-        """Stage 2's LAST judgment (user, 2026-11-05): every enabled check
+        """Stage 2's LAST judgment (D-41): every enabled check
         judges once more exactly its `stale` items, on the final texts,
         with no repairs. Its verdicts replace those items' entries in the
         check's residuals (`remaining`), advisory flags and judge errors
@@ -218,7 +218,7 @@ class Phases:
                  + f" — {usage.get('calls', 0)} call(s)")
         return checks
 
-    # ── the QC phases (the two-phase plan, user, 2026-10-16) ────────────
+    # ── the QC phases (the two-phase plan, D-39) ─────────────────────────
     # Two phases, each closed before the next starts: CLAIMS (the zero-call
     # claim screens and the claim gates) runs before any generated text
     # exists; the claims are then frozen and the texts generated; then TEXTS

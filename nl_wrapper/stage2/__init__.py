@@ -1,5 +1,5 @@
 """Stage 2 after annotation — DECORATION, in two QC phases around the
-writing of the generated texts (user plan, 2026-10-16):
+writing of the generated texts (D-39):
 
   CLAIMS — the zero-call claim screens (`STEP1_DETS`) and the claim gates
   (`CLAIM_CHECKS`) judge every claim, the gates concurrently; every finding
@@ -20,7 +20,14 @@ every zero-call validator is one `_Det` row. The `Decoration` object holds
 the run's state and the operations the rows share — one phase engine
 (`run_phase`: judge, merged repair, re-judge), the repair routers
 (`_apply` for claims, `_apply_texts` for texts) and a per-phase repair
-memory (`Ratchet`) — so adding a check is adding a row, not a block."""
+memory (`Ratchet`) — so adding a check is adding a row, not a block.
+
+The modules: `common` (the glossary, points, item keys), `memory`
+(`Ratchet`), `routes` and `text_routes` (a finding -> its repair items),
+`fixes` (a finding's alternative edits), `view` (`RepairView`, what a route
+reads), `table` (the check rows), `phases` and `texts` (the two parts of
+`Decoration`), `decoration` (the run's state and `decorate`), `report`. This
+package's names are its modules' public names, imported here."""
 from .common import (  # noqa: F401  (the package's API)
     EV_SUFFIX,
     build_glossary,
@@ -176,39 +183,3 @@ from .text_routes import (  # noqa: F401  (the package's API)
 from .texts import (  # noqa: F401  (the package's API)
     Texts,
 )
-
-# ── glossary primitives (shared with the annotation stage) ──────────────────
-
-
-# ── cross-round repair memory ───────────────────────────────────────────────
-
-
-# ── repair routes: one failure dict -> [(item key, kind, feedback line)] ────
-# An item key is (group, ident): ("prop", node id), ("reason", (s, t)),
-# ("blurb", node id), ("evidence", node id), ("gate_text", (g, s, t)) or
-# ("constituent", whole id).
-# Every QC pass routes its findings through these; the phase's repair
-# memory (Ratchet) accumulates each item's feedback across its rounds.
-
-
-# ── fixes: a finding's alternative edits and the texts its judgment read ────
-# (`edit_plan` chooses among them; the routes above stay the single-choice
-# view the whole-graph review and the tests read)
-
-
-# ── fingerprints: everything a judge reads (user, 2026-11-05) ───────────────
-# A check's fingerprint holds every text its judge's prompt contains, so a
-# verdict goes stale when ANY of them changes, not only the item's own text
-# (tests/test_fingerprints.py holds every check to this). Texts fixed for a
-# run (the topic's plan notes and overlap notes) are left out.
-
-
-# ── the gate table ──────────────────────────────────────────────────────────
-
-
-# ── the deterministic validators ────────────────────────────────────────────
-
-
-# ── the decoration run ──────────────────────────────────────────────────────
-
-

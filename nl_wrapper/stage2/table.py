@@ -1,7 +1,13 @@
 """The check table: every judged QC family is one `_Check` row (how to run
 it, the items it covers, how a failure is keyed, fingerprinted and routed
 to a repair) and every zero-call validator one `_Det` row, so adding a
-check is adding a row. With the fingerprint helpers the rows read."""
+check is adding a row. With the fingerprint helpers the rows read.
+
+A check's fingerprint holds every text its judge's prompt contains, so a
+verdict goes stale when ANY of them changes, not only the item's own text
+(tests/test_fingerprints.py holds every check to this; D-40). Texts fixed
+for a run (the topic's plan notes and overlap notes) are left out.
+"""
 from dataclasses import dataclass, field
 
 from .. import catalogue, reasons
@@ -215,12 +221,10 @@ CLAIM_CHECKS = (
           # two claims that CANNOT BOTH HOLD (the judgments' majority)
           end_repair=lambda link: bool(link.get("excludes"))),
     # (a claim's drift from its stage-1 slot entry is measured on completed
-    # runs by tools/plan_fidelity.py — 2026-11-05: in the run, most
-    # departures it flagged were ones a plan note or a finding on the
-    # material called for)
+    # runs by tools/plan_fidelity.py: D-48)
     # a gate against the outcome of the link it gates, on the written
-    # claims: measure-only (user, 2026-11-05) — stage 1's plan check judges
-    # the entries; this measures what still gets past it, and wording that
+    # claims: measure-only (D-48) — stage 1's plan check judges the
+    # entries; this measures what still gets past it, and wording that
     # drifted from a sound plan
     _Check("gate_alone", "gate-alone check",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_alone_check(
@@ -380,11 +384,9 @@ def item_name(k):
     return "->".join(map(str, k)) if isinstance(k, tuple) else str(k)
 
 
-#: gates judged and REPORTED but never repaired (nl_wrapper.catalogue):
+#: checks judged and REPORTED but never repaired (nl_wrapper.catalogue):
 #: measured only — every confirmed finding is an advisory flag marked
-#: "measure_only" (user, 2026-10-27: the isolation check moved to the
-#: stage-1 plan entries — the claim-level gate measures what the plan check
-#: misses, without the churn its repairs caused) — or advisory by design
+#: "measure_only" (D-48) — or advisory by design
 MEASURE_ONLY_CHECKS = catalogue.MEASURE_ONLY_CHECKS
 
 
@@ -420,11 +422,9 @@ def is_measure_only(name):
 
 
 def end_of_phase(name):
-    """Whether gate `name` never repairs anything — a measure-only gate or
-    an advisory-only one — and so judges ONCE, at the end of its phase, on
-    the final texts: judged every pass, the Pier 9 full run (opus-29-oct)
-    spent 94 isolation and 40 drift-measure calls re-judging claims whose
-    verdicts were then replaced, when only the last one is reported."""
+    """Whether check `name` never repairs anything — a measure-only check
+    or an advisory-only one — and so judges ONCE, at the end of its phase,
+    on the final texts, when only the last verdict is reported (D-48)."""
     return name in MEASURE_ONLY_CHECKS or name in ADVISORY_ONLY_CHECKS
 
 

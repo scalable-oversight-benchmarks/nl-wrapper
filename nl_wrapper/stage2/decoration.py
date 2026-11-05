@@ -272,9 +272,8 @@ class Decoration(Phases, Texts):
         instead of re-inventing at random (its strand's territory, the old
         anchor, pulled rewrites toward its strand-mates' subject). A text
         that drifted off its material goes back to it; it leaves the
-        material only when the finding is about the material itself (s145
-        opus-29-oct: the hypothesis's effect "the family were embarked" is a
-        standing fact no scuttling brings about), and only that far."""
+        material only when the finding is about the material itself, and
+        only that far (D-43)."""
         d = self.planned.get(nid)
         return (f" Stay with this claim's planned material: {d!r} — where "
                 f"your text has drifted from it, go back to it; move away "
@@ -320,8 +319,7 @@ class Decoration(Phases, Texts):
         for "reason" (the unreasoned edges), "evidence" (reports on file),
         "blurb" (starting-credence texts), "gate_text" ((gate, source,
         target) keys) and "constituent" (wholes with a part lacking text).
-        A generation that failed validation twice lands here (2026-10-19:
-        s145's n1 report shipped as its claim with ":observation"); the
+        A generation that failed validation twice lands here (D-46); the
         text phase's repair rounds generate these, and what is still
         missing is reported as an issue."""
         gl, g = self.glossary, self.graph

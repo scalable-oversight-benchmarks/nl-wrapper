@@ -1,7 +1,14 @@
 """Stage 2's repair routes for claims: one failure dict -> the items to
 rewrite, each with its kind and one feedback line. A route reads the run's
 state (`Decoration`) and returns [(item key, kind, line)]; the line names
-the violation and what to keep (`KEEP`)."""
+the violation and what to keep (`KEEP`).
+
+An item key is (group, ident): ("prop", node id), ("reason", (s, t)),
+("blurb", node id), ("evidence", node id), ("gate_text", (g, s, t)) or
+("constituent", whole id). Every QC pass routes its findings through these;
+the phase's repair memory (`Ratchet`) accumulates each item's feedback
+across its rounds.
+"""
 
 from .. import gating
 from .. import qc as qc_checks
@@ -10,8 +17,7 @@ from .view import RepairView
 
 #: the smallest-change instruction every claim repair carries — except a
 #: restatement or a claim that cannot bring its outcome about, which need a
-#: genuinely different claim (user, 2026-10-16: repairs must not rewrite a
-#: claim wholesale to chase a finding)
+#: genuinely different claim # D-42
 KEEP = (" Change only what this finding names — keep your claim's other "
         "facts, actors and records.")
 
@@ -87,11 +93,7 @@ SHARED_INVENTION = ("if the shared thing is an invented place, institution, "
 def shared_invention(d: RepairView, nid):
     """SHARED_INVENTION for claim `nid`, with the things it must NOT replace:
     whatever it shares with a claim it is linked to (`qc.linked_claims`; for
-    a gate, the ends of the link it gates) belongs to that link. s145
-    opus-29-oct, Pier 9: the gate on "one clerk per pier -> the tally
-    society bars helpers" swapped the tally society for "the Marrowgate
-    weighers", and the gate on the bank's credit swapped the Dunmore banks
-    for "the Teversall houses" — each then bound nothing on its link."""
+    a gate, the ends of the link it gates) belongs to that link (D-44)."""
     linked = list((d.linked_of or {}).get(nid, ()))
     if not linked:
         return SHARED_INVENTION
@@ -268,8 +270,8 @@ _WHOLE_MISFITS = {"not_necessary", "not_sufficient", "not_settled"}
 
 
 #: the two forms of a definition that passed both the definition judge and
-#: the part-whole restatement check (2026-11-04, reworded gen-145 / gen-437
-#: definitions), per operator, for the whole's repair line
+#: the part-whole restatement check, per operator, for the whole's repair
+#: line # D-45
 _DEF_FORM = {
     "and": ("Name the concept its parts' combination makes, one level up from "
             "them, by what it does — a window, its two ends set by others "
@@ -289,8 +291,7 @@ _DEF_FORM = {
 
 
 #: a part's side of `_DEF_FORM`: concrete at its own level, adding no
-#: condition the whole does not need (gen-437 officers: "and went to Leith
-#: as a dock gateman" left the whole holding with no part holding)
+#: condition the whole does not need # D-45
 _PART_FORM = {
     "and": ("stated concretely at its own level, adding no further condition "
             "the whole does not need"),
@@ -302,11 +303,9 @@ _PART_FORM = {
 
 def _def_anchor(d: RepairView, nid):
     """The planned-material anchor for a DEFINITION repair: unlike `terr`,
-    it releases what the claim asserts and keeps only its subject. Stage 1's
-    plan writes the definitions this gate finds (every planned definition
-    the judge has read so far was broken: gen-145 AND n1 unresolved in 7 of
-    8 runs, gen-437 OR n17 in both), so anchoring the rewrite to that
-    material pins it to the misfit (2026-11-04)."""
+    it releases what the claim asserts and keeps only its subject: stage
+    1's plan writes the definitions this check finds, so anchoring the
+    rewrite to that material pins it to the misfit (D-45)."""
     m = (d.planned or {}).get(nid)
     return (f" This claim's planned material ({m!r}) is where the definition "
             f"went wrong, so it does not bind what you assert: keep its "
@@ -317,15 +316,10 @@ def _def_anchor(d: RepairView, nid):
 
 def _whole_line(d: RepairView, t, op, m):
     """The repair line for a definitional whole whose parts do not fit it:
-    restate it so the parts settle it (s145, four runs: rewriting only the
-    part written last never moved a whole written as a comparison split
-    across its parts), in one of the forms that settle without reading as
-    the parts' rewording (`_DEF_FORM`). It no longer holds the whole or its
-    parts to their planned material (`_def_anchor`): until 2026-11-04 it
-    did, to stop whole and parts chasing each other's latest wording (s145
-    opus-29-oct), but that boxed both sides into the plan's misfit (gen-437
-    n17, both runs). The whole still goes first, and its parts are told to
-    fit its new wording."""
+    restate it so the parts settle it, in one of the forms that settle
+    without reading as the parts' rewording (`_DEF_FORM`), released from
+    its planned material (`_def_anchor`). The whole goes first, and its
+    parts are told to fit its new wording (D-45)."""
     parts = sorted(d.parts_of.get(t, ()))
     each = ("each one a condition it cannot hold without" if op == "and"
             else "each one enough on its own to make it hold")
@@ -346,11 +340,9 @@ def _part_after_whole_line(d: RepairView, nn, t, op, m):
     """The repair line for a part rewritten in the same group edit as its
     whole. The whole is rewritten FIRST (`Decoration._repair_round` orders a
     whole before its parts), so the line never quotes the whole's judged
-    wording — that text is gone by the time the part is written (s145
-    opus-29-oct: 6 of 15 claim repairs quoted a whole rewritten moments
-    earlier, and each part rewrote itself against it, off its planned
-    material) — and the part changes only where its planned material
-    cannot fit the new whole."""
+    wording — that text is gone by the time the part is written (D-45) —
+    and the part changes only where its planned material cannot fit the
+    new whole."""
     cond = "necessary" if op == "and" else "sufficient"
     settle = (" that, with its fellow parts, settles it fully"
               if m["part"] == "*" else "")
@@ -530,9 +522,8 @@ def run_isolation(d: RepairView, cl, gl, only, prime):
 def iso_fp(d: RepairView, k, gl):
     """The isolation fingerprint: EVERY claim — the judge's prompt lists
     the whole case, its descendants included ("assume nothing about
-    these"), so a rewrite anywhere can change its verdict (user,
-    2026-11-05; it was the claim, its ancestors and its linked partners) —
-    and the register's hints handed to its judgment."""
+    these"), so a rewrite anywhere can change its verdict (D-40) — and
+    the register's hints handed to its judgment."""
     return (case_fp(gl), tuple(sorted(iso_hints(d).get(k, {}).items())))
 
 

@@ -1,6 +1,10 @@
 """The repair options per finding (`fixes_of`): which items a finding
 implicates (`implicated`), and for the pair and set families the
-alternative rewrites the edit plan chooses between (`edit_plan`)."""
+alternative rewrites the edit plan chooses between (`edit_plan`).
+
+The routes stay the single-choice view the whole-graph review and the
+tests read; `edit_plan` chooses among a finding's alternatives here.
+"""
 
 from .. import edit_plan
 from .common import pkey
