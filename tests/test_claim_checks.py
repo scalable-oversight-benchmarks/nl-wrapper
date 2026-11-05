@@ -431,7 +431,7 @@ def test_gate_family_structure():
     # the splice makes u1 (and its evidence u2) ancestors of the hypothesis,
     # NOT of b1 — u1 and b1 are co-parents of the latent collider
     props = {nid: p for nid, p in BASE.items() if nid != "hypothesis"}
-    _links, reach, anc, _conj = qc._evidence_geometry(props, G_gf)
+    _links, reach, anc, _conj = qc.evidence_geometry(props, G_gf)
     assert "b1" not in reach["u1"] and "b1" not in reach["u2"]
     assert "u1" not in anc["b1"] and "u2" not in anc["b1"]
     # u1's own chain is intact (u2 -> u1), and u1 is upstream of the

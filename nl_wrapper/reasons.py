@@ -44,6 +44,7 @@ import textwrap
 
 from . import calibration as C
 from . import describe, gating, pf_core
+from .qc.geometry import linked_claims
 from .schemas import BlurbList
 from .stage1 import structure
 
@@ -979,7 +980,6 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
     writer is also shown every claim of the case (`glossary`) and `names`,
     the case's named things under their canonical names (the entity
     register)."""
-    from .qc import linked_claims
     from .schemas import EvidenceList
     ev = graph.get("evidence") or {}
     # the claims the observation gate holds the observation against: causes,

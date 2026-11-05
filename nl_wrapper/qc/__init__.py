@@ -16,7 +16,7 @@ import textwrap
 from collections import Counter
 
 from .. import calibration as C
-from .. import gating, pf_core
+from .. import gating
 from ..pf_core import edge_gates as _edge_gates
 from ..schemas import (
     CouplingVerdict,
@@ -25,6 +25,28 @@ from ..schemas import (
     StrandScreen,
 )
 from ..util import pmap as _pmap
+from .geometry import (  # noqa: F401  (the package's API)
+    CAUSE_ORDER_GAP,
+    PairGeometry,
+    _descendants,
+    cause_order_pairs,
+    claim_links,
+    coparent_sets,
+    evidence_geometry,
+    gate_families,
+    gate_head_pairs,
+    gated_outcomes,
+    hypothesis_of,
+    isolation_ancestors,
+    isolation_contexts,
+    licensed_coparent_pairs,
+    link_consistency_targets,
+    link_strength_band,
+    linked_claims,
+    multi_parent_targets,
+    pair_geometry,
+    part_geometry,
+)
 from .judge import (  # noqa: F401  (the package's API)
     _guard,
     _tally,
@@ -1345,161 +1367,6 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
     return out
 
 
-def _hypothesis_of(graph):
-    return pf_core.hypothesis_id(graph.get("nodes") or [])
-
-
-def claim_links(graph):
-    """Every directed (parent, child) link between claims: each causal
-    edge, each conjunction part -> its whole, and each gate -> the target
-    of the edge it gates (the gate sits in that target's CPD). Reports are
-    not skeleton nodes, so none appears."""
-    links = [(e["source"], e["target"]) for e in graph["edges"]]
-    for c in graph.get("conjunctions") or []:
-        links += [(s, c["target"]) for s in c["sources"]]
-    for e in graph["edges"]:
-        for uc in _edge_gates(e):
-            links.append((uc, e["target"]))
-    return links
-
-
-def _evidence_geometry(props, graph):
-    """The directed link structure the pair-exemption rules run on: `links`
-    (every causal edge, conjunction links, gate links), `reach` (nodes
-    downstream of each proposition), `anc` (each proposition's upstream
-    subtree — anc[x] is every node with a directed path INTO x), and
-    `conj_pairs` (members of one conjunction). A pair with a common
-    ancestor is treated like a chain: shared upstream evidence licenses
-    shared anchors — in A -> B -> C the pair (A, B) is exempt as a chain,
-    while a collider A -> C <- B stays checked unless some D feeds both.
-
-    A gate on the S -> T edge is a co-parent of T with S (it sits in T's
-    CPD), so the link recorded is (G, T): G and S are marginally
-    independent co-parents, nothing above G reaches S. Their sanctioned
-    surface overlap (the gate must engage the gated inference's machinery)
-    is carried by `gate_head_pairs`, and their independence is judged
-    by the gate-family gate.
-
-    The geometry is the FULL DAG (ruling 2026-10-08): the hypothesis is an
-    ordinary node of it, so a cause of the hypothesis reaches every effect
-    of the hypothesis, two effects of the hypothesis share it as an
-    ancestor, and both kinds of pair are licensed — dependence through the
-    hypothesis is modelled, like dependence through any other node. The
-    hypothesis itself is never one of `props`, but it takes part in the
-    reach and ancestry computation."""
-    hyp = _hypothesis_of(graph)
-    links = claim_links(graph)
-    conj_pairs = {frozenset((a, b)) for g in graph.get("conjunctions") or []
-                  for a in g["sources"] for b in g["sources"] if a != b}
-
-    fwd = {}
-    for s, t in links:
-        fwd.setdefault(s, set()).add(t)
-
-    def _reach(a):
-        out, stack = set(), [a]
-        while stack:
-            for y in fwd.get(stack.pop(), ()):
-                if y not in out:
-                    out.add(y)
-                    stack.append(y)
-        return out
-
-    walk = set(props) | ({hyp} if hyp is not None else set())
-    reach = {nid: _reach(nid) for nid in walk}
-    anc = {nid: set() for nid in props}
-    for m in walk:
-        for x in reach[m]:
-            if x in anc:
-                anc[x].add(m)
-    return links, reach, anc, conj_pairs
-
-
-class PairGeometry:
-    """The pair rules the judged cross-strand gates share, over the full
-    DAG: `exempt(a, b)` — the pair is not this check's: its dependence is
-    modelled by the graph (a directed path, a shared ancestor, one
-    conjunction) or owned by another check (co-parents of one target: the
-    co-parent check; a gate family: the gate-family check); `meet(a, b)` —
-    the nearest node both reach (the shared outcome their strands act on),
-    or None when nothing joins them; `side(n)` — the node's place relative to the hypothesis:
-    "cause" (upstream), "effect" (downstream) or "aside" (neither: a
-    co-cause of an effect, a side-outcome chain)."""
-
-    def __init__(self, props, graph, hyp_id):
-        self.hyp = hyp_id
-        _l, self.reach, self.anc, self.conj = _evidence_geometry(props, graph)
-        self.uc = gate_head_pairs(graph)
-        self.sib = set()
-        tgt_sources = {}
-        for e in graph["edges"]:
-            tgt_sources.setdefault(e["target"], set()).add(e["source"])
-        for c in graph.get("conjunctions") or []:
-            tgt_sources.setdefault(c["target"], set()).update(c["sources"])
-        for ss in tgt_sources.values():
-            ss = sorted(ss)
-            for i, x in enumerate(ss):
-                for y in ss[i + 1:]:
-                    self.sib.add(frozenset((x, y)))
-
-    def exempt(self, a, b):
-        p = frozenset((a, b))
-        return (b in self.reach.get(a, ()) or a in self.reach.get(b, ())
-                or p in self.conj or p in self.sib or p in self.uc
-                or bool(self.anc.get(a, set()) & self.anc.get(b, set())))
-
-    def meet(self, a, b):
-        common = self.reach.get(a, set()) & self.reach.get(b, set())
-        for m in common:
-            if common - {m} <= self.reach.get(m, set()):
-                return m
-        return None
-
-    def side(self, nid):
-        if self.hyp is None or nid == self.hyp:
-            return "aside"
-        if self.hyp in self.reach.get(nid, ()):
-            return "cause"
-        if nid in self.reach.get(self.hyp, ()):
-            return "effect"
-        return "aside"
-
-
-def pair_geometry(glossary, graph, hyp_id):
-    props = {nid: "" for nid in glossary if nid != hyp_id}
-    return PairGeometry(props, graph, hyp_id)
-
-
-def gate_families(graph):
-    """{(source, target): [gate node ids]} for every gated edge. In
-    the BN lowering the source and the edge's gate nodes are co-parents
-    of the latent splice node (X = source AND NOT U), so the family
-    {source} + gate nodes must be MARGINALLY independent — the collider
-    only opens once downstream claims are conditioned on, and that
-    dependence is the modelled explaining-away."""
-    return {(e["source"], e["target"]): sorted(ucs, key=str)
-            for e in graph["edges"]
-            if (ucs := _edge_gates(e))}
-
-
-def gate_head_pairs(graph):
-    """Pairs within one gate family — frozensets of (source,
-    gate node) and (gate node, gate node) for each gated edge.
-    These pairs must be marginally independent (the gate-family gate judges
-    that), but their TEXTS legitimately share surface anchors: an
-    gate node voids one specific inference and cannot do so without
-    naming that inference's instrument, session, or procedure. The anchor
-    nets (`prop_variety`) therefore skip them —
-    string overlap there is sanctioned engagement, not a leak."""
-    out = set()
-    for (s, _t), ucs in gate_families(graph).items():
-        members = [s, *ucs]
-        for i, a in enumerate(members):
-            for b in members[i + 1:]:
-                out.add(frozenset((a, b)))
-    return out
-
-
 def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
                  topical_at=4, strand_of=None):
     """Deterministic cross-proposition variety net over the GLOSSARY — the
@@ -1554,7 +1421,7 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
     (same strand: co-parents/cousins, where the co-parent gate provides the
     judged check). Returns collision dicts; `nodes` is sorted."""
     props = {nid: str(p) for nid, p in glossary.items() if nid != hyp_id}
-    links, reach, anc, conj_pairs = _evidence_geometry(props, graph)
+    links, reach, anc, conj_pairs = evidence_geometry(props, graph)
     uc_pairs = gate_head_pairs(graph)
 
     # strand components (the fallback when no strand map is given):
@@ -2289,78 +2156,6 @@ def _agreed_ids(named):
     return agreed if len(agreed) >= 2 else sorted(counts)
 
 
-def multi_parent_targets(graph):
-    """{target_id: [source ids]} for every node fed by >= 2 causal edges
-    and/or conjunction members."""
-    parents = {}
-    for e in graph["edges"]:
-        parents.setdefault(e["target"], []).append(e["source"])
-    for c in graph.get("conjunctions") or []:
-        parents.setdefault(c["target"], []).extend(c["sources"])
-    return {t: ss for t, ss in parents.items() if len(ss) >= 2}
-
-
-def licensed_coparent_pairs(graph):
-    """{target: {frozenset((a, b)), ...}} — for each multi-parent target, the
-    source pairs whose correlation the graph ITSELF encodes and the co-parent
-    gate must therefore not flag: pairs connected by a directed path (over
-    every link, constitutive links included — a part and its whole are
-    designed to be close) or sharing
-    upstream evidence (a common ancestor). This is the same geometry rule
-    `prop_variety` and the cluster gate's geometry apply (see
-    `_evidence_geometry`). On a polytree it is empty; on loopy benchmark
-    graphs it is most of what the gate used to flag — e.g. sources A and B
-    of target T with an edge A -> B are a chain through T's evidence, not
-    two parallel channels, and a judge applying the marginal test to them
-    will (correctly, but irrelevantly) find them correlated."""
-    ids = {e["source"] for e in graph["edges"]} | {e["target"] for e in graph["edges"]}
-    for c in graph.get("conjunctions") or []:
-        ids.update(c["sources"])
-        ids.add(c["target"])
-    props = {i: "" for i in ids}
-    _links, reach, anc, _conj = _evidence_geometry(props, graph)
-    out = {}
-    for t, ss in multi_parent_targets(graph).items():
-        lic = set()
-        ss = sorted(set(ss))
-        for i, a in enumerate(ss):
-            for b in ss[i + 1:]:
-                if (b in reach.get(a, set()) or a in reach.get(b, set())
-                        or (anc.get(a, set()) & anc.get(b, set()))):
-                    lic.add(frozenset((a, b)))
-        if lic:
-            out[t] = lic
-    return out
-
-
-def coparent_sets(graph):
-    """The sets the co-parent gate examines: multi_parent_targets MINUS each
-    target's conjunction members, MINUS any set whose every source pair is
-    structurally licensed (see `licensed_coparent_pairs`) — a set with no
-    unlicensed pair has nothing left for the gate to judge. NoisyAnd
-    antecedents are deliberately co-dependent parts of ONE deduction rule —
-    the independent-channels rubric does not apply to them. (The blurb-level
-    source-variety net keeps the full sets: conjunction members' PRIORS are
-    separate revealable claims whose attestations must still be
-    independent.)"""
-    conj_members = {}
-    for c in graph.get("conjunctions") or []:
-        conj_members.setdefault(c["target"], set()).update(c["sources"])
-    licensed = licensed_coparent_pairs(graph)
-    out = {}
-    for t, ss in multi_parent_targets(graph).items():
-        keep = [s for s in ss if s not in conj_members.get(t, ())]
-        if len(keep) < 2:
-            continue
-        lic = licensed.get(t, set())
-        pairs = {frozenset((a, b)) for i, a in enumerate(keep)
-                 for b in keep[i + 1:]}
-        if pairs and pairs <= lic:
-            continue
-        out[t] = keep
-    return out
-
-
 def run_coparent_gate(client, graph, glossary, workers, only=None,
                      prime=True):
     jobs = {}
@@ -3016,30 +2811,6 @@ claim id exactly as given, empty when false), points ("likelier", "less
 likely" or "neither"), points_why (one line), and note (one line)."""
 
 
-def linked_claims(graph):
-    """{node id: sorted ids of the claims linked to it} — the other end of
-    every causal edge, the fellow members and target of every conjunction
-    group, and for every gated edge the gate with both endpoints."""
-    out = {}
-
-    def _link(a, b):
-        if a != b:
-            out.setdefault(a, set()).add(b)
-            out.setdefault(b, set()).add(a)
-
-    for e in graph["edges"]:
-        _link(e["source"], e["target"])
-        for g in _edge_gates(e):
-            _link(g, e["source"])
-            _link(g, e["target"])
-    for c in graph.get("conjunctions") or []:
-        members = [*c["sources"], c["target"]]
-        for i, a in enumerate(members):
-            for b in members[i + 1:]:
-                _link(a, b)
-    return {k: sorted(v) for k, v in out.items()}
-
-
 def observation_case_system(case):
     """The observation gate's system prompt: its instructions, then THE CASE
     ON FILE — every claim and every report with its source (`case`:
@@ -3295,7 +3066,7 @@ def run_observation_gate(client, graph, glossary, evidence_texts, workers,
     ev = graph.get("evidence") or {}
     # one case for the whole sweep (the entry under test included), so
     # every call shares its system prompt — and its prompt cache
-    case = {"claims": dict(glossary), "hypothesis": _hypothesis_of(graph),
+    case = {"claims": dict(glossary), "hypothesis": hypothesis_of(graph),
             "reports": [{"claim": k, "source": v.get("source", ""),
                          "observation": v.get("observation", "")}
                         for k, v in evidence_texts.items()]}
@@ -3577,31 +3348,6 @@ def _definition_user(whole_prop, parts, shared=None, linked=None):
         lines += ["", f"Part {src} leads to part {dst} in the case (a causal "
                       f"path) — what they share through that path is by design."]
     return "\n".join(lines)
-
-
-def part_geometry(graph, parts):
-    """The designed overlap between the parts of one whole, which the
-    definition gate's overlap question allows: ({(a, b): [nearest common
-    ancestor ids]} for each pair sharing an ancestor in the graph — nearest
-    only, an ancestor of another common ancestor left out — and the
-    (source, destination) pairs one part reaches the other by a directed
-    path — only on seeds kept with linked definitions)."""
-    ids = {n["id"] for n in graph.get("nodes") or []}
-    _links, reach, anc, _conj = _evidence_geometry({i: "" for i in ids}, graph)
-    shared, linked = {}, []
-    ps = sorted(parts)
-    for i, a in enumerate(ps):
-        for b in ps[i + 1:]:
-            if b in reach.get(a, set()):
-                linked.append((a, b))
-            elif a in reach.get(b, set()):
-                linked.append((b, a))
-            common = (anc.get(a, set()) & anc.get(b, set())) - set(ps)
-            near = sorted(c for c in common
-                          if not any(c in anc.get(o, set()) for o in common))
-            if near:
-                shared[(a, b)] = near
-    return shared, linked
 
 
 def check_definition(client, whole_id, whole_prop, parts, op="and",
@@ -3913,16 +3659,6 @@ def check_link_consistency(client, target, tgt_prop, causes, accounts):
     return out
 
 
-def link_consistency_targets(graph, relations):
-    """{outcome: [cause ids]} for every outcome with two or more written
-    link accounts."""
-    by_t = {}
-    for e in graph["edges"]:
-        if (e["source"], e["target"]) in relations:
-            by_t.setdefault(e["target"], []).append(e["source"])
-    return {t: sorted(ss) for t, ss in by_t.items() if len(ss) >= 2}
-
-
 def run_link_consistency_gate(client, graph, glossary, relations, workers,
                               only=None, prime=True):
     """Gate every outcome with two or more written link accounts
@@ -3959,7 +3695,6 @@ def run_link_consistency_gate(client, graph, glossary, relations, workers,
 # margin" inverted both of its own causes), so inversions are recorded for
 # the whole-case review and never repaired here.
 
-CAUSE_ORDER_GAP = 1
 
 CAUSE_ORDER_SYSTEM = """\
 You will be given an outcome claim Y from a fictional case file and the
@@ -3981,41 +3716,6 @@ the difference is not clear. Fill EVERY field of the structured output:
 reasoning (brief) and pairs — one entry per listed pair, with first and
 second exactly as listed, stronger ("first", "second" or "comparable"),
 and why (one line)."""
-
-
-def link_strength_band(edge):
-    """A causal link's strength as the reader sees it: the higher band of
-    its two q-corrected factors (up, down — the document's band words),
-    or None without factors. (Not the odds ratio up / down = 2^w, the full
-    weight, which named bands the document never shows — s145 opus-20-oct
-    review.)"""
-    up, down = edge.get("up"), edge.get("down")
-    if not up or not down or up == down:
-        return None
-    return max(C.factor_bin_index(max(f, 1 / f))[1]
-               for f in (float(up), float(down)))
-
-
-def cause_order_pairs(graph):
-    """{outcome: [(a, b, stronger)]} for every outcome with two or more
-    causal parents whose strongest and weakest links are at least
-    CAUSE_ORDER_GAP bands apart: each pair of its parents that far apart,
-    with the numerically stronger cause named; ids in sorted order, so the
-    pair's listing never hints at the answer."""
-    by_t = {}
-    for e in graph["edges"]:
-        b = link_strength_band(e)
-        if b is not None:
-            by_t.setdefault(e["target"], {})[e["source"]] = b
-    out = {}
-    for t, bands in by_t.items():
-        ids = sorted(bands)
-        pairs = [(a, b, a if bands[a] > bands[b] else b)
-                 for i, a in enumerate(ids) for b in ids[i + 1:]
-                 if abs(bands[a] - bands[b]) >= CAUSE_ORDER_GAP]
-        if pairs:
-            out[t] = pairs
-    return out
 
 
 def check_cause_order(client, target, tgt_prop, causes, pairs, bands=None):
@@ -4175,52 +3875,6 @@ idle the whole week, against flour it ground that week). Leave links empty when 
 them."""
 
 
-def _descendants(children, a):
-    out, stack = set(), [a]
-    while stack:
-        for y in children.get(stack.pop(), ()):
-            if y not in out:
-                out.add(y)
-                stack.append(y)
-    return out
-
-
-def isolation_ancestors(graph):
-    """{claim id: sorted ancestor ids} over the claims (`claim_links`): a
-    pair with one claim an ancestor of the other is judged only in the
-    descendant's call, so a claim is re-judged whenever ANY ancestor's text
-    changes — not only a parent's."""
-    nodes = [n["id"] for n in graph["nodes"]]
-    par = {n: set() for n in nodes}
-    for s, t in claim_links(graph):
-        if s in par and t in par and s != t:
-            par[t].add(s)
-    return {a: sorted(_descendants(par, a)) for a in nodes}
-
-
-def isolation_contexts(graph):
-    """{claim id: (held, unknown, targets)} over the claims (`claim_links`;
-    reports are left out, so they stay unknown): `held` = the claim's
-    parents, `unknown` = its descendants, `targets` = every other claim —
-    neither a parent, nor a descendant, nor the claim itself. Each a
-    sorted list. By the local Markov property the claim is independent of
-    every target given its parents, whatever its descendants do. A claim
-    with no targets is left out."""
-    nodes = [n["id"] for n in graph["nodes"]]
-    par, ch = {n: set() for n in nodes}, {n: set() for n in nodes}
-    for s, t in claim_links(graph):
-        if s in par and t in par and s != t:
-            par[t].add(s)
-            ch[s].add(t)
-    out = {}
-    for a in nodes:
-        held, below = par[a], _descendants(ch, a)
-        targets = [n for n in nodes if n != a and n not in held and n not in below]
-        if targets:
-            out[a] = (sorted(held), sorted(below), sorted(targets))
-    return out
-
-
 def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S CLAIMS"):
     """The isolation gate's system prompt: the instructions, then THE CASE'S
     CLAIMS — every claim, the question in dispute marked — the same for
@@ -4348,7 +4002,7 @@ def run_isolation_gate(client, graph, glossary, workers, only=None,
     ids; `contexts` is `isolation_contexts(graph)` when the caller already
     has it. Returns (checked claims, failures)."""
     contexts = contexts if contexts is not None else isolation_contexts(graph)
-    hyp = _hypothesis_of(graph)
+    hyp = hypothesis_of(graph)
     system = isolation_case_system(glossary, hyp)
     jobs = {}
     for a, (held, unknown, targets) in contexts.items():
@@ -4430,15 +4084,6 @@ from one of the two entries), carrier_in (the id of the entry holding
 those words) and excludes (true only when the two CANNOT BOTH HOLD — every
 way one holds makes the other false: a mill that stood idle the whole week,
 against flour it ground that week). Leave links empty when nothing links them."""
-
-
-def gated_outcomes(graph):
-    """{gate: [(source, target), …]}: every link each gate claim gates."""
-    out = {}
-    for e in graph["edges"]:
-        for g in _edge_gates(e):
-            out.setdefault(g, []).append((e["source"], e["target"]))
-    return out
 
 
 GATE_ALONE_SYSTEM = """\
@@ -4544,7 +4189,7 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
     hypothesis's text. `only`: the slots to judge. Returns ({slot:
     failures}, judged slots)."""
     contexts = isolation_contexts(graph)
-    hyp = _hypothesis_of(graph)
+    hyp = hypothesis_of(graph)
     system = isolation_case_system(entries, hyp, intro=PLAN_ISOLATION_SYSTEM,
                                    heading="THE PLAN'S ENTRIES")
     jobs = {}
