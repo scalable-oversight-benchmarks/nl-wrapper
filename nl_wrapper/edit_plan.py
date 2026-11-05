@@ -116,6 +116,7 @@ class EditPlanner:
         self.changed = set()            # item keys changed this phase
         self.deferred_seen = set()      # fids deferred at least once
         self.deferred_last = set()      # fids deferred by the latest plan
+        self.passage_tried = set()      # fids whose claims had a passage edit
 
     def _set_cost(self, ts):
         ts = sorted(ts, key=str)

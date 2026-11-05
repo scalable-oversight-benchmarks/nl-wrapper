@@ -1956,3 +1956,28 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
     found = issues.pipeline_issues(res["document"], q)["issues"]
     (gi,) = [i for i in found if i["kind"] == "gate_alone"]
     assert gi["status"] == "unresolved" and "never repairs" in gi["why_open"]  # no "known"
+
+
+def test_every_definition_misfit_kind_has_its_wording():
+    """The writer is told what a misfit means (`decoration._MISFIT`), never
+    shown the raw kind: every kind the definition check emits, the
+    whole-level "not_settled" included (cleanup E6)."""
+    from nl_wrapper import decoration
+    assert {"not_necessary", "not_sufficient", "contradicts", "not_settled"} \
+        <= set(decoration._MISFIT)
+
+
+def test_the_planner_keeps_its_passage_edits_across_a_checkpoint():
+    """`passage_tried` (the findings whose claims already had a passage
+    edit) is saved with the phase, so a resumed phase escalates as the
+    uninterrupted one would (cleanup E6)."""
+    from types import SimpleNamespace
+
+    from nl_wrapper import decoration, edit_plan
+    planner = edit_plan.EditPlanner(lambda k: (0,), lambda k: 0)
+    planner.passage_tried.add("restatement_gate:n1->n2")
+    d = SimpleNamespace(phase_rounds={})
+    decoration.Decoration.keep_phase(d, "claims", 1, [], 3, None, planner,
+                                     decoration.Ratchet())
+    assert d.phase_rounds["claims"]["planner"]["passage_tried"] == \
+        ["restatement_gate:n1->n2"]

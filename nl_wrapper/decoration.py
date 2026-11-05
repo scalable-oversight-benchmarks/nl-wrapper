@@ -872,6 +872,10 @@ _MISFIT = {
                        "every part must on its own guarantee the whole"),
     "contradicts": ("the part and the whole cannot both be true as written, "
                     "yet the definition makes them hold together"),
+    # the whole-level misfit (part "*"): the converse fails
+    "not_settled": ("with every part as stated the whole is still open — under "
+                    "AND it could be false with every part true, under OR it "
+                    "could hold with none of them"),
 }
 
 
@@ -2089,9 +2093,18 @@ class Decoration:
                       "text generated (probability-flow 1.x)"]
         resumed = sum(len(v) for v in self.judged.values())
         if resumed:
+            # the report the run had reached; a resume of a resumed run
+            # lists the earlier resumes flat (`earlier`), not nested inside
+            # the previous report
+            prev = dict(self.preload.get("report") or {})
+            before = prev.pop("resumed", None)
+            earlier = []
+            if before:
+                earlier = [*before.get("earlier", []),
+                           {k: before.get(k) for k in ("stage", "judged_items")}]
             self.report["resumed"] = {
                 "stage": self.preload.get("stage"), "judged_items": resumed,
-                "previous_report": self.preload.get("report") or {}}
+                "previous_report": prev, **({"earlier": earlier} if earlier else {})}
         # stamp every logged LLM call with the stage/round it belongs to
         self._setctx = getattr(client, "set_context", lambda *_: None)
         self.glossary = self.glossary_now()
@@ -2226,7 +2239,8 @@ class Decoration:
              "planner": {"attempts": dict(planner.attempts),
                          "changed": [list(c) for c in planner.changed],
                          "deferred_seen": sorted(planner.deferred_seen, key=str),
-                         "deferred_last": sorted(planner.deferred_last, key=str)}},
+                         "deferred_last": sorted(planner.deferred_last, key=str),
+                         "passage_tried": sorted(planner.passage_tried, key=str)}},
             default=plain))
 
     def checkpoint(self, stage):
@@ -2895,8 +2909,6 @@ class Decoration:
         just these fids (an extra round's deferred work)."""
         planner = planner or edit_plan.EditPlanner(self.plan_cost,
                                                    self.plan_depth)
-        if not hasattr(planner, "passage_tried"):
-            planner.passage_tried = set()
         fixes, dropped = self.fixes(phase, res, dets, gates)
         merged = {fx.fid: fx for fx in edit_plan.merge(fixes)}
         self._blast = (self.blast_radius(gates, self.glossary)
@@ -3037,6 +3049,7 @@ class Decoration:
                                 for g, i in pm.get("changed") or ()}
             planner.deferred_seen |= set(pm.get("deferred_seen") or ())
             planner.deferred_last = set(pm.get("deferred_last") or ())
+            planner.passage_tried |= set(pm.get("passage_tried") or ())
             ratchet.load(saved.get("ratchet"))
             self.say(f"{phase}: resumed after round {k} of at most {cap}")
 
