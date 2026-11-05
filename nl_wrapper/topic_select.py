@@ -15,6 +15,7 @@ import re
 
 from . import slots
 from .schemas import BranchPlan, BranchReplan, EntryAudit, ShapeAudit, Topic
+from .util import ThreadPool
 
 # ── the holistic stage-1 plan (2026-10-27) ─────────────────────────────────
 # One call writes the whole plan against the graph's SLOT SKETCH
@@ -589,8 +590,7 @@ def either_majority(judge, flags):
     still in play: a shape problem (a one-object strand) one reading misses
     is often the one the other names. Returns (confirmed, unconfirmed,
     verdicts)."""
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=2) as ex:
+    with ThreadPool(max_workers=2) as ex:
         v1, v2 = ex.map(judge, (0, 1))
     f1, f2 = set(flags(v1)), set(flags(v2))
     confirmed, split, verdicts = f1 & f2, f1 ^ f2, [v1, v2]
@@ -727,7 +727,6 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
     1 exists for; other definitions are the claim phase's definition gate's.
     The hypothesis's own definition is checked here because the claim phase
     can never repair it whole: the hypothesis is fixed.)"""
-    from concurrent.futures import ThreadPoolExecutor
 
     from . import qc as qc_checks
     ent = slots.check_texts(plan, hypothesis, sk["hyp"])
@@ -748,7 +747,7 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
         say(f"{label} started: {len(only)} slot(s) to judge in parallel, "
             f"the entries' wording audited beside them"
             + (", and the hypothesis's definition" if hd else ""))
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    with ThreadPool(max_workers=3) as ex:
         iso = ex.submit(qc_checks.run_plan_isolation, client, graph, ent,
                         workers, only)
         aud = ex.submit(audit_plan, client, sk, hypothesis, plan, "entries")

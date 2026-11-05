@@ -23,13 +23,13 @@ the run's state and the operations the rows share — one phase engine
 memory (`Ratchet`) — so adding a check is adding a row, not a block."""
 import json
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from . import annotate, catalogue, edit_plan, gating, reasons, slots, strands, structure
 from . import calibration as C
 from . import qc as qc_checks
 from .client import warm_wait
+from .util import ThreadPool
 from .util import pmap as _parallel
 from .util import trunc as _trunc
 
@@ -2749,7 +2749,7 @@ class Decoration:
                                   f"{_trunc(str(e), 110)}")
                 ks = sorted(todo[g.name], key=str)
                 return ks, [gate_error(g, k, note) for k in ks]
-        with ThreadPoolExecutor(max_workers=len(gates)) as ex:
+        with ThreadPool(max_workers=len(gates)) as ex:
             futs = {g.name: ex.submit(run, g) for g in gates}
             results = [(g, futs[g.name].result()) for g in gates]
         checks = {}
@@ -2834,7 +2834,7 @@ class Decoration:
                 note = f"the check failed: {_trunc(str(e), 200)}"
                 return ks, [gate_error(g, k, note) for k in ks]
 
-        with ThreadPoolExecutor(max_workers=len(live) + 1) as ex:
+        with ThreadPool(max_workers=len(live) + 1) as ex:
             reg = ex.submit(self.refresh_register, gl) if register else None
             futs = {g.name: ex.submit(run, g) for g in live
                     if reg is None or g.name not in _REGISTER_GATES}

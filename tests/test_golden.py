@@ -281,10 +281,9 @@ def test_the_sweep_never_repairs(swept_on_a_repaired_checkpoint):
 
 
 @needs_pf
-@pytest.mark.xfail(strict=True, reason="critique §0.7: the context label is the client's, "
-                                       "so the cold read runs under the sweep's label "
-                                       "(fixed by cleanup step E8)")
 def test_the_last_cold_read_is_logged_as_the_review(swept_on_a_repaired_checkpoint):
+    """Critique §0.7, fixed in cleanup E8: the label was the client's, so
+    the cold read, beside the sweep, was logged under the sweep's label."""
     calls = swept_on_a_repaired_checkpoint
     assert all(ctx.startswith("review") for ctx, kind in calls if kind.startswith("review_cold"))
 

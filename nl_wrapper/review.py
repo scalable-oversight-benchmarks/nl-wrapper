@@ -29,7 +29,6 @@ import json
 import math
 import random
 import re
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -61,6 +60,7 @@ from .schemas import (
     ReviewResult,
     StanceList,
 )
+from .util import ThreadPool
 from .util import trunc as _trunc
 
 # ── the catalogue and its limits (spec §6, §7) ─────────────────────────────
@@ -820,7 +820,7 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
 
     todo = list(findings) if only else [f for f in findings if _needs_confirming(f)]
     failed = object()
-    with ThreadPoolExecutor(max_workers=max(1, min(8, workers))) as ex:
+    with ThreadPool(max_workers=max(1, min(8, workers))) as ex:
         res = list(ex.map(lambda f: st.d.try_(f"confirm {f.id}", lambda: judge(f), failed),
                           todo))
     out = {}
@@ -939,7 +939,7 @@ def hybrid_step1(st, doc, plist, leg, cold=None):
     d = st.d
     earlier = earlier_rounds_text(st.history)
     reused = cold is not None
-    with ThreadPoolExecutor(max_workers=2) as ex:
+    with ThreadPool(max_workers=2) as ex:
         f_edit = ex.submit(lambda: d.try_("whole-graph review", lambda: run_review(
             st.client, doc, plist, leg, earlier)))
         f_cold = None if reused else ex.submit(lambda: d.try_(
@@ -1843,7 +1843,7 @@ def permission(st, system, units, progress=None):
     jobs = [p for u in units for p in u
             if _kind(p.action) in ("number", "edge_text", "restricted", "structure")]
     failed = object()
-    with ThreadPoolExecutor(max_workers=max(1, min(8, d.workers))) as ex:
+    with ThreadPool(max_workers=max(1, min(8, d.workers))) as ex:
         res = list(ex.map(lambda p: d.try_(f"permission {p.finding.id}",
                                            lambda: ask_saving(p), failed), jobs))
     for p, r in zip(jobs, res):
@@ -3672,7 +3672,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
         if progress and out is not None:
             progress.put_state(key, out)
         return out
-    with ThreadPoolExecutor(max_workers=2) as ex:
+    with ThreadPool(max_workers=2) as ex:
         f_sweep = ex.submit(saved_or, "sweep", lambda: sweep(st))
         # the last round's cold review after the edits feeds the outsider
         # issues file: it reads at high effort (COLD_KIND_LAST)

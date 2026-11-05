@@ -44,6 +44,7 @@ clearly at construction if it is missing.
 """
 from __future__ import annotations
 
+import contextvars
 import csv
 import hashlib
 import os
@@ -78,6 +79,19 @@ LOG_FIELDS = [
     # timeouts and rate-limit waits, and the error a failed call raised
     "notional_usd", "effort", "retries", "timeouts", "waited_s", "error",
 ]
+
+
+#: the stage/round label of the calls made in the current context (thread,
+#: or a util.ThreadPool task): `set_context` sets it, the call log reads it
+_CALL_CONTEXT = contextvars.ContextVar("nl_wrapper_call_context", default=None)
+
+
+def call_context(default=""):
+    """The current context's call label (`LLMClient.set_context`), or
+    `default` when none was set here. A backend outside this package (the
+    harness's client) stamps its log rows with it."""
+    v = _CALL_CONTEXT.get()
+    return default if v is None else v
 
 
 def csv_log_row(path, lock, row):
@@ -382,15 +396,18 @@ class LLMClient:
     def set_context(self, label):
         """Stamp subsequent logged calls with a pipeline stage/round label
         (e.g. "claims:1", "texts:repair-2") so call logs can be analyzed
-        per stage and per QC round."""
+        per stage and per QC round. The label is the calling context's
+        (`call_context`): work handed to a `util.ThreadPool` carries it,
+        and a label set in one thread does not relabel another's calls."""
         self._context = str(label)
+        _CALL_CONTEXT.set(str(label))
 
     def _log(self, **row):
         if not self.log_path:
             return
         row.setdefault("provider", self.provider)
         row.setdefault("model", self.model)
-        row.setdefault("context", self._context)
+        row.setdefault("context", call_context(self._context))
         csv_log_row(self.log_path, self._log_lock, row)
 
     def _log_structured_failure(self, kind, system, user, agent, err):

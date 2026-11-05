@@ -31,7 +31,6 @@ graph's summary."""
 import glob
 import json
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,6 +38,7 @@ from . import layout as L
 from . import runner
 from . import settings as S
 from .settings import ConfigError
+from .util import ThreadPool
 
 #: settings one process can hold only once: every graph of a set must agree
 PROCESS_WIDE = (("advanced", "effort_by_kind"), ("advanced", "timeout_by_kind"),
@@ -185,7 +185,7 @@ def execute_set(sc, log=print):
                 return {**row, "status": "failed", "error": f"{type(e).__name__}: {e}"}
 
     width = sc.graphs_at_once or len(sc.runs)
-    with ThreadPoolExecutor(max_workers=max(1, width)) as ex:
+    with ThreadPool(max_workers=max(1, width)) as ex:
         futs = {name: ex.submit(one, name, cfg) for name, cfg in sc.runs}
         for name, f in futs.items():
             rows[name] = {"name": name, **f.result()}

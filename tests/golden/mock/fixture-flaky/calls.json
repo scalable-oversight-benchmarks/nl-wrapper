@@ -1001,18 +1001,18 @@
  ],
  [
   "review_cold",
-  "claims:1",
-  "",
-  "79b17c406bb1",
-  "501938c61b45",
-  "b7c0dbbbb450"
- ],
- [
-  "review_cold",
   "review:1",
   "",
   "79b17c406bb1",
   "72b7cf0ae088",
+  "b7c0dbbbb450"
+ ],
+ [
+  "review_cold",
+  "review:cold",
+  "",
+  "79b17c406bb1",
+  "501938c61b45",
   "b7c0dbbbb450"
  ],
  [

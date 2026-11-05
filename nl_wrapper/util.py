@@ -1,4 +1,5 @@
 """Shared plumbing helpers."""
+import contextvars
 import random
 import threading
 import time
@@ -75,6 +76,16 @@ def call_slot():
         yield
 
 
+class ThreadPool(ThreadPoolExecutor):
+    """A ThreadPoolExecutor whose tasks run in a copy of the submitting
+    thread's context (contextvars): the call label (`client.call_context`)
+    set where the work is handed out holds in its workers, and a label one
+    worker sets stays its own (stage 3's sweep beside the cold read)."""
+
+    def submit(self, fn, /, *args, **kwargs):
+        return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
+
+
 def pmap(thunks, workers, prime=False):
     """Run {key: callable} concurrently; return {key: result}. Exceptions
     propagate on .result(). Safe for the LLM fan-out: the client builds a
@@ -102,8 +113,7 @@ def pmap(thunks, workers, prime=False):
         k0, fn0 = items[0]
         out[k0] = _run(fn0)
         items = items[1:]
-    with ThreadPoolExecutor(max_workers=max(1, min(workers,
-                                                   len(items)))) as ex:
+    with ThreadPool(max_workers=max(1, min(workers, len(items)))) as ex:
         futs = {ex.submit(_run, fn): k for k, fn in items}
         for f in as_completed(futs):
             out[futs[f]] = f.result()
