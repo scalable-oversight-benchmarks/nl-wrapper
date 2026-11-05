@@ -23,6 +23,8 @@ import re
 import sys
 from pathlib import Path
 
+from nl_wrapper.client import DEFAULT_MODEL
+
 #: the example's graph — the shape its slot lines describe: m and k act on
 #: the hypothesis directly, r reaches it through k; x is its consequence,
 #: with c a co-cause on no path; z follows x, and g gates the link x -> z
@@ -36,7 +38,7 @@ EXAMPLE_GRAPH = {
               {"source": "c", "target": "x", "lr": 2.0},
               {"source": "x", "target": "z", "lr": 2.0, "gate_id": "g"}]}
 
-PRODUCTION_MODEL = "claude-opus-5"
+PRODUCTION_MODEL = DEFAULT_MODEL
 PRODUCTION_CLIENT = "claude_code_harness.nl_client:ClaudeCodeClient"
 
 

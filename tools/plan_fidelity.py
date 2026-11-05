@@ -41,7 +41,9 @@ from typing import List
 
 from pydantic import BaseModel
 
-PRODUCTION_MODEL = "claude-opus-5"
+from nl_wrapper.client import DEFAULT_MODEL
+
+PRODUCTION_MODEL = DEFAULT_MODEL
 PRODUCTION_CLIENT = "claude_code_harness.nl_client:ClaudeCodeClient"
 KIND = "qc_plan_fidelity"
 

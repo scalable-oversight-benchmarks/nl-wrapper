@@ -31,11 +31,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from nl_wrapper import decorated, ranking  # noqa: E402
+from nl_wrapper.client import DEFAULT_MODEL  # noqa: E402
 from nl_wrapper.schemas import LinkRanking  # noqa: E402
 from nl_wrapper.util import pmap  # noqa: E402
 
 PRODUCTION_CLIENT = "claude_code_harness.nl_client:ClaudeCodeClient"
-PRODUCTION_MODEL = "claude-opus-5"
+PRODUCTION_MODEL = DEFAULT_MODEL
 DOCUMENT_NAMES = ("decorated-causal-graph.json", "decorated.causal-graph.json")
 KIND = "qc_ranking"
 

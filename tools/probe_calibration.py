@@ -58,6 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from nl_wrapper import calibration as C  # noqa: E402
 from nl_wrapper import describe, pf_core, qc  # noqa: E402
+from nl_wrapper.client import DEFAULT_MODEL  # noqa: E402
 from nl_wrapper.schemas import (  # noqa: E402
     CredenceEstimate,
     EvidenceEstimate,
@@ -71,7 +72,7 @@ FAMILIES = ("credence", "relation", "gate", "evidence")
 #: the production judge: Opus through the harness, at the client's default
 #: (production) effort
 PRODUCTION_CLIENT = "claude_code_harness.nl_client:ClaudeCodeClient"
-PRODUCTION_MODEL = "claude-opus-5"
+PRODUCTION_MODEL = DEFAULT_MODEL
 VARIANTS = ("template", "generated", "composed")
 #: the default variants; `composed` (template + generated text, the item's
 #: `description` as a reader of the document sees it) on request

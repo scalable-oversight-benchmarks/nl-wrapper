@@ -59,8 +59,12 @@ from .util import call_slot, call_with_retries
 # provider -> its default model + the env var holding its key. The orchestral
 # llm class itself is resolved lazily in _resolve_llm_cls (keeps `import
 # nl_wrapper` cheap and avoids importing orchestral in mock/offline runs).
+#: the model every call uses unless a run or a task names another (the
+#: settings' run.model, the tools' production model)
+DEFAULT_MODEL = "claude-opus-5"
+
 PROVIDERS = {
-    "anthropic": {"default_model": "claude-opus-5", "env_key": "ANTHROPIC_API_KEY"},
+    "anthropic": {"default_model": DEFAULT_MODEL, "env_key": "ANTHROPIC_API_KEY"},
 }
 DEFAULT_PROVIDER = "anthropic"
 
@@ -267,7 +271,7 @@ class LLMClient:
 
     Args:
         provider: ``"anthropic"`` (the only provider).
-        model: model id; defaults to ``claude-opus-5``.
+        model: model id; defaults to ``DEFAULT_MODEL``.
         effort: reasoning effort, sent as the adaptive-thinking
             ``output_config`` effort.
         mock: offline stub ``fn(kind, schema, system, user)``; when set, no API
@@ -520,7 +524,7 @@ def _to_text(out):
 # from "default". A different model for one task goes through per-task
 # routing (`models=` / --models).
 DEFAULT_MODELS = {
-    "default": "anthropic/claude-opus-5",
+    "default": f"anthropic/{DEFAULT_MODEL}",
 }
 
 #: every call kind: (its routing task, its reasoning effort). The task is a

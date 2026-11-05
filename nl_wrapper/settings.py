@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import layout as L
+from .client import DEFAULT_MODEL
 
 BACKENDS = ("claude-code", "api", "mock")
 EFFORTS = ("low", "medium", "high")
@@ -40,7 +41,7 @@ class Run:
                       "(through claude-code-harness), the Anthropic API, the offline "
                       "oracle mock, or any backend registered with the runner "
                       f"[{' | '.join(BACKENDS)}]")
-    model: str = _f("claude-opus-5", "the model for every call")
+    model: str = _f(DEFAULT_MODEL, "the model for every call")
     fallback_model: str = _f("claude-sonnet-5", "claude-code: a call the model refuses is "
                              "asked once of this model ('' = none)")
     effort: str = _f("medium", "reasoning effort for every call kind without its own",
