@@ -215,15 +215,15 @@ def _seq(kind, seq):
 
 
 def test_factor_verdict_one_band_passes_two_bands_fails():
-    assert qc._factor_verdict(4.0, FIRM_UP) == (None, None)        # substantial
-    assert qc._factor_verdict(10.0, FIRM_UP) == (None, None)       # dramatic
-    kind, note = qc._factor_verdict(3.0, FIRM_UP)                  # moderate
+    assert qc.factor_verdict(4.0, FIRM_UP) == (None, None)        # substantial
+    assert qc.factor_verdict(10.0, FIRM_UP) == (None, None)       # dramatic
+    kind, note = qc.factor_verdict(3.0, FIRM_UP)                  # moderate
     assert kind == "magnitude" and "2 bands" in note
-    kind, _ = qc._factor_verdict(25.0, FIRM_UP)                    # overwhelming
+    kind, _ = qc.factor_verdict(25.0, FIRM_UP)                    # overwhelming
     assert kind == "magnitude"
     # the reviewed miss: gold LR+ 2.55 ("moderate") read as 8.5 ("dramatic")
-    assert qc._factor_verdict(8.5, 2.55)[0] == "magnitude"
-    assert qc._factor_verdict(4.0, 2.55) == (None, None)
+    assert qc.factor_verdict(8.5, 2.55)[0] == "magnitude"
+    assert qc.factor_verdict(4.0, 2.55) == (None, None)
 
 
 MISS = (MISS_UP, MISS_DOWN)
@@ -307,7 +307,7 @@ def test_evidence_gate_tolerance(reads, n_calls, fails):
     (0.68, 1.4, "magnitude"),       # not a probability
 ])
 def test_credence_verdict(gold, guess, kind):
-    assert qc._credence_verdict(guess, gold)[0] == kind
+    assert qc.credence_verdict(guess, gold)[0] == kind
 
 
 @pytest.mark.parametrize("probs, outcome", [
