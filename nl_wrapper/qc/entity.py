@@ -1,6 +1,12 @@
 """The case's entity register: one judged extraction of the case's named
 things, then deterministic rules over it (shared report sources, conflict
-pairs, name warnings, the cluster check's hints)."""
+pairs, name warnings, the cluster check's hints).
+
+A name-matching net cannot see that three names are one group, or that one
+source sourced three reports under three names (D-25). One call lists every
+named or specifically described thing with its aliases merged; the rules
+here then read the register.
+"""
 import re
 
 ENTITY_REGISTER_SYSTEM = """\
@@ -56,9 +62,7 @@ def _tag_node(tag):
 def entity_shared_sources(register):
     """One failure per entity (not of the shared scene) that is the SOURCE
     of reports on two or more claims ([nX/source] mentions). A PLACE is
-    where a source is, never the source itself (s145 opus-29-oct, Meridian:
-    "Cardiff" in a grocer's and a newspaper's source lines was the one
-    shared source left as a residual)."""
+    where a source is, never the source itself (D-25)."""
     out = []
     for e in (register.entities if register else []):
         if e.setting or str(e.kind or "").strip().lower() == "place":
@@ -87,8 +91,8 @@ def conflict_tags(c, ids):
 def own_report_counter(c, ids, lowers):
     """Whether a register conflict is a claim against its OWN report where
     that report lowers the claim (`lowers`: the claims whose report on file
-    lowers their odds) — counter-evidence by design, no conflict (s437 and
-    Junction 9 reviews). One whose report should raise its claim stays."""
+    lowers their odds) — counter-evidence by design, no conflict (D-25).
+    One whose report should raise its claim stays."""
     tags = conflict_tags(c, ids)
     claims = {_tag_node(t) for t in tags}
     return (len(claims) == 1 and any(t.endswith("/evidence") for t in tags)
@@ -98,10 +102,8 @@ def own_report_counter(c, ids, lowers):
 def conflict_pairs(register, ids):
     """{frozenset of two claims: note} for every register conflict that
     sets two DIFFERENT claims (or their reports) against each other — the
-    hints the "cannot both hold" questions get (the isolation gate for an
-    unlinked pair, the restatement gate for a linked one). s437: the
-    register named the proxy poll against the polling-day hall in its first
-    reading; no check heard it."""
+    hints the "cannot both hold" questions get (the isolation check for an
+    unlinked pair, the restatement check for a linked one). D-25."""
     out = {}
     for c in (register.conflicts if register else []):
         claims = sorted({_tag_node(t) for t in conflict_tags(c, ids)})

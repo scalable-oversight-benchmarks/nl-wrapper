@@ -1,7 +1,18 @@
 """The isolation checks: a claim says nothing beyond its causes about the
 claims the graph leaves unconnected to it (stage 2's isolation check,
 stage 1's per-slot plan isolation), and a gate acts only on how its link's
-cause acts, never on the outcome alone (gate alone)."""
+cause acts, never on the outcome alone (gate alone).
+
+Isolation is the local Markov property (D-24): every claim is independent
+of its non-descendants given its parents. Over the CLAIMS (reports stay
+unknown: the check runs in the claim phase, before any report exists), for
+each claim A: its parents are HELD (known either way), its descendants stay
+UNKNOWN, and every other claim is a target. A judge that finds A and a
+target informing each other has found a link the graph lacks. One call per
+claim, all its targets at once; each (A, target) pair decided by
+`majority`. A confirmed link is a finding (rewrite the claim whose text
+carries it); an unconfirmed one is advisory.
+"""
 
 from .. import gating
 from ..util import pmap as _pmap
@@ -303,8 +314,7 @@ reason."""
 
 def check_gate_alone(client, g, s, t, texts, effect, kind="plan_gate_alone"):
     """Does gate g, apart from changing how s acts on t, move t by itself?
-    One dedicated judgment (`GATE_ALONE_SYSTEM`, tuned on 28 reviewed gates
-    2026-11-05, docs/gate-outcome-plan-check.md), decided by `majority`.
+    One dedicated judgment (`GATE_ALONE_SYSTEM`, D-30), decided by `majority`.
     `texts` {id: text}; `effect` the gate's change (removed / weakened /
     strengthened / reversed). Returns [] or one finding row in the
     isolation shape (`check_isolation`): confirmed, or advisory when the

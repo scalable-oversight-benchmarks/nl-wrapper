@@ -1,7 +1,18 @@
 """The definition checks: a definition's parts must fit its rule read
 plainly (AND: the whole only when every part holds; OR: whenever any
 does), no two parts one fact; and no part's text may reveal anything about
-the other parts (the judged part-text check)."""
+the other parts (the judged part-text check).
+
+A definitional whole's parts are revealed one at a time, so each part's
+text must speak only of ITS OWN part and the whole: pointing at the
+existence, number or content of any other part leaks the definition's
+structure before those parts are revealed. A part may still say what it
+does and does not settle about the whole (AND: the whole cannot hold
+without it, it does not by itself make the whole true; OR: it suffices,
+the whole can hold without it): that is the operator's meaning for this
+one part, not a pointer at another. The deterministic screen for it is
+`text_screens.constituent_leaks`.
+"""
 import re
 import textwrap
 
@@ -20,11 +31,7 @@ _CONSTITUENT_RULES = {
 }
 
 
-#: the definition gate's questions, read plainly (calibrated 2026-10-29 on
-#: built controls: the old exception hunt — "name the most ordinary
-#: circumstance…" — flagged 3 of 5 textbook-sound definitions, with or
-#: without a strict bar for "ordinary"; these questions flagged none and
-#: caught 6 of 6 planted faults)
+#: the definition check's questions, read plainly # D-29
 _DEFINITION_PART_Q = {
     "and": ("For each part: is the whole true ONLY WHEN this part is true? "
             "Answer holds=false when, read plainly, the whole could be true "

@@ -1,7 +1,23 @@
 """The checks of link accounts: the mechanism check (an account is about its
 two claims as stated and gives a way the cause brings the outcome about),
 link consistency (one outcome's accounts read together), and the cause
-order (an outcome's causes ranked by the claims against their links)."""
+order (an outcome's causes ranked by the claims against their links).
+
+- The mechanism check (D-21): the edge check reads an account for its
+  strength, blind; this one asks whether it is about its two claims as
+  stated and gives a way the cause acts. One call per account.
+- Link consistency (D-22): two accounts of one outcome can each pass and
+  still take opposite views of one unstated fact. One call per outcome
+  with two or more written accounts; a conflicting pair rewrites both.
+- The cause order (D-23): the numbers fix how strongly each cause moves
+  its outcome, and the claims imply a strength of their own. An absolute
+  strength is no fair question (context legitimately changes it); a
+  COMPARISON of two causes of one outcome is. Every outcome whose
+  strongest and weakest links are at least CAUSE_ORDER_GAP bands apart is
+  a candidate, and every pair of its causes that far apart is asked. A
+  judge that ranks the numerically weaker cause clearly stronger is an
+  inversion: recorded for the whole-case review, never repaired.
+"""
 
 from .. import calibration as C
 from ..util import pmap as _pmap

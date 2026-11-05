@@ -304,7 +304,7 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
       - n-gram windows made of pure stop/register tokens, or occurring
         verbatim in `exempt_texts`.
 
-    Severity — calibrated on the pilot's 50 real glossaries: a failure
+    Severity (D-27): a failure
     needs BOTH a cross-branch pair (different strands under `strand_of`,
     the pipeline's node -> strand-label map — pf's cluster tags when the
     document carries them; without a map, no undirected link path avoiding

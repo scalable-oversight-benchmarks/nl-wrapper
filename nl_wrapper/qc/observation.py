@@ -1,6 +1,14 @@
 """The observation check: a claim's report must bear on its own claim only
 (not on another claim once its own is settled), and must not merely
-restate, deny or say nothing about it; with the screening judge."""
+restate, deny or say nothing about it; with the screening judge.
+
+The instrument reads on ITS claim only (D-19): an observation that cites,
+presupposes or is produced by a LINKED claim (a cause, an effect, a fellow
+part or the whole, a gate on one of its edges) re-correlates channels the
+graph treats as separate, and a reveal of the observation leaks the linked
+claim. Nor may it merely RE-ASSERT its own claim: the check's second
+question, asked of every observation.
+"""
 
 from .. import calibration as C
 from ..util import pmap as _pmap
@@ -97,12 +105,7 @@ def observation_case_system(case):
     return "\n".join(lines)
 
 
-#: SCREENING OFF, the focused judge (2026-10-29). As one question of six
-#: in the observation judgment it caught 1 of the 5 reports two s145
-#: reviews found bearing beyond their claims (opus-29-oct; Pier 9's
-#: molasses certificate passed as speaking "only through n13"); asked
-#: alone, under both suppositions, with the question in dispute named, 3
-#: and a partial.
+#: SCREENING OFF, the focused judge # D-34
 SCREENING_SYSTEM = """\
 You are checking one REPORT ON FILE from a fictional case file. A report is
 evidence about ONE claim — its own claim, named in the request. The case's

@@ -1,6 +1,14 @@
 """The judged checks of a text's numbers: a link's two odds factors (the
 edge check), a gate text's factors and claimed effect, a report's factor
-(the evidence check), a claim's starting credence."""
+(the evidence check), a claim's starting credence.
+
+A starting credence: a blurb carries a claim's starting credence in words
+(reasons.CREDENCE_SYSTEM: the band word or a close equivalent, as a
+sourceless stance). The judge reads the claim and the blurb, no numbers,
+and states the one probability it conveys. The credence bands are few and
+wide, so the pass rule is the gold's own band, or within CREDENCE_TOL of
+the exact number (slack at a band edge: 0.62 read as 0.58 passes).
+"""
 import math
 
 from .. import calibration as C
@@ -74,8 +82,7 @@ def edge_case_system(glossary):
 #: tolerance for a recovered factor: ±1 bin of the (PROVISIONAL) factor
 #: banding (see calibration), for every factor gate — the edge gate's
 #: entries, its implied-odds-ratio backup and magnitude confirm, the
-#: gate-text gate, and the evidence gate on a report on file. Two bands let
-#: a "noticeable" report whose text read "firm" pass (ruling 2026-10-13).
+#: gate-text check, and the evidence check on a report on file # D-32
 FACTOR_BIN_TOL = 1
 
 
@@ -428,9 +435,7 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
     the right direction, as the edge gate's factors must. Decided by
     `majority` (a pass costs one call); the graded value is the median of
     the judgments that missed. Returns None on pass, else a failure dict
-    (advisory when not confirmed). (A report without a factor, whose two
-    row probabilities were graded instead, cannot occur on pf 1.x graphs:
-    removed 2026-11-06.)"""
+    (advisory when not confirmed). D-33."""
     from ..describe import quote
     from ..schemas import EvidenceFactorEstimate
     user = f"{quote(claim_prop)}: {text}"

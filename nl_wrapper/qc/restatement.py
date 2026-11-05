@@ -1,7 +1,11 @@
 """The restatement check: a linked cause and outcome (or a part and its
 whole) must be two different facts, and the cause something that can bring
 the outcome about; with the exception combinations (`_EXCEPTIONS`) and
-the near-certain band that licenses entailment wording."""
+the near-certain band that licenses entailment wording.
+
+The check needs only the two propositions, no account, so it also
+covers edges the edge check cannot see (unreasoned ones). D-16.
+"""
 
 from .. import calibration as C
 from ..schemas import RestatementVerdict
@@ -393,10 +397,7 @@ def check_constitutive_pair(client, edge, src_prop, tgt_prop, op="and"):
     """Blind-judge one (part, whole) pair of a constitutive group for
     same-level paraphrase (the definition
     licenses closeness, not rewording). Told the operator: under OR, one
-    member of a closed set the whole names is no rewording (2026-11-04:
-    every closed OR rewording tested — charges B/C, officers B2/C2, the
-    prompt's own examples — had one part flagged about half the time,
-    worded no differently from the part that passed). Returns None on
+    member of a closed set the whole names is no rewording (D-36). Returns None on
     pass, else a failure dict with kind="rewording" (same routing as
     restatement)."""
     user = (f"Rule: {_PAIR_RULE.get(op, _PAIR_RULE['and'])}\n"

@@ -1,5 +1,11 @@
 """The judged checks' shared helpers: a guarded judge call, the majority of
-judgments, the vote tally and the hint line."""
+judgments, the vote tally and the hint line.
+
+The judgment rule every check follows (D-15): one judgment; if it flags,
+a second; if both flag, the finding is CONFIRMED (2 calls); if they split,
+a third decides. A pass costs one call, and no single judgment ever
+repairs anything: an unconfirmed finding is reported as advisory.
+"""
 
 
 

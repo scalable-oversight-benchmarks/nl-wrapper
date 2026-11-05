@@ -1,7 +1,24 @@
 """The independence checks: co-parent causes (the God-test, both
 polarities), gate families (a gated link's cause against its gates), and
 the cluster check (a recall-tuned screen of each strand pair, its flags
-confirmed by the pairwise coupling judge)."""
+confirmed by the pairwise coupling judge).
+
+Gate families: in the target's CPT a gate on the S -> T edge is a
+co-parent of T with S, so the family {S} + gates must be MARGINALLY
+independent (they interact only once T is conditioned on). The co-parent
+check never sees the family as such, and the anchor nets exempt its pairs
+(`gate_head_pairs`: the gate must engage the gated inference's machinery,
+so surface overlap is sanctioned); this check is the judged one those
+exemptions defer to.
+
+The coupling judge: a pair of claims in DIFFERENT strands whose content
+couples them directly (contradiction, entailment, a shared instrument or
+unstated condition), so that revealing one moves a reader's prior on the
+other through a channel the graph does not model. The cluster check
+screens every cross-strand pair a strand pair at a time (D-18); a pair its
+screen flags is confirmed by the coupling judge (no standalone coupling
+check: D-17). O(strand-pairs) per graph.
+"""
 
 from .. import gating
 from ..schemas import CouplingVerdict, IndependenceVerdict, StrandScreen
@@ -347,12 +364,11 @@ def run_gate_family_check(client, graph, glossary, workers, only=None,
     return list(jobs), [f for f in res.values() if f]
 
 
-# The two framings of a judged pair (ruling 2026-10-08, side-aware
-# framings). Over the full DAG a cause of the hypothesis and an effect of
-# it, or two of its effects, are never judged (their dependence through
-# the hypothesis is modelled), so a candidate pair either shares an
-# outcome both strands act on, or nothing joins them at all: two claims
-# the case treats as UNRELATED. Each framing is the pair's relation to
+# The two framings of a judged pair (D-28). Over the full DAG a cause of
+# the hypothesis and an effect of it, or two of its effects, are never
+# judged (their dependence through the hypothesis is modelled), so a
+# candidate pair either shares an outcome both strands act on, or nothing
+# joins them at all: two claims the case treats as UNRELATED. Each framing is the pair's relation to
 # the case (`_COUPLING_MEET_*`) and the operative test (`_COUPLING_TEST_*`).
 _COUPLING_MEET_SHARED = (
     "plus the single claim where those strands meet — the outcome both strands\n"
@@ -385,8 +401,9 @@ _COUPLING_TEST_UNRELATED = (
     "concretely.")
 
 
-_COUPLING_FRAMES = {"shared_outcome": (_COUPLING_MEET_SHARED, _COUPLING_TEST_SHARED),
-                    "unrelated": (_COUPLING_MEET_UNRELATED, _COUPLING_TEST_UNRELATED)}
+_COUPLING_FRAMES = {
+    "shared_outcome": (_COUPLING_MEET_SHARED, _COUPLING_TEST_SHARED),
+    "unrelated": (_COUPLING_MEET_UNRELATED, _COUPLING_TEST_UNRELATED)}
 
 
 def coupling_system(relation="shared_outcome"):

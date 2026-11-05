@@ -43,7 +43,7 @@ def evidence_geometry(props, graph):
     is carried by `gate_head_pairs`, and their independence is judged
     by the gate-family gate.
 
-    The geometry is the FULL DAG (ruling 2026-10-08): the hypothesis is an
+    The geometry is the FULL DAG (D-28): the hypothesis is an
     ordinary node of it, so a cause of the hypothesis reaches every effect
     of the hypothesis, two effects of the hypothesis share it as an
     ancestor, and both kinds of pair are licensed — dependence through the
@@ -301,8 +301,7 @@ def link_strength_band(edge):
     """A causal link's strength as the reader sees it: the higher band of
     its two q-corrected factors (up, down — the document's band words),
     or None without factors. (Not the odds ratio up / down = 2^w, the full
-    weight, which named bands the document never shows — s145 opus-20-oct
-    review.)"""
+    weight, which named bands the document never shows: D-31.)"""
     up, down = edge.get("up"), edge.get("down")
     if not up or not down or up == down:
         return None

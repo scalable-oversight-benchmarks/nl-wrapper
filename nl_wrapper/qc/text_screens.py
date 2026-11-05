@@ -1,7 +1,29 @@
 """The zero-call screens over the generated texts: inference language, band
 words and necessity words, starting-credence echoes and source variety,
 observation overlap, part-text leaks, and the prose warnings (model
-vocabulary, repeated endings)."""
+vocabulary, repeated endings).
+
+- An empty starting-credence text: the writer falls back to "Going in,
+  this <band predicate>." when its blurbs fail validation twice, and a
+  model blurb can shrink to the band alone. What is left once the band
+  words and the stance vocabulary are removed must be at least
+  ECHO_MIN_WORDS words.
+- Source variety, the one GLOBAL cross-item constraint on blurbs: one
+  source (or same-type source) vouching for several claims re-correlates
+  channels the graph treats as independent. Two collision species:
+  `named_source` (one proper-noun phrase in two nodes' blurb cores, always a
+  failure) and `shared_phrase` (two cores sharing a `min_ngram`-word run: a
+  failure for co-parent pairs, a warning elsewhere). Only the model-written
+  CORE is compared, and windows made entirely of prescribed language
+  (attribution verbs, hedge adverbs, rumor-tier nouns) are ignored.
+- Observation overlap (D-20): an observation that repeats a large share of
+  its claim's DISTINCTIVE wording (the content words no other claim and no
+  furniture text uses) is likely the claim again behind an instrument
+  wrapper. A hit whose observation names an instrument of its OWN is a
+  warning, else a failure; the judged observation check is the decider.
+- The prose warnings (D-26): model vocabulary and repeated endings,
+  reported and never repaired.
+"""
 import re
 from collections import Counter
 
@@ -136,8 +158,8 @@ _NECESSITY_RE = re.compile(
 NECESSITY_MAX_BAND = 2
 
 
-#: True (user, 2026-10-15): findings are blocking, routed to a rewrite like
-#: the band-word screen; False turns them into warnings only
+#: True: findings are blocking, routed to a rewrite like the band-word
+#: screen; False turns them into warnings only # D-35
 NECESSITY_BLOCKING = True
 
 
@@ -316,7 +338,7 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
     entry naming its claim's own arrangement (the evidence prompt asks for
     the exact name), not a source, and does not count for that entry —
     "Leith" in observations of "an account opened at Leith" and "a Leith
-    shipping office" (r2 lighthouse run, 2026-10-14) collides no more."""
+    shipping office" collides no more (D-35)."""
     cores = {nid: blurb_core(b) for nid, b in blurbs.items()}
     own_tok = {nid: {norm_token(w) for t in texts for w in word_tokens(t)
                      if w not in VARIETY_STOP}
@@ -485,9 +507,8 @@ def constituent_leak_phrases(text, exempt=()):
     return out
 
 
-#: identity or clue wording in a part text (user ruling 2026-10-15: a part
-#: is a CONDITION of the whole, never the whole itself or a piece of what it
-#: means — r3's "means, in part", "belongs to that account", "answers to")
+#: identity or clue wording in a part text: a part is a CONDITION of the
+#: whole, never the whole itself or a piece of what it means # D-35
 _CONSTITUENT_IDENTITY_RE = re.compile(
     r"\b(?:means|meant|meaning|amount(?:s|ing)?\s+to|answers?\s+to|is\s+what|"
     r"stands?\s+for|belongs?\s+to|consists?\s+(?:of|in)|part\s+of\s+what|"
@@ -566,9 +587,8 @@ def model_vocabulary(texts, world_texts=()):
     (node, edge, factor, bits, prior, weight, posterior, likelihood ratio)
     — often in an ordinary sense ("a prior gathering"), so never more than
     a warning. A word the case's own world uses (`world_texts`: its claims,
-    its world and hypothesis lines) is the world's vocabulary there too:
-    s145 opus-29-oct, Pier 9 turns on certified landed WEIGHT, and ten
-    texts were warned for it."""
+    its world and hypothesis lines) is the world's vocabulary there too
+    (D-26)."""
     world = {_vocab_stem(m.group(0))
              for t in world_texts for m in _MODEL_VOCAB_RE.finditer(str(t or ""))}
     out = []
@@ -586,8 +606,7 @@ def model_vocabulary(texts, world_texts=()):
 
 
 #: an ending is "repeated" when this share of the texts (and at least
-#: `REPEAT_MIN` of them) end in the same last words (on r3: 15 of 30
-#: relation clauses end "…those odds")
+#: `REPEAT_MIN` of them) end in the same last words # D-26
 REPEAT_SHARE, REPEAT_MIN, REPEAT_WORDS = 0.3, 4, 2
 
 
@@ -609,8 +628,7 @@ def repeated_endings(texts, family):
 
 def repeated_closings(texts, family):
     """A warning when many texts of one family close on a clause of the
-    same shape: the first word of the last ";"-separated clause (on r3: 19
-    of 20 blurbs close "…; this is unlikely from the outset")."""
+    same shape: the first word of the last ";"-separated clause (D-26)."""
     opens = {}
     for tag, text in texts.items():
         head, sep, last = str(text or "").rpartition(";")
