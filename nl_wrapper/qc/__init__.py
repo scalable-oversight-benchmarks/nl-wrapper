@@ -14,7 +14,6 @@ import math
 import re
 import textwrap
 from collections import Counter
-from pathlib import Path
 
 from .. import calibration as C
 from .. import gating, pf_core
@@ -26,15 +25,23 @@ from ..schemas import (
     StrandScreen,
 )
 from ..util import pmap as _pmap
-
-
-def _wordlist(name, kind=set):
-    """A word list from nl_wrapper/wordlists/<name>.txt: one word per line;
-    blank lines and `#` comments (what the list is for, where it came from)
-    are skipped."""
-    path = Path(__file__).resolve().parent.parent / "wordlists" / f"{name}.txt"
-    return kind(w for w in (line.strip() for line in path.read_text().splitlines())
-                if w and not w.startswith("#"))
+from .lexical import (  # noqa: F401  (the package's API)
+    _NEGATORS,
+    _PN_LINKS,
+    _PN_STOP,
+    OVERLAP_STOP,
+    PV_CALENDAR,
+    VARIETY_STOP,
+    WORD_RE,
+    content_tokens,
+    content_words,
+    named_words,
+    norm_token,
+    pn_phrases,
+    stem,
+    word_tokens,
+    wordlist,
+)
 
 
 def run_guarded(base, fn):
@@ -50,15 +57,6 @@ def run_guarded(base, fn):
 
 # ── deterministic: negation / restatement between linked claims ────────────
 
-_NEGATORS = {"not", "no", "never", "cannot", "nor", "neither", "without"}
-_WORD_RE = re.compile(r"[a-z0-9']+")
-
-
-def _content_tokens(text):
-    toks = _WORD_RE.findall(str(text).lower().replace("n't", " not"))
-    return [t for t in toks if t not in _NEGATORS], \
-        any(t in _NEGATORS for t in toks)
-
 
 def negation_pairs(graph, glossary, threshold=0.85):
     """Causal edges whose endpoint propositions are near-identical modulo
@@ -72,8 +70,8 @@ def negation_pairs(graph, glossary, threshold=0.85):
         s, t = e["source"], e["target"]
         if s not in glossary or t not in glossary:
             continue
-        st, s_neg = _content_tokens(glossary[s])
-        tt, t_neg = _content_tokens(glossary[t])
+        st, s_neg = content_tokens(glossary[s])
+        tt, t_neg = content_tokens(glossary[t])
         if not st or not tt:
             continue
         a, b = set(st), set(tt)
@@ -220,17 +218,6 @@ _PREPS = {"of", "in", "from", "with", "on", "at", "by", "for", "to",
 _VAGUE_MODIFIERS = {"same", "specific", "particular", "very", "exact"}
 
 
-def _stem(w):
-    w = w.lower().strip("'’-.,;:")
-    if w.endswith(("'s", "’s")):
-        w = w[:-2]
-    if w.endswith("ies") and len(w) > 4:
-        return w[:-3] + "y"
-    if w.endswith("s") and not w.endswith("ss") and len(w) > 3:
-        return w[:-1]
-    return w
-
-
 def dangling_refs(glossary, skip=()):
     """Propositions that do not stand alone: a demonstrative noun phrase
     whose referent is stated in some other node, or "that" before a time
@@ -298,13 +285,13 @@ def _dangling_phrases(text, anchor=""):
             if (first in ("type", "kind", "sort", "class", "nature")
                     and text[:m.start()].rstrip().lower().endswith(" of")):
                 continue                    # reflexive: "canopies of this type"
-        before = {_stem(w) for w in
-                  _WORD_RE.findall((anchor + " " + text[:m.start()]).lower())}
+        before = {stem(w) for w in
+                  WORD_RE.findall((anchor + " " + text[:m.start()]).lower())}
         # a time word anchors at any length ("on the day … that day")
-        if any(_stem(w) in before for w in words
+        if any(stem(w) in before for w in words
                if (len(w) > 3 or timed) and w.lower() not in _VAGUE_MODIFIERS):
             continue                        # anchored
-        if ((timed or _stem(first) in _PERIOD_WORDS)
+        if ((timed or stem(first) in _PERIOD_WORDS)
                 and before & _PERIOD_WORDS):
             continue                        # a period is stated: it refers there
         out.append(" ".join(m.group(0).split()))
@@ -1252,7 +1239,7 @@ def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
 
 ECHO_MIN_WORDS = 3
 
-_ECHO_STOP = _wordlist("echo_stop", frozenset)
+_ECHO_STOP = wordlist("echo_stop", frozenset)
 
 
 def blurb_echoes(cores):
@@ -1290,13 +1277,6 @@ def blurb_echoes(cores):
 # of prescribed language are ignored: register scaffolding — attribution verbs, hedge adverbs, and
 # rumor-tier nouns are HOW a rung talks, not WHICH source is talking.
 
-_PN_STOP = _wordlist("proper_noun_stop")
-_PN_LINKS = {"of", "the", "de", "du", "la", "von", "van"}
-
-# Function words + register scaffolding: a shared window counts only if it
-# contains at least one token OUTSIDE this set and the ladder vocabulary.
-_VARIETY_STOP = _wordlist("variety_stop")
-
 
 def blurb_core(filled):
     """The model-written core of a FILLED blurb (reasons.fill_blurb shape:
@@ -1310,50 +1290,10 @@ def blurb_core(filled):
     return " ".join(s.split())
 
 
-def _pn_phrases(text):
-    """Proper-noun phrases in `text`, normalized to lowercase. A phrase is a
-    run of capitalized tokens (lowercase connectors like 'of' allowed
-    inside); a run that merely starts a sentence counts only when it is
-    longer than one word."""
-    phrases = set()
-    for sent in re.split(r"[.!?]", text):
-        toks = [t.strip(",;:()'\"“”") for t in sent.split()]
-        i = 0
-        while i < len(toks):
-            if toks[i][:1].isupper():
-                j = i + 1
-                while j < len(toks):
-                    if toks[j][:1].isupper():
-                        j += 1
-                    elif (toks[j].lower() in _PN_LINKS and j + 1 < len(toks)
-                          and toks[j + 1][:1].isupper()):
-                        j += 2
-                    else:
-                        break
-                run = [t for t in toks[i:j] if t.lower() not in _PN_STOP]
-                if run and (i > 0 or len(run) > 1):
-                    phrases.add(" ".join(t.lower() for t in run))
-                i = j
-            else:
-                i += 1
-    return phrases
-
-
-def _tokens(text):
-    return re.findall(r"[\w'’%-]+", str(text).lower())
-
-
 def _core_windows(core, n):
     """N-gram windows of a blurb core."""
-    toks = _tokens(core)
+    toks = word_tokens(core)
     return {tuple(toks[j:j + n]) for j in range(len(toks) - n + 1)}
-
-
-def _norm_token(t):
-    for suf in ("'s", "’s"):
-        if t.endswith(suf):
-            t = t[: -len(suf)]
-    return t[:-1] if len(t) > 3 and t.endswith("s") else t
 
 
 def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
@@ -1376,29 +1316,29 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
     "Leith" in observations of "an account opened at Leith" and "a Leith
     shipping office" (r2 lighthouse run, 2026-10-14) collides no more."""
     cores = {nid: blurb_core(b) for nid, b in blurbs.items()}
-    own_tok = {nid: {_norm_token(w) for t in texts for w in _tokens(t)
-                     if w not in _VARIETY_STOP}
+    own_tok = {nid: {norm_token(w) for t in texts for w in word_tokens(t)
+                     if w not in VARIETY_STOP}
                for nid, texts in (own_texts or {}).items()}
 
     def _own(nid, ph):
-        words = [_norm_token(w) for w in ph.split() if w not in _VARIETY_STOP]
+        words = [norm_token(w) for w in ph.split() if w not in VARIETY_STOP]
         return bool(words) and all(w in own_tok.get(nid, ()) for w in words)
     ex_phrases, ex_tokens = set(), set()
     for t in exempt_texts:
-        for ph in _pn_phrases(str(t)):
+        for ph in pn_phrases(str(t)):
             ex_phrases.add(ph)
-            ex_tokens.update(_norm_token(w) for w in ph.split()
-                             if w not in _VARIETY_STOP)
+            ex_tokens.update(norm_token(w) for w in ph.split()
+                             if w not in VARIETY_STOP)
 
     def _furniture(ph):
         return (ph in ex_phrases
-                or any(_norm_token(w) in ex_tokens for w in ph.split()))
+                or any(norm_token(w) in ex_tokens for w in ph.split()))
     vocab = set()
     from ..reasons import FRAME_SUFFIX
-    vocab.update(_norm_token(t) for t in _tokens(FRAME_SUFFIX))
+    vocab.update(norm_token(t) for t in word_tokens(FRAME_SUFFIX))
 
     def prescribed(window):
-        return all(t in _VARIETY_STOP or _norm_token(t) in vocab
+        return all(t in VARIETY_STOP or norm_token(t) in vocab
                    for t in window)
 
     coparents = set()
@@ -1408,7 +1348,7 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
                          ((a, b) for b in ss if b != a)}
     out, seen_pn = [], {}
     for nid in sorted(cores):
-        for ph in sorted(_pn_phrases(cores[nid])):
+        for ph in sorted(pn_phrases(cores[nid])):
             if _furniture(ph) or _own(nid, ph):
                 continue
             first = seen_pn.setdefault(ph, nid)
@@ -1441,12 +1381,6 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
                              f"should differ in kind and phrasing")})
     return out
 
-
-_PV_CALENDAR = {
-    "january", "february", "march", "april", "may", "june", "july",
-    "august", "september", "october", "november", "december", "monday",
-    "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
-}
 
 def _hypothesis_of(graph):
     return pf_core.hypothesis_id(graph.get("nodes") or [])
@@ -1680,20 +1614,20 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
 
     ex_phrases, ex_tokens = set(), set()
     for t in exempt_texts:
-        for ph in _pn_phrases(str(t)):
+        for ph in pn_phrases(str(t)):
             ex_phrases.add(ph)
-            ex_tokens.update(_norm_token(w) for w in ph.split()
-                             if w not in _VARIETY_STOP)
+            ex_tokens.update(norm_token(w) for w in ph.split()
+                             if w not in VARIETY_STOP)
 
     def _exempt(ph):
         words = ph.split()
         # capitalized calendar words are date anchors, not invented entities
-        if all(w in _PV_CALENDAR or w in _VARIETY_STOP for w in words):
+        if all(w in PV_CALENDAR or w in VARIETY_STOP for w in words):
             return True
         return (ph in ex_phrases
-                or any(_norm_token(w) in ex_tokens for w in words))
+                or any(norm_token(w) in ex_tokens for w in words))
 
-    ents = {nid: {ph for ph in _pn_phrases(p) if not _exempt(ph)}
+    ents = {nid: {ph for ph in pn_phrases(p) if not _exempt(ph)}
             for nid, p in props.items()}
     seen_in = Counter()
     for ps in ents.values():
@@ -1702,16 +1636,16 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
 
     ex_wins = set()
     for t in exempt_texts:
-        tk = _tokens(t)
+        tk = word_tokens(t)
         ex_wins |= {tuple(tk[j:j + min_ngram])
                     for j in range(len(tk) - min_ngram + 1)}
 
     def _wins(p):
-        tk = _tokens(p)
+        tk = word_tokens(p)
         return {w for w in (tuple(tk[j:j + min_ngram])
                             for j in range(len(tk) - min_ngram + 1))
                 if w not in ex_wins
-                and not all(t in _VARIETY_STOP for t in w)}
+                and not all(t in VARIETY_STOP for t in w)}
 
     win = {nid: _wins(p) for nid, p in props.items()}
     win_df = Counter()
@@ -3442,29 +3376,6 @@ OVERLAP_MIN_SHARED = 3      # distinctive claim words the observation repeats
 OVERLAP_RATIO = 0.25        # ... as a share of the claim's distinctive words
 
 
-# prepositions, quantifiers and reading verbs the variety stop-list leaves
-# in: how ANY claim or report talks, never what it is about
-_OVERLAP_STOP = _wordlist("overlap_stop")
-
-
-def _content_words(text):
-    return {_norm_token(w) for w in _tokens(text)
-            if w not in _VARIETY_STOP and w not in _OVERLAP_STOP
-            and len(w) > 2}
-
-
-def _named_words(text):
-    """Capitalized words past each sentence's first word, in source order
-    (normalized) — the names a text uses ("The Ilbery pattern-speed
-    analysis" -> ilbery)."""
-    out = []
-    for sent in re.split(r"[.!?]", str(text)):
-        toks = [t.strip(",;:()'\"“”‘’") for t in sent.split()]
-        out += [_norm_token(t.lower()) for t in toks[1:]
-                if t[:1].isupper() and t.lower() not in _VARIETY_STOP]
-    return out
-
-
 def observation_overlap_scores(observations, glossary, exempt_texts=(),
                                min_shared=OVERLAP_MIN_SHARED,
                                ratio=OVERLAP_RATIO):
@@ -3477,25 +3388,25 @@ def observation_overlap_scores(observations, glossary, exempt_texts=(),
     "warning" or "failure" (see the block comment above)."""
     df = Counter()
     for t in [*glossary.values(), *exempt_texts]:
-        df.update(_content_words(t))
+        df.update(content_words(t))
     ex_tokens = set()
     for t in exempt_texts:
-        for ph in _pn_phrases(str(t)):
-            ex_tokens.update(_norm_token(w) for w in ph.split()
-                             if w not in _VARIETY_STOP)
+        for ph in pn_phrases(str(t)):
+            ex_tokens.update(norm_token(w) for w in ph.split()
+                             if w not in VARIETY_STOP)
     rows = []
     for nid in sorted(observations):
         if nid not in glossary:
             continue
         claim, obs = str(glossary[nid]), str(observations[nid])
-        distinct = {w for w in _content_words(claim)
+        distinct = {w for w in content_words(claim)
                     if df[w] <= 1 and w not in ex_tokens}
-        shared = distinct & _content_words(obs)
+        shared = distinct & content_words(obs)
         score = len(shared) / len(distinct) if distinct else 0.0
-        claim_tokens = {_norm_token(w) for w in _tokens(claim)}
-        own = [w for w in _named_words(obs)
+        claim_tokens = {norm_token(w) for w in word_tokens(claim)}
+        own = [w for w in named_words(obs)
                if w not in claim_tokens and w not in ex_tokens
-               and w not in _PV_CALENDAR]
+               and w not in PV_CALENDAR]
         level = None
         if len(shared) >= min_shared and score >= ratio:
             level = "warning" if own else "failure"
@@ -4982,7 +4893,7 @@ _MODEL_VOCAB_RE = re.compile(
 #: "edge" in an ordinary sense is no model vocabulary: after a noun or
 #: adjective ("shelf edge", "the reef's edge", "leading edge") or before
 #: "of" ("the edge of the bank")
-_EDGE_ORDINARY_BEFORE = _wordlist("edge_ordinary_before", frozenset)
+_EDGE_ORDINARY_BEFORE = wordlist("edge_ordinary_before", frozenset)
 
 
 def _ordinary_edge(text, m):
