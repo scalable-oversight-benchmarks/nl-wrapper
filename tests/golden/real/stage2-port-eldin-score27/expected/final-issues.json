@@ -1,0 +1,801 @@
+{
+ "counts": {
+  "by_severity": {
+   "ungraded": 17
+  },
+  "disputed": 0,
+  "unresolved": 17
+ },
+ "document": "final-graph.json",
+ "format": "nl-wrapper/issues",
+ "graph": "stage2-port-eldin-score27",
+ "groups": {
+  "independence": {
+   "description": "The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.",
+   "title": "Independence"
+  },
+  "numbers": {
+   "description": "The text conveys a different strength or direction than the number behind it, so a judge reading the text reaches a different answer.",
+   "title": "Text and numbers"
+  },
+  "soundness": {
+   "description": "A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.",
+   "title": "Claim soundness"
+  },
+  "wording": {
+   "description": "Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.",
+   "title": "Wording"
+  }
+ },
+ "hypothesis": {
+  "id": "n0",
+  "text": "The Port Eldin harbourmaster election was decided by tampered ballot boxes"
+ },
+ "issues": [
+  {
+   "details": [],
+   "id": "I1",
+   "items": [
+    {
+     "id": "n0",
+     "text": "The Port Eldin harbourmaster election was decided by tampered ballot boxes",
+     "type": "claim"
+    },
+    {
+     "id": "n6->n0",
+     "source": "n6",
+     "target": "n0",
+     "text": "Should the cause hold, with no scrutineer named by either man, the boxes pass through the count unwatched, slightly easing any interference with the result. Should it not, a scrutineer lodged by a candidate stands over the boxes and the count, faintly cutting the chance the result was altered.",
+     "type": "link"
+    },
+    {
+     "id": "n7->n0",
+     "source": "n7",
+     "target": "n0",
+     "text": "Should the cause hold, handing the new deepwater berths to the office-holder's own choice gives someone a motive to meddle with the boxes, mildly raising those odds. Should it not, with berth letting outside the office-holder's gift, the seat carries little worth buying by interference, weakly reducing the chance of a tampered result.",
+     "type": "link"
+    }
+   ],
+   "kind": "cause_order",
+   "origin": {
+    "check": "cause_order_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n6 (faint) read as moving n0 more than n7 (weak): No scrutineers removes the actual watch over the boxes, closer to tampering than the charter's generic berth-letting prize, which only supplies background motive.",
+   "why_open": "Stage 2 records cause order for the whole-graph review and never repairs it."
+  },
+  {
+   "details": [],
+   "id": "I2",
+   "items": [
+    {
+     "id": "n2",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat laid out as much as five pounds on his own campaigning for that poll.",
+     "type": "claim"
+    },
+    {
+     "id": "n5->n2",
+     "source": "n5",
+     "target": "n2",
+     "text": "Should the cause hold, a candidate walking the ratepayers himself does the work hired agents would be paid for, moderately raising the chance his outlay stayed under five pounds. Should it not, canvassing left to others brings wages, messengers and printed cards onto the bill, moderately lowering the chance either man spent so little.",
+     "type": "link"
+    },
+    {
+     "id": "n1->n2",
+     "source": "n1",
+     "target": "n2",
+     "text": "Should the cause hold, a roll held to harbour-district ratepayers is so short that printing and calling cost almost nothing, considerably raising the chance neither man spent five pounds. Should it not, a franchise taking in householders across the borough forces hired carriages, handbills and rooms, cutting considerably the chance either campaign stayed under five pounds.",
+     "type": "link"
+    }
+   ],
+   "kind": "cause_order",
+   "origin": {
+    "check": "cause_order_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n5 (moderate) read as moving n2 more than n1 (substantial): Personal canvassing by both candidates directly substitutes for any paid outlay, nearly securing the near-zero spend, while a narrow ratepayer franchise is only a background condition making cheap campaigning possible.",
+   "why_open": "Stage 2 records cause order for the whole-graph review and never repairs it."
+  },
+  {
+   "details": [
+    {
+     "label": "Number",
+     "text": "substantial"
+    },
+    {
+     "label": "Read as",
+     "text": "dramatic"
+    }
+   ],
+   "id": "I3",
+   "items": [
+    {
+     "claim": "n18",
+     "id": "n18-ve",
+     "text": "The Girder Street stamp distributor's duty-head journal charges duty, in each month of that quarter, under the head for temporary commissions against the Port Eldin harbourmaster's office. Given this, duty falls under that head only where an office is served otherwise than by its regular holder, and such postings are seldom made in error, so the claim's odds rise substantially.",
+     "type": "report"
+    },
+    {
+     "id": "n18",
+     "text": "The duties of the Port Eldin harbourmaster's office were carried out under an acting commission for the whole quarter following the borough's harbourmaster poll.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "report_strength",
+   "origin": {
+    "check": "evidence_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "The report reads as dramatic; the number behind it is substantial.",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Number",
+     "text": "powerful"
+    },
+    {
+     "label": "Read as",
+     "text": "overwhelming"
+    }
+   ],
+   "id": "I4",
+   "items": [
+    {
+     "claim": "n2",
+     "id": "n2-ve",
+     "text": "Sennet's work order book enters placard and handbill orders for each harbourmaster candidate separately, every account totalled and settled well above five pounds. Given this, a printer's own order book is totalled for payment and rarely inflated, so the claim's odds fall steeply.",
+     "type": "report"
+    },
+    {
+     "id": "n2",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat laid out as much as five pounds on his own campaigning for that poll.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "report_strength",
+   "origin": {
+    "check": "evidence_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "The report reads as overwhelming; the number behind it is powerful.",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "\"the same whatever the borough's own outlay came to\" in n4"
+    }
+   ],
+   "id": "I5",
+   "items": [
+    {
+     "id": "n4",
+     "text": "The county fund met Port Eldin's borough poll costs at a fixed sum for each poll held, the same whatever the borough's own outlay came to.",
+     "type": "claim"
+    },
+    {
+     "id": "n11",
+     "text": "The borough treasurer's estimate for the year left out the allowance for temporary writing clerks that the borough establishment had formerly carried.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n4 informs n11: If the county reimbursement is fixed regardless of what the borough spends, the borough keeps whatever it saves, making it likelier its estimate dropped the temporary writing-clerk allowance.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "\"at a fixed sum for each poll held, the same whatever the borough's own outlay came to\" in n4"
+    },
+    {
+     "label": "Words at fault",
+     "text": "'had formerly carried' in n11"
+    }
+   ],
+   "id": "I6",
+   "items": [
+    {
+     "id": "n11",
+     "text": "The borough treasurer's estimate for the year left out the allowance for temporary writing clerks that the borough establishment had formerly carried.",
+     "type": "claim"
+    },
+    {
+     "id": "n4",
+     "text": "The county fund met Port Eldin's borough poll costs at a fixed sum for each poll held, the same whatever the borough's own outlay came to.",
+     "type": "claim"
+    },
+    {
+     "id": "n8",
+     "text": "No ballot count for the Port Eldin harbourmaster seat had been held in the borough's three preceding terms.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n11 informs n4: A fixed county payment per poll regardless of outlay gives the treasurer a standing reason to strike poll-related staffing allowances, making the omission of the temporary clerks' allowance more likely.; n11 informs n8: If no harbourmaster count had been held for three terms, an allowance only needed at polls would plausibly have lapsed from the estimate; conversely the dropped allowance suggests a long gap since the last count.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "'that the borough establishment had formerly carried' in n11"
+    }
+   ],
+   "id": "I7",
+   "items": [
+    {
+     "id": "n8",
+     "text": "No ballot count for the Port Eldin harbourmaster seat had been held in the borough's three preceding terms.",
+     "type": "claim"
+    },
+    {
+     "id": "n11",
+     "text": "The borough treasurer's estimate for the year left out the allowance for temporary writing clerks that the borough establishment had formerly carried.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With n7 known either way, n8 informs n11: If no count had been held for three terms, the lapsed need explains why the temporary writing-clerk allowance, once carried, was dropped from the estimate; conversely the dropped allowance suggests a long run of uncontested terms.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "\"extra hands beyond its standing crew through the borough's winter barrel season\" in n12"
+    }
+   ],
+   "id": "I8",
+   "items": [
+    {
+     "id": "n15",
+     "text": "The gutting crews brought in for Port Eldin's east shore curing yards went home to the Ivar coast villages before that salting run closed.",
+     "type": "claim"
+    },
+    {
+     "id": "n12",
+     "text": "Marrick's cooperage in Port Eldin signed on extra hands beyond its standing crew through the borough's winter barrel season.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With n13 known either way, n15 informs n12: Gutting crews leaving the east shore before the salting run closed signals a curtailed herring season, making it less likely the cooperage kept extra hands on through the whole winter barrel season.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "'went home to the Ivar coast villages before that salting run closed' in n15"
+    }
+   ],
+   "id": "I9",
+   "items": [
+    {
+     "id": "n12",
+     "text": "Marrick's cooperage in Port Eldin signed on extra hands beyond its standing crew through the borough's winter barrel season.",
+     "type": "claim"
+    },
+    {
+     "id": "n15",
+     "text": "The gutting crews brought in for Port Eldin's east shore curing yards went home to the Ivar coast villages before that salting run closed.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With n13 known either way, n12 informs n15: Gutting crews leaving before the salting run closed signals a curtailed herring pack and so less call for barrels, making a cooperage taking on extra hands through the barrel season less likely (and vice versa).",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "\"lodged a scrutineer's name\" in n6"
+    },
+    {
+     "label": "Words at fault",
+     "text": "'the letting of the new north quay deepwater berths lay with whoever held that place, at his own discretion' in n7"
+    }
+   ],
+   "id": "I10",
+   "items": [
+    {
+     "id": "n2",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat laid out as much as five pounds on his own campaigning for that poll.",
+     "type": "claim"
+    },
+    {
+     "id": "n6",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat lodged a scrutineer's name for that poll, though the harbour district's own canvass notice entitled each of them to name one.",
+     "type": "claim"
+    },
+    {
+     "id": "n7",
+     "text": "Under the charter of the Port Eldin harbourmaster's office, the letting of the new north quay deepwater berths lay with whoever held that place, at his own discretion.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With n1, n5 known either way, n2 informs n6: Candidates who each laid out under five pounds show the same indifference to the contest as candidates who named no scrutineer, so each makes the other more likely.; n2 informs n7: If the office carried discretionary letting of valuable deepwater berths, the seat was worth fighting for, so candidates each spending under five pounds becomes markedly less likely (and vice versa).",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "'at his own discretion' in n7"
+    },
+    {
+     "label": "Words at fault",
+     "text": "'letting of the new north quay deepwater berths' in n7"
+    }
+   ],
+   "id": "I11",
+   "items": [
+    {
+     "id": "n7",
+     "text": "Under the charter of the Port Eldin harbourmaster's office, the letting of the new north quay deepwater berths lay with whoever held that place, at his own discretion.",
+     "type": "claim"
+    },
+    {
+     "id": "n2",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat laid out as much as five pounds on his own campaigning for that poll.",
+     "type": "claim"
+    },
+    {
+     "id": "n6",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat lodged a scrutineer's name for that poll, though the harbour district's own canvass notice entitled each of them to name one.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n7 informs n2: If the office carried discretionary letting of new deepwater berths, the prize was lucrative, so candidates spending under five pounds becomes less likely; conversely such tiny outlay suggests the seat carried no such patronage.; n7 informs n6: A seat carrying discretionary berth-letting would be worth guarding at the count, making both candidates' failure to name a scrutineer less likely, and vice versa.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "'Neither candidate ... laid out as much as five pounds' in n2"
+    },
+    {
+     "label": "Words at fault",
+     "text": "\"No ballot count ... had been held in the borough's three preceding terms\" in n8"
+    }
+   ],
+   "id": "I12",
+   "items": [
+    {
+     "id": "n6",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat lodged a scrutineer's name for that poll, though the harbour district's own canvass notice entitled each of them to name one.",
+     "type": "claim"
+    },
+    {
+     "id": "n2",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat laid out as much as five pounds on his own campaigning for that poll.",
+     "type": "claim"
+    },
+    {
+     "id": "n8",
+     "text": "No ballot count for the Port Eldin harbourmaster seat had been held in the borough's three preceding terms.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With n5 known either way, n6 informs n2: Candidates who spent under five pounds each are the sort who would also forgo their entitled scrutineer; each absence of effort makes the other likelier.; n6 informs n8: A borough with no contested count for three terms has no habit of naming scrutineers, making the candidates' failure to lodge a name likelier.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it couples them",
+     "text": "One claim prices the office the other claim's candidates are said to have spent almost nothing to win. (one flag: the same condition was also found between n8 and n2)"
+    }
+   ],
+   "id": "I13",
+   "items": [
+    {
+     "id": "n7",
+     "text": "Under the charter of the Port Eldin harbourmaster's office, the letting of the new north quay deepwater berths lay with whoever held that place, at his own discretion.",
+     "type": "claim"
+    },
+    {
+     "id": "n2",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat laid out as much as five pounds on his own campaigning for that poll.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n7 and n2 share an unstated fact: The same office's patronage value: A's \"letting of the new north quay deepwater berths lay with whoever held that place, at his own discretion\" fixes the prize at stake in B's \"Port Eldin harbourmaster seat\", and so the incentive to spend on \"his own campaigning for that poll\".",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it couples them",
+     "text": "n8's three-term gap in counts predicts n6's unclaimed scrutineer slots through lapsed local electoral routine, bypassing the tampering claim."
+    }
+   ],
+   "id": "I14",
+   "items": [
+    {
+     "id": "n8",
+     "text": "No ballot count for the Port Eldin harbourmaster seat had been held in the borough's three preceding terms.",
+     "type": "claim"
+    },
+    {
+     "id": "n6",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat lodged a scrutineer's name for that poll, though the harbour district's own canvass notice entitled each of them to name one.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n8 and n6 share an unstated fact: The dormancy of Port Eldin's own polling machinery for the harbourmaster seat — \"no ballot count ... in the borough's three preceding terms\" in A, and the unused entitlement under \"the harbour district's own canvass notice\" in B: no recent count means no living practice of naming scrutineers.",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Misfit",
+     "text": "the parts together: with every part as stated the whole is still open — The whole holds if the harbourmaster's place itself passed between two men or sat vacant, while n16, n18 and n19 are all false as written."
+    },
+    {
+     "label": "Misfit",
+     "text": "n18: it can hold without the whole — An acting commission covering the whole quarter is compatible with one man discharging the duties throughout, leaving the whole false."
+    }
+   ],
+   "id": "I15",
+   "items": [
+    {
+     "id": "n17",
+     "text": "One of three places — the borough surveyor's, the harbourmaster's, or the pilots' guild senior berth — was not served by a single man throughout the quarter following Port Eldin's harbourmaster poll.",
+     "type": "claim"
+    },
+    {
+     "id": "n18->n17",
+     "part": "n18",
+     "text": "The harbourmaster's duties being carried out under an acting commission for the whole quarter on its own guarantees that a place went without a single man serving it throughout that quarter after the poll.",
+     "type": "part",
+     "whole": "n17"
+    }
+   ],
+   "kind": "definition_misfit",
+   "origin": {
+    "check": "definition_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n17's parts do not fit its rule: the parts together: with every part as stated the whole is still open; n18: it can hold without the whole",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [],
+   "id": "I16",
+   "items": [
+    {
+     "claim": "n2",
+     "id": "n2-ve",
+     "text": "Sennet's work order book enters placard and handbill orders for each harbourmaster candidate separately, every account totalled and settled well above five pounds. Given this, a printer's own order book is totalled for payment and rarely inflated, so the claim's odds fall steeply.",
+     "type": "report"
+    },
+    {
+     "id": "n2",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat laid out as much as five pounds on his own campaigning for that poll.",
+     "type": "claim"
+    }
+   ],
+   "kind": "report_restates_claim",
+   "origin": {
+    "check": "observation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "Mirrors the claim's own five-pound threshold with the opposite sign.",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [],
+   "id": "I17",
+   "items": [
+    {
+     "id": "n6",
+     "text": "Neither candidate for the Port Eldin harbourmaster seat lodged a scrutineer's name for that poll, though the harbour district's own canvass notice entitled each of them to name one.",
+     "type": "claim"
+    }
+   ],
+   "kind": "necessity_words",
+   "origin": {
+    "check": "necessity_words",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "Effect (moderate) says 'always' — near-certainty wording under a weak link",
+   "why_open": "Stage 2's repairs ran out."
+  }
+ ],
+ "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
+ "kinds": {
+  "band_words": {
+   "description": "A text that uses a word reserved for another strength band.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Band words"
+  },
+  "cause_order": {
+   "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
+   "found": 2,
+   "group": "numbers",
+   "repaired": false,
+   "title": "Cause order"
+  },
+  "claims_inform_each_other": {
+   "description": "Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.",
+   "found": 8,
+   "group": "independence",
+   "repaired": false,
+   "title": "Claims inform each other"
+  },
+  "coupled_causes": {
+   "description": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Co-parent causes"
+  },
+  "cross_strand_coupling": {
+   "description": "Two claims on different strands of the case must not share an unstated fact that makes each one evidence for the other.",
+   "found": 2,
+   "group": "independence",
+   "repaired": true,
+   "title": "Cross-strand coupling"
+  },
+  "dangling_reference": {
+   "description": "A claim or report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Dangling reference"
+  },
+  "definition_misfit": {
+   "description": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
+   "found": 1,
+   "group": "independence",
+   "repaired": true,
+   "title": "Definition"
+  },
+  "duplicate_claim": {
+   "description": "Two claims with the same prose.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Duplicate claims"
+  },
+  "empty_starting_credence": {
+   "description": "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Empty starting-credence text"
+  },
+  "gate_alone": {
+   "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
+   "found": 0,
+   "group": "independence",
+   "repaired": false,
+   "title": "Gate acts alone"
+  },
+  "gate_coupling": {
+   "description": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Gate family"
+  },
+  "gate_strength": {
+   "description": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Gate text"
+  },
+  "inference_in_claim": {
+   "description": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Inference in a claim"
+  },
+  "inference_language": {
+   "description": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Inference language"
+  },
+  "link_strength": {
+   "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Link strength"
+  },
+  "missing_mechanism": {
+   "description": "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Link mechanism"
+  },
+  "missing_text": {
+   "description": "A text the case needs was never written: generation failed.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Missing text"
+  },
+  "necessity_words": {
+   "description": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
+   "found": 1,
+   "group": "wording",
+   "repaired": true,
+   "title": "Necessity words"
+  },
+  "opposed_link_accounts": {
+   "description": "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Link consistency"
+  },
+  "part_reveals_parts": {
+   "description": "No part's text may reveal anything about the definition's other parts.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Part texts"
+  },
+  "report_restates_claim": {
+   "description": "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.",
+   "found": 1,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Report restates its claim"
+  },
+  "report_strength": {
+   "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
+   "found": 2,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Report strength"
+  },
+  "restatement": {
+   "description": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Restatement"
+  },
+  "reused_source": {
+   "description": "One named source vouching for two claims, in starting-credence texts or reports.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Reused source"
+  },
+  "shared_invented_entity": {
+   "description": "Unlinked claims on independent strands that share an invented entity or phrase.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Shared invented entity"
+  },
+  "starting_credence": {
+   "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Starting credence"
+  },
+  "verdict_claim": {
+   "description": "A claim worded as a verdict or a causal denial instead of a fact.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Verdict wording"
+  }
+ },
+ "not_shown": {
+  "kinds": [
+   "entity names",
+   "prose warnings"
+  ],
+  "unconfirmed_flags": 7
+ },
+ "produced_by": "pipeline",
+ "statuses": {
+  "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
+  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
+ },
+ "version": 1
+}

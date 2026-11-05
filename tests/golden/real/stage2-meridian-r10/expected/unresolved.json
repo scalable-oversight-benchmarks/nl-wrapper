@@ -1,0 +1,30 @@
+{
+ "('edge', ('n0', 'n4'))": [
+  "restatement_gate (not_produced): Scuttling the ship cannot make the master's family have occupied the berths for the whole passage; the presence is a prior arrangement one only reasons about, not an effect."
+ ],
+ "('edge', ('n1', 'n0'))": [
+  "edge_gate (relies_on): the account's mechanism relies on what claim(s) n2 state; CONFIRMED (2 of 2 judgments)"
+ ],
+ "('edge', ('n2', 'n1'))": [
+  "definition_gate (definition_misfit): * not_settled: exception: £20,000 of retiring capital falls due, the house's drawable deposits are all at Glamorgan and amount to under £2,000 — yet it also keeps a trading current account and bill-discounting facility at a second bank, so it does not bank at one place only and the whole fails.; n2 not_necessary: The whole asserts only that £20,000+ was owed; it is fully consistent with the house holding ample deposits, so no shortfall is required.; n5 not_necessary: exception: The house owed £20,000 and banked at one place only, but that sole place was Lloyd's Cardiff branch rather than Glamorgan Bank."
+ ],
+ "('edge', ('n5', 'n1'))": [
+  "restatement_gate (rewording): Both assert the same fact that the owning house's retiring-capital funds were concentrated in a single bank account — Y's \"banking at one place only\" conjunct restated with the bank named.",
+  "definition_gate (definition_misfit): * not_settled: exception: £20,000 of retiring capital falls due, the house's drawable deposits are all at Glamorgan and amount to under £2,000 — yet it also keeps a trading current account and bill-discounting facility at a second bank, so it does not bank at one place only and the whole fails.; n2 not_necessary: The whole asserts only that £20,000+ was owed; it is fully consistent with the house holding ample deposits, so no shortfall is required.; n5 not_necessary: exception: The house owed £20,000 and banked at one place only, but that sole place was Lloyd's Cardiff branch rather than Glamorgan Bank."
+ ],
+ "('evidence', 'n3')": [
+  "entity_sources (shared_source): 'Cardiff' is the source of the reports on n3, n6"
+ ],
+ "('evidence', 'n6')": [
+  "entity_sources (shared_source): 'Cardiff' is the source of the reports on n3, n6"
+ ],
+ "('node', 'n1')": [
+  "definition_gate (definition_misfit): * not_settled: exception: £20,000 of retiring capital falls due, the house's drawable deposits are all at Glamorgan and amount to under £2,000 — yet it also keeps a trading current account and bill-discounting facility at a second bank, so it does not bank at one place only and the whole fails.; n2 not_necessary: The whole asserts only that £20,000+ was owed; it is fully consistent with the house holding ample deposits, so no shortfall is required.; n5 not_necessary: exception: The house owed £20,000 and banked at one place only, but that sole place was Lloyd's Cardiff branch rather than Glamorgan Bank."
+ ],
+ "('node', 'n19')": [
+  "cluster_gate: A's filed passenger list implies passenger-ship status, which contradicts B's assertion that the applicable scale graduated by registered tonnage alone."
+ ],
+ "('node', 'n6')": [
+  "cluster_gate: A's filed passenger list implies passenger-ship status, which contradicts B's assertion that the applicable scale graduated by registered tonnage alone."
+ ]
+}

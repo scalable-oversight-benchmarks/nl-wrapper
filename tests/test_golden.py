@@ -29,12 +29,21 @@ EXAMPLES = ROOT / "examples"
 
 
 # ── real runs: stage 2 ──────────────────────────────────────────────────────
+#: the second group adds, between them, a residual of every current check
+#: family the first lacks (band words, dangling, shared sources, report
+#: strength, gate alone, gate text, inference language, observation
+#: overlap, prop variety, constituents): it pins the catalogue that
+#: cleanup step C2 unifies; for them the final graph is not compared
 STAGE2 = ["stage2-port-eldin-ab05", "stage2-port-eldin-04nov"]
+STAGE2_FAMILIES = ["stage2-port-eldin-score27", "stage2-port-eldin-score12",
+                   "stage2-port-eldin-score04", "stage2-pier9-r10", "stage2-meridian-r10",
+                   "stage2-pier9-27oct", "stage2-junction-16oct"]
 
 
 @needs_pf
-@pytest.mark.parametrize("case", STAGE2)
+@pytest.mark.parametrize("case", STAGE2 + STAGE2_FAMILIES)
 def test_stage2_outsider_files_from_a_real_run(case, tmp_path):
+    from nl_wrapper import pipeline
     doc = json.dumps(load_input(f"real/{case}/document.json.gz"))
     qc = {"final": load_input(f"real/{case}/qc_final.json.gz")}
     written = issues.write_final(tmp_path, doc, qc, graph=case, log=lambda *_: None)
@@ -42,9 +51,15 @@ def test_stage2_outsider_files_from_a_real_run(case, tmp_path):
     exp = f"real/{case}/expected"
     check_json(f"{exp}/final-issues.json", json.loads((tmp_path / issues.FINAL_ISSUES).read_text()))
     check_text(f"{exp}/final-issues.md", (tmp_path / issues.FINAL_ISSUES_MD).read_text())
-    check_json(f"{exp}/final-graph.json", json.loads((tmp_path / issues.FINAL_GRAPH).read_text()))
+    if case in STAGE2:
+        check_json(f"{exp}/final-graph.json",
+                   json.loads((tmp_path / issues.FINAL_GRAPH).read_text()))
     # the internal QC viewer's issue list, from the same report
     check_json(f"{exp}/viewer-issues.json", cg_viewer.issues(qc, cg_viewer.prepare(doc)))
+    # the decorated document's metadata.unresolved, per item
+    check_json(f"{exp}/unresolved.json",
+               {str(k): v for k, v in sorted(pipeline.unresolved_items(qc["final"]).items(),
+                                              key=lambda kv: str(kv[0]))})
 
 
 # ── real runs: stage 3 ──────────────────────────────────────────────────────
@@ -272,3 +287,87 @@ def test_the_sweep_never_repairs(swept_on_a_repaired_checkpoint):
 def test_the_last_cold_read_is_logged_as_the_review(swept_on_a_repaired_checkpoint):
     calls = swept_on_a_repaired_checkpoint
     assert all(ctx.startswith("review") for ctx, kind in calls if kind.startswith("review_cold"))
+
+
+# ── the catalogues (cleanup steps C2, C3 unify them: they must not move) ────
+def _plain(x):
+    """JSON-able: sets sorted, callables and other objects by name."""
+    import dataclasses
+    if isinstance(x, dict):
+        return {str(k): _plain(v) for k, v in x.items()}
+    if isinstance(x, (set, frozenset)):
+        return sorted(_plain(v) for v in x)
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if dataclasses.is_dataclass(x):
+        return {f.name: _plain(getattr(x, f.name)) for f in dataclasses.fields(x)
+                if not callable(getattr(x, f.name))}
+    if isinstance(x, (str, int, float, bool)) or x is None:
+        return x
+    return getattr(x, "__name__", type(x).__name__)
+
+
+def test_the_check_and_call_catalogues():
+    """Every table that says what a check or a call kind is, as it stands:
+    a check's public kind, group, description and status rules, the
+    viewer's copy of them, the stage-2 check rows, and the call kinds'
+    routing and effort."""
+    from nl_wrapper import client, decoration, pipeline
+    checks = [*decoration.QC_DET, *decoration.QC_GATES, "unwritten", "unreasoned_edges",
+              "stale_blurb_frames", "entity_names", "prose_warnings"]
+    check_json("catalogue/issues.json", {n: _plain(getattr(issues, n)) for n in (
+        "KINDS", "_CHECK_KIND", "GROUPS", "STATUSES", "WHY_OPEN", "JUDGMENT_RULE",
+        "EXCLUDED", "RETIRED")} | {"kind_of": {c: issues.kind_of(c) for c in checks}})
+    check_json("catalogue/viewer.json", {n: _plain(getattr(cg_viewer, n)) for n in (
+        "ISSUE_KINDS", "_EVIDENCE_KINDS", "_BARE", "CONFIRM_RULE", "ISSUE_STATUS")})
+    check_json("catalogue/stage2.json", {
+        "QC_DET": _plain(decoration.QC_DET), "QC_GATES": _plain(decoration.QC_GATES),
+        "MEASURE_ONLY_GATES": _plain(decoration.MEASURE_ONLY_GATES),
+        "ADVISORY_ONLY_GATES": _plain(decoration.ADVISORY_ONLY_GATES),
+        "_EVIDENCE_CHECKS": _plain(pipeline._EVIDENCE_CHECKS),
+        "gates": [_plain(g) for g in decoration.GATES],
+        "dets": [_plain(d) for d in decoration.DETS]})
+    check_json("catalogue/calls.json", {"TASK_KINDS": _plain(client.TASK_KINDS),
+                                        "KIND_EFFORT": _plain(client.KIND_EFFORT)})
+
+
+@needs_pf
+def test_the_prompts():
+    """Every prompt as the code holds it, whether or not a mock run sends it
+    (the coupling check, the review's merge and stances, a replan never run
+    on the mock): every long string constant of the package, and the prompt
+    builders rendered on simple arguments and on the fixture graph."""
+    import importlib
+    import pkgutil
+
+    import nl_wrapper
+    from nl_wrapper import qc, reasons, review
+    # keyed by NAME, not module, so moving a constant is not a change; a
+    # name two modules use for different texts keeps both
+    by_name = {}
+    for m in pkgutil.iter_modules(nl_wrapper.__path__):
+        mod = importlib.import_module(f"nl_wrapper.{m.name}")
+        for k, v in vars(mod).items():
+            if k.lstrip("_").isupper() and isinstance(v, str) and len(v) > 200:
+                by_name.setdefault(k, set()).add(v)
+    consts = {(k if len(vs) == 1 else f"{k}#{i}"): v
+              for k, vs in by_name.items() for i, v in enumerate(sorted(vs))}
+    check_json("prompts/constants.json", consts)
+    doc = (EXAMPLES / "causal-graph-fixture.json").read_text()
+    rendered = {
+        "qc.coupling_system(shared_outcome)": qc.coupling_system("shared_outcome"),
+        "qc.coupling_system(unrelated)": qc.coupling_system("unrelated"),
+        "qc.gate_family_system()": qc.gate_family_system(),
+        **{f"qc.definition_gate_system({op})": qc.definition_gate_system(op)
+           for op in ("and", "or")},
+        **{f"qc.constituent_gate_system({op})": qc.constituent_gate_system(op)
+           for op in ("and", "or")},
+        **{f"reasons.constituent_system({op})": reasons.constituent_system(op)
+           for op in ("and", "or")},
+        "review.review_system()": review.review_system(),
+        "review.cold_system()": review.cold_system(),
+        "review.merge_system(fixture)": review.merge_system(doc),
+        "review.permission_system(fixture)": review.permission_system(doc),
+        "review.confirm_system(fixture)": review.confirm_system(doc),
+    }
+    check_json("prompts/rendered.json", rendered)

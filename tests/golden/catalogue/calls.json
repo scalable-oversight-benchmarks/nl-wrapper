@@ -1,0 +1,89 @@
+{
+ "KIND_EFFORT": {
+  "review": "high",
+  "review_cold": "medium",
+  "review_cold_last": "high",
+  "review_merge": "high",
+  "subtopic_audit": "high"
+ },
+ "TASK_KINDS": {
+  "annotate": [
+   "annotate_edges",
+   "annotate_repair",
+   "annotate_edit"
+  ],
+  "blurbs": [
+   "prior_blurbs",
+   "evidence"
+  ],
+  "cause_order_gate": [
+   "qc_cause_order"
+  ],
+  "constituent_gate": [
+   "qc_constituent"
+  ],
+  "coparent_gate": [
+   "qc_coparents",
+   "qc_gate_family"
+  ],
+  "coupling_gate": [
+   "qc_coupling",
+   "qc_cluster"
+  ],
+  "credence_gate": [
+   "qc_credence"
+  ],
+  "definition_gate": [
+   "qc_definition"
+  ],
+  "edge_gate": [
+   "qc_factors"
+  ],
+  "entity_register": [
+   "entity_register"
+  ],
+  "evidence_gate": [
+   "qc_evidence",
+   "qc_observation",
+   "qc_screening"
+  ],
+  "gate_alone_gate": [
+   "qc_gate_alone"
+  ],
+  "gate_effect_gate": [
+   "qc_gate_effect"
+  ],
+  "isolation_gate": [
+   "qc_isolation"
+  ],
+  "link_consistency_gate": [
+   "qc_link_consistency"
+  ],
+  "mechanism_gate": [
+   "qc_mechanism"
+  ],
+  "reasons": [
+   "edge_reasons",
+   "gate_texts",
+   "constituent_texts"
+  ],
+  "restatement_gate": [
+   "qc_restatement"
+  ],
+  "review": [
+   "review",
+   "review_cold",
+   "review_cold_last",
+   "review_permission",
+   "review_edit",
+   "review_stances"
+  ],
+  "topic": [
+   "branches",
+   "branches_replan",
+   "subtopic_audit",
+   "plan_isolation",
+   "plan_gate_alone"
+  ]
+ }
+}

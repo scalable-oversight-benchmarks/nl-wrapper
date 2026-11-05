@@ -1,0 +1,30 @@
+{
+ "('edge', ('n18', 'n17'))": [
+  "definition_gate (definition_misfit): * not_settled: The whole holds if the harbourmaster's place itself passed between two men or sat vacant, while n16, n18 and n19 are all false as written.; n18 not_sufficient: An acting commission covering the whole quarter is compatible with one man discharging the duties throughout, leaving the whole false."
+ ],
+ "('evidence', 'n18')": [
+  "evidence_gate (magnitude): evidence text graded at 12x (2 of 2 judgments off); the report raises the odds by a substantial factor — judge landed 2 bands from gold (dramatic vs substantial)"
+ ],
+ "('evidence', 'n2')": [
+  "evidence_gate (magnitude): evidence text graded at 0.06x (2 of 2 judgments off); the report lowers the odds by a powerful factor — judge landed 2 bands from gold (overwhelming vs powerful)",
+  "observation_gate (denies_claim): Mirrors the claim's own five-pound threshold with the opposite sign."
+ ],
+ "('evidence', 'n6')": [
+  "necessity_words: effect (moderate) says 'always' — near-certainty wording under a weak link"
+ ],
+ "('node', 'n17')": [
+  "definition_gate (definition_misfit): * not_settled: The whole holds if the harbourmaster's place itself passed between two men or sat vacant, while n16, n18 and n19 are all false as written.; n18 not_sufficient: An acting commission covering the whole quarter is compatible with one man discharging the duties throughout, leaving the whole false."
+ ],
+ "('node', 'n2')": [
+  "cluster_gate: One claim prices the office the other claim's candidates are said to have spent almost nothing to win. (one flag: the same condition was also found between n8 and n2)"
+ ],
+ "('node', 'n6')": [
+  "cluster_gate: A's three-term gap in counts predicts B's unclaimed scrutineer slots through lapsed local electoral routine, bypassing the tampering claim."
+ ],
+ "('node', 'n7')": [
+  "cluster_gate: One claim prices the office the other claim's candidates are said to have spent almost nothing to win. (one flag: the same condition was also found between n8 and n2)"
+ ],
+ "('node', 'n8')": [
+  "cluster_gate: A's three-term gap in counts predicts B's unclaimed scrutineer slots through lapsed local electoral routine, bypassing the tampering claim."
+ ]
+}

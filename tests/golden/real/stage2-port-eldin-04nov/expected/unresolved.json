@@ -1,0 +1,44 @@
+{
+ "('evidence', 'n15')": [
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n13"
+ ],
+ "('evidence', 'n19')": [
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n17"
+ ],
+ "('evidence', 'n6')": [
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n0"
+ ],
+ "('evidence', 'n8')": [
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n7"
+ ],
+ "('evidence', 'n9')": [
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n0"
+ ],
+ "('node', 'n1')": [
+  "cluster_gate: A and B are two readings of one unstated fact — the port's 1880s landings boom — so each raises belief in the other independently of the tampered-ballot claim.",
+  "cluster_gate: Both numbers are measurements of the same underlying port population, so each informs the other independently of the tampering question."
+ ],
+ "('node', 'n13')": [
+  "cluster_gate: Shared unstated condition: one bumper 1886 season underwrites both the full smokehouses and the oversized poundage.",
+  "cluster_gate: A and B are two readings of one unstated fact — the port's 1880s landings boom — so each raises belief in the other independently of the tampered-ballot claim.",
+  "cluster_gate: Shared unstated condition: one finite 1886 workforce underwrites both the turnout count and the full-capacity claim."
+ ],
+ "('node', 'n15')": [
+  "cluster_gate: Shared unstated condition: a bumper 1886 season at Port Eldin makes both the forty extra hands and the outsized poundage likely together.",
+  "cluster_gate: Shared unstated condition: one town's day-labour market in one season, so the curing houses' forty extra articles bear on who was left to work the count."
+ ],
+ "('node', 'n17')": [
+  "definition_gate (definition_misfit): * not_settled: The whole only requires some extraordinary charge; the trust could have had another such charge in 1887 (e.g. a dredger purchase or litigation costs) with all three named items false."
+ ],
+ "('node', 'n6')": [
+  "cluster_gate: Shared unstated condition: one bumper 1886 season underwrites both the full smokehouses and the oversized poundage.",
+  "cluster_gate: Shared unstated condition: a bumper 1886 season at Port Eldin makes both the forty extra hands and the outsized poundage likely together."
+ ],
+ "('node', 'n8')": [
+  "cluster_gate: Both numbers are measurements of the same underlying port population, so each informs the other independently of the tampering question.",
+  "cluster_gate: Shared unstated condition: one finite 1886 workforce underwrites both the turnout count and the full-capacity claim."
+ ],
+ "('node', 'n9')": [
+  "cluster_gate: Shared unstated condition: one town's day-labour market in one season, so the curing houses' forty extra articles bear on who was left to work the count."
+ ]
+}

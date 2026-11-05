@@ -1,0 +1,22 @@
+{
+ "('edge', ('n10', 'n9'))": [
+  "inference_language: relation argues from the cause to the outcome ('means that') instead of describing how the cause brings the outcome about or holds it off",
+  "edge_gate (magnitude): judge landed 2 bands from gold (moderate vs faint); CONFIRMED (2 of 2 judgments)"
+ ],
+ "('evidence', 'n13')": [
+  "evidence_gate (magnitude): evidence text graded at 0.2x (2 of 3 judgments off); the report lowers the odds by a dramatic factor — judge landed 2 bands from gold (substantial vs dramatic)",
+  "observation_gate (denies_claim): Reads as a flat verdict that there was no sheen over the wreck, i.e. the claim negated, not an independent reading."
+ ],
+ "('node', 'n11')": [
+  "cluster_gate: Both claims describe the as-built configuration of a single sea inlet, so the shipyard pattern asserted in B constrains the fittings asserted in A independently of whether the ship was scuttled."
+ ],
+ "('node', 'n12')": [
+  "cluster_gate: Both claims describe the as-built configuration of a single sea inlet, so the shipyard pattern asserted in B constrains the fittings asserted in A independently of whether the ship was scuttled."
+ ],
+ "('node', 'n3')": [
+  "cluster_gate: Dissolution of the titleholder closes the very register of charges the quarterly Hallen channel exists to update, so A bears directly on whether B's route could ever be exercised."
+ ],
+ "('node', 'n7')": [
+  "cluster_gate: Dissolution of the titleholder closes the very register of charges the quarterly Hallen channel exists to update, so A bears directly on whether B's route could ever be exercised."
+ ]
+}

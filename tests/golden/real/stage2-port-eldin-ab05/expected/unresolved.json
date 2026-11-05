@@ -1,0 +1,28 @@
+{
+ "('edge', ('n0', 'n3'))": [
+  "necessity_words: if_false (weak) says 'no call to' — near-certainty wording under a weak link",
+  "edge_gate (relies_on): the account's mechanism relies on what claim(s) n2 state; CONFIRMED (2 of 2 judgments)"
+ ],
+ "('edge', ('n10', 'n9'))": [
+  "mechanism_gate (missing): It rests on an unstated premise that a paid staff-sergeant means the corps can turn out no squad, giving no real route from the paid post to a single unaccompanied pusher."
+ ],
+ "('edge', ('n7', 'n8'))": [
+  "restatement_gate (not_produced): Y is a standing venue arrangement — which hall was lent and how far it sat from the town house — unaffected by whether the votes came in by proxy."
+ ],
+ "('evidence', 'n1')": [
+  "blurb_variety (named_source): the named source 'martinmas' vouches for two different claims — one instance must never attest twice"
+ ],
+ "('evidence', 'n2')": [
+  "blurb_variety (named_source): the named source 'martinmas' vouches for two different claims — one instance must never attest twice",
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n3"
+ ],
+ "('evidence', 'n8')": [
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n7"
+ ],
+ "('node', 'n17')": [
+  "definition_gate (definition_misfit): * not_settled: The whole only requires some departure, downgrade or new wage post on the paid roll; any other instance — a different officer leaving or another post created — would make it true with all three parts false."
+ ],
+ "('node', 'n7')": [
+  "credence_gate (magnitude): judge read the claim as very unlikely (0.07), not unlikely; CONFIRMED (2 of 2 judgments; judgments read 0.07, 0.06)"
+ ]
+}

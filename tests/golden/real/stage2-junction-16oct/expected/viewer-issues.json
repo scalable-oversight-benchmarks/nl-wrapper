@@ -1,0 +1,624 @@
+{
+ "counts": {
+  "error": 0,
+  "measured": 0,
+  "unconfirmed": 4,
+  "unresolved": 6
+ },
+ "kinds": [
+  {
+   "desc": "Two claims with the same prose.",
+   "items": [],
+   "key": "duplicate",
+   "never_repaired": false,
+   "title": "Duplicate claims",
+   "unjudged": []
+  },
+  {
+   "desc": "A linked cause and outcome where one is the other negated or restated.",
+   "items": [],
+   "key": "negation",
+   "never_repaired": false,
+   "title": "Negation",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim that refers to something it never introduces; every claim must stand on its own.",
+   "items": [],
+   "key": "dangling",
+   "never_repaired": false,
+   "title": "Dangling reference",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim worded as a verdict or a causal denial instead of a fact.",
+   "items": [],
+   "key": "verdict",
+   "never_repaired": false,
+   "title": "Verdict wording",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
+   "items": [],
+   "key": "claim_inference",
+   "never_repaired": false,
+   "title": "Inference in a claim",
+   "unjudged": []
+  },
+  {
+   "desc": "Unlinked claims on independent strands that share an invented entity or phrase.",
+   "items": [],
+   "key": "prop_variety",
+   "never_repaired": false,
+   "title": "Shared entity across strands",
+   "unjudged": []
+  },
+  {
+   "desc": "One named source vouching for two claims, in starting-credence texts or reports.",
+   "items": [],
+   "key": "blurb_variety",
+   "never_repaired": false,
+   "title": "Reused source",
+   "unjudged": []
+  },
+  {
+   "desc": "A starting-credence text that quotes an outdated version of its claim.",
+   "items": [],
+   "key": "stale_blurb_frames",
+   "never_repaired": false,
+   "title": "Stale starting-credence text",
+   "unjudged": []
+  },
+  {
+   "desc": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
+   "items": [
+    {
+     "head": "Relation argues from the cause to the outcome ('means that') instead of describing how the cause brings the outcome about or holds it off",
+     "refs": [
+      [
+       "edge:e10",
+       "n10 → n9"
+      ],
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n9",
+       "n9"
+      ]
+     ],
+     "rows": [
+      [
+       "text",
+       "Should the cause hold, booking the ship in for sea-water piping work means that line gets opened and put back together by yard hands, nudging up the chance she left with the sea chest still running to the bilge main. Should it not, with no such docking booked, the piping stays made up as it was and is not taken apart, easing the odds of her sailing with that connection open slightly downward."
+      ],
+      [
+       "phrases",
+       "Means that"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    }
+   ],
+   "key": "inference_language",
+   "never_repaired": false,
+   "title": "Inference language",
+   "unjudged": []
+  },
+  {
+   "desc": "A text that uses a word reserved for another strength band.",
+   "items": [],
+   "key": "band_words",
+   "never_repaired": false,
+   "title": "Band words",
+   "unjudged": []
+  },
+  {
+   "desc": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
+   "items": [],
+   "key": "necessity_words",
+   "never_repaired": false,
+   "title": "Necessity words",
+   "unjudged": []
+  },
+  {
+   "desc": "A report that repeats its claim's distinctive words and names no instrument of its own.",
+   "items": [],
+   "key": "observation_overlap",
+   "never_repaired": false,
+   "title": "Observation overlap",
+   "unjudged": []
+  },
+  {
+   "desc": "A part's text that points at the definition's other parts (“also”, “both”, “the other”).",
+   "items": [],
+   "key": "constituent_screen",
+   "never_repaired": false,
+   "title": "Part-text leak",
+   "unjudged": []
+  },
+  {
+   "desc": "One source behind the reports on two claims.",
+   "items": [],
+   "key": "entity_sources",
+   "never_repaired": false,
+   "title": "Shared report source",
+   "unjudged": []
+  },
+  {
+   "desc": "A link left without its account: generation failed.",
+   "items": [],
+   "key": "unreasoned_edges",
+   "never_repaired": false,
+   "title": "Missing link account",
+   "unjudged": []
+  },
+  {
+   "desc": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
+   "items": [],
+   "key": "coparent_gate",
+   "never_repaired": false,
+   "title": "Co-parent causes",
+   "unjudged": []
+  },
+  {
+   "desc": "Two claims on different strands of the case must not share an unstated fact (the carrier) that makes each one evidence for the other. A screen proposes pairs; further judgments confirm them.",
+   "items": [
+    {
+     "head": "Dissolution of the titleholder closes the very register of charges the quarterly Hallen channel exists to update, so A bears directly on whether B's route could ever be exercised.",
+     "refs": [
+      [
+       "node:n3",
+       "n3"
+      ],
+      [
+       "node:n7",
+       "n7"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n3: Meridian Shipping SA, the single-ship company holding title to the vessel, was struck off the Valletta registry as dissolved within a year of her loss.\nn7: A discharge instrument over the Meridian's hull can be presented for entry on the register of charges only through the Hallen Deeds Agency, which clears its lodgement queue once a quarter."
+      ],
+      [
+       "carrier",
+       "The Valletta registry file for Meridian Shipping SA — the same register that records the dissolution also holds the register of charges that Hallen's quarterly lodgements feed"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Shared Valletta registry record and custodian: n7's single-channel, quarterly-clearing Hallen Deeds Agency controls when the hull's charge entries are cleared, which conditions the timing of n3's strike-off of the title-holding company on the same registry file."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "Both claims describe the as-built configuration of a single sea inlet, so the shipyard pattern asserted in B constrains the fittings asserted in A independently of whether the ship was scuttled.",
+     "refs": [
+      [
+       "node:n12",
+       "n12"
+      ],
+      [
+       "node:n11",
+       "n11"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n12: The sea-suction valve fitted to the Meridian's engine room during her Kalnos docking carried a manual handwheel reachable from the tank-top platform.\nn11: The Meridian was built to the Sovren bulker pattern, whose design office method sheet permits engine-room sea-water piping work behind an external hull-side blanking box."
+      ],
+      [
+       "carrier",
+       "The Sovren pattern design-office specification governing the Meridian's one engine-room sea-suction installation — the same valve/piping arrangement described in both claims"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 1"
+      ],
+      [
+       "the screen's carrier",
+       "Shared warrant/latent state: both read the same Sovren bulker build pattern and its design office engine-room sea-water piping arrangement, which fixes the valve/handwheel fit as well as the blanking method."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): One actor's discretion: the Meridian's managers both specified/booked the Kalnos docking work order and placed the hull-and-machinery cover at the spring renewal on a valued basis, both flowing from their single commercial assessment of the ship.",
+     "refs": [
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n2",
+       "n2"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n10: The Meridian's managers booked her into the Kalnos repair yard for a ten-day docking under a work order covering engine-room sea-water piping.\nn2: The Meridian's hull-and-machinery cover was written at the spring renewal on a valued-policy basis at fourteen million dollars."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "One actor's discretion: the Meridian's managers both specified/booked the Kalnos docking work order and placed the hull-and-machinery cover at the spring renewal on a valued basis, both flowing from their single commercial assessment of the ship."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): One actor's discretion: the Meridian's managers both booked the Kalnos docking/work order and ordered the bunker stem, so both claims read the same managers' pre-loss outfitting assessment.",
+     "refs": [
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n19",
+       "n19"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n10: The Meridian's managers booked her into the Kalnos repair yard for a ten-day docking under a work order covering engine-room sea-water piping.\nn19: The Meridian's bunker tanks were loaded at her last stem with a high-wax heavy fuel grade that sets solid at deep-water temperatures."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "One actor's discretion: the Meridian's managers both booked the Kalnos docking/work order and ordered the bunker stem, so both claims read the same managers' pre-loss outfitting assessment."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Shared latent state: a pre-voyage preparation condition (sailing with sea chest open to the bilge main, loading a fuel that sets solid at depth) — both readouts of the same unstated owner-side preparation, not of the meeting claim.",
+     "refs": [
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n19",
+       "n19"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n9: The Meridian sailed from the Kalnos repair yard with her engine-room sea chest connected straight to the bilge main and no blank flange fitted.\nn19: The Meridian's bunker tanks were loaded at her last stem with a high-wax heavy fuel grade that sets solid at deep-water temperatures."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent state: a pre-voyage preparation condition (sailing with sea chest open to the bilge main, loading a fuel that sets solid at depth) — both readouts of the same unstated owner-side preparation, not of the meeting claim."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    }
+   ],
+   "key": "cluster_gate",
+   "never_repaired": false,
+   "title": "Cross-strand coupling",
+   "unjudged": [
+    {
+     "key": "n1->n4->n6/gate",
+     "refs": [
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n4",
+       "n4"
+      ],
+      [
+       "node:n6",
+       "n6"
+      ]
+     ]
+    },
+    {
+     "key": "n13->n15->n14/gate",
+     "refs": [
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ],
+      [
+       "node:n14",
+       "n14"
+      ]
+     ]
+    },
+    {
+     "key": "n9->n10->n8/gate",
+     "refs": [
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "desc": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
+   "items": [],
+   "key": "restatement_gate",
+   "never_repaired": false,
+   "title": "Restatement",
+   "unjudged": []
+  },
+  {
+   "desc": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
+   "items": [],
+   "key": "gate_family_gate",
+   "never_repaired": false,
+   "title": "Gate family",
+   "unjudged": []
+  },
+  {
+   "desc": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
+   "items": [],
+   "key": "definition_gate",
+   "never_repaired": false,
+   "title": "Definition",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
+   "items": [
+    {
+     "head": "Judge landed 2 bands from gold (moderate vs faint); CONFIRMED (2 of 2 judgments)",
+     "refs": [
+      [
+       "edge:e10",
+       "n10 → n9"
+      ],
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n9",
+       "n9"
+      ]
+     ],
+     "rows": [
+      [
+       "source text",
+       "The Meridian's managers booked her into the Kalnos repair yard for a ten-day docking under a work order covering engine-room sea-water piping."
+      ],
+      [
+       "target text",
+       "The Meridian sailed from the Kalnos repair yard with her engine-room sea chest connected straight to the bilge main and no blank flange fitted."
+      ],
+      [
+       "reason text",
+       "Should the cause hold, booking the ship in for sea-water piping work means that line gets opened and put back together by yard hands, nudging up the chance she left with the sea chest still running to the bilge main. Should it not, with no such docking booked, the piping stays made up as it was and is not taken apart, easing the odds of her sailing with that connection open slightly downward."
+      ],
+      [
+       "judgments",
+       "3, 0.55\n\n2.5, 0.5"
+      ],
+      [
+       "also",
+       "Gold up 1.31 · gold down 0.763 · guessed up 3 · guessed down 0.55 · confirm up 2.5 · confirm down 0.5"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "magnitude"
+    }
+   ],
+   "key": "edge_gate",
+   "never_repaired": false,
+   "title": "Link strength",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
+   "items": [],
+   "key": "credence_gate",
+   "never_repaired": false,
+   "title": "Starting credence",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
+   "items": [
+    {
+     "head": "Evidence text graded at 0.2x (2 of 3 judgments off); the report lowers the odds by a dramatic factor — judge landed 2 bands from gold (substantial vs dramatic)",
+     "refs": [
+      [
+       "ev:n13-ve",
+       "report on n13"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ]
+     ],
+     "rows": [
+      [
+       "text",
+       "The Arnholt Line freighter's deck logs, on each weekly passage directly over the Meridian's resting position for months after her loss, note clear unbroken water. Given this, the odds of the claim fall dramatically, since a watch crossing that exact spot weekly would hardly miss discoloured water week after week."
+      ],
+      [
+       "estimates",
+       "0.2, 0.15, 0.2"
+      ],
+      [
+       "also",
+       "Observed · gold factor 0.101 · graded factor 0.2"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "magnitude"
+    }
+   ],
+   "key": "evidence_gate",
+   "never_repaired": false,
+   "title": "Report strength",
+   "unjudged": []
+  },
+  {
+   "desc": "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim.",
+   "items": [
+    {
+     "head": "Reads as a flat verdict that there was no sheen over the wreck, i.e. the claim negated, not an independent reading.",
+     "refs": [
+      [
+       "ev:n13-ve",
+       "report on n13"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "The Arnholt Line freighter's deck logs, on each weekly passage directly over the Meridian's resting position for months after her loss, note clear unbroken water"
+      ],
+      [
+       "claim",
+       "A thin surface oil sheen above the Meridian's resting position was logged on coastal pollution surveillance flights for weeks after her loss."
+      ],
+      [
+       "denied",
+       "\"on each weekly passage directly over the Meridian's resting position for months after her loss, note clear unbroken water\""
+      ],
+      [
+       "also",
+       "Denies claim"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "denies claim"
+    },
+    {
+     "head": "Flag NOT confirmed (Reads as a verdict against n8 — seals intact and original is the claim's removal asserted in reverse.) — advisory only",
+     "refs": [
+      [
+       "ev:n8-ve",
+       "report on n8"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "A seal tally taken at undocking by the attending Caldas marine warranty surveyor found the engine-room strainer-space cover fastenings carrying their original numbered lead seals"
+      ],
+      [
+       "claim",
+       "The independent piping contractor working the Meridian's Kalnos docking took the locking plates and wire seals off her engine-room sea-chest strainer covers."
+      ],
+      [
+       "denied",
+       "\"found the engine-room strainer-space cover fastenings carrying their original numbered lead seals\""
+      ],
+      [
+       "also",
+       "Denies claim"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": "denies claim"
+    }
+   ],
+   "key": "observation_gate",
+   "never_repaired": false,
+   "title": "Observation",
+   "unjudged": []
+  },
+  {
+   "desc": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
+   "items": [],
+   "key": "gate_text_gate",
+   "never_repaired": false,
+   "title": "Gate text",
+   "unjudged": []
+  },
+  {
+   "desc": "No part's text may reveal anything about the definition's other parts.",
+   "items": [],
+   "key": "constituent_gate",
+   "never_repaired": false,
+   "title": "Part texts",
+   "unjudged": []
+  }
+ ],
+ "rule": "How a judged check confirms a flag: one judgment; if it flags, a second; if both flag, it is confirmed; if they split, a third decides. Confirmed means 2 of 2 or 2 of 3 judgments flagged it; unconfirmed, 1 of 3. The zero-call screens (duplicate claims, band words …) are rule-based: what they find is unresolved.",
+ "status": {
+  "error": [
+   "judge error",
+   "the judge call failed, so the item went unjudged"
+  ],
+  "measured": [
+   "measured",
+   "confirmed by a check that measures and never repairs: for the whole-case review"
+  ],
+  "unconfirmed": [
+   "unconfirmed",
+   "flagged once but not confirmed by further judgments: advisory only"
+  ],
+  "unresolved": [
+   "unresolved",
+   "confirmed, and the repairs ran out: the text shipped with it"
+  ]
+ }
+}

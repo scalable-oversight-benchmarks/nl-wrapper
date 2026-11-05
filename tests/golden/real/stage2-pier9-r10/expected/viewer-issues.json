@@ -1,0 +1,786 @@
+{
+ "counts": {
+  "error": 0,
+  "measured": 7,
+  "unconfirmed": 4,
+  "unresolved": 4
+ },
+ "kinds": [
+  {
+   "desc": "Two claims with the same prose.",
+   "items": [],
+   "key": "duplicate",
+   "never_repaired": false,
+   "title": "Duplicate claims",
+   "unjudged": []
+  },
+  {
+   "desc": "A linked cause and outcome where one is the other negated or restated.",
+   "items": [],
+   "key": "negation",
+   "never_repaired": false,
+   "title": "Negation",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim that refers to something it never introduces; every claim must stand on its own.",
+   "items": [],
+   "key": "dangling",
+   "never_repaired": false,
+   "title": "Dangling reference",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim worded as a verdict or a causal denial instead of a fact.",
+   "items": [],
+   "key": "verdict",
+   "never_repaired": false,
+   "title": "Verdict wording",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
+   "items": [],
+   "key": "claim_inference",
+   "never_repaired": false,
+   "title": "Inference in a claim",
+   "unjudged": []
+  },
+  {
+   "desc": "Unlinked claims on independent strands that share an invented entity or phrase.",
+   "items": [],
+   "key": "prop_variety",
+   "never_repaired": false,
+   "title": "Shared entity across strands",
+   "unjudged": []
+  },
+  {
+   "desc": "A starting-credence text that says nothing beyond its band.",
+   "items": [],
+   "key": "blurb_echo",
+   "never_repaired": false,
+   "title": "Empty starting-credence text",
+   "unjudged": []
+  },
+  {
+   "desc": "One named source vouching for two claims, in starting-credence texts or reports.",
+   "items": [],
+   "key": "blurb_variety",
+   "never_repaired": false,
+   "title": "Reused source",
+   "unjudged": []
+  },
+  {
+   "desc": "A starting-credence text that quotes an outdated version of its claim.",
+   "items": [],
+   "key": "stale_blurb_frames",
+   "never_repaired": false,
+   "title": "Stale starting-credence text",
+   "unjudged": []
+  },
+  {
+   "desc": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
+   "items": [],
+   "key": "inference_language",
+   "never_repaired": false,
+   "title": "Inference language",
+   "unjudged": []
+  },
+  {
+   "desc": "A text that uses a word reserved for another strength band.",
+   "items": [
+    {
+     "head": "If_true (faint) uses 'large' — reserved words of another band",
+     "refs": [
+      [
+       "gate:n11|n10->n8",
+       "gate n11 on n10 → n8"
+      ],
+      [
+       "node:n11",
+       "n11"
+      ],
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ]
+     ],
+     "rows": [
+      [
+       "item",
+       "Gate_text"
+      ],
+      [
+       "clauses",
+       "Clause: if_true\nWords: large\nBand: faint"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    }
+   ],
+   "key": "band_words",
+   "never_repaired": false,
+   "title": "Band words",
+   "unjudged": []
+  },
+  {
+   "desc": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
+   "items": [],
+   "key": "necessity_words",
+   "never_repaired": false,
+   "title": "Necessity words",
+   "unjudged": []
+  },
+  {
+   "desc": "A report that repeats its claim's distinctive words and names no instrument of its own.",
+   "items": [],
+   "key": "observation_overlap",
+   "never_repaired": false,
+   "title": "Observation overlap",
+   "unjudged": []
+  },
+  {
+   "desc": "A part's text that points at the definition's other parts (“also”, “both”, “the other”).",
+   "items": [],
+   "key": "constituent_screen",
+   "never_repaired": false,
+   "title": "Part-text leak",
+   "unjudged": []
+  },
+  {
+   "desc": "One source behind the reports on two claims.",
+   "items": [],
+   "key": "entity_sources",
+   "never_repaired": false,
+   "title": "Shared report source",
+   "unjudged": []
+  },
+  {
+   "desc": "A link left without its account: generation failed.",
+   "items": [],
+   "key": "unreasoned_edges",
+   "never_repaired": false,
+   "title": "Missing link account",
+   "unjudged": []
+  },
+  {
+   "desc": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
+   "items": [],
+   "key": "coparent_gate",
+   "never_repaired": false,
+   "title": "Co-parent causes",
+   "unjudged": []
+  },
+  {
+   "desc": "Two claims on different strands of the case must not share an unstated fact (the carrier) that makes each one evidence for the other. A screen proposes pairs; further judgments confirm them.",
+   "items": [
+    {
+     "head": "Suspected shared fact (the screen's): Both read the rules of the same institution — the Dunmore tally clerks' society as a registered mutual marine society — so its registration/rulebook is a shared warrant vouching in both claims.",
+     "refs": [
+      [
+       "node:n8",
+       "n8"
+      ],
+      [
+       "node:n7",
+       "n7"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n8: The Dunmore tally clerks' society's rules of working barred its members from tallying a lading alongside any man not enrolled in the society.\nn7: Board of Trade rules for registered mutual marine societies permitted a drawing on members' lodged guarantee deposits only where a year's deficiency exceeded a quarter of the subscribed fund."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Both read the rules of the same institution — the Dunmore tally clerks' society as a registered mutual marine society — so its registration/rulebook is a shared warrant vouching in both claims."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Arithmetic chain over the same Pier 9 parcel: the pledged tonnage in n13 is the quantity input from which n16's landed-cost (freight-inclusive) credit figure is computed.",
+     "refs": [
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n16",
+       "n16"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n13: The Dunmore Union Bank took Hallam & Co.'s Pier 9 parcel into pledge as a quantity of four thousand two hundred tons of raw sugar.\nn16: Standing usage among the Teversall acceptance houses fixed a trader's season credit limit by the landed cost of produce in transit, freight and charges included, rather than by port-of-shipment invoice value."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Arithmetic chain over the same Pier 9 parcel: the pledged tonnage in n13 is the quantity input from which n16's landed-cost (freight-inclusive) credit figure is computed."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Suspected causal/arithmetic chain through one weighing regime: n1's pay is computed as a poundage on tally-certified landed weight, the quantity produced under the quay weighers' association's rules of working that n11's constitution entrenches against easy alteration.",
+     "refs": [
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n11",
+       "n11"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n1: The earnings of the Ardrick Line's Dunmore agency, fixed by the Line's standing agency form as a poundage on tally-certified landed weight, came into Mara Quist's own household.\nn11: The Marrowgate quay weighers' association's registered constitution required a two-thirds majority at a general meeting summoned with a month's notice to alter its rules of working."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Suspected causal/arithmetic chain through one weighing regime: n1's pay is computed as a poundage on tally-certified landed weight, the quantity produced under the quay weighers' association's rules of working that n11's constitution entrenches against easy alteration."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Causal chain: the dock company's one-clerk, no-relief establishment determines how the tally certifications are produced, and n1's poundage is computed from exactly those certified weights.",
+     "refs": [
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n10: The Dunmore dock company's establishment for the river piers allowed one salaried tally clerk to each pier at ninety pounds a year, carrying no relief clerk.\nn1: The earnings of the Ardrick Line's Dunmore agency, fixed by the Line's standing agency form as a poundage on tally-certified landed weight, came into Mara Quist's own household."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Causal chain: the dock company's one-clerk, no-relief establishment determines how the tally certifications are produced, and n1's poundage is computed from exactly those certified weights."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    }
+   ],
+   "key": "cluster_gate",
+   "never_repaired": false,
+   "title": "Cross-strand coupling",
+   "unjudged": [
+    {
+     "key": "n1->n4->n6/gate",
+     "refs": [
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n4",
+       "n4"
+      ],
+      [
+       "node:n6",
+       "n6"
+      ]
+     ]
+    },
+    {
+     "key": "n9->n1",
+     "refs": [
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "desc": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
+   "items": [],
+   "key": "restatement_gate",
+   "never_repaired": false,
+   "title": "Restatement",
+   "unjudged": []
+  },
+  {
+   "desc": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
+   "items": [],
+   "key": "gate_family_gate",
+   "never_repaired": false,
+   "title": "Gate family",
+   "unjudged": []
+  },
+  {
+   "desc": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
+   "items": [
+    {
+     "head": "* not_settled: exception: The in-law agent lodges in Quist's household but keeps his poundage on his own account — remitting it to his own creditors or a bank elsewhere and merely paying board — so no part of the agency earnings comes into the household, though both parts hold.; n2 not_necessary: The whole needs only that the standing form fixed Dunmore's poundage; uniformity at every port with no local settlement anywhere is far beyond that.; n5 not_necessary: exception: Mara Quist holds the Dunmore agency herself, or it is held by her husband or son — a blood relation, not a relative by marriage — so the poundage comes into her household with no in-law agent at all.",
+     "refs": [
+      [
+       "conj:n2->n1",
+       "part n2 of n1"
+      ],
+      [
+       "conj:n5->n1",
+       "part n5 of n1"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n2",
+       "n2"
+      ],
+      [
+       "node:n5",
+       "n5"
+      ]
+     ],
+     "rows": [
+      [
+       "operator",
+       "And"
+      ],
+      [
+       "misfits",
+       "Part: *\nKind: not_settled\nNote: exception: The in-law agent lodges in Quist's household but keeps his poundage on his own account — remitting it to his own creditors or a bank elsewhere and merely paying board — so no part of the agency earnings comes into the household, though both parts hold.\nClaim: The earnings of the Ardrick Line's Dunmore agency, fixed by the Line's standing agency form as a poundage on tally-certified landed weight, came into Mara Quist's own household.\n\nPart: n2\nKind: not_necessary\nNote: The whole needs only that the standing form fixed Dunmore's poundage; uniformity at every port with no local settlement anywhere is far beyond that.\nClaim: The Ardrick Line's head office kept the remuneration clause of its agency form uniform at every port, leaving no port free to settle its agent's pay locally.\n\nPart: n5\nKind: not_necessary\nNote: exception: Mara Quist holds the Dunmore agency herself, or it is held by her husband or son — a blood relation, not a relative by marriage — so the poundage comes into her household with no in-law agent at all.\nClaim: The man holding the Ardrick Line's Dunmore agency was a relative by marriage living as a member of Mara Quist's own household."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "definition misfit"
+    }
+   ],
+   "key": "definition_gate",
+   "never_repaired": false,
+   "title": "Definition",
+   "unjudged": []
+  },
+  {
+   "desc": "Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
+   "items": [
+    {
+     "head": "Advisory (for the whole-case review): n10 (faint) read as moving n9 more than n8 (moderate): A one-clerk-per-pier establishment with no relief post almost directly entails she tallied alone, whereas the society rule only bars non-enrolled companions and still permits a second enrolled clerk.",
+     "refs": [
+      [
+       "edge:e10",
+       "n10 → n9"
+      ],
+      [
+       "edge:e9",
+       "n8 → n9"
+      ],
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ]
+     ],
+     "rows": [
+      [
+       "inversions",
+       "Weaker: n10\nStronger: n8\nWhy: A one-clerk-per-pier establishment with no relief post almost directly entails she tallied alone, whereas the society rule only bars non-enrolled companions and still permits a second enrolled clerk.\nWeaker band: faint\nStronger band: moderate"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    },
+    {
+     "head": "Advisory (for the whole-case review): n0 (moderate) read as moving n13 more than n19 (substantial): Forged quantity manifests near-directly produce the bank's mistaken pledge, while a bonded-warehouse lodging term is one minor procedural condition.",
+     "refs": [
+      [
+       "edge:e12",
+       "n0 → n13"
+      ],
+      [
+       "edge:e13",
+       "n19 → n13"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n0",
+       "n0"
+      ],
+      [
+       "node:n19",
+       "n19"
+      ]
+     ],
+     "rows": [
+      [
+       "inversions",
+       "Weaker: n0\nStronger: n19\nWhy: Forged quantity manifests near-directly produce the bank's mistaken pledge, while a bonded-warehouse lodging term is one minor procedural condition.\nWeaker band: moderate\nStronger band: substantial"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    },
+    {
+     "head": "Advisory (for the whole-case review): n9 (faint) read as moving n0 more than n1 (substantial): n9 makes her the sole hand on the entries with no second clerk, nearly fixing authorship, whereas n1 only supplies motive.; n9 (faint) read as moving n0 more than n12 (moderate): Exclusive, unwitnessed authorship bears far more directly on who forged the entries than a maturing debt does.",
+     "refs": [
+      [
+       "edge:e2",
+       "n9 → n0"
+      ],
+      [
+       "edge:e1",
+       "n1 → n0"
+      ],
+      [
+       "edge:e3",
+       "n12 → n0"
+      ],
+      [
+       "node:n0",
+       "n0"
+      ],
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n12",
+       "n12"
+      ]
+     ],
+     "rows": [
+      [
+       "inversions",
+       "Weaker: n9\nStronger: n1\nWhy: n9 makes her the sole hand on the entries with no second clerk, nearly fixing authorship, whereas n1 only supplies motive.\nWeaker band: faint\nStronger band: substantial\n\nWeaker: n9\nStronger: n12\nWhy: Exclusive, unwitnessed authorship bears far more directly on who forged the entries than a maturing debt does.\nWeaker band: faint\nStronger band: moderate"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    },
+    {
+     "head": "Advisory (for the whole-case review): n13 (weak) read as moving n14 more than n15 (moderate): Pledged collateral on the same account nearly settles the renewal; elevated freight rates are a diffuse background condition.",
+     "refs": [
+      [
+       "edge:e14",
+       "n13 → n14"
+      ],
+      [
+       "edge:e15",
+       "n15 → n14"
+      ],
+      [
+       "node:n14",
+       "n14"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ]
+     ],
+     "rows": [
+      [
+       "inversions",
+       "Weaker: n13\nStronger: n15\nWhy: Pledged collateral on the same account nearly settles the renewal; elevated freight rates are a diffuse background condition.\nWeaker band: weak\nStronger band: moderate"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    }
+   ],
+   "key": "cause_order_gate",
+   "never_repaired": true,
+   "title": "Cause order",
+   "unjudged": []
+  },
+  {
+   "desc": "Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them.",
+   "items": [
+    {
+     "head": "n15 informs n13 (A freight rate a third above the prior season inflates the landed value of the raw-sugar parcel, making an advance as large as eleven thousand pounds more explicable, and conversely a large advance hints at elevated freight.): 'an advance of eleven thousand pounds against their raw-sugar parcel' in n13; n15 informs n16 (If advances are reckoned at landed cost with freight included, a third-higher freight rate materially raises the reckoned value of a sugar parcel, so the two claims bear on each other's import and plausibility.): 'landed cost, freight and charges included' in n16",
+     "refs": [
+      [
+       "node:n15",
+       "n15"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n16",
+       "n16"
+      ]
+     ],
+     "rows": [
+      [
+       "left unknown",
+       "n14, n17, n18"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    },
+    {
+     "head": "With n4, n7 known either way, n6 informs n3 (A committee call of two shillings in the pound on guarantee deposits shows the Dunmore market in straits, making it likelier an agency would place its cover in Liverpool instead of renewing locally.): 'rather than renewing in the Dunmore market' in n3",
+     "refs": [
+      [
+       "node:n6",
+       "n6"
+      ],
+      [
+       "node:n3",
+       "n3"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n4, n7"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    },
+    {
+     "head": "With n0 known either way, n4 informs n7 (n7's threshold test is stated in the same terms as n4's figure: the size of the year's deficiency on the Mutual's account is exactly what n7 makes decisive, so each text bears on how the other's quantity/condition is read.): \"a year's deficiency exceeded a quarter of the subscribed fund\" in n7",
+     "refs": [
+      [
+       "node:n4",
+       "n4"
+      ],
+      [
+       "node:n7",
+       "n7"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n0"
+      ],
+      [
+       "left unknown",
+       "n3, n6"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    }
+   ],
+   "key": "isolation_gate",
+   "never_repaired": true,
+   "title": "Isolation",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
+   "items": [],
+   "key": "edge_gate",
+   "never_repaired": false,
+   "title": "Link strength",
+   "unjudged": []
+  },
+  {
+   "desc": "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.",
+   "items": [
+    {
+     "head": "n10 -> n9 and n8 -> n9 assume opposite things about: Whether manifest entries may lawfully be written by anyone other than a clerk holding a salaried place on the company's establishment.",
+     "refs": [
+      [
+       "edge:e10",
+       "n10 → n9"
+      ],
+      [
+       "edge:e9",
+       "n8 → n9"
+      ],
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ]
+     ],
+     "rows": [
+      [
+       "conflicts",
+       "Pair: n10, n8\nFact: Whether manifest entries may lawfully be written by anyone other than a clerk holding a salaried place on the company's establishment.\nNote: n10 treats a paid establishment place as the only route to a second hand at the berth (no place, nobody posted); n8 has any willing hand about the berth, enrolled or not and so off the paybook, set to the entries beside her once the society bar is absent."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    }
+   ],
+   "key": "link_consistency_gate",
+   "never_repaired": false,
+   "title": "Link consistency",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
+   "items": [],
+   "key": "credence_gate",
+   "never_repaired": false,
+   "title": "Starting credence",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
+   "items": [],
+   "key": "evidence_gate",
+   "never_repaired": false,
+   "title": "Report strength",
+   "unjudged": []
+  },
+  {
+   "desc": "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim.",
+   "items": [],
+   "key": "observation_gate",
+   "never_repaired": false,
+   "title": "Observation",
+   "unjudged": []
+  },
+  {
+   "desc": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
+   "items": [
+    {
+     "head": "The gate's condition does not produce a link weakened — Direction is right for a weakening, but the quoted supermajority rule binds another association, so it cannot damp the Dunmore society's rule-making.",
+     "refs": [
+      [
+       "gate:n11|n10->n8",
+       "gate n11 on n10 → n8"
+      ],
+      [
+       "node:n11",
+       "n11"
+      ],
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ]
+     ],
+     "rows": [
+      [
+       "effect",
+       "Weakened"
+      ],
+      [
+       "described",
+       "Weakened"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "effect mismatch"
+    }
+   ],
+   "key": "gate_text_gate",
+   "never_repaired": false,
+   "title": "Gate text",
+   "unjudged": []
+  },
+  {
+   "desc": "No part's text may reveal anything about the definition's other parts.",
+   "items": [],
+   "key": "constituent_gate",
+   "never_repaired": false,
+   "title": "Part texts",
+   "unjudged": []
+  }
+ ],
+ "rule": "How a judged check confirms a flag: one judgment; if it flags, a second; if both flag, it is confirmed; if they split, a third decides. Confirmed means 2 of 2 or 2 of 3 judgments flagged it; unconfirmed, 1 of 3. The zero-call screens (duplicate claims, band words …) are rule-based: what they find is unresolved.",
+ "status": {
+  "error": [
+   "judge error",
+   "the judge call failed, so the item went unjudged"
+  ],
+  "measured": [
+   "measured",
+   "confirmed by a check that measures and never repairs: for the whole-case review"
+  ],
+  "unconfirmed": [
+   "unconfirmed",
+   "flagged once but not confirmed by further judgments: advisory only"
+  ],
+  "unresolved": [
+   "unresolved",
+   "confirmed, and the repairs ran out: the text shipped with it"
+  ]
+ }
+}

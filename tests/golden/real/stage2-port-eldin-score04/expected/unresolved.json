@@ -1,0 +1,11 @@
+{
+ "('evidence', 'n17')": [
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n16"
+ ],
+ "('evidence', 'n7')": [
+  "observation_gate (bears_beyond): with its own claim settled, true or false, the observation still bears on claim n8"
+ ],
+ "('node', 'n19')": [
+  "dangling: proposition contains 'At that autumn' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)"
+ ]
+}

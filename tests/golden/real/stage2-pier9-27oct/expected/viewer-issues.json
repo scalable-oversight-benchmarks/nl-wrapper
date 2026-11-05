@@ -1,0 +1,951 @@
+{
+ "counts": {
+  "error": 0,
+  "measured": 2,
+  "unconfirmed": 5,
+  "unresolved": 15
+ },
+ "kinds": [
+  {
+   "desc": "Two claims with the same prose.",
+   "items": [],
+   "key": "duplicate",
+   "never_repaired": false,
+   "title": "Duplicate claims",
+   "unjudged": []
+  },
+  {
+   "desc": "A linked cause and outcome where one is the other negated or restated.",
+   "items": [],
+   "key": "negation",
+   "never_repaired": false,
+   "title": "Negation",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim that refers to something it never introduces; every claim must stand on its own.",
+   "items": [],
+   "key": "dangling",
+   "never_repaired": false,
+   "title": "Dangling reference",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim worded as a verdict or a causal denial instead of a fact.",
+   "items": [],
+   "key": "verdict",
+   "never_repaired": false,
+   "title": "Verdict wording",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
+   "items": [],
+   "key": "claim_inference",
+   "never_repaired": false,
+   "title": "Inference in a claim",
+   "unjudged": []
+  },
+  {
+   "desc": "Unlinked claims on independent strands that share an invented entity or phrase.",
+   "items": [
+    {
+     "head": "UNLINKED propositions on independent branches share the invented entity 'crestmoor' — each strand must stand on its own facts, or the claims are hiddenly dependent",
+     "refs": [
+      [
+       "node:n16",
+       "n16"
+      ],
+      [
+       "node:n18",
+       "n18"
+      ]
+     ],
+     "rows": [
+      [
+       "phrase",
+       "Crestmoor"
+      ],
+      [
+       "also",
+       "Cross branch"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "shared entity"
+    }
+   ],
+   "key": "prop_variety",
+   "never_repaired": false,
+   "title": "Shared entity across strands",
+   "unjudged": []
+  },
+  {
+   "desc": "A starting-credence text that says nothing beyond its band.",
+   "items": [],
+   "key": "blurb_echo",
+   "never_repaired": false,
+   "title": "Empty starting-credence text",
+   "unjudged": []
+  },
+  {
+   "desc": "One named source vouching for two claims, in starting-credence texts or reports.",
+   "items": [],
+   "key": "blurb_variety",
+   "never_repaired": false,
+   "title": "Reused source",
+   "unjudged": []
+  },
+  {
+   "desc": "A starting-credence text that quotes an outdated version of its claim.",
+   "items": [],
+   "key": "stale_blurb_frames",
+   "never_repaired": false,
+   "title": "Stale starting-credence text",
+   "unjudged": []
+  },
+  {
+   "desc": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
+   "items": [],
+   "key": "inference_language",
+   "never_repaired": false,
+   "title": "Inference language",
+   "unjudged": []
+  },
+  {
+   "desc": "A text that uses a word reserved for another strength band.",
+   "items": [],
+   "key": "band_words",
+   "never_repaired": false,
+   "title": "Band words",
+   "unjudged": []
+  },
+  {
+   "desc": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
+   "items": [],
+   "key": "necessity_words",
+   "never_repaired": false,
+   "title": "Necessity words",
+   "unjudged": []
+  },
+  {
+   "desc": "A report that repeats its claim's distinctive words and names no instrument of its own.",
+   "items": [],
+   "key": "observation_overlap",
+   "never_repaired": false,
+   "title": "Observation overlap",
+   "unjudged": []
+  },
+  {
+   "desc": "A part's text that points at the definition's other parts (“also”, “both”, “the other”).",
+   "items": [],
+   "key": "constituent_screen",
+   "never_repaired": false,
+   "title": "Part-text leak",
+   "unjudged": []
+  },
+  {
+   "desc": "One source behind the reports on two claims.",
+   "items": [
+    {
+     "head": "'the brig Crestmoor' is the source of the reports on n13, n17",
+     "refs": [
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n17",
+       "n17"
+      ]
+     ],
+     "rows": [
+      [
+       "entity",
+       "The brig Crestmoor"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "shared source"
+    }
+   ],
+   "key": "entity_sources",
+   "never_repaired": false,
+   "title": "Shared report source",
+   "unjudged": []
+  },
+  {
+   "desc": "A link left without its account: generation failed.",
+   "items": [],
+   "key": "unreasoned_edges",
+   "never_repaired": false,
+   "title": "Missing link account",
+   "unjudged": []
+  },
+  {
+   "desc": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
+   "items": [],
+   "key": "coparent_gate",
+   "never_repaired": false,
+   "title": "Co-parent causes",
+   "unjudged": []
+  },
+  {
+   "desc": "Two claims on different strands of the case must not share an unstated fact (the carrier) that makes each one evidence for the other. A screen proposes pairs; further judgments confirm them.",
+   "items": [
+    {
+     "head": "Claim B's assertion of enhanced righting stiffness directly constrains how a several-degree standing list in Claim A must be explained — one hull, one stability equation vouching twice.",
+     "refs": [
+      [
+       "node:n18",
+       "n18"
+      ],
+      [
+       "node:n16",
+       "n16"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n18: The brig Crestmoor lay afloat alongside the Garrick discharging quay with a standing list of several degrees to starboard.\nn16: The brig Crestmoor was built on the Verrand rising-floor pattern, a hull form that gains righting stiffness as weight is carried above its designed immersion line."
+      ],
+      [
+       "carrier",
+       "The Crestmoor's own righting-moment/heel arithmetic — the single hull's transverse stability state, where list angle = heeling moment ÷ righting stiffness, the very stiffness Claim B specifies"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent loading/stability state: the standing starboard list afloat and the hull's rising-floor righting characteristic are two readouts of the same unstated weight-distribution condition, beyond any path through the roll."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "B's named hull pattern constrains the very ballast spaces A says were filled, so the two claims inform each other outside the rolling-behaviour channel.",
+     "refs": [
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n16",
+       "n16"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n13: Water ballast was run into the brig Crestmoor's bottom spaces beneath her hold floor before she sailed on her Garrick voyage.\nn16: The brig Crestmoor was built on the Verrand rising-floor pattern, a hull form that gains righting stiffness as weight is carried above its designed immersion line."
+      ],
+      [
+       "carrier",
+       "The Crestmoor's bottom-hull geometry — the rising-floor form named in B physically governs whether ballast voids beneath the hold floor exist and could be flooded as in A"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent stability state: low water ballast below the hold floor and the rising-floor form's weight-above-immersion-line behaviour are complementary terms in the same unstated righting-stiffness condition of the hull."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Causal chain between the clusters' own facts: the unpaid chandlery rent charged to Quist as surety is the very liability that becomes a 'surety recovery suit' entered in the county court's quarterly registrar's list, so both read the same pending recovery proceeding.",
+     "refs": [
+      [
+       "node:n12",
+       "n12"
+      ],
+      [
+       "node:n11",
+       "n11"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n12: The unpaid rent standing against Mara Quist for the Marrow Street chandlery came to more than three years of her tally clerk's salary.\nn11: The Dunmore county court entered every surety recovery suit in a registrar's list that came on for hearing only at the quarterly sittings."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Causal chain between the clusters' own facts: the unpaid chandlery rent charged to Quist as surety is the very liability that becomes a 'surety recovery suit' entered in the county court's quarterly registrar's list, so both read the same pending recovery proceeding."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    }
+   ],
+   "key": "cluster_gate",
+   "never_repaired": false,
+   "title": "Cross-strand coupling",
+   "unjudged": [
+    {
+     "key": "n1->n4->n6/gate",
+     "refs": [
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n4",
+       "n4"
+      ],
+      [
+       "node:n6",
+       "n6"
+      ]
+     ]
+    },
+    {
+     "key": "n13->n15->n14/gate",
+     "refs": [
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ],
+      [
+       "node:n14",
+       "n14"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "desc": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
+   "items": [],
+   "key": "restatement_gate",
+   "never_repaired": false,
+   "title": "Restatement",
+   "unjudged": []
+  },
+  {
+   "desc": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
+   "items": [],
+   "key": "gate_family_gate",
+   "never_repaired": false,
+   "title": "Gate family",
+   "unjudged": []
+  },
+  {
+   "desc": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
+   "items": [
+    {
+     "head": "* not_settled: exception: Two men split the work: the day tally clerk writes up the entries unattested (n5 true), and at closing hands the book to the shed foreman, the only key-holder, who locks it away overnight (n2 true). Writing and keeping are in different hands, so the volume was not single-custody.; n2 not_necessary: exception: The sole clerk carried the letter-book home each night in his own bag (or kept it in an unlocked press in his own quarters), so there was no keyed keeping place at all, yet he alone wrote it and kept it.; n5 not_necessary: exception: The shed's rules did call for an attesting initial, but the sole clerk was himself the rated officer and initialled his own entries — or the requirement was a dead letter never enforced — leaving one person acting alone throughout.",
+     "refs": [
+      [
+       "conj:n2->n1",
+       "part n2 of n1"
+      ],
+      [
+       "conj:n5->n1",
+       "part n5 of n1"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n2",
+       "n2"
+      ],
+      [
+       "node:n5",
+       "n5"
+      ]
+     ],
+     "rows": [
+      [
+       "operator",
+       "And"
+      ],
+      [
+       "misfits",
+       "Part: *\nKind: not_settled\nNote: exception: Two men split the work: the day tally clerk writes up the entries unattested (n5 true), and at closing hands the book to the shed foreman, the only key-holder, who locks it away overnight (n2 true). Writing and keeping are in different hands, so the volume was not single-custody.\nClaim: The Pier 9 manifest letter-book was worked as a single-custody volume, one person acting alone at both its writing up and its overnight keeping.\n\nPart: n2\nKind: not_necessary\nNote: exception: The sole clerk carried the letter-book home each night in his own bag (or kept it in an unlocked press in his own quarters), so there was no keyed keeping place at all, yet he alone wrote it and kept it.\nClaim: Overnight the Pier 9 manifest letter-book lay shut in a keeping place opened by a single holder's key, with no duplicate lodged with any second person.\n\nPart: n5\nKind: not_necessary\nNote: exception: The shed's rules did call for an attesting initial, but the sole clerk was himself the rated officer and initialled his own entries — or the requirement was a dead letter never enforced — leaving one person acting alone throughout.\nClaim: Under the Pier 9 tally shed's working rules, the manifest letter-book's entries required no attesting initial from any officer at the time of writing."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "definition misfit"
+    }
+   ],
+   "key": "definition_gate",
+   "never_repaired": false,
+   "title": "Definition",
+   "unjudged": []
+  },
+  {
+   "desc": "Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
+   "items": [
+    {
+     "head": "Advisory (for the whole-case review): n13 (weak) read as moving n14 more than n15 (moderate): Water ballast in the double bottom is a large weight placed at the lowest point, sharply raising GM and nearly guaranteeing the stiff, quick roll; shifting spare gear up is a smaller opposing weight shift.",
+     "refs": [
+      [
+       "edge:e14",
+       "n13 → n14"
+      ],
+      [
+       "edge:e15",
+       "n15 → n14"
+      ],
+      [
+       "node:n14",
+       "n14"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ]
+     ],
+     "rows": [
+      [
+       "inversions",
+       "Weaker: n13\nStronger: n15\nWhy: Water ballast in the double bottom is a large weight placed at the lowest point, sharply raising GM and nearly guaranteeing the stiff, quick roll; shifting spare gear up is a smaller opposing weight shift.\nWeaker band: weak\nStronger band: moderate"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    },
+    {
+     "head": "Advisory (for the whole-case review): n1 (weak) read as moving n3 more than n4 (moderate): Single-custody working removes the second hand entirely, all but guaranteeing no checking ticks; a fresh continuous rewrite only explains why earlier ticks are missing and still leaves later checking possible.",
+     "refs": [
+      [
+       "edge:e4",
+       "n1 → n3"
+      ],
+      [
+       "edge:e5",
+       "n4 → n3"
+      ],
+      [
+       "node:n3",
+       "n3"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n4",
+       "n4"
+      ]
+     ],
+     "rows": [
+      [
+       "inversions",
+       "Weaker: n1\nStronger: n4\nWhy: Single-custody working removes the second hand entirely, all but guaranteeing no checking ticks; a fresh continuous rewrite only explains why earlier ticks are missing and still leaves later checking possible.\nWeaker band: weak\nStronger band: moderate"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    }
+   ],
+   "key": "cause_order_gate",
+   "never_repaired": true,
+   "title": "Cause order",
+   "unjudged": []
+  },
+  {
+   "desc": "Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them.",
+   "items": [
+    {
+     "head": "With n10, n11 known either way, n8 informs n12 (A rent arrear of more than three years' salary standing against Quist makes it far likelier she resorted to an instalment bill with a private lender; conversely, borrowing at a discount office signals such crushing arrears.): \"came to more than three years of her tally clerk's salary\" in n12",
+     "refs": [
+      [
+       "node:n8",
+       "n8"
+      ],
+      [
+       "node:n12",
+       "n12"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n10, n11"
+      ],
+      [
+       "left unknown",
+       "n0, n13, n14, n17, n18, n3, n4, n6, n9"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "With n1, n4 known either way, n3 informs n5 (If the shed's rules required no officer attestation at the time of writing, the absence of any checking mark in the June–July margins is the expected ordinary state, so n5 holding makes n3 markedly more likely (and n3's absence of ticks is itself a sign such checking was not required).): 'required no attesting initial from any officer at the time of writing' in n5",
+     "refs": [
+      [
+       "node:n3",
+       "n3"
+      ],
+      [
+       "node:n5",
+       "n5"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n1, n4"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "With n10, n8 known either way, n9 informs n12 (If the rent arrears against Quist ran to more than three years of her salary, a reader would bet much more heavily that she had emptied her household savings account; the scale of the debt and the nil balance each evidence the other's financial ruin.): \"came to more than three years of her tally clerk's salary\" in n12",
+     "refs": [
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n12",
+       "n12"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n10, n8"
+      ],
+      [
+       "left unknown",
+       "n0, n13, n14, n17, n18, n3, n4, n6"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "With n10 known either way, n12 informs n8 (Arrears exceeding three years' salary make recourse to a private lender's instalment bill far more likely; conversely such borrowing signals debt of that magnitude.): 'a bill payable by instalments at the Bridge Street discount office of Hessel, a Dunmore private lender' in n8; n12 informs n9 (Rent arrears of more than three years' salary make the emptying of the household savings account much more likely, and the nil balance is a sign of debt that large.): 'down to a nil balance' in n9",
+     "refs": [
+      [
+       "node:n12",
+       "n12"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ],
+      [
+       "node:n9",
+       "n9"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n10"
+      ],
+      [
+       "left unknown",
+       "n0, n13, n14, n17, n18, n3, n4, n6"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "With n1, n12, n9 known either way, n0 informs n2 (If the book was locked overnight under one holder's key with no second copy, only that keeper could have altered it unseen, raising the likelihood the manifests were forged by the clerk charged in n0 — and a forgery finding makes such sole-key keeping the more likely arrangement.): 'with no duplicate lodged with any second person' in n2; n0 informs n5 (Entries needing no officer's attesting initial leave forged entries unchallengeable at the moment of writing, making the forgery alleged in n0 more feasible and more likely.): 'required no attesting initial from any officer at the time of writing' in n5; n0 informs n8 (An instalment bill owed to a private lender supplies pressing financial motive, raising the probability that Quist forged the manifests; conversely a forgery finding makes such borrowing more likely.): 'a bill payable by instalments at the Bridge Street discount office of Hessel, a Dunmore private lender' in n8",
+     "refs": [
+      [
+       "node:n0",
+       "n0"
+      ],
+      [
+       "node:n2",
+       "n2"
+      ],
+      [
+       "node:n5",
+       "n5"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n1, n12, n9"
+      ],
+      [
+       "left unknown",
+       "n13, n14, n17, n18, n3, n4, n6"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "n16 informs n15 (If the Crestmoor was of the Verrand rising-floor pattern, which gains stiffness from weight carried high, a mooring master's order to shift heavy spare gear up into the upper between-decks is the sensible seamanlike step, so each claim makes the other more likely.): 'a hull form that gains righting stiffness as weight is carried above its designed immersion line' in n16",
+     "refs": [
+      [
+       "node:n16",
+       "n16"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ]
+     ],
+     "rows": [
+      [
+       "left unknown",
+       "n14, n17"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "n19 informs n18 (With the ballast pump ashore all season, the vessel had no means of pumping ballast in or out to trim herself, so a persisting standing list of several degrees while lying afloat alongside the quay becomes more likely (and conversely, such an uncorrected list hints the pump was unavailable).): 'ballast pump lay ashore under overhaul at the Veyle Street yard through the season' in n19",
+     "refs": [
+      [
+       "node:n19",
+       "n19"
+      ],
+      [
+       "node:n18",
+       "n18"
+      ]
+     ],
+     "rows": [
+      [
+       "left unknown",
+       "n13, n14, n17"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "With n0, n15 known either way, n18 informs n13 (Loose water ballast run into the bottom spaces can lie or shift to one side, so its presence makes a standing list to starboard more likely, and a standing list is a sign such water was aboard.): \"Water ballast was run into the brig Crestmoor's bottom spaces beneath her hold floor\" in n13",
+     "refs": [
+      [
+       "node:n18",
+       "n18"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n0, n15"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "NOT confirmed — advisory only: with n0, n15 known either way, n18 informs n19 (A ballast pump ashore under overhaul means asymmetric water ballast could not be pumped out or trimmed, making a persistent standing list at the quay more likely; conversely an observed standing list is a sign the pump was unavailable.): 'ballast pump lay ashore under overhaul at the Veyle Street yard through the season she was cleared for Garrick' in n19",
+     "refs": [
+      [
+       "node:n18",
+       "n18"
+      ],
+      [
+       "node:n19",
+       "n19"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n0, n15"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    }
+   ],
+   "key": "isolation_gate",
+   "never_repaired": true,
+   "title": "Isolation",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
+   "items": [],
+   "key": "edge_gate",
+   "never_repaired": false,
+   "title": "Link strength",
+   "unjudged": []
+  },
+  {
+   "desc": "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.",
+   "items": [
+    {
+     "head": "n1 -> n3 and n4 -> n3 assume opposite things about: Whether a checking clerk makes his own regular rounds to the letter-book independently of who writes and keeps it.",
+     "refs": [
+      [
+       "edge:e4",
+       "n1 → n3"
+      ],
+      [
+       "edge:e5",
+       "n4 → n3"
+      ],
+      [
+       "node:n3",
+       "n3"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ],
+      [
+       "node:n4",
+       "n4"
+      ]
+     ],
+     "rows": [
+      [
+       "conflicts",
+       "Pair: n1, n4\nFact: Whether a checking clerk makes his own regular rounds to the letter-book independently of who writes and keeps it.\nNote: n1 holds that single custody by itself keeps any second clerk away from the margins (no independent rounds); n4 holds the checker comes at regular intervals of his own accord, so only work done outside those intervals escapes ticking."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    }
+   ],
+   "key": "link_consistency_gate",
+   "never_repaired": false,
+   "title": "Link consistency",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
+   "items": [],
+   "key": "credence_gate",
+   "never_repaired": false,
+   "title": "Starting credence",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
+   "items": [
+    {
+     "head": "Evidence text graded at 1.05x (2 of 2 judgments off); the report raises the odds by a dramatic factor — judge landed 5 bands from gold (faint vs dramatic)",
+     "refs": [
+      [
+       "ev:n16-ve",
+       "report on n16"
+      ],
+      [
+       "node:n16",
+       "n16"
+      ]
+     ],
+     "rows": [
+      [
+       "text",
+       "Oram ran a heeling trial on the brig Crestmoor, hanging test weights high at her rail and reading off how far she lay over. Given this, the claim's odds rise dramatically, since a trial of that kind reads directly on how such a hull answers to weight carried high."
+      ],
+      [
+       "estimates",
+       "1.05, 1.05"
+      ],
+      [
+       "also",
+       "Observed · gold factor 8.79 · graded factor 1.05"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "magnitude"
+    }
+   ],
+   "key": "evidence_gate",
+   "never_repaired": false,
+   "title": "Report strength",
+   "unjudged": []
+  },
+  {
+   "desc": "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim.",
+   "items": [
+    {
+     "head": "Flag NOT confirmed (Properly screened off, but near-paraphrase of its own claim rather than an independent quantity.) — advisory only",
+     "refs": [
+      [
+       "ev:n14-ve",
+       "report on n14"
+      ],
+      [
+       "node:n14",
+       "n14"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "The Ivy Ann's log notes the Crestmoor seen close by with her mastheads swinging back sharply and often in the open-sea swell"
+      ],
+      [
+       "claim",
+       "The brig Crestmoor rolled stiffly and quickly throughout her open-sea passage from the Dunmore bar down to Garrick."
+      ],
+      [
+       "restated",
+       "\"her mastheads swinging back sharply and often in the open-sea swell\""
+      ],
+      [
+       "also",
+       "Restates claim"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": "restates claim"
+    },
+    {
+     "head": "Flag NOT confirmed (Legitimate instrument reading on n5, but its observation of solo writing-up spills onto n1 by its own route.) — advisory only",
+     "refs": [
+      [
+       "ev:n5-ve",
+       "report on n5"
+      ],
+      [
+       "node:n5",
+       "n5"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "The inspector's visit note records clerks writing up shed books at the desk with no officer called across before the page was closed"
+      ],
+      [
+       "claim",
+       "Under the Pier 9 tally shed's working rules, the manifest letter-book's entries required no attesting initial from any officer at the time of writing."
+      ],
+      [
+       "beyond claim",
+       "n1"
+      ],
+      [
+       "beyond why",
+       "It shows a clerk writing up the book alone with no second hand present, which is the writing-up element of n1's single-custody working."
+      ],
+      [
+       "also",
+       "Bears beyond"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": "bears beyond"
+    },
+    {
+     "head": "A procedure well aimed at n16, but reported without its result, so it is uninformative as stated. — advisory only",
+     "refs": [
+      [
+       "ev:n16-ve",
+       "report on n16"
+      ],
+      [
+       "node:n16",
+       "n16"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "Oram ran a heeling trial on the brig Crestmoor, hanging test weights high at her rail and reading off how far she lay over"
+      ],
+      [
+       "claim",
+       "The brig Crestmoor was built on the Verrand rising-floor pattern, a hull form that gains righting stiffness as weight is carried above its designed immersion line."
+      ],
+      [
+       "points",
+       "Neither"
+      ],
+      [
+       "number points",
+       "Likelier"
+      ],
+      [
+       "points why",
+       "The trial's outcome is never given — only that weights were hung and a heel angle read — so nothing tells either way whether the hull stiffens with weight carried high."
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": "reads neutral"
+    }
+   ],
+   "key": "observation_gate",
+   "never_repaired": false,
+   "title": "Observation",
+   "unjudged": []
+  },
+  {
+   "desc": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
+   "items": [],
+   "key": "gate_text_gate",
+   "never_repaired": false,
+   "title": "Gate text",
+   "unjudged": []
+  },
+  {
+   "desc": "No part's text may reveal anything about the definition's other parts.",
+   "items": [],
+   "key": "constituent_gate",
+   "never_repaired": false,
+   "title": "Part texts",
+   "unjudged": []
+  }
+ ],
+ "rule": "How a judged check confirms a flag: one judgment; if it flags, a second; if both flag, it is confirmed; if they split, a third decides. Confirmed means 2 of 2 or 2 of 3 judgments flagged it; unconfirmed, 1 of 3. The zero-call screens (duplicate claims, band words …) are rule-based: what they find is unresolved.",
+ "status": {
+  "error": [
+   "judge error",
+   "the judge call failed, so the item went unjudged"
+  ],
+  "measured": [
+   "measured",
+   "confirmed by a check that measures and never repairs: for the whole-case review"
+  ],
+  "unconfirmed": [
+   "unconfirmed",
+   "flagged once but not confirmed by further judgments: advisory only"
+  ],
+  "unresolved": [
+   "unresolved",
+   "confirmed, and the repairs ran out: the text shipped with it"
+  ]
+ }
+}

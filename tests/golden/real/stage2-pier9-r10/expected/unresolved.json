@@ -1,0 +1,21 @@
+{
+ "('edge', ('n10', 'n9'))": [
+  "link_consistency_gate: n10 -> n9 and n8 -> n9 assume opposite things about: Whether manifest entries may lawfully be written by anyone other than a clerk holding a salaried place on the company's establishment."
+ ],
+ "('edge', ('n11', 'n8'))": [
+  "band_words: if_true (faint) uses 'large' — reserved words of another band",
+  "gate_text_gate (effect_mismatch): the gate's condition does not produce a link weakened — Direction is right for a weakening, but the quoted supermajority rule binds another association, so it cannot damp the Dunmore society's rule-making."
+ ],
+ "('edge', ('n2', 'n1'))": [
+  "definition_gate (definition_misfit): * not_settled: exception: The in-law agent lodges in Quist's household but keeps his poundage on his own account — remitting it to his own creditors or a bank elsewhere and merely paying board — so no part of the agency earnings comes into the household, though both parts hold.; n2 not_necessary: The whole needs only that the standing form fixed Dunmore's poundage; uniformity at every port with no local settlement anywhere is far beyond that.; n5 not_necessary: exception: Mara Quist holds the Dunmore agency herself, or it is held by her husband or son — a blood relation, not a relative by marriage — so the poundage comes into her household with no in-law agent at all."
+ ],
+ "('edge', ('n5', 'n1'))": [
+  "definition_gate (definition_misfit): * not_settled: exception: The in-law agent lodges in Quist's household but keeps his poundage on his own account — remitting it to his own creditors or a bank elsewhere and merely paying board — so no part of the agency earnings comes into the household, though both parts hold.; n2 not_necessary: The whole needs only that the standing form fixed Dunmore's poundage; uniformity at every port with no local settlement anywhere is far beyond that.; n5 not_necessary: exception: Mara Quist holds the Dunmore agency herself, or it is held by her husband or son — a blood relation, not a relative by marriage — so the poundage comes into her household with no in-law agent at all."
+ ],
+ "('edge', ('n8', 'n9'))": [
+  "link_consistency_gate: n10 -> n9 and n8 -> n9 assume opposite things about: Whether manifest entries may lawfully be written by anyone other than a clerk holding a salaried place on the company's establishment."
+ ],
+ "('node', 'n1')": [
+  "definition_gate (definition_misfit): * not_settled: exception: The in-law agent lodges in Quist's household but keeps his poundage on his own account — remitting it to his own creditors or a bank elsewhere and merely paying board — so no part of the agency earnings comes into the household, though both parts hold.; n2 not_necessary: The whole needs only that the standing form fixed Dunmore's poundage; uniformity at every port with no local settlement anywhere is far beyond that.; n5 not_necessary: exception: Mara Quist holds the Dunmore agency herself, or it is held by her husband or son — a blood relation, not a relative by marriage — so the poundage comes into her household with no in-law agent at all."
+ ]
+}
