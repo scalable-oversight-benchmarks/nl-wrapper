@@ -38,7 +38,7 @@ from .util import trunc as _trunc
 # CLI defaults derive from the model distribution (see
 # client.DEFAULT_MODELS): its "default" entry is the client's
 # provider/model.
-_DEF_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
+DEFAULT_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
 
 #: the default repair-round caps: (stage-1 plan, claims, texts) — the plan
 #: is checked slot by slot and rewritten as a whole (topic_select); the
@@ -222,7 +222,7 @@ def _checkpoint_extras(ck):
             "stage": ck.get("stage")}
 
 
-def _load_checkpoint(path, graph, hyp_id):
+def load_checkpoint(path, graph, hyp_id):
     """The checkpoint, or None when absent/stale (a checkpoint of another
     format, or of a graph whose claims differ, never resumes — everything
     regenerates)."""
@@ -300,11 +300,11 @@ def _check_topic_fits(topic, graph):
     if have != want:
         raise ValueError(
             "the topic does not fit this graph: "
-            + (f"no planned entry for {', '.join(sorted(want - have, key=slots._nat))}"
+            + (f"no planned entry for {', '.join(sorted(want - have, key=slots.natural_key))}"
                if want - have else "")
             + ("; " if want - have and have - want else "")
             + (f"entries for slots it does not have: "
-               f"{', '.join(sorted(have - want, key=slots._nat))}"
+               f"{', '.join(sorted(have - want, key=slots.natural_key))}"
                if have - want else ""))
 
 
@@ -320,7 +320,7 @@ def read_topic_file(path):
     return Topic(**data)
 
 
-def _prepare(client, graph, *, seed_topic=None, concurrency=8,
+def prepare(client, graph, *, seed_topic=None, concurrency=8,
              min_node_words=None,
              max_node_words=None,
              negate_hypothesis=None, checkpoint_path=None, resume=False,
@@ -339,7 +339,7 @@ def _prepare(client, graph, *, seed_topic=None, concurrency=8,
                   "min_words": min_node_words, "max_words": max_node_words}
     reason_seed = {}            # relations written by the annotation calls
     hyp_id = pf_core.hypothesis_id(graph["nodes"])
-    ck = (_load_checkpoint(checkpoint_path, graph, hyp_id)
+    ck = (load_checkpoint(checkpoint_path, graph, hyp_id)
           if (resume and checkpoint_path) else None)
     annotated = ck is not None and bool(ck.get("claims"))
     state_path = (str(Path(checkpoint_path).with_name("stage1_state.json"))
@@ -569,7 +569,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
         log(f"WARNING (input): {w} — this definition cannot be written as a "
             f"separate fact; tools/generate_cg.py skips such seeds")
     limits = qc_round_limits(qc_rounds)
-    p = _prepare(client, graph, seed_topic=seed_topic,
+    p = prepare(client, graph, seed_topic=seed_topic,
                  concurrency=concurrency,
                  min_node_words=min_node_words,
                  max_node_words=max_node_words, negate_hypothesis=negate_hypothesis,
@@ -608,7 +608,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
                            constituent_texts=extras.get("constituent_texts"))
     document = None
     if loaded is not None:
-        document = _write_document(
+        document = write_document(
             loaded, gold, log=log, qc_final=(qc_report or {}).get("final"),
             setting=getattr(p["topic"], "world", None))
     p["rep"].stage("Stage 2 · claim and text phases", dec_lines)
@@ -732,7 +732,7 @@ def preflight_report(bad):
     return "\n".join(lines)
 
 
-def _write_document(loaded, gold, log=None, qc_final=None, setting=None):
+def write_document(loaded, gold, log=None, qc_final=None, setting=None):
     """The decorated 1.x document, written through pf's writer in the
     decoration format (the document-format design doc). `qc_final` (the QC
     report's `final` section) marks every item whose text shipped with an
@@ -753,7 +753,7 @@ _EVIDENCE_CHECKS = ("evidence_gate", "observation_gate", "observation_overlap",
                     "dangling_observation")
 
 
-def _issue_targets(check, f):
+def issue_targets(check, f):
     """The document items one final-text issue concerns: ("node", id),
     ("edge", (source, target)) or ("evidence", claim id)."""
     if isinstance(f, str):                       # a bare id or "s->t"
@@ -823,7 +823,7 @@ def unresolved_items(final):
                                                     "generated"}.get(check, "flagged")
         label = check + (f" ({kind})" if kind and kind != check else "")
         line = " ".join(f"{label}: {note}".split())
-        for item in _issue_targets(check, f):
+        for item in issue_targets(check, f):
             lines = out.setdefault(item, [])
             if line not in lines:
                 lines.append(line)
@@ -1345,7 +1345,7 @@ def _mock_factor_clause(factor, when_true):
             f"{float(factor)!r} overall")
 
 
-def _load_env_file(path):
+def load_env_file(path):
     """Load KEY=VALUE lines from an env file into os.environ (does not
     overwrite already-set vars; values are never printed)."""
     import os
@@ -1363,3 +1363,12 @@ def _load_env_file(path):
                 os.environ[k] = v
                 n += 1
     return n
+
+
+# the old private names (cleanup A8), until every caller uses the new
+_prepare = prepare
+_load_checkpoint = load_checkpoint
+_write_document = write_document
+_issue_targets = issue_targets
+_load_env_file = load_env_file
+_DEF_PROVIDER = DEFAULT_PROVIDER

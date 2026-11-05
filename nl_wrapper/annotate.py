@@ -967,7 +967,7 @@ def _strand_lines(graph, nid, topic):
     INVENTIONS). No strand map and no territory (user, 2026-10-27): a
     writer that saw every other slot's material and its strand's theme
     drifted toward both, and only the entries were checked for links."""
-    from .slots import _nat
+    from .slots import natural_key
     from .strands import strand_map
     _strands, n2s = strand_map(graph, topic)
     lab, mates = n2s.get(nid), set()
@@ -986,7 +986,7 @@ def _strand_lines(graph, nid, topic):
     if lab is not None:
         tail.append(
             "YOUR STRAND'S OTHER CLAIMS: "
-            + (", ".join(sorted(mates, key=_nat)) if mates else "none")
+            + (", ".join(sorted(mates, key=natural_key)) if mates else "none")
             + " — with the claims joined to yours by a link, the only claims "
               "you may share an invented place, institution, register, "
               "instrument or person with. Never reuse one that a claim of "
@@ -1122,7 +1122,7 @@ def annotate_claims(client, graph, order, topic, *,
                 clauses = tuple(getattr(r, lab) for lab in labels)
                 bad = []
                 for label, clause in zip(labels, clauses):
-                    n = len(_reasons._clause(clause).split())
+                    n = len(_reasons.normalize_clause(clause).split())
                     if not 4 <= n <= 40:
                         # stated target stays stricter than the enforced
                         # slack, same as the split reason path

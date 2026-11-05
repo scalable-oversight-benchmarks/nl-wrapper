@@ -443,12 +443,12 @@ def _ask_plan(client, sk, hypothesis, world, tone,
                   "THE PLAN AS IT NOW STANDS:\n" + "\n".join(plan_lines(base, sk))
                   + f"\n\nThese slots still need an answer — "
                   f"{_slots_error(ans, todo, edit, previous, first)}. Return ONLY "
-                  f"these slots: {', '.join(sorted(todo, key=slots._nat))}"
+                  f"these slots: {', '.join(sorted(todo, key=slots.natural_key))}"
                   + (" — `edits` for the ones marked EDIT IN PLACE, a new entry "
                      "for the others" if todo & edit else "") + ".")
     # a slot to edit whose edits never applied falls back to a whole entry
     # an answer gave (the latest), else stays as it was
-    for n in sorted(todo & edit, key=slots._nat):
+    for n in sorted(todo & edit, key=slots.natural_key):
         for ans in reversed(answers):
             if slots.entries_of(ans).get(n, "").strip():
                 base = merge_replan(base, ans, sk, {n})
@@ -501,7 +501,7 @@ def _slots_ok(ans, todo, edit, previous, first):
 def _slots_error(ans, bad, edit, previous, first):
     """What an answer got wrong about the slots in `bad`, in one line."""
     ent, alt = slots.entries_of(ans), slots.if_false_of(ans)
-    whole = sorted(bad - edit, key=slots._nat)
+    whole = sorted(bad - edit, key=slots.natural_key)
     miss = [n for n in whole if not ent.get(n, "").strip() or not alt.get(n, "").strip()]
     same = [n for n in whole if n not in miss]
     errs = []
@@ -541,7 +541,7 @@ def _edit_error(plan, edit, previous):
     """What a replan got wrong about the slots to edit in place — an edit
     missing, quoting a passage not in the entry, or changing nothing — or
     None."""
-    bad = sorted(set(edit) - _edits_ok(plan, edit, previous), key=slots._nat)
+    bad = sorted(set(edit) - _edits_ok(plan, edit, previous), key=slots.natural_key)
     return (f"slots to EDIT IN PLACE without an edit that applies: "
             f"{', '.join(bad)} — each needs `edits` whose `old` is copied "
             f"verbatim from its current entry and whose `new` differs"
@@ -578,13 +578,13 @@ def _replan_error(plan, slot_ids, previous=None):
     ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
     miss = sorted((n for n in slot_ids
                    if not ent.get(n, "").strip() or not alt.get(n, "").strip()),
-                  key=slots._nat)
+                  key=slots.natural_key)
     old = slots.entries_of(previous) if previous is not None else {}
 
     def same(a, b):
         return " ".join(a.lower().split()) == " ".join(b.lower().split())
     kept = sorted((n for n in slot_ids if n not in miss and n in old
-                   and same(ent[n], old[n])), key=slots._nat)
+                   and same(ent[n], old[n])), key=slots.natural_key)
     errs = ([f"slots named for a rewrite without an entry or an if_false: "
              f"{', '.join(miss)}"] if miss else []) + \
            ([f"slots returned unchanged: {', '.join(kept)} — every slot named "
@@ -833,7 +833,7 @@ def check_hyp_definition(client, graph, sk, ent, judged):
     texts = {p: ent[p] for p in parts}
     ups, linked = qc_checks.part_geometry(graph, texts)
     shared = {k: [(u, ent.get(u, "")) for u in us] for k, us in ups.items()}
-    r = qc_checks._guard({"check": "definition_gate", "whole": w},
+    r = qc_checks.run_guarded({"check": "definition_gate", "whole": w},
                          lambda: qc_checks.check_definition(
                              client, w, ent[w], texts, op=op or "and",
                              shared=shared, linked=linked))
@@ -1128,7 +1128,7 @@ def assign_changes(findings, sk, plan, tried=None):
                 count[n] = count.get(n, 0) + 1
         busy = set(chosen.values())
         pick = min(count, key=lambda n: (n not in busy, -count[n], n not in own,
-                                         below(n), -slots._nat(n)[0]))
+                                         below(n), -slots.natural_key(n)[0]))
         for key in [k for k in split if pick in k[1:]]:
             chosen[key] = pick
             split.remove(key)
@@ -1243,7 +1243,7 @@ def _links_line(sk, plan, n, rewritten, clean=frozenset()):
 
     def show(xs, below=False):
         out = []
-        for x in sorted(xs, key=slots._nat):
+        for x in sorted(xs, key=slots.natural_key):
             tag = (f"; {CLEAN_TAG}" if below and x in clean
                    and x not in rewritten else "")
             if x == hyp:
@@ -1340,7 +1340,7 @@ def rejected_lessons(found, plan, inc_found, inc_plan, sk, rnd):
         elif not touched:
             d = f.get("node")
             x = b if d == a else a
-            for p in sorted(set(sk["ancestors"].get(d, ())) & rewritten, key=slots._nat):
+            for p in sorted(set(sk["ancestors"].get(d, ())) & rewritten, key=slots.natural_key):
                 out.setdefault(p, []).append(
                     f"with it, {name(d)} became linked to {name(x)}: {why}")
     return {n: [{"round": rnd, "key": ("rejected", n, rnd, i), "line": w, "why": w,
@@ -1373,7 +1373,7 @@ def _shape_feedback(one_obj, plan, sk):
           "not how the same fact shows up in another register. Every other "
           "strand, gate strand and entry is kept exactly as written, whatever "
           "you return."]
-    for label in sorted(notes, key=slots._nat):
+    for label in sorted(notes, key=slots.natural_key):
         fb += ["", f"[{label}]",
                *[f"    - {ln}" for ln in notes[label]], "    its slots:",
                *[f"  {slots.slot_line(sk, n)}" for n in _strand_slots(sk, label)]]
@@ -1421,7 +1421,7 @@ def _plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
 
     def first(ln):
         return not (ln.startswith("the hypothesis / ") or " / the hypothesis:" in ln)
-    for n in sorted(by_slot, key=lambda x: (x not in with_hyp, slots._nat(x))):
+    for n in sorted(by_slot, key=lambda x: (x not in with_hyp, slots.natural_key(x))):
         links = _links_line(sk, plan, n, set(by_slot), clean)
         fb += ["", f"  {n} — ROLE: {slots.role(sk, n)}",
                f"    current entry: {ent.get(n, '')!r}",
@@ -1563,7 +1563,7 @@ class PlanState:
         sk = slots.sketch(graph)
         return {"hypothesis": sk["hyp"],
                 "slots": sorted((n for s in sk["strands"] + sk["gates"]
-                                 for n in s["slots"]), key=slots._nat)}
+                                 for n in s["slots"]), key=slots.natural_key)}
 
     def save(self):
         if not self.path:
@@ -1680,7 +1680,7 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
     shape = [PlanFlag(**x) for x in sh["found"]]
     if sh["stage"] == "checked":
         fb, allowed, strands = _shape_feedback(shape, plan, sk)
-        sh["shaped"]["strands"] = sorted(strands, key=slots._nat)
+        sh["shaped"]["strands"] = sorted(strands, key=slots.natural_key)
         say(f"shape replan started: {len(strands)} strand(s) rethought — "
             f"{len(allowed)} slot(s); every other entry kept")
         t0 = time.monotonic()
@@ -1785,8 +1785,8 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
             + (f"; {len(asg['exhausted'])} pair(s) out of tries, left as "
                f"plan notes" if asg["exhausted"] else "")
             + " — every other entry kept")
-        rounds[-1]["changed_slots"] = sorted(allowed, key=slots._nat)
-        rounds[-1]["edited_slots"] = sorted(asg.get("edit") or (), key=slots._nat)
+        rounds[-1]["changed_slots"] = sorted(allowed, key=slots.natural_key)
+        rounds[-1]["edited_slots"] = sorted(asg.get("edit") or (), key=slots.natural_key)
         rounds[-1]["exhausted"] = len(asg["exhausted"])
         t0 = time.monotonic()
         plan = _ask_plan(client, sk, hypothesis, world, tone,

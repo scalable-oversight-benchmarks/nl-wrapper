@@ -87,7 +87,7 @@ def make_client(args, sets, calls, log_path):
         return c, f"{args.client_class}/{getattr(c, 'model', args.model)}"
     if args.env_file:
         from nl_wrapper import pipeline
-        pipeline._load_env_file(args.env_file)
+        pipeline.load_env_file(args.env_file)
     from nl_wrapper.client import LLMClient
     c = LLMClient(model=args.model, log_path=log_path)
     return c, f"{c.provider}/{c.model}"

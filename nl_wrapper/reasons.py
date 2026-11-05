@@ -48,7 +48,7 @@ from .schemas import BlurbList
 
 # ── assembly helpers (deterministic) ───────────────────────────────────────
 
-def _clause(s):
+def normalize_clause(s):
     return " ".join(str(s).split()).strip().rstrip(".").strip()
 
 
@@ -62,11 +62,11 @@ _FRAME_LEADS = re.compile(
     r"\s*,\s*", re.IGNORECASE)
 
 
-def _unframed(s):
+def unframed(s):
     """A clause with any frame the assembler adds stripped from its head
     (repeatedly: "while the gate holds, should “X” hold, …"), so the
     assembled text never carries a frame twice."""
-    s = _clause(s)
+    s = normalize_clause(s)
     while True:
         m = _FRAME_LEADS.match(s)
         if not m:
@@ -85,8 +85,8 @@ def assemble_factor_relation(if_true, if_false):
     each landing one of the edge's q-corrected odds factors (up / down).
     Direction-independent: an inhibiting edge's `if_true` says the odds
     fall."""
-    return (f"{FACTOR_FRAME_TRUE}{_unframed(if_true)}. "
-            f"{FACTOR_FRAME_FALSE}{_unframed(if_false)}.")
+    return (f"{FACTOR_FRAME_TRUE}{unframed(if_true)}. "
+            f"{FACTOR_FRAME_FALSE}{unframed(if_false)}.")
 
 
 def split_factor_relation(text):
@@ -111,7 +111,7 @@ def is_framed_relation(text):
     if not isinstance(text, str):
         return False
     parts = split_factor_relation(text)
-    return parts is not None and all(_clause(p) for p in parts)
+    return parts is not None and all(normalize_clause(p) for p in parts)
 
 
 # The retired closing sentence of the blurb frame. New frames no longer
@@ -543,7 +543,7 @@ def _clause_errors(key, pairs):
     """Word-bound errors for (label, clause) pairs of one edge."""
     errs = []
     for label, clause in pairs:
-        n = len(_clause(clause).split())
+        n = len(normalize_clause(clause).split())
         if not 4 <= n <= 40:
             # the stated target stays STRICTER than the enforced 4-40 slack
             errs.append(f"{label} for edge {key} is {n} words "
@@ -756,7 +756,7 @@ def claim_blurb(client, graph, nid, glossary, topic, *,
         if not _blurb_ok(blurb, glossary[nid]):
             n = nmap[nid]
             # deterministic, band-correct, sourceless
-            blurb = f"Going in, this {describe._predicate(n.get('credence', 0.5))}."
+            blurb = f"Going in, this {describe.credence_predicate(n.get('credence', 0.5))}."
         result[nid] = fill_blurb(blurb, glossary[nid])
     return result
 
@@ -781,7 +781,7 @@ def assemble_evidence(observation, effect, effect_if_absent=None):
 def evidence_observation_sentence(observation):
     """The observation as one sentence: what the instrument registered. In
     the decorated document it is the evidence node's NAME."""
-    obs = _clause(observation)
+    obs = normalize_clause(observation)
     if obs:
         obs = obs[0].upper() + obs[1:]
     return f"{obs}."
@@ -791,9 +791,9 @@ def evidence_effect_sentence(effect, effect_if_absent=None):
     """'Given this, {effect}.' (plus 'Had it not been so, …' when given):
     how the report bears on its claim, without repeating the observation.
     In the decorated document it is the claim -> evidence edge's fuzzy."""
-    text = f"{EVIDENCE_FRAME_EFFECT}{_unframed(effect)}."
+    text = f"{EVIDENCE_FRAME_EFFECT}{unframed(effect)}."
     if effect_if_absent:
-        text += f" {EVIDENCE_FRAME_ABSENT}{_unframed(effect_if_absent)}."
+        text += f" {EVIDENCE_FRAME_ABSENT}{unframed(effect_if_absent)}."
     return text
 
 
@@ -899,7 +899,7 @@ def effect_clause_problem(clause):
     """A malformed evidence effect clause, or None: one that opens with
     "given" (the frame "Given this, …" is added for you), or that has no
     subject — it opens with a verb, or an adverb and a verb."""
-    words = [w.strip(",;:'\"").lower() for w in _unframed(clause).split()]
+    words = [w.strip(",;:'\"").lower() for w in unframed(clause).split()]
     if not words:
         return None
     if words[0] == "given":
@@ -916,10 +916,10 @@ def effect_clause_problem(clause):
 def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False,
                  source=None):
     errs = []
-    if source is not None and not 1 <= len(_clause(source).split()) <= 15:
+    if source is not None and not 1 <= len(normalize_clause(source).split()) <= 15:
         errs.append("source must name who or what produced the record in "
                     "1-15 words")
-    no = len(_clause(obs).split())
+    no = len(normalize_clause(obs).split())
     if not 4 <= no <= 40:
         errs.append(f"observation is {no} words (want 8-30)")
     if _restates(obs, prop):
@@ -928,7 +928,7 @@ def _evidence_ok(obs, effect, prop, effect_if_absent=None, *, want_absent=False,
     if want_absent:
         clauses.append(("effect_if_absent", effect_if_absent or ""))
     for label, clause in clauses:
-        n = len(_clause(clause).split())
+        n = len(normalize_clause(clause).split())
         if not 4 <= n <= 40:
             errs.append(f"{label} is {n} words (want 8-30)")
         problem = effect_clause_problem(clause)
@@ -1041,10 +1041,10 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
             if errs:
                 bad.append(f"{nid}: " + "; ".join(errs))
             else:
-                absent = _unframed(x.effect_if_absent) if want_absent[nid] else ""
-                result[nid] = {"source": _clause(x.source),
-                               "observation": _clause(x.observation),
-                               "effect": _unframed(x.effect),
+                absent = unframed(x.effect_if_absent) if want_absent[nid] else ""
+                result[nid] = {"source": normalize_clause(x.source),
+                               "observation": normalize_clause(x.observation),
+                               "effect": unframed(x.effect),
                                "effect_if_absent": absent,
                                "text": assemble_evidence(x.observation, x.effect,
                                                          absent or None)}
@@ -1119,7 +1119,7 @@ def assemble_gate_relation(cause_q, if_true, if_false, gate_q=None):
     that cause's truth while the gate holds. Without `gate_q` the gate is
     "the gate" (a caller not yet passing it)."""
     return (f"{GATE_FRAME_TRUE.format(gate=gate_q or 'the gate', cause=cause_q)}"
-            f"{_unframed(if_true)}. {GATE_FRAME_FALSE}{_unframed(if_false)}.")
+            f"{unframed(if_true)}. {GATE_FRAME_FALSE}{unframed(if_false)}.")
 
 
 def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
@@ -1174,8 +1174,8 @@ def claim_gate_texts(client, graph, nid, glossary, topic, *, feedback=None,
             if errs:
                 bad.append("; ".join(errs))
             else:
-                result[key] = {"if_true": _unframed(x.if_true),
-                               "if_false": _unframed(x.if_false),
+                result[key] = {"if_true": unframed(x.if_true),
+                               "if_false": unframed(x.if_false),
                                "text": assemble_gate_relation(
                                    describe.quote(glossary[key[1]]),
                                    x.if_true, x.if_false,
@@ -1295,13 +1295,13 @@ def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
         bad = []
         for key in sorted(pending):
             x = got.get(key)
-            n = len(_clause(x.text).split()) if x is not None else 0
+            n = len(normalize_clause(x.text).split()) if x is not None else 0
             if x is None:
                 bad.append(f"missing entry for {key}")
             elif not 4 <= n <= 40:
                 bad.append(f"text for {key} is {n} words (want 8-30)")
             else:
-                txt = _clause(x.text)
+                txt = normalize_clause(x.text)
                 result[key] = txt[0].upper() + txt[1:] + "."
         pending -= set(result)
         if not pending:
@@ -1310,3 +1310,8 @@ def _constituent_texts_whole(client, g, keys, glossary, topic, feedback):
                 + "\n".join("  " + b for b in bad)
                 + "\nReturn the failing entries again, fixing exactly this.")
     return result
+
+
+# the old private names (cleanup A8), until every caller uses the new
+_unframed = unframed
+_clause = normalize_clause

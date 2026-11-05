@@ -391,7 +391,7 @@ def findings_list(d, qc_final):
     `final`), numbered P1…Pn, with the zero-call screens re-run on the
     current text so nothing stale is reported. Each entry: {ref, check,
     status: residual|advisory|warning, items, note, record_only}."""
-    from .pipeline import _issue_targets
+    from .pipeline import issue_targets
     out = []
 
     def add(check, f, status):
@@ -402,7 +402,7 @@ def findings_list(d, qc_final):
                     or f.get("kind") or "flagged")
         else:
             note = "flagged"
-        items = [_item_label(k, r) for k, r in _issue_targets(check, f)]
+        items = [_item_label(k, r) for k, r in issue_targets(check, f)]
         out.append({"ref": f"P{len(out) + 1}", "check": check, "status": status,
                     "items": items, "note": " ".join(str(note).split()),
                     "record_only": check in RECORD_ONLY_CHECKS})
@@ -2229,8 +2229,8 @@ def fix_gate_direction(st, key, note=None):
     for _ in range(2):
         out = _edit_clauses(st, "gate", user)
         if all(4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
-            d.gate_texts[key] = {"if_true": reasons._unframed(out.if_true),
-                                 "if_false": reasons._unframed(out.if_false),
+            d.gate_texts[key] = {"if_true": reasons.unframed(out.if_true),
+                                 "if_false": reasons.unframed(out.if_false),
                                  "text": reasons.assemble_gate_relation(
                                      describe.quote(d.glossary[key[1]]),
                                      out.if_true, out.if_false,
@@ -2284,7 +2284,7 @@ def rewrite_effect(st, x, instruction, *, bare=False):
                      "how far the claim's odds move, with the scale word.")
             continue
         if 4 <= n <= 40 and not reasons.effect_clause_problem(out.effect):
-            ev = dict(ev, effect=reasons._unframed(out.effect))
+            ev = dict(ev, effect=reasons.unframed(out.effect))
             ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
                                                    ev.get("effect_if_absent") or None)
             d.evidence_texts[x] = ev
@@ -2404,7 +2404,7 @@ def fit_report_to_claim(st, x, instruction):
         if (out.observation.strip() and 4 <= n <= 40
                 and not reasons.effect_clause_problem(out.effect)):
             ev = dict(ev, observation=out.observation.strip(),
-                      effect=reasons._unframed(out.effect))
+                      effect=reasons.unframed(out.effect))
             ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
                                                    ev.get("effect_if_absent") or None)
             d.evidence_texts[x] = ev
@@ -3288,13 +3288,13 @@ def sweep_judge_failures(final):
 
 def document_text(st, qc_final=None):
     """The decorated document from the current state (pipeline writer)."""
-    from .pipeline import _write_document
+    from .pipeline import write_document
     d = st.d
     gold = describe.enrich(d.graph, d.glossary, blurbs=d.blurbs, relations=d.relations,
                            evidence_texts=d.evidence_texts, gate_texts=d.gate_texts,
                            constituent_texts=d.constituent_texts)
     loaded = causal_graph.load(st.doc, hypothesis=d.hyp_id)
-    return _write_document(loaded, gold, qc_final=qc_final,
+    return write_document(loaded, gold, qc_final=qc_final,
                            setting=getattr(d.topic, "world", None))
 
 
@@ -4043,9 +4043,9 @@ def load_folder(folder, client, *, workers=8, log=print, scratch=None):
     ck = Path(scratch or folder) / "review_checkpoint.json"
     shutil.copyfile(ck_src, ck)
     hyp_id = pf_core.hypothesis_id(graph["nodes"])
-    if pipeline._load_checkpoint(str(ck), graph, hyp_id) is None:
+    if pipeline.load_checkpoint(str(ck), graph, hyp_id) is None:
         raise SystemExit(f"{ck_src}: the checkpoint does not match this document")
-    p = pipeline._prepare(client, graph, checkpoint_path=str(ck), resume=True,
+    p = pipeline.prepare(client, graph, checkpoint_path=str(ck), resume=True,
                           concurrency=workers, log=log)
     pre = p["preload"] or {}
     d = Decoration(client, graph, p["topic"], p["hyp_id"], p["annotations"],
@@ -4111,7 +4111,7 @@ def render_summary_md(s, title="Review summary: the findings still standing"):
                   *rounds_table_md(s["rounds"]), ""]
         if s.get("plan_entries"):
             lines += [f"Plan entries replaced by the review: "
-                      f"{', '.join(sorted(s['plan_entries'], key=slots._nat))}", ""]
+                      f"{', '.join(sorted(s['plan_entries'], key=slots.natural_key))}", ""]
     lines += ["## The last cold review of the reviewed graph (rubric Part A, no pipeline "
               f"findings): {counts_text(s['cold_review'])}", ""]
     conf = s.get("cold_confirmation") or {}

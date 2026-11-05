@@ -124,7 +124,7 @@ class _Captured(Exception):
 
 class _CaptureClient:
     """A client whose first call records (kind, schema, system, user) and
-    aborts the gate (qc._guard turns the abort into a gate_error row)."""
+    aborts the gate (qc.run_guarded turns the abort into a gate_error row)."""
 
     def __init__(self):
         self.calls = []
@@ -213,7 +213,7 @@ def score_one(kind, gold, dec):
         steps = prob_steps(dec) - prob_steps(gold)
         # the credence gate's own direction rule (opposite sides of an
         # even chance)
-        wrong = qc._credence_verdict(dec, gold)[0] == "direction"
+        wrong = qc.credence_verdict(dec, gold)[0] == "direction"
     else:
         bits = math.log2(dec / gold)
         if gold == 1.0:
@@ -227,8 +227,8 @@ def score_one(kind, gold, dec):
         gb, db = factor_label(gold), factor_label(dec)
         steps = factor_steps(dec) - factor_steps(gold)
     # the production gate's own pass rule for this number
-    within = (qc._credence_verdict(dec, gold)[0] is None if kind == "prob"
-              else qc._factor_verdict(dec, gold) == (None, None))
+    within = (qc.credence_verdict(dec, gold)[0] is None if kind == "prob"
+              else qc.factor_verdict(dec, gold) == (None, None))
     return {"gold": round(gold, 4), "decoded": round(dec, 4),
             "err_bits": round(err, 3), "abs_bits": round(abs(err), 3),
             "within_tol": bool(within),
@@ -1044,7 +1044,7 @@ def make_client(args, items, log_path):
         return LLMClient(mock=oracle_stub(items), log_path=log_path), "mock-oracle"
     if args.env_file:
         from nl_wrapper import pipeline
-        pipeline._load_env_file(args.env_file)
+        pipeline.load_env_file(args.env_file)
     if args.client_class and args.client_class != "api":
         if args.client_class.startswith("claude_code_harness") and args.harness:
             sys.path.insert(0, args.harness)

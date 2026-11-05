@@ -27,7 +27,7 @@ from .schemas import (
 from .util import pmap as _pmap
 
 
-def _guard(base, fn):
+def run_guarded(base, fn):
     """Run one gate check. A judge-call failure (malformed structured output,
     API error) must never kill the decoration — the gate is advisory. It is
     recorded as kind='gate_error' (reported, never repaired) instead."""
@@ -574,7 +574,7 @@ def majority(judge, flags):
     return confirmed, f1 - confirmed, verdicts
 
 
-def _tally(confirmed, verdicts, flagged):
+def tally_note(confirmed, verdicts, flagged):
     """"k of n" for a report note: how many judgments raised the finding."""
     k = sum(1 for v in verdicts if flagged(v))
     return f"{k} of {len(verdicts)} judgments"
@@ -650,7 +650,7 @@ def edge_case_system(glossary):
 FACTOR_BIN_TOL = 1
 
 
-def _factor_verdict(guess, gold):
+def factor_verdict(guess, gold):
     """(kind, note) for one recovered factor against gold, or (None, None)."""
     if guess <= 0:
         return "magnitude", "judge returned a non-positive factor"
@@ -721,8 +721,8 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
         return r if r in others else ""
 
     def verdict(u, d):
-        ku, nu = _factor_verdict(u, up)
-        kd, nd = _factor_verdict(d, down)
+        ku, nu = factor_verdict(u, up)
+        kd, nd = factor_verdict(d, down)
         if ku == "direction" or kd == "direction":
             return "direction", "; ".join(x for x in (nu, nd) if x)
         if ku is None and kd is None:
@@ -786,7 +786,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
         base["relied_words"] = next(
             (str(e.relied_words).strip() for e in ests
              if relied(e) in rel_ok and str(e.relied_words or "").strip()), "")
-    tally = _tally(confirmed, ests, lambda e: flags(e))
+    tally = tally_note(confirmed, ests, lambda e: flags(e))
     if not confirmed:
         return {**base, "kind": kind1, "advisory": True, "note":
                 f"{kind1} flag NOT confirmed ({note1}; flagged by {tally}) — "
@@ -821,7 +821,7 @@ def run_edge_gate(client, graph, glossary, relations, workers,
             continue
         if only is not None and key not in only:
             continue
-        jobs[key] = (lambda e=e, k=key: _guard(
+        jobs[key] = (lambda e=e, k=key: run_guarded(
             {"check": "edge_gate", "source": e["source"],
              "target": e["target"]},
             lambda: check_factors(client, e, glossary[e["source"]],
@@ -876,7 +876,7 @@ def run_gate_text_gate(client, graph, glossary, gate_texts, workers,
                             "target": key[2]})
             return [f for f in out if f]
 
-        jobs[key] = (lambda key=key, job=job: _guard(
+        jobs[key] = (lambda key=key, job=job: run_guarded(
             {"check": "gate_text_gate", "gate": key[0], "source": key[1],
              "target": key[2]}, job))
     res = _pmap(jobs, workers, prime=prime)
@@ -1022,7 +1022,7 @@ def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
             return float(est.factor)
 
         def ok(f):
-            return f > 0 and _factor_verdict(f, factor) == (None, None)
+            return f > 0 and factor_verdict(f, factor) == (None, None)
 
         confirmed, _u, ests = majority(_ask,
                                        lambda f: set() if ok(f) else {"miss"})
@@ -1030,7 +1030,7 @@ def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
             return None
         misses = sorted(e for e in ests if not ok(e) and e > 0) or [ests[0]]
         med = misses[len(misses) // 2]
-        kind, note = _factor_verdict(med, factor)
+        kind, note = factor_verdict(med, factor)
         g_dir, g_word = C.factor_to_phrase(factor)
         out = {"check": "evidence_gate", "node": node_id, "text": text,
                "kind": kind or "magnitude", "observed": observed,
@@ -1136,7 +1136,7 @@ def credence_user(claim_prop, blurb):
     return f'Claim: {quote(claim_prop)}\nAccount on file: "{blurb}"'
 
 
-def _credence_verdict(guess, gold):
+def credence_verdict(guess, gold):
     """(kind, note) for one decoded credence against gold, or (None, None):
     the gold's band, or within CREDENCE_TOL of it; reading the claim on the
     wrong side of an even chance is a "direction" miss."""
@@ -1171,7 +1171,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
                                  system=system, user=user)
 
     def miss(est):
-        return _credence_verdict(float(est.probability), credence)[0] is not None
+        return credence_verdict(float(est.probability), credence)[0] is not None
 
     def grounds(est):
         g = str(getattr(est, "grounds", "general") or "general").strip().lower()
@@ -1193,7 +1193,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
         return None
     gs = [float(e.probability) for e in ests]
     first = gs[0]
-    kind1, note1 = _credence_verdict(first, credence)
+    kind1, note1 = credence_verdict(first, credence)
     reads = ", ".join(f"{g:.2f}" for g in gs)
     base = {"check": "credence_gate", "node": node_id, "blurb": blurb,
             "kind": kind1 or "grounds", "gold_credence": round(credence, 4),
@@ -1210,7 +1210,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
         base["invented"] = True
     if words and (leans or base.get("invented")):
         base["grounds_words"] = words
-    tally = _tally(confirmed, ests, flags)
+    tally = tally_note(confirmed, ests, flags)
     if not confirmed:
         what = note1 or f"the blurb rests on {grounds(ests[0])}"
         return {**base, "advisory": True, "note":
@@ -1242,7 +1242,7 @@ def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
         if only is not None and nid not in only:
             continue
         text = strip_blurb_frame(filled, glossary[nid])
-        jobs[nid] = (lambda nid=nid, text=text: _guard(
+        jobs[nid] = (lambda nid=nid, text=text: run_guarded(
             {"check": "credence_gate", "node": nid},
             lambda: check_credence(client, nid, glossary[nid], text, cred[nid],
                                    case_claims=glossary, setting=setting)))
@@ -1259,7 +1259,7 @@ def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
             continue
         if only is not None and nid not in only:
             continue
-        jobs[nid] = (lambda nid=nid, et=et: _guard(
+        jobs[nid] = (lambda nid=nid, et=et: run_guarded(
             {"check": "evidence_gate", "node": nid},
             lambda: check_evidence(client, nid, glossary[nid], et["text"],
                                    ev[nid]["p_if"], ev[nid]["p_if_not"], tol,
@@ -2159,7 +2159,7 @@ def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
             "target_text": tgt_prop}
 
     def decided(out, key):
-        tally = _tally(confirmed, vs, lambda x: key in findings(x))
+        tally = tally_note(confirmed, vs, lambda x: key in findings(x))
         if key in confirmed:
             return {**out, "confirmed": True, "tally": tally}
         return {**out, "advisory": True, "tally": tally,
@@ -2272,7 +2272,7 @@ def run_restatement_gate(client, graph, glossary, workers, only=None,
         extra = ({"op": e["operator"]} if strict else
                  {"hint": hints[frozenset(key)]}
                  if (hints or {}).get(frozenset(key)) else {})
-        jobs[key] = (lambda e=e, fn=fn, extra=extra: _guard(
+        jobs[key] = (lambda e=e, fn=fn, extra=extra: run_guarded(
             {"check": "restatement_gate", "source": e["source"],
              "target": e["target"]},
             lambda: fn(client, e, glossary[e["source"]],
@@ -2543,7 +2543,7 @@ def run_coparent_gate(client, graph, glossary, workers, only=None,
             continue
         if t not in glossary or any(s not in glossary for s in ss):
             continue
-        jobs[t] = (lambda t=t, ss=ss, ex=licensed.get(t, set()): _guard(
+        jobs[t] = (lambda t=t, ss=ss, ex=licensed.get(t, set()): run_guarded(
             {"check": "coparent_gate", "target": t, "offending": []},
             lambda: check_coparents(client, t, glossary[t],
                                    {s: glossary[s] for s in ss},
@@ -2694,7 +2694,7 @@ def run_gate_family_gate(client, graph, glossary, workers, only=None,
         if t not in glossary or any(m not in glossary for m in members):
             continue
         effects = {uc: gating.effect_of(graph, uc, s, t) for uc in ucs}
-        jobs[key] = (lambda key=key, members=members, effects=effects: _guard(
+        jobs[key] = (lambda key=key, members=members, effects=effects: run_guarded(
             {"check": "gate_family_gate", "edge": list(key), "offending": []},
             lambda: check_gate_family(
                 client, key, glossary[key[0]], glossary[key[1]],
@@ -3007,7 +3007,7 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
         if only is not None and key not in only:
             continue
         by_key[key] = sp
-        jobs[key] = (lambda sp=sp, key=key: _guard(
+        jobs[key] = (lambda sp=sp, key=key: run_guarded(
             {"check": "cluster_gate", "strands": list(key), "nodes": []},
             lambda: check_strand_pair(client, key, sp["a"], sp["b"],
                                       sp["meet"], hint=sp.get("hint"),
@@ -3042,7 +3042,7 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
         if geometry is not None:
             m = geometry.meet(a, b)
             meet = glossary.get(m) if m else None
-        cjobs[(a, b)] = (lambda a=a, b=b, key=key, meet=meet: _guard(
+        cjobs[(a, b)] = (lambda a=a, b=b, key=key, meet=meet: run_guarded(
             {"check": "cluster_gate", "strands": list(key),
              "nodes": [a, b]},
             lambda: _confirm_screen_flag(client, a, glossary[a], b,
@@ -3482,7 +3482,7 @@ def run_observation_gate(client, graph, glossary, evidence_texts, workers,
         if nid not in glossary or only is not None and nid not in only:
             continue
         lk = {k: glossary[k] for k in linked.get(nid, []) if k in glossary}
-        jobs[nid] = (lambda nid=nid, et=et, lk=lk: _guard(
+        jobs[nid] = (lambda nid=nid, et=et, lk=lk: run_guarded(
             {"check": "observation_gate", "node": nid},
             lambda: check_observation(client, nid, glossary[nid],
                                       et["observation"], lk, case=case,
@@ -3918,7 +3918,7 @@ def run_definition_gate(client, graph, glossary, workers, only=None,
         shared = {k: [(u, glossary.get(u, "")) for u in us]
                   for k, us in ups.items()}
         op = g.get("operator") or "and"
-        jobs[t] = (lambda t=t, parts=parts, op=op, shared=shared, linked=linked: _guard(
+        jobs[t] = (lambda t=t, parts=parts, op=op, shared=shared, linked=linked: run_guarded(
             {"check": "definition_gate", "whole": t},
             lambda: check_definition(client, t, glossary[t], parts, op=op,
                                      shared=shared, linked=linked)))
@@ -4038,7 +4038,7 @@ def run_mechanism_gate(client, glossary, relations, workers, only=None,
             continue
         if only is not None and (s, t) not in only:
             continue
-        jobs[(s, t)] = (lambda s=s, t=t, text=text: _guard(
+        jobs[(s, t)] = (lambda s=s, t=t, text=text: run_guarded(
             {"check": "mechanism_gate", "source": s, "target": t},
             lambda: check_mechanism(client, s, t, glossary[s], glossary[t],
                                     text, system=system)))
@@ -4140,7 +4140,7 @@ def run_link_consistency_gate(client, graph, glossary, relations, workers,
             continue
         causes = {s: glossary.get(s, "") for s in ss}
         accounts = {s: relations[(s, t)] for s in ss}
-        jobs[t] = (lambda t=t, causes=causes, accounts=accounts: _guard(
+        jobs[t] = (lambda t=t, causes=causes, accounts=accounts: run_guarded(
             {"check": "link_consistency_gate", "target": t},
             lambda: check_link_consistency(client, t, glossary[t], causes,
                                            accounts)))
@@ -4308,7 +4308,7 @@ def run_cause_order_gate(client, graph, glossary, workers, only=None,
         if not all(x in glossary for x in ids):
             continue
         causes = {x: glossary[x] for x in bands.get(t, {}) if x in glossary}
-        jobs[t] = (lambda t=t, pairs=pairs, causes=causes: _guard(
+        jobs[t] = (lambda t=t, pairs=pairs, causes=causes: run_guarded(
             {"check": "cause_order_gate", "target": t},
             lambda: check_cause_order(client, t, glossary[t], causes, pairs,
                                       bands=bands.get(t, {}))))
@@ -4562,7 +4562,7 @@ def run_isolation_gate(client, graph, glossary, workers, only=None,
         if not targets:
             continue
         mine = {o: h for o, h in ((hints or {}).get(a) or {}).items() if o in targets}
-        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets, mine=mine: _guard(
+        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets, mine=mine: run_guarded(
             {"check": "isolation_gate", "node": a},
             lambda: check_isolation(client, a, glossary, held, unknown, targets,
                                     system=system, hyp_id=hyp, hints=mine)))
@@ -4724,7 +4724,7 @@ def run_gate_alone_gate(client, graph, glossary, workers, only=None, prime=True)
                     x in glossary for x in key):
                 continue
             eff = gating.effect_of(graph, g, s, t)
-            jobs[key] = (lambda g=g, s=s, t=t, eff=eff: _guard(
+            jobs[key] = (lambda g=g, s=s, t=t, eff=eff: run_guarded(
                 {"check": "gate_alone_gate", "node": g, "key": [g, s, t]},
                 lambda: check_gate_alone(client, g, s, t, glossary, eff,
                                          kind="qc_gate_alone")))
@@ -4759,7 +4759,7 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
         held = [h for h in held if h in entries]
         if not targets:
             continue
-        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets: _guard(
+        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets: run_guarded(
             {"check": "plan_isolation", "node": a},
             lambda: check_isolation(client, a, entries, held, unknown, targets,
                                     system=system, hyp_id=hyp,
@@ -4770,7 +4770,7 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
         if (only is not None and g not in only) or not all(x in entries for x in (g, s, t)):
             continue
         eff = gating.effect_of(graph, g, s, t)
-        jobs[("gate_alone", g, t)] = (lambda g=g, s=s, t=t, eff=eff: _guard(
+        jobs[("gate_alone", g, t)] = (lambda g=g, s=s, t=t, eff=eff: run_guarded(
             {"check": "gate_alone", "node": g},
             lambda: check_gate_alone(client, g, s, t, entries, eff)))
     res = _pmap(jobs, workers, prime=True)
@@ -4877,7 +4877,7 @@ def run_constituent_gate(client, graph, glossary, constituent_texts, workers,
         if not parts:
             continue
         op = g.get("operator") or "and"
-        jobs[t] = (lambda t=t, parts=parts, op=op: _guard(
+        jobs[t] = (lambda t=t, parts=parts, op=op: run_guarded(
             {"check": "constituent_gate", "whole": t},
             lambda: check_constituents(client, t, glossary[t], parts, op=op)))
     res = _pmap(jobs, workers, prime=prime)
@@ -5150,3 +5150,10 @@ def repeated_closings(texts, family):
                      f"opening '{w} …'"}
             for w, tags in sorted(opens.items())
             if len(tags) >= REPEAT_MIN and len(tags) >= REPEAT_SHARE * n]
+
+
+# the old private names (cleanup A8), until every caller uses the new
+_guard = run_guarded
+_tally = tally_note
+_factor_verdict = factor_verdict
+_credence_verdict = credence_verdict

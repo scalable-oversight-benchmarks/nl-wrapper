@@ -49,7 +49,7 @@ _CREDENCE_PREDICATES = [
 ]
 
 
-def _predicate(credence):
+def credence_predicate(credence):
     return _CREDENCE_PREDICATES[C.credence_bin_index(credence)]
 
 
@@ -76,7 +76,7 @@ def node_fuzzy(node, prop, blurb=None, *, internal=None):
     # the STARTING credence (probability-flow 1.x): what to believe before
     # anything else is revealed; it already prices what is not shown, so
     # nothing is set aside and no cause is named
-    pred = _predicate(node.get("credence", 0.5))
+    pred = credence_predicate(node.get("credence", 0.5))
     if node.get("hypothesis"):
         # the hypothesis lands a starting credence like any node: its
         # blurb, when present, precedes the fixed framing sentence
@@ -271,7 +271,7 @@ def claim_template(node, setting=None):
     the hypothesis also states the case's `setting` (the world line)."""
     if pf_core.is_axiom(node):
         return "This is taken as given — stipulated and beyond dispute by all parties."
-    pred = _predicate(node.get("credence", 0.5))
+    pred = credence_predicate(node.get("credence", 0.5))
     if node.get("hypothesis"):
         return (f"This is the question in dispute.{_setting_line(setting)} "
                 f"Before anything else is revealed, it {pred}.")
@@ -472,3 +472,7 @@ def enrich(graph, glossary=None, *, blurbs=None, relations=None, evidence_texts=
             gs.append(rec)
         out["gates"] = gs
     return out
+
+
+# the old private names (cleanup A8), until every caller uses the new
+_predicate = credence_predicate

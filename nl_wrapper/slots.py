@@ -9,7 +9,7 @@ from . import gating, pf_core, structure
 from . import qc as qc_checks
 
 
-def _nat(n):
+def natural_key(n):
     digits = "".join(ch for ch in str(n) if ch.isdigit())
     return (int(digits) if digits else 0, str(n))
 
@@ -53,10 +53,10 @@ def sketch(graph):
         gates.append({"label": gate_strand_label(key), "edge": key,
                       "source": e["source"], "target": e["target"],
                       "effect": gating.gate_effect(e), "gates": list(ucs),
-                      "slots": sorted(members, key=_nat)})
+                      "slots": sorted(members, key=natural_key)})
     strands = []
     for b in structure.top_level_branches(graph):
-        cone = sorted((set(b["cone"]) - in_gate) - {hyp}, key=_nat)
+        cone = sorted((set(b["cone"]) - in_gate) - {hyp}, key=natural_key)
         if cone:
             strands.append({"label": b["branch_id"], "side": b.get("side", "up"),
                             "slots": cone})
@@ -81,7 +81,7 @@ def strand_of(sk):
 
 def _names(sk, ids, last="and"):
     names = ["the hypothesis" if n == sk["hyp"] else n
-             for n in sorted(ids, key=_nat)]
+             for n in sorted(ids, key=natural_key)]
     return (", ".join(names[:-1]) + f" {last} " + names[-1]
             if len(names) > 1 else "".join(names))
 
@@ -432,3 +432,7 @@ def entries_of(topic_or_plan, hypothesis=None, hyp_id=None):
     if hypothesis is not None and hyp_id is not None:
         out[hyp_id] = hypothesis
     return out
+
+
+# the old private names (cleanup A8), until every caller uses the new
+_nat = natural_key

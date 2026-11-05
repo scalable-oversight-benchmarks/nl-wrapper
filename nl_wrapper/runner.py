@@ -41,10 +41,10 @@ def register_backend(name, factory):
 
 def _api_client(cfg, log_path, _doc):
     from .client import LLMClient
-    from .pipeline import _DEF_PROVIDER, _load_env_file
+    from .pipeline import DEFAULT_PROVIDER, load_env_file
     if cfg.run.env_file:
-        _load_env_file(cfg.run.env_file)
-    return LLMClient(provider=_DEF_PROVIDER, model=cfg.run.model, effort=cfg.run.effort,
+        load_env_file(cfg.run.env_file)
+    return LLMClient(provider=DEFAULT_PROVIDER, model=cfg.run.model, effort=cfg.run.effort,
                      log_path=log_path)
 
 
@@ -144,7 +144,7 @@ def check_start(cfg, doc):
         for kind, path in snapshot_paths(src, start).items():
             if not path.exists():
                 errs.append(f"run.start {start}: no snapshot {path}")
-            elif kind == CHECKPOINT and pipeline._load_checkpoint(
+            elif kind == CHECKPOINT and pipeline.load_checkpoint(
                     str(path), graph, loaded.hypothesis) is None:
                 errs.append(f"run.start {start}: {path} is not a checkpoint of this graph")
             elif kind == STAGE1_STATE:

@@ -88,7 +88,7 @@ def make_client(args, log_path):
         return LLMClient(mock=pipeline.oracle_mock(EXAMPLE_GRAPH), log_path=log_path)
     if args.env_file:
         from nl_wrapper import pipeline
-        pipeline._load_env_file(args.env_file)
+        pipeline.load_env_file(args.env_file)
     if args.client_class and args.client_class != "api":
         if args.client_class.startswith("claude_code_harness") and args.harness:
             sys.path.insert(0, args.harness)

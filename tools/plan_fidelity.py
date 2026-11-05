@@ -92,7 +92,7 @@ def check(client, node_id, entry, claim, if_false=""):
     of two, or two of three). Returns None when the claim keeps its fact,
     else {"node", "entry", "claim", "changed", "note", "confirmed", "tally"}."""
     from nl_wrapper.describe import quote
-    from nl_wrapper.qc import _tally, majority
+    from nl_wrapper.qc import majority, tally_note
     user = "\n".join([f"THE PLANNED MATERIAL for {node_id}: {quote(entry)}"]
                      + ([f"(if it fails: {quote(if_false)})"] if if_false else [])
                      + ["", f"THE CLAIM: {quote(claim)}"])
@@ -110,7 +110,7 @@ def check(client, node_id, entry, claim, if_false=""):
     return {"node": node_id, "entry": entry, "claim": claim,
             "changed": [str(c) for c in v.changed or []],
             "note": v.note or "the claim asserts a different fact from its planned material",
-            "confirmed": bool(confirmed), "tally": _tally(confirmed, vs, departed)}
+            "confirmed": bool(confirmed), "tally": tally_note(confirmed, vs, departed)}
 
 
 # ── reading a finished run ───────────────────────────────────────────────────
@@ -232,7 +232,7 @@ def make_client(args, log_path):
         return LLMClient(mock=stub, log_path=log_path)
     if args.env_file:
         from nl_wrapper import pipeline
-        pipeline._load_env_file(args.env_file)
+        pipeline.load_env_file(args.env_file)
     if args.client_class and args.client_class != "api":
         if args.client_class.startswith("claude_code_harness") and args.harness:
             sys.path.insert(0, args.harness)
