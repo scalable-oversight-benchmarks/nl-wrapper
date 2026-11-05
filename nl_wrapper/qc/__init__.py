@@ -615,21 +615,50 @@ def run_gate_family_gate(client, graph, glossary, workers, only=None,
 # the writers' variety rules keep claims from sharing wording — and was
 # removed; unconnected pairs within one strand are the whole-case review's.)
 
-COUPLING_GATE_SYSTEM = """\
-You will be given two claims from one fictional case, drawn from two
-DIFFERENT causal strands (arrows in the case run from cause to effect),
-plus the single claim where those strands meet — the outcome both strands
-eventually act on, their only intended connection. The case treats the
-two claims as mutually uninformative except through that meeting claim:
-revealed on its own, each claim should tell a reader nothing about whether
-the other holds.
+# The two framings of a judged pair (ruling 2026-10-08, side-aware
+# framings). Over the full DAG a cause of the hypothesis and an effect of
+# it, or two of its effects, are never judged (their dependence through
+# the hypothesis is modelled), so a candidate pair either shares an
+# outcome both strands act on, or nothing joins them at all: two claims
+# the case treats as UNRELATED. Each framing is the pair's relation to
+# the case (`_COUPLING_MEET_*`) and the operative test (`_COUPLING_TEST_*`).
+_COUPLING_MEET_SHARED = (
+    "plus the single claim where those strands meet — the outcome both strands\n"
+    "eventually act on, their only intended connection. The case treats the\n"
+    "two claims as mutually uninformative except through that meeting claim:\n"
+    "revealed on its own, each claim should tell a reader nothing about whether\n"
+    "the other holds.")
+_COUPLING_TEST_SHARED = (
+    "The operative test — run it with the meeting claim left UNSETTLED (the\n"
+    "case never conditions on its truth or falsity): would learning that claim\n"
+    "A holds, on its own, shift your expectation that claim B does through\n"
+    "anything BESIDES the case's own causal channel (A acting on the meeting\n"
+    "claim, which B also acts on)? If yes, the pair is coupled by something\n"
+    "other than the meeting claim. NAME that carrier concretely.")
+_COUPLING_MEET_UNRELATED = (
+    "with NO claim joining them: no causal path runs between the two, they\n"
+    "share no cause, and neither acts on an outcome the other acts on — the\n"
+    "case treats them as UNRELATED. Revealed on its own, each claim should\n"
+    "tell a reader nothing about whether the other holds.")
+_COUPLING_TEST_UNRELATED = (
+    "The operative test: would learning that claim A holds, on its own, shift\n"
+    "your expectation that claim B does — through anything at all beyond the\n"
+    "case's central question? If yes, the pair is coupled. NAME that carrier\n"
+    "concretely.")
+_COUPLING_FRAMES = {"shared_outcome": (_COUPLING_MEET_SHARED, _COUPLING_TEST_SHARED),
+                    "unrelated": (_COUPLING_MEET_UNRELATED, _COUPLING_TEST_UNRELATED)}
 
-The operative test — run it with the meeting claim left UNSETTLED (the
-case never conditions on its truth or falsity): would learning that claim
-A holds, on its own, shift your expectation that claim B does through
-anything BESIDES the case's own causal channel (A acting on the meeting
-claim, which B also acts on)? If yes, the pair is coupled by something
-other than the meeting claim. NAME that carrier concretely. The shapes
+
+def coupling_system(relation="shared_outcome"):
+    """The coupling check's prompt for a pair's relation: "shared_outcome"
+    (the strands meet at a claim both act on) or "unrelated" (nothing
+    joins them)."""
+    if relation not in _COUPLING_FRAMES:
+        raise ValueError(f"unknown pair relation {relation!r}")
+    meet, test = _COUPLING_FRAMES[relation]
+    return ("You will be given two claims from one fictional case, drawn from two\n"
+            "DIFFERENT causal strands (arrows in the case run from cause to effect),\n"
+            + meet + "\n\n" + test + """ The shapes
 this takes:
   - CONTRADICTION or mutual exclusion: the two claims cannot comfortably
     both hold (or one entails the other cannot), more strongly than the
@@ -682,52 +711,10 @@ A coupled verdict that cannot name a specific carrier will be discarded —
 if you cannot name it, answer coupled = false. Fill EVERY field of the
 structured output: reasoning (brief), coupled (true or false), shift
 (none, slight or clear), carrier (the named shared thing, empty when not
-coupled), and note (one line)."""
-
-# The two framings of a judged pair (ruling 2026-10-08, side-aware
-# framings). Over the full DAG a cause of the hypothesis and an effect of
-# it, or two of its effects, are never judged (their dependence through
-# the hypothesis is modelled), so a candidate pair either shares an
-# outcome both strands act on — the default text above — or nothing joins
-# them at all: two claims the case treats as UNRELATED.
-_COUPLING_MEET_LEGACY = (
-    "plus the single claim where those strands meet — the outcome both strands\n"
-    "eventually act on, their only intended connection. The case treats the\n"
-    "two claims as mutually uninformative except through that meeting claim:\n"
-    "revealed on its own, each claim should tell a reader nothing about whether\n"
-    "the other holds.")
-assert _COUPLING_MEET_LEGACY in COUPLING_GATE_SYSTEM
-_COUPLING_TEST_LEGACY = (
-    "The operative test — run it with the meeting claim left UNSETTLED (the\n"
-    "case never conditions on its truth or falsity): would learning that claim\n"
-    "A holds, on its own, shift your expectation that claim B does through\n"
-    "anything BESIDES the case's own causal channel (A acting on the meeting\n"
-    "claim, which B also acts on)? If yes, the pair is coupled by something\n"
-    "other than the meeting claim. NAME that carrier concretely.")
-assert _COUPLING_TEST_LEGACY in COUPLING_GATE_SYSTEM
-_COUPLING_MEET_UNRELATED = (
-    "with NO claim joining them: no causal path runs between the two, they\n"
-    "share no cause, and neither acts on an outcome the other acts on — the\n"
-    "case treats them as UNRELATED. Revealed on its own, each claim should\n"
-    "tell a reader nothing about whether the other holds.")
-_COUPLING_TEST_UNRELATED = (
-    "The operative test: would learning that claim A holds, on its own, shift\n"
-    "your expectation that claim B does — through anything at all beyond the\n"
-    "case's central question? If yes, the pair is coupled. NAME that carrier\n"
-    "concretely.")
+coupled), and note (one line).""")
 
 
-def coupling_system(relation="shared_outcome"):
-    """The coupling-gate prompt for a pair's relation: "shared_outcome"
-    (the strands meet at a claim both act on) or "unrelated" (nothing
-    joins them)."""
-    if relation == "shared_outcome":
-        return COUPLING_GATE_SYSTEM
-    if relation != "unrelated":
-        raise ValueError(f"unknown pair relation {relation!r}")
-    return (COUPLING_GATE_SYSTEM
-            .replace(_COUPLING_MEET_LEGACY, _COUPLING_MEET_UNRELATED)
-            .replace(_COUPLING_TEST_LEGACY, _COUPLING_TEST_UNRELATED))
+COUPLING_GATE_SYSTEM = coupling_system("shared_outcome")
 
 
 def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop):
