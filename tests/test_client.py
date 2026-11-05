@@ -32,6 +32,7 @@ from nl_wrapper.schemas import (
     NodeBlurb,
     NodeProp,
 )
+from nl_wrapper.stage1.select import _topic_framing, read_topic_file
 
 # ── from test_client.py ────────────────────────────────────────────────────────────
 # The unified orchestral LLMClient (nl_wrapper.client), offline: the mock
@@ -422,10 +423,10 @@ def test_a_given_topic_skips_stage_1(tmp_path):
     base = oracle_mock(GRAPH)
     pipeline.run(LLMClient(mock=base), GRAPH, checkpoint_path=ckpt, qc=False,
                  log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
-    topic = pipeline.read_topic_file(ckpt)                 # a checkpoint
+    topic = read_topic_file(ckpt)                 # a checkpoint
     plain = tmp_path / "topic.json"
     plain.write_text(json.dumps(topic.model_dump()))
-    assert pipeline.read_topic_file(plain) == topic        # a topic JSON
+    assert read_topic_file(plain) == topic        # a topic JSON
 
     def no_stage1(kind, schema, system, user):
         assert kind not in STAGE1_KINDS, f"stage 1 ran: {kind}"
@@ -443,8 +444,8 @@ def test_a_given_topic_skips_stage_1(tmp_path):
     from nl_wrapper.stage1 import topics
     t0 = topics.TOPICS[0]
     neg = topic.model_copy(update={"hypothesis": t0["hypothesis_neg"]})
-    assert pipeline._topic_framing(neg) is True
-    assert pipeline._topic_framing(topic.model_copy(
+    assert _topic_framing(neg) is True
+    assert _topic_framing(topic.model_copy(
         update={"hypothesis": t0["hypothesis"]}), given=True) is False
 
 

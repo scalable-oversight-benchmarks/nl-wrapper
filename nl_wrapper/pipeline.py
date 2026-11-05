@@ -20,7 +20,6 @@ half: stage 1 (`run_stage1`, a `handover.Stage1Result`) and annotation, as
 a `handover.Stage2Start`. Beside it: the checkpoint (`checkpoint`), the
 decorated document (`document`) and the input refusals (`preflight`).
 """
-import random
 import time
 from pathlib import Path
 
@@ -35,11 +34,10 @@ from .decoration import (
     structure_qc_report,
 )
 from .document import write_document
-from .handover import Stage1Result, Stage2Start
+from .handover import Stage2Start
 from .preflight import refuse_undecoratable, refuse_unsupported_definitions
-from .schemas import Topic
 from .stage1 import structure
-from .stage1.select import saved_framing, select_topic
+from .stage1.select import PLANNING_ROUNDS, run_stage1, stage1_lines
 from .util import trunc as _trunc
 
 # CLI defaults derive from the model distribution (see
@@ -51,7 +49,7 @@ DEFAULT_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
 #: is checked slot by slot and rewritten as a whole (stage1); the
 #: phases plan their edits (edit_plan), deferring what waits on a changing
 #: text, so their rounds are smaller and there are more of them
-QC_ROUNDS_DEFAULT = (3, 3, 3)
+QC_ROUNDS_DEFAULT = (PLANNING_ROUNDS, 3, 3)
 
 #: which outcome a report is written for (causal_graph.EVIDENCE_OBSERVED)
 EVIDENCE_OBSERVED = causal_graph.EVIDENCE_OBSERVED
@@ -135,140 +133,6 @@ def _annotate_serial(client, graph, topic, hyp_id, ann_kwargs=None,
     return props
 
 
-def _topic_framing(topic, given=None):
-    """Whether a given topic's hypothesis is the negation framing: a bank
-    topic's own wording decides; else `given`; else whether it says
-    "not"."""
-    from .stage1 import topics
-    for t in topics.TOPICS:
-        if topic.hypothesis == t.get("hypothesis_neg"):
-            return True
-        if topic.hypothesis == t.get("hypothesis"):
-            return False
-    if given is not None:
-        return bool(given)
-    return " not " in f" {topic.hypothesis.lower()} "
-
-
-def _check_topic_fits(topic, graph):
-    """A given topic must plan exactly this graph's slots (raises
-    ValueError otherwise): a plan for another graph would leave claims
-    without material, or plan claims that are not there."""
-    from .stage1 import slots
-    sk = slots.sketch(graph)
-    want = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
-    have = set(slots.entries_of(topic))
-    if have != want:
-        raise ValueError(
-            "the topic does not fit this graph: "
-            + (f"no planned entry for {', '.join(sorted(want - have, key=slots.natural_key))}"
-               if want - have else "")
-            + ("; " if want - have and have - want else "")
-            + (f"entries for slots it does not have: "
-               f"{', '.join(sorted(have - want, key=slots.natural_key))}"
-               if have - want else ""))
-
-
-def read_topic_file(path):
-    """A `Topic` from a JSON file: a topic itself (a stage-1 replay's
-    topic.json) or a decoration checkpoint holding one."""
-    import json
-
-    from .schemas import Topic
-    data = json.loads(Path(path).read_text())
-    if "topic" in data and "hypothesis" not in data:
-        data = data["topic"]
-    return Topic(**data)
-
-
-def _framing(graph, ck, topic, negate_hypothesis, resume, state_path):
-    """The hypothesis framing (a judge-bias control). None flips a 50/50
-    coin: deterministic when the caller has seeded the module RNG (--seed)
-    or passes an explicit bool per graph (make_benchmark). A resumed run
-    keeps the checkpointed framing (or stage 1's saved one); a given topic
-    carries its own."""
-    if ck is not None:
-        negate_hypothesis = ck["negate_hypothesis"]
-    elif topic is not None:
-        negate_hypothesis = _topic_framing(topic, negate_hypothesis)
-    elif resume and state_path and (
-            saved := saved_framing(state_path, graph)) is not None:
-        negate_hypothesis = saved
-    elif negate_hypothesis is None:
-        negate_hypothesis = random.random() < 0.5
-    return bool(negate_hypothesis)
-
-
-def run_stage1(client, graph, hyp_id, *, ck=None, seed_topic=None, topic=None,
-               negate_hypothesis=None, resume=False, state_path=None,
-               planning_rounds=QC_ROUNDS_DEFAULT[0], concurrency=8, log=print,
-               on_point=None):
-    """Stage 1: the topic and its strand plan, as a `Stage1Result` — from
-    the checkpoint `ck` when it holds one, a given `topic` (stage 1
-    skipped), or `stage1.select.select_topic` (a bank topic, or a saved
-    stage-1 state resumed)."""
-    negate_hypothesis = _framing(graph, ck, topic, negate_hypothesis, resume,
-                                 state_path)
-    _setctx = getattr(client, "set_context", lambda *_: None)
-    _setctx("topic")
-    if ck is not None:
-        topic = Topic(**ck["topic"])
-        source = f"resumed from checkpoint (stage {ck['stage']!r})"
-    elif topic is not None:
-        _check_topic_fits(topic, graph)
-        source = "given topic (stage 1 skipped)"
-    else:
-        topic = select_topic(client, graph,
-                                          seed_topic=seed_topic,
-                                          negate_hypothesis=negate_hypothesis,
-                                          max_rounds=planning_rounds,
-                                          log=lambda m: log(f"    {m}"),
-                                          workers=concurrency,
-                                          state_path=state_path, resume=resume,
-                                          on_point=on_point)
-        source = "bank topic" if seed_topic else "resumed stage-1 state"
-    return Stage1Result(topic=topic, negate_hypothesis=negate_hypothesis,
-                        hyp_id=hyp_id, state_path=state_path, source=source)
-
-
-def _stage1_lines(graph, s1):
-    """The stage-1 report: the graph, the debate, the strand plan and what
-    the plan check did."""
-    topic = s1.topic
-    return [
-        f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges",
-        f"source: {s1.source}",
-        f"hypothesis framing: {'negation' if s1.negate_hypothesis else 'affirmative'}",
-        f"hypothesis: {_trunc(topic.hypothesis, 120)}",
-        f"world: {_trunc(topic.world, 110)}",
-        f"tone:  {topic.tone}",
-        "strand plan:",
-        *(line for h in topic.branch_hints
-          for line in (f"  [{h.branch_id}]",
-                       *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
-                         for e in h.slots),
-                       *(f"    - {_trunc(s, 76)}"
-                         for s in h.subtopics if not h.slots))),
-        *(line for g in topic.gate_strands
-          for line in (f"  [{g.edge}/gate]",
-                       *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
-                         for e in g.slots))),
-        *(["plan check: " + " → ".join(
-            f"{r.get('pairs', r.get('overlaps', 0))} pair(s)/"
-            f"{r.get('argumentative', 0)} argumentative/"
-            f"{r.get('one_object', 0)} one-object/"
-            f"{r.get('cross_refs', 0)} cross-ref(s)/"
-            f"{r.get('broken_links', 0)} broken link(s)"
-            for r in topic.subtopic_rounds)
-           + f" ({sum(r['repaired'] for r in topic.subtopic_rounds)} replan(s))"]
-          if topic.subtopic_rounds else []),
-        *([f"plan notes for the claim writer: "
-           f"{sum(len(v) for v in topic.slot_notes.values())} on "
-           f"{len(topic.slot_notes)} slot(s)"]
-          if topic.slot_notes else ["plan notes: none"]),
-    ]
-
-
 def prepare(client, graph, *, seed_topic=None, concurrency=8,
              min_node_words=None,
              max_node_words=None,
@@ -301,7 +165,7 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
     if not annotated and checkpoint_path:
         # stage 1's result survives a crash in stage 2
         Checkpointer(checkpoint_path, s1, {}, on_point).save(STAGE1_END)
-    rep.stage("Stage 1 · topic + strand plan", _stage1_lines(graph, s1))
+    rep.stage("Stage 1 · topic + strand plan", stage1_lines(graph, s1))
 
     # ── Stage 2, annotation (one node per call, hypothesis outward) ──
     reason_seed = {}            # relations written by the annotation calls
