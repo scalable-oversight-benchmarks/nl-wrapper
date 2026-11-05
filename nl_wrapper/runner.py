@@ -114,7 +114,7 @@ def snapshot_paths(folder, point):
     its checks, the decoration checkpoint from stage1.end on."""
     base = Path(folder) / SNAPSHOTS
     rank = S.point_rank(point)
-    if rank and rank[0] == 1:
+    if S.is_stage1_round(rank):
         return {STAGE1_STATE: base / f"{point}.{STAGE1_STATE}"}
     return {CHECKPOINT: base / f"{point}.json"}
 
@@ -132,7 +132,7 @@ def check_start(cfg, doc):
     if start == "stage3.round1.review":
         if not (src / L.REVIEW_DIR / L.REVIEW_FILE).exists():
             errs.append(f"run.start {start}: no review in {src}/review (review.json)")
-    elif rank and rank[0] == 9 or start == "stage3.end":
+    elif S.is_review_round(rank) or start == "stage3.end":
         errs.append(f"run.start {start}: a review can be started at stage2.end or "
                     f"stage3.round1.review only")
     elif start == "stage2.end":
@@ -159,7 +159,7 @@ def check_start(cfg, doc):
         if Path(old.get("run", {}).get("graph", "")).resolve() != Path(cfg.run.graph).resolve():
             errs.append(f"run.start: {src} decorated another graph "
                         f"({old.get('run', {}).get('graph')})")
-        if S.point_rank(start) > (0,) and old.get("topic") != mine["topic"]:
+        if S.point_rank(start) > S.RANK_STAGE1_START and old.get("topic") != mine["topic"]:
             errs.append(f"run.start: {src} was run with another [topic] — "
                         f"{old.get('topic')}")
     return errs
@@ -169,7 +169,7 @@ def place_start(cfg, log):
     """Copy the start point's snapshot into `run.out` (the source is never
     written). Returns whether the run must resume from it."""
     start = cfg.run.start
-    if start == "stage1.start" or S.point_rank(start) >= (8,):
+    if start == "stage1.start" or S.point_rank(start) >= S.RANK_STAGE2_END:
         return cfg.run.resume
     out = Path(cfg.run.out)
     for kind, path in snapshot_paths(_source(cfg), start).items():
@@ -262,7 +262,7 @@ def execute(cfg, log=print, shared_budget=False):
             raise StopAtPoint(point)
 
     try:
-        if S.point_rank(cfg.run.start) < (8,):
+        if S.point_rank(cfg.run.start) < S.RANK_STAGE2_END:
             resume = place_start(cfg, log)
             words = cfg.stage2.claim_words if cfg.run.backend != "mock" else []
             res = pipeline.run(
@@ -283,7 +283,7 @@ def execute(cfg, log=print, shared_budget=False):
                 log("WARNING: judge call(s) failed in stage 2's final judgment: "
                     + "; ".join(f"{k} {', '.join(x['item'] for x in v)}"
                                 for k, v in summary["judge_failures"].items()))
-        if end_rank > (8,):
+        if end_rank > S.RANK_STAGE2_END:
             summary["review"] = run_review(cfg, client, out, log)
         summary["status"] = "ok"
     except StopAtPoint as e:
@@ -310,7 +310,7 @@ def run_review(cfg, client, out, log):
     there, in `run.from`), written into <out>/review/."""
     from . import review
     end, start = cfg.run.end, cfg.run.start
-    src = out if S.point_rank(start) < (8,) else _source(cfg)
+    src = out if S.point_rank(start) < S.RANK_STAGE2_END else _source(cfg)
     pr = S.point_round(end)
     rounds = pr[1] if pr and pr[0] == "reviewed" else cfg.stage3.rounds
     plan = (str(_source(cfg) / L.REVIEW_DIR / L.REVIEW_FILE)

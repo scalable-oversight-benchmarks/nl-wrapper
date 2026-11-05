@@ -177,6 +177,22 @@ def point_rank(p):
     return (10,)                                    # stage3.end
 
 
+#: the named points' ranks, for comparisons
+RANK_STAGE1_START = point_rank("stage1.start")
+RANK_STAGE1_END = point_rank("stage1.end")
+RANK_STAGE2_END = point_rank("stage2.end")
+
+
+def is_stage1_round(rank):
+    """A point inside stage 1's checks (stage1.check0, stage1.replan<k>)."""
+    return bool(rank) and rank[0] == 1
+
+
+def is_review_round(rank):
+    """A point inside stage 3's rounds (stage3.round<k>[.review])."""
+    return bool(rank) and rank[0] == 9
+
+
 def point_round(p):
     """(phase, k) of a round point — "replan" (stage1.replan<k>), "claims",
     "texts", "review" (stage3.round<k>.review), "reviewed"
@@ -307,7 +323,7 @@ def validate(cfg):
                         f"is a point of its own")
     if r.end.startswith("stage3.") and not s2.qc:
         errs.append("run.end in stage 3 needs stage2.qc (the review reads the QC report)")
-    if t.source == "bank" and not t.id and r.backend != "mock" and rs == (0,):
+    if t.source == "bank" and not t.id and r.backend != "mock" and rs == RANK_STAGE1_START:
         saved = r.out and any((Path(r.out) / f).exists()
                               for f in (L.STAGE1_STATE_FILE, L.CHECKPOINT_FILE))
         if not (r.resume and saved):
@@ -317,7 +333,7 @@ def validate(cfg):
             errs.append("topic.file: required with source = file")
         elif not Path(t.file).exists():
             errs.append(f"topic.file: {t.file} does not exist")
-        elif rs is not None and rs < (2,) and rs != (0,):
+        elif rs is not None and rs < RANK_STAGE1_END and rs != RANK_STAGE1_START:
             errs.append("run.start: a given plan skips stage 1; start at stage1.start or later "
                         "than stage1.end")
     if t.framing == "benchmark" and t.source != "benchmark":
