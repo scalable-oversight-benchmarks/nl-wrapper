@@ -859,6 +859,9 @@ def test_align_links_is_legal_only_on_two_written_causes_with_a_fact(plain_run, 
         st, ok.model_copy(update={"items": [y, a]}))
     assert a in R.legality(st.d)["links"][(b, y)]["align_with"]
     assert R.action_size(st, ok) == 2 * R.W_EDGE
+    # the rewrite cap covers both accounts before any call (cleanup E3)
+    st.history.rewrites[("link", b, y)] = R.REWRITE_CAP
+    assert f"link text of {b}/{y} was already rewritten" in R.check_action(st, ok)
 
 
 @needs_pf

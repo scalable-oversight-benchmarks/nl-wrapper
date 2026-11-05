@@ -1039,6 +1039,16 @@ _PRIMARY = {"regen_relation": "link", "regen_gate_text": "gate", "regen_part_tex
             "rewrite_definition": "claim"}
 
 
+def _primary_keys(st, a):
+    """The text elements an action rewrites itself (`_PRIMARY`):
+    `align_links(y; x1, x2)` rewrites both links' accounts."""
+    if a.type == "align_links" and len(a.items) == 3:
+        y, x1, x2 = a.items
+        return [("link", x1, y), ("link", x2, y)]
+    k = _primary_key(st, a)
+    return [k] if k is not None else []
+
+
 def _primary_key(st, a):
     kind, it = _PRIMARY.get(a.type), list(a.items)
     if kind == "link" and len(it) == 2:
@@ -1074,10 +1084,10 @@ def _across_rounds(st, a):
     if len(dead) >= DEAD_END_CAP:
         return (f"the same edit was refused or failed in {len(dead)} earlier rounds "
                 f"(rounds {', '.join(str(r) for r, _w in dead)})")
-    k = _primary_key(st, a)
-    if k is not None and h.rewrites.get(k, 0) >= REWRITE_CAP:
-        return (f"{_key_label(k)} was already rewritten {h.rewrites[k]} times "
-                f"(at most {REWRITE_CAP})")
+    for k in _primary_keys(st, a):
+        if h.rewrites.get(k, 0) >= REWRITE_CAP:
+            return (f"{_key_label(k)} was already rewritten {h.rewrites[k]} times "
+                    f"(at most {REWRITE_CAP})")
     for q in _touch_keys(st, a)[1]:
         if q[0] == "w" and (q[1], q[2]) in st.d.emap:
             h.bands0.setdefault(q, _current_band(st, q))
