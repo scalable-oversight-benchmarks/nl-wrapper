@@ -62,7 +62,6 @@ from dataclasses import dataclass, field
 
 SCHEMA_FLOW = "flow"
 SCHEMA_CAUSAL_GRAPH = "causal-graph"
-SCHEMAS = (SCHEMA_FLOW, SCHEMA_CAUSAL_GRAPH)
 
 FORMAT = "probability-flow/causal-graph"
 SERIES = "1.4"              # the document series this adapter is built against

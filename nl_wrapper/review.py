@@ -287,16 +287,6 @@ class ReviewState:
         self.log(f"    {line}")
 
 
-def _q(d, nid):
-    """A cause's implicit prior as the skeleton's factors encode it."""
-    for e in d.graph["edges"]:
-        if e["source"] == nid and e.get("up") and e.get("down") and e["up"] != e["down"]:
-            w = math.log2(e["up"] / e["down"])
-            if w:
-                return math.log2(e["down"]) / -w
-    return causal_graph.Q_DEFAULT
-
-
 def _hyp(d):
     return d.hyp_id
 

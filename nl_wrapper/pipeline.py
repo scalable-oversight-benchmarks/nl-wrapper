@@ -158,7 +158,6 @@ CHECKPOINT_VERSION = 2
 STAGE1_END = "stage1.end"
 ANNOTATED = "stage2.annotated"
 GENERATED = "stage2.generated"
-STAGE2_END = "stage2.end"
 
 #: (a check phase's round labels: `decoration.point`)
 

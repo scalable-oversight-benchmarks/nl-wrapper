@@ -4811,10 +4811,6 @@ and a one-line note; empty when every text is atomic) and reasoning
 (brief)."""
 
 
-#: the AND wording, kept for readers of the old constant
-CONSTITUENT_GATE_SYSTEM = constituent_gate_system("and")
-
-
 def _constituent_user(whole_prop, parts):
     lines = [f'The whole: "{whole_prop}"', "", "Its parts:"]
     for pid, prop, text in parts:

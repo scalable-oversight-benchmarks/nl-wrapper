@@ -708,7 +708,3 @@ class ModelRouter:
                 out[key] = dict(u)
         return out
 
-
-# kept as an alias for external callers (notebooks); construct LLMClient
-# directly in new code
-default_client = LLMClient

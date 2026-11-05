@@ -257,8 +257,6 @@ _COMBINED_LOADBEARING_NOTE = """
 # factor.
 
 _LIKELIHOOD_WORDS = " < ".join(f'"{c}"' for _, _, c, _, _ in C.CREDENCE_BINS[1:-1])
-#: the relation clauses' strength words (calibration.FACTOR_BINS), weakest first
-_FACTOR_WORDS = " < ".join(f'"{b[2]}"' for b in C.FACTOR_BINS)
 
 #: the reserved-word rule (user ruling 2026-10-14; calibration "reserved band
 #: words"): a text may use its own band's words or none, never another

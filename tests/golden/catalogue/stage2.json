@@ -53,104 +53,86 @@
  "dets": [
   {
    "name": "duplicate",
-   "noun": "propositions",
    "title": "duplicate-claim screen",
    "warnings": null
   },
   {
    "name": "negation",
-   "noun": "edges",
    "title": "negation check",
    "warnings": null
   },
   {
    "name": "dangling",
-   "noun": "propositions",
    "title": "dangling-ref check",
    "warnings": null
   },
   {
    "name": "verdict",
-   "noun": "propositions",
    "title": "verdict check",
    "warnings": null
   },
   {
    "name": "claim_inference",
-   "noun": "propositions",
    "title": "claim-inference screen",
    "warnings": null
   },
   {
    "name": "prop_variety",
-   "noun": "propositions",
    "title": "prop-variety net"
   },
   {
    "name": "stale_blurb_frames",
-   "noun": "blurbs",
    "title": "stale blurb frames",
    "warnings": null
   },
   {
    "name": "inference_language",
-   "noun": "relations",
    "title": "inference-language screen",
    "warnings": null
   },
   {
    "name": "band_words",
-   "noun": "texts",
    "title": "band-word screen",
    "warnings": null
   },
   {
    "name": "necessity_words",
-   "noun": "texts",
    "title": "necessity-word screen"
   },
   {
    "name": "blurb_echo",
-   "noun": "blurbs",
    "title": "starting-credence echo screen",
    "warnings": null
   },
   {
    "name": "blurb_variety",
-   "noun": "blurbs + observations",
    "title": "blurb variety net"
   },
   {
    "name": "observation_overlap",
-   "noun": "observations",
    "title": "observation-overlap screen"
   },
   {
    "name": "dangling_observation",
-   "noun": "observations",
    "title": "dangling-observation screen",
    "warnings": null
   },
   {
    "name": "constituent_screen",
-   "noun": "part texts",
    "title": "constituent screen",
    "warnings": null
   },
   {
    "name": "entity_sources",
-   "noun": "reports",
    "title": "entity-source check",
    "warnings": null
   },
   {
    "name": "entity_names",
-   "noun": "entities",
    "title": "entity-name check"
   },
   {
    "name": "prose_warnings",
-   "noun": "texts",
    "title": "prose warnings"
   }
  ],
@@ -158,97 +140,81 @@
   {
    "advisory": true,
    "name": "coparent",
-   "noun": "multi-parent targets",
    "title": "co-parent gate"
   },
   {
    "advisory": true,
    "name": "cluster",
-   "noun": "strand pairs screened",
    "title": "cluster gate"
   },
   {
    "advisory": true,
    "name": "restatement",
-   "noun": "edges",
    "title": "restatement gate"
   },
   {
    "advisory": true,
    "name": "gate_family",
-   "noun": "gate families",
    "title": "gate-family gate"
   },
   {
    "advisory": true,
    "name": "definition",
-   "noun": "definitions",
    "title": "definition gate"
   },
   {
    "advisory": true,
    "name": "cause_order",
-   "noun": "outcomes",
    "title": "cause-order gate"
   },
   {
    "advisory": true,
    "name": "isolation",
-   "noun": "claims",
    "title": "isolation gate"
   },
   {
    "advisory": true,
    "name": "gate_alone",
-   "noun": "gated links",
    "title": "gate-alone check"
   },
   {
    "advisory": true,
    "name": "edge",
-   "noun": "edges",
    "title": "edge gate"
   },
   {
    "advisory": true,
    "name": "mechanism",
-   "noun": "link accounts",
    "title": "mechanism gate"
   },
   {
    "advisory": true,
    "name": "link_consistency",
-   "noun": "outcomes",
    "title": "link-consistency gate"
   },
   {
    "advisory": true,
    "name": "credence",
-   "noun": "blurbs",
    "title": "credence gate"
   },
   {
    "advisory": true,
    "name": "evidence",
-   "noun": "observations",
    "title": "evidence gate"
   },
   {
    "advisory": true,
    "name": "observation",
-   "noun": "observations",
    "title": "observation gate"
   },
   {
    "advisory": true,
    "name": "gate_text",
-   "noun": "gates",
    "title": "gate-text gate"
   },
   {
    "advisory": true,
    "name": "constituent",
-   "noun": "definitions",
    "title": "constituent gate"
   }
  ]

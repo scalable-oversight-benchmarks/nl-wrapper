@@ -81,8 +81,6 @@ _PHRASING_TAIL = (
     "never borrow a place, institution, register or person from any "
     "other strand")
 
-ALL_EFFECTS_PHRASE = ("switches it off, weakens, strengthens or reverses "
-                      "it")
 
 
 def gate_effect(edge):

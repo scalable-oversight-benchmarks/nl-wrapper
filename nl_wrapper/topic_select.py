@@ -569,29 +569,6 @@ def apply_edits(plan, edits, edit):
     return out
 
 
-def _replan_error(plan, slot_ids, previous=None):
-    """What a replan got wrong about its named slots — left without an
-    entry or an if_false, or (against `previous`) returned unchanged — or
-    None. A slot is named because it must change: replay 8's shape replan
-    handed back four of the six slots it was told to rewrite, word for
-    word (2026-10-28)."""
-    ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
-    miss = sorted((n for n in slot_ids
-                   if not ent.get(n, "").strip() or not alt.get(n, "").strip()),
-                  key=slots.natural_key)
-    old = slots.entries_of(previous) if previous is not None else {}
-
-    def same(a, b):
-        return " ".join(a.lower().split()) == " ".join(b.lower().split())
-    kept = sorted((n for n in slot_ids if n not in miss and n in old
-                   and same(ent[n], old[n])), key=slots.natural_key)
-    errs = ([f"slots named for a rewrite without an entry or an if_false: "
-             f"{', '.join(miss)}"] if miss else []) + \
-           ([f"slots returned unchanged: {', '.join(kept)} — every slot named "
-             f"above must get a NEW entry" ] if kept else [])
-    return "; ".join(errs) or None
-
-
 def merge_replan(previous, replan, sk, slot_ids):
     """The previous plan with ONLY the named slots' entries taken from the
     replan — every other entry exactly as it was."""

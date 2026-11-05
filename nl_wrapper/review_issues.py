@@ -40,9 +40,6 @@ CATEGORY_KIND = {
     **{c: c for c in ("gate_alone", "gate_mechanism", "contradiction", "insinuation",
                       "knows_truth", "underdescribed", "era", "prose", "other")},
 }
-#: categories whose kind follows the items (`kind_for`)
-ITEM_CATEGORIES = ("relative_strength", "sign", "hidden_link", "shared_detail",
-                   "claim_meaning")
 #: categories the review records by rule, never edits (review.RECORD_ONLY_CATEGORIES)
 RECORD_ONLY = ("era", "insinuation")
 _REPORT_CATEGORIES = ("report_direction", "report_scope", "object_clash")
@@ -51,7 +48,6 @@ _MEANING = [("verdict_claim", r"\bverdict\b|rules? on (?:the|whether)|causal den
             ("dangling_reference", r"\bdangl|points? (?:back )?at|refers? to (?:something|a|an) "
                                    r"(?:\w+ ){0,3}(?:never|not) (?:stated|named)|unresolv"),
             ("restatement", r"\brestat|\brewords?\b|\bentails?\b|says the same|same fact")]
-_UNFIXED_UNRESOLVED = ("refused", "carry_over", "pending")
 _SEV = ("critical", "major")
 
 

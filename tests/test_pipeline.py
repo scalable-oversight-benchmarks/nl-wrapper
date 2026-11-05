@@ -782,7 +782,7 @@ def test_the_text_phase_never_rewrites_a_claim(monkeypatch):
     """Even a text-phase finding that routes to a claim is dropped (and
     recorded), never repaired."""
     rogue = decoration._Det(
-        "rogue", "rogue", "claims",
+        "rogue", "rogue",
         check=lambda d, gl: [{"node": "node-1"}],
         count=lambda d, gl: 1,
         route=lambda d, f: [(("prop", "node-1"), "rogue", "- rewrite it")])

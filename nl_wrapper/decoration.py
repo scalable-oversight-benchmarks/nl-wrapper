@@ -1478,7 +1478,6 @@ class _Gate:
     families split unconfirmed flags out of their failures."""
     name: str
     title: str
-    noun: str
     run: object
     universe: object
     fkey: object
@@ -1491,17 +1490,13 @@ class _Gate:
     def report_key(self):
         return f"{self.name}_gate"
 
-    @property
-    def recheck_key(self):
-        return f"{self.name}_recheck"
-
 
 def _pair(f):
     return (f.get("source"), f.get("target"))
 
 
 NODE_GATES = (
-    _Gate("coparent", "co-parent gate", "multi-parent targets",
+    _Gate("coparent", "co-parent gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_coparent_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ss in d.mpt.items() if t in gl
@@ -1512,7 +1507,7 @@ NODE_GATES = (
           route=_route_coparent, advisory=True),
     # strand-pair screens, anchor-free — the general latent-coupling case;
     # screen-flagged node pairs confirmed by check_coupling
-    _Gate("cluster", "cluster gate", "strand pairs screened",
+    _Gate("cluster", "cluster gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cluster_gate(
               cl, strands.cluster_pairs(d.graph, d.topic, gl, d.hyp_id,
                                         entity_hints=d.entity_hints),
@@ -1528,7 +1523,7 @@ NODE_GATES = (
           route=_route_cluster, advisory=True,
           enabled=lambda d: bool(d.cl_ids)),
     # propositions only: restatement, causal direction, near-entailment
-    _Gate("restatement", "restatement gate", "edges",
+    _Gate("restatement", "restatement gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime,
               hints=d.conflict_hints),
@@ -1543,7 +1538,7 @@ NODE_GATES = (
           route=_route_restatement, advisory=True),
     # the collider family the co-parent gate cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
-    _Gate("gate_family", "gate-family gate", "gate families",
+    _Gate("gate_family", "gate-family gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {k for k, us in d.ufam.items()
@@ -1557,7 +1552,7 @@ NODE_GATES = (
     # a definition's CLAIMS: each part fits the whole's rule, and no two
     # parts are one fact beyond what they share upstream — judged with the
     # other claim checks, before any part text exists
-    _Gate("definition", "definition gate", "definitions",
+    _Gate("definition", "definition gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_definition_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ps in d.parts_of.items()
@@ -1570,7 +1565,7 @@ NODE_GATES = (
     # the order of an outcome's causes, read from the claims, against the
     # order of their links' strengths — ADVISORY ONLY, never repaired: the
     # whole-case review reads it
-    _Gate("cause_order", "cause-order gate", "outcomes",
+    _Gate("cause_order", "cause-order gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ps in d.cause_pairs.items()
@@ -1585,7 +1580,7 @@ NODE_GATES = (
     # downstream of it, its causes known either way: by the local Markov
     # property they must not inform each other (qc.isolation_contexts). The
     # fingerprint is every claim (`_iso_fp`)
-    _Gate("isolation", "isolation gate", "claims",
+    _Gate("isolation", "isolation gate",
           run=_run_isolation,
           universe=lambda d, gl: {a for a, (held, _u, _t) in d.iso_ctx.items()
                                   if a in gl and all(p in gl for p in held)},
@@ -1601,7 +1596,7 @@ NODE_GATES = (
     # claims: measure-only (user, 2026-11-05) — stage 1's plan check judges
     # the entries; this measures what still gets past it, and wording that
     # drifted from a sound plan
-    _Gate("gate_alone", "gate-alone check", "gated links",
+    _Gate("gate_alone", "gate-alone check",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_alone_gate(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {k for k in d.gate_keys if all(n in gl for n in k)},
@@ -1613,7 +1608,7 @@ NODE_GATES = (
 
 TEXT_GATES = (
     # props + relation text; no template, no numbers
-    _Gate("edge", "edge gate", "edges",
+    _Gate("edge", "edge gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_edge_gate(
               cl, d.graph, gl, d.relations, d.workers, only=only,
               prime=prime),
@@ -1626,7 +1621,7 @@ TEXT_GATES = (
           enabled=lambda d: bool(d.relations)),
     # each link account against its two claims as stated: a nearby version
     # of one of them, or no way the cause brings the outcome about
-    _Gate("mechanism", "mechanism gate", "link accounts",
+    _Gate("mechanism", "mechanism gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_gate(
               cl, gl, d.relations, d.workers, only=only, prime=prime,
               setting=getattr(d.topic, "world", None)),
@@ -1640,7 +1635,7 @@ TEXT_GATES = (
           enabled=lambda d: bool(d.relations)),
     # one outcome's link accounts read together: no two may take opposite
     # views of the same unstated fact
-    _Gate("link_consistency", "link-consistency gate", "outcomes",
+    _Gate("link_consistency", "link-consistency gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_link_consistency_gate(
               cl, d.graph, gl, d.relations, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t in qc_checks.link_consistency_targets(
@@ -1652,7 +1647,7 @@ TEXT_GATES = (
           route=_route_link_consistency, advisory=True,
           enabled=lambda d: bool(d.relations)),
     # claim + blurb -> the starting credence it conveys
-    _Gate("credence", "credence gate", "blurbs",
+    _Gate("credence", "credence gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_credence_gate(
               cl, d.graph, gl, d.blurbs, d.workers, only=only, prime=prime,
               setting=getattr(d.topic, "world", None)),
@@ -1665,7 +1660,7 @@ TEXT_GATES = (
           route=_route_credence, advisory=True,
           enabled=lambda d: bool(d.blurbs)),
     # observation + two likelihoods -> rows
-    _Gate("evidence", "evidence gate", "observations",
+    _Gate("evidence", "evidence gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_evidence_gate(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
@@ -1678,7 +1673,7 @@ TEXT_GATES = (
     # the fact on file vs the claim's linked claims — the instrument must
     # read on its own claim only — and vs the claim itself (no mere
     # re-assertion): EVERY observation, linked claims or not
-    _Gate("observation", "observation gate", "observations",
+    _Gate("observation", "observation gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_observation_gate(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
@@ -1692,7 +1687,7 @@ TEXT_GATES = (
           route=_route_observation, advisory=True,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair
-    _Gate("gate_text", "gate-text gate", "gates",
+    _Gate("gate_text", "gate-text gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_text_gate(
               cl, d.graph, gl, d.gate_texts, d.workers, only=only,
               prime=prime),
@@ -1704,7 +1699,7 @@ TEXT_GATES = (
           enabled=lambda d: bool(d.gate_texts)),
     # every part text of one whole, in one call: does any part's text
     # reveal anything about the whole's other parts?
-    _Gate("constituent", "constituent gate", "definitions",
+    _Gate("constituent", "constituent gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_constituent_gate(
               cl, d.graph, gl, d.constituent_texts, d.workers, only=only,
               prime=prime),
@@ -1806,7 +1801,6 @@ class _Det:
     repair items for one failure."""
     name: str
     title: str
-    noun: str
     check: object
     count: object
     route: object
@@ -1817,33 +1811,33 @@ _EV_SUFFIX = "/evidence"
 
 STEP1_DETS = (
     # identical claim prose (the annotation-order later one is rewritten)
-    _Det("duplicate", "duplicate-claim screen", "propositions",
+    _Det("duplicate", "duplicate-claim screen",
          check=lambda d, gl: duplicate_claims(gl, d.claim_order, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=_route_duplicate),
     # negation/restatement across causal edges (the hypothesis is fixed
     # input, exempt)
-    _Det("negation", "negation check", "edges",
+    _Det("negation", "negation check",
          check=lambda d, gl: qc_checks.negation_pairs(d.graph, gl),
          count=lambda d, gl: len(d.graph["edges"]),
          route=_route_negation),
     # dangling references (claims must stand alone)
-    _Det("dangling", "dangling-ref check", "propositions",
+    _Det("dangling", "dangling-ref check",
          check=lambda d, gl: qc_checks.dangling_refs(gl, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=_route_dangling),
     # verdict-shaped causal denials
-    _Det("verdict", "verdict check", "propositions",
+    _Det("verdict", "verdict check",
          check=lambda d, gl: qc_checks.verdict_shaped(gl, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=_route_verdict),
     # an inference built into a claim ("…, which marks …", "a sign that")
-    _Det("claim_inference", "claim-inference screen", "propositions",
+    _Det("claim_inference", "claim-inference screen",
          check=lambda d, gl: qc_checks.claim_inference(gl, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=_route_claim_inference),
     # cross-strand proposition variety
-    _Det("prop_variety", "prop-variety net", "propositions",
+    _Det("prop_variety", "prop-variety net",
          check=lambda d, gl: [f for f in d.pv_check(gl)
                               if f["level"] == "failure"],
          warnings=lambda d, gl: [f for f in d.pv_check(gl)
@@ -1859,7 +1853,7 @@ STEP1_DETS = (
 # reporting on two claims, or on a claim and vouching in another's blurb,
 # correlates them the same way.
 BLURB_VARIETY = _Det(
-    "blurb_variety", "blurb variety net", "blurbs + observations",
+    "blurb_variety", "blurb variety net",
     check=lambda d, gl: [f for f in d.variety_all() if f["level"] == "failure"],
     warnings=lambda d, gl: [f for f in d.variety_all()
                             if f["level"] == "warning"],
@@ -1869,7 +1863,7 @@ BLURB_VARIETY = _Det(
 # a starting-credence text that says nothing beyond its band (the
 # writer's fallback, or a blurb shrunk to the band alone)
 BLURB_ECHO = _Det(
-    "blurb_echo", "starting-credence echo screen", "blurbs",
+    "blurb_echo", "starting-credence echo screen",
     check=lambda d, gl: qc_checks.blurb_echoes(
         {nid: reasons.strip_blurb_frame(b, gl[nid])
          for nid, b in d.blurbs.items() if b and nid in gl}),
@@ -1878,7 +1872,7 @@ BLURB_ECHO = _Det(
 
 # a blurb whose frame quotes a proposition that has since been rewritten
 STALE_FRAMES = _Det(
-    "stale_blurb_frames", "stale blurb frames", "blurbs",
+    "stale_blurb_frames", "stale blurb frames",
     check=lambda d, gl: sorted(nid for nid, b in d.blurbs.items()
                                if nid in gl and not reasons.frame_ok(b, gl[nid])),
     count=lambda d, gl: len(d.blurbs),
@@ -1888,7 +1882,7 @@ STALE_FRAMES = _Det(
 # "implies", "must be", …) instead of describing production; runs after
 # generation, in every pass of the text phase
 INFERENCE_SCREEN = _Det(
-    "inference_language", "inference-language screen", "relations",
+    "inference_language", "inference-language screen",
     check=lambda d, gl: qc_checks.inference_language(d.relations),
     count=lambda d, gl: len(d.relations),
     route=_route_inference_language)
@@ -1899,7 +1893,7 @@ INFERENCE_SCREEN = _Det(
 # sentences against the report's, blurbs against the claim's credence band;
 # runs after generation, in every pass of the text phase
 BAND_SCREEN = _Det(
-    "band_words", "band-word screen", "texts",
+    "band_words", "band-word screen",
     check=lambda d, gl: qc_checks.band_word_screen(
         d.graph, gl, d.relations, d.gate_texts, d.evidence_texts, d.blurbs),
     count=lambda d, gl: (len(d.relations) + len(d.gate_texts)
@@ -1916,7 +1910,7 @@ def _necessity(d, level):
 # near-certainty wording ("requires", "only", "no ground exists") in a
 # faint-to-moderate clause; blocking (qc.NECESSITY_BLOCKING; off = warnings)
 NECESSITY_SCREEN = _Det(
-    "necessity_words", "necessity-word screen", "texts",
+    "necessity_words", "necessity-word screen",
     check=lambda d, gl: _necessity(d, "failure"),
     warnings=lambda d, gl: _necessity(d, "warning"),
     count=lambda d, gl: (len(d.relations) + len(d.gate_texts)
@@ -1947,12 +1941,12 @@ def _route_entity_sources(d, f):
 # the entity register's rules (one judged extraction, then zero calls): one
 # source behind two reports FAILS; names / places / strands WARN
 ENTITY_SOURCES = _Det(
-    "entity_sources", "entity-source check", "reports",
+    "entity_sources", "entity-source check",
     check=lambda d, gl: qc_checks.entity_shared_sources(d.entity_register),
     count=lambda d, gl: len(d.evidence_texts),
     route=_route_entity_sources)
 ENTITY_NAMES = _Det(
-    "entity_names", "entity-name check", "entities",
+    "entity_names", "entity-name check",
     check=lambda d, gl: [],
     warnings=lambda d, gl: qc_checks.entity_name_warnings(d.entity_register, d.n2s,
                                                           lowers=d.report_lowers),
@@ -1988,7 +1982,7 @@ def _prose_warnings(d, gl):
 
 # model vocabulary and repeated endings (r3 review): WARNINGS only
 PROSE_WARNINGS = _Det(
-    "prose_warnings", "prose warnings", "texts",
+    "prose_warnings", "prose warnings",
     check=lambda d, gl: [],
     warnings=_prose_warnings,
     count=lambda d, gl: (len(d.relations) + len(d.blurbs)
@@ -2006,7 +2000,7 @@ def _obs_overlap(d, gl, level):
 # no instrument of its own (qc.observation_overlap) — the zero-call screen
 # beside the observation gate's restatement question
 OBSERVATION_OVERLAP = _Det(
-    "observation_overlap", "observation-overlap screen", "observations",
+    "observation_overlap", "observation-overlap screen",
     check=lambda d, gl: _obs_overlap(d, gl, "failure"),
     warnings=lambda d, gl: _obs_overlap(d, gl, "warning"),
     count=lambda d, gl: len(d.evidence_texts),
@@ -2016,7 +2010,7 @@ OBSERVATION_OVERLAP = _Det(
 # entries") neither it nor its own claim anchors (qc.dangling_observations)
 # — the claims' dangling-reference screen, for reports; zero calls
 DANGLING_OBSERVATION = _Det(
-    "dangling_observation", "dangling-observation screen", "observations",
+    "dangling_observation", "dangling-observation screen",
     check=lambda d, gl: qc_checks.dangling_observations(
         {nid: v.get("observation") for nid, v in d.evidence_texts.items()}, gl),
     count=lambda d, gl: len(d.evidence_texts),
@@ -2025,7 +2019,7 @@ DANGLING_OBSERVATION = _Det(
 # constituent text that points at the whole's other parts ("also",
 # "another", "the other", "both", "one of the", …) — atomicity, zero calls
 CONSTITUENT_SCREEN = _Det(
-    "constituent_screen", "constituent screen", "part texts",
+    "constituent_screen", "constituent screen",
     check=lambda d, gl: qc_checks.constituent_leaks(d.constituent_texts, gl),
     count=lambda d, gl: len(d.constituent_texts),
     route=_route_constituent_screen)
@@ -2746,13 +2740,6 @@ class Decoration:
                 "evidence_regen_claims": sorted(fb["evidence"]),
                 "gate_text_regen_claims": sorted(fb["gate_text"]),
                 "constituent_regen_wholes": sorted(fb["constituent"])}
-
-    def _items(self, routed):
-        """Group routed (key, kind, line) triples into (key, lines)."""
-        out = {}
-        for key, _kind, line in routed:
-            out.setdefault(key, []).append(line)
-        return list(out.items())
 
     def text_of(self, key):
         """The current text of one repair item."""
