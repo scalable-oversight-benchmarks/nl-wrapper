@@ -46,6 +46,7 @@ from .decoration import (
     STEP1_DETS,
     TEXT_DETS,
     TEXT_GATES,
+    _hk,
     item_name,
     structure_qc_report,
 )
@@ -799,7 +800,7 @@ def confirm_findings(st, doc, findings, workers=8, *, only=False):
     exactly `findings` (proposing an edit or not, e.g. a cold review's)
     and change nothing in place."""
     system = confirm_system(doc)
-    rank = {"critical": 0, "major": 1, "minor": 2}
+    rank = SEVERITY_RANK
 
     def judge(f):
         user = "THE FINDING:\n" + _finding_lines([f], False)
@@ -3187,8 +3188,6 @@ def _write_unit_texts(st, unit, notes):
 SWEEP_FULL_GATES = ("isolation",)
 
 
-def _hashable(k):
-    return tuple(_hashable(x) for x in k) if isinstance(k, (list, tuple)) else k
 
 
 def sweep(st):
@@ -3214,7 +3213,7 @@ def sweep(st):
     rejudge, mark = {}, d.mark_judged
 
     def recording(gate, keys, *a, **kw):
-        rejudge.setdefault(gate.report_key, set()).update(_hashable(k) for k in keys)
+        rejudge.setdefault(gate.report_key, set()).update(_hk(k) for k in keys)
         return mark(gate, keys, *a, **kw)
     d.mark_judged = recording
     try:
@@ -3227,7 +3226,7 @@ def sweep(st):
         out = structure_qc_report(d.report)
         gl = d.glossary
         live = [g for g in GATES if g.enabled(d)]
-        universe = {g.report_key: {_hashable(k) for k in g.universe(d, gl)} for g in live}
+        universe = {g.report_key: {_hk(k) for k in g.universe(d, gl)} for g in live}
     finally:
         del d.mark_judged                    # the class's method again
         report, d.report = d.report, saved
@@ -3243,7 +3242,7 @@ def sweep(st):
         for lst in ("advisory", "remaining"):
             for f in (pre.get(rk) or {}).get(lst) or []:
                 try:
-                    k = _hashable(g.fkey(f))
+                    k = _hk(g.fkey(f))
                 except Exception:  # noqa: BLE001 — a malformed entry is not carried
                     continue
                 if k in kept:

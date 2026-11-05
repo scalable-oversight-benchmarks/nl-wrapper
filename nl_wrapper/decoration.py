@@ -3097,8 +3097,6 @@ class Decoration:
             ratchet.load(saved.get("ratchet"))
             self.say(f"{phase}: resumed after round {k} of at most {cap}")
 
-        def _akey(k):
-            return tuple(k) if isinstance(k, list) else k
         # the gates that never repair (`end_of_phase`), judged on the final
         # texts; a claim judged before and not re-judged keeps its verdict
         end_res, end_usage, excl_done = {}, [], False
@@ -3112,15 +3110,15 @@ class Decoration:
                     continue
                 prev = end_res.get(g.report_key)
                 if prev is not None:
-                    again = {_akey(x) for x in v.get("keys") or ()}
+                    again = {_hk(x) for x in v.get("keys") or ()}
                     for f in ("failures", "advisory", "gate_errors"):
                         v[f] = ([x for x in prev.get(f) or ()
-                                 if _akey(g.fkey(x)) not in again]
+                                 if _hk(g.fkey(x)) not in again]
                                 + list(v.get(f) or ()))
-                    v["keys"] = list({*map(_akey, prev.get("keys") or ()), *again})
+                    v["keys"] = list({*map(_hk, prev.get("keys") or ()), *again})
                     v["checked"] = len(v["keys"])
                 end_res[g.report_key] = v
-                adv_now[g.report_key] = {_akey(g.fkey(f)): f
+                adv_now[g.report_key] = {_hk(g.fkey(f)): f
                                          for f in v.get("advisory") or ()}
             end_usage.append(self.delta(u0, self.usage()))
         while True:
@@ -3137,9 +3135,9 @@ class Decoration:
                     continue
                 cur = adv_now.setdefault(g.report_key, {})
                 for item in v.get("keys") or ():
-                    cur.pop(_akey(item), None)
+                    cur.pop(_hk(item), None)
                 for f in v.get("advisory") or ():
-                    cur[_akey(g.fkey(f))] = f
+                    cur[_hk(g.fkey(f))] = f
             found = {n: len(v["failures"]) for n, v in res.items() if v["failures"]}
             adv = sum(len(v.get("advisory") or []) for v in res.values())
             rec = {"pass": k, "findings": found,
