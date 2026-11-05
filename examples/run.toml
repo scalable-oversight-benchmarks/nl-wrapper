@@ -1,0 +1,31 @@
+# A decoration run: one graph, every stage (python -m nl_wrapper run.toml).
+# Every setting, its default and meaning: python -m nl_wrapper --describe
+# Relative paths are read against this file's folder.
+
+[run]
+graph = "showcase-20.causal-graph.json"
+out = "../out/showcase"
+backend = "mock"                 # claude-code | api | mock
+model = "claude-opus-5"
+effort = "medium"
+concurrency = 8                  # calls in flight at once
+start = "stage1.start"           # where the run starts (a snapshot in `from`)
+end = "stage2.end"               # where it stops; "stage3.end" adds the review
+from = ""                        # the run folder holding the start point
+# env_file = "/path/to/.env"     # api: the API key (read, never printed)
+
+[topic]
+source = "bank"                  # bank | benchmark | file
+id = ""                          # a topics.py id ("" only under the mock)
+framing = "coin"                 # affirmative | negated | coin | benchmark
+
+[stage1]
+replan_rounds = 3
+
+[stage2]
+claim_rounds = 3
+text_rounds = 3
+claim_words = [8, 30]
+
+[stage3]
+rounds = 2

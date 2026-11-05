@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Print the org's current Anthropic API rate limits and the
-recommended decorate_set --budget, computed from the measured per-call
+recommended `run.concurrency` for the api backend, computed from the measured per-call
 profile. Run before a big set; limits move with tier and spend.
 
     python tools/probe_limits.py --env-file /path/.env
@@ -56,7 +56,7 @@ def main():
     if bounds:
         ceil = min(bounds)
         print(f"  -> sustainable in-flight ceiling ~{ceil:.0f}; "
-              f"recommended decorate_set --budget "
+              f"recommended run.concurrency (api backend) "
               f"{max(8, int(ceil * _SAFETY))}")
 
 

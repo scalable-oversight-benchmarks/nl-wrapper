@@ -54,7 +54,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Type
 
-from .util import _global_limit, call_with_retries
+from .util import call_slot, call_with_retries
 
 # provider -> its default model + the env var holding its key. The orchestral
 # llm class itself is resolved lazily in _resolve_llm_cls (keeps `import
@@ -316,12 +316,9 @@ class LLMClient:
         return {"anthropic": Claude}[provider]
 
     def _gated(self, fn):
-        """Run one provider call under the process-wide cap: each actual API
-        call occupies one slot."""
-        sem = _global_limit()
-        if not sem:
-            return fn()
-        with sem:
+        """Run one provider call under the process-wide call budget
+        (`util.call_slot`): each actual API call occupies one slot."""
+        with call_slot():
             return fn()
 
     def _agent(self, system: str):
@@ -436,8 +433,8 @@ class LLMClient:
 
         def _attempt(text):
             # fresh Agent per attempt: a failed attempt's conversation state
-            # must never leak into the retry. The process-wide concurrency
-            # cap (NL_WRAPPER_MAX_CONCURRENCY) is acquired HERE, per actual
+            # must never leak into the retry. The process-wide call budget
+            # (util.set_call_budget) is acquired HERE, per actual
             # API call — votes, confirms, and retries each count one slot,
             # so the cap tracks true in-flight calls (pmap used to gate
             # whole thunks, undercounting multi-call thunks up to 3x).

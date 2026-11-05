@@ -323,7 +323,7 @@ def test_concurrency_caps_count_actual_api_calls(monkeypatch):
 
     # the global cap
     one = client("global")
-    monkeypatch.setattr(util, "_global_sem", threading.BoundedSemaphore(1))
+    monkeypatch.setattr(util, "_budget", threading.BoundedSemaphore(1))
     out = util.pmap({i: (lambda: call(one)) for i in range(6)}, workers=6)
     assert len(out) == 6 and peak["global"] == 1
 

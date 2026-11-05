@@ -1117,7 +1117,7 @@ def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path):
 
 
 @needs_pf
-def test_plan_from_reuses_an_earlier_reviews_round1(plain_run, tmp_path):
+def test_plan_from_reuses_an_earlier_reviews_step1(plain_run, tmp_path):
     from nl_wrapper import pipeline
     doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
     first = R.review_folder(plain_run, _client(doc), out=tmp_path / "ro", report_only=True,
@@ -1959,3 +1959,25 @@ def test_a_rewritten_gate_claim_is_judged_again_as_a_gate(plain_run, tmp_path, m
     else:
         assert ok, units[0][0].reason
         assert asked                                              # the gate-alone judge ran
+
+
+@needs_pf
+def test_a_link_moves_at_most_three_steps_over_every_round(plain_run, tmp_path):
+    """A shift is at most 2 steps, and the link at most 3 steps from its band
+    before the review, every round together (user, 2026-11-05)."""
+    st = _state(plain_run, tmp_path)
+    k = next(k for k in sorted(st.d.emap) if R.link_band(st.d.emap[k]) is not None
+             and 1 <= R.link_band(st.d.emap[k]) <= len(R.BAND_NAMES) - 2)
+    b = R.link_band(st.d.emap[k])
+    up = len(R.BAND_NAMES) - 1 - b >= b          # the side with room
+    step = 1 if up else -1
+    a = ReviewAction(type="shift_weight", items=list(k), to_band=R.BAND_NAMES[b + step])
+    assert R.check_action(st, a) is None
+    assert st.history.bands0[("w", *k)] == b
+    # as if earlier rounds had moved it 3 steps already: one more is refused
+    st.history.bands0[("w", *k)] = b - 3 * step
+    reason = R.check_action(st, a)
+    assert reason and "at most 3 over every round" in reason
+    # back toward where it started stays legal (the undo rule is separate)
+    st.history.bands0[("w", *k)] = b + 2 * step
+    assert R.check_action(st, a) is None

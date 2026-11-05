@@ -1526,6 +1526,9 @@ class PlanState:
 
     def __init__(self, path=None, key=None, resume=False):
         self.path, self.key = path, key
+        # called with a point's name (stage1.check0, stage1.replan<k>) once
+        # the state holding it is saved: the runner's snapshot / stop hook
+        self.on_point = None
         self.d = None
         if resume and path:
             import json
@@ -1742,6 +1745,8 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
             nxt["do"] = "replan" if repair else "end"
             st.keep(judged=judged, history=history)
             st.save()
+            if st.on_point:
+                st.on_point("stage1.check0" if rnd == 0 else f"stage1.replan{rnd}")
             continue
         # a replan of the slots the INCUMBENT's findings are assigned to,
         # starting from the incumbent's plan
@@ -1793,7 +1798,8 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
 
 
 def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
-                 max_rounds=3, log=None, workers=8, state_path=None, resume=False):
+                 max_rounds=3, log=None, workers=8, state_path=None, resume=False,
+                 on_point=None):
     """Return a Topic for the bank topic `seed_topic` (a topics.py entry:
     hypothesis, hypothesis_neg, world, tone), or for the debate a saved
     stage-1 state holds; with neither, a ValueError before any call
@@ -1803,8 +1809,10 @@ def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
 
     `state_path`: where stage 1 saves its working state after every step
     (`PlanState`); with `resume`, a saved state for this graph is picked up
-    where it stopped, the debate included."""
+    where it stopped, the debate included. `on_point` is called with each
+    stage-1 point's name once its state is saved (`PlanState.on_point`)."""
     st = PlanState(state_path, PlanState.graph_key(graph), resume)
+    st.on_point = on_point
     core = st.d["core"]
     if core is not None:
         hypothesis, world, tone = core["hypothesis"], core["world"], core["tone"]

@@ -108,6 +108,10 @@ DEAD_END_CAP = 2
 #: is raised)
 RECORD_ONLY_CATEGORIES = ("era", "insinuation")
 K_SHIFT = 2                       # a link's target band at most 2 steps away
+#: and at most 3 steps from the pipeline's band, every round together
+#: (user, 2026-11-05: a link could move 2 steps every round, held back only
+#: by the 1.5-bit budget)
+K_SHIFT_TOTAL = 3
 #: a report's: at most 4 (user, 2026-11-02). A report's reading follows its
 #: observation, not its scale word: Junction 9's n14 (weak) and n4
 #: (moderate) read dramatic once their strength sentences carried no
@@ -216,6 +220,9 @@ class History:
     #: number quantity ("w", x, y) / ("r", x) -> [(round, action type,
     #: +1 stronger / -1 weaker / 0)]: no later round reverses a move
     moves: dict = field(default_factory=dict)
+    #: ("w", x, y) -> the link's band before the review touched it (recorded
+    #: the first time a number edit on it is checked; `K_SHIFT_TOTAL`)
+    bands0: dict = field(default_factory=dict)
     #: (type, items, to_band) -> [(round, why)]: edits refused by the
     #: permission check or failed
     dead_ends: dict = field(default_factory=dict)
@@ -550,7 +557,8 @@ def legality_text(leg):
         out.append(f"  {nid}: branch {c['branch'] or '-'}; {c['role']}; "
                    f"{', '.join(c['parents']) or '-'} → {', '.join(c['children']) or '-'}{extra}")
     out.append(f"CAUSAL LINKS (number edits allowed on every one, the hypothesis's included; "
-               f"shift_weight at most {K_SHIFT} steps):")
+               f"shift_weight at most {K_SHIFT} steps, and at most {K_SHIFT_TOTAL} from "
+               f"the link's band before the review over every round):")
     for (s, t), lk in leg["links"].items():
         sw = (f"; swap_weights with {', '.join(lk['swap_with'])}" if lk["swap_with"]
               else "; no swap partner (no same-direction co-cause)")
@@ -927,7 +935,7 @@ def _settle_disputes(result, rec):
                           else f"confirmed only {c['severity']}")
 
 
-def hybrid_round1(st, doc, plist, leg, cold=None):
+def hybrid_step1(st, doc, plist, leg, cold=None):
     """The editing review and the cold review in parallel, one merge, then
     the confirmation. `cold`: a cold review already made of this very case
     (a later round reuses the previous round's cold review after its edits:
@@ -1080,6 +1088,14 @@ def _across_rounds(st, a):
     if k is not None and h.rewrites.get(k, 0) >= REWRITE_CAP:
         return (f"{_key_label(k)} was already rewritten {h.rewrites[k]} times "
                 f"(at most {REWRITE_CAP})")
+    for q in _touch_keys(st, a)[1]:
+        if q[0] == "w" and (q[1], q[2]) in st.d.emap:
+            h.bands0.setdefault(q, _current_band(st, q))
+    for q, to in _band_targets(st, a).items():
+        b0 = h.bands0.get(q)
+        if b0 is not None and abs(to - b0) > K_SHIFT_TOTAL:
+            return (f"{q[1]}->{q[2]} would end {abs(to - b0)} steps from its band before the "
+                    f"review ({BAND_NAMES[b0]}); at most {K_SHIFT_TOTAL} over every round")
     for q, t in _touch_keys(st, a)[1].items():
         for r, t0, s0, pair in h.moves.get(q) or []:
             if t == t0 and t in ("flip_sign", "flip_report"):
@@ -1091,6 +1107,22 @@ def _across_rounds(st, a):
                 return (f"round {r} moved it {'stronger' if s0 > 0 else 'weaker'}; moving it "
                         f"back would undo that")
     return None
+
+
+def _band_targets(st, a):
+    """{("w", x, y): the band the action leaves the link at}, for the links
+    whose band it changes: a shift's target, each swapped link's partner's
+    band."""
+    d, it = st.d, list(a.items)
+    if a.type == "shift_weight" and len(it) == 2 and tuple(it) in d.emap:
+        bi = band_index(a.to_band)
+        return {} if bi is None else {("w", it[0], it[1]): bi}
+    if a.type == "swap_weights" and len(it) == 3:
+        y, x1, x2 = it
+        if (x1, y) in d.emap and (x2, y) in d.emap:
+            return {("w", x1, y): _current_band(st, ("w", x2, y)),
+                    ("w", x2, y): _current_band(st, ("w", x1, y))}
+    return {}
 
 
 def _edit_sig(a):
@@ -3509,12 +3541,17 @@ def _restore_decoration(d, snap, history):
 
 
 def plan_from_review(path):
-    """`--plan-from`: the round-1 result of an earlier review of the SAME
+    """`--plan-from`: step 1's result from an earlier review of the SAME
     run (its review.json), so the edits run on a plan already read — the
     test then measures the edit machinery, not a new sample of findings.
-    Its own ledger comes with it (the stances are numbered against it)."""
+    Its own ledger comes with it (the stances are numbered against it). A
+    review.json written before 2026-11-04 names step 1 "round1":
+    docs/local-tools/upgrade_review_json.py rewrites it (not committed)."""
     j = json.loads(Path(path).read_text())
-    r = j.get("step1") or j["round1"]        # "round1" before 2026-11-04
+    if "step1" not in j:
+        raise SystemExit(f"{path}: no step-1 result (a review.json from before 2026-11-04 "
+                         "names it round1; upgrade it first)")
+    r = j["step1"]
     return {"result": {k: r[k] for k in ("verdict", "case_map_notes", "findings_list",
                                          "findings")},
             "ledger": r["ledger"], "stances_missing": r.get("stances_missing") or [],
@@ -3528,7 +3565,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
     pipeline's structured QC report (a later round: the previous round's
     sweep as its `final`). `progress` (a `Progress`) checkpoints the round;
     `plan_from` (`plan_from_review`) replaces step 1, the hybrid review
-    (`hybrid_round1`); `history` is what earlier rounds left
+    (`hybrid_step1`); `history` is what earlier rounds left
     (`review_rounds`; changed in place); `cold` a cold review already made of this document (the
     previous round's, after its edits). Returns {"document",
     "pre_review_document", "review", "qc_report", "markdown",
@@ -3550,8 +3587,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
     u0 = d.client.usage_total()
     d.ctx("review:setup")
     leg = legality(d)
-    saved = (progress and (progress.data.get("step1") or progress.data.get("round1"))) \
-        or plan_from
+    saved = (progress.data.get("step1") if progress else None) or plan_from
     if saved:
         # a resumed review, or a plan read from an earlier review of this run
         result = ReviewResult.model_validate(saved["result"])
@@ -3564,7 +3600,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
         plist = findings_list(d, pre_final)
         st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
         d.ctx("review:1")
-        result, st.hybrid = hybrid_round1(st, document, plist, leg, cold=cold)
+        result, st.hybrid = hybrid_step1(st, document, plist, leg, cold=cold)
         if result is None:
             return {"document": document, "pre_review_document": document,
                     "review": {"error": "the review call failed",
@@ -3626,8 +3662,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
         f_sweep = ex.submit(saved_or, "sweep", lambda: sweep(st))
         # the last round's cold review after the edits feeds the outsider
         # issues file: it reads at high effort (COLD_KIND_LAST)
-        kind = (COLD_KIND_LAST if st.history.round >= getattr(st.history, "of", 1)
-                else COLD_KIND)
+        kind = COLD_KIND_LAST if st.history.round >= st.history.of else COLD_KIND
         f_cold = ex.submit(saved_or, "cold_review", lambda: d.try_(
             "cold review", lambda: run_cold_review(st.client, strip_for_cold(new_doc),
                                                    kind=kind)))
@@ -3757,7 +3792,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
         done = progress.state.get("round_done") if progress else None
         if done:
             res, history = done["res"], done["history"]
-            history.of = rounds              # a history saved before `of` existed
+            history.of = rounds              # a resume may give a different cap
             _restore_decoration(d, done["snap"], history)
             d.judged = done["judged"]
             log(f"review round {k}: reused from saved progress")
@@ -4170,56 +4205,3 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False,
                             log=log, plan_from=plan, seed=seed)
     write_outputs(out, res, title=Path(folder).name)
     return res
-
-
-def main():
-    import argparse
-
-    from . import pipeline
-    from .client import LLMClient
-    ap = argparse.ArgumentParser(description="whole-graph review of a finished run")
-    ap.add_argument("folder", help="a run folder (decorated document + checkpoint + QC report)")
-    ap.add_argument("-o", "--out", default=None, help="output folder (default <folder>/review)")
-    ap.add_argument("--seed", type=int, default=0, help="seed of the band-median noise")
-    ap.add_argument("--report-only", action="store_true", help="review only; no edits")
-    ap.add_argument("--resume", action="store_true",
-                    help="continue from the review's saved progress in the output folder")
-    ap.add_argument("--plan-from", default=None,
-                    help="an earlier review.json of this run: reuse its round-1 result "
-                         "instead of a new review call")
-    ap.add_argument("--rounds", type=int, default=ROUNDS,
-                    help=f"at most this many review rounds (default {ROUNDS})")
-    ap.add_argument("--concurrency", type=int, default=8)
-    ap.add_argument("--provider", default=pipeline._DEF_PROVIDER)
-    ap.add_argument("--model", default=None)
-    ap.add_argument("--mock", action="store_true", help="offline oracle mock")
-    ap.add_argument("--env-file", default=None)
-    args = ap.parse_args()
-    if args.env_file:
-        pipeline._load_env_file(args.env_file)
-    folder = Path(args.folder)
-    log_path = str(Path(args.out or folder / "review") / "llm_log.csv")
-    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
-    if args.mock:
-        doc = json.loads((folder / pipeline.DOCUMENT_FILE).read_text())
-        client = LLMClient(provider=args.provider, model=args.model,
-                           mock=pipeline.oracle_mock(doc), log_path=log_path)
-    else:
-        client = LLMClient(provider=args.provider,
-                           model=args.model or pipeline._DEF_MODEL, log_path=log_path)
-    res = review_folder(folder, client, out=args.out, seed=args.seed,
-                        report_only=args.report_only,
-                        workers=args.concurrency, log=lambda m: print(m, flush=True),
-                        resume=args.resume, plan_from=args.plan_from, rounds=args.rounds)
-    if res["review"].get("report_only"):
-        r1 = res["review"]["step1"]
-        print(f"\n=== REVIEW DONE (report only): verdict {r1['verdict']}, "
-              f"{counts_text(r1['findings'])} ===", flush=True)
-        return
-    rep = res["qc_report"].get("final_report") or {}
-    print(f"\n=== REVIEW DONE: {len(res['review'].get('rounds') or [])} round(s), last cold "
-          f"verdict {rep.get('verdict')}, {rep.get('issues')} issue(s) ===", flush=True)
-
-
-if __name__ == "__main__":
-    main()

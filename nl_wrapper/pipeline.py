@@ -15,17 +15,15 @@ Or fully offline, to exercise the plumbing (schemas, structure, calibration,
 gates, checkpointing) with a built-in oracle mock:
     python -m nl_wrapper examples/example-graph.json --mock -o out/
 """
-import argparse
 import json
 import os
 import random
 import time
-from datetime import datetime
 from pathlib import Path
 
 from . import annotate, causal_graph, describe, pf_core, reasons, structure, topic_select
 from . import calibration as C
-from .client import DEFAULT_MODELS, TASK_KINDS, LLMClient, ModelRouter
+from .client import DEFAULT_MODELS, ModelRouter
 from .decoration import (
     QC_DET,
     QC_GATES,
@@ -319,7 +317,8 @@ def _prepare(client, graph, *, seed_topic=None, concurrency=8,
              min_node_words=None,
              max_node_words=None,
              negate_hypothesis=None, checkpoint_path=None, resume=False,
-             log=print, planning_rounds=QC_ROUNDS_DEFAULT[0], topic=None):
+             log=print, planning_rounds=QC_ROUNDS_DEFAULT[0], topic=None,
+             on_point=None):
     """The front half of the pipeline: pick (or resume) the topic and
     hypothesis framing (stage 1), annotate (stage 2's first step), and wire
     checkpointing. Returns the working set `run` decorates.
@@ -374,12 +373,15 @@ def _prepare(client, graph, *, seed_topic=None, concurrency=8,
                                           max_rounds=planning_rounds,
                                           log=lambda m: log(f"    {m}"),
                                           workers=concurrency,
-                                          state_path=state_path, resume=resume)
+                                          state_path=state_path, resume=resume,
+                                          on_point=on_point)
         source = "bank topic" if seed_topic else "resumed stage-1 state"
     if not annotated and checkpoint_path:
         # stage 1's result survives a crash in stage 2
         _write_checkpoint(checkpoint_path, STAGE1_END, topic, negate_hypothesis,
                           {}, None, None)
+        if on_point:
+            on_point(STAGE1_END)
     rep.stage("Stage 1 · topic + strand plan", [
         f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges",
         f"source: {source}",
@@ -468,6 +470,8 @@ def _prepare(client, graph, *, seed_topic=None, concurrency=8,
         if checkpoint_path:
             _write_checkpoint(checkpoint_path, stage, topic, negate_hypothesis,
                               annotations, relations, blurbs, extras=extras)
+            if on_point:
+                on_point(stage)
 
     save_ckpt(ANNOTATED, relations=reason_seed or None)
     preload = None
@@ -491,7 +495,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
         models=None, checkpoint_path=None, resume=False, log=print,
         hypothesis=None, review=False, review_seed=0,
         topic=None, plan_fidelity=True, review_rounds=None,
-        qc_pass1_records=False):
+        qc_pass1_records=False, on_point=None):
     """A decoration run: stage 1 (the plan), stage 2 (annotation, the claim
     phase, generation, the text phase) and, with `review=True`, stage 3.
     The debate is a bank topic (`seed_topic`, a `topics.TOPICS` entry) or
@@ -576,7 +580,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
                  min_node_words=min_node_words,
                  max_node_words=max_node_words, negate_hypothesis=negate_hypothesis,
                  checkpoint_path=checkpoint_path, resume=resume, log=log,
-                 planning_rounds=limits[0], topic=topic)
+                 planning_rounds=limits[0], topic=topic, on_point=on_point)
     # the enriched gold stores the `*_template` variant and the raw
     # `*_reason` component; the shipped text composes both
     extras = {}
@@ -1384,236 +1388,3 @@ def _load_env_file(path):
                 os.environ[k] = v
                 n += 1
     return n
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("graph")
-    ap.add_argument("-o", "--out", default="llm_out",
-                    help="output directory")
-    ap.add_argument("--effort", choices=["low", "medium", "high"],
-                    default="medium",
-                    help="reasoning effort for every call whose kind has none "
-                         "of its own (client.KIND_EFFORT). Default medium; low "
-                         "cuts per-call latency substantially — judge "
-                         "quality at low is unmeasured, A/B before "
-                         "trusting")
-    ap.add_argument("--concurrency", type=int, default=8,
-                    help="max parallel API calls per stage wave")
-    ap.add_argument("--hypothesis", default=None,
-                    help="(probability-flow 1.x documents) the variable id "
-                         "under debate, when the document does not name "
-                         "one in its `hypothesis` field")
-    ap.add_argument("--negate-hypothesis", action=argparse.BooleanOptionalAction,
-                    default=None,
-                    help="force the hypothesis's framing: --negate-hypothesis = "
-                         "a negation containing 'not', --no-negate-hypothesis = "
-                         "affirmative (the bank topic's hand-written "
-                         "hypothesis_neg). Default: a 50/50 coin per run")
-    ap.add_argument("--min-node-text-length", type=int, default=8,
-                    metavar="N", help="minimum proposition length in words, "
-                                      "as STATED to the model (default 8; "
-                                      "enforcement allows slack below; "
-                                      "0 disables)")
-    ap.add_argument("--max-node-text-length", type=int, default=30,
-                    metavar="N", help="maximum proposition length in words, "
-                                      "as STATED to the model (default 30; "
-                                      "enforcement allows slack above; "
-                                      "0 disables)")
-    ap.add_argument("--qc", action=argparse.BooleanOptionalAction,
-                    default=True,
-                    help="blind QC gates with single-retry repair on the "
-                         "decoration path (default on; deterministic "
-                         "validators always run)")
-    ap.add_argument("--models", default=None, metavar="JSON",
-                    help="per-task model routing: a JSON dict mapping task "
-                         "names (" + ", ".join((*TASK_KINDS, "default"))
-                         + ") to \"provider/model\" specs, e.g. "
-                         "'{\"coparent_gate\": \"anthropic/claude-sonnet-5\"}'"
-                         ". Unlisted tasks use the main client. Ignored "
-                         "under --mock and --batch.")
-    ap.add_argument("--qc-rounds", type=qc_round_limits,
-                    default=QC_ROUNDS_DEFAULT, metavar="R1,R2,R3",
-                    help="repair-round caps of the three QC phases: the "
-                         "stage-1 plan check's replans, the claim checks, the text "
-                         "checks (default 3,3,3). Each phase judges, "
-                         "repairs its findings by an edit plan (deferring "
-                         "what waits on a changing text), and re-judges "
-                         "what changed, up to its cap, plus one extra round "
-                         "for deferred findings never attempted; 0 judges "
-                         "and reports only. A single N means N,N,N.")
-    ap.add_argument("--topic", default=None,
-                    help="the debate: a topics.py topic id (required unless "
-                         "--topic-file is given or a saved run resumes)")
-    ap.add_argument("--model", default=None,
-                    help=f"model id (default: {_DEF_MODEL}). Models without "
-                         "adaptive thinking are called plainly.")
-    ap.add_argument("--resume", action="store_true",
-                    help="resume from <out>/decoration_checkpoint.json if "
-                         "present and matching this graph: annotation, "
-                         "reason pairs, and blurbs are reused; only missing "
-                         "pieces regenerate (gates re-run). The checkpoint "
-                         "is always written as a run progresses — stage "
-                         "1's working state after every step, its topic "
-                         "before annotation — so a crashed or rate-limited "
-                         "run never plans twice and loses only judging")
-    ap.add_argument("--topic-file", default=None, metavar="JSON",
-                    help="skip stage 1: decorate with this debate and plan "
-                         "— a topic JSON (a stage-1 replay's topic.json) or "
-                         "a decoration checkpoint holding one. It must plan "
-                         "exactly this graph's claims. Overrides --topic / "
-                         "--seed")
-    ap.add_argument("--mock", action="store_true",
-                    help="offline oracle mock (no API key needed)")
-    ap.add_argument("--log", dest="log_path", default=None,
-                    help="write full inputs/outputs to this CSV (default: a "
-                         "new <out>/api_log_<YYYYMMDD-HHMMSS>.csv per run)")
-    ap.add_argument("--review", action=argparse.BooleanOptionalAction,
-                    default=False,
-                    help="stage 3, the whole-graph review: per round, one "
-                         "review of the whole decorated graph, its edits "
-                         "(numbers first), then every check over the new "
-                         "graph and a fresh final review; up to "
-                         "--review-rounds rounds. Default off")
-    ap.add_argument("--review-rounds", type=int, default=None,
-                    help="at most this many review rounds (default 2)")
-    ap.add_argument("--plan-fidelity", action=argparse.BooleanOptionalAction,
-                    default=True,
-                    help="measure how far each claim drifted from its stage-1 "
-                         "slot entry, once at the end of the claim phase (one "
-                         "judgment per planned claim; reported, never "
-                         "repaired). Default on")
-    ap.add_argument("--qc-pass1-records", action="store_true",
-                    help="keep every check's full first-judgment records in "
-                         "qc_report.json's pass-1 (default: counts only)")
-    ap.add_argument("--review-seed", type=int, default=0,
-                    help="seed of the noise in the numbers a review band "
-                         "shift sets (default 0)")
-    ap.add_argument("--env-file", default=None,
-                    help="load credentials (e.g. ANTHROPIC_API_KEY) from "
-                         "this KEY=VALUE file before running")
-    args = ap.parse_args()
-
-    if args.env_file:
-        _load_env_file(args.env_file)
-
-    graph = json.loads(Path(args.graph).read_text())
-    if args.mock:
-        # the oracle mock's synthetic propositions ("claim node-X holds")
-        # are deliberately terse — word bounds are for real models
-        args.min_node_text_length = args.max_node_text_length = 0
-    if causal_graph.detect_schema(graph) != causal_graph.SCHEMA_CAUSAL_GRAPH:
-        raise SystemExit(f"{args.graph}: not a probability-flow causal-graph "
-                         f"document (the 0.x graph formats are no longer "
-                         f"supported)")
-    bad = preflight_files([args.graph], args.hypothesis, documents_only=True)
-    if bad:
-        raise SystemExit(preflight_report(bad))
-    seed_topic = None
-    given = read_topic_file(args.topic_file) if args.topic_file else None
-    if given is None and args.topic:
-        from . import topics
-        seed_topic = topics.get(args.topic)
-    elif given is None and args.mock:
-        seed_topic = MOCK_TOPIC
-    if args.model is None:
-        args.model = _DEF_MODEL
-    run_ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-    log_path = args.log_path or str(Path(args.out) / f"api_log_{run_ts}.csv")
-    client = LLMClient(provider=_DEF_PROVIDER, model=args.model,
-                       effort=args.effort, log_path=log_path,
-                       mock=oracle_mock(graph) if args.mock else None)
-
-    # per-task model routing (see client.ModelRouter)
-    models = None
-    if args.models:
-        if args.mock:
-            print("(--models ignored under --mock)", flush=True)
-        else:
-            models = json.loads(args.models)
-
-    # flushing log so per-stage updates stream live (e.g. when backgrounded)
-    def stream(m):
-        print(m, flush=True)
-
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    checkpoint_path = str(out / "decoration_checkpoint.json")
-
-    res = run(client, graph, seed_topic=seed_topic,
-              concurrency=args.concurrency,
-              min_node_words=args.min_node_text_length or None,
-              max_node_words=args.max_node_text_length or None,
-              negate_hypothesis=args.negate_hypothesis,
-              qc=args.qc, qc_rounds=args.qc_rounds,
-              models=models,
-              checkpoint_path=checkpoint_path, resume=args.resume,
-              log=stream,
-              hypothesis=args.hypothesis, topic=given,
-              review=args.review, review_seed=args.review_seed,
-              review_rounds=args.review_rounds,
-              plan_fidelity=args.plan_fidelity,
-              qc_pass1_records=args.qc_pass1_records)
-
-    reviewed = res.get("review") is not None
-    written_qc = []
-    if res.get("qc") is not None:
-        # with --review, the pipeline's own QC report; the review's record
-        # and its summary are files of their own
-        (out / "qc_report.json").write_text(json.dumps(
-            res["qc_pre_review"] if reviewed else res["qc"], indent=2, default=str))
-        written_qc = ["qc_report.json"]
-    if res.get("document") is not None:
-        # the decorated document (pf's writer), the main output; with
-        # --review the reviewed graph is `reviewed-graph.json`, beside it
-        (out / DOCUMENT_FILE).write_text(
-            res["document_pre_review"] if reviewed else res["document"])
-        written = [DOCUMENT_FILE, *written_qc]
-        if reviewed:
-            from . import review as review_mod
-            for name, text in review_mod.output_files(
-                    res["document"], res["review"], res.get("qc"),
-                    res.get("review_markdown")).items():
-                (out / name).write_text(text)
-                written.append(name)
-            # the outsider files' pictures (final-graph.png, final-viewer.html);
-            # the review wrote final-graph.json and final-issues.json above
-            from . import review_issues
-            written += review_issues.write_final_pictures(
-                out, title=out.name, log=lambda m: print(m, flush=True))
-        try:
-            causal_graph.render_png(res["document"], out / "causal-graph.png",
-                                    title=out.name)
-            written.append("causal-graph.png")
-        except Exception as e:  # noqa: BLE001
-            print(f"(causal-graph.png skipped: {e})", flush=True)
-        try:
-            from . import cg_viewer
-            cg_viewer.write_viewer(res["document"],
-                                   out / "viewer.html", title=out.name,
-                                   qc_report=res.get("qc"))
-            written.append("viewer.html")
-        except Exception as e:  # noqa: BLE001
-            print(f"viewer.html skipped: {e!r}", flush=True)
-        if not reviewed and res.get("qc") is not None:
-            # the outsider files; with --review the review writes its own
-            from . import issues
-            written += issues.write_final(out, res["document"], res["qc"],
-                                          graph=out.name,
-                                          log=lambda m: print(m, flush=True))
-        u = res["usage"]
-        print(f"\n=== DONE: decorated (causal-graph) | "
-              f"{u['calls']} calls, {u['in']:,}+{u['out']:,} tok, "
-              f"${u['cost']:.4f} ===", flush=True)
-        print(f"Wrote {out}/: {', '.join(written)}")
-        print(f"API log: {log_path}", flush=True)
-    else:
-        # a hand-built skeleton dict (no probability-flow document to
-        # decorate): the enriched gold is the run's only record
-        (out / "gold-graph.json").write_text(json.dumps(res["gold"], indent=2))
-        print(f"Wrote {out}/: {', '.join(['gold-graph.json', *written_qc])}")
-        print(f"API log: {log_path}", flush=True)
-
-
-if __name__ == "__main__":
-    main()

@@ -492,7 +492,7 @@ edit, else the link's account or the report's observation is rewritten).
 
 | Action | What it does | When |
 |---|---|---|
-| `shift_weight(x, y, to=step)` | moves link x→y to `step` (up to 2 steps away), same direction | the link and its claims read stronger or weaker than the number |
+| `shift_weight(x, y, to=step)` | moves link x→y to `step` (up to 2 steps away, and at most 3 from its step before the review, every round together), same direction | the link and its claims read stronger or weaker than the number |
 | `swap_weights(y, x1, x2)` | exchanges two same-direction causes' strengths into y (each link's strength words follow, as above) | y's causes read in the opposite order to their numbers |
 | `shift_report(x, to=step)` | moves x's report to `step` (up to 4 steps), same direction | the observation reads stronger or weaker than its number: name the step the observation conveys alone, read with its claim |
 | `flip_sign(x, y)` | reverses the link's direction, same strength; its direction words are then fixed | ONLY a clear sign mismatch (A6.1); quote the words |

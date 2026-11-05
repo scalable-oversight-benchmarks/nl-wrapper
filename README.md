@@ -18,7 +18,7 @@ answer from the text alone.
 
 A run has three stages: **stage 1** plans the case, **stage 2** (the main
 pipeline) writes every text and checks and repairs it, and **stage 3**, the
-optional **whole-graph review** (`--review`), reads the finished case as a
+optional **whole-graph review** (`run.end = "stage3.end"`), reads the finished case as a
 whole, fixes what it can (fitting numbers to the text first), and re-checks
 the result ([below](#whole-graph-review)).
 
@@ -57,22 +57,26 @@ export PYTHONPATH=~/Claude/probability-flow:.
 for the model:
 
 ```bash
-python -m nl_wrapper examples/showcase-20.causal-graph.json --mock -o out/mock
+python -m nl_wrapper examples/run.toml
 ```
 
-**A real graph.** Generate one with pf's own generator, then decorate it:
+**A real graph.** Generate one with pf's own generator, then decorate it
+with a config naming it, its run folder, the debate and the backend:
 
 ```bash
 python tools/generate_cg.py -o out/gen --seed 7 --preset medium --viewer
-python -m nl_wrapper out/gen/gen-7.causal-graph.json -o out/run \
-    --topic lighthouse-disappearance --env-file /path/to/.env
+python -m nl_wrapper run.toml --set run.graph=out/gen/gen-7.causal-graph.json \
+    --set run.backend=api --set 'topic.id="lighthouse-disappearance"' \
+    --set run.env_file=/path/to/.env
 ```
 
-`--env-file` points at a `KEY=VALUE` file holding `ANTHROPIC_API_KEY`; it
-is read for credentials only. `--topic` names the debate (hypothesis,
+`run.env_file` points at a `KEY=VALUE` file holding `ANTHROPIC_API_KEY`;
+it is read for credentials only. `topic.id` names the debate (hypothesis,
 world) from the bundled topic bank (`nl_wrapper/topics.py`, 50 topics graded
-by how much real-world knowledge fights the numbers). A run needs one, or a
-`--topic-file`; under `--mock` the oracle's own debate stands in.
+by how much real-world knowledge fights the numbers). A run needs one, a
+saved plan (`topic.source = "file"`) or the benchmark recipe; under the
+mock backend the oracle's own debate stands in. "Running" below has every
+setting.
 
 ---
 
@@ -129,18 +133,18 @@ internal record.
 
 | File | Contents |
 |---|---|
-| `final-graph.json` | the graph to use: the decorated document, each item an issue names carrying `metadata.issues` (with `--review`, the review writes its own `final-*`) |
+| `final-graph.json` | the graph to use: the decorated document, each item an issue names carrying `metadata.issues` (stage 3 writes its own `final-*` in `review/`) |
 | `final-issues.json`, `final-issues.md` | what is still wrong with it, for someone running debates or judges on it (`nl_wrapper/issues.py`): every confirmed finding the shipped text still has (`unresolved`), the never-repaired checks' confirmed findings (`known`), items no check judged on their final text (`unchecked`), by group and kind, each with the items it names and their text and a plain summary; plan fidelity, unconfirmed flags and style warnings are left out and counted |
 | `final-graph.png`, `final-viewer.html` | pictures of the final graph; the viewer's issue list is final-issues.json |
 | `decorated-causal-graph.json` | the decorated document |
 | `qc_report.json` | `final` (what ships still flagged), `pass-1` (per check: items checked, failed on the first judgment, left at the end — counts; `--qc-pass1-records` keeps the full first-judgment records), `planning` / `claims` / `texts` (each QC phase's passes: findings, repairs, reverts, changes, residuals), input warnings, spend |
 | `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations, and every QC issue that names it; **QC issues** lists every finding and advisory note in `qc_report.json`'s `final` section by kind of check, each kind with what it checks, each issue with its status — unresolved, measured, unconfirmed, judge error — and links to every item it names) |
-| `decoration_checkpoint.json` | progress checkpoint (`--resume`): the topic as soon as stage 1 ends, then every generated text and judgment |
-| `stage1_state.json` | stage 1's working state, saved after every planning step, so `--resume` continues a plan it was in the middle of |
+| `decoration_checkpoint.json` | progress checkpoint (`run.resume`): the topic as soon as stage 1 ends, then every generated text and judgment |
+| `stage1_state.json` | stage 1's working state, saved after every planning step, so a resumed run continues a plan it was in the middle of |
 | `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to; columns a backend may fill besides (`notional_usd`, `effort`, `retries`, `timeouts`, `waited_s`, and `error` on a failed call) |
 
-With `--review`, `decorated-causal-graph.json` and `qc_report.json` stay the
-pipeline's own output, and the folder also holds the review's: the
+With stage 3, `decorated-causal-graph.json` and `qc_report.json` stay the
+pipeline's own output, and `review/` holds the review's: the
 outsider files (`final-graph.json`, `final-issues.json` / `.md`,
 `final-graph.png`, `final-viewer.html`) for the reviewed graph, in place of
 the pipeline's; the reviewed graph, `reviewed-graph.json`;
@@ -225,8 +229,8 @@ the best plan checked so far (the fewest findings, a pair with the
 hypothesis counting double): a check that does not improve on it is
 rejected, and only what it teaches about entries the incumbent still has
 reaches the next replan, so the incumbent never gets worse. Definitions are
-left to the claim phase's definition check. Up to the first `--qc-rounds`
-cap (default 3) replans; the incumbent is kept, and findings still open
+left to the claim phase's definition check. Up to `stage1.replan_rounds`
+(default 3) replans; the incumbent is kept, and findings still open
 reach the matching claim's writer as plan notes.
 
 **Stage 2 — the main pipeline.**
@@ -275,7 +279,7 @@ rewritten once per round with all its findings, as an edit of just the
 words that carry them when that is enough (a whole rewrite otherwise),
 claims one at a time so each sees the current case (a definition's whole
 before the parts rewritten with it, so they fit its new wording);
-everything the changed claims touch is judged again. Up to the second `--qc-rounds` cap
+everything the changed claims touch is judged again. Up to `stage2.claim_rounds`
 (default 3) rounds, plus one more when the last one left findings waiting
 that were never attempted; then the claims are **frozen**.
 
@@ -290,7 +294,7 @@ claim order, each seeing the ones already written; the rest in parallel.
 the entity register (re-read only when a text it reads changed) and the
 text checks judge concurrently; repairs merged per text item — link, gate
 and part texts in parallel, starting-credence texts and reports in order;
-judged again; up to the third cap (default 3). A text check never
+judged again; up to `stage2.text_rounds` (default 3). A text check never
 rewrites a claim.
 
 A text that generation never managed to write — a report, a
@@ -370,7 +374,7 @@ bears on other claims, a claim far from the hypothesis that reads as its
 motive or payoff, two causes read in the opposite order to their numbers.
 And the pipeline can only fix by rewording. The review is stage 3: it
 reads the finished case as a whole and may also move numbers. It is
-**off by default** (`--review`) until it has been validated against the
+**off by default** (`run.end = "stage3.end"` turns it on) until it has been validated against the
 human reviews.
 
 Two principles govern every edit:
@@ -394,7 +398,7 @@ Two principles govern every edit:
 | report | 0 | The round's findings fixed / persisting / not attempted; regressions (edited items newly flagged); spill-over (untouched items newly flagged); band words left by design |
 
 That is one **round**. The review then runs again on its own output, up
-to 2 rounds (`--rounds`, `--review-rounds`). Round k+1 reads round k's
+to 2 rounds (`stage3.rounds`). Round k+1 reads round k's
 reviewed case. Its pipeline findings are round k's sweep. Its cold review
 is round k's cold review after the edits (the same Part A read of the same
 text, so no new call). Only the last round's results are the **final
@@ -468,18 +472,20 @@ the graph: a number or an edge text is 1, a claim-side text 3, a rewrite's
 whole cascade included), then the reviewer's order. Above 50 claims
 (reports excluded) the review is skipped.
 
-**Running it**:
+**Running it**: as the last stage of a run (`run.end = "stage3.end"`), or
+alone on a finished run folder, which is never modified — the review writes
+`<out>/review/`:
 
-```bash
-# as the last stage of a run
-python -m nl_wrapper <document.json> -o out/run --review
-
-# on a finished run folder (never modified; writes <folder>/review/)
-python -m nl_wrapper.review out/run [-o out/run/review] [--rounds N] [--report-only] [--seed N] [--mock]
+```toml
+[run]
+start = "stage2.end"
+from = "out/run"                 # the finished run
+out = "out/run-review"
+end = "stage3.end"               # or "stage3.round1.review": judge, no edits
 ```
 
-`--report-only` reviews without editing (one round) — how past runs are
-replayed for validation. `--seed` / `--review-seed` seeds the noise in the numbers a
+Ending at `stage3.round1.review` reviews without editing (one round) — how past runs are
+replayed for validation. `stage3.seed` seeds the noise in the numbers a
 shift sets. The standalone path rebuilds the run from its checkpoint (a
 copy; the run's own checkpoint is never written) and makes no planning or
 annotation calls.
@@ -551,51 +557,57 @@ the run's checkpoint). Each round saves in its own `round-k/` folder:
 - the sweep and the cold review after the edits;
 - once the round is done, everything the next round needs.
 
-`--resume` skips whatever is saved: a finished round is not re-run. A
-crash inside the edits re-runs them, but the permission verdicts are
-kept. `--plan-from <review.json>` reuses an earlier review's step-1
-result (with its ledger) for round 1 instead of a review call, to test the
-edits on a plan already read.
+A resumed run (`run.resume`, on by default) skips whatever is saved: a
+finished round is not re-run. A crash inside the edits re-runs them, but
+the permission verdicts are kept. Starting at `stage3.round1.review` with
+`run.from` naming an earlier run reuses that review's step-1 result (with
+its ledger) for round 1 instead of a review call, to test the edits on a
+plan already read.
 
 ---
 
-## Command line
+## Running
+
+```bash
+python -m nl_wrapper run.toml [--set section.key=value ...] [--check] [--describe]
+```
+
+A run decorates ONE graph from a TOML config (`examples/run.toml` is an
+annotated one). `nl_wrapper/settings.py` holds every setting with its
+default and meaning (`--describe` prints them); `--set` overrides one
+(TOML values: `--set stage2.claim_rounds=2`, `--set 'topic.id="x"'`).
+Unknown keys, wrong types, values outside their set and contradictions are
+refused before any call; `--check` stops there.
+
+| Section | Settings |
+|---|---|
+| `[run]` | `graph`, `out`, `backend` (`api`, `mock`; other backends register through `runner.register_backend`), `model`, `fallback_model`, `effort`, `concurrency` (calls in flight, process-wide), `resume`, `start`, `end`, `from`, `detach` (its own session, `<out>/runner.log`), `env_file` |
+| `[topic]` | `source` (`bank` by `id`, `benchmark`: `TOPICS[index % 50]` with `index` from the file name, `file`: a saved plan, stage 1 skipped), `framing` (`affirmative`, `negated`, `coin`, `benchmark`: negated for an odd index), `hypothesis` |
+| `[stage1]` | `replan_rounds` |
+| `[stage2]` | `qc`, `claim_rounds`, `text_rounds`, `claim_words`, `plan_fidelity` |
+| `[stage3]` | `rounds`, `seed` |
+| `[advanced]` | `models` (per-task routing), `pass1_records`, `effort_by_kind`, `call_timeout_s`, `timeout_by_kind`, `pair_tries`, `hub_pairs` |
+
+**Start and end points.** A run starts at `run.start` and stops at
+`run.end`, both points on its path:
 
 ```
-python -m nl_wrapper <document.json> [options]
-
-  -o, --out DIR             output directory (default llm_out/)
-  --topic ID                the debate, from the topic bank (required unless
-                            --topic-file, a resumed run or --mock)
-  --topic-file JSON         skip stage 1: this debate and plan (a topic JSON,
-                            or a checkpoint holding one) for this graph
-  --negate-hypothesis / --no-negate-hypothesis
-                            frame the hypothesis as a negation or not
-  --hypothesis ID           the debated variable, for a document that names none
-  --qc / --no-qc            judged checks and repair (default on; screens always run)
-  --qc-rounds R1,R2,R3      repair-round caps: stage-1 replans, claims,
-                            texts (default 3,3,3; 0 = judge and report only;
-                            N = N,N,N)
-  --min-node-text-length N / --max-node-text-length N
-                            proposition length as stated to the model
-                            (default 8 / 30; enforced at 4 / 40)
-  --model ID                model id (default claude-opus-5)
-  --models JSON             per-task model routing
-  --effort low|medium|high  reasoning effort (default medium)
-  --concurrency N           parallel calls per wave (default 8)
-  --resume                  continue from <out>/decoration_checkpoint.json
-                            (and stage1_state.json): nothing is planned twice
-  --plan-fidelity / --no-plan-fidelity
-                            measure how far each claim drifted from its
-                            stage-1 slot entry, once at the end of the claim
-                            phase (reported, never repaired; default on)
-  --review                  stage 3, the whole-graph review (default off)
-  --review-rounds N         at most N review rounds (default 2)
-  --review-seed N           seed of the noise in the numbers a review shift sets
-  --mock                    offline oracle, no API key
-  --env-file PATH           credentials from a KEY=VALUE file
-  --log PATH                call-log path
+stage1.start  stage1.check0  stage1.replan<k>  stage1.end
+stage2.annotated  stage2.claims.round<k>  stage2.claims.end  stage2.generated
+stage2.texts.round<k>  stage2.end
+stage3.round1.review  stage3.round<k>  stage3.end
 ```
+
+Each point a run passes is kept as a snapshot under `<out>/checkpoints/`;
+a later run starts there with `run.start` and `run.from` (that folder,
+never written). A run stops at its end point, or at the first point past
+it when a phase finishes sooner. Stage 1 alone: `end = "stage1.end"`
+(its plan in `topic.json`); stage 3 alone on a finished run: `start =
+"stage2.end"`. A start inside a check phase counts that phase's rounds
+afresh.
+
+Every run folder gets `run-config.json` (the resolved settings and their
+digest) and `summary.json` (status, calls, cost, the end reached).
 
 Word limits for generated text: 8–30 words stated to the writer, 4–40
 enforced (starting-credence texts: about 30). Every text is written and
@@ -607,11 +619,11 @@ checked; a shipped text is its written reason followed by the band sentence
 ## Models and providers
 
 One client, `nl_wrapper.client.LLMClient`, built on **orchestral**, on
-Anthropic (Opus 5, `claude-opus-5`, unless `--model` says otherwise, from
+Anthropic (Opus 5, `claude-opus-5`, unless `run.model` says otherwise, from
 `client.DEFAULT_MODELS`). One client answers every call; per-task routing
 (below) sends a task to another model. It handles
 structured output, reasoning effort, prompt caching, retries with backoff,
-usage and cost, and the CSV log. `run(..., models={...})` or `--models`
+usage and cost, and the CSV log. `run(..., models={...})` or `advanced.models`
 routes any task (`client.TASK_KINDS`) to another model; per-model spend
 appears in the QC report. Stage 1's audits think at high effort;
 everything else, the planner's first plan and replans included, at the
@@ -627,15 +639,11 @@ for the client, so other backends plug in without changing the pipeline.
 
 ## Decorating many graphs
 
-`tools/decorate_set.py` runs a set of graphs in one process, every graph
-in a thread under one shared call budget (`--budget`), each with its bank
-topic (`--topic` for all, else `TOPICS[i % 50]` by the file name's number) and its own
-subfolder with its own checkpoint, resuming by default. It writes a
-summary table and `set_summary.json`. Do not run large sets as one process
-per graph: the concurrency caps would not coordinate.
-
-`NL_WRAPPER_MAX_CONCURRENCY` caps in-flight calls process-wide. Every call
-retries with backoff, and progress is checkpointed after every QC pass.
+One config, one graph. `run.concurrency` is a process-wide call budget
+(`util.set_call_budget`) that every call holds while in flight, so a
+driver running several graphs in one process can share one budget (not
+built yet). Every call retries with backoff, and progress is checkpointed
+after every QC pass.
 
 ---
 
@@ -644,12 +652,11 @@ retries with backoff, and progress is checkpointed after every QC pass.
 | Tool | Use |
 |---|---|
 | `tools/generate_cg.py` | graphs from pf's generator (presets, seeds, the definition filter) |
-| `tools/decorate_set.py` | decorate a set under one budget |
 | `tools/graph_viewer.py` | write `viewer.html` for a document or run folder |
 | `tools/probe_calibration.py` | do the band words decode back to their numbers? Synthetic, run, word and composed-text probes |
 | `tools/measure_ranking.py` | does a claim's strongest link read strongest? |
 | `tools/measure_calibration.py` | judged-versus-gold calibration of one run's QC calls |
-| `tools/probe_limits.py` | the API rate limits and a recommended `--budget` |
+| `tools/probe_limits.py` | the API rate limits and a recommended `run.concurrency` |
 | `tools/make_cg_fixture.py`, `tools/make_showcase_graph.py` | rebuild the bundled example documents |
 
 ---

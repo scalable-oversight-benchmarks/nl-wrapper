@@ -1,9 +1,9 @@
 """Shared plumbing helpers."""
-import os
 import random
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 
 # ── retryable-error detection + backoff ────────────────────────────────────
 # API/transport failures that a large run must survive: rate limits,
@@ -45,24 +45,34 @@ def call_with_retries(fn, *, retries=5, base=1.0, cap=60.0, on_retry=None):
             time.sleep(delay)
 
 
-# ── global concurrency cap ─────────────────────────────────────────────────
-# Fan-out multiplies: per-stage pmap pools x make_benchmark --workers can
-# burst far past provider rate limits. NL_WRAPPER_MAX_CONCURRENCY=N caps
-# in-flight thunks PROCESS-WIDE across every pmap pool (0/unset = no cap).
-_GLOBAL_SEM_LOCK = threading.Lock()
-_global_sem = None                    # None = uninitialized, False = no cap
+# ── the call budget: calls in flight, process-wide ─────────────────────────
+# Fan-out multiplies (per-stage pools, votes inside a slot), so the limit on
+# calls in flight is held per ACTUAL call by every client — nl_wrapper's
+# own and the harness's — never per thunk (a thunk can make several calls,
+# and nested acquisition could deadlock). The runner sets it from
+# `run.concurrency`; unset, nothing is limited.
+_BUDGET_LOCK = threading.Lock()
+_budget = None                        # a BoundedSemaphore, or None (no limit)
 
 
-def _global_limit():
-    global _global_sem
-    if _global_sem is None:
-        with _GLOBAL_SEM_LOCK:
-            if _global_sem is None:
-                n = int(os.environ.get("NL_WRAPPER_MAX_CONCURRENCY", "0")
-                        or 0)
-                _global_sem = (threading.BoundedSemaphore(n) if n > 0
-                               else False)
-    return _global_sem
+def set_call_budget(n):
+    """Limit calls in flight across the process to `n` (None or 0: no
+    limit). A later driver running several graphs in one process shares
+    this one budget among them."""
+    global _budget
+    with _BUDGET_LOCK:
+        _budget = threading.BoundedSemaphore(int(n)) if n else None
+
+
+@contextmanager
+def call_slot():
+    """Hold one slot of the call budget for the duration of one call."""
+    sem = _budget
+    if sem is None:
+        yield
+        return
+    with sem:
+        yield
 
 
 def pmap(thunks, workers, prime=False):
@@ -70,8 +80,8 @@ def pmap(thunks, workers, prime=False):
     propagate on .result(). Safe for the LLM fan-out: the client builds a
     fresh orchestral Agent per call (no shared model state) and its
     usage/CSV bookkeeping is locked, so per-item calls parallelize freely.
-    The process-wide NL_WRAPPER_MAX_CONCURRENCY cap is enforced at the
-    CLIENT per API call (see client.LLMClient), not here — a thunk can
+    The process-wide call budget (`set_call_budget`) is held by the
+    CLIENT per API call (`call_slot`), not here — a thunk can
     make several calls (votes, confirms, retries), so gating thunks
     would undercount, and nested acquisition could deadlock.
 
