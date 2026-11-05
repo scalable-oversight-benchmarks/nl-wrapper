@@ -39,9 +39,9 @@ def test_check_flags_a_departure_by_majority():
 
 
 def test_the_pipeline_no_longer_runs_it():
-    from nl_wrapper import decoration, settings
-    assert "plan_fidelity" not in {g.name for g in decoration.GATES}
-    assert "plan_fidelity" not in decoration.MEASURE_ONLY_GATES
+    from nl_wrapper import settings, stage2
+    assert "plan_fidelity" not in {g.name for g in stage2.GATES}
+    assert "plan_fidelity" not in stage2.MEASURE_ONLY_GATES
     assert not hasattr(settings.Stage2(), "plan_fidelity")
 
 

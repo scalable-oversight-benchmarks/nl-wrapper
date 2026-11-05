@@ -26,7 +26,7 @@ class PhaseRounds(TypedDict, total=False):
     records: list             # one record per round
     cap: int                  # the phase's round cap
     extra_used: bool          # whether the extra round was used
-    ratchet: dict             # the repair memory (`decoration.Ratchet.dump`)
+    ratchet: dict             # the repair memory (`stage2.Ratchet.dump`)
     planner: dict             # the edit planner's memory (attempts, changed,
                               # deferred_seen, deferred_last, passage_tried)
 
@@ -96,7 +96,7 @@ STAGE1_END = "stage1.end"
 ANNOTATED = "stage2.annotated"
 GENERATED = "stage2.generated"
 
-#: (a check phase's round labels: `decoration.point`)
+#: (a check phase's round labels: `stage2.point`)
 
 
 def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
@@ -212,8 +212,8 @@ def rebuild_decoration(folder, client, *, workers=8, log=print, scratch=None):
     (decoration, document text, qc report)."""
     import shutil
 
-    from .decoration import Decoration
     from .pipeline import prepare
+    from .stage2 import Decoration
     folder = Path(folder)
     doc = (folder / L.DOCUMENT_FILE).read_text()
     loaded = causal_graph.load(doc)

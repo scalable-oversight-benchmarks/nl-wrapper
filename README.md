@@ -706,7 +706,7 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | `annotate` | stage 2's annotation: one claim per call with its relations; claim repair |
 | `reasons` | relation, starting-credence, report, gate and part-text writers |
 | `gating` | gate effects and their wording |
-| `decoration`, `edit_plan` | the rest of stage 2 (the claim phase, generation, the text phase): every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
+| `stage2/`, `edit_plan` | the rest of stage 2 (the claim phase, generation, the text phase): every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
 | `review` | stage 3, the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the cold review, the round loop, the report; `review_folder`, the runner's stage 3 |
 | `qc` | the screens and judged checks, and the graph geometry they share (pair rules, strands' meets, isolation contexts); its hand-grown word lists are `wordlists/*.txt` |
 | `calibration` | bands, reserved words, implied conditionals |
@@ -714,7 +714,7 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | `decorated` | reading a decorated document |
 | `cg_viewer`, `cg_tree` | the viewer and pf's picture with click targets |
 | `ranking` | the link-ranking judge |
-| `catalogue` | what each check is: its public kind and group, its description, whether stage 2 repairs it, the pipeline's order of checks (read by `issues`, `cg_viewer`, `pipeline`, `decoration`) |
+| `catalogue` | what each check is: its public kind and group, its description, whether stage 2 repairs it, the pipeline's order of checks (read by `issues`, `cg_viewer`, `document`, `stage2`) |
 | `issues`, `review_issues` | the outsider issues file: stage 2's, and the reviewed graph's |
 | `runner`, `set_runner`, `settings` | the config runner, sets of graphs, the settings and the run's stage points |
 | `layout` | every file name of a run folder |

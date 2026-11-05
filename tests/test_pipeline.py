@@ -19,11 +19,11 @@ from _support import HAVE_PF, needs_pf, pf
 from nl_wrapper import (
     annotate,
     causal_graph,
-    decoration,
     describe,
     pipeline,
     qc,
     reasons,
+    stage2,
 )
 from nl_wrapper import causal_graph as cg
 from nl_wrapper.checkpoint import _judged_load
@@ -284,12 +284,12 @@ def test_dangling_observation_is_anchored_by_its_own_claim():
          "d": "The foundry order book charges liners against the brig across those months."},
         {"c": "The master's wife sailed aboard for the whole of her last passage.",
          "d": "The pump lay ashore under overhaul through the season she cleared."}) == []
-    det = decoration.DANGLING_OBSERVATION
-    assert det in decoration.DETS and det.name in decoration.QC_DET
+    det = stage2.DANGLING_OBSERVATION
+    assert det in stage2.DETS and det.name in stage2.QC_DET
     d = SimpleNamespace(evidence_texts={k: {"observation": v} for k, v in obs.items()},
                         claims={"b": "c"})
     assert det.check(d, claims) == fails
-    (item, key, msg), = decoration._route_dangling_observation(d, fails[0])
+    (item, key, msg), = stage2._route_dangling_observation(d, fails[0])
     assert item == ("evidence", "b") and "'for that year'" in msg
     assert issue_targets("dangling_observation", fails[0]) == [("evidence", "b")]
 
@@ -710,9 +710,9 @@ def cg_tp():
 
 def test_duplicate_screen_flags_the_later_claim():
     gl = {"h": "H", "a": "The mill burned.", "b": "the  mill BURNED.", "c": "x"}
-    (f,) = decoration.duplicate_claims(gl, ["h", "a", "b", "c"], skip={"h"})
+    (f,) = stage2.duplicate_claims(gl, ["h", "a", "b", "c"], skip={"h"})
     assert (f["node"], f["same_as"]) == ("b", "a")
-    assert decoration.duplicate_claims(gl, ["h", "b", "a"], skip={"h"})[0]["node"] == "a"
+    assert stage2.duplicate_claims(gl, ["h", "b", "a"], skip={"h"})[0]["node"] == "a"
 
 
 def test_one_claim_flagged_twice_gets_one_merged_rewrite():
@@ -784,12 +784,12 @@ def test_checks_of_a_pass_judge_concurrently_within_the_bound():
 def test_the_text_phase_never_rewrites_a_claim(monkeypatch):
     """Even a text-phase finding that routes to a claim is dropped (and
     recorded), never repaired."""
-    rogue = decoration._Det(
+    rogue = stage2._Det(
         "rogue", "rogue",
         check=lambda d, gl: [{"node": "node-1"}],
         count=lambda d, gl: 1,
         route=lambda d, f: [(("prop", "node-1"), "rogue", "- rewrite it")])
-    monkeypatch.setattr(decoration, "TEXT_DETS", (rogue,))
+    monkeypatch.setattr(stage2, "TEXT_DETS", (rogue,))
     base = oracle_mock(GRAPH)
     contexts = []
     holder = {}
@@ -1305,11 +1305,11 @@ def test_register_hints_change_only_with_the_claims(monkeypatch):
     d.try_ = lambda desc, fn, default=None: fn()
     d.register_items = lambda gl=None: dict(gl or d.glossary, **{
         f"{k}/evidence": v for k, v in d.evidence_texts.items()})
-    decoration.Decoration.refresh_register(d)
+    stage2.Decoration.refresh_register(d)
     assert d.entity_hints == {"read": 1} and d.conflict_hints == {"read": 1}
     d.evidence_texts = {"a": "a report"}        # the text phase: claims unchanged
-    decoration.Decoration.refresh_register(d)
+    stage2.Decoration.refresh_register(d)
     assert len(reads) == 2 and d.entity_hints == {"read": 1}
     d.glossary = {"a": "claim a, rewritten"}    # a claim edit
-    decoration.Decoration.refresh_register(d)
+    stage2.Decoration.refresh_register(d)
     assert d.entity_hints == {"read": 3} and d.conflict_hints == {"read": 3}

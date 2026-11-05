@@ -38,18 +38,6 @@ from . import causal_graph, describe, gating, reasons, review_issues
 from . import layout as L
 from . import qc as qc_checks
 from .checkpoint import rebuild_decoration
-from .decoration import (
-    DETS,
-    GATES,
-    KEEP,
-    NODE_GATES,
-    STEP1_DETS,
-    TEXT_DETS,
-    TEXT_GATES,
-    _hk,
-    item_name,
-    structure_qc_report,
-)
 from .schemas import (
     ClaimEditCheck,
     ColdReviewResult,
@@ -62,6 +50,18 @@ from .schemas import (
     StanceList,
 )
 from .stage1 import slots
+from .stage2 import (
+    DETS,
+    GATES,
+    KEEP,
+    NODE_GATES,
+    STEP1_DETS,
+    TEXT_DETS,
+    TEXT_GATES,
+    _hk,
+    item_name,
+    structure_qc_report,
+)
 from .util import ThreadPool
 from .util import trunc as _trunc
 

@@ -5,7 +5,7 @@ its kind, how the QC viewer titles and describes it when that differs from
 its kind, whether its findings concern a claim's report, and the pipeline's
 order of checks. The issues file (`issues`), the QC viewer (`cg_viewer`),
 the document's per-item issues (`pipeline`) and stage 2's tables
-(`decoration`) all read it; nothing here imports the pipeline."""
+(`stage2`) all read it; nothing here imports the pipeline."""
 from dataclasses import dataclass
 
 GROUPS = {

@@ -25,14 +25,14 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from . import annotate, catalogue, edit_plan, gating, reasons
-from . import calibration as C
-from . import qc as qc_checks
-from .client import warm_wait
-from .stage1 import strands, structure
-from .util import ThreadPool
-from .util import pmap as _parallel
-from .util import trunc as _trunc
+from .. import annotate, catalogue, edit_plan, gating, reasons
+from .. import calibration as C
+from .. import qc as qc_checks
+from ..client import warm_wait
+from ..stage1 import strands, structure
+from ..util import ThreadPool
+from ..util import pmap as _parallel
+from ..util import trunc as _trunc
 
 # ── glossary primitives (shared with the annotation stage) ──────────────────
 

@@ -14,11 +14,11 @@ from nl_wrapper import annotate, describe, pipeline, reasons
 from nl_wrapper import calibration as C
 from nl_wrapper import describe as D
 from nl_wrapper.client import LLMClient
-from nl_wrapper.decoration import Decoration
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp, Topic
 from nl_wrapper.stage1 import structure
 from nl_wrapper.stage1.prompts import BRANCH_SYSTEM
+from nl_wrapper.stage2 import Decoration
 
 # ── from test_annotate_combined.py ─────────────────────────────────────────────────
 # Combined node+edge annotation (--annotate-edges), v6 contract:

@@ -768,7 +768,7 @@ def test_shipped_warnings_survive_the_slim_pass1():
     """pass-1 holds counts by default (2026-11-02), so a zero-call check's
     warnings on the SHIPPED text live in `final["warnings"]` — the s437
     review read them there; the first reading's are counted only."""
-    from nl_wrapper.decoration import structure_qc_report
+    from nl_wrapper.stage2 import structure_qc_report
     flat = {"blurb_variety": {"checked": 3, "failures": [{"kind": "named_source"}],
                               "remaining": [], "warnings": [{"kind": "shared_phrase"}],
                               "warnings_pass1": [{"kind": "shared_phrase"}, {"kind": "x"}]}}

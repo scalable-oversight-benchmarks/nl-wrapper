@@ -1,6 +1,6 @@
 """The QC checks: zero-call screens and judged checks (cleanup D3).
 
-Primitives only: stage 2 (`decoration`) runs the checks and their repair
+Primitives only: stage 2 (`stage2`) runs the checks and their repair
 rounds. Everything here either checks text deterministically or asks one
 blind judge question per item, with every gold number hidden from the
 judge. A check returns None on a pass or a JSON-serializable failure dict;

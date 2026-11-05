@@ -253,7 +253,7 @@ def test_a_start_inside_a_check_phase_counts_on_from_its_round(tmp_path, monkeyp
 
 
 def test_a_phases_repair_memory_survives_its_checkpoint():
-    from nl_wrapper.decoration import Ratchet
+    from nl_wrapper.stage2 import Ratchet
     r = Ratchet()
     r.observe(("prop", "n1"), "restatement", "- the line", "old text")
     r.observe(("reason", ("a", "b")), "magnitude", "- reads faint", "a text")

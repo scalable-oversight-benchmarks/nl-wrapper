@@ -28,16 +28,16 @@ from . import calibration as C
 from . import layout as L
 from .checkpoint import ANNOTATED, STAGE1_END, Checkpointer, load_checkpoint, preload_from
 from .client import DEFAULT_MODELS, ModelRouter
-from .decoration import (
-    build_glossary,
-    decorate,
-    structure_qc_report,
-)
 from .document import write_document
 from .handover import Stage2Start
 from .preflight import refuse_undecoratable, refuse_unsupported_definitions
 from .stage1 import structure
 from .stage1.select import PLANNING_ROUNDS, run_stage1, stage1_lines
+from .stage2 import (
+    build_glossary,
+    decorate,
+    structure_qc_report,
+)
 from .util import trunc as _trunc
 
 # CLI defaults derive from the model distribution (see

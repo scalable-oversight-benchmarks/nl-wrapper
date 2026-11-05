@@ -1078,6 +1078,6 @@ def test_every_generator_knob_is_accounted_for():
 def test_the_document_reads_the_checks_in_the_pipelines_order():
     """`document.unresolved_items` lists issues in the catalogue's order of
     checks, which must be stage 2's own (cleanup D1)."""
-    from nl_wrapper import catalogue, decoration
-    assert catalogue.SCREEN_CHECKS == decoration.QC_DET
-    assert catalogue.JUDGED_CHECKS == decoration.QC_GATES
+    from nl_wrapper import catalogue, stage2
+    assert catalogue.SCREEN_CHECKS == stage2.QC_DET
+    assert catalogue.JUDGED_CHECKS == stage2.QC_GATES

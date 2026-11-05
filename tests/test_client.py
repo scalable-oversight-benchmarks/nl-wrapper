@@ -627,7 +627,7 @@ def test_a_call_held_for_the_cache_waits_without_a_slot():
     import time
 
     from nl_wrapper.client import cache_warmup
-    from nl_wrapper.decoration import _Slots
+    from nl_wrapper.stage2 import _Slots
     order, release = [], threading.Event()
 
     class _C:

@@ -163,12 +163,12 @@ def test_the_catalogue_names_every_check_stage2_runs():
     which checks run. They must agree: every screen and judged check has a
     catalogue row, in the pipeline's order, and every public kind a row
     names is defined."""
-    from nl_wrapper import catalogue, decoration
-    assert catalogue.ORDER == [*decoration.QC_DET, "unreasoned_edges", *decoration.QC_GATES]
-    assert {d.name for d in decoration.DETS} <= set(catalogue.CHECKS)
-    assert {g.report_key for g in decoration.GATES} == {
+    from nl_wrapper import catalogue, stage2
+    assert catalogue.ORDER == [*stage2.QC_DET, "unreasoned_edges", *stage2.QC_GATES]
+    assert {d.name for d in stage2.DETS} <= set(catalogue.CHECKS)
+    assert {g.report_key for g in stage2.GATES} == {
         c for c in catalogue.CHECKS if c.endswith("_gate")}
-    assert {g.name for g in decoration.GATES} >= (catalogue.MEASURE_ONLY_GATES
+    assert {g.name for g in stage2.GATES} >= (catalogue.MEASURE_ONLY_GATES
                                                  | catalogue.ADVISORY_ONLY_GATES)
     assert all(x.kind in catalogue.KINDS for x in catalogue.CHECKS.values() if x.kind)
     assert {issues.kind_of("observation_gate", {"kind": k}) for k in ("bears_beyond", "restates")} \

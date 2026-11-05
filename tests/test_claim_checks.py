@@ -14,12 +14,11 @@ from pathlib import Path
 import pytest
 from _support import needs_pf
 
-from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons
+from nl_wrapper import annotate, pf_core, pipeline, qc, reasons, stage2
 from nl_wrapper import calibration as C
 from nl_wrapper import edit_plan as EP
 from nl_wrapper.checkpoint import _checkpoint_extras, _write_checkpoint
 from nl_wrapper.client import LLMClient
-from nl_wrapper.decoration import _route_definition, _route_restatement
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import (
     ArgumentativeEntry,
@@ -40,6 +39,7 @@ from nl_wrapper.schemas import (
 from nl_wrapper.stage1 import strands
 from nl_wrapper.stage1.prompts import ENTRY_AUDIT_SYSTEM
 from nl_wrapper.stage1.select import select_topic
+from nl_wrapper.stage2 import _route_definition, _route_restatement
 
 # ── from test_coparent_gate.py ─────────────────────────────────────────────────────
 # `qc.majority` (one judgment; a flag gets a second; both -> confirmed; a
@@ -643,16 +643,16 @@ def test_a_repair_is_anchored_to_the_claims_planned_material():
     entry — never to its strand's territory (user, 2026-10-27)."""
     from types import SimpleNamespace
 
-    from nl_wrapper import decoration
+    from nl_wrapper import stage2
     d = SimpleNamespace(planned={"n4": "the Pier 9 outturn book"})
-    line = decoration.Decoration.terr(d, "n4")
+    line = stage2.Decoration.terr(d, "n4")
     assert line.startswith(
         " Stay with this claim's planned material: 'the Pier 9 outturn book'")
     # a drifted text goes back to its material; it leaves the material only
     # for a problem in the material itself (s145 opus-29-oct)
     assert "drifted from it, go back to it" in line
     assert "a problem in the material itself" in line
-    assert decoration.Decoration.terr(d, "n9") == ""
+    assert stage2.Decoration.terr(d, "n9") == ""
 
 
 def test_entailment_rewrites_the_narrated_claim_keeping_its_facts():
@@ -679,18 +679,18 @@ def test_necessity_screen_reads_weak_clauses_only(monkeypatch):
         "a", "if_true", ["leave only"])
     assert qc.necessity_phrases("it lifts the odds only faintly") == []
     # it blocks by default and can be turned to warnings
-    from nl_wrapper import decoration
+    from nl_wrapper import stage2
 
     class D:
         graph, gate_texts, evidence_texts = GRAPH_lc, {}, {}
         relations = {("a", "b"): "Should the cause hold, no ground exists, "
                                  "mildly. Should it not, weakly."}
     assert qc.text_screens.NECESSITY_BLOCKING is True
-    assert len(decoration._necessity(D, "failure")) == 1
-    assert decoration._necessity(D, "warning") == []
+    assert len(stage2._necessity(D, "failure")) == 1
+    assert stage2._necessity(D, "warning") == []
     monkeypatch.setattr(qc.text_screens, "NECESSITY_BLOCKING", False)
-    assert decoration._necessity(D, "failure") == []
-    assert len(decoration._necessity(D, "warning")) == 1
+    assert stage2._necessity(D, "failure") == []
+    assert len(stage2._necessity(D, "warning")) == 1
 
 
 # ── from test_definitions.py ───────────────────────────────────────────────────────
@@ -983,7 +983,7 @@ def test_argumentative_entries_are_no_longer_audited():
 # - the variety net no longer counts a name an observation takes from its
 #   own claim ("Leith") as a source vouching twice;
 # - cluster findings name their partner claim, and each QC phase's repair
-#   memory (`decoration.Ratchet`) starts from its first judge pass's
+#   memory (`stage2.Ratchet`) starts from its first judge pass's
 #   findings, so a repair that trades one coupling for another is reverted
 #   and repaired against both; every finding on one item feeds its one
 #   repair.
@@ -1027,7 +1027,7 @@ class _D_rm:
 
 def test_cluster_kinds_name_the_partner():
     f = {"nodes": ["n5", "n4"], "strands": ["n1", "g"], "note": "x", "carrier": "c"}
-    (key, kind, _), = decoration._route_cluster(_D_rm, f)
+    (key, kind, _), = stage2._route_cluster(_D_rm, f)
     assert key == ("prop", "n4") and kind == "cluster:n5"
 
 
@@ -1035,7 +1035,7 @@ def test_ratchet_reverts_a_trade_back_and_carries_both_notes():
     """Round 1: n4 (v1) coupled with n5, repaired to v2. Round 2: v2 coupled
     with n2 — a trade; the phase's memory reverts to v1 and the repair is
     asked to avoid both."""
-    r = decoration.Ratchet()
+    r = stage2.Ratchet()
     r.begin_round({("prop", "n4")})
     assert r.observe(("prop", "n4"), "cluster:n5", "- n5 line", "v1") is False
     r.begin_round({("prop", "n4")})
@@ -1054,7 +1054,7 @@ def test_every_check_that_flags_an_item_feeds_its_one_repair():
     """Two findings on one item in one round — two checks, or one check on
     two partners — both reach the repair, as plain lines (no revert
     happened, so no "reverted" header)."""
-    r = decoration.Ratchet()
+    r = stage2.Ratchet()
     key = ("prop", "n4")
     r.begin_round({key})
     assert r.observe(key, "restatement:n5", "- restates n5", "v1") is False
@@ -1083,7 +1083,7 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     instruction) as well as the part; the hypothesis is never rewritten."""
     from types import SimpleNamespace
 
-    from nl_wrapper.decoration import _route_misfit
+    from nl_wrapper.stage2 import _route_misfit
     d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "W", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h",
@@ -1118,7 +1118,7 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     text is current)."""
     from types import SimpleNamespace
 
-    from nl_wrapper.decoration import _route_misfit
+    from nl_wrapper.stage2 import _route_misfit
     d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "OLD WHOLE", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h",
@@ -1325,15 +1325,15 @@ def test_run_isolation_gate_covers_every_claim_with_targets():
     assert fails == [] and len(calls) == len(keys)
     keys, _f = qc.run_isolation_check(c, G_iso, GL_iso, 2, only={"a"})
     assert keys == ["a"]
-    row = next(g for g in decoration.GATES if g.name == "isolation")
+    row = next(g for g in stage2.GATES if g.name == "isolation")
     assert row.report_key == "isolation_gate"
-    assert "isolation_gate" in decoration.QC_GATES
+    assert "isolation_gate" in stage2.QC_GATES
 
 
 def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
     from types import SimpleNamespace
 
-    from nl_wrapper.decoration import KEEP, _route_isolation
+    from nl_wrapper.stage2 import KEEP, _route_isolation
     d = SimpleNamespace(claims={n: "c1" for n in GL_iso if n != "H"},
                         glossary=GL_iso, hyp_id="H", terr=lambda n: "")
 
@@ -1373,8 +1373,8 @@ def test_isolation_rejudges_a_claim_when_any_claim_changes():
     an ancestor, a descendant or an unrelated claim re-judges it."""
     from types import SimpleNamespace
 
-    from nl_wrapper import decoration
-    row = next(g for g in decoration.GATES if g.name == "isolation")
+    from nl_wrapper import stage2
+    row = next(g for g in stage2.GATES if g.name == "isolation")
     d = SimpleNamespace(conflict_hints={}, iso_ctx={})
     gl = {"g": "G", "p": "P", "a": "A", "c": "C", "x": "X"}
     before = row.fp(d, "a", gl)
@@ -1391,16 +1391,16 @@ def test_a_shared_invention_on_a_link_stays():
     for a gate, the ends of the link it gates."""
     from types import SimpleNamespace
 
-    from nl_wrapper import decoration
+    from nl_wrapper import stage2
     d = SimpleNamespace(linked_of={"n11": ["n10", "n8"]},
                         gate_keys=[("n11", "n10", "n8")])
-    line = decoration.shared_invention(d, "n11")
-    assert line.startswith(decoration.SHARED_INVENTION)
+    line = stage2.shared_invention(d, "n11")
+    assert line.startswith(stage2.SHARED_INVENTION)
     assert "linked to (n10, n8 — for a gate, the cause and outcome" in line
     assert "belongs to the link and stays" in line
     d.gate_keys = []
-    assert "for a gate" not in decoration.shared_invention(d, "n11")
-    assert decoration.shared_invention(d, "n9") == decoration.SHARED_INVENTION
+    assert "for a gate" not in stage2.shared_invention(d, "n11")
+    assert stage2.shared_invention(d, "n9") == stage2.SHARED_INVENTION
 
 
 # ── the edit plan (2026-10-27) ─────────────────────────────────────────────
@@ -1533,7 +1533,7 @@ def test_edit_plan_never_changes_a_claim_no_finding_blames():
 def test_implicated_claims_leave_out_what_a_judgment_held():
     from types import SimpleNamespace
 
-    from nl_wrapper.decoration import implicated
+    from nl_wrapper.stage2 import implicated
     d = SimpleNamespace(glossary={n: n for n in ("a", "b", "c", "w", "p", "q")},
                         parts_of={"w": ("p", "q")})
     assert implicated(d, {"node": "a", "held": ["b"],
@@ -1546,7 +1546,7 @@ def test_fixes_from_an_isolation_finding():
     first, never a held claim or the hypothesis; one pair kind."""
     from types import SimpleNamespace
 
-    from nl_wrapper.decoration import _fixes_isolation
+    from nl_wrapper.stage2 import _fixes_isolation
     d = SimpleNamespace(claims={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
                         glossary={"a": "the ledger was kept in the shed",
                                   "b": "B", "c": "C", "H": "H"},
@@ -1583,7 +1583,7 @@ def test_isolation_verdict_counts_where_each_judgment_put_the_carrier():
 
 
 def test_ratchet_pairs_are_one_family_and_feed_back_only_live_partners():
-    r = decoration.Ratchet()
+    r = stage2.Ratchet()
     key = ("prop", "n12")
     r.begin_round({key})
     r.observe(key, "pair:n8", "- n8 line", "v1")
@@ -1593,7 +1593,7 @@ def test_ratchet_pairs_are_one_family_and_feed_back_only_live_partners():
     assert r.observe(key, "isolation:n7", "- n7 line", "v2") is False
     assert r.feedback(key) == ["- n9 line", "- n7 line"]
     # a deferred finding's line is held back
-    r2 = decoration.Ratchet()
+    r2 = stage2.Ratchet()
     r2.begin_round({key})
     r2.observe(key, "pair:n9", "- n9 line", "v1")
     r2.observe(key, "restatement:n3", "- n3 line", "v1")
@@ -1632,7 +1632,7 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
     it. Each passage edit sees only its own claim's lines, and no claim a
     finding does not blame changes. (The claim-level isolation gate is
     measure-only by default; here it drives repairs.)"""
-    monkeypatch.setattr(decoration, "MEASURE_ONLY_GATES", set())
+    monkeypatch.setattr(stage2, "MEASURE_ONLY_GATES", set())
     graph = _example_graph()
     base = oracle_mock(graph)
     from nl_wrapper.schemas import IsolationLink, IsolationVerdict
@@ -1680,7 +1680,7 @@ def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypa
     """node-10's passage edits fail validation both tries: the same round
     rewrites it whole (counted as a fallback). node-16's edit goes through
     but the finding stays: next round it is rewritten whole (escalated)."""
-    monkeypatch.setattr(decoration, "MEASURE_ONLY_GATES", set())
+    monkeypatch.setattr(stage2, "MEASURE_ONLY_GATES", set())
     graph = _example_graph()
     base = oracle_mock(graph)
     from nl_wrapper.schemas import (
@@ -1790,11 +1790,11 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
     isolation calls re-judging claims whose verdicts were then replaced."""
     from collections import Counter
 
-    from nl_wrapper import decoration, pipeline
+    from nl_wrapper import pipeline, stage2
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import RestatementVerdict
-    assert all(decoration.end_of_phase(n) for n in ("isolation", "gate_alone", "cause_order"))
-    assert not decoration.end_of_phase("cluster")
+    assert all(stage2.end_of_phase(n) for n in ("isolation", "gate_alone", "cause_order"))
+    assert not stage2.end_of_phase("cluster")
     graph = _example_graph()
     base = oracle_mock(graph)
     seen, held, flags = Counter(), {}, []
@@ -1829,7 +1829,7 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     the day beside boxes carted from the polling-day hall): after the claim
     phase's end-of-phase judgment they get one repair round, one more pass
     re-judges what changed, and what still excludes ships unresolved."""
-    from nl_wrapper import decoration, pipeline
+    from nl_wrapper import pipeline, stage2
     from nl_wrapper import qc as qc_checks
     from nl_wrapper.client import LLMClient
     graph = _example_graph()
@@ -1860,8 +1860,8 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     # measure-only otherwise: a confirmed link that does not exclude is an advisory
     f = {"check": "isolation_gate", "node": "a", "confirmed": True,
          "links": [{"other": "b", "excludes": False}, {"other": "c", "excludes": True}]}
-    adv, = [x for x in decoration._measure_only(f) if x.get("advisory")]
-    exc, = [x for x in decoration._measure_only(f) if x.get("kind") == "exclusion"]
+    adv, = [x for x in stage2._measure_only(f) if x.get("advisory")]
+    exc, = [x for x in stage2._measure_only(f) if x.get("kind") == "exclusion"]
     assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]
     assert [x["other"] for x in exc["links"]] == ["c"] and "cannot both hold" in exc["note"]
     assert real is not fake
@@ -1963,12 +1963,12 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
 
 
 def test_every_definition_misfit_kind_has_its_wording():
-    """The writer is told what a misfit means (`decoration._MISFIT`), never
+    """The writer is told what a misfit means (`stage2._MISFIT`), never
     shown the raw kind: every kind the definition check emits, the
     whole-level "not_settled" included (cleanup E6)."""
-    from nl_wrapper import decoration
+    from nl_wrapper import stage2
     assert {"not_necessary", "not_sufficient", "contradicts", "not_settled"} \
-        <= set(decoration._MISFIT)
+        <= set(stage2._MISFIT)
 
 
 def test_the_planner_keeps_its_passage_edits_across_a_checkpoint():
@@ -1977,11 +1977,11 @@ def test_the_planner_keeps_its_passage_edits_across_a_checkpoint():
     uninterrupted one would (cleanup E6)."""
     from types import SimpleNamespace
 
-    from nl_wrapper import decoration, edit_plan
+    from nl_wrapper import edit_plan, stage2
     planner = edit_plan.EditPlanner(lambda k: (0,), lambda k: 0)
     planner.passage_tried.add("restatement_gate:n1->n2")
     d = SimpleNamespace(phase_rounds={})
-    decoration.Decoration.keep_phase(d, "claims", 1, [], 3, None, planner,
-                                     decoration.Ratchet())
+    stage2.Decoration.keep_phase(d, "claims", 1, [], 3, None, planner,
+                                     stage2.Ratchet())
     assert d.phase_rounds["claims"]["planner"]["passage_tried"] == \
         ["restatement_gate:n1->n2"]

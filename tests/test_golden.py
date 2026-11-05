@@ -313,8 +313,8 @@ def test_the_check_and_call_catalogues():
     a check's public kind, group, description and status rules, the
     viewer's copy of them, the stage-2 check rows, and the call kinds'
     routing and effort."""
-    from nl_wrapper import catalogue, client, decoration
-    checks = [*decoration.QC_DET, *decoration.QC_GATES, "unwritten", "unreasoned_edges",
+    from nl_wrapper import catalogue, client, stage2
+    checks = [*stage2.QC_DET, *stage2.QC_GATES, "unwritten", "unreasoned_edges",
               "stale_blurb_frames", "entity_names", "prose_warnings"]
     check_json("catalogue/issues.json", {n: _plain(getattr(issues, n)) for n in (
         "KINDS", "_CHECK_KIND", "GROUPS", "STATUSES", "WHY_OPEN", "JUDGMENT_RULE",
@@ -322,12 +322,12 @@ def test_the_check_and_call_catalogues():
     check_json("catalogue/viewer.json", {n: _plain(getattr(cg_viewer, n)) for n in (
         "ISSUE_KINDS", "_EVIDENCE_KINDS", "_BARE", "CONFIRM_RULE", "ISSUE_STATUS")})
     check_json("catalogue/stage2.json", {
-        "QC_DET": _plain(decoration.QC_DET), "QC_GATES": _plain(decoration.QC_GATES),
-        "MEASURE_ONLY_GATES": _plain(decoration.MEASURE_ONLY_GATES),
-        "ADVISORY_ONLY_GATES": _plain(decoration.ADVISORY_ONLY_GATES),
+        "QC_DET": _plain(stage2.QC_DET), "QC_GATES": _plain(stage2.QC_GATES),
+        "MEASURE_ONLY_GATES": _plain(stage2.MEASURE_ONLY_GATES),
+        "ADVISORY_ONLY_GATES": _plain(stage2.ADVISORY_ONLY_GATES),
         "_EVIDENCE_CHECKS": _plain(catalogue.EVIDENCE_CHECKS),
-        "gates": [_plain(g) for g in decoration.GATES],
-        "dets": [_plain(d) for d in decoration.DETS]})
+        "gates": [_plain(g) for g in stage2.GATES],
+        "dets": [_plain(d) for d in stage2.DETS]})
     check_json("catalogue/calls.json", {"TASK_KINDS": _plain(client.TASK_KINDS),
                                         "KIND_EFFORT": _plain(client.KIND_EFFORT)})
 

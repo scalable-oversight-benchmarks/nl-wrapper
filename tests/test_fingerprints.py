@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from _support import needs_pf
 
-from nl_wrapper import decoration as D
 from nl_wrapper import qc
+from nl_wrapper import stage2 as D
 from nl_wrapper.checkpoint import rebuild_decoration
 from nl_wrapper.layout import DOCUMENT_FILE
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
