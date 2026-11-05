@@ -34,7 +34,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from . import calibration as C
-from . import causal_graph, describe, gating, pf_core, reasons, review_issues, slots
+from . import causal_graph, describe, gating, reasons, review_issues, slots
 from . import layout as L
 from . import qc as qc_checks
 from .decoration import (
@@ -4021,34 +4021,9 @@ def _report_only(st, document, qc_report, plist, result, u0):
 
 
 def load_folder(folder, client, *, workers=8, log=print, scratch=None):
-    """Rebuild a finished run's Decoration from its folder (document +
-    checkpoint), without touching the folder's own checkpoint."""
-    import shutil
-
-    from . import pipeline
-    from .decoration import Decoration
-    folder = Path(folder)
-    doc = (folder / pipeline.DOCUMENT_FILE).read_text()
-    loaded = causal_graph.load(doc)
-    graph = causal_graph.skeleton(loaded, evidence_observed=causal_graph.EVIDENCE_OBSERVED)
-    ck_src = folder / L.CHECKPOINT_FILE
-    ck = Path(scratch or folder) / L.REVIEW_CHECKPOINT_FILE
-    shutil.copyfile(ck_src, ck)
-    hyp_id = pf_core.hypothesis_id(graph["nodes"])
-    if pipeline.load_checkpoint(str(ck), graph, hyp_id) is None:
-        raise SystemExit(f"{ck_src}: the checkpoint does not match this document")
-    p = pipeline.prepare(client, graph, checkpoint_path=str(ck), resume=True,
-                          concurrency=workers, log=log)
-    pre = p.preload or {}
-    d = Decoration(client, graph, p.stage1, p.annotations, workers, gates=True,
-                   word_limits=p.word_limits, preload=pre, ckpt=None, log=log)
-    d.relations = dict(pre.get("relations") or {})
-    d.blurbs = dict(pre.get("blurbs") or {})
-    d.evidence_texts = dict(pre.get("evidence_texts") or {})
-    d.gate_texts = dict(pre.get("gate_texts") or {})
-    d.constituent_texts = dict(pre.get("constituent_texts") or {})
-    qc = json.loads((folder / L.QC_REPORT_FILE).read_text())
-    return d, doc, qc
+    """(moved: `checkpoint.rebuild_decoration`, cleanup D1)"""
+    from .checkpoint import rebuild_decoration
+    return rebuild_decoration(folder, client, workers=workers, log=log, scratch=scratch)
 
 
 #: the review's files (user, 2026-10-30): the reviewed graph, and our

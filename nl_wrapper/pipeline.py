@@ -18,7 +18,6 @@ settings in nl_wrapper.settings; README "Running"):
 oracle mock (`oracle_mock`) for offline runs.
 """
 import json
-import os
 import random
 import time
 from pathlib import Path
@@ -26,6 +25,21 @@ from pathlib import Path
 from . import annotate, catalogue, causal_graph, describe, pf_core, reasons, structure, topic_select
 from . import calibration as C
 from . import layout as L
+from .checkpoint import (  # noqa: F401  (re-exported until the callers move: D1)
+    ANNOTATED,
+    CHECKPOINT_VERSION,
+    GENERATED,
+    STAGE1_END,
+    Checkpointer,
+    _checkpoint_extras,
+    _judged_dump,
+    _judged_load,
+    _lists_to_tuples,
+    _tuples_to_lists,
+    _write_checkpoint,
+    load_checkpoint,
+    preload_from,
+)
 from .client import DEFAULT_MODELS, ModelRouter
 from .decoration import (
     QC_DET,
@@ -105,135 +119,6 @@ class _Reporter:
             self.sink("    " + ln)
 
 
-# ── decoration checkpointing (crash / rate-limit survival) ─────────────────
-# The checkpoint persists, atomically after every stage that changes them,
-# the generated texts (annotation, relations, blurbs, reports, gate and part
-# texts), the topic and hypothesis framing, and the checks' state: the
-# fingerprint each item was last judged on, each check phase's rounds and
-# the QC report so far. A resume regenerates only what is missing and
-# re-judges only what is not signed off against its current text
-# (`_write_checkpoint`).
-
-def _tuples_to_lists(x):
-    if isinstance(x, tuple):
-        return {"__t__": [_tuples_to_lists(v) for v in x]}
-    if isinstance(x, list):
-        return [_tuples_to_lists(v) for v in x]
-    if isinstance(x, dict):
-        return {k: _tuples_to_lists(v) for k, v in x.items()}
-    return x
-
-
-def _lists_to_tuples(x):
-    if isinstance(x, dict) and set(x) == {"__t__"}:
-        return tuple(_lists_to_tuples(v) for v in x["__t__"])
-    if isinstance(x, list):
-        return [_lists_to_tuples(v) for v in x]
-    if isinstance(x, dict):
-        return {k: _lists_to_tuples(v) for k, v in x.items()}
-    return x
-
-
-def _judged_dump(judged):
-    """The per-gate judged-text fingerprints as JSON: {check: [[key, fp]]}
-    with tuples tagged so they round-trip (keys and fingerprints are
-    tuples of text)."""
-    return {check: [[_tuples_to_lists(k), _tuples_to_lists(v)]
-                    for k, v in items.items()]
-            for check, items in (judged or {}).items()}
-
-
-def _judged_load(data):
-    return {check: {_lists_to_tuples(k): _lists_to_tuples(v) for k, v in items}
-            for check, items in (data or {}).items()}
-
-
-#: the checkpoint format: 2 = claims keyed by claim id (2026-11-05, chunks
-#: retired); a checkpoint of another version never resumes
-CHECKPOINT_VERSION = 2
-
-#: the checkpoint's stage labels — the run's start and end points
-#: (docs/master-config-plan.md §6): `stage<N>.<phase>.<event>`, a check
-#: phase's rounds `round<k>`
-STAGE1_END = "stage1.end"
-ANNOTATED = "stage2.annotated"
-GENERATED = "stage2.generated"
-
-#: (a check phase's round labels: `decoration.point`)
-
-
-def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
-                      relations, blurbs, extras=None):
-    """`annotations` is {claim: text} (the hypothesis excluded). `extras`:
-    the 1.x text families — {"evidence_texts": {nid: {...}},
-    "gate_texts": {(gate, source, target): {...}}, "constituent_texts":
-    {(source, target): text}} — persisted so a resume regenerates only
-    what is missing, like reasons and blurbs; plus `judged` (per gate, the
-    fingerprint of the text each item was LAST judged against; `seen`, the
-    same whatever the verdict) and the
-    QC `report` so far, persisted after every gate so a resume re-judges
-    only what is not yet signed off against its current text — a crash
-    mid-stage-2 never costs the gates that already ran."""
-    extras = extras or {}
-    data = {"version": CHECKPOINT_VERSION, "stage": stage,
-            "judged": _judged_dump(extras.get("judged")),
-            "seen": _judged_dump(extras.get("seen")),
-            "phase_rounds": extras.get("phase_rounds") or {},
-            "report": _tuples_to_lists(extras.get("report") or {}),
-            "topic": topic.model_dump(),
-            "negate_hypothesis": bool(negate_hypothesis),
-            "semantics": C.SEMANTICS,
-            "claims": dict(annotations or {}),
-            "relations": {f"{s}->{t}": r
-                           for (s, t), r in (relations or {}).items()},
-            "blurbs": dict(blurbs or {}),
-            "evidence_texts": dict(extras.get("evidence_texts") or {}),
-            "gate_texts": {f"{g}|{s}->{t}": v for (g, s, t), v in
-                           (extras.get("gate_texts") or {}).items()},
-            "constituent_texts": {f"{s}->{t}": v for (s, t), v in
-                                  (extras.get("constituent_texts") or {}).items()}}
-    tmp = f"{path}.tmp"
-    Path(tmp).write_text(json.dumps(data))
-    os.replace(tmp, str(path))
-
-
-def _checkpoint_extras(ck):
-    """The persisted 1.x text families of a loaded checkpoint, keys
-    restored (older checkpoints have none)."""
-    gt = {}
-    for k, v in (ck.get("gate_texts") or {}).items():
-        g, rest = k.split("|", 1)
-        s, t = rest.split("->", 1)
-        gt[(g, s, t)] = v
-    return {"evidence_texts": dict(ck.get("evidence_texts") or {}),
-            "gate_texts": gt,
-            "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
-                                  (ck.get("constituent_texts") or {}).items()},
-            "judged": _judged_load(ck.get("judged")),
-            # (older checkpoints have none: the decoration falls back on judged)
-            "seen": _judged_load(ck.get("seen")) if ck.get("seen") else None,
-            "phase_rounds": ck.get("phase_rounds") or {},
-            "report": _lists_to_tuples(ck.get("report") or {}),
-            "stage": ck.get("stage")}
-
-
-def load_checkpoint(path, graph, hyp_id):
-    """The checkpoint, or None when absent/stale (a checkpoint of another
-    format, or of a graph whose claims differ, never resumes — everything
-    regenerates)."""
-    try:
-        data = json.loads(Path(path).read_text())
-    except Exception:
-        return None
-    if data.get("version") != CHECKPOINT_VERSION:
-        return None
-    if data.get("stage") == STAGE1_END and not data.get("claims"):
-        return data                   # stage 1 done: the topic resumes alone
-    if set(data.get("claims") or {}) | {hyp_id} != {n["id"] for n in graph["nodes"]}:
-        return None
-    return data
-
-
 def _annotate_serial(client, graph, topic, hyp_id, ann_kwargs=None,
                      seed=None, on_claim=None):
     """Annotate every claim ONE AT A TIME in the claim order
@@ -307,24 +192,6 @@ def read_topic_file(path):
     if "topic" in data and "hypothesis" not in data:
         data = data["topic"]
     return Topic(**data)
-
-
-class Checkpointer:
-    """The decoration checkpoint of one run (`_write_checkpoint`): the
-    stage-1 result and the annotated claims it was made with (the same
-    dict decoration repairs in place), saved after every stage that
-    changes generated text; `on_point` is called with each saved stage."""
-
-    def __init__(self, path, stage1, annotations, on_point=None):
-        self.path, self.stage1, self.annotations = path, stage1, annotations
-        self.on_point = on_point
-
-    def save(self, stage, relations=None, blurbs=None, extras=None):
-        _write_checkpoint(self.path, stage, self.stage1.topic,
-                          self.stage1.negate_hypothesis, self.annotations,
-                          relations, blurbs, extras=extras)
-        if self.on_point:
-            self.on_point(stage)
 
 
 def _framing(graph, ck, topic, negate_hypothesis, resume, state_path):
@@ -415,21 +282,6 @@ def _stage1_lines(graph, s1):
     ]
 
 
-def _preload(ck, reason_seed, seed_gl):
-    """What the claim phase preloads: a resumed checkpoint's texts and
-    check state, or the relations the annotation calls wrote (with the
-    glossary they were written against)."""
-    if ck is not None and ck.get("claims"):
-        return {"relations": {tuple(k.split("->", 1)): v
-                              for k, v in (ck.get("relations") or {}).items()},
-                "blurbs": dict(ck.get("blurbs") or {}),
-                **_checkpoint_extras(ck)}
-    if reason_seed:
-        return {"relations": dict(reason_seed), "blurbs": {},
-                "relation_seed_glossary": seed_gl}
-    return None
-
-
 def prepare(client, graph, *, seed_topic=None, concurrency=8,
              min_node_words=None,
              max_node_words=None,
@@ -498,7 +350,7 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
     if ckpt:
         ckpt.save(ANNOTATED, relations=reason_seed or None)
     return Stage2Start(stage1=s1, annotations=annotations,
-                       preload=_preload(ck, reason_seed, seed_gl),
+                       preload=preload_from(ck, reason_seed, seed_gl),
                        checkpoint=ckpt, reporter=rep, word_limits=word_limits)
 
 
