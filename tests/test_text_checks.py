@@ -608,7 +608,7 @@ def test_universe_covers_every_evidence_node():
     gl = {"a": "A holds", "b": "B holds", "h": "H holds"}
     texts = {"a": {"observation": "obs a"}, "b": {"observation": "obs b"}}
     assert qc.linked_claims(graph).get("b") is None
-    row = next(g for g in stage2.GATES if g.name == "observation")
+    row = next(g for g in stage2.CHECK_ROWS if g.name == "observation")
     d = SimpleNamespace(evidence_texts=texts,
                         linked_of=qc.linked_claims(graph))
     assert row.universe(d, gl) == {"a", "b"}
@@ -1172,7 +1172,7 @@ def test_cause_order_records_an_inverted_pair_as_advisory():
     # recorded for the whole-case review, never repaired
     assert f["confirmed"] and f["advisory"]
     assert [(r["weaker"], r["stronger"]) for r in f["inversions"]] == [("x", "h")]
-    row = next(g for g in stage2.GATES if g.name == "cause_order")
+    row = next(g for g in stage2.CHECK_ROWS if g.name == "cause_order")
     assert row.route(_D_xc, f) == []
     fine = CauseOrderVerdict(pairs=[CausePair(first="h", second="x", stronger="first")])
     assert qc.run_cause_order_check(_client(fine), graph, GL_xc, 1)[1] == []
@@ -1354,8 +1354,8 @@ def test_a_link_account_about_a_nearby_fact_is_regenerated():
     ((item, kind, line),) = stage2.route_mechanism(d, f)
     assert item == ("reason", ("n4", "n3")) and kind == "mechanism:nearby"
     assert "pier shore risks" in line and line.endswith("MUST")
-    row = next(g for g in stage2.GATES if g.name == "mechanism")
-    assert row in stage2.TEXT_GATES and row.route is stage2.route_mechanism
+    row = next(g for g in stage2.CHECK_ROWS if g.name == "mechanism")
+    assert row in stage2.TEXT_CHECKS and row.route is stage2.route_mechanism
     # a claim not yet written: its account is not judged
     keys, _f = qc.run_mechanism_check(LLMClient(mock=stub), {"n4": "x"}, rel, 1, prime=False)
     assert keys == []

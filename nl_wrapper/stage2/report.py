@@ -1,7 +1,7 @@
 """Stage 2's QC report: its structure (`structure_qc_report`: the final
 section, each phase's record, the first judgments' counts)."""
 
-from .table import GATE_BY_KEY, GATES, QC_DET, QC_GATES, QC_META, item_key, item_name
+from .table import CHECK_BY_KEY, CHECK_ROWS, QC_CHECKS, QC_DET, QC_META, item_key, item_name
 
 
 def pass1_counts(entry):
@@ -49,7 +49,7 @@ def structure_qc_report(report, pass1_records=False):
     for k in QC_DET:
         e = report.get(k)
         final[k] = list(e.get("remaining", [])) if isinstance(e, dict) else []
-    for g in GATES:
+    for g in CHECK_ROWS:
         e = report.get(g.report_key) or {}
         final[g.report_key] = {"remaining": e.get("remaining", []),
                                "gate_errors": e.get("final_gate_errors",
@@ -64,11 +64,11 @@ def structure_qc_report(report, pass1_records=False):
                          for k in QC_DET
                          if isinstance(report.get(k), dict) and "warnings" in report[k]}
     final["issues"] = (sum(len(final[k]) for k in QC_DET)
-                       + sum(len(final[g]["remaining"]) for g in QC_GATES)
+                       + sum(len(final[g]["remaining"]) for g in QC_CHECKS)
                        + sum(len(v) for v in (final.get("unwritten") or {}).values()))
     out = {"final": final,
            "pass-1": {k: (report[k] if pass1_records else pass1_counts(report[k]))
-                      for k in (*QC_DET, *QC_GATES) if isinstance(report.get(k), dict)}}
+                      for k in (*QC_DET, *QC_CHECKS) if isinstance(report.get(k), dict)}}
     for ph, rec in (report.get("phases") or {}).items():
         out[ph] = rec
     for k in QC_META:
@@ -100,19 +100,19 @@ def add_final_judgment(d):
     failed = {g.report_key: (report.get(g.report_key) or {}).get(
                   "final_gate_errors",
                   (report.get(g.report_key) or {}).get("gate_errors")) or []
-              for g in GATES}
+              for g in CHECK_ROWS}
     report["judge_failures"] = {
-        rk: [{"item": item_name(GATE_BY_KEY[rk].fkey(f)),
+        rk: [{"item": item_name(CHECK_BY_KEY[rk].fkey(f)),
               "error": f.get("note") or f.get("error") or ""} for f in errs]
         for rk, errs in failed.items() if errs}
     if report["judge_failures"]:
         d.lines.append("WARNING: judge call(s) failed in the final judgment, "
                        "not judged: " + "; ".join(
-                           f"{GATE_BY_KEY[rk].title} "
+                           f"{CHECK_BY_KEY[rk].title} "
                            + ", ".join(x["item"] for x in v)
                            for rk, v in report["judge_failures"].items()))
     report["coverage"] = {}
-    for g in GATES:
+    for g in CHECK_ROWS:
         errored = {item_key(g.fkey(f)) for f in failed[g.report_key]}
         left = sorted(item_name(k) for k in d.stale(g, d.glossary) - errored)
         report["coverage"][g.report_key] = {"items": len(g.universe(d, d.glossary)),
@@ -122,7 +122,7 @@ def add_final_judgment(d):
     if late:
         d.lines.append("WARNING (a bug): item(s) not judged on their final text "
                        "after the final judgment: " + "; ".join(
-                           f"{GATE_BY_KEY[rk].title} {', '.join(v)}"
+                           f"{CHECK_BY_KEY[rk].title} {', '.join(v)}"
                            for rk, v in late.items()))
 
 

@@ -2,19 +2,19 @@
 writing of the generated texts (user plan, 2026-10-16):
 
   CLAIMS — the zero-call claim screens (`STEP1_DETS`) and the claim gates
-  (`NODE_GATES`) judge every claim, the gates concurrently; every finding
+  (`CLAIM_CHECKS`) judge every claim, the gates concurrently; every finding
   is repaired at once, merged per claim; what the changed claims touch is
   judged again; up to the claim round cap. The claims are then FROZEN.
   GENERATION — the relations of rewritten claims are regenerated once;
   blurbs, evidence, gate and constituent texts are written against the
   frozen claims.
   TEXTS — the zero-call text screens (`TEXT_DETS`), the entity register and
-  the text gates (`TEXT_GATES`) the same way; a text repair never touches a
+  the text gates (`TEXT_CHECKS`) the same way; a text repair never touches a
   claim.
   FINAL JUDGMENT — every check once more, no repairs, on exactly the items
   whose fingerprint changed since their last judgment (`final_pass`).
 
-Every judged QC family is one `_Gate` row (how to run it, the items it
+Every judged QC family is one `_Check` row (how to run it, the items it
 covers, how a failure is keyed, fingerprinted and routed to a repair) and
 every zero-call validator is one `_Det` row. The `Decoration` object holds
 the run's state and the operations the rows share — one phase engine
@@ -105,36 +105,36 @@ from .routes import (  # noqa: F401  (the package's API)
 )
 from .table import (  # noqa: F401  (the package's API)
     _KEY_FIELDS,
-    ADVISORY_ONLY_GATES,
+    ADVISORY_ONLY_CHECKS,
     BAND_SCREEN,
     BLURB_ECHO,
     BLURB_VARIETY,
+    CHECK_BY_KEY,
+    CHECK_ROWS,
+    CLAIM_CHECKS,
     CONSTITUENT_SCREEN,
     DANGLING_OBSERVATION,
     DETS,
     ENTITY_NAMES,
     ENTITY_SOURCES,
-    GATE_BY_KEY,
-    GATES,
     INFERENCE_SCREEN,
     ITEM_GROUPS,
-    MEASURE_ONLY_GATES,
+    MEASURE_ONLY_CHECKS,
     NECESSITY_SCREEN,
-    NODE_GATES,
     OBSERVATION_OVERLAP,
     PROSE_WARNINGS,
+    QC_CHECKS,
     QC_DET,
-    QC_GATES,
     QC_META,
     REGISTER_CHECKS,
     REGISTER_DETS,
     STALE_FRAMES,
     STEP1_DETS,
+    TEXT_CHECKS,
     TEXT_DETS,
-    TEXT_GATES,
     USAGE_KEYS,
+    _Check,
     _Det,
-    _Gate,
     _necessity,
     _obs_overlap,
     _pair,
@@ -143,10 +143,10 @@ from .table import (  # noqa: F401  (the package's API)
     cluster_reads,
     definition_reads,
     end_of_phase,
-    gate_error,
     is_measure_only,
     item_key,
     item_name,
+    judge_error,
     measure_only,
 )
 from .text_routes import (  # noqa: F401  (the package's API)

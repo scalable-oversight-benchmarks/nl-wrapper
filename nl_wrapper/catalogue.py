@@ -88,7 +88,7 @@ class Check:
 
 #: every check, in the pipeline's order: the zero-call screens
 #: (decoration.QC_DET), edges left without an account, the judged checks
-#: (decoration.QC_GATES); then `unwritten`, which only the issues file lists
+#: (decoration.QC_CHECKS); then `unwritten`, which only the issues file lists
 CHECKS = {
     'duplicate': Check('duplicate_claim'),
     'negation': Check('restatement', title='Negation', description='A linked cause and outcome where one is the other negated or restated.'),
@@ -130,8 +130,8 @@ CHECKS = {
 
 #: the judged checks that never repair: measured only (a confirmed finding is
 #: an advisory flag marked "measure_only"), or advisory by design
-MEASURE_ONLY_GATES = {"isolation", "gate_alone"}
-ADVISORY_ONLY_GATES = {"cause_order"}
+MEASURE_ONLY_CHECKS = {"isolation", "gate_alone"}
+ADVISORY_ONLY_CHECKS = {"cause_order"}
 
 #: the observation check's finding kinds that concern ANOTHER claim
 OBSERVATION_OTHERS = {"bears_beyond", "presupposes_other", "shared_source"}
@@ -150,7 +150,7 @@ CHECK_KIND = {c: x.kind for c, x in CHECKS.items() if x.kind}
 EVIDENCE_CHECKS = tuple(sorted((c for c, x in CHECKS.items() if x.evidence),
                                key=lambda c: (not c.endswith("_gate"), ORDER.index(c))))
 #: the judged checks that never repair, as report keys
-NEVER_REPAIRED = {f"{g}_gate" for g in (*MEASURE_ONLY_GATES, *ADVISORY_ONLY_GATES)}
+NEVER_REPAIRED = {f"{g}_gate" for g in (*MEASURE_ONLY_CHECKS, *ADVISORY_ONLY_CHECKS)}
 
 
 def kind_of(check, f=None):
@@ -172,7 +172,7 @@ def viewer_kinds():
 #: the zero-call screens' report keys, in the pipeline's order
 #: (decoration.QC_DET)
 SCREEN_CHECKS = tuple(c for c in ORDER if not c.endswith("_gate") and c != "unreasoned_edges")
-#: the judged checks' report keys, in the pipeline's order (decoration.QC_GATES)
+#: the judged checks' report keys, in the pipeline's order (decoration.QC_CHECKS)
 JUDGED_CHECKS = tuple(c for c in ORDER if c.endswith("_gate"))
 
 

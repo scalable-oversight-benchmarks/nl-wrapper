@@ -227,7 +227,7 @@ def rebuild_decoration(folder, client, *, workers=8, log=print, scratch=None):
     p = prepare(client, graph, checkpoint_path=str(ck), resume=True,
                 concurrency=workers, log=log)
     pre = p.preload or {}
-    d = Decoration(client, graph, p.stage1, p.annotations, workers, gates=True,
+    d = Decoration(client, graph, p.stage1, p.annotations, workers, with_judges=True,
                    word_limits=p.word_limits, preload=pre, ckpt=None, log=log)
     d.relations = dict(pre.get("relations") or {})
     d.blurbs = dict(pre.get("blurbs") or {})

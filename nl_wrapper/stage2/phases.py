@@ -14,14 +14,14 @@ from .common import pkey, point, split_advisory, split_judge_errors
 from .fixes import ITEM_CLAIMS, claim_items, fixes_of, implicated, is_passage
 from .memory import Ratchet
 from .table import (
-    GATE_BY_KEY,
-    GATES,
+    CHECK_BY_KEY,
+    CHECK_ROWS,
     REGISTER_CHECKS,
     REGISTER_DETS,
     end_of_phase,
-    gate_error,
     is_measure_only,
     item_key,
+    judge_error,
     measure_only,
 )
 
@@ -155,10 +155,10 @@ class Phases:
         `final_pass: True` — nothing was left to repair it. Records
         report["final_pass"] (per check: items re-judged, findings,
         advisory flags, judge errors; the calls' usage)."""
-        if not self.gates:
+        if not self.with_judges:
             return {}
         gl = self.glossary
-        live = [g for g in GATES if g.enabled(self)]
+        live = [g for g in CHECK_ROWS if g.enabled(self)]
         todo = {g.name: self.stale(g, gl) for g in live}
         gates = [g for g in live if todo[g.name]]
         if not gates:
@@ -182,7 +182,7 @@ class Phases:
                                   f"{len(todo[g.name])} item(s) not judged: "
                                   f"{_trunc(str(e), 110)}")
                 ks = sorted(todo[g.name], key=str)
-                return ks, [gate_error(g, k, note) for k in ks]
+                return ks, [judge_error(g, k, note) for k in ks]
         with ThreadPool(max_workers=len(gates)) as ex:
             futs = {g.name: ex.submit(run, g) for g in gates}
             results = [(g, futs[g.name].result()) for g in gates]
@@ -210,7 +210,7 @@ class Phases:
         usage = self.delta(u0, self.usage())
         self.report["final_pass"] = {"checks": checks, "usage": usage}
         self.say("final judgment: re-judged on the final texts, no repairs — "
-                 + ", ".join(f"{GATE_BY_KEY[k].title} {v['rejudged']}"
+                 + ", ".join(f"{CHECK_BY_KEY[k].title} {v['rejudged']}"
                              + (f" ({v['failures']} finding(s))" if v["failures"] else "")
                              + (f" ({v['gate_errors']} judge error(s))"
                                 if v["gate_errors"] else "")
@@ -266,7 +266,7 @@ class Phases:
                 self.lines.append(f"WARNING: {g.title} failed — {len(ks)} item(s) "
                                   f"not judged: {_trunc(str(e), 110)}")
                 note = f"the check failed: {_trunc(str(e), 200)}"
-                return ks, [gate_error(g, k, note) for k in ks]
+                return ks, [judge_error(g, k, note) for k in ks]
 
         with ThreadPool(max_workers=len(live) + 1) as ex:
             reg = ex.submit(self.refresh_register, gl) if register else None
@@ -482,7 +482,7 @@ class _PhaseRun:
     def __init__(self, d, phase, dets, gates, max_rounds, register):
         self.d, self.phase, self.dets = d, phase, dets
         self.max_rounds, self.register = max_rounds, register
-        gates = gates if d.gates else ()
+        gates = gates if d.with_judges else ()
         self.end_gates = [g for g in gates if end_of_phase(g.name)]
         self.gates = [g for g in gates if not end_of_phase(g.name)]
         self.ratchet, self.rounds, self.first, self.last = Ratchet(), [], None, None

@@ -51,13 +51,13 @@ from .schemas import (
 )
 from .stage1 import slots
 from .stage2 import (
+    CHECK_ROWS,
+    CLAIM_CHECKS,
     DETS,
-    GATES,
     KEEP,
-    NODE_GATES,
     STEP1_DETS,
+    TEXT_CHECKS,
     TEXT_DETS,
-    TEXT_GATES,
     item_key,
     item_name,
     structure_qc_report,
@@ -412,7 +412,7 @@ def findings_list(d, qc_final):
             for f in d.try_(f"review screen {det.name} warnings",
                             lambda det=det: det.warnings(d, gl), []) or []:
                 add(det.name, f, "warning")
-    for g in GATES:
+    for g in CHECK_ROWS:
         entry = (qc_final or {}).get(g.report_key) or {}
         for f in entry.get("remaining") or []:
             add(g.report_key, f, "residual")
@@ -2422,7 +2422,7 @@ def fit_report_to_claim(st, x, instruction):
 
 
 def _gate_by_name(name):
-    return next(g for g in GATES if g.name == name)
+    return next(g for g in CHECK_ROWS if g.name == name)
 
 
 def _recheck(st, gate_name, key):
@@ -3216,7 +3216,7 @@ def sweep(st):
     # the pipeline's sign-offs (its checkpoint's, or the live run's), minus
     # the checks that always re-judge everything
     d.judged = {g.name: ({} if g.name in SWEEP_FULL_GATES
-                         else dict(d.judged.get(g.name) or {})) for g in GATES}
+                         else dict(d.judged.get(g.name) or {})) for g in CHECK_ROWS}
     d.report = {"semantics": saved.get("semantics")}
     # which items each check actually judged (the entity register, re-read
     # in the sweep, can widen it), recorded where every judgment is signed
@@ -3228,14 +3228,14 @@ def sweep(st):
     d.mark_judged = recording
     try:
         d.ctx("review:sweep")
-        d.run_phase("claims", STEP1_DETS, NODE_GATES, 0, register=True)
-        d.run_phase("texts", TEXT_DETS, TEXT_GATES, 0, register=True)
+        d.run_phase("claims", STEP1_DETS, CLAIM_CHECKS, 0, register=True)
+        d.run_phase("texts", TEXT_DETS, TEXT_CHECKS, 0, register=True)
         d.report["unwritten"] = {k: [("->".join(x) if isinstance(x, tuple) else x)
                                      for x in v]
                                  for k, v in d.unwritten().items() if k != "reason"}
         out = structure_qc_report(d.report)
         gl = d.glossary
-        live = [g for g in GATES if g.enabled(d)]
+        live = [g for g in CHECK_ROWS if g.enabled(d)]
         universe = {g.report_key: {item_key(k) for k in g.universe(d, gl)} for g in live}
     finally:
         del d.mark_judged                    # the class's method again
@@ -3272,7 +3272,7 @@ def sweep_judge_failures(final):
     review's QC report, log and the runner's summary, never as issues
     (user, 2026-11-05)."""
     out = {}
-    for g in GATES:
+    for g in CHECK_ROWS:
         errs = (final.get(g.report_key) or {}).get("gate_errors") or []
         rows = []
         for f in errs:

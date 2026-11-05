@@ -14,11 +14,11 @@ from .common import EV_SUFFIX, build_glossary, point
 from .phases import Phases
 from .report import add_final_judgment, add_rounds_and_spend, add_unwritten
 from .table import (
-    GATES,
-    NODE_GATES,
+    CHECK_ROWS,
+    CLAIM_CHECKS,
     STEP1_DETS,
+    TEXT_CHECKS,
     TEXT_DETS,
-    TEXT_GATES,
     USAGE_KEYS,
     cluster_reads,
     definition_reads,
@@ -31,7 +31,7 @@ class Decoration(Phases, Texts):
     validator rows share. Built by `decorate()`; nothing else constructs
     one."""
 
-    def __init__(self, client, graph, stage1, annotations, workers, *, gates,
+    def __init__(self, client, graph, stage1, annotations, workers, *, with_judges,
                  word_limits=None, preload=None, ckpt=None, log=None):
         self.client = client
         self._log = log or (lambda *_a, **_k: None)
@@ -44,7 +44,7 @@ class Decoration(Phases, Texts):
         self.annotated_graph = graph
         self.word_limits = dict(word_limits or {})
         self.annotations, self.workers = annotations, workers
-        self.gates, self.preload, self.ckpt = gates, preload or {}, ckpt
+        self.with_judges, self.preload, self.ckpt = with_judges, preload or {}, ckpt
         self.index_graph(graph)
         # generated text families (filled in step 3)
         self.relations, self.blurbs = {}, {}
@@ -52,7 +52,7 @@ class Decoration(Phases, Texts):
         # per-item judgment bookkeeping: gate -> {item: fingerprint of the
         # text as LAST SUCCESSFULLY judged} (a gate error marks nothing);
         # a resume restores what every gate already signed off on
-        self.judged = {g.name: {} for g in GATES}
+        self.judged = {g.name: {} for g in CHECK_ROWS}
         for check, items in (self.preload.get("judged") or {}).items():
             if check in self.judged:
                 self.judged[check].update(items)
@@ -60,7 +60,7 @@ class Decoration(Phases, Texts):
         # judgment re-judges exactly what differs from it (`stale`). An
         # older checkpoint has none: its passed items stand, its failed
         # items are judged again
-        self.seen = {g.name: {} for g in GATES}
+        self.seen = {g.name: {} for g in CHECK_ROWS}
         for check, items in (self.preload.get("seen")
                              or self.preload.get("judged") or {}).items():
             if check in self.seen:
@@ -434,7 +434,7 @@ class Decoration(Phases, Texts):
                 if len(e.mentions) >= 1]
 
 
-def decorate(client, graph, stage1, annotations, workers, *, gates,
+def decorate(client, graph, stage1, annotations, workers, *, with_judges,
              qc_rounds=(3, 3), word_limits=None, preload=None, ckpt=None,
              extras_out=None, log=None):
     """Stage 2 after annotation (see the module docstring), in two QC phases:
@@ -458,21 +458,21 @@ def decorate(client, graph, stage1, annotations, workers, *, gates,
          still failed is reported under `judge_failures`.
 
     Each phase's last judgment is its measurement: what it still flags is
-    recorded as the phase's residuals. `gates=False` runs the zero-call
+    recorded as the phase's residuals. `with_judges=False` runs the zero-call
     checks only. `log` streams one line per pass as it lands.
 
     Mutates `annotations` ({claim: text}) in place when repairs rewrite
     claims. Returns
     (glossary, blurbs, relations, report, reporter_lines)."""
     claim_rounds, text_rounds = qc_rounds
-    d = Decoration(client, graph, stage1, annotations, workers, gates=gates,
+    d = Decoration(client, graph, stage1, annotations, workers, with_judges=with_judges,
                    word_limits=word_limits, preload=preload, ckpt=ckpt, log=log)
     u0 = d.usage()
-    d.run_phase("claims", STEP1_DETS, NODE_GATES, claim_rounds, register=True)
+    d.run_phase("claims", STEP1_DETS, CLAIM_CHECKS, claim_rounds, register=True)
     u1 = d.usage()
     d.generate()
     u2 = d.usage()
-    d.run_phase("texts", TEXT_DETS, TEXT_GATES, text_rounds, register=True)
+    d.run_phase("texts", TEXT_DETS, TEXT_CHECKS, text_rounds, register=True)
     u3 = d.usage()
     # every check, once more, on what changed since it last judged
     d.final_pass()
@@ -480,7 +480,7 @@ def decorate(client, graph, stage1, annotations, workers, *, gates,
 
     report, lines = d.report, d.lines
     add_unwritten(d)
-    if gates:
+    if with_judges:
         add_final_judgment(d)
     add_rounds_and_spend(d, qc_rounds, (u0, u1, u2, u3, u4))
     d.checkpoint(point("texts", "end"))

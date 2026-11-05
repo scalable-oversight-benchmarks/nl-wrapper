@@ -118,10 +118,10 @@ def _change(d, gl, where):
 
 
 @needs_pf
-@pytest.mark.parametrize("gate", [g.name for g in D.GATES])
+@pytest.mark.parametrize("gate", [g.name for g in D.CHECK_ROWS])
 def test_a_fingerprint_holds_every_text_its_judge_reads(tagged, gate):
     d, gl, src, seen, client = tagged
-    g = next(x for x in D.GATES if x.name == gate)
+    g = next(x for x in D.CHECK_ROWS if x.name == gate)
     assert g.enabled(d), f"{gate}: the fixture run leaves it off"
     universe = sorted(g.universe(d, gl), key=str)
     assert universe
@@ -193,7 +193,7 @@ def test_the_final_pass_rejudges_exactly_the_stale_items(finished, tmp_path):
         return oracle(kind, schema, system, user)
     d = _load(folder, LLMClient(mock=stub), tmp_path)
     obs = sorted(d.evidence_texts)
-    assert all(not d.stale(g, d.glossary) for g in D.GATES if g.enabled(d))
+    assert all(not d.stale(g, d.glossary) for g in D.CHECK_ROWS if g.enabled(d))
     a, b = obs[0], obs[1]
     d.evidence_texts[a] = {**d.evidence_texts[a],
                            "observation": d.evidence_texts[a]["observation"] + " MOVED"}
@@ -210,19 +210,19 @@ def test_the_final_pass_rejudges_exactly_the_stale_items(finished, tmp_path):
     assert [f["node"] for f in e["remaining"]] == [a] and e["remaining"][0]["final_pass"]
     assert [f["node"] for f in e["final_gate_errors"]] == [b]
     # judged, pass or fail: only the errored item is still stale
-    g = D.GATE_BY_KEY["observation_gate"]
+    g = D.CHECK_BY_KEY["observation_gate"]
     assert d.stale(g, d.glossary) == {b}
 
 
 @needs_pf
-@pytest.mark.parametrize("gate", [g.name for g in D.GATES])
+@pytest.mark.parametrize("gate", [g.name for g in D.CHECK_ROWS])
 def test_a_judge_failure_names_its_item(tagged, gate):
     """`gate_error` writes an item's key where the check's own failures
     carry it: its `fkey` reads it back."""
     d, gl = tagged[0], tagged[1]
-    g = next(x for x in D.GATES if x.name == gate)
+    g = next(x for x in D.CHECK_ROWS if x.name == gate)
     for k in g.universe(d, gl):
-        f = D.gate_error(g, k, "x")
+        f = D.judge_error(g, k, "x")
         assert D.item_key(g.fkey(f)) == D.item_key(k) and f["kind"] == "gate_error"
 
 
@@ -242,7 +242,7 @@ def test_a_check_that_crashes_in_the_final_pass_fails_every_item(finished, tmp_p
     def boom(*_a, **_k):
         raise RuntimeError("simulated crash")
     monkeypatch.setattr(qc, "run_observation_check", boom)
-    g = D.GATE_BY_KEY["observation_gate"]
+    g = D.CHECK_BY_KEY["observation_gate"]
     stale = d.stale(g, d.glossary)
     checks = d.final_pass()
     assert checks["observation_gate"]["gate_errors"] == len(stale) == len(d.evidence_texts)

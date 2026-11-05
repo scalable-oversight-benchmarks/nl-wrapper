@@ -1327,9 +1327,9 @@ def test_run_isolation_gate_covers_every_claim_with_targets():
     assert fails == [] and len(calls) == len(keys)
     keys, _f = qc.run_isolation_check(c, G_iso, GL_iso, 2, only={"a"})
     assert keys == ["a"]
-    row = next(g for g in stage2.GATES if g.name == "isolation")
+    row = next(g for g in stage2.CHECK_ROWS if g.name == "isolation")
     assert row.report_key == "isolation_gate"
-    assert "isolation_gate" in stage2.QC_GATES
+    assert "isolation_gate" in stage2.QC_CHECKS
 
 
 def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
@@ -1376,7 +1376,7 @@ def test_isolation_rejudges_a_claim_when_any_claim_changes():
     from types import SimpleNamespace
 
     from nl_wrapper import stage2
-    row = next(g for g in stage2.GATES if g.name == "isolation")
+    row = next(g for g in stage2.CHECK_ROWS if g.name == "isolation")
     d = SimpleNamespace(conflict_hints={}, iso_ctx={})
     gl = {"g": "G", "p": "P", "a": "A", "c": "C", "x": "X"}
     before = row.fp(d, "a", gl)
@@ -1634,7 +1634,7 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
     it. Each passage edit sees only its own claim's lines, and no claim a
     finding does not blame changes. (The claim-level isolation gate is
     measure-only by default; here it drives repairs.)"""
-    monkeypatch.setattr(stage2.table, "MEASURE_ONLY_GATES", set())
+    monkeypatch.setattr(stage2.table, "MEASURE_ONLY_CHECKS", set())
     graph = _example_graph()
     base = oracle_mock(graph)
     from nl_wrapper.schemas import IsolationLink, IsolationVerdict
@@ -1682,7 +1682,7 @@ def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypa
     """node-10's passage edits fail validation both tries: the same round
     rewrites it whole (counted as a fallback). node-16's edit goes through
     but the finding stays: next round it is rewritten whole (escalated)."""
-    monkeypatch.setattr(stage2.table, "MEASURE_ONLY_GATES", set())
+    monkeypatch.setattr(stage2.table, "MEASURE_ONLY_CHECKS", set())
     graph = _example_graph()
     base = oracle_mock(graph)
     from nl_wrapper.schemas import (
@@ -1862,7 +1862,7 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     # measure-only otherwise: a confirmed link that does not exclude is an advisory
     f = {"check": "isolation_gate", "node": "a", "confirmed": True,
          "links": [{"other": "b", "excludes": False}, {"other": "c", "excludes": True}]}
-    iso = stage2.GATE_BY_KEY["isolation_gate"]
+    iso = stage2.CHECK_BY_KEY["isolation_gate"]
     adv, = [x for x in stage2.measure_only(iso, f) if x.get("advisory")]
     exc, = [x for x in stage2.measure_only(iso, f) if x.get("kind") == "exclusion"]
     assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]

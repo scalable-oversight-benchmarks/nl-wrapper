@@ -309,7 +309,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     extras = {}
     glossary, blurbs, relations, qc_report, dec_lines = decorate(
         client, graph, p.stage1, p.annotations, concurrency,
-        gates=qc, qc_rounds=limits[1:], word_limits=p.word_limits,
+        with_judges=qc, qc_rounds=limits[1:], word_limits=p.word_limits,
         preload=p.preload, ckpt=p.checkpoint,
         extras_out=extras, log=log)
     qc_report = structure_qc_report(qc_report, pass1_records=qc_pass1_records)

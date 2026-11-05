@@ -1080,4 +1080,4 @@ def test_the_document_reads_the_checks_in_the_pipelines_order():
     checks, which must be stage 2's own (cleanup D1)."""
     from nl_wrapper import catalogue, stage2
     assert catalogue.SCREEN_CHECKS == stage2.QC_DET
-    assert catalogue.JUDGED_CHECKS == stage2.QC_GATES
+    assert catalogue.JUDGED_CHECKS == stage2.QC_CHECKS

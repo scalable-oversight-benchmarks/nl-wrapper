@@ -164,12 +164,12 @@ def test_the_catalogue_names_every_check_stage2_runs():
     catalogue row, in the pipeline's order, and every public kind a row
     names is defined."""
     from nl_wrapper import catalogue, stage2
-    assert catalogue.ORDER == [*stage2.QC_DET, "unreasoned_edges", *stage2.QC_GATES]
+    assert catalogue.ORDER == [*stage2.QC_DET, "unreasoned_edges", *stage2.QC_CHECKS]
     assert {d.name for d in stage2.DETS} <= set(catalogue.CHECKS)
-    assert {g.report_key for g in stage2.GATES} == {
+    assert {g.report_key for g in stage2.CHECK_ROWS} == {
         c for c in catalogue.CHECKS if c.endswith("_gate")}
-    assert {g.name for g in stage2.GATES} >= (catalogue.MEASURE_ONLY_GATES
-                                                 | catalogue.ADVISORY_ONLY_GATES)
+    assert {g.name for g in stage2.CHECK_ROWS} >= (catalogue.MEASURE_ONLY_CHECKS
+                                                 | catalogue.ADVISORY_ONLY_CHECKS)
     assert all(x.kind in catalogue.KINDS for x in catalogue.CHECKS.values() if x.kind)
     assert {issues.kind_of("observation_gate", {"kind": k}) for k in ("bears_beyond", "restates")} \
         <= set(catalogue.KINDS)
