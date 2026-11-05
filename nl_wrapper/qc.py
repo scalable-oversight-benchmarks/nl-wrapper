@@ -3862,8 +3862,9 @@ acts on Y (what happens to Y's odds should X hold, and should it not). THE
 CASE'S CLAIMS, after these instructions, are listed for context. Arrows run
 from cause to effect.
 
-Answer two questions, judging only whether the account is about the two
-claims AS STATED:
+Answer three questions: the first two judge only whether the account is
+about the two claims AS STATED, the third whether it stays inside the
+case's setting.
 
 1. NEARBY VERSION. Does the account work on a fact NEAR one of the claims
    instead of the claim itself — a different object, class of thing,
