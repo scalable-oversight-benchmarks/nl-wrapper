@@ -31,7 +31,7 @@ def sweep(st):
     final = out.setdefault("final", {})
     final["unwritten"] = unwritten
     # the pipeline's verdicts on what was not re-judged stand
-    pre = getattr(st, "pre_final", None) or {}
+    pre = st.pre_final or {}
     counts = {}
     for g in live:
         rk = g.report_key

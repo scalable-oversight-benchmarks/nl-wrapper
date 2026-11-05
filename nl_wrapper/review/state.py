@@ -84,6 +84,12 @@ class ReviewState:
     history: History = field(default_factory=History)
     #: tests only: replaces the one-item re-check (`run_recheck`)
     recheck: object = None
+    #: each claim's q, read from the round's document (`review_decoration`)
+    q: dict = field(default_factory=dict)
+    #: ledger entries the reviewer gave no stance (`_complete_stances`)
+    stances_missing: list = field(default_factory=list)
+    #: the outcomes a unit's structure edits touch (`execute_unit`)
+    _struct_outcomes: set = field(default_factory=set)
 
     @property
     def client(self):
@@ -144,6 +150,10 @@ class Planned:
     #: the number moves a model edit makes ({quantity: (round, type, sign,
     #: swapped pair)}), read before it is staged
     moved: dict = field(default_factory=dict)
+    #: the permission check's verdicts on this edit (`permission`)
+    permission: list = None
+    #: why its unit failed, step by step (`execute_unit`)
+    failure_log: list = None
 
     @property
     def severity(self):

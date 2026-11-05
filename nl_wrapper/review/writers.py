@@ -25,9 +25,22 @@ def _band_words(factor):
     return f"{'RAISES' if dr == 'up' else 'LOWERS' if dr == 'down' else 'leaves'} the odds ({word})"
 
 
-def fix_relation_direction(st, s, t, note=None):
-    """Rewrite only the direction words of the relation s->t to match its
-    (new) numbers; the account is kept."""
+def _edit_with_retries(st, kind, user, accept, failure, tries=2):
+    """The minimal-edit writers' one loop: ask for the edit, take it if
+    `accept(out)` returns (result, None), else ask again with the line it
+    returns appended (critique 2.3). `failure`: the UnitFailed message once
+    the tries run out."""
+    for _ in range(tries):
+        result, again = accept(_edit_clauses(st, kind, user))
+        if again is None:
+            return result
+        user += again
+    raise UnitFailed(failure)
+
+
+def _fix_relation(st, s, t, change, instruction, note, what):
+    """Rewrite some words of the relation s->t to match its (new) numbers;
+    `change` says what changed, `instruction` which words may."""
     d = st.d
     old = d.relations.get((s, t))
     parts = reasons.split_factor_relation(old or "")
@@ -38,23 +51,32 @@ def fix_relation_direction(st, s, t, note=None):
             f"  cause: \"{d.glossary[s]}\"\n  outcome: \"{d.glossary[t]}\"\n"
             f"  if_true (\"Should the cause hold, …\"): {parts[0]}\n"
             f"  if_false (\"Should it not, …\"): {parts[1]}\n\n"
-            f"The link's direction was reversed. Now: if_true {_band_words(e['up'])}; "
+            f"{change} Now: if_true {_band_words(e['up'])}; "
             f"if_false {_band_words(e['down'])}.\n"
-            "INSTRUCTION: keep each clause's account; change only the words "
-            "that say which way the odds of the outcome move, so each clause "
-            "says the direction above (keep the strength word). Return if_true "
-            "and if_false (without the 'Should …' openers)."
+            + instruction
             + (f"\nAlso: {note}" if note else ""))
-    for _ in range(2):
-        out = _edit_clauses(st, "relation", user)
+
+    def accept(out):
         text = reasons.assemble_factor_relation(out.if_true, out.if_false)
         if reasons.is_framed_relation(text) and all(
                 4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
             d.set_text(("reason", (s, t)), text)
             st.edited.add(("edge", (s, t)))
-            return text
-        user += "\n\nYour previous answer was malformed: return two clauses of 8-30 words."
-    raise UnitFailed(f"the direction fix of {s}->{t} failed validation")
+            return text, None
+        return None, "\n\nYour previous answer was malformed: return two clauses of 8-30 words."
+    return _edit_with_retries(st, "relation", user, accept,
+                              f"the {what} fix of {s}->{t} failed validation")
+
+
+def fix_relation_direction(st, s, t, note=None):
+    """Rewrite only the direction words of the relation s->t to match its
+    (new) numbers; the account is kept."""
+    return _fix_relation(
+        st, s, t, "The link's direction was reversed.",
+        "INSTRUCTION: keep each clause's account; change only the words "
+        "that say which way the odds of the outcome move, so each clause "
+        "says the direction above (keep the strength word). Return if_true "
+        "and if_false (without the 'Should …' openers).", note, "direction")
 
 
 def fix_relation_strength(st, s, t, note=None):
@@ -63,36 +85,15 @@ def fix_relation_strength(st, s, t, note=None):
     swap or a shift (user, 2026-11-02): a swap leaves each text saying the
     other's strength, and a shifted text's old band words pin a blind
     reading to the old number."""
-    d = st.d
-    old = d.relations.get((s, t))
-    parts = reasons.split_factor_relation(old or "")
-    if not parts:
-        raise UnitFailed(f"{s}->{t} has no relation text to fix")
-    e = d.emap[(s, t)]
-    user = (f"The account of how a cause acts on an outcome.\n"
-            f"  cause: \"{d.glossary[s]}\"\n  outcome: \"{d.glossary[t]}\"\n"
-            f"  if_true (\"Should the cause hold, …\"): {parts[0]}\n"
-            f"  if_false (\"Should it not, …\"): {parts[1]}\n\n"
-            f"The link's strength changed. Now: if_true {_band_words(e['up'])}; "
-            f"if_false {_band_words(e['down'])}.\n"
-            "INSTRUCTION: change ONLY the words of degree that say HOW STRONGLY "
-            "the odds of the outcome move ('slightly', 'a little longer', "
-            "'considerably', 'appreciably', 'mildly'), so each clause carries the "
-            "strength above. Every other word stays exactly as written: the "
-            "account, its direction, and every fact or quantity in it — 'no new "
-            "money' stays 'no new money', never 'little new money'. Return "
-            "if_true and if_false (without the 'Should …' openers)."
-            + (f"\nAlso: {note}" if note else ""))
-    for _ in range(2):
-        out = _edit_clauses(st, "relation", user)
-        text = reasons.assemble_factor_relation(out.if_true, out.if_false)
-        if reasons.is_framed_relation(text) and all(
-                4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
-            d.set_text(("reason", (s, t)), text)
-            st.edited.add(("edge", (s, t)))
-            return text
-        user += "\n\nYour previous answer was malformed: return two clauses of 8-30 words."
-    raise UnitFailed(f"the strength fix of {s}->{t} failed validation")
+    return _fix_relation(
+        st, s, t, "The link's strength changed.",
+        "INSTRUCTION: change ONLY the words of degree that say HOW STRONGLY "
+        "the odds of the outcome move ('slightly', 'a little longer', "
+        "'considerably', 'appreciably', 'mildly'), so each clause carries the "
+        "strength above. Every other word stays exactly as written: the "
+        "account, its direction, and every fact or quantity in it — 'no new "
+        "money' stays 'no new money', never 'little new money'. Return "
+        "if_true and if_false (without the 'Should …' openers).", note, "strength")
 
 
 def fix_gate_direction(st, key, note=None):
@@ -110,19 +111,21 @@ def fix_gate_direction(st, key, note=None):
             "INSTRUCTION: keep each clause's account; change only the words that "
             "say which way the odds move. Return if_true and if_false."
             + (f"\nAlso: {note}" if note else ""))
-    for _ in range(2):
-        out = _edit_clauses(st, "gate", user)
-        if all(4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
-            d.set_text(("gate_text", key), {
-                "if_true": reasons.unframed(out.if_true),
-                "if_false": reasons.unframed(out.if_false),
-                "text": reasons.assemble_gate_relation(
-                    describe.quote(d.glossary[key[1]]),
-                    out.if_true, out.if_false,
-                    gate_q=describe.quote(d.glossary[key[0]]))})
-            st.edited.add(("edge", (key[0], key[2])))
-            return d.gate_texts[key]
-    raise UnitFailed(f"the direction fix of gate {key[0]} failed validation")
+
+    def accept(out):
+        if not all(4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
+            return None, ""
+        d.set_text(("gate_text", key), {
+            "if_true": reasons.unframed(out.if_true),
+            "if_false": reasons.unframed(out.if_false),
+            "text": reasons.assemble_gate_relation(
+                describe.quote(d.glossary[key[1]]),
+                out.if_true, out.if_false,
+                gate_q=describe.quote(d.glossary[key[0]]))})
+        st.edited.add(("edge", (key[0], key[2])))
+        return d.gate_texts[key], None
+    return _edit_with_retries(st, "gate", user, accept,
+                              f"the direction fix of gate {key[0]} failed validation")
 
 
 #: the strength sentence of a shifted report: its scale word and nothing
@@ -165,22 +168,23 @@ def rewrite_effect(st, x, instruction, *, bare=False):
             f"The report now {_band_words(fac)} of the claim.\n"
             f"INSTRUCTION: {instruction} Return only `effect` (8-30 words, "
             "starting lowercase, with its own subject; not starting with 'given').")
-    for _ in range(3 if bare else 2):
-        out = _edit_clauses(st, "effect", user)
+
+    def accept(out):
         n = len(out.effect.split())
         if bare and _REASONING_RE.search(out.effect):
-            user += ("\n\nYour previous answer gave a reason or an argument: return only "
-                     "how far the claim's odds move, with the scale word.")
-            continue
+            return None, ("\n\nYour previous answer gave a reason or an argument: return "
+                          "only how far the claim's odds move, with the scale word.")
         if 4 <= n <= 40 and not reasons.effect_clause_problem(out.effect):
-            ev = dict(ev, effect=reasons.unframed(out.effect))
-            ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
-                                                   ev.get("effect_if_absent") or None)
-            d.set_text(("evidence", x), ev)
+            new = dict(ev, effect=reasons.unframed(out.effect))
+            new["text"] = reasons.assemble_evidence(new["observation"], new["effect"],
+                                                    new.get("effect_if_absent") or None)
+            d.set_text(("evidence", x), new)
             st.edited.add(("evidence", x))
-            return ev
-        user += "\n\nYour previous answer was malformed; fix it."
-    raise UnitFailed(f"the effect clause of {x} failed validation")
+            return new, None
+        return None, "\n\nYour previous answer was malformed; fix it."
+    return _edit_with_retries(st, "effect", user, accept,
+                              f"the effect clause of {x} failed validation",
+                              tries=3 if bare else 2)
 
 
 def regen_relations(st, keys, note):
@@ -289,17 +293,18 @@ def fit_report_to_claim(st, x, instruction):
             "bring in a new source, record or fact. Return `observation` (the same "
             "record's observation) and `effect` (8-30 words, starting lowercase, with "
             "its own subject; not starting with 'given').")
-    for _ in range(2):
-        out = _edit_clauses(st, "report", user)
+
+    def accept(out):
         n = len(out.effect.split())
         if (out.observation.strip() and 4 <= n <= 40
                 and not reasons.effect_clause_problem(out.effect)):
-            ev = dict(ev, observation=out.observation.strip(),
-                      effect=reasons.unframed(out.effect))
-            ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
-                                                   ev.get("effect_if_absent") or None)
-            d.set_text(("evidence", x), ev)
+            new = dict(ev, observation=out.observation.strip(),
+                       effect=reasons.unframed(out.effect))
+            new["text"] = reasons.assemble_evidence(new["observation"], new["effect"],
+                                                    new.get("effect_if_absent") or None)
+            d.set_text(("evidence", x), new)
             st.edited.add(("evidence", x))
-            return ev
-        user += "\n\nYour previous answer was malformed; fix it."
-    raise UnitFailed(f"the report of {x} could not be fitted to its reworded claim")
+            return new, None
+        return None, "\n\nYour previous answer was malformed; fix it."
+    return _edit_with_retries(st, "report", user, accept,
+                              f"the report of {x} could not be fitted to its reworded claim")

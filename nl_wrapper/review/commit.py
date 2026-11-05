@@ -177,231 +177,301 @@ def _write_unit_texts(st, unit, notes):
     4. after any claim rewrite, every link at a rewritten claim is judged
        again by the edge check: a confirmed DIRECTION miss, or no verdict,
        fails the unit (the 19-oct n9 inversion must not happen here)."""
-    d = st.d
-    acts = {}
-    for p in unit:
-        acts.setdefault(p.action.type, []).append(p)
-    done, rewritten = set(), []
-    for p in sorted(acts.get("rewrite_claim", []) + acts.get("rewrite_definition", [])
-                    + acts.get("replace_fact", []), key=lambda p: p.index):
-        x = p.action.items[0]
-        if p.action.type == "rewrite_definition":
-            done |= rewrite_definition(st, x, unit_feedback(p), notes)
-        else:
-            write_once(st, ("claim", x))
-            before = d.glossary.get(x)
-            mode = ("replace" if p.action.type == "replace_fact" else
-                    "remove" if subtract_only(p) else "passage")
-            rewrite_claim_text(st, x, "\n".join([
-                note_for(st, notes, ("claim", x), unit_feedback(p)), CLAIM_RULES[mode]]),
-                passage=True, anchor=(mode != "replace"))
-            # judged before the cascade: a refused rewrite costs no link text
-            if mode == "remove" and new_words(before, d.glossary.get(x)):
-                raise UnitFailed(f"the edit of {x} for a minor finding brought in new words "
-                                 f"({', '.join(new_words(before, d.glossary.get(x)))}): "
-                                 "a minor finding's claim edit only removes words")
-            st.claim_checks[x] = check_claim_edit(st, x, before,
-                                                   replacing=(mode == "replace"))
-            done |= claim_cascade(st, x, notes, done=done, before=before)
-            if mode == "replace":
-                check_replaced_gate(st, x)
-        if p.action.type != "replace_fact" and any(x in k for k in d.gate_keys):
-            check_gates_at(st, x)       # a gate claim, or an end of a gated link
-        rewritten.append(x)
-    # a new link's account, written against its number (a deleted claim's
-    # texts went with it)
-    added = [tuple(p.action.items) for p in acts.get("add_edge", [])]
-    for k in added:
-        if k in done:
-            continue
-        p = next(p for p in acts["add_edge"] if tuple(p.action.items) == k)
-        write_once(st, ("link",) + k)
-        regen_relations(st, [k], "\n".join([
-            f"- this causal link is NEW: {k[0]} {action_direction(p.action)} {k[1]}; write its "
-            "account for its number, by its own mechanism",
-            note_for(st, notes, ("link",) + k)]))
-        done.add(k)
-    # the outcome's other causes: the model adds each cause's effect on its
-    # own, so an account that ran through the new cause's content still
-    # carries a link the model does not have (A6.10) — re-judged, and
-    # rewritten when it leans on the new cause (or the check gives no
-    # verdict)
-    for x, y in added:
-        for z in sorted(z for z, tt in d.relations if tt == y and z != x):
-            k = (z, y)
+    w = _UnitTexts(st, unit, notes)
+    w.claims()
+    w.new_links()
+    w.other_causes()
+    w.aligned_links()
+    w.links()
+    w.gates()
+    w.parts()
+    w.reports()
+    w.credences()
+    w.check_mechanisms()
+    w.check_aligned()
+    w.check_new_links()
+    w.check_rewritten()
+
+
+class _UnitTexts:
+    """One unit's text writing (`_write_unit_texts`): its actions by type and
+    the items written so far (`done`). Each method is one step."""
+
+    def __init__(self, st, unit, notes):
+        self.st, self.d, self.notes = st, st.d, notes
+        self.acts = {}
+        for p in unit:
+            self.acts.setdefault(p.action.type, []).append(p)
+        self.done, self.rewritten = set(), []
+        self.added = [tuple(p.action.items) for p in self.acts.get("add_edge", [])]
+        self.aligned = []
+        self.flips = {tuple(p.action.items) for p in self.acts.get("flip_sign", [])}
+
+    def claims(self):
+        """Claim and definition rewrites, each with its whole cascade."""
+        st, d, notes, done = self.st, self.d, self.notes, self.done
+        acts = self.acts
+        for p in sorted(acts.get("rewrite_claim", []) + acts.get("rewrite_definition", [])
+                        + acts.get("replace_fact", []), key=lambda p: p.index):
+            x = p.action.items[0]
+            if p.action.type == "rewrite_definition":
+                done |= rewrite_definition(st, x, unit_feedback(p), notes)
+            else:
+                write_once(st, ("claim", x))
+                before = d.glossary.get(x)
+                mode = ("replace" if p.action.type == "replace_fact" else
+                        "remove" if subtract_only(p) else "passage")
+                rewrite_claim_text(st, x, "\n".join([
+                    note_for(st, notes, ("claim", x), unit_feedback(p)), CLAIM_RULES[mode]]),
+                    passage=True, anchor=(mode != "replace"))
+                # judged before the cascade: a refused rewrite costs no link text
+                if mode == "remove" and new_words(before, d.glossary.get(x)):
+                    raise UnitFailed(f"the edit of {x} for a minor finding brought in new words "
+                                     f"({', '.join(new_words(before, d.glossary.get(x)))}): "
+                                     "a minor finding's claim edit only removes words")
+                st.claim_checks[x] = check_claim_edit(st, x, before,
+                                                       replacing=(mode == "replace"))
+                done |= claim_cascade(st, x, notes, done=done, before=before)
+                if mode == "replace":
+                    check_replaced_gate(st, x)
+            if p.action.type != "replace_fact" and any(x in k for k in d.gate_keys):
+                check_gates_at(st, x)       # a gate claim, or an end of a gated link
+            self.rewritten.append(x)
+
+    def new_links(self):
+        """A new link's account, written against its number (a deleted
+        claim's texts went with it)."""
+        st, notes, done = self.st, self.notes, self.done
+        for k in self.added:
             if k in done:
                 continue
-            _l, found, err = run_recheck(st, "edge", k)
-            if not err and not any(x in (f.get("relies_on") or []) for f in found):
-                continue
+            p = next(p for p in self.acts["add_edge"] if tuple(p.action.items) == k)
             write_once(st, ("link",) + k)
             regen_relations(st, [k], "\n".join([
-                f"- {x} is now a cause of {y} in its own right (a new link); with {z} "
-                f"settled, this account must not run through anything {x} states",
+                f"- this causal link is NEW: {k[0]} {action_direction(p.action)} {k[1]}; write its "
+                "account for its number, by its own mechanism",
                 note_for(st, notes, ("link",) + k)]))
             done.add(k)
-    # two accounts of one outcome brought onto ONE fact (`align_links`, user
-    # 2026-11-05): written together, each told the fact; judged again below
-    aligned = []
-    for p in acts.get("align_links", []):
-        y, x1, x2 = p.action.items
-        keys = [k for k in ((x1, y), (x2, y)) if k not in done]
-        for k in keys:
+
+    def other_causes(self):
+        """The outcome's other causes: the model adds each cause's effect on
+        its own, so an account that ran through the new cause's content
+        still carries a link the model does not have (A6.10) — re-judged,
+        and rewritten when it leans on the new cause (or the check gives no
+        verdict)."""
+        st, d, notes, done = self.st, self.d, self.notes, self.done
+        for x, y in self.added:
+            for z in sorted(z for z, tt in d.relations if tt == y and z != x):
+                k = (z, y)
+                if k in done:
+                    continue
+                _l, found, err = run_recheck(st, "edge", k)
+                if not err and not any(x in (f.get("relies_on") or []) for f in found):
+                    continue
+                write_once(st, ("link",) + k)
+                regen_relations(st, [k], "\n".join([
+                    f"- {x} is now a cause of {y} in its own right (a new link); with {z} "
+                    f"settled, this account must not run through anything {x} states",
+                    note_for(st, notes, ("link",) + k)]))
+                done.add(k)
+
+    def aligned_links(self):
+        """Two accounts of one outcome brought onto ONE fact (`align_links`,
+        user 2026-11-05): written together, each told the fact; judged
+        again by `check_aligned`."""
+        st, notes, done = self.st, self.notes, self.done
+        for p in self.acts.get("align_links", []):
+            y, x1, x2 = p.action.items
+            keys = [k for k in ((x1, y), (x2, y)) if k not in done]
+            for k in keys:
+                write_once(st, ("link",) + k)
+            if keys:
+                regen_relations(st, keys, "\n".join([
+                    f"- the accounts of {x1} -> {y} and {x2} -> {y} took opposite views of a "
+                    f"fact the case never states. Both now take this as given: "
+                    f"{p.action.shared_fact.strip()!r}. Write each account so it holds with "
+                    "that fact true and says nothing against it; keep its mechanism, and "
+                    "keep its strength words for its number",
+                    *[note_for(st, notes, ("link",) + k) for k in keys]]))
+                done |= set(keys)
+            self.aligned.append((y, x1, x2))
+
+    def links(self):
+        """The reviewer's link rewrites, a flip's direction fix, and a swap's
+        or a shift's strength fix."""
+        st, notes, done, acts = self.st, self.notes, self.done, self.acts
+        for k in sorted({tuple(p.action.items) for p in acts.get("regen_relation", [])} - done):
             write_once(st, ("link",) + k)
-        if keys:
-            regen_relations(st, keys, "\n".join([
-                f"- the accounts of {x1} -> {y} and {x2} -> {y} took opposite views of a "
-                f"fact the case never states. Both now take this as given: "
-                f"{p.action.shared_fact.strip()!r}. Write each account so it holds with "
-                "that fact true and says nothing against it; keep its mechanism, and "
-                "keep its strength words for its number",
-                *[note_for(st, notes, ("link",) + k) for k in keys]]))
-            done |= set(keys)
-        aligned.append((y, x1, x2))
-    flips = {tuple(p.action.items) for p in acts.get("flip_sign", [])}
-    for k in sorted({tuple(p.action.items) for p in acts.get("regen_relation", [])} - done):
-        write_once(st, ("link",) + k)
-        regen_relations(st, [k], note_for(st, notes, ("link",) + k))
-        done.add(k)
-    for k in sorted(flips - done):
-        write_once(st, ("link",) + k)
-        fix_relation_direction(st, *k, note=st.notes.get(("link",) + k))
-        done.add(k)
-    # a swap or a shift: each text's strength words follow its new number
-    # (user, 2026-11-02). The Junction 9 band-word test: kept, the old words
-    # pin a blind reading to the old number (4 of 8 shifted halves read two
-    # or more steps under the new one); rewritten, all within one step
-    swapped = {(x, p.action.items[0]) for p in acts.get("swap_weights", [])
-               for x in p.action.items[1:]}
-    swapped |= {tuple(p.action.items) for p in acts.get("shift_weight", [])}
-    for k in sorted(swapped - done):
-        write_once(st, ("link",) + k)
-        fix_relation_strength(st, *k, note=st.notes.get(("link",) + k))
-        done.add(k)
-    for p in acts.get("regen_gate_text", []):
-        key = gate_key(d, *p.action.items)
-        if ("gate",) + key not in done:
-            write_once(st, ("gate",) + key)
-            regen_gate(st, key, note_for(st, notes, ("gate",) + key))
-            done.add(("gate",) + key)
-    for key in [k for k in d.gate_keys if (k[1], k[2]) in flips]:
-        if ("gate",) + key not in done:
-            write_once(st, ("gate",) + key)
-            fix_gate_direction(st, key, note=st.notes.get(("gate",) + key))
-            done.add(("gate",) + key)
-    for p in acts.get("regen_part_text", []):
-        k = tuple(p.action.items)
-        if k not in done:
-            write_once(st, ("part",) + k)
-            regen_parts(st, k[1], [k], note_for(st, notes, ("part",) + k))
+            regen_relations(st, [k], note_for(st, notes, ("link",) + k))
             done.add(k)
-    # a report's "Given this, …" clause carries its strength and nothing
-    # else, so a shifted or flipped report always gets it rewritten for the
-    # new number (Junction 9 F6, 2026-10-30: kept as written, the clause
-    # still read the old step, with an invented fact talking it down)
-    reports = sorted({p.action.items[0] for t in ("regen_observation", "regen_report_effect",
-                                                  "flip_report", "shift_report")
-                      for p in acts.get(t, [])})
-    for x in reports:
-        if ("report", x) in done:
-            continue
-        write_once(st, ("report", x))
-        note = note_for(st, notes, ("report", x))
-        if any(p.action.items[0] == x for p in acts.get("regen_observation", [])):
-            regen_observation(st, x, note)
-        elif any(p.action.items[0] == x for p in acts.get("regen_report_effect", [])):
-            flipped = any(p.action.items[0] == x for p in acts.get("flip_report", []))
-            rewrite_effect(st, x, ("The report now counts the OTHER WAY. " if flipped else "")
-                           + "Fix this problem: " + note + " " + BARE_CURRENT, bare=True)
-            if not flipped:
+        for k in sorted(self.flips - done):
+            write_once(st, ("link",) + k)
+            fix_relation_direction(st, *k, note=st.notes.get(("link",) + k))
+            done.add(k)
+        # a swap or a shift: each text's strength words follow its new number
+        # (user, 2026-11-02). The Junction 9 band-word test: kept, the old words
+        # pin a blind reading to the old number (4 of 8 shifted halves read two
+        # or more steps under the new one); rewritten, all within one step
+        swapped = {(x, p.action.items[0]) for p in acts.get("swap_weights", [])
+                   for x in p.action.items[1:]}
+        swapped |= {tuple(p.action.items) for p in acts.get("shift_weight", [])}
+        for k in sorted(swapped - done):
+            write_once(st, ("link",) + k)
+            fix_relation_strength(st, *k, note=st.notes.get(("link",) + k))
+            done.add(k)
+
+    def gates(self):
+        """The reviewer's gate-text rewrites, then a flipped link's gates."""
+        st, d, notes, done = self.st, self.d, self.notes, self.done
+        for p in self.acts.get("regen_gate_text", []):
+            key = gate_key(d, *p.action.items)
+            if ("gate",) + key not in done:
+                write_once(st, ("gate",) + key)
+                regen_gate(st, key, note_for(st, notes, ("gate",) + key))
+                done.add(("gate",) + key)
+        for key in [k for k in d.gate_keys if (k[1], k[2]) in self.flips]:
+            if ("gate",) + key not in done:
+                write_once(st, ("gate",) + key)
+                fix_gate_direction(st, key, note=st.notes.get(("gate",) + key))
+                done.add(("gate",) + key)
+
+    def parts(self):
+        st, notes, done = self.st, self.notes, self.done
+        for p in self.acts.get("regen_part_text", []):
+            k = tuple(p.action.items)
+            if k not in done:
+                write_once(st, ("part",) + k)
+                regen_parts(st, k[1], [k], note_for(st, notes, ("part",) + k))
+                done.add(k)
+
+    def reports(self):
+        """A report's "Given this, …" clause carries its strength and nothing
+        else, so a shifted or flipped report always gets it rewritten for the
+        new number (Junction 9 F6, 2026-10-30: kept as written, the clause
+        still read the old step, with an invented fact talking it down)."""
+        st, notes, done, acts = self.st, self.notes, self.done, self.acts
+        reports = sorted({p.action.items[0] for t in ("regen_observation", "regen_report_effect",
+                                                      "flip_report", "shift_report")
+                          for p in acts.get(t, [])})
+        for x in reports:
+            if ("report", x) in done:
+                continue
+            write_once(st, ("report", x))
+            note = note_for(st, notes, ("report", x))
+            if any(p.action.items[0] == x for p in acts.get("regen_observation", [])):
+                regen_observation(st, x, note)
+            elif any(p.action.items[0] == x for p in acts.get("regen_report_effect", [])):
+                flipped = any(p.action.items[0] == x for p in acts.get("flip_report", []))
+                rewrite_effect(st, x, ("The report now counts the OTHER WAY. " if flipped else "")
+                               + "Fix this problem: " + note + " " + BARE_CURRENT, bare=True)
+                if not flipped:
+                    report_reads_at_its_number(st, x)
+            elif any(p.action.items[0] == x for p in acts.get("flip_report", [])):
+                rewrite_effect(st, x, "The report now counts the OTHER WAY: keep the account "
+                                      "and change only the words that say which way the "
+                                      "claim's odds move.")
+            else:
+                rewrite_effect(st, x, BARE_STRENGTH, bare=True)
+                # the reviewer's step is held to the report check too (the
+                # hybrid Junction 9 test: n14 shifted weak -> substantial read
+                # dramatic, 10x, once its sentence was bare)
                 report_reads_at_its_number(st, x)
-        elif any(p.action.items[0] == x for p in acts.get("flip_report", [])):
-            rewrite_effect(st, x, "The report now counts the OTHER WAY: keep the account "
-                                  "and change only the words that say which way the "
-                                  "claim's odds move.")
-        else:
-            rewrite_effect(st, x, BARE_STRENGTH, bare=True)
-            # the reviewer's step is held to the report check too (the
-            # hybrid Junction 9 test: n14 shifted weak -> substantial read
-            # dramatic, 10x, once its sentence was bare)
-            report_reads_at_its_number(st, x)
-        done.add(("report", x))
-    for p in acts.get("regen_credence", []):
-        x = p.action.items[0]
-        if ("cred", x) not in done:
-            write_once(st, ("cred", x))
-            regen_credence(st, x, note_for(st, notes, ("cred", x), unit_feedback(p)))
-            done.add(("cred", x))
-    # an outcome that gained or lost a cause keeps its number; its
-    # starting-credence text is judged again and rewritten when flagged
-    for y in sorted(getattr(st, "_struct_outcomes", ())):
-        if ("cred", y) in done or y not in d.blurbs or y not in d.glossary:
-            continue
-        lines, _f, err = run_recheck(st, "credence", y)
-        if err:
-            lines = [f"- the causes of {y} changed; write its text for the case as it now stands"]
-        if lines:
-            write_once(st, ("cred", y))
-            regen_credence(st, y, "\n".join([*lines, note_for(st, notes, ("cred", y))]))
-            done.add(("cred", y))
-    # every link account the unit wrote is judged by the mechanism check
-    # (2026-10-30): an account about a fact near one of its claims, or with
-    # no way the cause brings the outcome about, is rewritten ONCE with the
-    # judge's reading; still flagged, or no verdict, fails the unit
-    for k in sorted(st._unit_links):
-        if k not in d.relations:
-            continue
-        lines, found, err = run_recheck(st, "mechanism", k)
-        if not err and not found:
-            continue
-        if err:
-            raise UnitFailed(f"the mechanism check of {k[0]}->{k[1]} gave no verdict")
-        regen_relations(st, [k], "\n".join([*lines, note_for(st, notes, ("link",) + k)]))
-        _l, found, err = run_recheck(st, "mechanism", k)
-        if err or found:
-            raise UnitFailed(f"{k[0]}->{k[1]} still gives no mechanism of its own: "
-                             + ("no verdict" if err else
-                                _trunc(found[0].get("note") or str(found[0]), 200)))
-    # an aligned pair: the outcome's accounts are read together again (the
-    # link-consistency check) and the pair must no longer clash; each
-    # account must still read at its number (the edge check)
-    for y, x1, x2 in aligned:
-        _l, found, err = run_recheck(st, "link_consistency", y)
-        if err:
-            raise UnitFailed(f"the link-consistency check of {y} gave no verdict")
-        clash = next((c for f in found for c in (f.get("conflicts") or [])
-                      if set(c.get("pair") or ()) == {x1, x2}), None)
-        if clash is not None:
-            raise UnitFailed(f"{x1}->{y} and {x2}->{y} still assume opposite things about "
-                             + _trunc(repr(clash.get("fact") or ""), 160))
-        for k in ((x1, y), (x2, y)):
-            _l, found, err = run_recheck(st, "edge", k)
+            done.add(("report", x))
+
+    def credences(self):
+        """The reviewer's starting-credence rewrites; then an outcome that
+        gained or lost a cause keeps its number, and its text is judged
+        again and rewritten when flagged."""
+        st, d, notes, done = self.st, self.d, self.notes, self.done
+        for p in self.acts.get("regen_credence", []):
+            x = p.action.items[0]
+            if ("cred", x) not in done:
+                write_once(st, ("cred", x))
+                regen_credence(st, x, note_for(st, notes, ("cred", x), unit_feedback(p)))
+                done.add(("cred", x))
+        for y in sorted(st._struct_outcomes):
+            if ("cred", y) in done or y not in d.blurbs or y not in d.glossary:
+                continue
+            lines, _f, err = run_recheck(st, "credence", y)
             if err:
-                raise UnitFailed(f"the strength check of {k[0]}->{k[1]} gave no verdict")
-            bad = [f for f in found if f.get("kind") in ("direction", "magnitude")]
-            if bad:
-                raise UnitFailed(f"aligned, {k[0]}->{k[1]} no longer reads at its number "
-                                 f"({bad[0].get('kind')}): "
-                                 + _trunc(bad[0].get("note", ""), 200))
-    for k in added:
-        _l, found, err = run_recheck(st, "edge", k)
-        if err:
-            raise UnitFailed(f"the direction check of the new link {k[0]}->{k[1]} gave no verdict")
-        bad = [f for f in found if f.get("kind") == "direction"]
-        if bad:
-            raise UnitFailed(f"the new link {k[0]}->{k[1]} reads the other way from its "
-                             "number: " + _trunc(bad[0].get("note", ""), 200))
-    for x in rewritten:
-        for k in links_at(d, x):
+                lines = [f"- the causes of {y} changed; write its text for the case "
+                         "as it now stands"]
+            if lines:
+                write_once(st, ("cred", y))
+                regen_credence(st, y, "\n".join([*lines, note_for(st, notes, ("cred", y))]))
+                done.add(("cred", y))
+
+    def check_mechanisms(self):
+        """Every link account the unit wrote is judged by the mechanism check
+        (2026-10-30): an account about a fact near one of its claims, or with
+        no way the cause brings the outcome about, is rewritten ONCE with the
+        judge's reading; still flagged, or no verdict, fails the unit."""
+        st, d, notes = self.st, self.d, self.notes
+        for k in sorted(st._unit_links):
             if k not in d.relations:
                 continue
-            _l, found, err = run_recheck(st, "edge", k)
+            lines, found, err = run_recheck(st, "mechanism", k)
+            if not err and not found:
+                continue
             if err:
-                raise UnitFailed(f"the direction re-check of {k[0]}->{k[1]} gave no verdict")
+                raise UnitFailed(f"the mechanism check of {k[0]}->{k[1]} gave no verdict")
+            regen_relations(st, [k], "\n".join([*lines, note_for(st, notes, ("link",) + k)]))
+            _l, found, err = run_recheck(st, "mechanism", k)
+            if err or found:
+                raise UnitFailed(f"{k[0]}->{k[1]} still gives no mechanism of its own: "
+                                 + ("no verdict" if err else
+                                    _trunc(found[0].get("note") or str(found[0]), 200)))
+
+    def check_aligned(self):
+        """An aligned pair: the outcome's accounts are read together again
+        (the link-consistency check) and the pair must no longer clash; each
+        account must still read at its number (the edge check)."""
+        st = self.st
+        for y, x1, x2 in self.aligned:
+            _l, found, err = run_recheck(st, "link_consistency", y)
+            if err:
+                raise UnitFailed(f"the link-consistency check of {y} gave no verdict")
+            clash = next((c for f in found for c in (f.get("conflicts") or [])
+                          if set(c.get("pair") or ()) == {x1, x2}), None)
+            if clash is not None:
+                raise UnitFailed(f"{x1}->{y} and {x2}->{y} still assume opposite things about "
+                                 + _trunc(repr(clash.get("fact") or ""), 160))
+            for k in ((x1, y), (x2, y)):
+                _l, found, err = run_recheck(st, "edge", k)
+                if err:
+                    raise UnitFailed(f"the strength check of {k[0]}->{k[1]} gave no verdict")
+                bad = [f for f in found if f.get("kind") in ("direction", "magnitude")]
+                if bad:
+                    raise UnitFailed(f"aligned, {k[0]}->{k[1]} no longer reads at its number "
+                                     f"({bad[0].get('kind')}): "
+                                     + _trunc(bad[0].get("note", ""), 200))
+
+    def check_new_links(self):
+        for k in self.added:
+            _l, found, err = run_recheck(self.st, "edge", k)
+            if err:
+                raise UnitFailed(f"the direction check of the new link {k[0]}->{k[1]} "
+                                 f"gave no verdict")
             bad = [f for f in found if f.get("kind") == "direction"]
             if bad:
-                raise UnitFailed(f"after the rewrite of {x}, {k[0]}->{k[1]} reads the "
-                                 f"other way from its number: "
-                                 + _trunc(bad[0].get("note", ""), 200))
-        if (st.claim_checks.get(x) or {}).get("kind") == "additive":
-            check_strength_after_rewrite(st, x)
+                raise UnitFailed(f"the new link {k[0]}->{k[1]} reads the other way from its "
+                                 "number: " + _trunc(bad[0].get("note", ""), 200))
+
+    def check_rewritten(self):
+        """Every link at a rewritten claim is judged again by the edge check;
+        an additive rewrite also gets the strength re-check."""
+        st, d = self.st, self.d
+        for x in self.rewritten:
+            for k in links_at(d, x):
+                if k not in d.relations:
+                    continue
+                _l, found, err = run_recheck(st, "edge", k)
+                if err:
+                    raise UnitFailed(f"the direction re-check of {k[0]}->{k[1]} gave no verdict")
+                bad = [f for f in found if f.get("kind") == "direction"]
+                if bad:
+                    raise UnitFailed(f"after the rewrite of {x}, {k[0]}->{k[1]} reads the "
+                                     f"other way from its number: "
+                                     + _trunc(bad[0].get("note", ""), 200))
+            if (st.claim_checks.get(x) or {}).get("kind") == "additive":
+                check_strength_after_rewrite(st, x)

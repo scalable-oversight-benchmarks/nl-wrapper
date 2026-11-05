@@ -2,7 +2,6 @@
 with its stop rule (`review_rounds`), and the last cold read."""
 import hashlib
 from pathlib import Path
-from types import SimpleNamespace
 
 from .. import causal_graph, review_issues
 from ..schemas import (
@@ -72,6 +71,44 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
     u0 = d.client.usage_total()
     d.ctx("review:setup")
     leg = legality(d)
+    step1 = _step1(st, document, pre_final, leg, progress, plan_from, cold)
+    if step1 is None:
+        return {"document": document, "pre_review_document": document,
+                "review": {"error": "the review call failed",
+                           "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
+    result, plist = step1
+    st.record_only_pairs = [tuple(p["items"]) for p in plist if p["record_only"]]
+    if report_only:
+        return _report_only(st, document, qc_report, plist, result, u0)
+    state = progress.state if progress else {}
+    planned = _edits(st, document, result, state, progress)
+    new_doc = document_text(st)                    # the case as the cold review reads it
+    swept, cold_after = _sweep_and_cold(st, new_doc, state, progress)
+    report = round_report(st, planned, pre_final, swept, cold_after)
+    st.history.rounds.append(_round_record(st, planned, report))
+    st.history.edited |= st.edited
+    st.history.edits += st.edits
+    next_doc = document_text(st, qc_final=swept.get("final"))
+    out_doc = annotate_document(next_doc, st, report, cold_after)
+    review = _review_record(st, result, plist, planned, swept, cold_after, report, u0)
+    qc_out = dict(qc_report or {})
+    qc_out["review"] = {"usage": review["usage"], "step1_verdict": result.verdict,
+                        "findings": severity_counts(result.findings),
+                        "committed": sum(p.status == "committed" for p in planned),
+                        "carried_over": sum(p.status == "carry_over" for p in planned)}
+    qc_out["round_report"] = report
+    st.say(f"review: {qc_out['review']['committed']} edit(s) committed, the cold review's "
+           f"verdict {cold_after.verdict}, {report['issues']} issue(s)")
+    return {"document": out_doc, "pre_review_document": document, "review": review,
+            "qc_report": qc_out, "markdown": render_md(review, report),
+            "next_document": next_doc}
+
+
+def _step1(st, document, pre_final, leg, progress, plan_from, cold):
+    """Step 1: the reviewer's findings and the ledger (a resumed review's,
+    or a plan read from an earlier review of this run, else the hybrid
+    review). (result, ledger), or None when the review call failed."""
+    d = st.d
     saved = (progress.data.get("step1") if progress else None) or plan_from
     if saved:
         # a resumed review, or a plan read from an earlier review of this run
@@ -87,21 +124,23 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
         d.ctx("review:1")
         result, st.hybrid = hybrid_step1(st, document, plist, leg, cold=cold)
         if result is None:
-            return {"document": document, "pre_review_document": document,
-                    "review": {"error": "the review call failed",
-                               "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
+            return None
         st.say(f"review step 1: verdict {result.verdict}, {counts_text(result.findings)}")
         st.stances_missing = _complete_stances(st, result, document, plist, leg)
     if progress and not progress.data.get("step1"):
         progress.put("step1", {"result": result.model_dump(), "ledger": plist,
                                 "stances_missing": st.stances_missing,
                                 "hybrid": st.hybrid})
-    st.record_only_pairs = [tuple(p["items"]) for p in plist if p["record_only"]]
-    if report_only:
-        return _report_only(st, document, qc_report, plist, result, u0)
+    return result, plist
+
+
+def _edits(st, document, result, state, progress):
+    """Steps 2-6: the pre-screen, the permission check and every unit's
+    edits, then the alternatives of the units that failed (or the edits a
+    resumed review saved). Returns the planned edits."""
+    d = st.d
     units, planned = prescreen(st, result)
     build_notes(st, planned)
-    state = progress.state if progress else {}
     if "post_edit" in state:
         restore_saved(st, state["post_edit"])
         planned = state["post_edit"]["planned"]
@@ -132,48 +171,56 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
     if progress and "post_edit" not in state:
         progress.put_state("post_edit", {"snap": d.snapshot(), "planned": planned,
                                          "st": {k: getattr(st, k) for k in ST_SAVED}})
-    new_doc = document_text(st)                    # the case as the cold review reads it
-    d.ctx("review:cold")
+    return planned
 
-    def saved_or(key, fn):
-        if key in state:
-            st.say(f"review: {key} reused from saved progress")
-            return state[key]
-        out = fn()
-        if progress and out is not None:
-            progress.put_state(key, out)
-        return out
+
+def _saved_or(st, state, progress, key, fn):
+    """A step's saved result when the round's progress holds it, else the
+    step run (and saved)."""
+    if key in state:
+        st.say(f"review: {key} reused from saved progress")
+        return state[key]
+    out = fn()
+    if progress and out is not None:
+        progress.put_state(key, out)
+    return out
+
+
+def _sweep_and_cold(st, new_doc, state, progress):
+    """Step 7: the sweep and the cold review of the edited case, side by
+    side. Returns (the sweep's report, the cold review)."""
+    d = st.d
+    d.ctx("review:cold")
     with ThreadPool(max_workers=2) as ex:
-        f_sweep = ex.submit(saved_or, "sweep", lambda: sweep(st))
+        f_sweep = ex.submit(_saved_or, st, state, progress, "sweep", lambda: sweep(st))
         # the last round's cold review after the edits feeds the outsider
         # issues file: it reads at high effort (COLD_KIND_LAST)
         kind = COLD_KIND_LAST if st.history.round >= st.history.of else COLD_KIND
-        f_cold = ex.submit(saved_or, "cold_review", lambda: d.try_(
+        f_cold = ex.submit(_saved_or, st, state, progress, "cold_review", lambda: d.try_(
             "cold review", lambda: run_cold_review(st.client, strip_for_cold(new_doc),
                                                    kind=kind)))
         swept, cold_after = f_sweep.result(), f_cold.result()
     if cold_after is None:
         cold_after = ColdReviewResult(verdict="unknown", findings=[])
-    report = round_report(st, planned, pre_final, swept, cold_after)
-    st.history.rounds.append(_round_record(st, planned, report))
-    st.history.edited |= st.edited
-    st.history.edits += st.edits
-    next_doc = document_text(st, qc_final=swept.get("final"))
-    out_doc = annotate_document(next_doc, st, report, cold_after)
-    u1 = d.client.usage_total()
-    review = {
+    return swept, cold_after
+
+
+def _review_record(st, result, plist, planned, swept, cold_after, report, u0):
+    """The round's review.json record."""
+    u1 = st.d.client.usage_total()
+    return {
         "step1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
                    "findings_list": [s.model_dump() for s in result.findings_list],
                    "ledger": plist,
                    "hybrid": st.hybrid,
-                   "stances_missing": getattr(st, "stances_missing", []),
+                   "stances_missing": st.stances_missing,
                    "findings": [f.model_dump() for f in result.findings],
                    "plan": [{"id": p.finding.id,
                              "action": p.action.model_dump() if p.action else None,
                              "fallback_used": p.fallback_used, "size": p.size,
                              "status": p.status, "reason": p.reason,
-                             "permission": getattr(p, "permission", None),
-                             "failure_log": getattr(p, "failure_log", None)}
+                             "permission": p.permission,
+                             "failure_log": p.failure_log}
                             for p in planned]},
         "edits": st.edits,
         "sweep": swept,
@@ -182,17 +229,6 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
         "usage": {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
                   if isinstance(u1.get(k), (int, float))},
     }
-    qc_out = dict(qc_report or {})
-    qc_out["review"] = {"usage": review["usage"], "step1_verdict": result.verdict,
-                        "findings": severity_counts(result.findings),
-                        "committed": sum(p.status == "committed" for p in planned),
-                        "carried_over": sum(p.status == "carry_over" for p in planned)}
-    qc_out["round_report"] = report
-    st.say(f"review: {qc_out['review']['committed']} edit(s) committed, the cold review's "
-           f"verdict {cold_after.verdict}, {report['issues']} issue(s)")
-    return {"document": out_doc, "pre_review_document": document, "review": review,
-            "qc_report": qc_out, "markdown": render_md(review, report),
-            "next_document": next_doc}
 
 
 def _record_dead_ends(st, planned):
@@ -313,6 +349,14 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
     last = results[-1]
     if "next_document" not in last:
         return last
+    return _close_review(d, document, qc_report, results, table, history, stopped,
+                         progress, log)
+
+
+def _close_review(d, document, qc_report, results, table, history, stopped, progress, log):
+    """After the last round: its cold read's findings confirmed, every
+    round's record joined into one, and the outsider issues file built."""
+    last = results[-1]
     u0 = d.client.usage_total()
     cold_conf = confirm_last_cold(d, last, progress, log=log)
     u1 = d.client.usage_total()
@@ -373,7 +417,7 @@ def confirm_last_cold(d, res, progress=None, log=print):
     out = {}
     if todo:
         d.ctx("review:confirm-cold")
-        ctx = SimpleNamespace(client=d.client, d=d)
+        ctx = ReviewState(d=d, doc=res["next_document"], log=log)
         out = confirm_findings(ctx, strip_for_cold(res["next_document"]), todo,
                                workers=d.workers, only=True)
         log(f"review: the last cold review's {len(todo)} critical/major finding(s): "
@@ -421,7 +465,7 @@ def _report_only(st, document, qc_report, plist, result, u0):
                    "findings_list": [s.model_dump() for s in result.findings_list],
                    "ledger": plist,
                    "hybrid": st.hybrid,
-                   "stances_missing": getattr(st, "stances_missing", []),
+                   "stances_missing": st.stances_missing,
                    "findings": [f.model_dump() for f in result.findings],
                    "plan": [{"id": p.finding.id,
                              "action": p.action.model_dump() if p.action else None,
