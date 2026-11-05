@@ -15,7 +15,7 @@ from nl_wrapper import calibration as C
 from nl_wrapper import describe as D
 from nl_wrapper.client import LLMClient
 from nl_wrapper.decoration import Decoration
-from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp
+from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp, Topic
 
 # ── from test_annotate_combined.py ─────────────────────────────────────────────────
 # Combined node+edge annotation (--annotate-edges), v6 contract:
@@ -195,7 +195,7 @@ def test_failed_pair_tolerated_prop_kept():
     result; the proposition still lands."""
     order = structure.claim_order(GRAPH)
     hyp_id, order = order[0], order[1:]
-    topic = SimpleNamespace(world="w", tone="t", hypothesis="rc")
+    topic = Topic(world="w", tone="t", hypothesis="rc", branch_hints=[])
     base = pipeline.oracle_mock(GRAPH)
     bad_edge = ("node-6", "hypothesis")
 
@@ -231,7 +231,7 @@ HYP = structure.claim_order(GRAPH)[0]
 NID = structure.claim_order(GRAPH)[-1]          # the last claim written
 
 
-TOPIC = SimpleNamespace(world="w", tone="neutral", hypothesis="claim r")
+TOPIC = Topic(world="w", tone="neutral", hypothesis="claim r", branch_hints=[])
 
 
 CASE = {n["id"]: f"claim {n['id']} holds" for n in GRAPH["nodes"]}

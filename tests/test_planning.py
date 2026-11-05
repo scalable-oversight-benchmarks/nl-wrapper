@@ -266,7 +266,7 @@ def test_open_plan_findings_become_notes_for_the_claim_writer():
         LLMClient(mock=stub), G, seed_topic={"hypothesis": "rc", "world": "w",
                                              "tone": "t"}, max_rounds=1)
     assert set(topic.slot_notes) == {"a1", "b2"}
-    assert [g.edge for g in topic.gate_hints] == ["b1->hypothesis"]
+    assert [g.edge for g in topic.gate_strands] == ["b1->hypothesis"]
     lines = "\n".join(annotate.planned_material_lines(topic, "a1"))
     assert "YOUR PLANNED MATERIAL: 'the Karvel ledger'" in lines
     assert "state the underlying fact" in lines

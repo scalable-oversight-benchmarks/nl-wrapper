@@ -24,7 +24,7 @@ def strand_map(graph, topic):
         strands.append({"label": bid, "side": b.get("side", "up")})
         for nid in b["cone"]:
             node2strand[nid] = bid
-    for u in getattr(topic, "gate_hints", []) or []:
+    for u in topic.gate_strands:
         e = next((e for e in graph["edges"]
                   if f"{e['source']}->{e['target']}" == u.edge), None)
         if e is None:

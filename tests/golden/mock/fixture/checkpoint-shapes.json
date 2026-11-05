@@ -17,7 +17,7 @@
    "branch_hints": [
     "dict"
    ],
-   "gate_hints": [
+   "gate_strands": [
     "dict"
    ],
    "hypothesis": "str",
@@ -530,7 +530,7 @@
    "branch_hints": [
     "dict"
    ],
-   "gate_hints": [
+   "gate_strands": [
     "dict"
    ],
    "hypothesis": "str",
@@ -1043,7 +1043,7 @@
    "branch_hints": [
     "dict"
    ],
-   "gate_hints": [
+   "gate_strands": [
     "dict"
    ],
    "hypothesis": "str",
@@ -1083,7 +1083,7 @@
    "branch_hints": [
     "dict"
    ],
-   "gate_hints": [
+   "gate_strands": [
     "dict"
    ],
    "hypothesis": "str",

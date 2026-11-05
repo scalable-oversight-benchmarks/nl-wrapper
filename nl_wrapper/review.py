@@ -2912,11 +2912,8 @@ def _plan_follows(st, snap):
     if not changed:
         return {}
     out = {}
-    hints = [*(getattr(d.topic, "branch_hints", None) or []),
-             *(getattr(d.topic, "gate_strands", None) or getattr(d.topic, "gate_hints", None)
-               or [])]
-    for h in hints:
-        for e in getattr(h, "slots", None) or []:
+    for h in slots.strands_of(d.topic):
+        for e in h.slots:
             if e.node_id in changed:
                 out[e.node_id] = {"before": e.entry, "after": changed[e.node_id]}
                 e.entry, e.if_false = changed[e.node_id], ""
@@ -3517,11 +3514,8 @@ _ST_SAVED = ("doc", "edits", "edited", "fitted", "written", "claim_modes", "clai
 def _apply_plan_edits(d, plan_edits):
     """Put the review's plan entries back into a reloaded topic (a resumed
     review: the topic comes from the run's checkpoint)."""
-    hints = [*(getattr(d.topic, "branch_hints", None) or []),
-             *(getattr(d.topic, "gate_strands", None) or getattr(d.topic, "gate_hints", None)
-               or [])]
-    for h in hints:
-        for e in getattr(h, "slots", None) or []:
+    for h in slots.strands_of(d.topic):
+        for e in h.slots:
             if e.node_id in plan_edits:
                 e.entry, e.if_false = plan_edits[e.node_id]["after"], ""
     d.planned = slots.entries_of(d.topic)

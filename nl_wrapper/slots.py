@@ -393,16 +393,21 @@ def sketch_lines(sk):
     return lines
 
 
+def strands_of(topic_or_plan):
+    """Every planned strand of a topic or a plan (`schemas.Topic`,
+    `schemas.BranchPlan`: the same two fields): the branch strands, then
+    the gate strands."""
+    return [*topic_or_plan.branch_hints, *topic_or_plan.gate_strands]
+
+
 def check_texts(topic_or_plan, hypothesis, hyp_id):
     """{slot: text} as the plan check reads it: each entry with what holds
     instead when it fails, so "known either way" has both sides; the
     hypothesis's own text."""
     out = {}
-    for h in (list(getattr(topic_or_plan, "branch_hints", []) or [])
-              + list(getattr(topic_or_plan, "gate_strands", None)
-                     or getattr(topic_or_plan, "gate_hints", None) or [])):
-        for e in getattr(h, "slots", []) or []:
-            alt = (getattr(e, "if_false", "") or "").strip()
+    for h in strands_of(topic_or_plan):
+        for e in h.slots:
+            alt = e.if_false.strip()
             out[e.node_id] = (f"{e.entry} [if it fails: {alt}]" if alt
                               else e.entry)
     out[hyp_id] = hypothesis
@@ -412,11 +417,8 @@ def check_texts(topic_or_plan, hypothesis, hyp_id):
 def if_false_of(topic_or_plan):
     """{slot: what holds instead when its entry fails}."""
     out = {}
-    for h in (list(getattr(topic_or_plan, "branch_hints", []) or [])
-              + list(getattr(topic_or_plan, "gate_strands", None)
-                     or getattr(topic_or_plan, "gate_hints", None) or [])):
-        out.update({e.node_id: getattr(e, "if_false", "") or ""
-                    for e in getattr(h, "slots", []) or []})
+    for h in strands_of(topic_or_plan):
+        out.update({e.node_id: e.if_false for e in h.slots})
     return out
 
 
@@ -424,11 +426,8 @@ def entries_of(topic_or_plan, hypothesis=None, hyp_id=None):
     """{slot: entry} from a plan or a topic (branch strands and gate
     strands), plus the hypothesis's own text when given."""
     out = {}
-    for h in getattr(topic_or_plan, "branch_hints", []) or []:
-        out.update({e.node_id: e.entry for e in getattr(h, "slots", []) or []})
-    for g in (getattr(topic_or_plan, "gate_strands", None)
-              or getattr(topic_or_plan, "gate_hints", None) or []):
-        out.update({e.node_id: e.entry for e in getattr(g, "slots", []) or []})
+    for h in strands_of(topic_or_plan):
+        out.update({e.node_id: e.entry for e in h.slots})
     if hypothesis is not None and hyp_id is not None:
         out[hyp_id] = hypothesis
     return out

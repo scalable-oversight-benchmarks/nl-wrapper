@@ -3,7 +3,7 @@ structured() / orchestral Agent.structured). Kept simple — no numeric/length
 constraints, which structured outputs don't support."""
 from typing import Dict, List
 
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
 
@@ -34,7 +34,7 @@ class GateHint(BaseModel):
     """One GATE STRAND: the gated link it belongs to, and one entry per
     slot."""
     # Planned at stage 1 with every strand (2026-10-27): the plan must
-    # cover every gate. Gate hints sit on `Topic.gate_hints`; their gate
+    # cover every gate. Gate hints sit on `Topic.gate_strands`; their gate
     # clusters are strands for the cluster gate and the claim writer's
     # strand-mates.
     edge: str               # "source->target" exactly as given in the prompt
@@ -151,7 +151,11 @@ class Topic(BaseModel):
     world: str              # setting / who is debating / what's at stake
     tone: str
     branch_hints: List[BranchHint]
-    gate_hints: List[GateHint] = []   # the gate strands, planned at stage 1
+    # the gate strands, planned at stage 1: the planner's own field name
+    # (`BranchPlan.gate_strands`), so a topic and a plan read alike; topics
+    # saved before the cleanup (D0) call it `gate_hints`
+    gate_strands: List[GateHint] = Field(
+        default=[], validation_alias=AliasChoices("gate_strands", "gate_hints"))
     subtopic_overlaps: List[SubtopicOverlap] = []   # audit residuals after
                                                     # the last repair round
     subtopic_argumentative: List[ArgumentativeEntry] = []   # argumentative

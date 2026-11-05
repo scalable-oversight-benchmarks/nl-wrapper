@@ -391,7 +391,7 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
                        *(f"    - {_trunc(s, 76)}"
                          for s in (getattr(h, "subtopics", []) or [])
                          if not getattr(h, "slots", None)))),
-        *(line for g in getattr(topic, "gate_hints", []) or []
+        *(line for g in topic.gate_strands
           for line in (f"  [{g.edge}/gate]",
                        *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
                          for e in getattr(g, "slots", []) or []))),

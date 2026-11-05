@@ -1832,6 +1832,6 @@ def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
                 notes.setdefault(n, []).append(ln)
     return Topic(hypothesis=hypothesis, world=world, tone=tone,
                  branch_hints=plan.branch_hints,
-                 gate_hints=list(plan.gate_strands or []),
+                 gate_strands=list(plan.gate_strands or []),
                  subtopic_argumentative=list(found["argumentative"]),
                  subtopic_rounds=rounds, slot_notes=notes)
