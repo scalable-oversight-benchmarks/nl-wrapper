@@ -1860,8 +1860,9 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
     # measure-only otherwise: a confirmed link that does not exclude is an advisory
     f = {"check": "isolation_gate", "node": "a", "confirmed": True,
          "links": [{"other": "b", "excludes": False}, {"other": "c", "excludes": True}]}
-    adv, = [x for x in stage2.measure_only(f) if x.get("advisory")]
-    exc, = [x for x in stage2.measure_only(f) if x.get("kind") == "exclusion"]
+    iso = stage2.GATE_BY_KEY["isolation_gate"]
+    adv, = [x for x in stage2.measure_only(iso, f) if x.get("advisory")]
+    exc, = [x for x in stage2.measure_only(iso, f) if x.get("kind") == "exclusion"]
     assert [x["other"] for x in adv["links"]] == ["b"] and adv["measure_only"]
     assert [x["other"] for x in exc["links"]] == ["c"] and "cannot both hold" in exc["note"]
     assert real is not fake

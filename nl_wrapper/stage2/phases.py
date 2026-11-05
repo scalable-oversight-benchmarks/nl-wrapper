@@ -189,7 +189,7 @@ class Phases:
         checks = {}
         for g, (ks, fails) in results:
             if is_measure_only(g.name):
-                fails = [x for f in fails for x in measure_only(f)]
+                fails = [x for f in fails for x in measure_only(g, f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
             fails, errs = split_judge_errors(fails)
             fails, adv = split_advisory(fails)
@@ -280,7 +280,7 @@ class Phases:
             results = [(g, futs[g.name].result()) for g in live]
         for g, (ks, fails) in results:
             if is_measure_only(g.name):
-                fails = [x for f in fails for x in measure_only(f)]
+                fails = [x for f in fails for x in measure_only(g, f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
             fails, errs = split_judge_errors(fails)
             fails, adv = split_advisory(fails)

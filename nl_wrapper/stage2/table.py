@@ -106,6 +106,9 @@ class _Gate:
     fp: object
     route: object
     enabled: object = field(default=lambda d: True)
+    # a measure-only check: which links of a confirmed finding get the one
+    # end-of-phase repair round (`measure_only`); none by default (Q30, D-38)
+    end_repair: object = field(default=lambda link: False)
 
     @property
     def report_key(self):
@@ -208,7 +211,9 @@ NODE_GATES = (
           fkey=lambda f: f.get("node"),
           fp=iso_fp,
           route=route_isolation,
-          enabled=lambda d: bool(d.iso_ctx)),
+          enabled=lambda d: bool(d.iso_ctx),
+          # two claims that CANNOT BOTH HOLD (the judgments' majority)
+          end_repair=lambda link: bool(link.get("excludes"))),
     # (a claim's drift from its stage-1 slot entry is measured on completed
     # runs by tools/plan_fidelity.py — 2026-11-05: in the run, most
     # departures it flagged were ones a plan note or a finding on the
@@ -386,17 +391,16 @@ MEASURE_ONLY_GATES = catalogue.MEASURE_ONLY_GATES
 ADVISORY_ONLY_GATES = catalogue.ADVISORY_ONLY_GATES
 
 
-def measure_only(f):
-    """A confirmed finding of a gate that never repairs, as it is reported:
-    an advisory flag marked "measure_only" — except the links of two claims
-    that CANNOT BOTH HOLD (`excludes`, decided by the judgments' majority),
-    which stay a finding of kind "exclusion": a case that allows both is
-    incoherent (s437 review, C2: a proxy poll with no station on the day
-    beside boxes carted from the polling-day hall)."""
+def measure_only(g, f):
+    """A confirmed finding of check `g`, which never repairs, as it is
+    reported: an advisory flag marked "measure_only", except the links the
+    row repairs at the end of its phase (`_Gate.end_repair`: isolation's two
+    claims that CANNOT BOTH HOLD), which stay a finding of kind "exclusion":
+    a case that allows both is incoherent (D-38)."""
     if f.get("kind") == "gate_error" or f.get("advisory"):
         return [f]
-    ex = [x for x in f.get("links") or () if x.get("excludes")]
-    rest = [x for x in f.get("links") or () if not x.get("excludes")]
+    ex = [x for x in f.get("links") or () if g.end_repair(x)]
+    rest = [x for x in f.get("links") or () if not g.end_repair(x)]
     out = []
     if ex:
         out.append({**f, "links": ex, "kind": "exclusion",
