@@ -67,7 +67,7 @@ STAGE3 = ["stage3-port-eldin", "stage3-junction9"]
 
 
 def _edited(edits):
-    """The item labels the review's edits touched (`review._item_label` of
+    """The item labels the review's edits touched (`review.item_label` of
     `History.edited`), from the recorded edits."""
     out = set()
     for e in edits:

@@ -1,0 +1,282 @@
+"""Step 2, the pre-screen: which findings become edits (`prescreen`), and the
+alternative units a finding can take (`alternative_units`)."""
+
+from ..schemas import (
+    ReviewAction,
+)
+from ..util import trunc as _trunc
+from .bands import band_index, current_band, report_band
+from .catalogue import (
+    BAND_NAMES,
+    K_SHIFT_REPORT,
+    LIMITS,
+    RECORD_ONLY_CATEGORIES,
+    STRUCTURE_EXECUTED,
+)
+from .legality import action_kind, action_size, check_action, check_proposal, touch_keys
+from .state import Planned, whole_of
+
+
+def _as_definition_rewrite(st, a):
+    """A `rewrite_claim` on a definition's whole or part is a
+    `rewrite_definition`: it gets the definition check and the part texts
+    (2026-10-26 review: a whole's rewrite left every part text on the old
+    wording)."""
+    if a.type == "rewrite_claim" and a.items:
+        x = a.items[0]
+        if x in st.d.parts_of or whole_of(st.d, x):
+            return a.model_copy(update={"type": "rewrite_definition"})
+    return a
+
+
+def _record_only(st, f):
+    """True when a finding covers both claims of a record-only pipeline
+    entry (a strand-level cluster finding): recorded, unless its edit is a
+    claim edit on the words it quotes (user, 2026-11-02: Junction 9's
+    cross-branch ties — one embankment in two branches, one headquarters
+    staff regime — were recorded every round, yet each sat in a few words
+    of one claim)."""
+    items = {i for x in f.items for i in x.split("->")}
+    return any(set(pair) <= items for pair in st.record_only_pairs)
+
+
+def gate_rewrite_for(st, a):
+    """The gate-text rewrite that always precedes a `delete_gate` (user,
+    2026-10-26): the gate's own text, rewritten with the finding as
+    feedback — does a rewrite alone fix it? None for a non-gate."""
+    g = a.items[0] if a.items else None
+    key = next((k for k in st.d.gate_keys if k[0] == g), None)
+    if key is None:
+        return None
+    return ReviewAction(type="regen_gate_text", items=[g, key[2]],
+                        rationale=("tried before the proposed deletion: can a rewrite "
+                                   "of the gate's text fix it? " + (a.rationale or "")).strip())
+
+
+def _text_alternative(st, a):
+    """The text rewrite that fits the text to the number when a number edit
+    is refused for moving the hypothesis too far: a link's account, or a
+    report's observation. None for a swap (two links)."""
+    keep = ("the number edit was refused (it moved the hypothesis too far where the "
+            "game ends): KEEP the number and write the text so it conveys the "
+            "number's direction and strength. ")
+    if a.type in ("flip_sign", "shift_weight"):
+        return ReviewAction(type="regen_relation", items=list(a.items),
+                            rationale=keep + (a.rationale or ""))
+    if a.type in ("flip_report", "shift_report"):
+        return ReviewAction(type="regen_observation", items=list(a.items),
+                            rationale=keep + (a.rationale or ""))
+    return None
+
+
+def prescreen(st, result):
+    """Choose each finding's legal action (else its fallback, else record),
+    merge actions that touch one item into units, refuse contradictions, and
+    admit units by priority within the limits. Returns (units, planned):
+    `units` is a list of lists of Planned, in execution order."""
+    planned = []
+    for i, f in enumerate(result.findings):
+        cands = []
+        pair = [(f.action, False), (f.fallback, True)]
+        if (f.fallback and f.fallback.type == "add_edge" and f.action
+                and f.action.type == "rewrite_claim"):
+            # a legal link is preferred over a claim rewrite (user,
+            # 2026-10-27): a rewrite's new words reach every claim it is
+            # held against; the rewrite stays as the runtime alternative
+            pair.reverse()
+        for a, is_fb in pair:
+            if not a or not a.type:
+                continue
+            cands.append((a, is_fb))
+            if a.type == "delete_gate":
+                # a gate-text rewrite ALWAYS runs before a gate deletion, to
+                # see whether a rewrite can fix it (user, 2026-10-26)
+                rw = gate_rewrite_for(st, a)
+                if rw is not None:
+                    cands.append((rw, True))
+        chosen, why_not, proposed = None, [], False
+        for ci, (a, is_fb) in enumerate(cands):
+            k = action_kind(a)
+            if k == "structure" and a.type in STRUCTURE_EXECUTED:
+                why = check_proposal(st, a)
+                if why is None and (f.severity or "").lower() not in ("critical", "major"):
+                    why = "structure edits need a critical or major finding"
+                if why is None and (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
+                    why = f"{f.category} findings are recorded only (advisory for now)"
+                if why is None and _record_only(st, f):
+                    why = "it compares whole branches (a strand-level cluster finding): record only"
+                if why is None:
+                    chosen = Planned(finding=f, index=i, action=a, fallback_used=is_fb,
+                                     size=action_size(st, a), reason="; ".join(why_not),
+                                     alts=[(b, fb) for b, fb in cands[ci + 1:]
+                                           if action_kind(b) != "structure"])
+                    break
+                why_not.append(f"{a.type} refused: {why}")
+                continue
+            if k == "structure":
+                why = check_proposal(st, a)
+                planned.append(Planned(finding=f, index=i, action=a, status="proposal",
+                                       reason=("legal proposal" if why is None
+                                               else f"illegal proposal: {why}"),
+                                       size=action_size(st, a), fallback_used=is_fb))
+                proposed = True
+                continue
+            a = _as_definition_rewrite(st, a)
+            why = check_action(st, a)
+            if why is None and k in ("restricted", "number") and \
+                    (f.severity or "").lower() not in ("critical", "major") and \
+                    a.type != "rewrite_claim":
+                # a minor finding changes nothing a judge concludes: the
+                # model never moves for prose (user, 2026-10-28); a claim
+                # edit that only REMOVES words is the exception (2026-11-02)
+                why = f"{k} edits need a critical or major finding"
+            if why is None and k != "record" and \
+                    (f.category or "").lower() in RECORD_ONLY_CATEGORIES:
+                why = f"{f.category} findings are recorded only (advisory for now)"
+            if why is None and k != "record" and _record_only(st, f) and \
+                    not (a.type in ("rewrite_claim", "replace_fact") and (f.quote or "").strip()):
+                why = ("it compares whole branches (a strand-level cluster finding): only a "
+                       "claim edit on the quoted words carrying the tie acts on it")
+            if why is None:
+                alts = []
+                if k == "number":
+                    # over the impact limit, the text is fitted to the
+                    # number instead: the reviewer's text fallback, else
+                    # the matching text rewrite
+                    alts = [(b, fb) for b, fb in cands[ci + 1:]
+                            if action_kind(b) not in ("number", "structure")]
+                    alts = alts or [(b, True) for b in [_text_alternative(st, a)] if b]
+                elif a.type == "regen_report_effect":
+                    # a report that reads off its number once its sentence
+                    # is bare: the reviewer's shift_report takes it over
+                    alts = [(b, fb) for b, fb in cands[ci + 1:] if b.type == "shift_report"]
+                chosen = Planned(finding=f, index=i, action=a, fallback_used=is_fb,
+                                 status="record" if k == "record" else "pending",
+                                 size=action_size(st, a), reason="; ".join(why_not),
+                                 alts=alts)
+                break
+            why_not.append(f"{a.type} refused: {why}")
+        if chosen is not None:
+            planned.append(chosen)
+        elif not proposed:
+            planned.append(Planned(finding=f, index=i, status="record",
+                                   reason="; ".join(why_not)))
+    live = [p for p in planned if p.status == "pending"]
+    # contradictions on one quantity
+    by_q = {}
+    for p in live:
+        for q, t in touch_keys(st, p.action)[1].items():
+            by_q.setdefault(q, []).append((p, t))
+    for q, entries in by_q.items():
+        if len(entries) < 2:
+            continue
+        kinds = [t for _p, t in entries]
+        bad = ("flip_sign" in kinds or "flip_report" in kinds
+               or any(t in STRUCTURE_EXECUTED for t in kinds))
+        if not bad and all(t in ("shift_weight", "shift_report") for t in kinds):
+            dirs = {(band_index(p.action.to_band) or 0) > current_band(st, q) for p, _t in entries}
+            bad = len(dirs) > 1
+        if bad:
+            for p, _t in entries:
+                p.status, p.reason = "refused", "contradictory edits on one quantity"
+    live = [p for p in planned if p.status == "pending"]
+    # merge by touched items (union-find)
+    parent = list(range(len(live)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    owner = {}
+    for i, p in enumerate(live):
+        for k in touch_keys(st, p.action)[0]:
+            if k in owner:
+                parent[find(i)] = find(owner[k])
+            else:
+                owner[k] = i
+    groups = {}
+    for i, p in enumerate(live):
+        groups.setdefault(find(i), []).append(p)
+    units = sorted(groups.values(), key=lambda u: (
+        min(p.severity for p in u), sum(p.size for p in u), min(p.index for p in u)))
+    # limits, by priority
+    used = {"number": 0, "restricted": 0, "structure": 0}
+    admitted = []
+    for u in units:
+        need = {k: sum(action_kind(p.action) == k for p in u) for k in used}
+        if all(used[k] + need[k] <= LIMITS[k] for k in used):
+            for k in used:
+                used[k] += need[k]
+            admitted.append(u)
+        else:
+            for p in u:
+                p.status, p.reason = "not_applied", "over the round's limit"
+    return admitted, planned
+
+
+def _shift_to_reading(st, x):
+    """A `shift_report` of x to the step the report check read (kept by
+    `report_reads_at_its_number`), in the report's own direction and
+    within `K_SHIFT_REPORT`; None when there is no reading to go by."""
+    f = st.report_readings.get(x)
+    ev = (st.d.graph.get("evidence") or {}).get(x) or {}
+    if not f or f <= 0 or not ev.get("lr_plus"):
+        return None
+    cur_dir, cur = report_band(ev["lr_plus"])
+    new_dir, new = report_band(f)
+    if new_dir != cur_dir or new == cur:
+        return None
+    new = cur + max(-K_SHIFT_REPORT, min(K_SHIFT_REPORT, new - cur))
+    return ReviewAction(type="shift_report", items=[x], to_band=BAND_NAMES[new],
+                        rationale=f"the report check read the report at {f:g}x once its "
+                                  "strength sentence carried strength only")
+
+
+def alternative_units(st, planned):
+    """A unit that failed hands its finding to the next legal candidate,
+    as a unit of its own, within what is left of the round's limits: a
+    model edit's (over the impact limit, a refused text, a direction miss)
+    goes to the claim rewrite an add_edge was preferred over, or to the
+    text rewrite that fits the text to a number that could not move; a
+    report whose bare strength sentence read off its number goes to a
+    `shift_report` (the reviewer's, else one to the step the check read).
+    A number edit never comes of a minor finding."""
+    used = {k: sum(p.status in ("committed", "pending") and action_kind(p.action) == k
+                   for p in planned if p.action is not None) for k in LIMITS}
+    out = []
+    for p in list(planned):
+        if p.status != "carry_over" or p.action is None:
+            continue
+        if p.action.type == "regen_report_effect":
+            # after the reviewer's own shift (if legal): one to the step the
+            # check read
+            b = _shift_to_reading(st, p.action.items[0])
+            p.alts = [*p.alts, *([(b, True)] if b is not None else [])]
+        elif p.action.type == "shift_report" and "must move" in (p.reason or ""):
+            # the shift read off its step: one to the step the check read
+            # comes first (over the impact limit, the text alternatives stay)
+            b = _shift_to_reading(st, p.action.items[0])
+            p.alts = [*([(b, True)] if b is not None else []), *p.alts]
+        if not p.alts or (action_kind(p.action) not in ("structure", "number")
+                          and p.action.type != "regen_report_effect"):
+            continue
+        for a, is_fb in p.alts:
+            a = _as_definition_rewrite(st, a)
+            k = action_kind(a)
+            if check_action(st, a) is not None or k == "record":
+                continue
+            if k == "number" and (p.finding.severity or "").lower() not in ("critical",
+                                                                             "major"):
+                continue
+            if k in used and used[k] >= LIMITS[k]:
+                continue
+            alt = Planned(finding=p.finding, index=p.index, action=a, fallback_used=is_fb,
+                          size=action_size(st, a),
+                          reason=f"after {p.action.type} failed: {_trunc(p.reason, 200)}")
+            planned.append(alt)
+            if k in used:
+                used[k] += 1
+            out.append([alt])
+            break
+    return out

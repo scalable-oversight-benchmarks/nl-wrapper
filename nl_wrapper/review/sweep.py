@@ -1,0 +1,98 @@
+"""Step 7's sweep: every pipeline check once over the reviewed graph, no
+repairs (`Decoration.rejudge`), the pipeline's verdicts carried over for
+what was not re-judged; and the documents a cold review reads."""
+import json
+
+from .. import causal_graph, describe
+from ..stage2 import (
+    CHECK_ROWS,
+    item_key,
+    item_name,
+)
+
+#: checks the sweep re-judges on EVERY item, edited or not: a claim's
+#: isolation is judged against every claim it has no link to, so an edit
+#: anywhere can change it (user, 2026-10-30)
+SWEEP_FULL_GATES = ("isolation",)
+
+
+def sweep(st):
+    """Every pipeline check ONCE over the new graph, no repairs —
+    INCREMENTAL (user, 2026-10-30): a check re-judges only the items whose
+    inputs changed since the pipeline signed them off (each check's own
+    fingerprint: the item's text and the texts its judgment reads), and
+    items the pipeline left flagged; isolation (`SWEEP_FULL_GATES`) re-judges
+    every claim. An item not re-judged keeps the pipeline's verdict: its
+    advisory flags are carried into the result, marked `carried_over`.
+    Returns the structured report (the pipeline's `final` shape under
+    "final", with `sweep`: per check, how many items were re-judged and
+    how many carried over); the pipeline's own report is left as it was."""
+    out, unwritten, live, universe, rejudge = st.d.rejudge(full=SWEEP_FULL_GATES)
+    final = out.setdefault("final", {})
+    final["unwritten"] = unwritten
+    # the pipeline's verdicts on what was not re-judged stand
+    pre = getattr(st, "pre_final", None) or {}
+    counts = {}
+    for g in live:
+        rk = g.report_key
+        kept = universe[rk] - rejudge.get(rk, set())
+        carried = 0
+        for lst in ("advisory", "remaining"):
+            for f in (pre.get(rk) or {}).get(lst) or []:
+                try:
+                    k = item_key(g.fkey(f))
+                except Exception:  # noqa: BLE001 — a malformed entry is not carried
+                    continue
+                if k in kept:
+                    final.setdefault(rk, {}).setdefault(lst, []).append(
+                        {**f, "carried_over": True})
+                    carried += 1
+        counts[rk] = {"rejudged": len(rejudge.get(rk, ())), "kept": len(kept),
+                      "flags_carried_over": carried}
+    final["sweep"] = counts
+    final["judge_failures"] = sweep_judge_failures(final)
+    return out
+
+
+def sweep_judge_failures(final):
+    """The sweep's judge calls that still failed, in stage 2's shape
+    (`final.judge_failures`: {check: [{"item", "error"}]}): reported in the
+    review's QC report, log and the runner's summary, never as issues
+    (user, 2026-11-05)."""
+    out = {}
+    for g in CHECK_ROWS:
+        errs = (final.get(g.report_key) or {}).get("gate_errors") or []
+        rows = []
+        for f in errs:
+            try:
+                item = item_name(g.fkey(f))
+            except Exception:  # noqa: BLE001 — a malformed entry is still a failure
+                item = "?"
+            rows.append({"item": item, "error": f.get("note") or f.get("error") or ""})
+        if rows:
+            out[g.report_key] = rows
+    return out
+
+
+def document_text(st, qc_final=None):
+    """The decorated document from the current state (pipeline writer)."""
+    from ..document import write_document
+    d = st.d
+    gold = describe.enrich(d.graph, d.glossary, blurbs=d.blurbs, relations=d.relations,
+                           evidence_texts=d.evidence_texts, gate_texts=d.gate_texts,
+                           constituent_texts=d.constituent_texts)
+    loaded = causal_graph.load(st.doc, hypothesis=d.hyp_id)
+    return write_document(loaded, gold, qc_final=qc_final,
+                           setting=getattr(d.topic, "world", None))
+
+
+def strip_for_cold(doc):
+    """The graph a cold review reads: no review markers and no pipeline
+    notes (`metadata.unresolved`), so it reads the case cold."""
+    j = json.loads(doc)
+    (j.get("metadata") or {}).pop("review", None)
+    for item in [*j.get("variables", []), *j.get("edges", [])]:
+        m = item.get("metadata") or {}
+        for k in ("review", "review_edited", "unresolved"):
+            m.pop(k, None)
+    return json.dumps(j, indent=2, ensure_ascii=False)

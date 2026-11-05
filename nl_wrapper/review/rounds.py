@@ -1,0 +1,453 @@
+"""The review's rounds: one round (`review_decoration`), the loop over them
+with its stop rule (`review_rounds`), and the last cold read."""
+import hashlib
+from pathlib import Path
+from types import SimpleNamespace
+
+from .. import causal_graph, review_issues
+from ..schemas import (
+    ColdReviewResult,
+    ReviewResult,
+    StanceList,
+)
+from ..util import ThreadPool
+from ..util import trunc as _trunc
+from .catalogue import ROUNDS, SIZE_CAP
+from .commit import execute_unit
+from .hybrid import (
+    COLD_KIND,
+    COLD_KIND_LAST,
+    confirm_findings,
+    confirmation_note,
+    earlier_rounds_text,
+    hybrid_step1,
+    run_cold_review,
+)
+from .ledger import counts_text, findings_list, findings_list_text, item_label, severity_counts
+from .legality import edit_sig, legality
+from .permission import permission
+from .plan import alternative_units, prescreen
+from .progress import ST_SAVED, Progress, restore_decoration, restore_saved
+from .prompts import permission_system, review_message, review_system
+from .report import (
+    annotate_document,
+    output_files,
+    render_md,
+    round_report,
+    round_row,
+    rounds_table_md,
+    sum_usage,
+)
+from .stage import build_notes
+from .state import History, ReviewState
+from .sweep import document_text, strip_for_cold, sweep, sweep_judge_failures
+
+
+def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=print,
+                      progress=None, plan_from=None, history=None, cold=None):
+    """Run ONE round of the whole-graph review on a finished decoration. `d`
+    is the live Decoration, `document` its decorated JSON, `qc_report` the
+    pipeline's structured QC report (a later round: the previous round's
+    sweep as its `final`). `progress` (a `Progress`) checkpoints the round;
+    `plan_from` (`plan_from_review`) replaces step 1, the hybrid review
+    (`hybrid_step1`); `history` is what earlier rounds left
+    (`review_rounds`; changed in place); `cold` a cold review already made of this document (the
+    previous round's, after its edits). Returns {"document",
+    "pre_review_document", "review", "qc_report", "markdown",
+    "next_document"} — `next_document` is the reviewed case without the
+    review's markers, the next round's input."""
+    n_claims = len(d.graph["nodes"])
+    if n_claims > SIZE_CAP:
+        log(f"    review skipped: {n_claims} claims > the size cap {SIZE_CAP}")
+        return {"document": document, "pre_review_document": document,
+                "review": {"skipped": f"{n_claims} claims > {SIZE_CAP}"},
+                "qc_report": qc_report}
+    d.detach_checkpoint()            # never overwrite the run's checkpoint mid-review
+    st = ReviewState(d=d, doc=document, seed=seed, log=log,
+                     history=history if history is not None else History())
+    st.fitted = set(st.history.fitted)
+    st.q = {nid: n.q for nid, n in causal_graph.load(document, hypothesis=d.hyp_id).nodes.items()}
+    pre_final = (qc_report or {}).get("final") or {}
+    st.pre_final = pre_final                       # the sweep keeps what it does not re-judge
+    u0 = d.client.usage_total()
+    d.ctx("review:setup")
+    leg = legality(d)
+    saved = (progress.data.get("step1") if progress else None) or plan_from
+    if saved:
+        # a resumed review, or a plan read from an earlier review of this run
+        result = ReviewResult.model_validate(saved["result"])
+        plist, st.stances_missing = saved["ledger"], saved["stances_missing"]
+        src = "saved progress" if saved is not plan_from else "from " + saved["source"]
+        st.say(f"review step 1 reused ({src}): verdict {result.verdict}, "
+               f"{counts_text(result.findings)}")
+        st.hybrid = saved.get("hybrid")
+    else:
+        plist = findings_list(d, pre_final)
+        st.say(f"review: {len(plist)} pipeline finding(s) in the ledger")
+        d.ctx("review:1")
+        result, st.hybrid = hybrid_step1(st, document, plist, leg, cold=cold)
+        if result is None:
+            return {"document": document, "pre_review_document": document,
+                    "review": {"error": "the review call failed",
+                               "gen_errors": d.gen_errors[-3:]}, "qc_report": qc_report}
+        st.say(f"review step 1: verdict {result.verdict}, {counts_text(result.findings)}")
+        st.stances_missing = _complete_stances(st, result, document, plist, leg)
+    if progress and not progress.data.get("step1"):
+        progress.put("step1", {"result": result.model_dump(), "ledger": plist,
+                                "stances_missing": st.stances_missing,
+                                "hybrid": st.hybrid})
+    st.record_only_pairs = [tuple(p["items"]) for p in plist if p["record_only"]]
+    if report_only:
+        return _report_only(st, document, qc_report, plist, result, u0)
+    units, planned = prescreen(st, result)
+    build_notes(st, planned)
+    state = progress.state if progress else {}
+    if "post_edit" in state:
+        restore_saved(st, state["post_edit"])
+        planned = state["post_edit"]["planned"]
+        st.say(f"review: edits reused from saved progress ({len(st.edits)} committed)")
+    elif units:
+        d.ctx("review:permission")
+        units = permission(st, permission_system(document), units, progress=progress)
+        build_notes(st, planned)
+        d.ctx("review:edits")
+        for u in units:
+            if u:
+                ok = execute_unit(st, u)
+                st.say(f"review unit [{', '.join(p.finding.id for p in u)}]: "
+                       + ("committed" if ok else f"carried over — {u[0].reason}"))
+        alts = alternative_units(st, planned)
+        if alts:
+            build_notes(st, planned)
+            d.ctx("review:permission")
+            alts = permission(st, permission_system(document), alts, progress=progress)
+            d.ctx("review:edits")
+            for u in alts:
+                if u:
+                    ok = execute_unit(st, u)
+                    st.say(f"review unit [{u[0].finding.id}, alternative {u[0].action.type}]: "
+                           + ("committed" if ok else f"carried over — {u[0].reason}"))
+        _record_dead_ends(st, planned)
+        st.history.fitted |= st.fitted
+    if progress and "post_edit" not in state:
+        progress.put_state("post_edit", {"snap": d.snapshot(), "planned": planned,
+                                         "st": {k: getattr(st, k) for k in ST_SAVED}})
+    new_doc = document_text(st)                    # the case as the cold review reads it
+    d.ctx("review:cold")
+
+    def saved_or(key, fn):
+        if key in state:
+            st.say(f"review: {key} reused from saved progress")
+            return state[key]
+        out = fn()
+        if progress and out is not None:
+            progress.put_state(key, out)
+        return out
+    with ThreadPool(max_workers=2) as ex:
+        f_sweep = ex.submit(saved_or, "sweep", lambda: sweep(st))
+        # the last round's cold review after the edits feeds the outsider
+        # issues file: it reads at high effort (COLD_KIND_LAST)
+        kind = COLD_KIND_LAST if st.history.round >= st.history.of else COLD_KIND
+        f_cold = ex.submit(saved_or, "cold_review", lambda: d.try_(
+            "cold review", lambda: run_cold_review(st.client, strip_for_cold(new_doc),
+                                                   kind=kind)))
+        swept, cold_after = f_sweep.result(), f_cold.result()
+    if cold_after is None:
+        cold_after = ColdReviewResult(verdict="unknown", findings=[])
+    report = round_report(st, planned, pre_final, swept, cold_after)
+    st.history.rounds.append(_round_record(st, planned, report))
+    st.history.edited |= st.edited
+    st.history.edits += st.edits
+    next_doc = document_text(st, qc_final=swept.get("final"))
+    out_doc = annotate_document(next_doc, st, report, cold_after)
+    u1 = d.client.usage_total()
+    review = {
+        "step1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
+                   "findings_list": [s.model_dump() for s in result.findings_list],
+                   "ledger": plist,
+                   "hybrid": st.hybrid,
+                   "stances_missing": getattr(st, "stances_missing", []),
+                   "findings": [f.model_dump() for f in result.findings],
+                   "plan": [{"id": p.finding.id,
+                             "action": p.action.model_dump() if p.action else None,
+                             "fallback_used": p.fallback_used, "size": p.size,
+                             "status": p.status, "reason": p.reason,
+                             "permission": getattr(p, "permission", None),
+                             "failure_log": getattr(p, "failure_log", None)}
+                            for p in planned]},
+        "edits": st.edits,
+        "sweep": swept,
+        "cold_review": cold_after.model_dump(),
+        "report": report,
+        "usage": {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
+                  if isinstance(u1.get(k), (int, float))},
+    }
+    qc_out = dict(qc_report or {})
+    qc_out["review"] = {"usage": review["usage"], "step1_verdict": result.verdict,
+                        "findings": severity_counts(result.findings),
+                        "committed": sum(p.status == "committed" for p in planned),
+                        "carried_over": sum(p.status == "carry_over" for p in planned)}
+    qc_out["round_report"] = report
+    st.say(f"review: {qc_out['review']['committed']} edit(s) committed, the cold review's "
+           f"verdict {cold_after.verdict}, {report['issues']} issue(s)")
+    return {"document": out_doc, "pre_review_document": document, "review": review,
+            "qc_report": qc_out, "markdown": render_md(review, report),
+            "next_document": next_doc}
+
+
+def _record_dead_ends(st, planned):
+    """The round's edits the permission check refused, or whose unit failed
+    (with no alternative committed for the finding): `DEAD_END_CAP` rounds of
+    the same edit and it is recorded, not tried again."""
+    fixed = {p.finding.id for p in planned if p.status == "committed"}
+    for p in planned:
+        if p.action is None or p.finding.id in fixed:
+            continue
+        if p.status == "carry_over" or (p.status == "refused"
+                                        and p.reason.startswith("permission refused")):
+            st.history.dead_ends.setdefault(edit_sig(p.action), []).append(
+                (st.history.round, _trunc(p.reason, 200)))
+
+
+def _round_record(st, planned, report):
+    """One round, as the next editing review reads it (`earlier_rounds_text`)."""
+    why = {p.finding.id: p.finding.why_it_misleads for p in planned}
+    return {"round": st.history.round,
+            "findings": [{**{k: r[k] for k in ("id", "severity", "category", "items",
+                                                 "action", "outcome", "reason")},
+                          "why": why.get(r["id"], "")} for r in report["step1"]],
+            "committed": len(st.edits)}
+
+
+def _settled(history, f):
+    """An earlier round's finding that `f` (a cold-review finding) restates
+    and that round left unedited for good: refused, failed, recorded, or a
+    structure proposal (same category, an item in common)."""
+    for r in history.rounds:
+        for g in r["findings"]:
+            if (g["outcome"] in ("refused", "carry_over", "record", "proposal")
+                    and (g["category"] or "").lower() == (f.category or "").lower()
+                    and set(g["items"]) & set(f.items)):
+                return True
+    return False
+
+
+def stop_reason(history, res, k, rounds):
+    """Why the review stops after round k (None: run another round)."""
+    review = res["review"]
+    cold = ColdReviewResult.model_validate(review["cold_review"])
+    open_cm = [f for f in cold.findings if (f.severity or "").lower() in ("critical", "major")]
+    if not open_cm:
+        return "the cold review after the edits raised no critical or major finding"
+    if not review.get("edits"):
+        return f"round {k} committed no edit"
+    if all(_settled(history, f) for f in open_cm):
+        return ("every critical or major finding left is one an earlier round refused, "
+                "failed or recorded")
+    if k >= rounds:
+        return f"the round cap ({rounds})"
+    return None
+
+
+def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=False,
+                  key="", log=print, plan_from=None, **kw):
+    """The review run again on its own output (user, 2026-11-02), at most
+    `rounds` times. Round k+1 reads round k's reviewed case, with round k's
+    sweep as its pipeline findings, round k's cold review after the edits
+    as its own cold review (the same Part A read of the same text), and what
+    earlier rounds did (`History`: the edits, the findings left unedited
+    and why, the moves no round may undo, the rewrite counts, the plan
+    entries the review replaced, the total impact budget). It stops after a
+    round when `stop_reason` gives one. With `out`, each round's record and
+    checkpoint go to out/round-k/ (`resume` continues from them). Returns
+    the result of the last round with every round's record: "rounds" (one
+    row each), "stopped", "earlier_rounds" (their full records) and every
+    edit."""
+    history = History(of=rounds)
+    doc, qc, cold, results, table, stopped = document, qc_report, None, [], [], None
+    for k in range(1, rounds + 1):
+        history.round = k
+        log(f"=== review round {k} (at most {rounds}) ===")
+        progress = None
+        if out is not None:
+            rdir = Path(out) / f"round-{k}"
+            rdir.mkdir(parents=True, exist_ok=True)
+            rkey = hashlib.sha256(f"{key}\n{k}\n{doc}".encode()).hexdigest()[:16]
+            progress = Progress(rdir, rkey, resume=resume, log=log)
+        done = progress.state.get("round_done") if progress else None
+        if done:
+            res, history = done["res"], done["history"]
+            history.of = rounds              # a resume may give a different cap
+            restore_decoration(d, done["snap"], history)
+            d.restore_judgments(done["judged"])
+            log(f"review round {k}: reused from saved progress")
+        else:
+            res = review_decoration(d, doc, qc, log=log, progress=progress,
+                                    plan_from=plan_from if k == 1 else None,
+                                    history=history, cold=cold, **kw)
+            if "next_document" not in res:          # skipped, or the review call failed
+                results.append(res)
+                stopped = (res["review"].get("error") or res["review"].get("skipped")
+                           or "no review")
+                break
+            if progress:
+                progress.put_state("round_done", {"res": res, "history": history,
+                                                  "snap": d.snapshot(), "judged": d.judged})
+            if out is not None:
+                for name, text in output_files(res["document"], res["review"],
+                                               res["qc_report"], res.get("markdown"),
+                                               round_no=k).items():
+                    (Path(out) / f"round-{k}" / name).write_text(text)
+        results.append(res)
+        table.append(round_row(k, res, history, d.hyp_id))
+        log(f"review round {k}: {table[-1]['committed']} edit(s) committed, "
+            f"{table[-1]['open_critical_major']} critical/major left in the cold review, "
+            f"{table[-1]['total_shift_bits']:.2f} bits moved in all")
+        stopped = stop_reason(history, res, k, rounds)
+        if stopped:
+            break
+        doc = res["next_document"]
+        qc = {"final": (res["review"].get("sweep") or {}).get("final") or {}}
+        cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
+    log(f"review: stopped after round {len(results)} — {stopped}")
+    last = results[-1]
+    if "next_document" not in last:
+        return last
+    u0 = d.client.usage_total()
+    cold_conf = confirm_last_cold(d, last, progress, log=log)
+    u1 = d.client.usage_total()
+    conf_usage = {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
+                  if isinstance(u1.get(k), (int, float))}
+    review = {**last["review"], "edits": history.edits, "rounds": table, "stopped": stopped,
+              "plan_entries": history.plan_edits,
+              "earlier_rounds": [r["review"] for r in results[:-1]],
+              "last_cold_confirmation": cold_conf}
+    qc_out = dict(qc_report or {})
+    # the review of the whole structure: the last round's report
+    qc_out["final_report"] = last["qc_report"].get("round_report")
+    qc_out["review"] = {**(last["qc_report"].get("review") or {}),
+                        "rounds": len(results), "stopped": stopped,
+                        "committed": sum(r["committed"] for r in table),
+                        "usage": sum_usage([*(r["review"]["usage"] for r in results),
+                                             conf_usage])}
+    review["usage"] = qc_out["review"]["usage"]
+    # the last sweep's failed judge calls: the report's, never issues
+    last_final = (last["review"].get("sweep") or {}).get("final") or {}
+    qc_out["judge_failures"] = (last_final.get("judge_failures")
+                                or sweep_judge_failures(last_final))
+    if qc_out["judge_failures"]:
+        log("review: WARNING: judge call(s) failed in the closing sweep, not judged: "
+            + "; ".join(f"{k} {', '.join(x['item'] for x in v)}"
+                        for k, v in qc_out["judge_failures"].items()))
+    try:
+        review["final_issues"] = review_issues.build(
+            last["document"], sweep_final=(last["review"].get("sweep") or {}).get("final"),
+            pre_review=(document, (qc_report or {}).get("final")),
+            edited={item_label(kind, ref) for kind, ref in history.edited},
+            edits=history.edits, last_round=last["review"], rnd=len(results),
+            cold=last["review"]["cold_review"]["findings"], cold_confirmation=cold_conf,
+            rounds=history.rounds)
+    except Exception as e:  # noqa: BLE001 — the outsider file never fails a review
+        log(f"review: the outsider issues file failed: {e!r}")
+        review["final_issues_error"] = repr(e)
+    md = [f"# Whole-graph review: {len(results)} round(s)", "",
+          f"Stopped: {stopped}", "", *rounds_table_md(table), ""]
+    for k, r in enumerate(results, 1):
+        md += [f"# Round {k}", "", r.get("markdown") or ""]
+    return {"document": last["document"], "pre_review_document": document, "review": review,
+            "qc_report": qc_out, "markdown": "\n".join(md)}
+
+
+def confirm_last_cold(d, res, progress=None, log=print):
+    """The last cold review's critical and major findings, confirmed as the
+    review's step 1 confirms (`confirm_findings`: two judgments, a third on
+    a split, the majority's severity) before the outsider issues file is
+    written (user, 2026-11-04: a flag only one judgment raised is not an
+    issue, and the cold review is one read). Returns {cold id: record};
+    saved in the last round's progress."""
+    if progress is not None and "cold_confirmed" in progress.state:
+        log("review: the last cold review's confirmation reused from saved progress")
+        return progress.state["cold_confirmed"]
+    cold = ColdReviewResult.model_validate(res["review"]["cold_review"])
+    todo = [f for f in cold.findings if (f.severity or "").lower() in ("critical", "major")]
+    out = {}
+    if todo:
+        d.ctx("review:confirm-cold")
+        ctx = SimpleNamespace(client=d.client, d=d)
+        out = confirm_findings(ctx, strip_for_cold(res["next_document"]), todo,
+                               workers=d.workers, only=True)
+        log(f"review: the last cold review's {len(todo)} critical/major finding(s): "
+            f"{sum(c['real'] for c in out.values())} confirmed")
+    if progress is not None:
+        progress.put_state("cold_confirmed", out)
+    return out
+
+
+def _complete_stances(st, result, document, plist, leg):
+    """Every ledger entry needs an endorse-or-dismiss stance (a ruling the
+    rubric states and code now checks): entries the review left out get ONE
+    follow-up call; whatever is still missing is returned and recorded."""
+    given = {s.ref for s in result.findings_list}
+    missing = [p for p in plist if p["ref"] not in given]
+    if not missing:
+        return []
+    extra = st.d.try_("review stances", lambda: st.client.structured(
+        kind="review_stances", schema=StanceList, system=review_system(),
+        user=(review_message(document, plist, leg, earlier_rounds_text(st.history))
+              + "\n\nNO STANCE YET — you gave no stance on these automated findings; "
+                "return endorse or dismiss, with a reason, for each:\n"
+              + findings_list_text(missing))))
+    want = {p["ref"] for p in missing}
+    if extra is not None:
+        result.findings_list += [s for s in extra.findings_list if s.ref in want]
+    left = sorted(want - {s.ref for s in result.findings_list},
+                  key=lambda r: int(r[1:]))
+    if left:
+        st.say(f"review: still no stance on {', '.join(left)} after one follow-up")
+    return left
+
+
+def _report_only(st, document, qc_report, plist, result, u0):
+    """`report_only` (spec §2; the runner's `run.end =
+    "stage3.round1.review"`): step 1 alone — the review's verdict,
+    stances and findings with the actions it WOULD take, pre-screened for
+    legality but never staged; no permission check, no sweep, no cold
+    review after edits. The document is returned unchanged."""
+    _units, planned = prescreen(st, result)
+    u1 = st.d.client.usage_total()
+    review = {
+        "report_only": True,
+        "step1": {"verdict": result.verdict, "case_map_notes": result.case_map_notes,
+                   "findings_list": [s.model_dump() for s in result.findings_list],
+                   "ledger": plist,
+                   "hybrid": st.hybrid,
+                   "stances_missing": getattr(st, "stances_missing", []),
+                   "findings": [f.model_dump() for f in result.findings],
+                   "plan": [{"id": p.finding.id,
+                             "action": p.action.model_dump() if p.action else None,
+                             "fallback_used": p.fallback_used, "size": p.size,
+                             "would_be": p.status, "reason": p.reason}
+                            for p in planned]},
+        "usage": {k: (u1.get(k, 0) - u0.get(k, 0)) for k in u1
+                  if isinstance(u1.get(k), (int, float))},
+    }
+    qc_out = dict(qc_report or {})
+    qc_out["review"] = {"report_only": True, "usage": review["usage"],
+                        "step1_verdict": result.verdict,
+                        "findings": severity_counts(result.findings)}
+    lines = ["# Whole-graph review (report only)", "",
+             f"Verdict: **{result.verdict}** · {counts_text(result.findings)}", "",
+             "## Branches", "", result.case_map_notes or "-", "", "## Findings", ""]
+    for f in result.findings:
+        a = f.action
+        band = f" → {a.to_band}" if a.to_band else ""
+        act = f"{a.type} {list(a.items)}{band}" if a.type else "-"
+        cn = confirmation_note(st, f.id)
+        lines.append(f"- **{f.id}** ({f.severity}, {f.category}) [{', '.join(f.items)}]"
+                     + (f" {{{cn}}}" if cn else "")
+                     + f": {f.why_it_misleads} — quoted: \"{f.quote}\" — would do: {act}")
+    lines += ["", "## Stances on the pipeline's findings", ""]
+    lines += [f"- {s.ref}: {s.stance} — {s.reason}" for s in result.findings_list] or ["- none"]
+    st.say(f"review (report only): verdict {result.verdict}, {counts_text(result.findings)}")
+    return {"document": document, "pre_review_document": document, "review": review,
+            "qc_report": qc_out, "markdown": "\n".join(lines) + "\n"}

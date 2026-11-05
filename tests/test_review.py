@@ -32,6 +32,20 @@ def test_band_factor_stays_in_band_and_near_the_median():
                 dist = min(math.log(rep / lo), math.log(hi / rep))
                 assert abs(math.log(f / rep)) <= dist / 2 + 1e-12
 
+def _patch(monkeypatch, name, value):
+    """Patch review's `name` wherever the package holds it: a function moved
+    into a module of nl_wrapper/review is looked up in the module that calls
+    it, so every module that imported it is patched (cleanup D6)."""
+    import importlib
+    import pkgutil
+    for m in pkgutil.iter_modules(R.__path__):
+        mod = importlib.import_module(f"nl_wrapper.review.{m.name}")
+        if hasattr(mod, name):
+            monkeypatch.setattr(mod, name, value)
+    if hasattr(R, name):
+        monkeypatch.setattr(R, name, value)
+
+
 
 def test_item_noise_is_reproducible_and_item_specific():
     a = R.band_factor(2, R.item_rng(7, "w:A->B"))
@@ -357,7 +371,7 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
     st = _state(plain_run, tmp_path)
     whole, parts = next(iter(st.d.parts_of.items()))
     leaf = next(n["id"] for n in st.d.graph["nodes"]
-                if n["id"] not in st.d.parts_of and R._whole_of(st.d, n["id"]) is None
+                if n["id"] not in st.d.parts_of and R.whole_of(st.d, n["id"]) is None
                 and n["id"] != st.d.hyp_id)
     res = ReviewResult(verdict="not_ready", findings=[
         _finding(1, "critical", ReviewAction(type="rewrite_claim", items=[whole])),
@@ -372,7 +386,7 @@ def test_claim_rewrites_on_definitions_and_minor_restricted_edits(plain_run, tmp
     by = {p.finding.id: p for p in planned}
     assert by["F1"].action.type == by["F2"].action.type == "rewrite_definition"
     assert by["F3"].status == "record" and "critical or major" in by["F3"].reason
-    assert by["F4"].status == "pending" and R._subtract_only(by["F4"])
+    assert by["F4"].status == "pending" and R.subtract_only(by["F4"])
     assert by["F5"].status == "record" and "critical or major" in by["F5"].reason
     era = R.prescreen(st, ReviewResult(verdict="not_ready", findings=[ReviewFinding(
         id="E1", severity="major", category="era", items=[leaf],
@@ -397,7 +411,7 @@ def test_a_flip_and_a_rewrite_on_one_link_rewrite_it_once(plain_run, tmp_path, m
         calls.append((set(keys), feedback))
         return real(cid, keys, feedback=feedback, **kw)
     monkeypatch.setattr(st.d, "write_relations", spy)
-    monkeypatch.setattr(R, "fix_relation_direction",
+    _patch(monkeypatch, "fix_relation_direction",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("no fix")))
     assert R.execute_unit(st, units[0])
     assert calls and calls[0][0] == {("A0", "A1")} and "name the mill" in calls[0][1]
@@ -550,10 +564,10 @@ def test_a_flip_and_its_gate_rewrite_share_one_unit_and_one_write(plain_run, tmp
     assert len(units) == 1
     R.build_notes(st, planned)
     gate_writes = []
-    real = R._regen_gate
-    monkeypatch.setattr(R, "_regen_gate", lambda st_, key, note: (gate_writes.append(note),
+    real = R.regen_gate
+    _patch(monkeypatch, "regen_gate", lambda st_, key, note: (gate_writes.append(note),
                                                                    real(st_, key, note))[1])
-    monkeypatch.setattr(R, "fix_gate_direction",
+    _patch(monkeypatch, "fix_gate_direction",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("second write")))
     assert R.execute_unit(st, units[0])
     assert len(gate_writes) == 1 and "[CRITICAL]" in gate_writes[0]
@@ -662,7 +676,7 @@ def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tm
     units, planned = _run(st, f)
     assert planned[0].action.type == "add_edge"
     assert [b.type for b, _fb in planned[0].alts] == ["rewrite_claim"]
-    monkeypatch.setattr(R, "MODEL_MAX_TOTAL_BITS", -1.0)
+    _patch(monkeypatch, "MODEL_MAX_TOTAL_BITS", -1.0)
     graph0, doc0, emap0 = st.d.graph, st.doc, set(st.d.emap)
     assert R.execute_unit(st, units[0]) is False
     assert "full-reveal" in planned[0].reason
@@ -697,7 +711,7 @@ def test_an_added_links_direction_reads_its_word_forms():
     """2026-10-27 pier9 replay: the review wrote "promoting"."""
     for w, want in (("promotes", "promotes"), ("promoting", "promotes"),
                     ("Inhibiting", "inhibits"), ("lowers", "inhibits"), ("sideways", "")):
-        assert R._direction(ReviewAction(type="add_edge", direction=w)) == want
+        assert R.action_direction(ReviewAction(type="add_edge", direction=w)) == want
 
 
 # ── the review's 2026-10-28 rulings ─────────────────────────────────────────
@@ -713,7 +727,7 @@ def test_a_number_edit_over_the_impact_limit_fits_the_text_instead(plain_run, tm
     units, planned = _run(st, _finding(1, "critical", ReviewAction(
         type="flip_sign", items=list(k))))
     assert [b.type for b, _fb in planned[0].alts] == ["regen_relation"]
-    monkeypatch.setattr(R, "MODEL_MAX_TOTAL_BITS", -1.0)
+    _patch(monkeypatch, "MODEL_MAX_TOTAL_BITS", -1.0)
     assert R.execute_unit(st, units[0]) is False
     assert "full-reveal" in planned[0].reason and st.d.emap[k] == w0
     alts = R.alternative_units(st, planned)
@@ -751,9 +765,9 @@ def test_insinuation_and_era_findings_are_recorded_only(plain_run, tmp_path):
 
 
 def test_a_claim_rewrites_new_words():
-    assert R._new_words("The ferry crossed at dawn", "The ferry crossed") == []
-    assert R._new_words("the boat left the mill", "the boats left the granary") == ["granary"]
-    assert R._new_words("Ada signed it", "Ada had signed it") == []
+    assert R.new_words("The ferry crossed at dawn", "The ferry crossed") == []
+    assert R.new_words("the boat left the mill", "the boats left the granary") == ["granary"]
+    assert R.new_words("Ada signed it", "Ada had signed it") == []
 
 
 def _claim_edit_verdict(st, verdict):
@@ -814,9 +828,9 @@ def test_an_additive_claim_rewrite_is_undone_when_a_link_or_report_moves(
     from nl_wrapper.schemas import ClaimEditCheck
     st = _state(plain_run, tmp_path)
     x = next(n for n in st.d.glossary if n in st.d.evidence_texts
-             and any(k in st.d.relations for k in R._links_at(st.d, n))
+             and any(k in st.d.relations for k in R.links_at(st.d, n))
              and n != st.d.hyp_id and not any(n in k for k in st.d.gate_keys)
-             and n not in st.d.parts_of and R._whole_of(st.d, n) is None)
+             and n not in st.d.parts_of and R.whole_of(st.d, n) is None)
     gl0, rel0 = dict(st.d.glossary), dict(st.d.relations)
     _claim_edit_verdict(st, ClaimEditCheck(kind="additive", new_content="a second ferry"))
 
@@ -870,12 +884,12 @@ def test_align_links_rewrites_both_accounts_on_one_fact(plain_run, tmp_path, mon
     fact = "the district had no money for new sets that year"
     rel0 = dict(st.d.relations)
     notes = []
-    real = R._regen_relations
+    real = R.regen_relations
 
     def spy(st_, keys, note):
         notes.append((sorted(keys), note))
         return real(st_, keys, note)
-    monkeypatch.setattr(R, "_regen_relations", spy)
+    _patch(monkeypatch, "regen_relations", spy)
 
     def recheck(st_, g, k):
         if g == "link_consistency" and still_clashing:
@@ -914,12 +928,12 @@ def test_add_edge_rewrites_a_co_cause_account_that_leans_on_the_new_cause(
         return ([], [], False)
     st.recheck = fake
     written = []
-    real = R._regen_relations
+    real = R.regen_relations
 
     def spy(st_, keys, note):
         written.append((list(keys), note))
         return real(st_, keys, note)
-    monkeypatch.setattr(R, "_regen_relations", spy)
+    _patch(monkeypatch, "regen_relations", spy)
     units, _ = _run(st, _finding(1, "major", a))
     assert R.execute_unit(st, units[0]), units[0][0].reason
     keys = [k for ks, _n in written for k in ks]
@@ -948,12 +962,12 @@ def test_a_written_link_account_is_held_to_the_mechanism_check(plain_run, tmp_pa
         return ([], [], False)
     st.recheck = fake
     notes = []
-    real = R._regen_relations
+    real = R.regen_relations
 
     def spy(st_, keys, note):
         notes.append(note)
         return real(st_, keys, note)
-    monkeypatch.setattr(R, "_regen_relations", spy)
+    _patch(monkeypatch, "regen_relations", spy)
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="regen_relation",
                                                           items=list(k))))
     assert R.execute_unit(st, units[0]) is ok
@@ -996,7 +1010,7 @@ def test_a_shifted_reports_strength_sentence_is_rewritten(plain_run, tmp_path, m
     def spy(st_, n, instruction, **kw):
         seen.append((n, instruction, kw))
         return real(st_, n, instruction, **kw)
-    monkeypatch.setattr(R, "rewrite_effect", spy)
+    _patch(monkeypatch, "rewrite_effect", spy)
     units, _ = _run(st, _finding(1, "major", ReviewAction(
         type="shift_report", items=[x], to_band=R.BAND_NAMES[cur + 1])))
     assert R.execute_unit(st, units[0]), units[0][0].reason
@@ -1048,12 +1062,12 @@ def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypat
 
     def crash(st):
         raise RuntimeError("the sweep crashed")
-    monkeypatch.setattr(R, "sweep", crash)
+    _patch(monkeypatch, "sweep", crash)
     with pytest.raises(RuntimeError):
         R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
     r1 = out / "round-1"
     assert (r1 / "review_progress.json").exists() and (r1 / "review_state.pkl").exists()
-    monkeypatch.setattr(R, "sweep", real_sweep)
+    _patch(monkeypatch, "sweep", real_sweep)
     client = _client(doc)
     kinds = _counting(client)
     res = R.review_folder(plain_run, client, out=out, log=lambda *_: None, resume=True)
@@ -1086,10 +1100,10 @@ def test_a_resumed_review_ends_where_an_uninterrupted_one_does(plain_run, tmp_pa
 
     def crash(st):
         raise RuntimeError("the sweep crashed")
-    monkeypatch.setattr(R, "sweep", crash)
+    _patch(monkeypatch, "sweep", crash)
     with pytest.raises(RuntimeError):
         R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
-    monkeypatch.setattr(R, "sweep", real_sweep)
+    _patch(monkeypatch, "sweep", real_sweep)
     resumed = R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None,
                               resume=True)
     assert resumed["document"] == whole["document"]
@@ -1171,7 +1185,7 @@ def test_a_definition_rewrite_is_a_passage_edit_with_the_new_words_check(plain_r
         modes.append(kw.get("mode") if nid == whole else None)
         return real(nid, feedback, *a, **kw)
     monkeypatch.setattr(st.d, "reannotate", spy)
-    monkeypatch.setattr(R, "_check_claim_edit",
+    _patch(monkeypatch, "check_claim_edit",
                         lambda st_, x, before: checked.append(x) or {"kind": "subtractive"})
     st.recheck = lambda st_, g, k: ([], [], False)
     units, _ = _run(st, _finding(1, "critical", ReviewAction(type="rewrite_claim",
@@ -1194,14 +1208,14 @@ def test_a_reworded_claims_report_is_fitted_not_replaced(plain_run, tmp_path, mo
             return (["- the observation no longer fits the reworded claim"], [{}], False)
         return ([], [], False)
     st.recheck = fake
-    monkeypatch.setattr(R, "_regen_observation", lambda *a, **k: pytest.fail("report rewritten"))
+    _patch(monkeypatch, "regen_observation", lambda *a, **k: pytest.fail("report rewritten"))
     fitted = []
     real = R.fit_report_to_claim
 
     def spy(st_, n, instruction):
         fitted.append(n)
         return real(st_, n, instruction)
-    monkeypatch.setattr(R, "fit_report_to_claim", spy)
+    _patch(monkeypatch, "fit_report_to_claim", spy)
     obs0 = st.d.evidence_texts[x]["observation"]
     units, _ = _run(st, _finding(1, "major", ReviewAction(type="rewrite_claim", items=[x])))
     assert R.execute_unit(st, units[0]), units[0][0].reason
@@ -1222,7 +1236,7 @@ def test_a_swap_and_a_shift_rewrite_their_links_strength_words(plain_run, tmp_pa
     def spy(st_, s, t, note=None):
         fixed.append((s, t))
         return real(st_, s, t, note)
-    monkeypatch.setattr(R, "fix_relation_strength", spy)
+    _patch(monkeypatch, "fix_relation_strength", spy)
     st.recheck = lambda st_, g, k: ([], [], False)
     units, planned = _run(st, _finding(1, "major", ReviewAction(type="swap_weights",
                                                                 items=[y, x1, x2])))
@@ -1298,7 +1312,7 @@ def test_a_bare_strength_sentence_that_reads_off_its_number_hands_off_to_a_shift
     def spy(st_, n, instruction, **kw):
         seen.append(kw)
         return real(st_, n, instruction, **kw)
-    monkeypatch.setattr(R, "rewrite_effect", spy)
+    _patch(monkeypatch, "rewrite_effect", spy)
 
     def fake(st_, g, k):
         if g == "evidence" and k == x:
@@ -1457,7 +1471,7 @@ def test_a_text_is_rewritten_at_most_three_times_across_rounds(plain_run, tmp_pa
                                                                 items=list(k))))
     assert not units and "already rewritten 3 times" in planned[0].reason
     with pytest.raises(R.UnitFailed, match="earlier rounds"):
-        R._write_once(st, ("link", *k))           # a cascade reaching it fails its unit
+        R.write_once(st, ("link", *k))           # a cascade reaching it fails its unit
 
 
 @needs_pf
@@ -1465,9 +1479,9 @@ def test_an_edit_refused_in_two_rounds_is_recorded(plain_run, tmp_path):
     st = _state(plain_run, tmp_path)
     k = next(iter(st.d.relations))
     a = ReviewAction(type="regen_relation", items=list(k))
-    st.history.dead_ends[R._edit_sig(a)] = [(1, "permission refused: x")]
+    st.history.dead_ends[R.edit_sig(a)] = [(1, "permission refused: x")]
     assert R.check_action(st, a) is None
-    st.history.dead_ends[R._edit_sig(a)].append((2, "unit failed: y"))
+    st.history.dead_ends[R.edit_sig(a)].append((2, "unit failed: y"))
     assert "refused or failed in 2 earlier rounds" in R.check_action(st, a)
 
 
@@ -1661,14 +1675,14 @@ def test_a_claim_rewrite_fits_the_reports_observation_to_the_words_it_lost(
     def spy(st_, x_, instruction):
         seen.append(instruction)
         return real(st_, x_, instruction)
-    monkeypatch.setattr(R, "fit_report_to_claim", spy)
+    _patch(monkeypatch, "fit_report_to_claim", spy)
     before = st.d.glossary[x] + " fitted with long-travel buffers"
     st.d.evidence_texts[x] = dict(st.d.evidence_texts[x])
-    R._claim_cascade(st, x, {}, before=before)
+    R.claim_cascade(st, x, {}, before=before)
     assert seen and "no longer says: buffer, fitted, long-travel" in seen[0]
     seen.clear()
     st.written.clear()
-    R._claim_cascade(st, x, {}, before=st.d.glossary[x])    # nothing lost: effect only
+    R.claim_cascade(st, x, {}, before=st.d.glossary[x])    # nothing lost: effect only
     assert not seen
 
 
@@ -1699,7 +1713,7 @@ def test_a_minor_findings_claim_edit_only_removes_words(plain_run, tmp_path, mon
 
 
 def _lone_gate(st):
-    g = next((k[0] for k in st.d.gate_keys if R._gate_cluster(st.d, k[0]) == {k[0]}), None)
+    g = next((k[0] for k in st.d.gate_keys if R.gate_cluster(st.d, k[0]) == {k[0]}), None)
     if g is None:
         pytest.skip("no gate alone in its cluster in this graph")
     return g
@@ -1747,7 +1761,7 @@ def test_replace_fact_is_for_a_gate_alone_in_its_cluster_only(plain_run, tmp_pat
     assert "gate claim only" in R.check_action(
         st, ReviewAction(type="replace_fact", items=[leaf]))
     crowded = next((k[0] for k in st.d.gate_keys
-                    if R._gate_cluster(st.d, k[0]) != {k[0]}), None)
+                    if R.gate_cluster(st.d, k[0]) != {k[0]}), None)
     if crowded:
         assert "alone in its cluster" in R.check_action(
             st, ReviewAction(type="replace_fact", items=[crowded]))

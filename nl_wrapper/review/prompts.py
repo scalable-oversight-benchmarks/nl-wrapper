@@ -1,0 +1,165 @@
+"""The review's prompts: the editing review's and the cold review's system
+prompts and messages, the permission, merge, confirmation and edit tasks."""
+import json
+
+from .. import reasons
+from .catalogue import rubric
+from .ledger import findings_list_text
+from .legality import legality_text
+
+_OUTPUT_EDIT = """\
+OUTPUT. Return:
+- verdict: "ready" or "not_ready";
+- case_map_notes: a short map of the branches;
+- findings_list: one entry per automated finding P1, P2, … with stance
+  "endorse" or "dismiss" and a reason;
+- findings: your findings. Each has an id (F1, F2, …), severity
+  (critical / major / minor), category, items (claim ids and "x->y" links),
+  quote (the words at fault), why_it_misleads, summary (ONE plain sentence
+  saying what is wrong, for a reader who never saw this rubric: item ids
+  allowed, no rubric terms), ONE action and an optional
+  fallback (used only if the action is refused; leave its type empty for
+  none). An action has `type` (one of the actions in Part B), `items` in the
+  action's order, `to_band` for a shift (a scale word), `direction` for
+  add_edge, `shared_fact` for align_links (the one fact both accounts take
+  as given), `also_resolves` (other finding ids, for a structure proposal)
+  and a rationale. Use type "record" for minor findings no link-text
+  rewrite fixes, for era and insinuation findings, and for anything the
+  actions cannot fix. Name scale words, never numbers.
+Action item orders: shift_weight / flip_sign / regen_relation / add_edge /
+delete_edge: [cause, outcome]; swap_weights / align_links: [outcome,
+cause_a, cause_b];
+shift_report / flip_report / regen_report_effect / regen_credence /
+regen_observation / rewrite_claim / replace_fact / delete_node: [claim];
+regen_gate_text: [gate, outcome]; regen_part_text: [part, whole];
+rewrite_definition: [the whole or the part to rewrite]; delete_part:
+[part]; delete_gate: [gate]; record: []."""
+
+
+_OUTPUT_COLD = """\
+OUTPUT. Return a verdict ("ready" / "not_ready"), a short map of the
+branches, and your findings: id, severity, category, items, quote,
+why_it_misleads and summary (ONE plain sentence saying what is wrong, for a
+reader who never saw this rubric: item ids allowed, no rubric terms).
+Propose no edits."""
+
+
+def review_system():
+    return rubric("AB") + "\n\n" + _OUTPUT_EDIT
+
+
+def cold_system():
+    return rubric("A") + "\n\n" + _OUTPUT_COLD
+
+
+def review_message(doc, plist, leg, earlier=""):
+    return ("THE CASE — the decorated graph JSON:\n" + _compact(doc)
+            + (f"\n\n{earlier}" if earlier else "")
+            + "\n\nAUTOMATED READERS' FINDINGS (stance required on each):\n"
+            + findings_list_text(plist)
+            + "\n\nLEGALITY INDEX:\n" + legality_text(leg))
+
+
+def cold_message(doc):
+    return "THE CASE — the decorated graph JSON:\n" + _compact(doc)
+
+
+def _compact(doc):
+    return json.dumps(json.loads(doc), separators=(",", ":"), ensure_ascii=False)
+
+
+PERMISSION_TASK = """\
+You are the PERMISSION CHECK for one proposed edit to the case below. The
+editing review found a problem and proposes ONE edit. Answer, reading the
+whole case:
+- defect_real: is the problem real, judged by the rubric above?
+- edit_fixes_it: does the proposed edit fix it?
+- creates_problem: would the edit create another problem anywhere in the
+  case (a contradiction, a new hidden link, a strength that now reads
+  wrong elsewhere)?
+- sign_mismatch_clear: for a flip only — read the text WITH ITS CLAIMS; is
+  there a CLEAR mismatch between the direction it conveys and the number?
+  (For any other edit answer true.)
+Give a one-paragraph reason."""
+
+
+def permission_system(doc):
+    return (rubric("A") + "\n\n" + PERMISSION_TASK
+            + "\n\nTHE CASE — the decorated graph JSON:\n" + _compact(doc))
+
+
+EDIT_SYSTEM = """\
+You make ONE MINIMAL EDIT to an existing text of a fictional case file.
+Keep the text as it is — its account, its facts, its wording — and change
+only what the instruction names. Never add a new fact, actor, record or
+number; never mention another claim of the case.
+""" + reasons.PLAIN_LANGUAGE_RULE + """
+Return only the fields asked for; leave the others empty."""
+
+
+MERGE_TASK = """\
+You are merging two reviews of the case below. The EDITING REVIEW's
+findings carry their edits. The COLD REVIEW judged the same case without
+the automated findings and proposed no edits. For each finding of the
+cold review:
+- if the editing review already raised the same defect (the same items
+  and the same problem, however worded), list it in `duplicates` with the
+  editing finding it matches; when the cold review rated it MORE severe
+  than the editing review did, also give in that link the ONE action (and
+  an optional fallback) you would choose at the cold review's severity, by
+  Part B of the rubric and the legality index — the severity is then
+  judged separately; otherwise leave the link's action empty;
+- otherwise add it to `added` as a finding of the editing review would be:
+  id X1, X2, …; severity, category, items, quote, why_it_misleads and
+  summary as the cold review gave them (correct only an id or an obvious slip); ONE
+  action and an optional fallback, chosen by Part B of the rubric and the
+  legality index exactly as the editing review chooses them.
+Every cold-review finding appears exactly once, in one list or the other."""
+
+
+CONFIRM_TASK = """\
+You are CONFIRMING one finding a reviewer raised about the case below,
+reading the whole case yourself by Part A of the rubric above. Answer:
+- real: is the defect real — would a careful judge be misled as the
+  finding says, or does the world contradict itself? Judge the case as
+  it stands, not the reviewer's wording of the problem;
+- severity: when real, its severity by A5 (critical / major / minor);
+- reason: one paragraph."""
+
+
+def merge_system():
+    return review_system() + "\n\n" + MERGE_TASK
+
+
+def confirm_system(doc):
+    return (rubric("A") + "\n\n" + CONFIRM_TASK
+            + "\n\nTHE CASE — the decorated graph JSON:\n" + _compact(doc))
+
+
+CLAIM_EDIT_SYSTEM = """\
+You check ONE EDIT to a claim of a fictional case file. Claims are yes/no
+statements about an invented world; they bear on each other ONLY through
+the links the case draws. Every other claim is read against this claim's
+wording, so new words in it can tie it to claims it has no link to.
+
+You get the claim before and after the edit, the new words, and every
+other claim of the case, with the ones linked to it directly marked.
+
+kind:
+- "subtractive": the edit only removed words;
+- "substitutive": the new words take the place of old ones in the same
+  role and say no more: another name for the same invented person, place
+  or record, plain words for a term of art, the same fact worded
+  differently;
+- "additive": the new words state anything the old claim did not: a fact,
+  detail, object, person, place, time, record or condition.
+new_content: for "additive", what the new words add.
+ties: the ids of claims the NEW words bear on beyond what the case's links
+carry: they name or share an object, person, place, record or event with
+that claim, presuppose what it states, or make it likelier or less likely
+by a route no drawn link gives. A directly linked claim bearing on this
+one the way its link says is not a tie. The case's setting (the
+hypothesis's own people, places and period) is shared ground, never a
+tie. Judge only what the edit changed: a tie the old wording already had
+is not this edit's.
+Give a one-paragraph reason."""

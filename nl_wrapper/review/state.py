@@ -1,0 +1,154 @@
+"""The state the review works on (`ReviewState`), its history across rounds
+(`History`), one planned edit (`Planned`), and the graph lookups they share."""
+from dataclasses import dataclass, field
+
+from .catalogue import SEVERITY_RANK
+
+
+@dataclass
+class History:
+    """What one round leaves the next (user, 2026-11-02). Per-round
+    bookkeeping (the one rewrite per element, the limits) starts afresh
+    each round; this does not."""
+    round: int = 1
+    #: the most rounds this review may run (`review_rounds`); the round
+    #: equal to it is the last
+    of: int = 1
+    #: the hypothesis's full-reveal credence on the pipeline's graph (the
+    #: total budget is measured against it)
+    h_start: float = None
+    #: text element key -> committed rewrites, every round together
+    rewrites: dict = field(default_factory=dict)
+    #: number quantity ("w", x, y) / ("r", x) -> [(round, action type,
+    #: +1 stronger / -1 weaker / 0)]: no later round reverses a move
+    moves: dict = field(default_factory=dict)
+    #: ("w", x, y) -> the link's band before the review touched it (recorded
+    #: the first time a number edit on it is checked; `K_SHIFT_TOTAL`)
+    bands0: dict = field(default_factory=dict)
+    #: (type, items, to_band) -> [(round, why)]: edits refused by the
+    #: permission check or failed
+    dead_ends: dict = field(default_factory=dict)
+    #: claim -> {"round", "before", "after"}: the stage-1 plan entries the
+    #: review replaced (the plan follows the review)
+    plan_edits: dict = field(default_factory=dict)
+    #: number-fitted items (their band words are left by design)
+    fitted: set = field(default_factory=set)
+    #: every round's edited items and committed edits (the reviewed
+    #: document's markers)
+    edited: set = field(default_factory=set)
+    edits: list = field(default_factory=list)
+    #: per round: its findings' outcomes and its committed edits, for the
+    #: next editing review to read
+    rounds: list = field(default_factory=list)
+
+
+@dataclass
+class ReviewState:
+    """One review: the live Decoration `d`, the committed document text
+    (`doc`; every edit is staged on a fresh copy of it), and the bookkeeping
+    of what was edited."""
+    d: object
+    doc: str
+    seed: int = 0
+    log: object = print
+    edited: set = field(default_factory=set)      # ("node"|"edge"|"evidence", ref)
+    fitted: set = field(default_factory=set)      # number-fitted text items
+    record_only_pairs: list = field(default_factory=list)
+    #: every finding about a text element, labelled by severity: the ONE
+    #: rewrite of that element in the round reads all of them
+    notes: dict = field(default_factory=dict)
+    #: the text elements already rewritten this round (committed units)
+    written: set = field(default_factory=set)
+    _unit_written: set = field(default_factory=set)
+    #: the link accounts the current unit wrote (the mechanism re-check)
+    _unit_links: set = field(default_factory=set)
+    edits: list = field(default_factory=list)     # metadata.review edits
+    #: how each rewritten claim was edited: "passage" or "whole"
+    claim_modes: dict = field(default_factory=dict)
+    #: each rewritten claim's edit check: {"kind", "new_words"}
+    claim_checks: dict = field(default_factory=dict)
+    #: the hybrid step 1's record: the cold review, the merge, and
+    #: each confirmed finding ({id: {"real", "severity", …}})
+    hybrid: dict = None
+    #: what the report check read for a report whose rewritten strength
+    #: sentence left it off its number (the factor a shift then targets)
+    report_readings: dict = field(default_factory=dict)
+    #: the hypothesis's full-reveal credence as the review found it, and
+    #: after the committed units (None until a model edit is measured)
+    h_start: float = None
+    h_now: float = None
+    #: the pipeline's final QC section (the sweep carries its verdicts on
+    #: what it does not re-judge)
+    pre_final: dict = field(default_factory=dict)
+    #: what earlier rounds left (a fresh one for a single round)
+    history: History = field(default_factory=History)
+    #: tests only: replaces the one-item re-check (`run_recheck`)
+    recheck: object = None
+
+    @property
+    def client(self):
+        return self.d.client
+
+    def say(self, line):
+        self.d.lines.append(line)
+        self.log(f"    {line}")
+
+
+def hyp_of(d):
+    return d.hyp_id
+
+
+def gate_key(d, g, y):
+    """The (gate, source, target) key of gate `g` on a link into `y`."""
+    for key in d.gate_keys:
+        if key[0] == g and key[2] == y:
+            return key
+    return None
+
+
+def whole_of(d, part):
+    for w, ps in d.parts_of.items():
+        if part in ps:
+            return w
+    return None
+
+
+def links_at(d, x):
+    """Every causal link with `x` at one end (skeleton keys)."""
+    return [k for k in d.emap if x in k]
+
+
+def gate_cluster(d, g):
+    """The claims of gate `g`'s cluster (its tag and tags nested under it)."""
+    tag = next((n.get("cluster") for n in d.graph["nodes"] if n["id"] == g), None)
+    if tag is None:
+        return {g}
+    return {n["id"] for n in d.graph["nodes"]
+            if n.get("cluster") == tag or str(n.get("cluster", "")).startswith(f"{tag}.")}
+
+
+@dataclass
+class Planned:
+    """One finding's chosen action after the pre-screen."""
+    finding: object                 # ReviewFinding
+    index: int                      # the reviewer's order
+    action: object = None           # the ReviewAction taken (or None)
+    status: str = "pending"         # pending / record / proposal / refused / ...
+    reason: str = ""
+    size: int = 0
+    fallback_used: bool = False
+    #: the finding's other legal candidates, tried in order when a model
+    #: edit's unit fails (an add_edge chosen over a claim rewrite; a text
+    #: rewrite when a number edit moves the hypothesis too far)
+    alts: list = field(default_factory=list)
+    #: the number moves a model edit makes ({quantity: (round, type, sign,
+    #: swapped pair)}), read before it is staged
+    moved: dict = field(default_factory=dict)
+
+    @property
+    def severity(self):
+        return SEVERITY_RANK.get((self.finding.severity or "").lower(), 2)
+
+
+class UnitFailed(Exception):
+    pass
