@@ -169,3 +169,81 @@ def viewer_kinds():
             kt, _g, kd, _r = KINDS[x.kind] if x.kind else (None, None, None, None)
             out[c] = (x.title or kt, x.description or kd)
     return out
+#: the zero-call screens' report keys, in the pipeline's order
+#: (decoration.QC_DET)
+SCREEN_CHECKS = tuple(c for c in ORDER if not c.endswith("_gate") and c != "unreasoned_edges")
+#: the judged checks' report keys, in the pipeline's order (decoration.QC_GATES)
+JUDGED_CHECKS = tuple(c for c in ORDER if c.endswith("_gate"))
+
+
+# ── the document items a finding concerns ──────────────────────────────────
+
+def _gate_text_edge(f):
+    return [("edge", (f.get("gate"), f.get("target")))]
+
+
+def _word_targets(f):
+    """A band-word or necessity-word finding: on a gate text, its edge; on a
+    report, the report; anything else as any finding."""
+    if f.get("item") == "gate_text":
+        return _gate_text_edge(f)
+    if f.get("item") == "evidence":
+        return [("evidence", f.get("node"))]
+    return None
+
+
+def _definition_targets(f):
+    return ([("edge", (m.get("part"), f.get("whole")))
+             if m.get("part") != "*" else ("node", f.get("whole"))
+             for m in f.get("misfits") or []]
+            + [("node", n) for o in f.get("overlaps") or []
+               for n in o.get("parts") or []])
+
+
+#: {check: targets(finding)}, the checks whose findings name their items in
+#: their own fields; None from a function falls back on `_any_targets`
+_TARGETS = {
+    "gate_text_gate": _gate_text_edge,
+    "band_words": _word_targets,
+    "necessity_words": _word_targets,
+    "entity_sources": lambda f: [("evidence", n) for n in f.get("nodes") or []],
+    "constituent_gate": lambda f: [("edge", (p.get("part"), f.get("whole")))
+                                   for p in (f.get("parts") or [])],
+    "definition_gate": _definition_targets,
+    "duplicate": lambda f: [("node", f.get("node"))],
+    "gate_alone_gate": lambda f: [("node", f.get("gate")), ("node", f.get("target"))],
+    "isolation_gate": lambda f: [("node", f.get("node"))] + [
+        ("node", x.get("other")) for x in f.get("links") or []],
+    "link_consistency_gate": lambda f: [("edge", (s, f.get("target")))
+                                        for c in f.get("conflicts") or []
+                                        for s in c.get("pair") or []],
+    "blurb_echo": lambda f: [("node", f.get("node"))],
+    "constituent_screen": lambda f: [("edge", (f.get("part"), f.get("whole")))],
+}
+
+
+def _any_targets(check, f):
+    """A finding that names its item the common way: a report's claim (an
+    evidence check), an edge, a claim, or a list of ids."""
+    if check in EVIDENCE_CHECKS and f.get("node"):
+        return [("evidence", f["node"])]
+    if f.get("source") and f.get("target"):
+        return [("edge", (f["source"], f["target"]))]
+    if f.get("node"):
+        return [("node", f["node"])]
+    out = []
+    for x in [*(f.get("nodes") or []), *(f.get("offending") or [])]:
+        x = str(x)
+        out.append(("evidence", x[:-len("/evidence")]) if x.endswith("/evidence")
+                   else ("node", x))
+    return out
+
+
+def targets(check, f):
+    """The document items one final-text finding of `check` concerns:
+    ("node", id), ("edge", (source, target)) or ("evidence", claim id)."""
+    if isinstance(f, str):                       # a bare id or "s->t"
+        return [("edge", tuple(f.split("->", 1)))] if "->" in f else [("node", f)]
+    own = _TARGETS.get(check)
+    got = own(f) if own else None
+    return got if got is not None else _any_targets(check, f)

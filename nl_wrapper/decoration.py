@@ -2025,8 +2025,7 @@ _REGISTER_GATES = {"cluster", "restatement"}
 DETS = (*STEP1_DETS, *TEXT_DETS)
 
 # the persisted qc_report layout (see structure_qc_report)
-QC_DET = tuple(c for c in catalogue.ORDER
-               if not c.endswith("_gate") and c != "unreasoned_edges")
+QC_DET = catalogue.SCREEN_CHECKS
 QC_GATES = tuple(g.report_key for g in GATES)
 QC_META = ("semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")

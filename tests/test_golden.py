@@ -313,7 +313,7 @@ def test_the_check_and_call_catalogues():
     a check's public kind, group, description and status rules, the
     viewer's copy of them, the stage-2 check rows, and the call kinds'
     routing and effort."""
-    from nl_wrapper import client, decoration, pipeline
+    from nl_wrapper import catalogue, client, decoration
     checks = [*decoration.QC_DET, *decoration.QC_GATES, "unwritten", "unreasoned_edges",
               "stale_blurb_frames", "entity_names", "prose_warnings"]
     check_json("catalogue/issues.json", {n: _plain(getattr(issues, n)) for n in (
@@ -325,7 +325,7 @@ def test_the_check_and_call_catalogues():
         "QC_DET": _plain(decoration.QC_DET), "QC_GATES": _plain(decoration.QC_GATES),
         "MEASURE_ONLY_GATES": _plain(decoration.MEASURE_ONLY_GATES),
         "ADVISORY_ONLY_GATES": _plain(decoration.ADVISORY_ONLY_GATES),
-        "_EVIDENCE_CHECKS": _plain(pipeline._EVIDENCE_CHECKS),
+        "_EVIDENCE_CHECKS": _plain(catalogue.EVIDENCE_CHECKS),
         "gates": [_plain(g) for g in decoration.GATES],
         "dets": [_plain(d) for d in decoration.DETS]})
     check_json("catalogue/calls.json", {"TASK_KINDS": _plain(client.TASK_KINDS),
