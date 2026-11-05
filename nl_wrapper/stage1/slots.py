@@ -167,86 +167,90 @@ def _part_rule(sk, w, op):
             f"{_names(sk, [w])} could hold with no part holding")
 
 
-def _role(sk, n):
-    hyp, par, ch, anc = sk["hyp"], sk["parents"], sk["children"], sk["ancestors"]
-    gate_heads = {g for ucs in sk["gated"].values() for g in ucs}
-    in_gate = {m for g in sk["gates"] for m in g["slots"]}
-    up = anc.get(hyp, set())                  # everything upstream of the hypothesis
+def _gate_path(sk, n, up):
+    """How a gate-strand slot reaches the hypothesis: through the slots it
+    brings about that lie upstream of it, through how a gated cause acts on
+    the hypothesis itself, or not at all."""
+    hyp, ch = sk["hyp"], sk["children"]
+    if n not in up:
+        return "it bears on the hypothesis in no way"
+    into = [s for (s, t), ucs in sk["gated"].items() if n in ucs and t == hyp]
+    via = [c for c in ch.get(n, ()) if c in up]
+    bits = ([f"through how {_names(sk, into)} acts on it"] if into else []) \
+        + ([f"through {_names(sk, via)}"] if via else [])
+    return f"it reaches the hypothesis ONLY {' and '.join(bits)}"
 
-    def path(n):
-        """How a gate-strand slot reaches the hypothesis: through the
-        slots it brings about that lie upstream of it, through how a gated
-        cause acts on the hypothesis itself, or not at all."""
-        if n not in up:
-            return "it bears on the hypothesis in no way"
-        into = [s for (s, t), ucs in sk["gated"].items() if n in ucs and t == hyp]
-        via = [c for c in ch.get(n, ()) if c in up]
-        bits = ([f"through how {_names(sk, into)} acts on it"] if into else []) \
-            + ([f"through {_names(sk, via)}"] if via else [])
-        return f"it reaches the hypothesis ONLY {' and '.join(bits)}"
-    if n in gate_heads:
-        links = [(s, t) for (s, t), ucs in sk["gated"].items() if n in ucs]
-        # never a bar the outcome must clear: s145 opus-29-oct, both
-        # topics' reviews — Pier 9's "a call only where the deficiency
-        # exceeds a quarter of the fund" and Meridian's "every parcel lies
-        # in the open ground first" each acted on the outcome alone
-        ends = "; ".join(f"it tells nothing about {_names(sk, [s])} (it "
-                         f"neither presupposes, regulates nor rests on what "
-                         f"{_names(sk, [s])} is about), and nothing about "
-                         f"{_names(sk, [t])} once {_names(sk, [s])} is known "
-                         f"to fail — never a bar {_names(sk, [t])} must clear "
-                         f"whatever brings it about (a rule, limit or "
-                         f"requirement on {_names(sk, [t])} itself acts on "
-                         f"{_names(sk, [t])} alone, not on the link)"
-                         for s, t in links)
-        return (f"a gate: a condition on how its link operates, drawn from "
-                f"something its source is not about — {ends}; {path(n)} — "
-                f"{_STAKES}")
-    if n in in_gate:
-        return (f"inside a gate strand: it bears on nothing outside the strand "
-                f"except through its gate; {path(n)} — {_STAKES}")
-    wholes = [w for w, (_o, ps) in sk["defs"].items() if n in ps]
-    if hyp in wholes:
-        # a part of the HYPOTHESIS's definition (gen-416 r1, 2026-11-02: under
-        # the neutral-part role all three parts became background facts —
-        # "nothing follows about Folio Lambda being taken")
-        op, parts = sk["defs"][hyp]
-        others = [x for x in parts if x != n]
-        what = (f"one of the CONDITIONS THAT TOGETHER ARE the hypothesis: it "
-                f"holds exactly when every one of {_names(sk, parts)} does, so "
-                f"this entry states one component of what the hypothesis itself "
-                f"asserts — its own share of it, in the hypothesis's terms — and "
-                f"with this one false the hypothesis fails"
-                if op == "and" else
-                f"one of the WAYS THE HYPOTHESIS HOLDS: it holds exactly when at "
-                f"least one of {_names(sk, parts)} does, so this entry states "
-                f"one full way for what the hypothesis asserts to be so, in the "
-                f"hypothesis's terms")
-        return (f"{what}; NOT a neutral condition — these parts are the "
-                f"hypothesis spelled out; {_part_rule(sk, hyp, op)}; a separate "
-                f"fact from {_names(sk, others)}'s, never "
-                f"{_names(sk, others, 'or')}'s reason or consequence nor one of "
-                f"them again in other words — no motive, opportunity or payoff "
-                f"over the hypothesis (those are the material of its parts' "
-                f"causes)")
-    if wholes:
-        w = wholes[0]
-        op, parts = sk["defs"][w]
-        others = [x for x in parts if x != n]
-        alone = (f"NEUTRAL on its own: what {_names(sk, [w])} carries appears "
-                 f"only when {_names(sk, others)} also "
-                 f"hold{'s' if len(others) == 1 else ''} — alone it gives no "
-                 f"one a reason, a chance or a gain, and while "
-                 f"{_names(sk, [w])} fails it says nothing about the hypothesis"
-                 if op == "and" else
-                 f"one of the interchangeable ways {_names(sk, [w])} can hold: "
-                 f"it tells exactly what {_names(sk, [w])} tells and no more, "
-                 f"so which part made {_names(sk, [w])} hold must not matter")
-        return (f"a condition of {_names(sk, wholes)}, {alone}; "
-                f"{_part_rule(sk, w, op)}; a fact about a "
-                f"different institution, arrangement or circumstance from "
-                f"{_names(sk, others)}'s, never {_names(sk, others, 'or')}'s "
-                f"reason or consequence")
+
+def _gate_head_role(sk, n, up):
+    """A gate's head: a condition on how its links operate."""
+    links = [(s, t) for (s, t), ucs in sk["gated"].items() if n in ucs]
+    # never a bar the outcome must clear # D-05
+    ends = "; ".join(f"it tells nothing about {_names(sk, [s])} (it "
+                     f"neither presupposes, regulates nor rests on what "
+                     f"{_names(sk, [s])} is about), and nothing about "
+                     f"{_names(sk, [t])} once {_names(sk, [s])} is known "
+                     f"to fail — never a bar {_names(sk, [t])} must clear "
+                     f"whatever brings it about (a rule, limit or "
+                     f"requirement on {_names(sk, [t])} itself acts on "
+                     f"{_names(sk, [t])} alone, not on the link)"
+                     for s, t in links)
+    return (f"a gate: a condition on how its link operates, drawn from "
+            f"something its source is not about — {ends}; {_gate_path(sk, n, up)} — "
+            f"{_STAKES}")
+
+
+def _hyp_part_role(sk, n):
+    """A part of the HYPOTHESIS's definition: the hypothesis spelled out,
+    never a neutral condition. # D-06"""
+    hyp = sk["hyp"]
+    op, parts = sk["defs"][hyp]
+    others = [x for x in parts if x != n]
+    what = (f"one of the CONDITIONS THAT TOGETHER ARE the hypothesis: it "
+            f"holds exactly when every one of {_names(sk, parts)} does, so "
+            f"this entry states one component of what the hypothesis itself "
+            f"asserts — its own share of it, in the hypothesis's terms — and "
+            f"with this one false the hypothesis fails"
+            if op == "and" else
+            f"one of the WAYS THE HYPOTHESIS HOLDS: it holds exactly when at "
+            f"least one of {_names(sk, parts)} does, so this entry states "
+            f"one full way for what the hypothesis asserts to be so, in the "
+            f"hypothesis's terms")
+    return (f"{what}; NOT a neutral condition — these parts are the "
+            f"hypothesis spelled out; {_part_rule(sk, hyp, op)}; a separate "
+            f"fact from {_names(sk, others)}'s, never "
+            f"{_names(sk, others, 'or')}'s reason or consequence nor one of "
+            f"them again in other words — no motive, opportunity or payoff "
+            f"over the hypothesis (those are the material of its parts' "
+            f"causes)")
+
+
+def _def_part_role(sk, n, wholes):
+    """A part of any other definition: neutral on its own (AND), or one of
+    the interchangeable ways its whole holds (OR)."""
+    w = wholes[0]
+    op, parts = sk["defs"][w]
+    others = [x for x in parts if x != n]
+    alone = (f"NEUTRAL on its own: what {_names(sk, [w])} carries appears "
+             f"only when {_names(sk, others)} also "
+             f"hold{'s' if len(others) == 1 else ''} — alone it gives no "
+             f"one a reason, a chance or a gain, and while "
+             f"{_names(sk, [w])} fails it says nothing about the hypothesis"
+             if op == "and" else
+             f"one of the interchangeable ways {_names(sk, [w])} can hold: "
+             f"it tells exactly what {_names(sk, [w])} tells and no more, "
+             f"so which part made {_names(sk, [w])} hold must not matter")
+    return (f"a condition of {_names(sk, wholes)}, {alone}; "
+            f"{_part_rule(sk, w, op)}; a fact about a "
+            f"different institution, arrangement or circumstance from "
+            f"{_names(sk, others)}'s, never {_names(sk, others, 'or')}'s "
+            f"reason or consequence")
+
+
+def _path_role(sk, n, up):
+    """A slot outside gates and definitions, by where it sits relative to
+    the hypothesis: a direct cause, upstream, downstream, a side effect, or
+    on no path."""
+    hyp, par, ch, anc = sk["hyp"], sk["parents"], sk["children"], sk["ancestors"]
     if n in par.get(hyp, ()):
         if (n, hyp) in sk.get("off", ()):
             return ("acts on the hypothesis DIRECTLY, HOLDING IT OFF — one of "
@@ -285,6 +289,26 @@ def _role(sk, n):
                 f"— never a sign of the hypothesis; {_STAKES}")
     return ("on NO path to or from the hypothesis: it bears on the hypothesis "
             f"in no way — {_STAKES}, nor any sign of it")
+
+
+def _role(sk, n):
+    """What slot `n` may carry and how it reaches the hypothesis (the ROLE
+    at the end of its sketch line)."""
+    hyp = sk["hyp"]
+    gate_heads = {g for ucs in sk["gated"].values() for g in ucs}
+    in_gate = {m for g in sk["gates"] for m in g["slots"]}
+    up = sk["ancestors"].get(hyp, set())      # everything upstream of the hypothesis
+    if n in gate_heads:
+        return _gate_head_role(sk, n, up)
+    if n in in_gate:
+        return (f"inside a gate strand: it bears on nothing outside the strand "
+                f"except through its gate; {_gate_path(sk, n, up)} — {_STAKES}")
+    wholes = [w for w, (_o, ps) in sk["defs"].items() if n in ps]
+    if hyp in wholes:
+        return _hyp_part_role(sk, n)
+    if wholes:
+        return _def_part_role(sk, n, wholes)
+    return _path_role(sk, n, up)
 
 
 def slot_line(sk, n):
