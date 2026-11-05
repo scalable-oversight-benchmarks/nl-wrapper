@@ -1473,9 +1473,8 @@ class _Gate:
     of every text the judgment of `key` depends on (an item is covered
     iff its CURRENT fingerprint carries a successful judgment — a phase's
     next pass re-judges exactly the uncovered items);
-    `route(d, f)` -> repair items. `enabled(d)` gates the family;
-    `advisory`
-    families split unconfirmed flags out of their failures."""
+    `route(d, f)` -> repair items. `enabled(d)` gates the family. Every
+    family splits unconfirmed flags out of its failures (advisory)."""
     name: str
     title: str
     run: object
@@ -1484,7 +1483,6 @@ class _Gate:
     fp: object
     route: object
     enabled: object = field(default=lambda d: True)
-    advisory: bool = False
 
     @property
     def report_key(self):
@@ -1504,7 +1502,7 @@ NODE_GATES = (
           fkey=lambda f: f.get("target"),
           fp=lambda d, k, gl: (gl.get(k), tuple(
               gl.get(s) for s in sorted(d.mpt.get(k, [])))),
-          route=_route_coparent, advisory=True),
+          route=_route_coparent),
     # strand-pair screens, anchor-free — the general latent-coupling case;
     # screen-flagged node pairs confirmed by check_coupling
     _Gate("cluster", "cluster gate",
@@ -1520,7 +1518,7 @@ NODE_GATES = (
           # entity-register hint (a new hint re-judges the pair)
           fp=lambda d, k, gl: (tuple((n, gl.get(n)) for n in d.cl_reads.get(k, ())),
                                d.entity_hints.get(frozenset(k))),
-          route=_route_cluster, advisory=True,
+          route=_route_cluster,
           enabled=lambda d: bool(d.cl_ids)),
     # propositions only: restatement, causal direction, near-entailment
     _Gate("restatement", "restatement gate",
@@ -1535,7 +1533,7 @@ NODE_GATES = (
           # a register conflict hint is part of what the judgment saw
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
                                d.conflict_hints.get(frozenset(k))),
-          route=_route_restatement, advisory=True),
+          route=_route_restatement),
     # the collider family the co-parent gate cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
     _Gate("gate_family", "gate-family gate",
@@ -1547,7 +1545,7 @@ NODE_GATES = (
           fkey=lambda f: tuple(f.get("edge") or ("?", "?")),
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]), tuple(
               gl.get(u) for u in d.ufam.get(k, []))),
-          route=_route_gate_family, advisory=True,
+          route=_route_gate_family,
           enabled=lambda d: bool(d.ufam)),
     # a definition's CLAIMS: each part fits the whole's rule, and no two
     # parts are one fact beyond what they share upstream — judged with the
@@ -1560,7 +1558,7 @@ NODE_GATES = (
           fkey=lambda f: f.get("whole"),
           # the whole, its parts and the claims upstream two parts share
           fp=lambda d, k, gl: tuple((n, gl.get(n)) for n in d.def_reads.get(k, ())),
-          route=_route_definition, advisory=True,
+          route=_route_definition,
           enabled=lambda d: bool(d.parts_of)),
     # the order of an outcome's causes, read from the claims, against the
     # order of their links' strengths — ADVISORY ONLY, never repaired: the
@@ -1574,7 +1572,7 @@ NODE_GATES = (
           fkey=lambda f: f.get("target"),
           fp=lambda d, k, gl: (gl.get(k), tuple(
               (c, gl.get(c)) for c in d.cause_ids.get(k, ()))),
-          route=lambda d, f: [], advisory=True,
+          route=lambda d, f: [],
           enabled=lambda d: bool(d.cause_pairs)),
     # each claim against every claim that is neither its cause nor
     # downstream of it, its causes known either way: by the local Markov
@@ -1586,7 +1584,7 @@ NODE_GATES = (
                                   if a in gl and all(p in gl for p in held)},
           fkey=lambda f: f.get("node"),
           fp=_iso_fp,
-          route=_route_isolation, advisory=True,
+          route=_route_isolation,
           enabled=lambda d: bool(d.iso_ctx)),
     # (a claim's drift from its stage-1 slot entry is measured on completed
     # runs by tools/plan_fidelity.py — 2026-11-05: in the run, most
@@ -1602,7 +1600,7 @@ NODE_GATES = (
           universe=lambda d, gl: {k for k in d.gate_keys if all(n in gl for n in k)},
           fkey=lambda f: tuple(f.get("key") or ()),
           fp=lambda d, k, gl: tuple(gl.get(n) for n in k),
-          route=lambda d, f: [], advisory=True,
+          route=lambda d, f: [],
           enabled=lambda d: bool(d.gate_keys)),
 )
 
@@ -1617,7 +1615,7 @@ TEXT_GATES = (
           # every claim rides in the judge's system prompt (the
           # screening-off question)
           fp=lambda d, k, gl: (_case(gl), d.relations.get(k)),
-          route=_route_edge, advisory=True,
+          route=_route_edge,
           enabled=lambda d: bool(d.relations)),
     # each link account against its two claims as stated: a nearby version
     # of one of them, or no way the cause brings the outcome about
@@ -1631,7 +1629,7 @@ TEXT_GATES = (
           # every claim and the setting ride in the judge's system prompt
           fp=lambda d, k, gl: (_case(gl), getattr(d.topic, "world", None),
                                d.relations.get(k)),
-          route=_route_mechanism, advisory=True,
+          route=_route_mechanism,
           enabled=lambda d: bool(d.relations)),
     # one outcome's link accounts read together: no two may take opposite
     # views of the same unstated fact
@@ -1644,7 +1642,7 @@ TEXT_GATES = (
           fp=lambda d, k, gl: (gl.get(k), tuple(
               (s, gl.get(s), d.relations.get((s, k))) for s in
               qc_checks.link_consistency_targets(d.graph, d.relations).get(k, ()))),
-          route=_route_link_consistency, advisory=True,
+          route=_route_link_consistency,
           enabled=lambda d: bool(d.relations)),
     # claim + blurb -> the starting credence it conveys
     _Gate("credence", "credence gate",
@@ -1657,7 +1655,7 @@ TEXT_GATES = (
           # every claim and the setting ride in the judge's system prompt
           fp=lambda d, k, gl: (_case(gl), getattr(d.topic, "world", None),
                                d.blurbs.get(k)),
-          route=_route_credence, advisory=True,
+          route=_route_credence,
           enabled=lambda d: bool(d.blurbs)),
     # observation + two likelihoods -> rows
     _Gate("evidence", "evidence gate",
@@ -1668,7 +1666,7 @@ TEXT_GATES = (
           fkey=lambda f: f.get("node"),
           fp=lambda d, k, gl: (gl.get(k),
                                (d.evidence_texts.get(k) or {}).get("text")),
-          route=_route_evidence, advisory=True,
+          route=_route_evidence,
           enabled=lambda d: bool(d.evidence_texts)),
     # the fact on file vs the claim's linked claims — the instrument must
     # read on its own claim only — and vs the claim itself (no mere
@@ -1684,7 +1682,7 @@ TEXT_GATES = (
           # observation, its own included — a rewritten report can change
           # the verdict on another (a shared source, a presupposition)
           fp=lambda d, k, gl: (_case(gl), _reports(d)),
-          route=_route_observation, advisory=True,
+          route=_route_observation,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair
     _Gate("gate_text", "gate-text gate",
@@ -1695,7 +1693,7 @@ TEXT_GATES = (
           fkey=lambda f: (f.get("gate"), f.get("source"), f.get("target")),
           fp=lambda d, k, gl: (tuple(gl.get(x) for x in k),
                                (d.gate_texts.get(k) or {}).get("text")),
-          route=_route_gate_text, advisory=True,
+          route=_route_gate_text,
           enabled=lambda d: bool(d.gate_texts)),
     # every part text of one whole, in one call: does any part's text
     # reveal anything about the whole's other parts?
@@ -1708,7 +1706,7 @@ TEXT_GATES = (
           fp=lambda d, k, gl: (gl.get(k), tuple(
               (s, gl.get(s), d.constituent_texts.get((s, k)))
               for s in d.parts_of.get(k, ()))),
-          route=_route_constituent, advisory=True,
+          route=_route_constituent,
           enabled=lambda d: bool(d.constituent_texts)),
 )
 
@@ -2831,7 +2829,7 @@ class Decoration:
                 fails = [x for f in fails for x in _measure_only(f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
             fails, errs = _split_gate_errors(fails)
-            fails, adv = _split_advisory(fails) if g.advisory else (fails, [])
+            fails, adv = _split_advisory(fails)
             fails = [{**f, "final_pass": True} for f in fails]
             adv = [{**f, "final_pass": True} for f in adv]
             again = {_hk(k) for k in ks}
@@ -2922,7 +2920,7 @@ class Decoration:
                 fails = [x for f in fails for x in _measure_only(f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
             fails, errs = _split_gate_errors(fails)
-            fails, adv = _split_advisory(fails) if g.advisory else (fails, [])
+            fails, adv = _split_advisory(fails)
             out[g.report_key] = {"checked": len(ks), "failures": fails,
                                  "advisory": adv, "gate_errors": errs,
                                  "keys": list(ks)}
@@ -3719,8 +3717,7 @@ def structure_qc_report(report, pass1_records=False):
         final[g.report_key] = {"remaining": e.get("remaining", []),
                                "gate_errors": e.get("final_gate_errors",
                                                     e.get("gate_errors", []))}
-        if g.advisory:
-            final[g.report_key]["advisory"] = e.get("advisory", [])
+        final[g.report_key]["advisory"] = e.get("advisory", [])
     for k in ("coverage", "unreasoned_edges", "unwritten", "judge_failures", "final_pass"):
         if k in report:
             final[k] = report[k]

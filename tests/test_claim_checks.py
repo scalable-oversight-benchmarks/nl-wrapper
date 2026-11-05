@@ -1321,7 +1321,7 @@ def test_run_isolation_gate_covers_every_claim_with_targets():
     keys, _f = qc.run_isolation_gate(c, G_iso, GL_iso, 2, only={"a"})
     assert keys == ["a"]
     row = next(g for g in decoration.GATES if g.name == "isolation")
-    assert row.report_key == "isolation_gate" and row.advisory
+    assert row.report_key == "isolation_gate"
     assert "isolation_gate" in decoration.QC_GATES
 
 

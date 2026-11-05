@@ -138,82 +138,66 @@
  ],
  "gates": [
   {
-   "advisory": true,
    "name": "coparent",
    "title": "co-parent gate"
   },
   {
-   "advisory": true,
    "name": "cluster",
    "title": "cluster gate"
   },
   {
-   "advisory": true,
    "name": "restatement",
    "title": "restatement gate"
   },
   {
-   "advisory": true,
    "name": "gate_family",
    "title": "gate-family gate"
   },
   {
-   "advisory": true,
    "name": "definition",
    "title": "definition gate"
   },
   {
-   "advisory": true,
    "name": "cause_order",
    "title": "cause-order gate"
   },
   {
-   "advisory": true,
    "name": "isolation",
    "title": "isolation gate"
   },
   {
-   "advisory": true,
    "name": "gate_alone",
    "title": "gate-alone check"
   },
   {
-   "advisory": true,
    "name": "edge",
    "title": "edge gate"
   },
   {
-   "advisory": true,
    "name": "mechanism",
    "title": "mechanism gate"
   },
   {
-   "advisory": true,
    "name": "link_consistency",
    "title": "link-consistency gate"
   },
   {
-   "advisory": true,
    "name": "credence",
    "title": "credence gate"
   },
   {
-   "advisory": true,
    "name": "evidence",
    "title": "evidence gate"
   },
   {
-   "advisory": true,
    "name": "observation",
    "title": "observation gate"
   },
   {
-   "advisory": true,
    "name": "gate_text",
    "title": "gate-text gate"
   },
   {
-   "advisory": true,
    "name": "constituent",
    "title": "constituent gate"
   }
