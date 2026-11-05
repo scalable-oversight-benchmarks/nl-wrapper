@@ -39,7 +39,7 @@ from nl_wrapper.schemas import (
 from nl_wrapper.stage1 import strands
 from nl_wrapper.stage1.prompts import ENTRY_AUDIT_SYSTEM
 from nl_wrapper.stage1.select import select_topic
-from nl_wrapper.stage2 import _route_definition, _route_restatement
+from nl_wrapper.stage2 import route_definition, route_restatement
 
 # ── from test_coparent_gate.py ─────────────────────────────────────────────────────
 # `qc.majority` (one judgment; a flag gets a second; both -> confirmed; a
@@ -658,7 +658,7 @@ def test_a_repair_is_anchored_to_the_claims_planned_material():
 def test_entailment_rewrites_the_narrated_claim_keeping_its_facts():
     f = {"kind": "entailed", "source": "n0", "target": "n15", "note": "n",
          "halves": [{"half": "true", "combination": "X holds, and Y does not."}]}
-    ((key, kind, line),) = _route_restatement(_D, f)
+    ((key, kind, line),) = route_restatement(_D, f)
     assert key == ("prop", "n15") and kind == "entailed:n0"
     assert "the cause holds and the outcome still fails" in line
     assert "Keep your claim's facts" in line
@@ -908,7 +908,7 @@ def test_overlap_rewrites_the_later_part_keeping_the_designed_share():
     f = {"kind": "part_overlap", "whole": "w", "operator": "and",
          "overlaps": [{"parts": ["b", "c"], "carrier": "one shortfall", "note": "n",
                        "shared_upstream": ["u"]}]}
-    ((key, kind, line),) = _route_definition(_D_def, f)
+    ((key, kind, line),) = route_definition(_D_def, f)
     assert key == ("prop", "c") and kind == "overlap:b"
     assert "change only that shared thing" in line and "through u is by design" in line
 
@@ -1027,7 +1027,7 @@ class _D_rm:
 
 def test_cluster_kinds_name_the_partner():
     f = {"nodes": ["n5", "n4"], "strands": ["n1", "g"], "note": "x", "carrier": "c"}
-    (key, kind, _), = stage2._route_cluster(_D_rm, f)
+    (key, kind, _), = stage2.route_cluster(_D_rm, f)
     assert key == ("prop", "n4") and kind == "cluster:n5"
 
 
@@ -1083,7 +1083,7 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
     instruction) as well as the part; the hypothesis is never rewritten."""
     from types import SimpleNamespace
 
-    from nl_wrapper.stage2 import _route_misfit
+    from nl_wrapper.stage2 import route_misfit
     d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "W", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h",
@@ -1094,18 +1094,18 @@ def test_a_misfit_the_parts_cannot_fix_rewrites_the_whole_too():
         {"part": "a", "kind": "not_necessary", "note": "another valve"},
         {"part": "*", "kind": "not_settled", "note": "both hold, still fails"},
         {"part": "b", "kind": "contradicts", "note": "x"}]}
-    routed = [(item, kind) for item, kind, _l in _route_misfit(d, f)]
+    routed = [(item, kind) for item, kind, _l in route_misfit(d, f)]
     assert (("prop", "w"), "definition_whole:a:not_necessary") in routed
     assert (("prop", "w"), "definition_whole:*:not_settled") in routed
     assert (("prop", "a"), "definition:a:not_necessary") in routed
     assert (("prop", "b"), "definition:*:not_settled") in routed
     # a contradiction is the part's own problem: the whole is not rewritten
     assert (("prop", "w"), "definition_whole:b:contradicts") not in routed
-    line = next(ln for item, _k, ln in _route_misfit(d, f) if item == ("prop", "w"))
+    line = next(ln for item, _k, ln in route_misfit(d, f) if item == ("prop", "w"))
     assert "could be revealed false" in line
     # a whole that is the hypothesis is never rewritten
     d.hyp_id = "w"
-    assert all(item != ("prop", "w") for item, _k, _l in _route_misfit(d, f))
+    assert all(item != ("prop", "w") for item, _k, _l in route_misfit(d, f))
 
 
 def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
@@ -1118,7 +1118,7 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     text is current)."""
     from types import SimpleNamespace
 
-    from nl_wrapper.stage2 import _route_misfit
+    from nl_wrapper.stage2 import route_misfit
     d = SimpleNamespace(claims={"w": "c1", "a": "c1", "b": "c1"},
                         glossary={"w": "OLD WHOLE", "a": "A", "b": "B"},
                         parts_of={"w": ["a", "b"]}, hyp_id="h",
@@ -1130,7 +1130,7 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
         {"part": "a", "kind": "not_necessary", "note": "another deed"},
         {"part": "*", "kind": "not_settled", "note": "a £40,000 balance"},
         {"part": "b", "kind": "contradicts", "note": "x"}]}
-    lines = {(item, kind): ln for item, kind, ln in _route_misfit(d, f)}
+    lines = {(item, kind): ln for item, kind, ln in route_misfit(d, f)}
     for key in ((("prop", "a"), "definition:a:not_necessary"),
                 (("prop", "b"), "definition:*:not_settled")):
         ln = lines[key]
@@ -1149,7 +1149,7 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     part = lines[(("prop", "a"), "definition:a:not_necessary")]
     assert "the deed's £20,000" in part and "does not bind what you assert" in part
     assert "keep its subject" in part and "adding no further condition" in part
-    or_lines = {k: ln for _i, k, ln in _route_misfit(d, {**f, "operator": "or"})}
+    or_lines = {k: ln for _i, k, ln in route_misfit(d, {**f, "operator": "or"})}
     assert "CLOSED set of kinds" in or_lines["definition_whole:a:not_necessary"]
     assert "its own one kind" in or_lines["definition:a:not_necessary"]
     # a contradiction is no whole-level misfit: the member nrole picks (here
@@ -1159,7 +1159,7 @@ def test_a_part_rewritten_with_its_whole_fits_the_new_wording():
     # the hypothesis as the whole: nothing is rewritten with it, so the part
     # lines quote its (current) wording
     d.hyp_id = "w"
-    lines = {(item, kind): ln for item, kind, ln in _route_misfit(d, f)}
+    lines = {(item, kind): ln for item, kind, ln in route_misfit(d, f)}
     assert "OLD WHOLE" in lines[(("prop", "b"), "definition:*:not_settled")]
 
 
@@ -1333,13 +1333,13 @@ def test_run_isolation_gate_covers_every_claim_with_targets():
 def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
     from types import SimpleNamespace
 
-    from nl_wrapper.stage2 import KEEP, _route_isolation
+    from nl_wrapper.stage2 import KEEP, route_isolation
     d = SimpleNamespace(claims={n: "c1" for n in GL_iso if n != "H"},
                         glossary=GL_iso, hyp_id="H", terr=lambda n: "")
 
     def routed(node, held, links):
         f = {"node": node, "held": held, "links": links}
-        return [(item, kind) for item, kind, _l in _route_isolation(d, f)]
+        return [(item, kind) for item, kind, _l in route_isolation(d, f)]
 
     def link(other, where):
         return {"other": other, "inference": "a payoff", "carrier": "wages",
@@ -1356,7 +1356,7 @@ def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
     # the hypothesis is never rewritten: its carrier rewrites the other claim
     assert routed("H", ["g", "w", "x"], [link("c", "H")]) == [(("prop", "c"), "isolation:H")]
     assert routed("p1", [], [link("H", "H")]) == [(("prop", "p1"), "isolation:H")]
-    line = _route_isolation(d, {"node": "a", "held": ["H"],
+    line = route_isolation(d, {"node": "a", "held": ["H"],
                                 "links": [link("c", "a")]})[0][2]
     assert "with whether H holds already known (either way)" in line
     assert "'wages'" in line and "a payoff" in line and KEEP in line

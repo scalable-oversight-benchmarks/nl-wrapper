@@ -41,10 +41,10 @@ from nl_wrapper.schemas import (
     ScreeningVerdict,
 )
 from nl_wrapper.stage2 import (
-    _route_edge,
-    _route_entity_sources,
-    _route_gate_family,
-    _route_restatement,
+    route_edge,
+    route_entity_sources,
+    route_gate_family,
+    route_restatement,
 )
 
 # ── from test_gate_checks.py ───────────────────────────────────────────────────────
@@ -95,7 +95,7 @@ class _D:
 
 def test_dependent_gate_is_rewritten_never_the_source():
     f = {"edge": ["s", "t"], "offending": ["s", "u"], "note": "n"}
-    ((key, kind, _line),) = _route_gate_family(_D, f)
+    ((key, kind, _line),) = route_gate_family(_D, f)
     assert key == ("prop", "u") and kind.startswith("gate_family:")
 
 
@@ -531,7 +531,7 @@ def test_observation_verdicts_route(verdict, expect, routes):
     f = qc.check_observation(c, "v12", "The waterwheel stood jammed.",
                              f"The mill log records {_DENIED}.", {"v0": "H"})
     assert {k: f[k] for k in expect} == expect
-    got = stage2._route_observation(_D_obs, f)
+    got = stage2.route_observation(_D_obs, f)
     assert [(item, kind) for item, kind, _ in got] == [(i, k) for i, k, _ in routes]
     for (_, _, line), (_, _, words) in zip(got, routes):
         assert all(w in line for w in words), line
@@ -551,7 +551,7 @@ def test_presupposition_and_shared_source_route_to_report_rewrites():
          "bears_beyond": False, "restates_claim": False, "denies_claim": False,
          "presupposes_other": True, "other_claim": "n1",
          "shared_source": True, "source_of": "n2"}
-    routed = {(k, kind) for k, kind, _ in stage2._route_observation(_D_obs, f)}
+    routed = {(k, kind) for k, kind, _ in stage2.route_observation(_D_obs, f)}
     assert (("evidence", "n3"), "observation_presupposes:n1") in routed
     assert (("evidence", "n3"), "shared_source:n2") in routed     # repair_pick: n3
     assert not any(kind == "observation_gate" for _, kind in routed)
@@ -682,7 +682,7 @@ def test_overlap_det_row_splits_levels(level):
     got = det.check(d, KIC9_CLAIMS) if level == "failure" else det.warnings(d, KIC9_CLAIMS)
     assert {f["level"] for f in got} == {level}
     if level == "failure":
-        routed = stage2._route_observation_overlap(
+        routed = stage2.route_observation_overlap(
             SimpleNamespace(claims={"v12": "c"}),
             next(f for f in got if f["node"] == "v12"))
         assert routed[0][:2] == (("evidence", "v12"), "observation_overlap")
@@ -841,7 +841,7 @@ def test_register_keeps_known_tags_only():
 def test_shared_source_regenerates_every_report_but_the_most_bound():
     f = {"check": "entity_sources", "kind": "shared_source",
          "entity": "the relief boat", "nodes": ["n1", "n2", "n3"], "note": "n"}
-    routed = [(k, kind) for k, kind, _ in _route_entity_sources(_D_wc, f)]
+    routed = [(k, kind) for k, kind, _ in route_entity_sources(_D_wc, f)]
     assert routed == [(("evidence", "n2"), "shared_source:n1"),
                       (("evidence", "n3"), "shared_source:n1")]
 
@@ -1071,11 +1071,11 @@ def test_routes_use_their_own_kinds_and_channels():
         nrole=lambda s, t: (s, t, "the outcome it acts on"),
         terr=lambda nid: "", must_read=lambda e: "the pair must read so")
     f = {"source": "node-1", "target": HYP}
-    (k1, kind1, line1), = stage2._route_restatement(
+    (k1, kind1, line1), = stage2.route_restatement(
         d, {**f, "kind": "not_produced", "note": "a standing fact"})
-    (k2, kind2, line2), = stage2._route_edge(
+    (k2, kind2, line2), = stage2.route_edge(
         d, {**f, "kind": "inference", "reason_text": d.relations[key]})
-    (k3, kind3, line3), = stage2._route_inference_language(
+    (k3, kind3, line3), = stage2.route_inference_language(
         d, {**f, "kind": "inference_language", "phrases": ["suggests"]})
     assert k1 == ("prop", "node-1") and kind1 == "not_produced:hypothesis"
     assert k2 == ("reason", key) and kind2 == "inference"
@@ -1124,7 +1124,7 @@ def test_edge_reliance_on_another_claim_is_confirmed_and_routed():
     # the whole case rides in the cached system prompt, never the message
     assert "THE CASE'S CLAIMS" in seen[0][1] and GL_xc["h"] in seen[0][1]
     assert GL_xc["h"] not in seen[0][2]
-    ((item, kind, line),) = _route_edge(_D_xc, f)
+    ((item, kind, line),) = route_edge(_D_xc, f)
     assert item == ("reason", ("x", "y")) and kind == "relies_on:h"
     assert "'one handwheel'" in line and GL_xc["h"] in line
     # one cached prompt for every edge: nothing per-edge beyond X, Y and
@@ -1146,7 +1146,7 @@ def test_presupposed_cause_rewrites_the_outcome_claim():
                            presupposed="sailed from the yard")
     f = qc.check_restatement(_client(v, v), EDGE_xc, GL_xc["x"], GL_xc["y"])
     assert f["kind"] == "presupposes" and f["confirmed"]
-    ((item, kind, line),) = _route_restatement(_D_xc, f)
+    ((item, kind, line),) = route_restatement(_D_xc, f)
     assert item == ("prop", "y") and kind == "presupposes:x"
     assert "'sailed from the yard'" in line
     # flagged once, then cleared: advisory, never repaired
@@ -1191,7 +1191,7 @@ def test_definition_parts_and_the_converse():
     the parts leave open (the converse fails) is the whole-level
     "not_settled" misfit, routed to the part written last."""
     from nl_wrapper.schemas import DefinitionPart, DefinitionVerdict
-    from nl_wrapper.stage2 import _route_misfit
+    from nl_wrapper.stage2 import route_misfit
     v = DefinitionVerdict(parts=[
         DefinitionPart(part="a", holds=False, why="another valve type would do"),
         DefinitionPart(part="b", holds=True)],
@@ -1206,14 +1206,14 @@ def test_definition_parts_and_the_converse():
                         parts_of={"w": ["a", "b"]}, terr=lambda n: "",
                         repair_pick=lambda ns: sorted(ns)[-1],
                         nrole=lambda p, t: (p, t, "the whole it is a part of"))
-    routed = {(item, kind) for item, kind, _l in _route_misfit(d, f)}
+    routed = {(item, kind) for item, kind, _l in route_misfit(d, f)}
     assert (("prop", "b"), "definition:*:not_settled") in routed
     assert (("prop", "a"), "definition:a:not_necessary") in routed
 
 
 def test_credence_grounds_lean_on_a_claim_or_invent_a_fact():
     from nl_wrapper.schemas import CredenceEstimate
-    from nl_wrapper.stage2 import _route_credence
+    from nl_wrapper.stage2 import route_credence
     seen = []
     lean = CredenceEstimate(probability=0.7, grounds="claim", grounds_claim="h",
                             grounds_words="where a handwheel is reachable")
@@ -1221,7 +1221,7 @@ def test_credence_grounds_lean_on_a_claim_or_invent_a_fact():
                           case_claims=GL_xc, setting="A harbour town")
     assert f["kind"] == "grounds" and f["leans_on"] == ["h"] and f["confirmed"]
     assert "The setting: A harbour town" in seen[0][1] and GL_xc["h"] in seen[0][1]
-    ((item, kind, _l),) = _route_credence(_D_xc, f)
+    ((item, kind, _l),) = route_credence(_D_xc, f)
     assert item == ("blurb", "x") and kind == "grounds:h"
     made_up = CredenceEstimate(probability=0.7, grounds="invented")
     f = qc.check_credence(_client(made_up, made_up), "x", GL_xc["x"], "b", 0.7,
@@ -1235,7 +1235,7 @@ def test_credence_grounds_lean_on_a_claim_or_invent_a_fact():
 
 def test_link_accounts_that_assume_opposite_things_rewrite_both():
     from nl_wrapper.schemas import LinkConflict, LinkConsistencyVerdict
-    from nl_wrapper.stage2 import _route_link_consistency
+    from nl_wrapper.stage2 import route_link_consistency
     graph = {"edges": [{"source": "x", "target": "z"}, {"source": "h", "target": "z"}]}
     rel = {("x", "z"): "rel x", ("h", "z"): "rel h"}
     assert qc.link_consistency_targets(graph, rel) == {"z": ["h", "x"]}
@@ -1245,7 +1245,7 @@ def test_link_accounts_that_assume_opposite_things_rewrite_both():
     d = SimpleNamespace(emap={("x", "z"): {}, ("h", "z"): {}},
                         narr={("x", "z"): "x", ("h", "z"): "h"},
                         claims={"x": "c1", "h": "c1"}, must_read=lambda e: "")
-    routed = {(item, kind) for item, kind, _l in _route_link_consistency(d, f)}
+    routed = {(item, kind) for item, kind, _l in route_link_consistency(d, f)}
     assert routed == {(("reason", ("x", "z")), "conflict:h"),
                       (("reason", ("h", "z")), "conflict:x")}
 
@@ -1272,7 +1272,7 @@ def test_observation_direction_against_the_reports_number():
                              factor=3.0)
     assert f["kind"] == "direction_mismatch" and f["confirmed"]
     assert (f["points"], f["number_points"]) == ("less likely", "likelier")
-    ((item, kind, line),) = stage2._route_observation(
+    ((item, kind, line),) = stage2.route_observation(
         SimpleNamespace(claims={"n3": "c1"}, glossary={}), f)
     assert item == ("evidence", "n3") and kind == "observation_direction"
     assert "broad slick" in line
@@ -1350,11 +1350,11 @@ def test_a_link_account_about_a_nearby_fact_is_regenerated():
     assert {k for k, _s in seen} == {"qc_mechanism"}
     assert "THE CASE'S CLAIMS:" in seen[0][1] and "The agency's cargo insurance" in seen[0][1]
     d = SimpleNamespace(emap={("n4", "n3"): {}}, must_read=lambda e: "MUST")
-    ((item, kind, line),) = stage2._route_mechanism(d, f)
+    ((item, kind, line),) = stage2.route_mechanism(d, f)
     assert item == ("reason", ("n4", "n3")) and kind == "mechanism:nearby"
     assert "pier shore risks" in line and line.endswith("MUST")
     row = next(g for g in stage2.GATES if g.name == "mechanism")
-    assert row in stage2.TEXT_GATES and row.route is stage2._route_mechanism
+    assert row in stage2.TEXT_GATES and row.route is stage2.route_mechanism
     # a claim not yet written: its account is not judged
     keys, _f = qc.run_mechanism_check(LLMClient(mock=stub), {"n4": "x"}, rel, 1, prime=False)
     assert keys == []
@@ -1378,7 +1378,7 @@ def test_a_link_half_against_the_setting_is_a_mechanism_finding():
     assert f["kind"] == "setting" and f["setting"] and f["confirmed"]
     assert "against the inquiry" in f["note"]
     d = SimpleNamespace(emap={("a", "b"): "e1"}, must_read=lambda e: "")
-    (_k, kind, line), = stage2._route_mechanism(d, f)
+    (_k, kind, line), = stage2.route_mechanism(d, f)
     assert "relies on something the case's setting says is not so" in line
 
 

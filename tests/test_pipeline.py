@@ -289,7 +289,7 @@ def test_dangling_observation_is_anchored_by_its_own_claim():
     d = SimpleNamespace(evidence_texts={k: {"observation": v} for k, v in obs.items()},
                         claims={"b": "c"})
     assert det.check(d, claims) == fails
-    (item, key, msg), = stage2._route_dangling_observation(d, fails[0])
+    (item, key, msg), = stage2.route_dangling_observation(d, fails[0])
     assert item == ("evidence", "b") and "'for that year'" in msg
     assert issue_targets("dangling_observation", fails[0]) == [("evidence", "b")]
 
