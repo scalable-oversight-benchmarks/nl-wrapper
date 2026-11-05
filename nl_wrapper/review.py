@@ -37,6 +37,7 @@ from . import calibration as C
 from . import causal_graph, describe, gating, reasons, review_issues, slots
 from . import layout as L
 from . import qc as qc_checks
+from .checkpoint import rebuild_decoration
 from .decoration import (
     DETS,
     GATES,
@@ -386,7 +387,7 @@ def findings_list(d, qc_final):
     `final`), numbered P1…Pn, with the zero-call screens re-run on the
     current text so nothing stale is reported. Each entry: {ref, check,
     status: residual|advisory|warning, items, note, record_only}."""
-    from .pipeline import issue_targets
+    from .document import issue_targets
     out = []
 
     def add(check, f, status):
@@ -3286,7 +3287,7 @@ def sweep_judge_failures(final):
 
 def document_text(st, qc_final=None):
     """The decorated document from the current state (pipeline writer)."""
-    from .pipeline import write_document
+    from .document import write_document
     d = st.d
     gold = describe.enrich(d.graph, d.glossary, blurbs=d.blurbs, relations=d.relations,
                            evidence_texts=d.evidence_texts, gate_texts=d.gate_texts,
@@ -3311,7 +3312,7 @@ def strip_for_cold(doc):
 # ── step 8: the report ──────────────────────────────────────────────────────
 
 def _items_of_unresolved(final):
-    from .pipeline import unresolved_items
+    from .document import unresolved_items
     return {k: v for k, v in unresolved_items(final or {}).items()}
 
 
@@ -4020,12 +4021,6 @@ def _report_only(st, document, qc_report, plist, result, u0):
             "qc_report": qc_out, "markdown": "\n".join(lines) + "\n"}
 
 
-def load_folder(folder, client, *, workers=8, log=print, scratch=None):
-    """(moved: `checkpoint.rebuild_decoration`, cleanup D1)"""
-    from .checkpoint import rebuild_decoration
-    return rebuild_decoration(folder, client, workers=workers, log=log, scratch=scratch)
-
-
 #: the review's files (user, 2026-10-30): the reviewed graph, and our
 #: summary of every finding still standing after it (review-summary.*;
 #: each round's own: round-summary.*). Only the files an outsider is given
@@ -4177,7 +4172,8 @@ def review_folder(folder, client, *, out=None, seed=0, report_only=False,
     instead of a review call."""
     out = Path(out or Path(folder) / L.REVIEW_DIR)
     out.mkdir(parents=True, exist_ok=True)
-    d, doc, qc = load_folder(folder, client, workers=workers, log=log, scratch=out)
+    d, doc, qc = rebuild_decoration(folder, client, workers=workers, log=log,
+                                    scratch=out)
     plan = plan_from_review(plan_from) if plan_from else None
     key = hashlib.sha256("\n".join([
         doc, str(seed), str(report_only),

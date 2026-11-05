@@ -10,6 +10,7 @@ from _support import needs_pf
 
 from nl_wrapper import cg_viewer, issues, pipeline
 from nl_wrapper.client import LLMClient
+from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 
 
 @pytest.fixture(scope="module")
@@ -17,8 +18,8 @@ def decorated():
     from _cg_fixture import build, ids
     g = build()
     doc = g.to_json()
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
+    res = pipeline.run(LLMClient(mock=oracle_mock(doc)), doc, qc=False,
+                       log=lambda *_: None, seed_topic=MOCK_TOPIC)
     return ids(g), res["document"]
 
 

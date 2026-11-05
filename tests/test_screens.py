@@ -11,6 +11,7 @@ import pytest
 from nl_wrapper import annotate, pipeline, qc, reasons
 from nl_wrapper import describe as D
 from nl_wrapper.client import LLMClient
+from nl_wrapper.mock import MOCK_TOPIC, mock_blurb, oracle_mock
 from nl_wrapper.schemas import (
     BlurbList,
     ConstituentLeak,
@@ -159,7 +160,7 @@ def test_cross_branch_collision_repairs_the_later_claim():
     from pathlib import Path
     graph = json.loads((Path(__file__).resolve().parent.parent /
                         "examples" / "example-graph.json").read_text())
-    base = pipeline.oracle_mock(graph)
+    base = oracle_mock(graph)
     fb_calls = []
     state = {"injected": set()}
 
@@ -189,7 +190,7 @@ def test_cross_branch_collision_repairs_the_later_claim():
         return out
 
     res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None, qc_pass1_records=True,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["prop_variety"]
     assert rep["failures"], rep
     assert {f["kind"] for f in rep["failures"]} == {"shared_entity"}
@@ -267,7 +268,7 @@ PROP = "the northern dam failed during the spring flood season entirely"
      "node-2": reasons.fill_blurb("an old census entry implies this", PROP)},
     _filled({"node-1": "Harbormaster Voss's tide log records this",
              "node-2": "a Guild of Lampwrights petition presumes this"}),
-    _filled({nid: pipeline.mock_blurb(nid, 0.5)
+    _filled({nid: mock_blurb(nid, 0.5)
              for nid in ("node-1", "node-2", "node-3")}),
 ], ids=["register-scaffolding", "frame-text", "distinct-sources", "mock-blurbs"])
 def test_blurb_variety_misses(pr):
@@ -301,7 +302,7 @@ def test_a_blurb_call_writes_its_own_claim_only():
     def stub(kind, schema, system, user):
         prompts.append(user)
         return BlurbList(blurbs=[NodeBlurb(
-            node_id=i, blurb=pipeline.mock_blurb(i, 0.4))
+            node_id=i, blurb=mock_blurb(i, 0.4))
             for i in ("node-1", "node-2")])
 
     out = reasons.claim_blurb(
@@ -318,7 +319,7 @@ def test_a_surviving_collision_gets_a_second_repair_round():
     phase's next pass and repaired again with the accumulated feedback,
     then judged clean."""
     nmap = {n["id"]: n for n in GRAPH["nodes"]}
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
     fb_calls = []
 
     def stub(kind, schema, system, user):
@@ -335,13 +336,13 @@ def test_a_surviving_collision_gets_a_second_repair_round():
                 blurb=COLLIDING.format(
                     p=f"{nmap[i]['credence'] * 100:.0f}"))
                 for i in ("node-1", "node-2")] + [NodeBlurb(
-                    node_id="hypothesis", blurb=pipeline.mock_blurb(
+                    node_id="hypothesis", blurb=mock_blurb(
                         "hypothesis", nmap["hypothesis"].get("credence", 0.5)))])
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, qc_rounds=2,
                        log=lambda *a, **k: None, qc_pass1_records=True,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["blurb_variety"]
     assert rep["checked"] == 3          # every claim, the hypothesis included
     assert rep["failures"] and rep["remaining"] == [], rep
@@ -552,9 +553,9 @@ def test_constituent_leak_regenerates_the_whole(via):
                 part=i["D"], words="as well", note="alludes to the C part")])
         return None
 
-    stub = _Counting(pipeline.oracle_mock(doc), override)
+    stub = _Counting(oracle_mock(doc), override)
     res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=2, **NOLOG,
-                       qc_pass1_records=True, seed_topic=pipeline.MOCK_TOPIC)
+                       qc_pass1_records=True, seed_topic=MOCK_TOPIC)
     q = res["qc"]
     check = "constituent_screen" if via == "screen" else "constituent_gate"
     p1 = q["pass-1"][check]
@@ -598,7 +599,7 @@ def test_counted_definitions_are_refused(source):
                                    "operator": "at_least", "k": 1}]}
         match = r"node h uses the 'at_least' operator"
     with pytest.raises(ValueError, match=match):
-        pipeline.run(LLMClient(mock=_never), graph, **NOLOG, seed_topic=pipeline.MOCK_TOPIC)
+        pipeline.run(LLMClient(mock=_never), graph, **NOLOG, seed_topic=MOCK_TOPIC)
 
 
 GP, SP, TP = "The pumps are running", "The levee is breached", "The lower town floods"
@@ -683,7 +684,7 @@ def test_writer_rules():
 
     from nl_wrapper import pipeline
     doc = build().to_json()
-    base = pipeline.oracle_mock(doc)
+    base = oracle_mock(doc)
     seen = {}
 
     def stub(kind, schema, system, user):
@@ -691,7 +692,7 @@ def test_writer_rules():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     pipeline.run(LLMClient(mock=stub), doc, qc=False, log=lambda *a, **k: None,
-                 seed_topic=pipeline.MOCK_TOPIC)
+                 seed_topic=MOCK_TOPIC)
     for kind in ("annotate_edges", "prior_blurbs", "evidence", "gate_texts",
                  "constituent_texts"):
         system, user = seen[kind]

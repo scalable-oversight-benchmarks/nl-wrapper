@@ -26,6 +26,7 @@ from nl_wrapper import (
 )
 from nl_wrapper import structure as S
 from nl_wrapper.client import LLMClient
+from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import (
     BranchPlan,
     GateAloneJudgment,
@@ -552,7 +553,7 @@ def test_claim_writers_see_only_their_own_planned_material():
     graph = json.loads((Path(__file__).resolve().parent.parent /
                         "examples" / "example-graph.json").read_text())
     for plan_gates in (True, False):
-        base = pipeline.oracle_mock(graph, plan_gates=plan_gates)
+        base = oracle_mock(graph, plan_gates=plan_gates)
         prompts, kinds = {}, set()
         lock = threading.Lock()
 
@@ -566,7 +567,7 @@ def test_claim_writers_see_only_their_own_planned_material():
             return base(kind=kind, schema=schema, system=system, user=user)
 
         pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
-                     qc=False, seed_topic=pipeline.MOCK_TOPIC)
+                     qc=False, seed_topic=MOCK_TOPIC)
         assert not any(k.startswith("annotate_edges_") for k in kinds)
         assert len(prompts) == len(graph["nodes"]) - 1
         for nid, (system, user) in prompts.items():
@@ -699,7 +700,7 @@ UC_DOWN = "node-23"                          # gates hypothesis -> node-20
 
 
 def _recording(kinds, prompts=None, graph=GRAPH):
-    base = pipeline.oracle_mock(graph)
+    base = oracle_mock(graph)
 
     def stub(kind, schema, system, user):
         kinds.append(kind)
@@ -780,7 +781,7 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     side), and each effect's call writes its incoming edges."""
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                 log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     ann = [(k, u) for k, _, u in prompts if k == "annotate_edges"]
     calls = [re.search(r"proposition for (\S+)\s+ONLY", u).group(1)
              for _, u in ann]
@@ -819,7 +820,7 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
 def test_every_edge_is_seeded_and_owned_by_its_narrator():
     kinds = []
     res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
-                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     n_def = len(GRAPH["edges"])
     assert sum("relation_reason" in e for e in res["gold"]["edges"]) == n_def
     assert kinds.count("edge_reasons") == 0          # all seeded
@@ -835,11 +836,11 @@ def test_every_edge_is_seeded_and_owned_by_its_narrator():
     # step-3 ownership: a claim's call writes the edges it narrates
     topic = SimpleNamespace(world="w", tone="t")
     out = reasons.claim_relations(
-        LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH, "node-20",
+        LLMClient(mock=oracle_mock(GRAPH)), GRAPH, "node-20",
         res["glossary"], topic)
     assert set(out) == {(HYP, "node-20")}
     out = reasons.claim_relations(
-        LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH, "node-21",
+        LLMClient(mock=oracle_mock(GRAPH)), GRAPH, "node-21",
         res["glossary"], topic)
     assert set(out) == {("node-20", "node-21"), ("node-22", "node-21")}
 
@@ -889,7 +890,7 @@ def test_dependence_through_the_hypothesis_is_modelled_for_the_variety_nets():
 def test_coparent_gate_never_rewrites_the_hypothesis():
     """node-24 has causes {hypothesis, node-26}: when the judge names the
     hypothesis as an offending co-parent, the repair goes to node-26."""
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
     state, repairs = {"n": 0}, []
 
     def stub(kind, schema, system, user):
@@ -908,7 +909,7 @@ def test_coparent_gate_never_rewrites_the_hypothesis():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH, log=lambda *a, **k: None, qc_pass1_records=True,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["coparent_gate"]
     assert rep["failures"] and rep["failures"][0]["target"] == "node-24"
     assert repairs == ["node-26"]
@@ -1957,7 +1958,7 @@ def test_a_replanned_gated_outcome_re_judges_its_gate():
     replan of the outcome re-judges the gate; other slots keep theirs."""
     sk = slots.sketch(GATE_G)
     judged_nodes = []
-    base = pipeline.oracle_mock(GATE_G)
+    base = oracle_mock(GATE_G)
 
     def stub(kind, schema, system, user):
         if kind == "plan_isolation":

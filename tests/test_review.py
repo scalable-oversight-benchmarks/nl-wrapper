@@ -13,6 +13,9 @@ from _support import needs_pf
 
 from nl_wrapper import calibration as C
 from nl_wrapper import review as R
+from nl_wrapper.checkpoint import rebuild_decoration
+from nl_wrapper.layout import DOCUMENT_FILE
+from nl_wrapper.mock import MOCK_TOPIC, _mock_factor_clause, oracle_mock
 from nl_wrapper.schemas import ReviewAction, ReviewFinding, ReviewResult
 
 SHOWCASE = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.causal-graph.json"
@@ -73,9 +76,8 @@ def test_report_rows_round_trip():
 # ── the run fixtures (oracle mock) ──────────────────────────────────────────
 
 def _client(doc):
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
-    return LLMClient(mock=pipeline.oracle_mock(json.loads(doc)))
+    return LLMClient(mock=oracle_mock(json.loads(doc)))
 
 
 def _finished_run(doc, folder):
@@ -84,8 +86,8 @@ def _finished_run(doc, folder):
     from nl_wrapper import pipeline
     res = pipeline.run(_client(doc), json.loads(doc), negate_hypothesis=False,
                        checkpoint_path=str(folder / "decoration_checkpoint.json"),
-                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
-    (folder / pipeline.DOCUMENT_FILE).write_text(res["document"])
+                       log=lambda *_: None, seed_topic=MOCK_TOPIC)
+    (folder / DOCUMENT_FILE).write_text(res["document"])
     (folder / "qc_report.json").write_text(json.dumps(res["qc"], default=str))
     return folder
 
@@ -99,9 +101,8 @@ def plain_run(tmp_path_factory):
 
 def _state(folder, tmp_path):
     from nl_wrapper import causal_graph as cg
-    from nl_wrapper import pipeline
-    doc = (folder / pipeline.DOCUMENT_FILE).read_text()
-    d, doc, _qc = R.load_folder(folder, _client(doc), scratch=tmp_path, log=lambda *_: None)
+    doc = (folder / DOCUMENT_FILE).read_text()
+    d, doc, _qc = rebuild_decoration(folder, _client(doc), scratch=tmp_path, log=lambda *_: None)
     st = R.ReviewState(d=d, doc=doc, log=lambda *_: None)
     st.q = {n: i.q for n, i in cg.load(doc).nodes.items()}
     return st
@@ -218,10 +219,9 @@ def _credences(doc):
 
 @needs_pf
 def test_review_folder_end_to_end(plain_run, tmp_path):
-    from nl_wrapper import pipeline
     ck = plain_run / "decoration_checkpoint.json"
     ck_hash = hashlib.sha256(ck.read_bytes()).hexdigest()
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     out = tmp_path / "review"
     res = R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None)
     assert hashlib.sha256(ck.read_bytes()).hexdigest() == ck_hash   # the run's own checkpoint
@@ -265,11 +265,9 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
 
 @needs_pf
 def test_report_only_changes_nothing(plain_run, tmp_path):
-    from nl_wrapper import pipeline
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
-    from nl_wrapper import pipeline
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     from nl_wrapper.client import LLMClient
-    calls, base = [], pipeline.oracle_mock(json.loads(doc))
+    calls, base = [], oracle_mock(json.loads(doc))
 
     def counting(kind, **kw):
         calls.append(kind)
@@ -607,7 +605,6 @@ def _mock_new_links(st):
     review adds is written from its live numbers."""
     import re
 
-    from nl_wrapper import pipeline
     from nl_wrapper.schemas import EdgeFactorList, EdgeFactors
     real = st.d.client._mock
 
@@ -617,8 +614,8 @@ def _mock_new_links(st):
             e = st.d.emap
             return EdgeFactorList(reasons=[EdgeFactors(
                 source=a, target=b,
-                if_true=pipeline._mock_factor_clause(e[(a, b)]["up"], True),
-                if_false=pipeline._mock_factor_clause(e[(a, b)]["down"], False))
+                if_true=_mock_factor_clause(e[(a, b)]["up"], True),
+                if_false=_mock_factor_clause(e[(a, b)]["down"], False))
                 for a, b in pairs])
         return real(kind=kind, schema=schema, system=system, user=user)
     st.d.client._mock = mock
@@ -1045,8 +1042,7 @@ def _counting(client):
 def test_a_review_resumes_from_its_saved_progress(plain_run, tmp_path, monkeypatch):
     """2026-10-30: a crash in the sweep costs neither the review call, the
     permission checks nor the edits."""
-    from nl_wrapper import pipeline
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     out = tmp_path / "review"
     real_sweep = R.sweep
 
@@ -1082,8 +1078,7 @@ def test_a_resumed_review_ends_where_an_uninterrupted_one_does(plain_run, tmp_pa
     same reviewed graph, edits and outsider issues as one that never
     stopped (cleanup A5: it guards moving the review's classes, and any
     change of the saved format)."""
-    from nl_wrapper import pipeline
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     whole = R.review_folder(plain_run, _client(doc), out=tmp_path / "whole",
                             log=lambda *_: None)
     out = tmp_path / "resumed"
@@ -1106,8 +1101,7 @@ def test_a_resumed_review_ends_where_an_uninterrupted_one_does(plain_run, tmp_pa
 
 @needs_pf
 def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path):
-    from nl_wrapper import pipeline
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     out = tmp_path / "review"
     R.review_folder(plain_run, _client(doc), out=out, log=lambda *_: None, report_only=True)
     with pytest.raises(SystemExit):
@@ -1121,8 +1115,7 @@ def test_a_review_refuses_to_resume_someone_elses_progress(plain_run, tmp_path):
 
 @needs_pf
 def test_plan_from_reuses_an_earlier_reviews_step1(plain_run, tmp_path):
-    from nl_wrapper import pipeline
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     first = R.review_folder(plain_run, _client(doc), out=tmp_path / "ro", report_only=True,
                             log=lambda *_: None)
     client = _client(doc)
@@ -1340,7 +1333,6 @@ def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
     """2026-11-02: two reads, one merge, then each critical or major finding
     with an edit judged on its own; an unconfirmed one is recorded, and a
     confirmed one takes its judges' severity."""
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import (
         ColdReviewFinding,
@@ -1349,8 +1341,8 @@ def test_the_hybrid_merges_the_independent_read_and_confirms_before_planning(
         MergeLink,
         MergeResult,
     )
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
-    base = pipeline.oracle_mock(json.loads(doc))
+    doc = (plain_run / DOCUMENT_FILE).read_text()
+    base = oracle_mock(json.loads(doc))
     cold = ColdReviewResult(verdict="not_ready", findings=[
         ColdReviewFinding(id="F1", severity="major", category="mechanism", items=["A0->A1"],
                            why_it_misleads="a clue, not a cause"),
@@ -1501,10 +1493,9 @@ def test_the_plan_follows_a_committed_claim_rewrite(plain_run, tmp_path, monkeyp
 def _rounds_client(doc, final_finding=True):
     """The oracle mock, with a final review that always leaves one major
     finding (so the rounds go on) and a record of every prompt."""
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import ColdReviewFinding, ColdReviewResult
-    base = pipeline.oracle_mock(json.loads(doc))
+    base = oracle_mock(json.loads(doc))
     calls = []
 
     def mock(kind, schema, system, user):
@@ -1519,8 +1510,7 @@ def _rounds_client(doc, final_finding=True):
 
 @needs_pf
 def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
-    from nl_wrapper import pipeline
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     client, calls = _rounds_client(doc)
     out = tmp_path / "rv"
     res = R.review_folder(plain_run, client, out=out, log=lambda *_: None, rounds=3)
@@ -1569,8 +1559,7 @@ def test_rounds_run_on_their_own_output_until_the_cap(plain_run, tmp_path):
 
 @needs_pf
 def test_rounds_stop_when_the_final_review_is_clean(plain_run, tmp_path):
-    from nl_wrapper import pipeline
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     client, _calls = _rounds_client(doc, final_finding=False)
     res = R.review_folder(plain_run, client, out=tmp_path / "rv", log=lambda *_: None)
     assert len(res["review"]["rounds"]) == 1
@@ -1579,8 +1568,7 @@ def test_rounds_stop_when_the_final_review_is_clean(plain_run, tmp_path):
 
 @needs_pf
 def test_a_finished_round_is_reused_on_resume(plain_run, tmp_path):
-    from nl_wrapper import pipeline
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
+    doc = (plain_run / DOCUMENT_FILE).read_text()
     out = tmp_path / "rv"
     client, _ = _rounds_client(doc)
     first = R.review_folder(plain_run, client, out=out, log=lambda *_: None, rounds=2)
@@ -1596,7 +1584,6 @@ def test_a_finding_the_cold_review_rated_higher_is_confirmed_and_edited(plain_ru
     """Junction 9 n7 (2026-11-02): major in every cold review, minor in
     every editing review, so never edited. The cold severity and the
     merge's edit go to the confirmation, which decides."""
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import (
         ColdReviewFinding,
@@ -1605,8 +1592,8 @@ def test_a_finding_the_cold_review_rated_higher_is_confirmed_and_edited(plain_ru
         MergeLink,
         MergeResult,
     )
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
-    base = pipeline.oracle_mock(json.loads(doc))
+    doc = (plain_run / DOCUMENT_FILE).read_text()
+    base = oracle_mock(json.loads(doc))
     cold = ColdReviewResult(verdict="not_ready", findings=[
         ColdReviewFinding(id="C1", severity="major", category="prose", items=["K"],
                           why_it_misleads="reads as a verdict"),
@@ -1865,11 +1852,10 @@ def test_only_the_last_rounds_cold_review_reads_at_high_effort(plain_run, tmp_pa
     round's cold review after the edits (review_cold_last), which the
     outsider issues file is built from (user, 2026-11-05)."""
     from nl_wrapper import client as C
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     assert C.effort_for(R.COLD_KIND) == "medium" and C.effort_for(R.COLD_KIND_LAST) == "high"
-    doc = (plain_run / pipeline.DOCUMENT_FILE).read_text()
-    base, calls = pipeline.oracle_mock(json.loads(doc)), []
+    doc = (plain_run / DOCUMENT_FILE).read_text()
+    base, calls = oracle_mock(json.loads(doc)), []
 
     def counting(kind, **kw):
         calls.append(kind)

@@ -15,6 +15,7 @@ from nl_wrapper import calibration as C
 from nl_wrapper import describe as D
 from nl_wrapper.client import LLMClient
 from nl_wrapper.decoration import Decoration
+from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import EdgeFactors, NodeAnnotationWithFactors, NodeProp, Topic
 
 # ── from test_annotate_combined.py ─────────────────────────────────────────────────
@@ -34,7 +35,7 @@ N_DEFEAS = len(GRAPH["edges"])
 
 
 def _recording(kinds, prompts=None, systems=None):
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
 
     def stub(kind, schema, system, user):
         kinds.append(kind)
@@ -54,7 +55,7 @@ def test_combined_seeds_all_edge_reasons():
     edge-reason generation happens."""
     kinds = []
     res = pipeline.run(LLMClient(mock=_recording(kinds)), GRAPH,
-                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     assert kinds.count("annotate_edges") == len(GRAPH["nodes"]) - 1
     assert "annotate" not in kinds and "plan" not in kinds
     assert kinds.count("edge_reasons") == 0
@@ -71,7 +72,7 @@ def test_prefix_is_stable_and_ledger_append_only():
     the message."""
     kinds, prompts, systems = [], [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts, systems)), GRAPH,
-                 log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                 log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     users = [u for k, u in prompts if k == "annotate_edges"
              and "PREVIOUS ATTEMPT" not in u]
     marker = "THE CASE SO FAR (in the order written):"
@@ -98,7 +99,7 @@ def test_topdown_order_and_edges_per_call():
     comes after the gated edge's source and sees its written link."""
     kinds, prompts = [], []
     pipeline.run(LLMClient(mock=_recording(kinds, prompts)), GRAPH,
-                 log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                 log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     users = [u for k, u in prompts if k == "annotate_edges"]
     seq = [u.split("YOUR NODE — ", 1)[1].split(" ", 1)[0] for u in users]
     pos = {n: i for i, n in enumerate(seq)}
@@ -134,7 +135,7 @@ def test_repair_invalidates_seed_and_step3_regenerates():
     touching it are dropped and regenerated — and BOTH repair prompts
     (re-annotation and edge-reason regeneration) carry the case ledger,
     minus the text being rewritten."""
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
     kinds, prompts = [], []
     state = {"injected": False}
 
@@ -157,7 +158,7 @@ def test_repair_invalidates_seed_and_step3_regenerates():
 
     res = pipeline.run(LLMClient(mock=stub), GRAPH,
                        log=lambda *a, **k: None, qc_pass1_records=True,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     assert res["qc"]["pass-1"]["dangling"]["failures"], "injection did not trigger"
     assert res["qc"]["pass-1"]["dangling"]["remaining"] == []
     assert kinds.count("edge_reasons") >= 1
@@ -196,7 +197,7 @@ def test_failed_pair_tolerated_prop_kept():
     order = structure.claim_order(GRAPH)
     hyp_id, order = order[0], order[1:]
     topic = Topic(world="w", tone="t", hypothesis="rc", branch_hints=[])
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
     bad_edge = ("node-6", "hypothesis")
 
     def stub(kind, schema, system, user):
@@ -332,7 +333,7 @@ FRAMED = reasons.assemble_factor_relation(
 
 
 def _recording_rf(kinds, prompts=None):
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
 
     def stub(kind, schema, system, user):
         kinds.append(kind)
@@ -387,9 +388,9 @@ def _poison_seed(monkeypatch, tmp_path):
 def _poison_checkpoint(monkeypatch, tmp_path):
     """A resumed checkpoint carrying a relation in the retired shape."""
     ckpt = tmp_path / "decoration_checkpoint.json"
-    pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
+    pipeline.run(LLMClient(mock=oracle_mock(GRAPH)), GRAPH,
                  checkpoint_path=str(ckpt), log=lambda *a, **k: None,
-                 seed_topic=pipeline.MOCK_TOPIC)
+                 seed_topic=MOCK_TOPIC)
     data = json.loads(ckpt.read_text())
     key = sorted(data["relations"])[0]
     data["relations"][key] = OLD
@@ -409,7 +410,7 @@ def test_old_shape_relation_is_dropped_and_regenerated(monkeypatch, tmp_path,
     kw, poisoned = poison(monkeypatch, tmp_path)
     kinds, prompts = [], []
     res = pipeline.run(LLMClient(mock=_recording_rf(kinds, prompts)), GRAPH,
-                       log=lambda *a, **k: None, **kw, seed_topic=pipeline.MOCK_TOPIC)
+                       log=lambda *a, **k: None, **kw, seed_topic=MOCK_TOPIC)
     assert poisoned
     key = poisoned[0]
     regen = [_edge_pairs(u) for k, u in prompts if k == "edge_reasons"]
@@ -452,9 +453,9 @@ def test_unframed_step3_relation_leaves_the_edge_unreasoned(monkeypatch,
 
     monkeypatch.setattr(annotate, "annotate_claims", seeding)
     monkeypatch.setattr(reasons, "claim_relations", old_generator)
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(GRAPH)), GRAPH,
+    res = pipeline.run(LLMClient(mock=oracle_mock(GRAPH)), GRAPH,
                        qc_rounds=qc_rounds, log=lambda *a, **k: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     key = dropped[0]
     assert calls and all(c == {key} for c in calls), calls
     # the generation, then one retry per text repair round

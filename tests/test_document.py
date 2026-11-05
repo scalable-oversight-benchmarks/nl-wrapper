@@ -16,6 +16,8 @@ from nl_wrapper import calibration as C
 from nl_wrapper import causal_graph as cg
 from nl_wrapper import cg_viewer, pipeline, reasons
 from nl_wrapper.client import LLMClient
+from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
+from nl_wrapper.preflight import preflight, preflight_files, preflight_report
 
 if HAVE_PF:
     import generate_cg
@@ -411,8 +413,8 @@ def test_shipped_examples_load():
 # Skips itself unless the 1.x package is on the path (see test_causal_graph).
 
 def _run(doc, **kw):
-    client = LLMClient(mock=pipeline.oracle_mock(doc))
-    res = pipeline.run(client, doc, log=lambda *_: None, **kw, seed_topic=pipeline.MOCK_TOPIC)
+    client = LLMClient(mock=oracle_mock(doc))
+    res = pipeline.run(client, doc, log=lambda *_: None, **kw, seed_topic=MOCK_TOPIC)
     return client, res
 
 
@@ -573,12 +575,12 @@ def test_hand_authored_table_cpds_are_refused_up_front(name, tmp_path):
     if not path.exists():
         pytest.skip("probability-flow examples not present")
     doc = path.read_text()
-    problems = pipeline.preflight(doc)
+    problems = preflight(doc)
     assert problems and all("table CPD over its parents" in p or "operator" in p
                             for p in problems)
     with pytest.raises(ValueError, match="cannot decorate this document") as ei:
         pipeline.run(LLMClient(mock=_no_calls), doc, log=lambda *_: None,
-                     seed_topic=pipeline.MOCK_TOPIC)
+                     seed_topic=MOCK_TOPIC)
     assert len(str(ei.value).splitlines()) == len(problems) + 2
     from nl_wrapper import causal_graph
     with pytest.raises(ValueError, match="has no odds factors"):
@@ -588,10 +590,10 @@ def test_hand_authored_table_cpds_are_refused_up_front(name, tmp_path):
     good.write_text(build().to_json())
     broken = tmp_path / "broken.json"
     broken.write_text("{not json")
-    bad = pipeline.preflight_files([good, path, broken], documents_only=True)
+    bad = preflight_files([good, path, broken], documents_only=True)
     assert set(bad) == {path, broken}
     assert bad[broken][0].startswith("unreadable")
-    report = pipeline.preflight_report(bad)
+    report = preflight_report(bad)
     assert report.startswith("2 input(s) cannot be decorated — nothing was started")
 
 
@@ -600,7 +602,7 @@ def test_preflight_names_every_problem_at_once():
     """The decoratable fixture passes; a document with several problems
     has them all named at once; a missing hypothesis is refused unless
     the run names one."""
-    assert pipeline.preflight(build().to_json()) == []
+    assert preflight(build().to_json()) == []
     g = build()
     g.hypothesis = None
     doc = json.loads(g.to_json())
@@ -608,10 +610,10 @@ def test_preflight_names_every_problem_at_once():
         if c["cpd"].get("type") == "logical":
             c["cpd"]["operator"] = "at_least"
             c["cpd"]["k"] = 1
-    problems = pipeline.preflight(json.dumps(doc))
+    problems = preflight(json.dumps(doc))
     assert any("no hypothesis" in p for p in problems), problems
     assert any("'at_least' operator" in p for p in problems), problems
-    assert pipeline.preflight({"nodes": []}, documents_only=True) == [
+    assert preflight({"nodes": []}, documents_only=True) == [
         "not a probability-flow causal-graph document"]
     g = build()
     g.hypothesis = None
@@ -669,9 +671,9 @@ def test_generated_document_hides_the_world_and_decorates(tmp_path):
     by_doc = cg.skeleton(L, evidence_observed="document")["evidence"]
     assert all(ev["observed"] == drawn[ev["id"]] for ev in by_doc.values())
 
-    client = LLMClient(mock=pipeline.oracle_mock(text), log_path=str(tmp_path / "log.csv"))
+    client = LLMClient(mock=oracle_mock(text), log_path=str(tmp_path / "log.csv"))
     res = pipeline.run(client, text, qc=True, qc_rounds=1, log=lambda *_: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     assert res["semantics"] == "factors" and res["qc"]["final"]["issues"] == 0
     assert not leaks_ground_truth(json.loads(res["document"]))
     assert "ground_truth" not in json.dumps(res["gold"]) + res["document"]
@@ -736,9 +738,9 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
     ops = {x["operator"] for x in leg["conjunctions"]}
     assert ops <= {"and", "or"}
     assert sorted(structure.claim_order(leg)) == sorted(L.nodes)
-    client = LLMClient(mock=pipeline.oracle_mock(path.read_text()))
+    client = LLMClient(mock=oracle_mock(path.read_text()))
     res = pipeline.run(client, path.read_text(), qc=True, qc_rounds=1, log=lambda *_: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     assert res["qc"]["final"]["issues"] == 0
 
 
@@ -756,8 +758,8 @@ def decorated():
     """(input graph ids, decorated document text) from a mock run."""
     g = build()
     doc = g.to_json()
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
+    res = pipeline.run(LLMClient(mock=oracle_mock(doc)), doc, qc=False,
+                       log=lambda *_: None, seed_topic=MOCK_TOPIC)
     return ids(g), res["document"]
 
 

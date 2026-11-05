@@ -77,7 +77,7 @@ def _slow_backend(peak):
     """A mock backend whose calls each take a slot of the call budget, as a
     real client's do, so the test sees how many are in flight at once."""
     from nl_wrapper.client import LLMClient
-    from nl_wrapper.pipeline import oracle_mock
+    from nl_wrapper.mock import oracle_mock
     lock = threading.Lock()
 
     def factory(_cfg, log_path, doc):

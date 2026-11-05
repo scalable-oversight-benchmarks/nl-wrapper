@@ -14,6 +14,9 @@ from nl_wrapper import calibration as C
 from nl_wrapper import describe as D
 from nl_wrapper import pipeline, qc, ranking
 from nl_wrapper.client import LLMClient
+from nl_wrapper.document import issue_targets
+from nl_wrapper.layout import DOCUMENT_FILE
+from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 
 # ── from test_probe_calibration.py ─────────────────────────────────────────────────
 # Offline tests for tools/probe_calibration.py (mock clients only).
@@ -208,14 +211,13 @@ def _decorated_run(tmp_path, qc=False):
         pytest.skip("probability-flow 1.x (causal-graph) not on the path")
     from _cg_fixture import build, ids
 
-    from nl_wrapper import pipeline
     g = build()
     doc = g.to_json()
     d = tmp_path / "graph"
     d.mkdir()
-    client = LLMClient(mock=pipeline.oracle_mock(doc), log_path=str(d / "llm_log.csv"))
-    res = pipeline.run(client, doc, qc=qc, log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
-    (d / pipeline.DOCUMENT_FILE).write_text(res["document"])
+    client = LLMClient(mock=oracle_mock(doc), log_path=str(d / "llm_log.csv"))
+    res = pipeline.run(client, doc, qc=qc, log=lambda *_: None, seed_topic=MOCK_TOPIC)
+    (d / DOCUMENT_FILE).write_text(res["document"])
     return d, ids(g), json.loads(res["document"])
 
 
@@ -393,13 +395,13 @@ def test_screen_holds_each_text_to_its_own_band():
 def test_issue_targets_for_band_words():
     f = {"check": "band_words", "item": "gate_text", "gate": "g", "source": "a",
          "target": "b", "note": "x"}
-    assert pipeline._issue_targets("band_words", f) == [("edge", ("g", "b"))]
+    assert issue_targets("band_words", f) == [("edge", ("g", "b"))]
     f = {"check": "band_words", "item": "evidence", "node": "a", "note": "x"}
-    assert pipeline._issue_targets("band_words", f) == [("evidence", "a")]
+    assert issue_targets("band_words", f) == [("evidence", "a")]
     f = {"check": "band_words", "item": "relation", "source": "a", "target": "b"}
-    assert pipeline._issue_targets("band_words", f) == [("edge", ("a", "b"))]
+    assert issue_targets("band_words", f) == [("edge", ("a", "b"))]
     f = {"check": "band_words", "item": "blurb", "node": "a"}
-    assert pipeline._issue_targets("band_words", f) == [("node", "a")]
+    assert issue_targets("band_words", f) == [("node", "a")]
 
 
 def test_writer_prompts_state_the_rule():
@@ -544,12 +546,11 @@ def test_tool_runs_offline_with_an_oracle(tmp_path):
         pytest.skip("probability-flow 1.x not on the path")
     from _cg_fixture import build
 
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     g = build()
     doc = g.to_json()
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc, qc=False,
-                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
+    res = pipeline.run(LLMClient(mock=oracle_mock(doc)), doc, qc=False,
+                       log=lambda *_: None, seed_topic=MOCK_TOPIC)
     path = tmp_path / "decorated-causal-graph.json"
     path.write_text(res["document"])
     sys.path.insert(0, str(TOOLS))

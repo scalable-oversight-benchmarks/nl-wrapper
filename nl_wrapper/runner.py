@@ -51,7 +51,7 @@ def _api_client(cfg, log_path, _doc):
 
 def _mock_client(_cfg, log_path, doc):
     from .client import LLMClient
-    from .pipeline import oracle_mock
+    from .mock import oracle_mock
     return LLMClient(mock=oracle_mock(doc), log_path=log_path)
 
 
@@ -81,6 +81,7 @@ def graph_index(cfg):
 def resolve_topic(cfg):
     """(seed_topic, given_topic, negate_hypothesis) for pipeline.run."""
     from . import pipeline, topics
+    from .mock import MOCK_TOPIC
     t = cfg.topic
     seed, given, negate = None, None, None
     if t.source == "file":
@@ -99,7 +100,7 @@ def resolve_topic(cfg):
         except KeyError:
             raise ConfigError(f"topic.id: no bank topic {t.id!r}") from None
     elif cfg.run.backend == "mock":
-        seed = pipeline.MOCK_TOPIC                  # the oracle mock's own debate
+        seed = MOCK_TOPIC                           # the oracle mock's own debate
     negate = {"affirmative": False, "negated": True}.get(t.framing, negate)
     return seed, given, negate
 
@@ -123,7 +124,7 @@ def check_start(cfg, doc):
     """Every problem with the start point, before any call: its snapshot
     exists in `run.from` (or `run.out`), it belongs to this graph, and the
     run that left it decorated this graph with this topic."""
-    from . import causal_graph, pipeline, topic_select
+    from . import causal_graph, checkpoint, topic_select
     start, src = cfg.run.start, _source(cfg)
     if start == "stage1.start":
         return []
@@ -145,7 +146,7 @@ def check_start(cfg, doc):
         for kind, path in snapshot_paths(src, start).items():
             if not path.exists():
                 errs.append(f"run.start {start}: no snapshot {path}")
-            elif kind == CHECKPOINT and pipeline.load_checkpoint(
+            elif kind == CHECKPOINT and checkpoint.load_checkpoint(
                     str(path), graph, loaded.hypothesis) is None:
                 errs.append(f"run.start {start}: {path} is not a checkpoint of this graph")
             elif kind == STAGE1_STATE:
@@ -220,7 +221,7 @@ def execute(cfg, log=print, shared_budget=False):
     """Run `cfg` (validated) to its end point. Returns the summary dict
     (also written to <out>/summary.json). `shared_budget`: a set's driver
     holds the call budget (`set_runner`)."""
-    from . import pipeline
+    from . import pipeline, preflight
     t0 = time.monotonic()
     out = Path(cfg.run.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -230,10 +231,10 @@ def execute(cfg, log=print, shared_budget=False):
                           f"claude-code backend runs through claude-code-harness's "
                           f"examples/run_nl_wrapper.py")
     errs = check_start(cfg, doc)
-    bad = pipeline.preflight_files([cfg.run.graph], cfg.topic.hypothesis or None,
+    bad = preflight.preflight_files([cfg.run.graph], cfg.topic.hypothesis or None,
                                    documents_only=True)
     if bad:
-        errs.append(pipeline.preflight_report(bad))
+        errs.append(preflight.preflight_report(bad))
     if errs:
         raise ConfigError("the run cannot start:\n" + "\n".join(f"  - {e}" for e in errs))
     seed, given, negate = resolve_topic(cfg)

@@ -218,7 +218,7 @@ def test_a_start_inside_a_check_phase_counts_on_from_its_round(tmp_path, monkeyp
     claim_rounds = 2, makes ONE more repair round (rounds done count
     against the cap), and the phase's record keeps round 1."""
     from nl_wrapper.client import LLMClient
-    from nl_wrapper.pipeline import oracle_mock
+    from nl_wrapper.mock import oracle_mock
     from nl_wrapper.schemas import RestatementVerdict
 
     def stubborn(_cfg, log_path, doc):

@@ -17,8 +17,10 @@ from _support import needs_pf
 from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons, strands, topic_select
 from nl_wrapper import calibration as C
 from nl_wrapper import edit_plan as EP
+from nl_wrapper.checkpoint import _checkpoint_extras, _write_checkpoint
 from nl_wrapper.client import LLMClient
 from nl_wrapper.decoration import _route_definition, _route_restatement
+from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import (
     ArgumentativeEntry,
     BranchPlan,
@@ -344,7 +346,7 @@ def test_gate_strand_x_host_branch_flag_on_the_gated_link_is_advisory():
 def test_pipeline_cluster_gate_runs_and_repairs():
     graph = json.loads((Path(__file__).resolve().parent.parent /
                         "examples" / "example-graph.json").read_text())
-    base = pipeline.oracle_mock(graph)
+    base = oracle_mock(graph)
     state = {"n": 0}
     fb = []
     lock = threading.Lock()
@@ -369,7 +371,7 @@ def test_pipeline_cluster_gate_runs_and_repairs():
 
     res = pipeline.run(LLMClient(mock=stub), graph,
                        log=lambda *a, **k: None, qc_pass1_records=True,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     rep = res["qc"]["pass-1"]["cluster_gate"]
     assert rep["failures"] and rep["failures"][0]["nodes"] == ["node-2",
                                                               "node-7"]
@@ -760,7 +762,7 @@ def test_effect_side_or_whole_is_told_its_own_rule():
         pytest.skip("the seed-142 input is a local run file")
     from nl_wrapper import pipeline
     doc = SEED142.read_text()
-    base = pipeline.oracle_mock(doc)
+    base = oracle_mock(doc)
     lines, logs = [], []
 
     def stub(kind, schema, system, user):
@@ -772,7 +774,7 @@ def test_effect_side_or_whole_is_told_its_own_rule():
 
     res = pipeline.run(LLMClient(mock=stub), doc, qc=False,
                        log=lambda *a, **k: logs.append(" ".join(map(str, a))),
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     whole18 = next(ln for ln in lines
                    if ln.startswith("- it is a DEFINITIONAL claim over n0 (written above), n13"))
     assert "AT LEAST ONE" in whole18 and "SUFFICIENT" in whole18
@@ -1629,7 +1631,7 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
     measure-only by default; here it drives repairs.)"""
     monkeypatch.setattr(decoration, "MEASURE_ONLY_GATES", set())
     graph = _example_graph()
-    base = pipeline.oracle_mock(graph)
+    base = oracle_mock(graph)
     from nl_wrapper.schemas import IsolationLink, IsolationVerdict
     edits = {}
 
@@ -1648,7 +1650,7 @@ def test_pipeline_defers_a_finding_whose_held_claim_changes_then_gives_it_the_ex
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(2, 1, 1),
-                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     ph = res["qc"]["claims"]
     r1 = ph["rounds"][0]["plan"]
     assert r1["targets"] == ["prop:node-10"] and r1["passage"] == ["node-10"]
@@ -1677,7 +1679,7 @@ def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypa
     but the finding stays: next round it is rewritten whole (escalated)."""
     monkeypatch.setattr(decoration, "MEASURE_ONLY_GATES", set())
     graph = _example_graph()
-    base = pipeline.oracle_mock(graph)
+    base = oracle_mock(graph)
     from nl_wrapper.schemas import (
         IsolationLink,
         IsolationVerdict,
@@ -1714,7 +1716,7 @@ def test_failed_passage_edit_falls_back_and_an_unclearing_one_escalates(monkeypa
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), graph, qc_rounds=(2, 2, 1),
-                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     r1, r2 = (r["plan"] for r in res["qc"]["claims"]["rounds"][:2])
     assert r1["rewrite_fallback"] == ["node-10"]
     assert ("edit", "node-10") in calls and ("rewrite", "node-10") in calls
@@ -1729,7 +1731,7 @@ def test_claim_level_isolation_is_measured_never_repaired():
     reported, never repaired, never an issue, and not re-judged until its
     texts change."""
     graph = _example_graph()
-    base = pipeline.oracle_mock(graph)
+    base = oracle_mock(graph)
     from nl_wrapper.schemas import IsolationLink, IsolationVerdict
     calls = {"iso": 0, "repairs": 0}
 
@@ -1746,7 +1748,7 @@ def test_claim_level_isolation_is_measured_never_repaired():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), graph, log=lambda *a, **k: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     gate = res["qc"]["final"]["isolation_gate"]
     assert gate["remaining"] == [] and calls["repairs"] == 0
     (adv,) = gate["advisory"]
@@ -1762,19 +1764,18 @@ def test_judgments_survive_a_checkpoint():
     `iso_partners` (never read; removed 2026-11-06) is ignored."""
     import json
 
-    from nl_wrapper import pipeline
     from nl_wrapper.schemas import Topic
     topic = Topic(hypothesis="h", world="w", tone="t", branch_hints=[])
     import tempfile
     from pathlib import Path
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "ck.json"
-        pipeline._write_checkpoint(path, "claims:1", topic, False, {}, {}, {},
+        _write_checkpoint(path, "claims:1", topic, False, {}, {}, {},
                                    extras={"iso_partners": {"n15": ["n13"]},
                                            "judged": {"isolation": {"n15": ("A", ())}}})
         ck = json.loads(path.read_text())
     assert "iso_partners" not in ck
-    extras = pipeline._checkpoint_extras(dict(ck, iso_partners={"n15": ["n13"]}))
+    extras = _checkpoint_extras(dict(ck, iso_partners={"n15": ["n13"]}))
     assert "iso_partners" not in extras
     assert extras["judged"]["isolation"]["n15"] == ("A", ())
 
@@ -1792,7 +1793,7 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
     assert all(decoration.end_of_phase(n) for n in ("isolation", "gate_alone", "cause_order"))
     assert not decoration.end_of_phase("cluster")
     graph = _example_graph()
-    base = pipeline.oracle_mock(graph)
+    base = oracle_mock(graph)
     seen, held, flags = Counter(), {}, []
 
     def stub(kind, schema, system, user):
@@ -1805,7 +1806,7 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
         return base(kind=kind, schema=schema, system=system, user=user)
     held["client"] = LLMClient(mock=stub)
     res = pipeline.run(held["client"], graph, qc_rounds=(1, 1, 1), log=lambda *a, **k: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     contexts = {c for (_k, c) in seen if c.startswith("claims:")}
     assert "claims:2" in contexts, contexts                # repaired, judged again
     for kind in ("qc_isolation",):
@@ -1845,9 +1846,9 @@ def test_two_claims_that_cannot_both_hold_get_one_repair_round(monkeypatch):
                                       "carrier": "w", "carrier_in": a, "excludes": True}]}]
         return keys, []
     monkeypatch.setattr(qc_checks, "run_isolation_gate", fake)
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(graph)), graph,
+    res = pipeline.run(LLMClient(mock=oracle_mock(graph)), graph,
                        qc_rounds=(1, 1, 1), log=lambda *a, **k: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     rounds = res["qc"]["claims"]["rounds"]
     ex = [r for r in rounds if r.get("exclusion_round")]
     assert len(ex) == 1 and ex[0]["plan"]["targets"], ex
@@ -1930,7 +1931,7 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
     from nl_wrapper.schemas import GateAloneJudgment
     doc = (Path(__file__).resolve().parent.parent / "examples"
            / "showcase-20.causal-graph.json").read_text()
-    base = pipeline.oracle_mock(doc)
+    base = oracle_mock(doc)
     asked, kinds = [], []
 
     def stub(kind, schema, system, user):
@@ -1944,7 +1945,7 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1, log=lambda *a, **k: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     q = res["qc"]
     n_links = sum(len(v) for v in qc.gated_outcomes(
         causal_graph.skeleton(causal_graph.load(doc))).values())

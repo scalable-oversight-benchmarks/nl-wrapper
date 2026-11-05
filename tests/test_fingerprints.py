@@ -15,15 +15,17 @@ from _support import needs_pf
 
 from nl_wrapper import decoration as D
 from nl_wrapper import qc
+from nl_wrapper.checkpoint import rebuild_decoration
+from nl_wrapper.layout import DOCUMENT_FILE
+from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 
 SHOWCASE = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.causal-graph.json"
 TAG = re.compile(r"QQ\d+Q")
 
 
 def _recording_client(doc, seen):
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
-    oracle = pipeline.oracle_mock(json.loads(doc))
+    oracle = oracle_mock(json.loads(doc))
 
     def rec(kind, schema, system, user):
         seen.append(f"{system}\n{user}")
@@ -40,18 +42,17 @@ def finished(tmp_path_factory):
     from nl_wrapper.client import LLMClient
     folder = tmp_path_factory.mktemp("fp")
     doc = SHOWCASE.read_text()
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(json.loads(doc))), json.loads(doc),
+    res = pipeline.run(LLMClient(mock=oracle_mock(json.loads(doc))), json.loads(doc),
                        negate_hypothesis=False,
                        checkpoint_path=str(folder / "decoration_checkpoint.json"),
-                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
-    (folder / pipeline.DOCUMENT_FILE).write_text(res["document"])
+                       log=lambda *_: None, seed_topic=MOCK_TOPIC)
+    (folder / DOCUMENT_FILE).write_text(res["document"])
     (folder / "qc_report.json").write_text(json.dumps(res["qc"], default=str))
     return folder, res
 
 
 def _load(folder, client, tmp):
-    from nl_wrapper import review as R
-    d, _doc, _qc = R.load_folder(folder, client, scratch=tmp, log=lambda *_: None)
+    d, _doc, _qc = rebuild_decoration(folder, client, scratch=tmp, log=lambda *_: None)
     return d
 
 
@@ -177,11 +178,10 @@ def test_the_final_pass_rejudges_exactly_the_stale_items(finished, tmp_path):
     judgment re-judges every observation (each reads every report) and
     nothing else, repairs nothing, marks its findings `final_pass`, and a
     judge call that fails goes to `judge_failures`, not to coverage."""
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import ObservationIndependence
     folder, res = finished
-    oracle = pipeline.oracle_mock(json.loads(res["document"]))
+    oracle = oracle_mock(json.loads(res["document"]))
     calls, flag, fail = [], [], []
 
     def stub(kind, schema, system, user):
@@ -231,10 +231,9 @@ def test_a_check_that_crashes_in_the_final_pass_fails_every_item(finished, tmp_p
                                                                  monkeypatch):
     """A whole check raising in the final judgment: each item it was to
     judge becomes a judge failure — never left unjudged in silence."""
-    from nl_wrapper import pipeline
     from nl_wrapper.client import LLMClient
     folder, res = finished
-    d = _load(folder, LLMClient(mock=pipeline.oracle_mock(json.loads(res["document"]))),
+    d = _load(folder, LLMClient(mock=oracle_mock(json.loads(res["document"]))),
               tmp_path)
     a = sorted(d.evidence_texts)[0]
     d.evidence_texts[a] = {**d.evidence_texts[a],
@@ -267,9 +266,9 @@ def test_a_check_that_always_crashes_ends_in_judge_failures(monkeypatch):
     def boom(*_a, **_k):
         raise RuntimeError("simulated crash")
     monkeypatch.setattr(qc, "run_mechanism_gate", boom)
-    res = pipeline.run(LLMClient(mock=pipeline.oracle_mock(doc)), doc,
+    res = pipeline.run(LLMClient(mock=oracle_mock(doc)), doc,
                        negate_hypothesis=False, log=lambda *_: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     final = res["qc"]["final"]
     items = {x["item"] for x in final["judge_failures"]["mechanism_gate"]}
     assert len(items) == final["coverage"]["mechanism_gate"]["items"] > 0

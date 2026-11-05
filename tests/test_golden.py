@@ -23,6 +23,7 @@ from _support import needs_pf
 
 from nl_wrapper import cg_viewer, issues, review_issues, runner
 from nl_wrapper import settings as S
+from nl_wrapper.document import unresolved_items
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
@@ -43,7 +44,6 @@ STAGE2_FAMILIES = ["stage2-port-eldin-score27", "stage2-port-eldin-score12",
 @needs_pf
 @pytest.mark.parametrize("case", STAGE2 + STAGE2_FAMILIES)
 def test_stage2_outsider_files_from_a_real_run(case, tmp_path):
-    from nl_wrapper import pipeline
     doc = json.dumps(load_input(f"real/{case}/document.json.gz"))
     qc = {"final": load_input(f"real/{case}/qc_final.json.gz")}
     written = issues.write_final(tmp_path, doc, qc, graph=case, log=lambda *_: None)
@@ -58,7 +58,7 @@ def test_stage2_outsider_files_from_a_real_run(case, tmp_path):
     check_json(f"{exp}/viewer-issues.json", cg_viewer.issues(qc, cg_viewer.prepare(doc)))
     # the decorated document's metadata.unresolved, per item
     check_json(f"{exp}/unresolved.json",
-               {str(k): v for k, v in sorted(pipeline.unresolved_items(qc["final"]).items(),
+               {str(k): v for k, v in sorted(unresolved_items(qc["final"]).items(),
                                               key=lambda kv: str(kv[0]))})
 
 
@@ -113,7 +113,7 @@ def _stubborn(_cfg, log_path, doc):
     every edge-strength estimate is far off: stage 2 repairs, runs out of
     rounds and leaves residuals; the review sees pipeline issues."""
     from nl_wrapper.client import LLMClient
-    from nl_wrapper.pipeline import oracle_mock
+    from nl_wrapper.mock import oracle_mock
     from nl_wrapper.schemas import FactorEstimate, RestatementVerdict
     base = oracle_mock(doc)
 
@@ -139,7 +139,7 @@ def _flaky(_cfg, log_path, doc):
     necessity-word routes among them), its re-judgments pass, and the phases
     end with saved round state; the review then sweeps that checkpoint."""
     from nl_wrapper.client import LLMClient
-    from nl_wrapper.pipeline import oracle_mock
+    from nl_wrapper.mock import oracle_mock
     from nl_wrapper.schemas import FactorEstimate, RestatementVerdict
     base = oracle_mock(doc)
     # keyed on the TEXT judged, never on call order (the concurrent judges

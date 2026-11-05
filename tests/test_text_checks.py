@@ -25,6 +25,8 @@ from nl_wrapper.decoration import (
     _route_gate_family,
     _route_restatement,
 )
+from nl_wrapper.document import unresolved_items
+from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import (
     BeyondClaim,
     CauseOrderVerdict,
@@ -339,7 +341,7 @@ def _fixture():
 
 def test_credence_gate_repairs_a_misread_blurb_in_band_words():
     doc, i = _fixture()
-    base = pipeline.oracle_mock(doc)
+    base = oracle_mock(doc)
     target = i["A"]
     judged, blurb_users = [], []
 
@@ -353,7 +355,7 @@ def test_credence_gate_repairs_a_misread_blurb_in_band_words():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *_: None, qc_pass1_records=True,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     cg = res["qc"]["pass-1"]["credence_gate"]
     assert [f["node"] for f in cg["failures"]] == [target], cg
     assert cg["remaining"] == [], cg
@@ -380,7 +382,7 @@ def test_unresolved_issues_are_marked_on_their_document_items():
     in `metadata.unresolved` (one field, one line per issue); clean items
     carry no such field."""
     doc, i = _fixture()
-    base = pipeline.oracle_mock(doc)
+    base = oracle_mock(doc)
     bad = (i["B"], i["H"])
 
     # the mock names every claim "claim <id> holds", the hypothesis
@@ -395,7 +397,7 @@ def test_unresolved_issues_are_marked_on_their_document_items():
         return out
 
     res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *_: None,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     d = json.loads(res["document"])
     edge = next(e for e in d["edges"] if (e["source"], e["target"]) == bad)
     marks = edge["metadata"].get("unresolved")
@@ -426,7 +428,7 @@ def test_unresolved_items_maps_every_report_shape():
         "credence_gate": {"remaining": [{"node": "c", "kind": "magnitude",
                                          "note": "reads as likely"}]},
     }
-    items = pipeline.unresolved_items(final)
+    items = unresolved_items(final)
     assert set(items) == {("node", "a"), ("node", "b"), ("node", "c"),
                           ("evidence", "a"), ("edge", ("a", "b")),
                           ("edge", ("g", "b")), ("edge", ("p", "w"))}
@@ -570,7 +572,7 @@ def test_pipeline_regenerates_a_restating_observation():
     g = build()
     i = ids(g)
     doc = g.to_json()
-    base = pipeline.oracle_mock(doc)
+    base = oracle_mock(doc)
     flagged, ev_users = [], []
 
     def stub(kind, schema, system, user):
@@ -586,7 +588,7 @@ def test_pipeline_regenerates_a_restating_observation():
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=stub), doc, qc=True, qc_rounds=1,
-                       log=lambda *_: None, qc_pass1_records=True, seed_topic=pipeline.MOCK_TOPIC)
+                       log=lambda *_: None, qc_pass1_records=True, seed_topic=MOCK_TOPIC)
     og = res["qc"]["pass-1"]["observation_gate"]
     assert [f["kind"] for f in og["failures"]] == ["restates_claim"]
     assert og["remaining"] == []
@@ -853,7 +855,7 @@ def test_pipeline_regenerates_a_report_whose_source_serves_another():
     from nl_wrapper import pipeline
     g = build()
     doc, i = g.to_json(), ids(g)
-    base = pipeline.oracle_mock(doc)
+    base = oracle_mock(doc)
     regs, regen = [], []
 
     def stub(kind, schema, system, user):
@@ -875,7 +877,7 @@ def test_pipeline_regenerates_a_report_whose_source_serves_another():
         return out
 
     res = pipeline.run(LLMClient(mock=stub), doc, log=lambda *a, **k: None, qc_pass1_records=True,
-                       seed_topic=pipeline.MOCK_TOPIC)
+                       seed_topic=MOCK_TOPIC)
     es = res["qc"]["pass-1"]["entity_sources"]
     assert [f["entity"] for f in es["failures"]] == ["the mill crew"]
     assert es["remaining"] == [] and len(regen) == 1

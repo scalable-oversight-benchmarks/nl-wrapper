@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from nl_wrapper import pipeline, reasons, util
+from nl_wrapper.checkpoint import CHECKPOINT_VERSION
 from nl_wrapper.client import (
     DEFAULT_MODELS,
     DEFAULT_PROVIDER,
@@ -23,6 +24,7 @@ from nl_wrapper.client import (
     LLMClient,
     ModelRouter,
 )
+from nl_wrapper.mock import MOCK_TOPIC, mock_blurb, oracle_mock
 from nl_wrapper.schemas import (
     BlurbList,
     FactorEstimate,
@@ -225,7 +227,7 @@ def test_prior_blurb_stable_context_lives_in_system():
         calls.append((system, user))
         ids = [i for i in ("node-1", "node-2") if f"- {i} (" in user]
         return BlurbList(blurbs=[NodeBlurb(
-            node_id=i, blurb=pipeline.mock_blurb(i, 0.4)) for i in ids])
+            node_id=i, blurb=mock_blurb(i, 0.4)) for i in ids])
 
     c = LLMClient(mock=stub)
     reasons.claim_blurb(c, g, "node-1", gl, topic, internal=set())
@@ -335,7 +337,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
     The resumed output is identical. A checkpoint from a different
     graph/chunking never resumes: everything regenerates."""
     ckpt = str(tmp_path / "decoration_checkpoint.json")
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
     made = []
 
     def recording(kind, schema, system, user):
@@ -344,7 +346,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
 
     res1 = pipeline.run(LLMClient(mock=recording), GRAPH,
                         checkpoint_path=ckpt, log=lambda *a, **k: None,
-                        seed_topic=pipeline.MOCK_TOPIC)
+                        seed_topic=MOCK_TOPIC)
     data = json.loads(Path(ckpt).read_text())
     assert data["stage"] == "stage2.end" and data["relations"]
     assert {"branches", "annotate_edges", "prior_blurbs"} <= set(made)
@@ -355,7 +357,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
 
     res2 = pipeline.run(LLMClient(mock=poisoned), GRAPH,
                         checkpoint_path=ckpt, resume=True,
-                        log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                        log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     assert res2["glossary"] == res1["glossary"]
     assert res2["hypothesis_negated"] == res1["hypothesis_negated"]
     r1 = {(e["source"], e["target"]): e.get("relation_reason")
@@ -366,7 +368,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
 
     # a stale checkpoint (another graph's claims) is ignored
     stale = tmp_path / "stale_checkpoint.json"
-    stale.write_text(json.dumps({"version": pipeline.CHECKPOINT_VERSION,
+    stale.write_text(json.dumps({"version": CHECKPOINT_VERSION,
                                  "stage": "stage2.end",
                                  "topic": {}, "negate_hypothesis": False,
                                  "claims": {"cX": "a claim of another graph"},
@@ -374,7 +376,7 @@ def test_checkpoint_resume_skips_generation(tmp_path):
     made.clear()
     res = pipeline.run(LLMClient(mock=recording), GRAPH,
                        checkpoint_path=str(stale), resume=True,
-                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     assert "annotate_edges" in made                        # regenerated
     assert res["glossary"]
 
@@ -387,7 +389,7 @@ def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
     claim is written: a run that dies in annotation resumes with that topic
     and makes no stage-1 call — it annotates everything afresh."""
     ckpt = str(tmp_path / "decoration_checkpoint.json")
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
 
     def dies_annotating(kind, schema, system, user):
         if kind == "annotate_edges":
@@ -396,7 +398,7 @@ def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
 
     with pytest.raises(RuntimeError):
         pipeline.run(LLMClient(mock=dies_annotating), GRAPH,
-                     checkpoint_path=ckpt, log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                     checkpoint_path=ckpt, log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     data = json.loads(Path(ckpt).read_text())
     assert data["stage"] == "stage1.end" and data["claims"] == {}
     planned = data["topic"]
@@ -406,7 +408,7 @@ def test_the_topic_is_saved_before_annotation_and_resumes_alone(tmp_path):
         return base(kind=kind, schema=schema, system=system, user=user)
 
     res = pipeline.run(LLMClient(mock=no_stage1), GRAPH, checkpoint_path=ckpt,
-                       resume=True, log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                       resume=True, log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     assert res["hypothesis_negated"] == data["negate_hypothesis"]
     assert json.loads(Path(ckpt).read_text())["topic"] == planned
     assert len(res["glossary"]) == len(GRAPH["nodes"])
@@ -417,9 +419,9 @@ def test_a_given_topic_skips_stage_1(tmp_path):
     one) decorates with that debate and plan — no stage-1 call — and a
     topic that does not plan exactly this graph's claims is refused."""
     ckpt = str(tmp_path / "decoration_checkpoint.json")
-    base = pipeline.oracle_mock(GRAPH)
+    base = oracle_mock(GRAPH)
     pipeline.run(LLMClient(mock=base), GRAPH, checkpoint_path=ckpt, qc=False,
-                 log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                 log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     topic = pipeline.read_topic_file(ckpt)                 # a checkpoint
     plain = tmp_path / "topic.json"
     plain.write_text(json.dumps(topic.model_dump()))
@@ -484,7 +486,7 @@ def test_default_distribution_and_kind_effort(monkeypatch):
     assert DEFAULT_MODELS == {"default": "anthropic/claude-opus-5"}
     from nl_wrapper.client import KIND_EFFORT, PROVIDERS, effort_for
     assert PROVIDERS["anthropic"]["default_model"] == "claude-opus-5"
-    assert (pipeline._DEF_PROVIDER, pipeline._DEF_MODEL) == \
+    assert (pipeline.DEFAULT_PROVIDER, pipeline._DEF_MODEL) == \
         ("anthropic", "claude-opus-5")
     # the first plan runs at the default since the 2026-11-04 experiment
     # the topic call went with invented topics (2026-11-05)
@@ -538,13 +540,13 @@ def test_run_routes_gates_to_override_clients():
     """run(models=...) sends each task's calls to its own client and no
     other; usage aggregates across the fleet."""
     base_seen, ov_seen = [], []
-    oracle = pipeline.oracle_mock(GRAPH_mr)
+    oracle = oracle_mock(GRAPH_mr)
     base = LLMClient(mock=_tracking(oracle, base_seen))
     override = LLMClient(mock=_tracking(oracle, ov_seen))
     res = pipeline.run(base, GRAPH_mr,
                        models={"edge_gate": override,
                                "coparent_gate": override},
-                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+                       log=lambda *a, **k: None, seed_topic=MOCK_TOPIC)
     assert set(ov_seen) == {"qc_factors", "qc_coparents"}
     assert not {"qc_factors", "qc_coparents"} & set(base_seen)
     assert {"annotate_edges", "prior_blurbs"} <= set(base_seen)

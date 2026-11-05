@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 from nl_wrapper.client import DEFAULT_MODEL
+from nl_wrapper.mock import oracle_mock
 
 #: the example's graph — the shape its slot lines describe: m and k act on
 #: the hypothesis directly, r reaches it through k; x is its consequence,
@@ -87,7 +88,7 @@ def make_client(args, log_path):
     if args.mock:
         from nl_wrapper import pipeline
         from nl_wrapper.client import LLMClient
-        return LLMClient(mock=pipeline.oracle_mock(EXAMPLE_GRAPH), log_path=log_path)
+        return LLMClient(mock=oracle_mock(EXAMPLE_GRAPH), log_path=log_path)
     if args.env_file:
         from nl_wrapper import pipeline
         pipeline.load_env_file(args.env_file)

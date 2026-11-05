@@ -15,7 +15,10 @@ settings in nl_wrapper.settings; README "Running"):
     python -m nl_wrapper run.toml --set run.backend=api --set run.env_file=/path/.env
 
 `run()` is the library entry: stages 1 and 2 on one graph, with the
-oracle mock (`oracle_mock`) for offline runs.
+oracle mock (`mock.oracle_mock`) for offline runs. `prepare` is its front
+half: stage 1 (`run_stage1`, a `handover.Stage1Result`) and annotation, as
+a `handover.Stage2Start`. Beside it: the checkpoint (`checkpoint`), the
+decorated document (`document`) and the input refusals (`preflight`).
 """
 import random
 import time
@@ -24,42 +27,16 @@ from pathlib import Path
 from . import annotate, causal_graph, describe, pf_core, structure, topic_select
 from . import calibration as C
 from . import layout as L
-from .checkpoint import (  # noqa: F401  (re-exported until the callers move: D1)
-    ANNOTATED,
-    CHECKPOINT_VERSION,
-    GENERATED,
-    STAGE1_END,
-    Checkpointer,
-    _checkpoint_extras,
-    _judged_dump,
-    _judged_load,
-    _lists_to_tuples,
-    _tuples_to_lists,
-    _write_checkpoint,
-    load_checkpoint,
-    preload_from,
-)
+from .checkpoint import ANNOTATED, STAGE1_END, Checkpointer, load_checkpoint, preload_from
 from .client import DEFAULT_MODELS, ModelRouter
 from .decoration import (
     build_glossary,
     decorate,
     structure_qc_report,
 )
-from .document import (  # noqa: F401  (re-exported until the callers move: D1)
-    _document_fields,
-    issue_targets,
-    unresolved_items,
-    write_document,
-)
+from .document import write_document
 from .handover import Stage1Result, Stage2Start
-from .preflight import (  # noqa: F401  (re-exported until the callers move: D1)
-    decoration_problems,
-    preflight,
-    preflight_files,
-    preflight_report,
-    refuse_undecoratable,
-    refuse_unsupported_definitions,
-)
+from .preflight import refuse_undecoratable, refuse_unsupported_definitions
 from .schemas import Topic
 from .util import trunc as _trunc
 
@@ -96,9 +73,6 @@ def qc_round_limits(qc_rounds=QC_ROUNDS_DEFAULT):
         raise ValueError(f"qc rounds must be N or R1,R2,R3 with every value "
                          f">= 0, got {qc_rounds!r}")
     return tuple(vals)
-
-
-DOCUMENT_FILE, LEGACY_DOCUMENT_FILE = L.DOCUMENT_FILE, L.LEGACY_DOCUMENT_FILE
 
 
 class _Reporter:
@@ -521,15 +495,3 @@ def load_env_file(path):
                 os.environ[k] = v
                 n += 1
     return n
-
-
-# moved to nl_wrapper.mock (cleanup D1), until every caller imports it there
-from .mock import MOCK_TOPIC, _mock_factor_clause, mock_blurb, oracle_mock  # noqa: E402,F401
-
-# the old private names (cleanup A8), until every caller uses the new
-_prepare = prepare
-_load_checkpoint = load_checkpoint
-_write_document = write_document
-_issue_targets = issue_targets
-_load_env_file = load_env_file
-_DEF_PROVIDER = DEFAULT_PROVIDER
