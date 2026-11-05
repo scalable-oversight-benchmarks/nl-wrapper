@@ -12,8 +12,8 @@ from ..stage1 import strands, structure
 from ..util import trunc as _trunc
 from .common import EV_SUFFIX, build_glossary, point
 from .phases import Phases
+from .report import add_final_judgment, add_rounds_and_spend, add_unwritten
 from .table import (
-    GATE_BY_KEY,
     GATES,
     NODE_GATES,
     STEP1_DETS,
@@ -22,8 +22,6 @@ from .table import (
     USAGE_KEYS,
     cluster_reads,
     definition_reads,
-    item_key,
-    item_name,
 )
 from .texts import Texts
 
@@ -478,65 +476,10 @@ def decorate(client, graph, stage1, annotations, workers, *, gates,
     u4 = d.usage()
 
     report, lines = d.report, d.lines
-    report["unreasoned_edges"] = [f"{s}->{t}" for s, t in d.unreasoned()]
-    report["unwritten"] = {
-        k: [("->".join(x) if isinstance(x, tuple) else x) for x in v]
-        for k, v in d.unwritten().items() if k != "reason"}
-    if report["unwritten"]:
-        d.lines.append("WARNING: texts never written: " + "; ".join(
-            f"{k} {', '.join(v)}" for k, v in report["unwritten"].items()))
+    add_unwritten(d)
     if gates:
-        # judge calls that still failed in the final judgment: reported
-        # here, never as issues (user, 2026-11-05)
-        failed = {g.report_key: (report.get(g.report_key) or {}).get(
-                      "final_gate_errors",
-                      (report.get(g.report_key) or {}).get("gate_errors")) or []
-                  for g in GATES}
-        report["judge_failures"] = {
-            rk: [{"item": item_name(GATE_BY_KEY[rk].fkey(f)),
-                  "error": f.get("note") or f.get("error") or ""} for f in errs]
-            for rk, errs in failed.items() if errs}
-        if report["judge_failures"]:
-            d.lines.append("WARNING: judge call(s) failed in the final judgment, "
-                           "not judged: " + "; ".join(
-                               f"{GATE_BY_KEY[rk].title} "
-                               + ", ".join(x["item"] for x in v)
-                               for rk, v in report["judge_failures"].items()))
-        # after the final judgment, every item was last judged on its final
-        # text: anything else is a bug
-        report["coverage"] = {}
-        for g in GATES:
-            errored = {item_key(g.fkey(f)) for f in failed[g.report_key]}
-            left = sorted(item_name(k) for k in d.stale(g, d.glossary) - errored)
-            report["coverage"][g.report_key] = {"items": len(g.universe(d, d.glossary)),
-                                                "unjudged_final": left}
-        late = {rk: v["unjudged_final"] for rk, v in report["coverage"].items()
-                if v["unjudged_final"]}
-        if late:
-            d.lines.append("WARNING (a bug): item(s) not judged on their final text "
-                           "after the final judgment: " + "; ".join(
-                               f"{GATE_BY_KEY[rk].title} {', '.join(v)}"
-                               for rk, v in late.items()))
-    phases = report.get("phases", {})
-    report["qc_rounds"] = {
-        "requested": {"claims": claim_rounds, "texts": text_rounds},
-        "run": {p: v["repair_rounds"] for p, v in phases.items()}}
-    if d.gen_errors:
-        report["generation_errors"] = d.gen_errors
-    d_claims, d_gen, d_texts = d.delta(u0, u1), d.delta(u1, u2), d.delta(u2, u3)
-    d_final = d.delta(u3, u4)
-    report["usage"] = {"claims": d_claims, "generation": d_gen,
-                       "texts": d_texts, "final": d_final,
-                       "decoration_total": d.delta(u0, u4)}
-    residual = {p: sum(len(v) for v in ph["residuals"].values())
-                for p, ph in phases.items()}
-    lines.append("residuals: " + ", ".join(f"{p} {n}" for p, n in residual.items()))
-    lines.append(
-        f"spend: claims ${d_claims['cost']:.4f} ({d_claims['calls']} calls), "
-        f"generation ${d_gen['cost']:.4f} ({d_gen['calls']}), texts "
-        f"${d_texts['cost']:.4f} ({d_texts['calls']}), final judgment "
-        f"${d_final['cost']:.4f} ({d_final['calls']}) — decoration total "
-        f"${d_claims['cost'] + d_gen['cost'] + d_texts['cost'] + d_final['cost']:.4f}")
+        add_final_judgment(d)
+    add_rounds_and_spend(d, qc_rounds, (u0, u1, u2, u3, u4))
     d.checkpoint(point("texts", "end"))
     if extras_out is not None:
         extras_out.update({"evidence_texts": dict(d.evidence_texts),

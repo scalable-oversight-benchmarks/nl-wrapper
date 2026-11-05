@@ -389,12 +389,7 @@ class Phases:
                  and all(is_passage(k) for k in
                          ratchet.kinds(key, exclude=waiting[key] - mine[key]))}
         fallbacks = []
-        before = {"propositions": dict(self.glossary),
-                  "reasons": dict(self.relations),
-                  "blurbs": dict(self.blurbs),
-                  "evidence": {k: v.get("text") for k, v in self.evidence_texts.items()},
-                  "gate_texts": {k: v.get("text") for k, v in self.gate_texts.items()},
-                  "constituents": dict(self.constituent_texts)}
+        before = self._text_families()
         rec = (self._apply(routed, modes=modes, fallbacks=fallbacks)
                if phase == "claims" else self._apply_texts(routed))
         planner.record(plan)
@@ -405,45 +400,22 @@ class Phases:
                                != self.glossary.get(n) for n in claims)):
                 planner.passage_tried.add(fid)
         rec.pop("changed", None)
-        after = {"propositions": self.glossary, "reasons": self.relations,
-                 "blurbs": self.blurbs,
-                 "evidence": {k: v.get("text") for k, v in self.evidence_texts.items()},
-                 "gate_texts": {k: v.get("text") for k, v in self.gate_texts.items()},
-                 "constituents": self.constituent_texts}
-
-        def label(k):
-            if isinstance(k, tuple) and len(k) == 3:      # a gate text
-                return f"{k[0]}|{k[1]}->{k[2]}"
-            if isinstance(k, tuple):
-                return f"{k[0]}->{k[1]}"
-            return k
-        changes = {fam: {label(k): {"before": before[fam].get(k), "after": v}
-                         for k, v in sorted(after[fam].items(), key=lambda kv: str(kv[0]))
-                         if before[fam].get(k) != v}
-                   for fam in before}
         out = {"repaired": rec, "items": len(routed),
                "reverted": sorted(pkey(k) for k in reverted),
-               "changes": {fam: c for fam, c in changes.items() if c},
-               "plan": {"findings": len(merged),
-                        "targets": sorted(pkey(k) for k in keys),
-                        "passage": sorted(n for n in modes if n not in fallbacks),
-                        # whole rewrites: a passage edit that failed both tries
-                        # (cap or validation), a passage edit that did not
-                        # clear its finding, and every other rewrite
-                        "rewrite_fallback": sorted(fallbacks),
-                        "rewrite_escalated": escalated,
-                        "rewrite": sorted(k[1] for k in keys if k[0] == "prop"
-                                          and k[1] not in modes
-                                          and k[1] not in escalated),
-                        "deferred": sorted(plan.deferred),
-                        "ineligible": plan.ineligible,
-                        # gate overlap: findings more than one check raised
-                        "multi_check": {fid: sorted(fx.sources)
-                                        for fid, fx in sorted(merged.items())
-                                        if len(fx.sources) > 1}}}
+               "changes": _changes(before, self._text_families()),
+               "plan": _plan_record(plan, merged, keys, modes, fallbacks, escalated)}
         if dropped:
             out["claim_items_dropped"] = dropped
         return out
+
+    def _text_families(self):
+        """Every text family as {item: text}: what a repair round diffs."""
+        return {"propositions": dict(self.glossary),
+                "reasons": dict(self.relations),
+                "blurbs": dict(self.blurbs),
+                "evidence": {k: v.get("text") for k, v in self.evidence_texts.items()},
+                "gate_texts": {k: v.get("text") for k, v in self.gate_texts.items()},
+                "constituents": dict(self.constituent_texts)}
 
     def run_phase(self, phase, dets, gates, max_rounds, register=False):
         """One QC phase: judge → repair → judge … up to `max_rounds` repair
@@ -458,177 +430,268 @@ class Phases:
         phase's final texts. `max_rounds` 0 judges once and never repairs
         (stage 3's sweep): a saved phase state is not resumed then, since
         its cap would allow repairs and its records are not this pass's."""
-        gates = gates if self.gates else ()
-        end_gates = [g for g in gates if end_of_phase(g.name)]
-        gates = [g for g in gates if not end_of_phase(g.name)]
-        ratchet, rounds, first, last = Ratchet(), [], None, None
-        saved = self.phase_rounds.get(phase) if max_rounds > 0 else None
-        planner = edit_plan.EditPlanner(self.plan_cost, self.plan_depth)
+        run = _PhaseRun(self, phase, dets, gates, max_rounds, register)
+        while run.one_pass():
+            pass
+        run.end_of_phase()
+        return run.record()
+
+
+def _changes(before, after):
+    """{family: {item label: {"before", "after"}}} of every text a repair
+    round changed."""
+    def label(k):
+        if isinstance(k, tuple) and len(k) == 3:      # a gate text
+            return f"{k[0]}|{k[1]}->{k[2]}"
+        if isinstance(k, tuple):
+            return f"{k[0]}->{k[1]}"
+        return k
+    changes = {fam: {label(k): {"before": before[fam].get(k), "after": v}
+                     for k, v in sorted(after[fam].items(), key=lambda kv: str(kv[0]))
+                     if before[fam].get(k) != v}
+               for fam in before}
+    return {fam: c for fam, c in changes.items() if c}
+
+
+def _plan_record(plan, merged, keys, modes, fallbacks, escalated):
+    """A repair round's edit plan, as its record shows it."""
+    return {"findings": len(merged),
+            "targets": sorted(pkey(k) for k in keys),
+            "passage": sorted(n for n in modes if n not in fallbacks),
+            # whole rewrites: a passage edit that failed both tries
+            # (cap or validation), a passage edit that did not
+            # clear its finding, and every other rewrite
+            "rewrite_fallback": sorted(fallbacks),
+            "rewrite_escalated": escalated,
+            "rewrite": sorted(k[1] for k in keys if k[0] == "prop"
+                              and k[1] not in modes
+                              and k[1] not in escalated),
+            "deferred": sorted(plan.deferred),
+            "ineligible": plan.ineligible,
+            # gate overlap: findings more than one check raised
+            "multi_check": {fid: sorted(fx.sources)
+                            for fid, fx in sorted(merged.items())
+                            if len(fx.sources) > 1}}
+
+
+class _PhaseRun:
+    """One run of a QC phase (`Phases.run_phase`): its checks, the rounds so
+    far, the repair memory (`Ratchet`) and the edit planner. Each method is
+    one step of the phase."""
+
+    def __init__(self, d, phase, dets, gates, max_rounds, register):
+        self.d, self.phase, self.dets = d, phase, dets
+        self.max_rounds, self.register = max_rounds, register
+        gates = gates if d.gates else ()
+        self.end_gates = [g for g in gates if end_of_phase(g.name)]
+        self.gates = [g for g in gates if not end_of_phase(g.name)]
+        self.ratchet, self.rounds, self.first, self.last = Ratchet(), [], None, None
+        saved = d.phase_rounds.get(phase) if max_rounds > 0 else None
+        self.planner = edit_plan.EditPlanner(d.plan_cost, d.plan_depth)
         # each item's LATEST judgment decides whether it ships an advisory
         # flag: a re-judged item replaces (or clears) its earlier one
-        adv_now = {}
+        self.adv_now = {}
         # the EXTRA round: at the cap, findings deferred and never attempted
         # get one more repair round of their own (once per phase)
-        cap, extra = max_rounds, None
-        k = 0
+        self.cap, self.extra = max_rounds, None
+        self.k = 0
         if saved:
-            # a run resumed from a round's checkpoint: the rounds already done
-            # count against the cap, and their records stay in the report
-            k, rounds = saved["done"], list(saved["records"])
-            cap = max(saved.get("cap", max_rounds), max_rounds)
-            extra = frozenset() if saved.get("extra_used") else None
-            pm = saved.get("planner") or {}
-            planner.attempts.update(pm.get("attempts") or {})
-            planner.changed |= {(g, tuple(i) if isinstance(i, list) else i)
-                                for g, i in pm.get("changed") or ()}
-            planner.deferred_seen |= set(pm.get("deferred_seen") or ())
-            planner.deferred_last = set(pm.get("deferred_last") or ())
-            planner.passage_tried |= set(pm.get("passage_tried") or ())
-            ratchet.load(saved.get("ratchet"))
-            self.say(f"{phase}: resumed after round {k} of at most {cap}")
-
+            self.resume(saved)
         # the gates that never repair (`end_of_phase`), judged on the final
         # texts; a claim judged before and not re-judged keeps its verdict
-        end_res, end_usage, excl_done = {}, [], False
+        self.end_res, self.end_usage, self.excl_done = {}, [], False
 
-        def judge_end():
-            u0 = self.usage()
-            r = self._judge_pass([], end_gates, self.glossary, True)
-            for g in end_gates:
-                v = r.get(g.report_key)
-                if v is None:
-                    continue
-                prev = end_res.get(g.report_key)
-                if prev is not None:
-                    again = {item_key(x) for x in v.get("keys") or ()}
-                    for f in ("failures", "advisory", "gate_errors"):
-                        v[f] = ([x for x in prev.get(f) or ()
-                                 if item_key(g.fkey(x)) not in again]
-                                + list(v.get(f) or ()))
-                    v["keys"] = list({*map(item_key, prev.get("keys") or ()), *again})
-                    v["checked"] = len(v["keys"])
-                end_res[g.report_key] = v
-                adv_now[g.report_key] = {item_key(g.fkey(f)): f
-                                         for f in v.get("advisory") or ()}
-            end_usage.append(self.delta(u0, self.usage()))
-        while True:
-            k += 1
-            self.ctx(f"{phase}:{k}")
-            u = self.usage()
-            res = self._judge_pass(dets, gates, self.glossary, first is None,
-                                   register=register)
-            first = first or res
-            last = res
-            for g in gates:
-                v = res.get(g.report_key)
-                if v is None:
-                    continue
-                cur = adv_now.setdefault(g.report_key, {})
-                for item in v.get("keys") or ():
-                    cur.pop(item_key(item), None)
-                for f in v.get("advisory") or ():
-                    cur[item_key(g.fkey(f))] = f
-            found = {n: len(v["failures"]) for n, v in res.items() if v["failures"]}
-            adv = sum(len(v.get("advisory") or []) for v in res.values())
-            rec = {"pass": k, "findings": found,
-                   "advisory": {n: len(v["advisory"]) for n, v in res.items()
-                                if v.get("advisory")}}
-            errs = sum(len(v.get("gate_errors") or []) for v in res.values())
-            # an errored judgment is no verdict: it is re-judged next pass
-            todo = (bool(found) or bool(errs)
-                    or (phase == "texts" and bool(self.unwritten())))
-            summary = ", ".join(f"{n} {c}" for n, c in found.items())
-            if todo and k > cap and extra is None and max_rounds > 0 and found:
-                waiting = planner.unattempted(self.fixes(phase, res, dets,
-                                                         gates)[0])
-                if waiting:
-                    extra, cap = waiting, cap + 1
-                    rec["extra_round"] = sorted(waiting)
-            if not todo or k > cap:
-                if end_gates and not excl_done:
-                    # the end-of-phase judgment; two claims it finds CANNOT
-                    # BOTH HOLD (`measure_only`) get one repair round of
-                    # their own, then one more pass re-judges what changed
-                    excl_done = True
-                    self.ctx(f"{phase}:end")
-                    judge_end()
-                    ex = {n: v for n, v in end_res.items() if v["failures"]}
-                    if ex and max_rounds > 0:
-                        n_ex = sum(len(v["failures"]) for v in ex.values())
-                        self.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
-                                 + (f" [{summary}]" if summary else "")
-                                 + f", {adv} advisory — end of phase: {n_ex} "
-                                   f"claim(s) that cannot both hold with another: "
-                                   f"repairing them")
-                        self.ctx(f"{phase}:repair-{k}")
-                        rec.update(self._repair_round(phase, ex, [], end_gates,
-                                                      ratchet, planner))
-                        rec["exclusion_round"] = True
-                        rec["usage"] = self.delta(u, self.usage())
-                        rounds.append(rec)
-                        self.keep_phase(phase, k, rounds, cap, extra, planner, ratchet)
-                        self.checkpoint(point(phase, k))
-                        continue
-                rec["usage"] = self.delta(u, self.usage())
-                rounds.append(rec)
-                self.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
-                         + (f" [{summary}]" if summary else "")
-                         + f", {adv} advisory"
-                         + (" — clean" if not todo else " — left as residuals"))
-                break
-            self.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
-                     + (f" [{summary}]" if summary else "")
-                     + f", {adv} advisory"
-                     + (f", {errs} judge error(s)" if errs else "")
-                     + (f" — extra round for {len(extra)} deferred finding(s)"
-                        if k == cap and extra and cap > max_rounds else
-                        " — repairing" if found or self.unwritten()
-                        else " — re-judging"))
-            if found or (phase == "texts" and self.unwritten()):
-                self.ctx(f"{phase}:repair-{k}")
-                rec.update(self._repair_round(
-                    phase, res, dets, gates, ratchet, planner,
-                    only=extra if cap > max_rounds and k == cap else None))
-                p = rec.get("plan") or {}
-                if p.get("targets"):
-                    self.say(f"{phase} plan {k}: {p['findings']} finding(s), "
-                             f"{len(p['targets'])} text(s) changed — "
-                             f"{len(p.get('passage', []))} passage edit(s), "
-                             f"{len(p.get('rewrite_fallback', []))} rewrite(s) "
-                             f"after a failed edit, "
-                             f"{len(p.get('rewrite_escalated', []))} escalated; "
-                             f"{len(p.get('deferred', []))} deferred")
-            rec["usage"] = self.delta(u, self.usage())
-            rounds.append(rec)
-            self.keep_phase(phase, k, rounds, cap, extra, planner, ratchet)
-            self.checkpoint(point(phase, k))
-        if end_gates:
-            self.ctx(f"{phase}:end")
-            if any(r.get("exclusion_round") for r in rounds) or not excl_done:
-                judge_end()       # after the exclusion round: what it changed
-            res_end = end_res
-            first, last = {**first, **res_end}, {**last, **res_end}
-            rounds[-1].setdefault("advisory", {}).update(
-                {n: len(v["advisory"]) for n, v in res_end.items() if v.get("advisory")})
-            rounds[-1]["end_of_phase"] = {
-                "checks": [g.name for g in end_gates],
-                "usage": ({k2: sum(x.get(k2, 0) for x in end_usage) for k2 in end_usage[0]}
-                          if end_usage else {})}
-            def end_line(v):
-                return (f"{len(v.get('advisory') or [])} advisory"
-                        + (f", {len(v['failures'])} that cannot both hold"
-                           if v.get("failures") else "")
-                        + (f" ({len(v['gate_errors'])} judge error(s))"
-                           if v.get("gate_errors") else ""))
-            self.say(f"{phase} end: judged on the final texts — "
-                     + ", ".join(f"{g.title} {end_line(res_end[g.report_key])}"
-                                 for g in end_gates if g.report_key in res_end))
-        final_fixes = (edit_plan.merge(self.fixes(phase, last, dets, gates)[0])
+    def resume(self, saved):
+        """A run resumed from a round's checkpoint: the rounds already done
+        count against the cap, and their records stay in the report."""
+        planner = self.planner
+        self.k, self.rounds = saved["done"], list(saved["records"])
+        self.cap = max(saved.get("cap", self.max_rounds), self.max_rounds)
+        self.extra = frozenset() if saved.get("extra_used") else None
+        pm = saved.get("planner") or {}
+        planner.attempts.update(pm.get("attempts") or {})
+        planner.changed |= {(g, tuple(i) if isinstance(i, list) else i)
+                            for g, i in pm.get("changed") or ()}
+        planner.deferred_seen |= set(pm.get("deferred_seen") or ())
+        planner.deferred_last = set(pm.get("deferred_last") or ())
+        planner.passage_tried |= set(pm.get("passage_tried") or ())
+        self.ratchet.load(saved.get("ratchet"))
+        self.d.say(f"{self.phase}: resumed after round {self.k} of at most {self.cap}")
+
+    def judge_end(self):
+        """The end-of-phase checks' judgment; an item judged before and not
+        re-judged keeps its verdict."""
+        d, end_res = self.d, self.end_res
+        u0 = d.usage()
+        r = d._judge_pass([], self.end_gates, d.glossary, True)
+        for g in self.end_gates:
+            v = r.get(g.report_key)
+            if v is None:
+                continue
+            prev = end_res.get(g.report_key)
+            if prev is not None:
+                again = {item_key(x) for x in v.get("keys") or ()}
+                for f in ("failures", "advisory", "gate_errors"):
+                    v[f] = ([x for x in prev.get(f) or ()
+                             if item_key(g.fkey(x)) not in again]
+                            + list(v.get(f) or ()))
+                v["keys"] = list({*map(item_key, prev.get("keys") or ()), *again})
+                v["checked"] = len(v["keys"])
+            end_res[g.report_key] = v
+            self.adv_now[g.report_key] = {item_key(g.fkey(f)): f
+                                          for f in v.get("advisory") or ()}
+        self.end_usage.append(d.delta(u0, d.usage()))
+
+    def track_advisory(self, res):
+        """Each re-judged item's advisory flag replaces (or clears) its
+        earlier one."""
+        for g in self.gates:
+            v = res.get(g.report_key)
+            if v is None:
+                continue
+            cur = self.adv_now.setdefault(g.report_key, {})
+            for item in v.get("keys") or ():
+                cur.pop(item_key(item), None)
+            for f in v.get("advisory") or ():
+                cur[item_key(g.fkey(f))] = f
+
+    def one_pass(self):
+        """One judgment of the phase and, while findings remain under the
+        cap, its repair round. False once the phase is done."""
+        d, phase = self.d, self.phase
+        self.k += 1
+        k = self.k
+        d.ctx(f"{phase}:{k}")
+        u = d.usage()
+        res = d._judge_pass(self.dets, self.gates, d.glossary, self.first is None,
+                            register=self.register)
+        self.first = self.first or res
+        self.last = res
+        self.track_advisory(res)
+        found = {n: len(v["failures"]) for n, v in res.items() if v["failures"]}
+        adv = sum(len(v.get("advisory") or []) for v in res.values())
+        rec = {"pass": k, "findings": found,
+               "advisory": {n: len(v["advisory"]) for n, v in res.items()
+                            if v.get("advisory")}}
+        errs = sum(len(v.get("gate_errors") or []) for v in res.values())
+        # an errored judgment is no verdict: it is re-judged next pass
+        todo = (bool(found) or bool(errs)
+                or (phase == "texts" and bool(d.unwritten())))
+        summary = ", ".join(f"{n} {c}" for n, c in found.items())
+        if todo and k > self.cap and self.extra is None and self.max_rounds > 0 and found:
+            waiting = self.planner.unattempted(d.fixes(phase, res, self.dets,
+                                                       self.gates)[0])
+            if waiting:
+                self.extra, self.cap = waiting, self.cap + 1
+                rec["extra_round"] = sorted(waiting)
+        if not todo or k > self.cap:
+            if self.end_gates and not self.excl_done and self.exclusion_round(
+                    k, u, rec, found, summary, adv):
+                return True
+            rec["usage"] = d.delta(u, d.usage())
+            self.rounds.append(rec)
+            d.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
+                  + (f" [{summary}]" if summary else "")
+                  + f", {adv} advisory"
+                  + (" — clean" if not todo else " — left as residuals"))
+            return False
+        extra, cap = self.extra, self.cap
+        d.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
+              + (f" [{summary}]" if summary else "")
+              + f", {adv} advisory"
+              + (f", {errs} judge error(s)" if errs else "")
+              + (f" — extra round for {len(extra)} deferred finding(s)"
+                 if k == cap and extra and cap > self.max_rounds else
+                 " — repairing" if found or d.unwritten()
+                 else " — re-judging"))
+        if found or (phase == "texts" and d.unwritten()):
+            d.ctx(f"{phase}:repair-{k}")
+            rec.update(d._repair_round(
+                phase, res, self.dets, self.gates, self.ratchet, self.planner,
+                only=extra if cap > self.max_rounds and k == cap else None))
+            pl = rec.get("plan") or {}
+            if pl.get("targets"):
+                d.say(f"{phase} plan {k}: {pl['findings']} finding(s), "
+                      f"{len(pl['targets'])} text(s) changed — "
+                      f"{len(pl.get('passage', []))} passage edit(s), "
+                      f"{len(pl.get('rewrite_fallback', []))} rewrite(s) "
+                      f"after a failed edit, "
+                      f"{len(pl.get('rewrite_escalated', []))} escalated; "
+                      f"{len(pl.get('deferred', []))} deferred")
+        rec["usage"] = d.delta(u, d.usage())
+        self.rounds.append(rec)
+        d.keep_phase(phase, k, self.rounds, cap, extra, self.planner, self.ratchet)
+        d.checkpoint(point(phase, k))
+        return True
+
+    def exclusion_round(self, k, u, rec, found, summary, adv):
+        """The end-of-phase judgment; two claims it finds CANNOT BOTH HOLD
+        (`measure_only`) get one repair round of their own, then one more
+        pass re-judges what changed. True when that round ran."""
+        d, phase = self.d, self.phase
+        self.excl_done = True
+        d.ctx(f"{phase}:end")
+        self.judge_end()
+        ex = {n: v for n, v in self.end_res.items() if v["failures"]}
+        if not (ex and self.max_rounds > 0):
+            return False
+        n_ex = sum(len(v["failures"]) for v in ex.values())
+        d.say(f"{phase} pass {k}: {sum(found.values())} finding(s)"
+              + (f" [{summary}]" if summary else "")
+              + f", {adv} advisory — end of phase: {n_ex} "
+                f"claim(s) that cannot both hold with another: "
+                f"repairing them")
+        d.ctx(f"{phase}:repair-{k}")
+        rec.update(d._repair_round(phase, ex, [], self.end_gates,
+                                   self.ratchet, self.planner))
+        rec["exclusion_round"] = True
+        rec["usage"] = d.delta(u, d.usage())
+        self.rounds.append(rec)
+        d.keep_phase(phase, k, self.rounds, self.cap, self.extra, self.planner, self.ratchet)
+        d.checkpoint(point(phase, k))
+        return True
+
+    def end_of_phase(self):
+        """The checks that never repair judge on the final texts (again,
+        after an exclusion round); their results join the phase's first and
+        last judgments."""
+        if not self.end_gates:
+            return
+        d, phase, rounds, end_usage = self.d, self.phase, self.rounds, self.end_usage
+        d.ctx(f"{phase}:end")
+        if any(r.get("exclusion_round") for r in rounds) or not self.excl_done:
+            self.judge_end()       # after the exclusion round: what it changed
+        res_end = self.end_res
+        self.first, self.last = {**self.first, **res_end}, {**self.last, **res_end}
+        rounds[-1].setdefault("advisory", {}).update(
+            {n: len(v["advisory"]) for n, v in res_end.items() if v.get("advisory")})
+        rounds[-1]["end_of_phase"] = {
+            "checks": [g.name for g in self.end_gates],
+            "usage": ({k2: sum(x.get(k2, 0) for x in end_usage) for k2 in end_usage[0]}
+                      if end_usage else {})}
+
+        def end_line(v):
+            return (f"{len(v.get('advisory') or [])} advisory"
+                    + (f", {len(v['failures'])} that cannot both hold"
+                       if v.get("failures") else "")
+                    + (f" ({len(v['gate_errors'])} judge error(s))"
+                       if v.get("gate_errors") else ""))
+        d.say(f"{phase} end: judged on the final texts — "
+              + ", ".join(f"{g.title} {end_line(res_end[g.report_key])}"
+                          for g in self.end_gates if g.report_key in res_end))
+
+    def record(self):
+        """The phase's record in the report: every check's first judgment
+        and residual, the rounds, the plan at the end. Returns the
+        residuals."""
+        d, phase, planner, rounds = self.d, self.phase, self.planner, self.rounds
+        first, last = self.first, self.last
+        final_fixes = (edit_plan.merge(d.fixes(phase, last, self.dets, self.gates)[0])
                        if last else [])
         plans = [r["plan"] for r in rounds if r.get("plan")]
         plan_end = {
             "deferred_unattempted": sorted(planner.unattempted(final_fixes)),
-            "extra_round": bool(extra),
+            "extra_round": bool(self.extra),
             # how each changed claim was changed, over the phase
             "passage_edits": sum(len(p.get("passage", [])) for p in plans),
             "rewrite_fallback": sum(len(p.get("rewrite_fallback", []))
@@ -647,25 +710,25 @@ class Phases:
                 entry["final_gate_errors"] = last.get(n, v)["gate_errors"]
                 # the advisory flags each item's latest judgment raised (on
                 # the shipped text); the first pass's are kept for reference
-                entry["advisory"] = list(adv_now.get(n, {}).values())
+                entry["advisory"] = list(self.adv_now.get(n, {}).values())
                 entry["advisory_pass1"] = v["advisory"]
             if "warnings" in v:
                 # a zero-call check re-reads every pass: its last reading is
                 # the shipped text's
                 entry["warnings"] = last.get(n, v).get("warnings", [])
                 entry["warnings_pass1"] = v["warnings"]
-            self.report[n] = entry
-        self.report.setdefault("phases", {})[phase] = {
+            d.report[n] = entry
+        d.report.setdefault("phases", {})[phase] = {
             "repair_rounds": sum(1 for r in rounds if "repaired" in r),
             "rounds": rounds, "residuals": residuals, "plan": plan_end}
         if plans:
-            self.say(f"{phase} plan at the end: "
-                     f"{len(plan_end['claims_changed'])} claim(s) changed "
-                     f"({plan_end['passage_edits']} passage edit(s), "
-                     f"{plan_end['rewrite_fallback']} rewrite(s) after a failed "
-                     f"edit, {plan_end['rewrite_escalated']} escalated, "
-                     f"{plan_end['rewrites']} other rewrite(s)); "
-                     f"{len(plan_end['deferred_unattempted'])} deferred "
-                     f"finding(s) never attempted")
-        self.checkpoint(point(phase, "end"))
+            d.say(f"{phase} plan at the end: "
+                  f"{len(plan_end['claims_changed'])} claim(s) changed "
+                  f"({plan_end['passage_edits']} passage edit(s), "
+                  f"{plan_end['rewrite_fallback']} rewrite(s) after a failed "
+                  f"edit, {plan_end['rewrite_escalated']} escalated, "
+                  f"{plan_end['rewrites']} other rewrite(s)); "
+                  f"{len(plan_end['deferred_unattempted'])} deferred "
+                  f"finding(s) never attempted")
+        d.checkpoint(point(phase, "end"))
         return residuals
