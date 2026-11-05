@@ -2590,30 +2590,6 @@ class Decoration:
                                        feedback="\n".join(dict.fromkeys(fb)),
                                        names=self.register_names()), {}))
 
-    def regen_gate_texts(self, fb_by_claim, only_by_claim):
-        for nid, fb in fb_by_claim.items():
-            self.gate_texts.update(self.try_(
-                f"gate text regen for {nid}",
-                lambda nid=nid, fb=fb, only=only_by_claim.get(nid):
-                reasons.claim_gate_texts(
-                    self.client, self.graph, nid, self.glossary,
-                    self.topic, feedback="\n".join(dict.fromkeys(fb)) or None,
-                    only=only), {}))
-
-    def regen_constituents(self, fb_by_whole):
-        """Regenerate EVERY part text of each listed whole (whole id ->
-        feedback lines), one call per whole, the problems quoted back."""
-        for t, fb in fb_by_whole.items():
-            if t not in self.claims:
-                continue
-            keys = {(s, t) for s in self.parts_of.get(t, ())}
-            self.constituent_texts.update(self.try_(
-                f"constituent text regen for {t}",
-                lambda t=t, fb=fb, keys=keys: reasons.whole_constituent_texts(
-                    self.client, self.graph, t, self.glossary, self.topic,
-                    feedback="\n".join(dict.fromkeys(fb)) or None,
-                    only=keys), {}))
-
     def constituent_snapshot(self, t):
         """The whole `t`'s current part texts ({part: text}), or None."""
         snap = {s: self.constituent_texts[(s, t)]
@@ -2622,92 +2598,53 @@ class Decoration:
         return snap or None
 
     # ── the repair router ───────────────────────────────────────────────
-    def _apply(self, items, since=None, modes=None, fallbacks=None):
-        """Route feedback to its repair channel, then rebuild the
-        dependents of every rewritten proposition. `items` is an iterable
-        of ((group, ident), feedback lines); `since` is the glossary
-        snapshot the "rewritten" diff is taken against (default: now —
-        pass the round's opening snapshot when reverts preceded the call);
-        `modes` {node: "passage"} marks claims repaired by a passage edit;
+    def _apply(self, items, modes=None, fallbacks=None):
+        """The claim phase's repair router. `items` is an iterable of
+        ((group, ident), feedback lines): a claim ("prop") or a relation
+        ("reason"), the only texts that exist before generation; `modes`
+        {node: "passage"} marks claims repaired by a passage edit;
         `fallbacks` (a list) collects the claims whose passage edit failed
         both tries and were rewritten whole in its place.
 
         Propositions are rewritten first (targeted re-annotation), each
-        with ITS OWN lines only.
-        Then, for every proposition that changed: the relation of each of
-        its edges is regenerated (the flagged relations join that wave
-        with their feedback), its blurb and observation are rewritten for
-        the current text, and every gate text naming it is regenerated, as
-        are all the part texts of every definition it takes part in
-        (constituent items are keyed and regenerated per whole).
-        Returns the per-channel record for the report."""
-        fb = {g: defaultdict(list) for g in _ITEM_GROUPS}
-        only = {g: defaultdict(set) for g in _ITEM_GROUPS}
+        with ITS OWN lines only. Then the relation of every edge at a
+        claim that changed is regenerated (the flagged relations join that
+        wave with their feedback). Returns the per-channel record for the
+        report. (Starting-credence texts, reports, gate and part texts are
+        generated after this phase, so nothing of theirs is rebuilt here;
+        the text phase repairs them: `_apply_texts`.)"""
+        fb = {g: defaultdict(list) for g in ("prop", "reason")}
+        only = {g: defaultdict(set) for g in ("prop", "reason")}
         own = defaultdict(list)                         # claim -> its lines
         for (group, ident), fb_lines in items:
-            if group == "reason":
-                cid = self.narr[ident]
-            elif group == "gate_text":
-                cid = ident[0]
-            elif group == "constituent":
-                cid = ident               # regenerated per whole
-            else:
-                cid = ident
+            if group not in fb:
+                raise ValueError(f"the claim phase repairs claims and relations only, "
+                                 f"not {group} {ident!r}")
+            cid = self.narr[ident] if group == "reason" else ident
             only[group][cid].add(ident)
             fb[group][cid].extend(fb_lines)
             if group == "prop":
                 own[ident].extend(fb_lines)
-        before = since if since is not None else dict(self.glossary)
+        before = dict(self.glossary)
         if fb["prop"]:
             self.repair_claims({nid: "\n".join(dict.fromkeys(v))
                                 for nid, v in own.items()},
                                modes=modes, fallbacks=fallbacks)
         changed = {nid for nid, p in self.glossary.items()
                    if before.get(nid) != p}
-        # dependents of rewritten propositions
+        # the relations at a rewritten proposition
         for s, t in list(self.relations):
             if s in changed or t in changed:
                 cid = self.narr[(s, t)]
                 fb["reason"].setdefault(cid, [])
                 only["reason"][cid].add((s, t))
-        for nid in changed:
-            if nid not in self.claims:
-                continue
-            if nid in self.blurbs:
-                only["blurb"][nid].add(nid)
-                fb["blurb"][nid].append(
-                    f"- the claim for {nid} was rewritten; write a fresh "
-                    f"blurb for its current text")
-            if nid in self.evidence_texts:
-                only["evidence"][nid].add(nid)
-                fb["evidence"][nid].append(
-                    f"- the claim for {nid} was rewritten; write a fresh "
-                    f"observation for its current text")
-        for key in list(self.gate_texts):
-            if any(n in changed for n in key) and key[0] in self.claims:
-                only["gate_text"][key[0]].add(key)
-                fb["gate_text"].setdefault(key[0], [])
-        for s, t in list(self.constituent_texts):
-            if (s in changed or t in changed) and t in self.claims:
-                only["constituent"][t].add(t)
-                fb["constituent"].setdefault(t, [])
         if fb["reason"]:
             self.regen_reasons(fb["reason"], only["reason"])
-        if fb["blurb"]:
-            self.regen_blurbs(fb["blurb"])
-        if fb["evidence"]:
-            self.regen_evidence(fb["evidence"])
-        if fb["gate_text"]:
-            self.regen_gate_texts(fb["gate_text"], only["gate_text"])
-        if fb["constituent"]:
-            self.regen_constituents(fb["constituent"])
         return {"changed": changed,
                 "repaired_claims": sorted(fb["prop"]),
                 "reason_regen_claims": sorted(fb["reason"]),
-                "blurb_regen_claims": sorted(fb["blurb"]),
-                "evidence_regen_claims": sorted(fb["evidence"]),
-                "gate_text_regen_claims": sorted(fb["gate_text"]),
-                "constituent_regen_wholes": sorted(fb["constituent"])}
+                "blurb_regen_claims": [], "evidence_regen_claims": [],
+                "gate_text_regen_claims": [], "constituent_regen_wholes": []}
 
     def text_of(self, key):
         """The current text of one repair item."""
