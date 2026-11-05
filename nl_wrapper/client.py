@@ -523,64 +523,84 @@ DEFAULT_MODELS = {
     "default": "anthropic/claude-opus-5",
 }
 
-# per-call-kind reasoning effort: stage 1's audits (the shape and entry
-# audits, kind "subtopic_audit") think at "high" (the "topic" call went
-# with invented topics, 2026-11-05). Every other call runs at the client's own default
-# effort ("medium"). The stage-1 planner is deliberately absent, first
-# plan ("branches") and REPLAN ("branches_replan") alike: at "high" a Pier 9
-# replan reasoned for 62k tokens and 887 s (2026-10-27), and the first-plan
-# experiment (2026-11-04, gen-437, five plans an arm) found high no better
-# than medium — median plan-check weight 21 vs 22, best 16 vs 17, a wider
-# spread — at 2.4x the plan time and 2.5x the output tokens.
-# Every annotation call, the gate claim's included, runs at the default too:
-# stage 1 plans each gate strand, so no annotation call names one any more.
-KIND_EFFORT = {"subtopic_audit": "high",
-               # the whole-graph review: ONE call reads the entire case and
-               # answers with every finding and its edit (user, 2026-10-26);
-               # its permission checks and text edits stay at the default
-               "review": "high",
-               # the hybrid review's merge assigns the independent read's
-               # new findings their edits, as the review does (2026-11-02)
-               "review_merge": "high",
-               # the cold read (rubric Part A, no pipeline findings): medium,
-               # except the last round's cold review after the edits, which
-               # the outsider issues file is built from (user, 2026-11-05;
-               # the effort test: review.COLD_KIND)
-               "review_cold": "medium", "review_cold_last": "high"}
+#: every call kind: (its routing task, its reasoning effort). The task is a
+#: `models=` key (per-task routing, `ModelRouter`); a kind with no task routes
+#: to the default client. A kind with no effort runs at the client's own
+#: default ("medium"). Efforts:
+#: - stage 1's audits (the shape and entry audits, "subtopic_audit") think at
+#:   "high" (the "topic" call went with invented topics, 2026-11-05). The
+#:   planner is deliberately absent, first plan ("branches") and REPLAN
+#:   ("branches_replan") alike: at "high" a Pier 9 replan reasoned for 62k
+#:   tokens and 887 s (2026-10-27), and the first-plan experiment
+#:   (2026-11-04, gen-437, five plans an arm) found high no better than
+#:   medium (median plan-check weight 21 vs 22, best 16 vs 17, a wider
+#:   spread) at 2.4x the plan time and 2.5x the output tokens. Every
+#:   annotation call, the gate claim's included, runs at the default:
+#:   stage 1 plans each gate strand.
+#: - the whole-graph review: ONE call reads the entire case and answers with
+#:   every finding and its edit (user, 2026-10-26); its permission checks and
+#:   text edits stay at the default. The hybrid review's merge assigns the
+#:   independent read's new findings their edits, as the review does
+#:   (2026-11-02). The cold read (rubric Part A, no pipeline findings) runs
+#:   at medium, except the last round's cold review after the edits, which
+#:   the outsider issues file is built from (user, 2026-11-05; the effort
+#:   test: review.COLD_KIND).
+CALL_KINDS = {
+    # stage 1
+    "branches": ("topic", None), "branches_replan": ("topic", None),
+    "subtopic_audit": ("topic", "high"), "plan_isolation": ("topic", None),
+    "plan_gate_alone": ("topic", None),
+    # stage 2: writers
+    "annotate_edges": ("annotate", None), "annotate_repair": ("annotate", None),
+    "annotate_edit": ("annotate", None),
+    "edge_reasons": ("reasons", None), "gate_texts": ("reasons", None),
+    "constituent_texts": ("reasons", None),
+    "prior_blurbs": ("blurbs", None), "evidence": ("blurbs", None),
+    # stage 2: judges
+    "qc_factors": ("edge_gate", None),
+    "qc_mechanism": ("mechanism_gate", None),
+    "qc_evidence": ("evidence_gate", None), "qc_observation": ("evidence_gate", None),
+    "qc_screening": ("evidence_gate", None),
+    "qc_coparents": ("coparent_gate", None), "qc_gate_family": ("coparent_gate", None),
+    "qc_coupling": ("coupling_gate", None), "qc_cluster": ("coupling_gate", None),
+    "qc_restatement": ("restatement_gate", None),
+    "qc_constituent": ("constituent_gate", None),
+    "qc_definition": ("definition_gate", None),
+    "qc_cause_order": ("cause_order_gate", None),
+    "qc_isolation": ("isolation_gate", None),
+    "qc_link_consistency": ("link_consistency_gate", None),
+    "qc_credence": ("credence_gate", None),
+    "entity_register": ("entity_register", None),
+    "qc_gate_effect": ("gate_effect_gate", None),
+    "qc_gate_alone": ("gate_alone_gate", None),
+    # stage 3: the review calls, the permission check per edit, and the
+    # minimal text edits
+    "review": ("review", "high"), "review_cold": ("review", "medium"),
+    "review_cold_last": ("review", "high"), "review_permission": ("review", None),
+    "review_edit": ("review", None), "review_stances": ("review", None),
+    # stage 3, routed to the default client (cleanup E4 moves them to
+    # "review")
+    "review_merge": (None, "high"), "review_confirm": (None, None),
+    "review_claim_edit": (None, None), "review_gate_alone": (None, None),
+}
+
+#: per-call-kind reasoning effort (from CALL_KINDS; `advanced.effort_by_kind`
+#: updates it for a run)
+KIND_EFFORT = {k: e for k, (_t, e) in CALL_KINDS.items() if e}
 
 
 def effort_for(kind, default="medium"):
     """The reasoning effort for one call `kind` (see KIND_EFFORT)."""
     return KIND_EFFORT.get(kind, default)
 
-# task name -> the call `kind`s it covers. Kinds not listed under any task
-# route to the default client.
-TASK_KINDS = {
-    "topic": ("branches", "branches_replan", "subtopic_audit", "plan_isolation",
-              "plan_gate_alone"),
-    "annotate": ("annotate_edges", "annotate_repair", "annotate_edit"),
-    "reasons": ("edge_reasons", "gate_texts", "constituent_texts"),
-    "blurbs": ("prior_blurbs", "evidence"),
-    "edge_gate": ("qc_factors",),
-    "mechanism_gate": ("qc_mechanism",),
-    "evidence_gate": ("qc_evidence", "qc_observation", "qc_screening"),
-    "coparent_gate": ("qc_coparents", "qc_gate_family"),
-    "coupling_gate": ("qc_coupling", "qc_cluster"),
-    "restatement_gate": ("qc_restatement",),
-    "constituent_gate": ("qc_constituent",),
-    "definition_gate": ("qc_definition",),
-    "cause_order_gate": ("qc_cause_order",),
-    "isolation_gate": ("qc_isolation",),
-    "link_consistency_gate": ("qc_link_consistency",),
-    "credence_gate": ("qc_credence",),
-    "entity_register": ("entity_register",),
-    "gate_effect_gate": ("qc_gate_effect",),
-    "gate_alone_gate": ("qc_gate_alone",),
-    # the whole-graph review (stage 3): the review calls, the permission
-    # check per edit, and the minimal text edits
-    "review": ("review", "review_cold", "review_cold_last", "review_permission",
-               "review_edit", "review_stances"),
-}
+
+#: task name -> the call `kind`s it covers (from CALL_KINDS). Kinds not
+#: listed under any task route to the default client.
+TASK_KINDS = {}
+for _k, (_t, _e) in CALL_KINDS.items():
+    if _t:
+        TASK_KINDS[_t] = (*TASK_KINDS.get(_t, ()), _k)
+del _k, _t, _e
 
 
 class ModelRouter:

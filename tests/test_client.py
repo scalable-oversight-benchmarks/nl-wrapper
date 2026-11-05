@@ -655,3 +655,34 @@ def test_a_call_held_for_the_cache_waits_without_a_slot():
     for th in (t1, t2):
         th.join(5)
     assert order.index("same") > order.index("first done")
+
+
+def test_every_call_kind_is_registered():
+    """client.CALL_KINDS holds every call kind's routing task and effort
+    (cleanup C3): a kind missing there routes to the default client and
+    runs at the default effort silently. Every kind a `structured(kind=...)`
+    call, a judge's `kind=` argument or default, or a mock run uses must be
+    registered."""
+    import ast
+    import inspect
+    import json
+    from pathlib import Path
+
+    from nl_wrapper import client, qc, review
+    root = Path(client.__file__).parent
+    used = {review.COLD_KIND, review.COLD_KIND_LAST, "branches", "branches_replan"}
+    judges = {"structured", "check_isolation", "check_gate_alone", "run_isolation"}
+    for path in root.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Call):
+                name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+                if name in judges:
+                    used |= {k.value.value for k in node.keywords if k.arg == "kind"
+                             and isinstance(k.value, ast.Constant)}
+    for fn in (qc.check_isolation, qc.check_gate_alone):
+        used.add(inspect.signature(fn).parameters["kind"].default)
+    golden = Path(__file__).parent / "golden" / "mock"
+    for f in golden.glob("*/calls.json"):
+        used |= {row[0] for row in json.loads(f.read_text())}
+    assert used - set(client.CALL_KINDS) == set()
+    assert set(client.KIND_EFFORT) <= set(client.CALL_KINDS)
