@@ -3207,7 +3207,7 @@ def sweep(st):
     # the checks that always re-judge everything
     d.judged = {g.name: ({} if g.name in SWEEP_FULL_GATES
                          else dict(d.judged.get(g.name) or {})) for g in GATES}
-    d.report = {"mode": saved.get("mode"), "semantics": saved.get("semantics")}
+    d.report = {"semantics": saved.get("semantics")}
     # which items each check actually judged (the entity register, re-read
     # in the sweep, can widen it), recorded where every judgment is signed
     rejudge, mark = {}, d.mark_judged

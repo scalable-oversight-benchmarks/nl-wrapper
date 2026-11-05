@@ -841,7 +841,6 @@
   "verdict": "ready"
  },
  "judge_failures": {},
- "mode": "fuzzy",
  "pass-1": {
   "band_words": {
    "checked": 17,

@@ -527,7 +527,6 @@
     "gate_errors": "list",
     "remaining": "list"
    },
-   "mode": "str",
    "necessity_words": {
     "checked": "int",
     "failures": "list",
@@ -1180,7 +1179,6 @@
     "gate_errors": "list",
     "remaining": "list"
    },
-   "mode": "str",
    "necessity_words": {
     "checked": "int",
     "failures": "list",

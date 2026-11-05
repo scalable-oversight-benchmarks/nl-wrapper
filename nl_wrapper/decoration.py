@@ -2028,7 +2028,7 @@ QC_DET = ("duplicate", "negation", "dangling", "verdict", "claim_inference", "pr
           "constituent_screen", "entity_sources", "entity_names",
           "prose_warnings")
 QC_GATES = tuple(g.report_key for g in GATES)
-QC_META = ("mode", "semantics", "usage", "qc_rounds", "generation_errors",
+QC_META = ("semantics", "usage", "qc_rounds", "generation_errors",
            "resumed")
 
 _USAGE_KEYS = ("calls", "in", "out", "cache_write", "cache_read")
@@ -2086,8 +2086,7 @@ class Decoration:
         # the claims the two hint families were last derived from
         self._hints_claims = None
         self._register_fp = None
-        self.report = {"mode": "fuzzy",
-                       "semantics": C.SEMANTICS}
+        self.report = {"semantics": C.SEMANTICS}
         self.lines = [f"number semantics: {C.SEMANTICS} — edges carry two "
                       "q-corrected odds factors (up / down), node numbers are "
                       "starting credences; evidence, gate and constituent "
