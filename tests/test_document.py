@@ -269,7 +269,7 @@ SHOWCASE = os.path.join(os.path.dirname(__file__), "..", "examples",
 
 @needs_pf
 def test_showcase_skeleton_structures():
-    """The 20-claim showcase (tools/make_showcase_graph.py): every structure
+    """The 20-claim showcase (examples/showcase-20.causal-graph.json): every structure
     the mode decorates, read back through the adapter and the bridge."""
     from nl_wrapper import pf_core, structure
     L = cg.load(SHOWCASE)
@@ -1033,6 +1033,20 @@ def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path):
     page = cg_viewer.write_viewer(text, tmp_path / "w.html", layout_name="layered",
                                   qc_report=folder / "qc_report.json").read_text()
     assert _data(page)["issues"]["counts"]["measured"] == 1
+
+
+@needs_pf
+def test_the_viewer_command_line(decorated, tmp_path, capsys):
+    """`python -m nl_wrapper.cg_viewer` (the one viewer CLI since the
+    tools/graph_viewer.py wrapper went, 2026-11-06): a run folder in, its
+    viewer.html out, the path printed."""
+    _i, text = decorated
+    folder = tmp_path / "out"
+    folder.mkdir()
+    (folder / "decorated-causal-graph.json").write_text(text)
+    cg_viewer.main([str(folder), "--layout", "layered", "--title", "t"])
+    assert (folder / "viewer.html").exists()
+    assert capsys.readouterr().out.strip() == str(folder / "viewer.html")
 
 
 @needs_pf

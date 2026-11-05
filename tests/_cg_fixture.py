@@ -4,7 +4,7 @@ B = and(C, D), one effect E, virtual evidence on every node EXCEPT the
 hypothesis (the generator's rule: H is what we infer), explicit implicit
 priors (0.5 everywhere, 0 on the gate source, one root at 0.25 to exercise
 asymmetric factors). Weights are in BITS. Shared by the causal-graph tests
-(import `build`); `tools/make_cg_fixture.py` writes it to examples/."""
+(import `build`); examples/causal-graph-fixture.json was written from it."""
 import probability_flow as pf
 from probability_flow import Gate, IndependentEvidence, logical
 
