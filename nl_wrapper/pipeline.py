@@ -34,6 +34,8 @@ from .decoration import (
     decorate,
     structure_qc_report,
 )
+from .handover import Stage1Result, Stage2Start
+from .schemas import Topic
 from .util import trunc as _trunc
 
 # CLI defaults derive from the model distribution (see
@@ -307,54 +309,55 @@ def read_topic_file(path):
     return Topic(**data)
 
 
-def prepare(client, graph, *, seed_topic=None, concurrency=8,
-             min_node_words=None,
-             max_node_words=None,
-             negate_hypothesis=None, checkpoint_path=None, resume=False,
-             log=print, planning_rounds=QC_ROUNDS_DEFAULT[0], topic=None,
-             on_point=None):
-    """The front half of the pipeline: pick (or resume) the topic and
-    hypothesis framing (stage 1), annotate (stage 2's first step), and wire
-    checkpointing. Returns the working set `run` decorates.
+class Checkpointer:
+    """The decoration checkpoint of one run (`_write_checkpoint`): the
+    stage-1 result and the annotated claims it was made with (the same
+    dict decoration repairs in place), saved after every stage that
+    changes generated text; `on_point` is called with each saved stage."""
 
-    Stage 1 saves its working state after every step beside the checkpoint
-    (`stage1_state.json`, `topic_select.PlanState`) and the finished topic
-    into the checkpoint itself (stage `stage1.end`) before any annotation, so
-    `resume` never plans twice. `topic` (a `Topic`) skips stage 1: the
-    debate and plan are taken as given (the runner's `topic.source = "file"`)."""
-    ann_kwargs = {
-                  "min_words": min_node_words, "max_words": max_node_words}
-    reason_seed = {}            # relations written by the annotation calls
-    hyp_id = pf_core.hypothesis_id(graph["nodes"])
-    ck = (load_checkpoint(checkpoint_path, graph, hyp_id)
-          if (resume and checkpoint_path) else None)
-    annotated = ck is not None and bool(ck.get("claims"))
-    state_path = (str(Path(checkpoint_path).with_name(L.STAGE1_STATE_FILE))
-                  if checkpoint_path else None)
-    # Hypothesis framing (a judge-bias control): None flips a 50/50 coin —
-    # deterministic when the caller has seeded the module RNG (--seed) or
-    # passes an explicit bool per graph (make_benchmark). A resumed run
-    # keeps the checkpointed framing (or stage 1's saved one); a given
-    # topic carries its own.
-    saved = (topic_select.PlanState(state_path, topic_select.PlanState.graph_key(graph),
-                                    resume=True).d["core"]
-             if ck is None and topic is None and resume and state_path else None)
+    def __init__(self, path, stage1, annotations, on_point=None):
+        self.path, self.stage1, self.annotations = path, stage1, annotations
+        self.on_point = on_point
+
+    def save(self, stage, relations=None, blurbs=None, extras=None):
+        _write_checkpoint(self.path, stage, self.stage1.topic,
+                          self.stage1.negate_hypothesis, self.annotations,
+                          relations, blurbs, extras=extras)
+        if self.on_point:
+            self.on_point(stage)
+
+
+def _framing(graph, ck, topic, negate_hypothesis, resume, state_path):
+    """The hypothesis framing (a judge-bias control). None flips a 50/50
+    coin: deterministic when the caller has seeded the module RNG (--seed)
+    or passes an explicit bool per graph (make_benchmark). A resumed run
+    keeps the checkpointed framing (or stage 1's saved one); a given topic
+    carries its own."""
     if ck is not None:
         negate_hypothesis = ck["negate_hypothesis"]
     elif topic is not None:
         negate_hypothesis = _topic_framing(topic, negate_hypothesis)
-    elif saved is not None:
-        negate_hypothesis = saved["negate_hypothesis"]
+    elif resume and state_path and (
+            saved := topic_select.saved_framing(state_path, graph)) is not None:
+        negate_hypothesis = saved
     elif negate_hypothesis is None:
         negate_hypothesis = random.random() < 0.5
-    negate_hypothesis = bool(negate_hypothesis)
-    rep = _Reporter(client, log)
+    return bool(negate_hypothesis)
+
+
+def run_stage1(client, graph, hyp_id, *, ck=None, seed_topic=None, topic=None,
+               negate_hypothesis=None, resume=False, state_path=None,
+               planning_rounds=QC_ROUNDS_DEFAULT[0], concurrency=8, log=print,
+               on_point=None):
+    """Stage 1: the topic and its strand plan, as a `Stage1Result` — from
+    the checkpoint `ck` when it holds one, a given `topic` (stage 1
+    skipped), or `topic_select.select_topic` (a bank topic, or a saved
+    stage-1 state resumed)."""
+    negate_hypothesis = _framing(graph, ck, topic, negate_hypothesis, resume,
+                                 state_path)
     _setctx = getattr(client, "set_context", lambda *_: None)
     _setctx("topic")
-
-    # ── Stage 1: topic + the strand plan ─────────────────────────────────
     if ck is not None:
-        from .schemas import Topic
         topic = Topic(**ck["topic"])
         source = f"resumed from checkpoint (stage {ck['stage']!r})"
     elif topic is not None:
@@ -370,16 +373,18 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
                                           state_path=state_path, resume=resume,
                                           on_point=on_point)
         source = "bank topic" if seed_topic else "resumed stage-1 state"
-    if not annotated and checkpoint_path:
-        # stage 1's result survives a crash in stage 2
-        _write_checkpoint(checkpoint_path, STAGE1_END, topic, negate_hypothesis,
-                          {}, None, None)
-        if on_point:
-            on_point(STAGE1_END)
-    rep.stage("Stage 1 · topic + strand plan", [
+    return Stage1Result(topic=topic, negate_hypothesis=negate_hypothesis,
+                        hyp_id=hyp_id, state_path=state_path, source=source)
+
+
+def _stage1_lines(graph, s1):
+    """The stage-1 report: the graph, the debate, the strand plan and what
+    the plan check did."""
+    topic = s1.topic
+    return [
         f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges",
-        f"source: {source}",
-        f"hypothesis framing: {'negation' if negate_hypothesis else 'affirmative'}",
+        f"source: {s1.source}",
+        f"hypothesis framing: {'negation' if s1.negate_hypothesis else 'affirmative'}",
         f"hypothesis: {_trunc(topic.hypothesis, 120)}",
         f"world: {_trunc(topic.world, 110)}",
         f"tone:  {topic.tone}",
@@ -387,14 +392,13 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
         *(line for h in topic.branch_hints
           for line in (f"  [{h.branch_id}]",
                        *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
-                         for e in getattr(h, "slots", []) or []),
+                         for e in h.slots),
                        *(f"    - {_trunc(s, 76)}"
-                         for s in (getattr(h, "subtopics", []) or [])
-                         if not getattr(h, "slots", None)))),
+                         for s in h.subtopics if not h.slots))),
         *(line for g in topic.gate_strands
           for line in (f"  [{g.edge}/gate]",
                        *(f"    {e.node_id}: {_trunc(e.entry, 72)}"
-                         for e in getattr(g, "slots", []) or []))),
+                         for e in g.slots))),
         *(["plan check: " + " → ".join(
             f"{r.get('pairs', r.get('overlaps', 0))} pair(s)/"
             f"{r.get('argumentative', 0)} argumentative/"
@@ -403,54 +407,83 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
             f"{r.get('broken_links', 0)} broken link(s)"
             for r in topic.subtopic_rounds)
            + f" ({sum(r['repaired'] for r in topic.subtopic_rounds)} replan(s))"]
-          if getattr(topic, "subtopic_rounds", None) else []),
+          if topic.subtopic_rounds else []),
         *([f"plan notes for the claim writer: "
            f"{sum(len(v) for v in topic.slot_notes.values())} on "
            f"{len(topic.slot_notes)} slot(s)"]
-          if getattr(topic, "slot_notes", None) else ["plan notes: none"]),
-    ])
+          if topic.slot_notes else ["plan notes: none"]),
+    ]
+
+
+def _preload(ck, reason_seed, seed_gl):
+    """What the claim phase preloads: a resumed checkpoint's texts and
+    check state, or the relations the annotation calls wrote (with the
+    glossary they were written against)."""
+    if ck is not None and ck.get("claims"):
+        return {"relations": {tuple(k.split("->", 1)): v
+                              for k, v in (ck.get("relations") or {}).items()},
+                "blurbs": dict(ck.get("blurbs") or {}),
+                **_checkpoint_extras(ck)}
+    if reason_seed:
+        return {"relations": dict(reason_seed), "blurbs": {},
+                "relation_seed_glossary": seed_gl}
+    return None
+
+
+def prepare(client, graph, *, seed_topic=None, concurrency=8,
+             min_node_words=None,
+             max_node_words=None,
+             negate_hypothesis=None, checkpoint_path=None, resume=False,
+             log=print, planning_rounds=QC_ROUNDS_DEFAULT[0], topic=None,
+             on_point=None):
+    """The front half of the pipeline: pick (or resume) the topic and
+    hypothesis framing (stage 1, `run_stage1`), annotate (stage 2's first
+    step), and wire checkpointing. Returns the `Stage2Start` that `run`
+    decorates.
+
+    Stage 1 saves its working state after every step beside the checkpoint
+    (`stage1_state.json`, `topic_select.PlanState`) and the finished topic
+    into the checkpoint itself (stage `stage1.end`) before any annotation, so
+    `resume` never plans twice. `topic` (a `Topic`) skips stage 1: the
+    debate and plan are taken as given (the runner's `topic.source = "file"`)."""
+    word_limits = {"min_words": min_node_words, "max_words": max_node_words}
+    hyp_id = pf_core.hypothesis_id(graph["nodes"])
+    ck = (load_checkpoint(checkpoint_path, graph, hyp_id)
+          if (resume and checkpoint_path) else None)
+    annotated = ck is not None and bool(ck.get("claims"))
+    state_path = (str(Path(checkpoint_path).with_name(L.STAGE1_STATE_FILE))
+                  if checkpoint_path else None)
+    rep = _Reporter(client, log)
+    s1 = run_stage1(client, graph, hyp_id, ck=ck, seed_topic=seed_topic,
+                    topic=topic, negate_hypothesis=negate_hypothesis,
+                    resume=resume, state_path=state_path,
+                    planning_rounds=planning_rounds, concurrency=concurrency,
+                    log=log, on_point=on_point)
+    if not annotated and checkpoint_path:
+        # stage 1's result survives a crash in stage 2
+        Checkpointer(checkpoint_path, s1, {}, on_point).save(STAGE1_END)
+    rep.stage("Stage 1 · topic + strand plan", _stage1_lines(graph, s1))
 
     # ── Stage 2, annotation (one node per call, hypothesis outward) ──
+    reason_seed = {}            # relations written by the annotation calls
     if annotated:
         annotations = dict(ck["claims"])
         reason_seed = None          # a resumed run preloads from checkpoint
         mode_line = (f"mode: RESUMED from checkpoint "
                      f"(stage {ck['stage']!r} — annotation reused)")
     else:
-        _setctx("annotate")
-        annotations = _annotate_serial(client, graph, topic, hyp_id, ann_kwargs,
+        getattr(client, "set_context", lambda *_: None)("annotate")
+        annotations = _annotate_serial(client, graph, s1.topic, hyp_id, word_limits,
                                        seed=reason_seed)
         mode_line = (f"annotated {len(annotations)} claim(s), one per call in the "
                      f"claim order, props + narrated relations together")
 
-    def reannotate(nid, feedback, case_props, case_reasons, mode=None,
-                   fallbacks=None):
-        """QC repair of ONE flagged claim against the CURRENT case
-        (`case_props`: every proposition; `case_reasons`: the written
-        relations) minus its own text. `feedback` is its own lines; `mode`
-        "passage" repairs it by a PASSAGE EDIT (only the quoted words
-        change) — a passage edit that fails both tries falls back to a
-        whole rewrite in the same call, the claim appended to `fallbacks`.
-        Returns the claim's new text."""
-        case = dict(case_props)
-        case.setdefault(hyp_id, topic.hypothesis)
-        kw = dict(current=case[nid], feedback=feedback, case_props=case,
-                  case_reasons=case_reasons,
-                  hypothesis=topic.hypothesis, **ann_kwargs)
-        if mode == "passage":
-            try:
-                return annotate.edit_node(client, graph, nid, topic, **kw)
-            except ValueError:
-                if fallbacks is not None:
-                    fallbacks.append(nid)
-        return annotate.repair_node(client, graph, nid, topic, **kw)
-
     # the glossary the seeded edge texts were written against — step 3
     # keeps a seed only while BOTH its endpoint propositions still read
     # exactly like this (claim repairs invalidate; step 3 regenerates)
-    seed_gl = (build_glossary(annotations, topic, hyp_id)
+    seed_gl = (build_glossary(annotations, s1.topic, hyp_id)
                if reason_seed is not None else None)
-    glossary = build_glossary(annotations, topic, hyp_id)
+    glossary = build_glossary(annotations, s1.topic, hyp_id)
     sample = list(annotations.values())[:3]
     rep.stage("Stage 2 · annotation: the claims", [
         mode_line,
@@ -460,27 +493,13 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
 
     # persist progress (see --resume): the annotation is now reusable, and
     # decoration re-saves after every stage that changes generated text
-    def save_ckpt(stage, relations=None, blurbs=None, extras=None):
-        if checkpoint_path:
-            _write_checkpoint(checkpoint_path, stage, topic, negate_hypothesis,
-                              annotations, relations, blurbs, extras=extras)
-            if on_point:
-                on_point(stage)
-
-    save_ckpt(ANNOTATED, relations=reason_seed or None)
-    preload = None
-    if annotated:
-        preload = {"relations": {tuple(k.split("->", 1)): v
-                                  for k, v in (ck.get("relations") or {}).items()},
-                   "blurbs": dict(ck.get("blurbs") or {}),
-                   **_checkpoint_extras(ck)}
-    elif reason_seed:
-        preload = {"relations": dict(reason_seed), "blurbs": {},
-                   "relation_seed_glossary": seed_gl}
-    return {"topic": topic, "negate_hypothesis": negate_hypothesis, "hyp_id": hyp_id,
-            "annotations": annotations,
-            "reannotate": reannotate, "rep": rep,
-            "save_ckpt": save_ckpt, "preload": preload}
+    ckpt = (Checkpointer(checkpoint_path, s1, annotations, on_point)
+            if checkpoint_path else None)
+    if ckpt:
+        ckpt.save(ANNOTATED, relations=reason_seed or None)
+    return Stage2Start(stage1=s1, annotations=annotations,
+                       preload=_preload(ck, reason_seed, seed_gl),
+                       checkpoint=ckpt, reporter=rep, word_limits=word_limits)
 
 
 def run(client, graph, *, seed_topic=None, concurrency=8,
@@ -566,15 +585,13 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     # `*_reason` component; the shipped text composes both
     extras = {}
     glossary, blurbs, relations, qc_report, dec_lines = decorate(
-        client, graph, p["topic"], p["hyp_id"],
-        p["annotations"], p["reannotate"], concurrency,
-        gates=qc, qc_rounds=limits[1:],
-        preload=p["preload"],
-        ckpt=p["save_ckpt"],
+        client, graph, p.stage1, p.annotations, concurrency,
+        gates=qc, qc_rounds=limits[1:], word_limits=p.word_limits,
+        preload=p.preload, ckpt=p.checkpoint,
         extras_out=extras, log=log)
     qc_report = structure_qc_report(qc_report, pass1_records=qc_pass1_records)
     # stage 1's plan-check rounds join the phases' record
-    rounds = getattr(p["topic"], "subtopic_rounds", None) or []
+    rounds = p.topic.subtopic_rounds
     qc_report.setdefault("qc_rounds", {}).setdefault("requested", {})["planning"] = limits[0]
     qc_report["qc_rounds"].setdefault("run", {})["planning"] = sum(
         bool(r.get("repaired")) for r in rounds)
@@ -582,9 +599,9 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
         qc_report["planning"] = {"rounds": rounds,
                                  "residuals": {
                                      "overlaps": [o.model_dump() for o in
-                                                  p["topic"].subtopic_overlaps],
+                                                  p.topic.subtopic_overlaps],
                                      "argumentative": [a.model_dump() for a in
-                                                       p["topic"].subtopic_argumentative]}}
+                                                       p.topic.subtopic_argumentative]}}
     if input_warnings:
         qc_report["input_warnings"] = input_warnings
     gold = describe.enrich(graph, glossary,
@@ -597,16 +614,16 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     if loaded is not None:
         document = write_document(
             loaded, gold, log=log, qc_final=(qc_report or {}).get("final"),
-            setting=getattr(p["topic"], "world", None))
-    p["rep"].stage("Stage 2 · claim and text phases", dec_lines)
+            setting=p.topic.world)
+    p.reporter.stage("Stage 2 · claim and text phases", dec_lines)
     usage = client.usage_total()
     if hasattr(client, "usage_by_model"):        # per-task routing active
         usage["by_model"] = client.usage_by_model()
-    p["rep"].stage("Done — decoration pipeline", [
+    p.reporter.stage("Done — decoration pipeline", [
         f"totals: {usage['calls']} calls, {usage['in']:,}+{usage['out']:,} "
         f"tokens, ${usage['cost']:.4f}",
     ])
-    out = {"topic": p["topic"], "hypothesis_negated": p["negate_hypothesis"],
+    out = {"topic": p.topic, "hypothesis_negated": p.negate_hypothesis,
            "semantics": C.SEMANTICS,
            "glossary": glossary, "gold": gold,
            "document": document,

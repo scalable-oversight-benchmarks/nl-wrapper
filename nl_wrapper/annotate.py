@@ -1213,6 +1213,30 @@ def apply_passage_edits(current, edits, max_share=PASSAGE_MAX_SHARE):
     return new_text, None
 
 
+def reannotate(client, graph, nid, topic, hyp_id, feedback, case_props,
+               case_reasons, mode=None, fallbacks=None, *, min_words=None,
+               max_words=None):
+    """QC repair of ONE flagged claim against the CURRENT case
+    (`case_props`: every proposition; `case_reasons`: the written
+    relations) minus its own text. `feedback` is its own lines; `mode`
+    "passage" repairs it by a PASSAGE EDIT (only the quoted words
+    change) — a passage edit that fails both tries falls back to a
+    whole rewrite in the same call, the claim appended to `fallbacks`.
+    Returns the claim's new text."""
+    case = dict(case_props)
+    case.setdefault(hyp_id, topic.hypothesis)
+    kw = dict(current=case[nid], feedback=feedback, case_props=case,
+              case_reasons=case_reasons, hypothesis=topic.hypothesis,
+              min_words=min_words, max_words=max_words)
+    if mode == "passage":
+        try:
+            return edit_node(client, graph, nid, topic, **kw)
+        except ValueError:
+            if fallbacks is not None:
+                fallbacks.append(nid)
+    return repair_node(client, graph, nid, topic, **kw)
+
+
 def edit_node(client, graph, nid, topic, *, current, feedback,
               case_props, case_reasons=None, hypothesis=None,
               min_words=None, max_words=None):

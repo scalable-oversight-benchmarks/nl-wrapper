@@ -25,7 +25,7 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from . import annotate, catalogue, edit_plan, gating, reasons, slots, strands, structure
+from . import annotate, catalogue, edit_plan, gating, reasons, strands, structure
 from . import calibration as C
 from . import qc as qc_checks
 from .client import warm_wait
@@ -2043,13 +2043,19 @@ class Decoration:
     validator rows share. Built by `decorate()`; nothing else constructs
     one."""
 
-    def __init__(self, client, graph, topic, hyp_id, annotations,
-                 reannotate, workers, *, gates,
-                 preload=None, ckpt=None, log=None):
+    def __init__(self, client, graph, stage1, annotations, workers, *, gates,
+                 word_limits=None, preload=None, ckpt=None, log=None):
         self.client = client
         self._log = log or (lambda *_a, **_k: None)
-        self.graph, self.topic, self.hyp_id = graph, topic, hyp_id
-        self.annotations, self.reannotate, self.workers = annotations, reannotate, workers
+        # what stage 1 handed over (`handover.Stage1Result`): the plan is
+        # read through it, and a plan change replaces it
+        self.stage1 = stage1
+        self.graph, self.hyp_id = graph, stage1.hyp_id
+        # the graph the claims were annotated on: claim repairs are written
+        # against it, even after a structure edit of the review (§H5)
+        self.annotated_graph = graph
+        self.word_limits = dict(word_limits or {})
+        self.annotations, self.workers = annotations, workers
         self.gates, self.preload, self.ckpt = gates, preload or {}, ckpt
         self.index_graph(graph)
         # generated text families (filled in step 3)
@@ -2167,8 +2173,8 @@ class Decoration:
         # net; each claim's planned material anchors its repairs; the
         # topic's shared furniture is exempt from the variety nets
         self.pv_exempt = (self.topic.hypothesis, self.topic.world)
-        _sm, self.n2s = strands.strand_map(graph, self.topic)
-        self.planned = slots.entries_of(self.topic)
+        _sm, self.n2s = self.stage1.strand_map(graph)
+        self.planned = self.stage1.entries
 
     # ── small shared helpers ────────────────────────────────────────────
     def ctx(self, label):
@@ -2243,10 +2249,25 @@ class Decoration:
                          "passage_tried": sorted(planner.passage_tried, key=str)}},
             default=plain))
 
+    @property
+    def topic(self):
+        """The debate and its plan (`schemas.Topic`), as stage 1 handed
+        them over."""
+        return self.stage1.topic
+
+    def reannotate(self, nid, feedback, case_props, case_reasons, mode=None,
+                   fallbacks=None):
+        """Rewrite ONE flagged claim against the current case
+        (`annotate.reannotate`)."""
+        return annotate.reannotate(
+            self.client, self.annotated_graph, nid, self.topic, self.hyp_id,
+            feedback, case_props, case_reasons, mode=mode, fallbacks=fallbacks,
+            **self.word_limits)
+
     def checkpoint(self, stage):
         if self.ckpt:
-            self.ckpt(stage, self.relations, self.blurbs,
-                      extras=self.extras())
+            self.ckpt.save(stage, self.relations, self.blurbs,
+                           extras=self.extras())
 
     def must_read(self, e):
         """The strength an edge's relation must land, in BAND WORDS only
@@ -3482,8 +3503,8 @@ class Decoration:
             self.blurbs[ident] = text
 
 
-def decorate(client, graph, topic, hyp_id, annotations, reannotate,
-             workers, *, gates, qc_rounds=(3, 3), preload=None, ckpt=None,
+def decorate(client, graph, stage1, annotations, workers, *, gates,
+             qc_rounds=(3, 3), word_limits=None, preload=None, ckpt=None,
              extras_out=None, log=None):
     """Stage 2 after annotation (see the module docstring), in two QC phases:
 
@@ -3513,9 +3534,8 @@ def decorate(client, graph, topic, hyp_id, annotations, reannotate,
     claims. Returns
     (glossary, blurbs, relations, report, reporter_lines)."""
     claim_rounds, text_rounds = qc_rounds
-    d = Decoration(client, graph, topic, hyp_id, annotations,
-                   reannotate, workers, gates=gates,
-                   preload=preload, ckpt=ckpt, log=log)
+    d = Decoration(client, graph, stage1, annotations, workers, gates=gates,
+                   word_limits=word_limits, preload=preload, ckpt=ckpt, log=log)
     u0 = d.usage()
     d.run_phase("claims", STEP1_DETS, NODE_GATES, claim_rounds, register=True)
     u1 = d.usage()

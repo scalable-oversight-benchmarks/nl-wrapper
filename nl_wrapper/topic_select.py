@@ -1785,6 +1785,13 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
     return plan, found, rounds
 
 
+def saved_framing(state_path, graph):
+    """The hypothesis framing (negated or not) a saved stage-1 state of
+    `graph` chose, or None when there is no such state."""
+    core = PlanState(state_path, PlanState.graph_key(graph), resume=True).d["core"]
+    return None if core is None else core["negate_hypothesis"]
+
+
 def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
                  max_rounds=3, log=None, workers=8, state_path=None, resume=False,
                  on_point=None):

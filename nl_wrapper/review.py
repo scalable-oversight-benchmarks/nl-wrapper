@@ -2903,25 +2903,23 @@ def _plan_follows(st, snap):
     line is retired, so the next round's claim writer and the plan anchor
     read the claim as the review left it rather than
     pulling it back to the material the review edited away. The entries
-    live in the topic (the claim writer's planned-material block reads
-    them; `index_graph` re-derives `d.planned` from it). Returns
-    {claim: {"before", "after"}}."""
+    live in the stage-1 result (the claim writer's planned-material block
+    reads them; `index_graph` re-derives `d.planned` from it), which is
+    replaced, never edited. Returns {claim: {"before", "after"}}."""
     d = st.d
     changed = {x: v for x, v in d.glossary.items()
                if x in snap["glossary"] and snap["glossary"][x] != v}
     if not changed:
         return {}
-    out = {}
-    for h in slots.strands_of(d.topic):
-        for e in h.slots:
-            if e.node_id in changed:
-                out[e.node_id] = {"before": e.entry, "after": changed[e.node_id]}
-                e.entry, e.if_false = changed[e.node_id], ""
+    planned = d.stage1.entries
+    out = {x: {"before": e, "after": changed[x]}
+           for x, e in planned.items() if x in changed}
+    d.stage1 = d.stage1.with_entries(changed)
     for x, v in out.items():
         first = st.history.plan_edits.get(x, {}).get("before", v["before"])
         st.history.plan_edits[x] = {"round": st.history.round, "before": first,
                                     "after": v["after"]}
-    d.planned = slots.entries_of(d.topic)
+    d.planned = d.stage1.entries
     return out
 
 
@@ -3514,11 +3512,8 @@ _ST_SAVED = ("doc", "edits", "edited", "fitted", "written", "claim_modes", "clai
 def _apply_plan_edits(d, plan_edits):
     """Put the review's plan entries back into a reloaded topic (a resumed
     review: the topic comes from the run's checkpoint)."""
-    for h in slots.strands_of(d.topic):
-        for e in h.slots:
-            if e.node_id in plan_edits:
-                e.entry, e.if_false = plan_edits[e.node_id]["after"], ""
-    d.planned = slots.entries_of(d.topic)
+    d.stage1 = d.stage1.with_entries({x: v["after"] for x, v in plan_edits.items()})
+    d.planned = d.stage1.entries
 
 
 def _restore_saved(st, saved):
@@ -4044,10 +4039,9 @@ def load_folder(folder, client, *, workers=8, log=print, scratch=None):
         raise SystemExit(f"{ck_src}: the checkpoint does not match this document")
     p = pipeline.prepare(client, graph, checkpoint_path=str(ck), resume=True,
                           concurrency=workers, log=log)
-    pre = p["preload"] or {}
-    d = Decoration(client, graph, p["topic"], p["hyp_id"], p["annotations"],
-                   p["reannotate"], workers, gates=True, preload=pre, ckpt=None,
-                   log=log)
+    pre = p.preload or {}
+    d = Decoration(client, graph, p.stage1, p.annotations, workers, gates=True,
+                   word_limits=p.word_limits, preload=pre, ckpt=None, log=log)
     d.relations = dict(pre.get("relations") or {})
     d.blurbs = dict(pre.get("blurbs") or {})
     d.evidence_texts = dict(pre.get("evidence_texts") or {})
