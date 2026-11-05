@@ -111,12 +111,53 @@ def _stubborn(_cfg, log_path, doc):
     return LLMClient(mock=mock, log_path=log_path)
 
 
+#: words the flaky mock adds to every relation stage 1's annotation writes:
+#: a near-certainty word and another band's strength word
+INJECTED = " necessarily and overwhelmingly"
+
+
+def _flaky(_cfg, log_path, doc):
+    """The oracle mock, with defects that a repair clears: the first relation
+    texts written carry a near-certainty word and another band's strength
+    word; the first two restatement judgments and the first two edge-strength
+    estimates flag. So stage 2 runs real repair rounds (the band-word and
+    necessity-word routes among them), its re-judgments pass, and the phases
+    end with saved round state; the review then sweeps that checkpoint."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.pipeline import oracle_mock
+    from nl_wrapper.schemas import FactorEstimate, RestatementVerdict
+    base = oracle_mock(doc)
+    # keyed on the TEXT judged, never on call order (the concurrent judges
+    # take the slot in any order): a defect flags while its text is the one
+    # first written, and passes once a repair has rewritten it
+    first_v0 = "claim v0 holds"
+
+    def mock(kind, schema, system, user):
+        if kind == "qc_restatement" and first_v0 in user:
+            return RestatementVerdict(restatement=True)
+        if kind == "qc_factors" and INJECTED in user:
+            return FactorEstimate(up=1.2, down=0.9)
+        out = base(kind=kind, schema=schema, system=system, user=user)
+        # stage 2's claim repair gives a visibly new text (the oracle's
+        # canonical one would be judged a restatement again)
+        if kind == "annotate_repair" and "whole-case review" not in user:
+            for p in out.propositions:
+                p.proposition = f"the {p.node_id} claim stands"
+        # the relations stage 1's annotation writes (one call per claim)
+        if kind == "annotate_edges" and getattr(out, "reasons", None):
+            for r in out.reasons:
+                r.if_true += INJECTED
+        return out
+    return LLMClient(mock=mock, log_path=log_path)
+
+
 #: case: (graph, framing, backend, other settings); a backend other than
 #: "mock" needs a bank topic and takes the claim-length bounds off
 STUB = ['topic.id="lake-veir-dieoff"', "stage2.claim_words=[]"]
 MOCK = {
     "fixture": ("causal-graph-fixture.json", "affirmative", "mock", []),
     "fixture-stubborn": ("causal-graph-fixture.json", "affirmative", "golden_stubborn", STUB),
+    "fixture-flaky": ("causal-graph-fixture.json", "affirmative", "golden_flaky", STUB),
     "showcase-negated": ("showcase-20.causal-graph.json", "negated", "mock", []),
     "nested-gates": ("nested-gates-20.causal-graph.json", "affirmative", "mock", []),
 }
@@ -153,6 +194,7 @@ def _calls(out):
 def test_a_mock_run_end_to_end(case, tmp_path, monkeypatch):
     graph, framing, backend, sets = MOCK[case]
     monkeypatch.setitem(runner.BACKENDS, "golden_stubborn", _stubborn)
+    monkeypatch.setitem(runner.BACKENDS, "golden_flaky", _flaky)
     out = tmp_path / "out"
     cfg = tmp_path / "run.toml"
     # concurrency 1: with more, a check's findings (and so the review's
@@ -181,3 +223,52 @@ def test_a_mock_run_end_to_end(case, tmp_path, monkeypatch):
     calls, prompts = _calls(out)
     check_json(f"{exp}/calls.json", calls)
     check_json(f"{exp}/system-prompts.json", prompts, subs)
+
+
+# ── known bugs, pinned until their fix (docs/cleanup-checklist E1, E8) ─────
+@pytest.fixture(scope="module")
+def swept_on_a_repaired_checkpoint(tmp_path_factory):
+    """Stage 2 on the flaky mock: both phases repair once and come clean
+    before their cap, so the checkpoint keeps `phase_rounds` with done < cap.
+    Then stage 3 alone on it, with judges that keep flagging, one round.
+    Returns {(context, kind): calls} from stage 3's log."""
+    import collections
+    tmp = tmp_path_factory.mktemp("sweep")
+    out2, out3 = tmp / "s2", tmp / "s3"
+    graph = EXAMPLES / "causal-graph-fixture.json"
+    saved = dict(runner.BACKENDS)
+    runner.BACKENDS.update(golden_flaky=_flaky, golden_stubborn=_stubborn)
+    try:
+        for name, out, backend, sets in (
+                ("s2.toml", out2, "golden_flaky", ["run.end=stage2.end"]),
+                ("s3.toml", out3, "golden_stubborn",
+                 ["run.start=stage2.end", f'run.from="{out2}"', "run.end=stage3.end",
+                  "stage3.rounds=1"])):
+            (tmp / name).write_text(f'[run]\ngraph = "{graph}"\nout = "{out}"\n'
+                                    f'backend = "{backend}"\nconcurrency = 1\n')
+            s = runner.execute(S.load(tmp / name, [*sets, 'topic.framing="affirmative"',
+                                                   *STUB]), log=lambda *_: None)
+            assert s["status"] == "ok"
+    finally:
+        runner.BACKENDS.clear()
+        runner.BACKENDS.update(saved)
+    csv.field_size_limit(10 ** 9)
+    with open(out3 / "llm_log.csv", newline="") as fh:
+        return collections.Counter((r["context"], r["kind"]) for r in csv.DictReader(fh))
+
+
+@needs_pf
+@pytest.mark.xfail(strict=True, reason="critique §0.1: the sweep resumes stage 2's phase "
+                                       "state and repairs (fixed by cleanup step E1)")
+def test_the_sweep_never_repairs(swept_on_a_repaired_checkpoint):
+    calls = swept_on_a_repaired_checkpoint
+    assert not [k for k in calls if ":repair" in k[0]], sorted(calls)
+
+
+@needs_pf
+@pytest.mark.xfail(strict=True, reason="critique §0.7: the context label is the client's, "
+                                       "so the cold read runs under the sweep's label "
+                                       "(fixed by cleanup step E8)")
+def test_the_last_cold_read_is_logged_as_the_review(swept_on_a_repaired_checkpoint):
+    calls = swept_on_a_repaired_checkpoint
+    assert all(ctx.startswith("review") for ctx, kind in calls if kind.startswith("review_cold"))
