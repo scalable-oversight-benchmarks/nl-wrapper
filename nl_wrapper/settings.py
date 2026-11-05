@@ -35,8 +35,9 @@ class Run:
     graph: str = _f("", "the probability-flow causal-graph document to decorate (required)")
     out: str = _f("", "this graph's run folder (required)")
     backend: str = _f("claude-code", "who answers the calls: Claude Code on the subscription "
-                      "(through claude-code-harness), the Anthropic API, or the offline "
-                      "oracle mock", BACKENDS)
+                      "(through claude-code-harness), the Anthropic API, the offline "
+                      "oracle mock, or any backend registered with the runner "
+                      f"[{' | '.join(BACKENDS)}]")
     model: str = _f("claude-opus-5", "the model for every call")
     fallback_model: str = _f("claude-sonnet-5", "claude-code: a call the model refuses is "
                              "asked once of this model ('' = none)")
@@ -279,6 +280,10 @@ def validate(cfg):
         errs.append("run.out: required")
     if r.concurrency < 1:
         errs.append("run.concurrency: at least 1")
+    from .runner import BACKENDS as registered
+    if r.backend not in set(BACKENDS) | set(registered):
+        errs.append(f"run.backend: {r.backend!r} is not one of "
+                    f"{', '.join(sorted(set(BACKENDS) | set(registered)))}")
     rs, re_ = point_rank(r.start), point_rank(r.end)
     if rs is None:
         errs.append(f"run.start: {r.start!r} is no point (see settings.POINTS)")

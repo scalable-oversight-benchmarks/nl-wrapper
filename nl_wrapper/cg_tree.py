@@ -126,10 +126,13 @@ def render_figure(data, document, title=None):
 def render_svg(data, document, title=None):
     """The tree picture as responsive SVG text with hit-area ids."""
     import matplotlib.pyplot as plt
-    ax = render_figure(data, document, title=title)
-    buf = io.StringIO()
-    ax.figure.savefig(buf, format="svg", dpi=DPI)
-    plt.close(ax.figure)
+
+    from .causal_graph import RENDER_LOCK
+    with RENDER_LOCK:                   # pyplot's global state: one figure at a time
+        ax = render_figure(data, document, title=title)
+        buf = io.StringIO()
+        ax.figure.savefig(buf, format="svg", dpi=DPI)
+        plt.close(ax.figure)
     svg = buf.getvalue()
     svg = svg[svg.index("<svg"):]
     head_end = svg.index(">")

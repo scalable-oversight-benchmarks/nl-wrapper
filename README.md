@@ -351,7 +351,8 @@ outcome of the link it gates).
 | definition | On the claims, before any part text exists, read plainly as a juror would (no hunting for circumstances the claims give no hint of): for each part, AND — is the whole true only when this part is true? OR — is the whole true whenever this part is true? Does a part contradict the whole? The converse: AND — with every part true, is the whole true? OR — can the whole be true with no part true? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. A misfit the parts alone cannot fix (a part not needed or not enough, the converse failing) rewrites the whole with its parts |
 | cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired; judged once, at the end of the claim phase |
 | isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported only, never repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims. Judged once, at the end of the claim phase, on the final claims |
-| plan fidelity | Does each claim still state its planned material's fact — the same, adjusted as a writing rule requires, or a different fact? Measured and reported only (how far the claims drifted from the plan), never repaired; one call per planned claim, once at the end of the claim phase (on by default; `--no-plan-fidelity` turns it off) |
+| plan fidelity | Does each claim still state its planned material's fact — the same, adjusted as a writing rule requires, or a different fact? Measured and reported only (how far the claims drifted from the plan), never repaired; one call per planned claim, once at the end of the claim phase (on by default; `stage2.plan_fidelity = false` turns it off) |
+| gate alone | For each gated link, on the written claims: apart from changing how the link's cause acts, does the gate make the outcome likelier or less likely by itself? Sharing the link's own setting is no tie. Measured and reported only, never repaired (stage 1's plan check makes the same test on the entries, with the same judge); one judgment per gated link, majority vote, once at the end of the claim phase |
 | constituent | Does any part text leak the others? |
 | edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
 | mechanism | Is the relation about its two claims as stated, or a fact near one of them (another object, class, party or step)? Does it give a way the cause as stated brings the outcome about — all of it — through a process the case states or a reader can take for granted? Regenerates the relation, never a claim |
@@ -639,11 +640,29 @@ for the client, so other backends plug in without changing the pipeline.
 
 ## Decorating many graphs
 
-One config, one graph. `run.concurrency` is a process-wide call budget
-(`util.set_call_budget`) that every call holds while in flight, so a
-driver running several graphs in one process can share one budget (not
-built yet). Every call retries with backoff, and progress is checkpointed
-after every QC pass.
+A **set file** — a TOML config with a `[set]` section — runs several graphs
+in ONE process under ONE call budget, so the slots a graph leaves idle (a
+long planning call, the claim checks going in order, the review's steps)
+go to whichever graph has work. `python -m nl_wrapper set.toml` runs it
+like a run config (`examples/set.toml`):
+
+| Key | Meaning |
+|---|---|
+| `[set] base` | the run config every graph starts from |
+| `[set] out` | the set's folder: each graph's run folder is `<out>/<name>`, plus `set_summary.json` |
+| `[set] concurrency` | calls in flight across the whole set (every graph takes any free slot) |
+| `[set] graphs_at_once` | graphs in progress at once (0 = all) |
+| `[set] detach` | its own session, log `<out>/set.log` |
+| `[[graph]] path` | a graph, or a glob (one graph per match) |
+| `[[graph]] name` | its folder (default: the file's stem) |
+| `[[graph]] set` | overrides on the base, e.g. `['topic.id="x"']` |
+| `[[graph]] config` | a whole run config of its own, in place of `path` |
+
+Every graph is checked before any call, the set as a whole too: unique run
+folders, every topic resolves, every start point exists, and the settings
+one process holds once (`advanced.effort_by_kind`, `timeout_by_kind`,
+`pair_tries`, `hub_pairs`) agree. A graph that fails stops alone. Every
+call retries with backoff, and progress is checkpointed after every QC pass.
 
 ---
 

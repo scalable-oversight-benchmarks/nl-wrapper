@@ -802,6 +802,8 @@ def _issue_targets(check, f):
                    for n in o.get("parts") or []])
     if check == "duplicate":
         return [("node", f.get("node"))]
+    if check == "gate_alone_gate":
+        return [("node", f.get("gate")), ("node", f.get("target"))]
     if check == "isolation_gate":
         return [("node", f.get("node"))] + [("node", x.get("other"))
                                             for x in f.get("links") or []]
@@ -1183,7 +1185,7 @@ def oracle_mock(graph, plan_gates=True):
         if kind == "plan_isolation":
             from .schemas import IsolationVerdict
             return IsolationVerdict()
-        if kind == "plan_gate_alone":
+        if kind in ("plan_gate_alone", "qc_gate_alone"):
             from .schemas import GateAloneJudgment
             return GateAloneJudgment(acts_alone=False, words="", reason="mock: gates only")
         if kind == "annotate_repair":

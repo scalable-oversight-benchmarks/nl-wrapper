@@ -132,6 +132,7 @@ ISSUE_KINDS = {
     "cause_order_gate": ("Cause order", "Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently."),
     "isolation_gate": ("Isolation", "Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them."),
     "plan_fidelity_gate": ("Plan fidelity", "Measured, never repaired. Each claim should still state the fact its stage-1 plan entry planned; a departure lists what changed."),
+    "gate_alone_gate": ("Gate acts alone", "Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie."),
     # text checks
     "edge_gate": ("Link strength", "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers."),
     "mechanism_gate": ("Link mechanism", "A link's account must be about the two claims as stated (not a nearby version of either), give a way the cause brings the outcome about, and keep both its halves inside the case's setting."),

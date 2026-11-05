@@ -4800,6 +4800,33 @@ def check_gate_alone(client, g, s, t, texts, effect, kind="plan_gate_alone"):
                      f"{first.reason.strip()}"}]
 
 
+def run_gate_alone_gate(client, graph, glossary, workers, only=None, prime=True):
+    """Stage 2's gate-alone measure: every gated link (gate, source, target)
+    with its WRITTEN claims, judged by `check_gate_alone` (call kind
+    qc_gate_alone). `only`: the keys to judge. Returns (keys judged,
+    failures) — each failure the gate's row, carrying `key`, `gate`,
+    `source` and `target`."""
+    jobs = {}
+    for g, links in gated_outcomes(graph).items():
+        for s, t in links:
+            key = (g, s, t)
+            if (only is not None and key not in only) or not all(
+                    x in glossary for x in key):
+                continue
+            eff = gating.effect_of(graph, g, s, t)
+            jobs[key] = (lambda g=g, s=s, t=t, eff=eff: _guard(
+                {"check": "gate_alone_gate", "node": g, "key": [g, s, t]},
+                lambda: check_gate_alone(client, g, s, t, glossary, eff,
+                                         kind="qc_gate_alone")))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for (g, s, t), r in res.items():
+        for f in (r if isinstance(r, list) else ([r] if r else [])):
+            fails.append({**f, "check": "gate_alone_gate", "key": [g, s, t],
+                          "gate": g, "source": s, "target": t})
+    return list(jobs), fails
+
+
 def run_plan_isolation(client, graph, entries, workers, only=None):
     """The PLAN CHECK: every slot's entry against every entry it must not
     inform (`isolation_contexts` — its parents held, its descendants

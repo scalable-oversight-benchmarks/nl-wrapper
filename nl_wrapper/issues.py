@@ -105,7 +105,7 @@ _CHECK_KIND = {
     "evidence_gate": "report_strength", "gate_text_gate": "gate_strength",
     "cause_order_gate": "cause_order", "cluster_gate": "cross_strand_coupling",
     "coparent_gate": "coupled_causes", "gate_family_gate": "gate_coupling",
-    "isolation_gate": "claims_inform_each_other",
+    "isolation_gate": "claims_inform_each_other", "gate_alone_gate": "gate_alone",
     "link_consistency_gate": "opposed_link_accounts", "definition_gate": "definition_misfit",
     "constituent_gate": "part_reveals_parts", "constituent_screen": "part_reveals_parts",
     "restatement_gate": "restatement", "negation": "restatement",

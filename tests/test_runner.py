@@ -52,7 +52,7 @@ def test_relative_paths_are_read_against_the_config(tmp_path):
     (["run.colour=1"], "run.colour: no such setting"),
     (["stage9.x=1"], "[stage9]: no such section"),
     (["run.concurrency=\"many\""], "run.concurrency: expected int"),
-    (["run.backend=\"groq\""], "is not one of claude-code, api, mock"),
+    (["run.backend=\"groq\""], "'groq' is not one of"),
     (["run.start=stage2.end", "run.end=stage2.annotated"], "comes after run.end"),
     (["run.end=stage2.claims.round9"], "past the settings' rounds"),
     (["run.end=stage3.round2.review"], "only round 1's review"),

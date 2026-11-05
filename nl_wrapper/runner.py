@@ -215,19 +215,22 @@ def write_run_files(out, res, log=print):
     return written
 
 
-def apply_advanced(cfg):
-    """The process-wide settings: the call budget, the per-kind effort
-    table, stage 1's method constants."""
+def apply_advanced(cfg, shared_budget=False):
+    """The process-wide settings: the call budget (unless a set holds one
+    for all its graphs), the per-kind effort table, stage 1's method
+    constants."""
     from . import client, topic_select, util
-    util.set_call_budget(cfg.run.concurrency)
+    if not shared_budget:
+        util.set_call_budget(cfg.run.concurrency)
     client.KIND_EFFORT.update(cfg.advanced.effort_by_kind)
     topic_select.PAIR_TRIES = cfg.advanced.pair_tries
     topic_select.HUB_PAIRS = cfg.advanced.hub_pairs
 
 
-def execute(cfg, log=print):
+def execute(cfg, log=print, shared_budget=False):
     """Run `cfg` (validated) to its end point. Returns the summary dict
-    (also written to <out>/summary.json)."""
+    (also written to <out>/summary.json). `shared_budget`: a set's driver
+    holds the call budget (`set_runner`)."""
     from . import pipeline
     t0 = time.monotonic()
     out = Path(cfg.run.out)
@@ -248,7 +251,7 @@ def execute(cfg, log=print):
     (out / "run-config.json").write_text(json.dumps(
         {"settings": cfg.to_dict(), "digest": cfg.digest(),
          "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
-    apply_advanced(cfg)
+    apply_advanced(cfg, shared_budget)
     client = BACKENDS[cfg.run.backend](cfg, str(out / "llm_log.csv"), doc)
     summary = {"graph": cfg.run.graph, "start": cfg.run.start, "end": cfg.run.end,
                "status": "running"}
@@ -339,6 +342,7 @@ def build_parser():
                     metavar="SECTION.KEY=VALUE", help="override one setting (repeatable)")
     ap.add_argument("--check", action="store_true",
                     help="validate the config and the start point, then stop")
+    ap.add_argument("--detach-child", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--describe", action="store_true",
                     help="print every setting with its default and meaning")
     return ap
@@ -353,6 +357,9 @@ def main(argv=None, *, relaunch=None):
         return 0
     if not args.config:
         build_parser().error("a config file is required")
+    from . import set_runner
+    if set_runner.is_set_file(args.config):
+        return main_set(args, relaunch)
     try:
         cfg = S.load(args.config, args.sets)
         if args.check:
@@ -378,6 +385,42 @@ def main(argv=None, *, relaunch=None):
           + (f", ${summary['notional_usd']} notional" if summary.get("notional_usd") else "")
           + f", {summary['wall_s']} s — {cfg.run.out} ===", flush=True)
     return 0
+
+
+def main_set(args, relaunch=None):
+    """A set file (nl_wrapper.set_runner): its graphs in one process under
+    one call budget; `--set` applies to every graph."""
+    from . import set_runner
+    try:
+        sc = set_runner.load_set(args.config, args.sets)
+    except ConfigError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    if args.check:
+        print(f"set ok: {len(sc.runs)} graph(s) -> {sc.out}, one budget of "
+              f"{sc.concurrency} call(s) in flight, "
+              f"{sc.graphs_at_once or len(sc.runs)} graph(s) at once")
+        return 0
+    if sc.detach and not args.detach_child:
+        out = Path(sc.out)
+        out.mkdir(parents=True, exist_ok=True)
+        log = out / "set.log"
+        cmd = (relaunch or [sys.executable, "-u", "-m", "nl_wrapper"]) + [
+            str(Path(args.config).resolve()), *[x for s in args.sets for x in ("--set", s)],
+            "--detach-child"]
+        with open(log, "ab") as fh:
+            proc = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
+                                    stdin=subprocess.DEVNULL, start_new_session=True)
+        print(f"detached: pid {proc.pid}, log {log}")
+        return 0
+    for extra in ("/opt/homebrew/bin", str(Path.home() / ".local" / "bin")):
+        if extra not in os.environ.get("PATH", "").split(os.pathsep):
+            os.environ["PATH"] = extra + os.pathsep + os.environ.get("PATH", "")
+    summary = set_runner.execute_set(sc, log=lambda m: print(m, flush=True))
+    print(f"\n=== set: {summary['ok']} of {len(summary['graphs'])} graph(s) done, "
+          f"{summary['failed']} failed, {summary['calls']} calls, "
+          f"{summary['wall_s']} s — {sc.out}/set_summary.json ===", flush=True)
+    return 0 if not summary["failed"] else 1
 
 
 def detach(cfg, args, relaunch=None):

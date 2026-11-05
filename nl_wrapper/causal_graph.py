@@ -558,6 +558,11 @@ def write_back(loaded, propositions=None, descriptions=None, *, check=True,
     return out
 
 
+#: pyplot keeps global state: one figure is drawn at a time, whichever
+#: thread asks (a set runs its graphs in threads, `set_runner`)
+RENDER_LOCK = __import__("threading").RLock()
+
+
 def render_png(document, out_path, *, title=None):
     """A topology picture of a (decorated) document through pf 1.x's own
     renderer: variables labelled by id (a decorated name is a whole
@@ -577,12 +582,13 @@ def render_png(document, out_path, *, title=None):
         if not isinstance(v, Evidence):
             v.name = v.id
     n_ev = sum(isinstance(v, Evidence) for v in g.variables)
-    ax = render(g, title=title or
-                f"{len(g.variables) - n_ev} variables + {n_ev} evidence nodes"
-                + (f" — hypothesis {g.hypothesis.id}" if g.hypothesis else ""))
-    ax.figure.savefig(str(out_path), dpi=130, bbox_inches="tight")
     import matplotlib.pyplot as plt
-    plt.close(ax.figure)
+    with RENDER_LOCK:
+        ax = render(g, title=title or
+                    f"{len(g.variables) - n_ev} variables + {n_ev} evidence nodes"
+                    + (f" — hypothesis {g.hypothesis.id}" if g.hypothesis else ""))
+        ax.figure.savefig(str(out_path), dpi=130, bbox_inches="tight")
+        plt.close(ax.figure)
     return str(out_path)
 
 

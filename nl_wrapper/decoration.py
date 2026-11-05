@@ -1551,6 +1551,18 @@ NODE_GATES = (
           fp=lambda d, k, gl: (gl.get(k), d.planned.get(k)),
           route=lambda d, f: [], advisory=True,
           enabled=lambda d: getattr(d, "plan_fidelity", False) and bool(d.planned)),
+    # a gate against the outcome of the link it gates, on the written
+    # claims: measure-only (user, 2026-11-05) — stage 1's plan check judges
+    # the entries; this measures what still gets past it, and wording that
+    # drifted from a sound plan
+    _Gate("gate_alone", "gate-alone check", "gated links",
+          run=lambda d, cl, gl, only, prime: qc_checks.run_gate_alone_gate(
+              cl, d.graph, gl, d.workers, only=only, prime=prime),
+          universe=lambda d, gl: {k for k in d.gate_keys if all(n in gl for n in k)},
+          fkey=lambda f: tuple(f.get("key") or ()),
+          fp=lambda d, k, gl: tuple(gl.get(n) for n in k),
+          route=lambda d, f: [], advisory=True,
+          enabled=lambda d: bool(d.gate_keys)),
 )
 
 TEXT_GATES = (
@@ -1660,7 +1672,7 @@ GATES = NODE_GATES + TEXT_GATES
 #: an advisory flag marked "measure_only" (user, 2026-10-27: the isolation
 #: check moved to the stage-1 plan entries — the claim-level gate measures
 #: what the plan check misses, without the churn its repairs caused)
-MEASURE_ONLY_GATES = {"isolation", "plan_fidelity"}
+MEASURE_ONLY_GATES = {"isolation", "plan_fidelity", "gate_alone"}
 
 #: gates that report advisories only, by design (never a repairable finding)
 ADVISORY_ONLY_GATES = {"cause_order"}

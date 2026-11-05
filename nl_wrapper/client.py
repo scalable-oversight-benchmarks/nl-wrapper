@@ -613,6 +613,7 @@ TASK_KINDS = {
     "credence_gate": ("qc_credence",),
     "entity_register": ("entity_register",),
     "gate_effect_gate": ("qc_gate_effect",),
+    "gate_alone_gate": ("qc_gate_alone",),
     # the whole-graph review (stage 3): the review calls, the permission
     # check per edit, and the minimal text edits
     "review": ("review", "review_cold", "review_cold_last", "review_permission",

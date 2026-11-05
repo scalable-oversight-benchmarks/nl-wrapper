@@ -2006,3 +2006,43 @@ def test_the_coupling_judge_asks_for_words_in_both_claims_and_a_clear_shift():
         assert "scope word or unit" in prompt
     assert 'shift = "clear"' in qc.COUPLING_GATE_SYSTEM
     assert "CLEARLY move" in qc.STRAND_SCREEN_SYSTEM
+
+
+def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
+    """Stage 2's gate-alone check: judged once, at the end of the claim
+    phase, on every gated link's written claims; a flag is a measure-only
+    advisory on the gate (no repair call), an issue of kind gate_alone in
+    the outsider file."""
+    import re
+
+    from nl_wrapper import causal_graph, issues, pipeline
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.schemas import GateAloneJudgment
+    doc = (Path(__file__).resolve().parent.parent / "examples"
+           / "showcase-20.causal-graph.json").read_text()
+    base = pipeline.oracle_mock(doc)
+    asked, kinds = [], []
+
+    def stub(kind, schema, system, user):
+        kinds.append(kind)
+        if kind == "qc_gate_alone":
+            gate = re.search(r"G \(the gate\): “(.*?)”", user).group(1)
+            asked.append(gate)
+            alone = gate == asked[0]                 # the first gate, every vote
+            return GateAloneJudgment(acts_alone=alone, words=gate[:20] if alone else "",
+                                     reason="it moves the outcome by itself" if alone else "no")
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), doc, qc_rounds=1, log=lambda *a, **k: None,
+                       seed_topic=pipeline.MOCK_TOPIC)
+    q = res["qc"]
+    n_links = sum(len(v) for v in qc.gated_outcomes(
+        causal_graph.skeleton(causal_graph.load(doc))).values())
+    assert q["pass-1"]["gate_alone_gate"]["checked"] == n_links >= 2
+    adv = q["final"]["gate_alone_gate"]["advisory"]
+    assert len(adv) == 1 and adv[0]["measure_only"] and adv[0]["gate"]
+    assert not q["final"]["gate_alone_gate"]["remaining"]
+    assert "annotate_repair" not in kinds and "annotate_edit" not in kinds
+    found = issues.pipeline_issues(res["document"], q)["issues"]
+    (gi,) = [i for i in found if i["kind"] == "gate_alone"]
+    assert gi["status"] == "known"

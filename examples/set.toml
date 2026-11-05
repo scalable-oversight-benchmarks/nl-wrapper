@@ -1,0 +1,19 @@
+# Several graphs in one process under one call budget
+# (python -m nl_wrapper set.toml). Each graph is the base run config plus its
+# own overrides; its run folder is <out>/<name>. Relative paths are read
+# against this file's folder.
+
+[set]
+base = "run.toml"                # the run config every graph starts from
+out = "../out/set"
+concurrency = 16                 # calls in flight across the whole set
+graphs_at_once = 0               # graphs in progress at once; 0 = all
+detach = false                   # its own session, log <out>/set.log
+
+[[graph]]
+path = "showcase-20.causal-graph.json"
+
+[[graph]]
+path = "causal-graph-fixture.json"
+name = "fixture-negated"         # its folder (default: the file's stem)
+set = ['topic.framing="negated"']
