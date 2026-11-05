@@ -148,6 +148,29 @@ def warm_wait(system, model=None):
         ev.wait(CACHE_WARMUP_WAIT_S)
 
 
+class SharedSlots:
+    """A client view whose calls share one bound of `n` in flight: the
+    checks of a QC pass judge CONCURRENTLY, each fanning out on its own,
+    and this keeps the whole pass within the run's concurrency (the harness
+    backend bypasses nl_wrapper's own caps). A call whose system prompt
+    has a first call still in flight waits for it BEFORE taking a slot
+    (`client.warm_wait`), so calls held for the prompt cache never sit on
+    slots another check could use. Everything else delegates."""
+
+    def __init__(self, client, n):
+        import threading
+        self._client = client
+        self._sem = threading.BoundedSemaphore(max(1, n))
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+    def structured(self, **kw):
+        warm_wait(kw.get("system"))
+        with self._sem:
+            return self._client.structured(**kw)
+
+
 @contextmanager
 def cache_warmup(model, system):
     """Hold this call until the first call with the same (model, system) has

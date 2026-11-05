@@ -620,14 +620,13 @@ def test_cache_warmup_holds_a_prompt_until_its_first_call_finishes():
 
 
 def test_a_call_held_for_the_cache_waits_without_a_slot():
-    """`_Slots`: with two slots, a call waiting for its prompt's first call
+    """`SharedSlots`: with two slots, a call waiting for its prompt's first call
     does not take the second slot — a call on another prompt runs while
     the first is still in flight."""
     import threading
     import time
 
-    from nl_wrapper.client import cache_warmup
-    from nl_wrapper.stage2 import _Slots
+    from nl_wrapper.client import SharedSlots, cache_warmup
     order, release = [], threading.Event()
 
     class _C:
@@ -639,7 +638,7 @@ def test_a_call_held_for_the_cache_waits_without_a_slot():
                     order.append("first done")
             return None
 
-    s = _Slots(_C(), 2)
+    s = SharedSlots(_C(), 2)
     def call(u, sysp):
         return threading.Thread(target=lambda: s.structured(
             kind="k", schema=None, system=sysp, user=u))
