@@ -581,10 +581,8 @@ CALL_KINDS = {
     "review": ("review", "high"), "review_cold": ("review", "medium"),
     "review_cold_last": ("review", "high"), "review_permission": ("review", None),
     "review_edit": ("review", None), "review_stances": ("review", None),
-    # stage 3, routed to the default client (cleanup E4 moves them to
-    # "review")
-    "review_merge": (None, "high"), "review_confirm": (None, None),
-    "review_claim_edit": (None, None), "review_gate_alone": (None, None),
+    "review_merge": ("review", "high"), "review_confirm": ("review", None),
+    "review_claim_edit": ("review", None), "review_gate_alone": ("review", None),
 }
 
 #: per-call-kind reasoning effort (from CALL_KINDS; `advanced.effort_by_kind`

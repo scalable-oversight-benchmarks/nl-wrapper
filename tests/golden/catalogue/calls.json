@@ -76,7 +76,11 @@
    "review_cold_last",
    "review_permission",
    "review_edit",
-   "review_stances"
+   "review_stances",
+   "review_merge",
+   "review_confirm",
+   "review_claim_edit",
+   "review_gate_alone"
   ],
   "topic": [
    "branches",
