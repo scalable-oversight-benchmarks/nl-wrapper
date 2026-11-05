@@ -514,7 +514,7 @@ def isolation_item(d: RepairView, f, x, nn):
 
 
 def run_isolation(d: RepairView, cl, gl, only, prime):
-    """The isolation gate's run over the claims' fixed contexts."""
+    """The isolation check's run over the claims' fixed contexts."""
     return qc_checks.run_isolation_check(cl, d.graph, gl, d.workers, only=only, prime=prime,
                                         contexts=d.iso_ctx, hints=iso_hints(d))
 

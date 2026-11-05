@@ -166,7 +166,7 @@ CLAIM_CHECKS = (
           fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
                                d.conflict_hints.get(frozenset(k))),
           route=route_restatement),
-    # the collider family the co-parent gate cannot see and the anchor
+    # the collider family the co-parent check cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
     _Check("gate_family", "gate-family gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_check(
@@ -622,7 +622,7 @@ def _obs_overlap(d, gl, level):
 
 # an observation that repeats its own claim's distinctive wording and names
 # no instrument of its own (qc.observation_overlap) — the zero-call screen
-# beside the observation gate's restatement question
+# beside the observation check's restatement question
 OBSERVATION_OVERLAP = _Det(
     "observation_overlap", "observation-overlap screen",
     check=lambda d, gl: _obs_overlap(d, gl, "failure"),

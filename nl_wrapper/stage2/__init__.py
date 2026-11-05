@@ -9,7 +9,7 @@ writing of the generated texts (D-39):
   blurbs, evidence, gate and constituent texts are written against the
   frozen claims.
   TEXTS — the zero-call text screens (`TEXT_DETS`), the entity register and
-  the text gates (`TEXT_CHECKS`) the same way; a text repair never touches a
+  the text checks (`TEXT_CHECKS`) the same way; a text repair never touches a
   claim.
   FINAL JUDGMENT — every check once more, no repairs, on exactly the items
   whose fingerprint changed since their last judgment (`final_pass`).

@@ -123,7 +123,7 @@ class Decoration(Phases, Texts):
         # side (pf_core.narrator); the hypothesis is never a narrator
         self.narr = structure.narrators(graph)
         # (part, whole) keys of the constitutive links — judged by the
-        # restatement gate like edges, but repaired with definition wording
+        # restatement check like edges, but repaired with definition wording
         self.conj_pairs = {(s, g["target"])
                            for g in graph.get("conjunctions") or []
                            for s in g["sources"]}
@@ -137,13 +137,13 @@ class Decoration(Phases, Texts):
         # gate universes fixed by the graph (co-parent sets exempt
         # conjunction members; gate families; every claim's linked claims)
         self.mpt = qc_checks.coparent_sets(graph)
-        # the cause-order gate's outcomes, and every cause its judgment reads
+        # the cause-order check's outcomes, and every cause its judgment reads
         self.cause_pairs = qc_checks.cause_order_pairs(graph)
         self.cause_ids = {t: sorted({e["source"] for e in graph["edges"]
                                      if e["target"] == t
                                      and qc_checks.link_strength_band(e) is not None})
                           for t in self.cause_pairs}
-        # the isolation gate's context per claim (held causes, unknown
+        # the isolation check's context per claim (held causes, unknown
         # descendants, targets), and the partners its latest judgment of
         # each claim linked it to (part of the claim's fingerprint)
         self.iso_ctx = qc_checks.isolation_contexts(graph)
@@ -385,11 +385,11 @@ class Decoration(Phases, Texts):
         and the cluster-gate hints it yields — only when a text it reads
         changed since the last read; a failed call keeps the last
         register. In the claim phase it reads the claims alone (no other
-        text exists yet), so its cross-strand things reach the cluster gate
+        text exists yet), so its cross-strand things reach the cluster check
         as hints; the text phase re-reads it with every report and
         source.
 
-        The hints (cross-strand things for the cluster gate, claims that
+        The hints (cross-strand things for the cluster check, claims that
         cannot both hold for isolation and restatement) are part of those
         claim checks' fingerprints, so they are re-derived only when a claim
         changed: a re-read over the same claims (the text phase's, with the
@@ -447,7 +447,7 @@ def decorate(client, graph, stage1, annotations, workers, *, with_judges,
          once; the starting-credence texts, reports, gate texts and
          constituent texts are written against the frozen claims.
       3. TEXTS — the zero-call text screens, the entity register and the
-         text gates judge, repairs merged per text item (never a claim),
+         text checks judge, repairs merged per text item (never a claim),
          re-judge; up to `qc_rounds[1]` repair rounds.
       4. FINAL JUDGMENT — every check judges once more, with no repairs,
          exactly the items whose fingerprint (everything its judge reads)

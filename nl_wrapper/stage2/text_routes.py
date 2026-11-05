@@ -60,7 +60,7 @@ def route_edge(d: RepairView, f):
     outcome instead of describing production) / "relies_on" (the
     mechanism runs through a fact another claim states; it also rides on
     the other kinds) -> regenerate it with the miss quoted. The claims are
-    never rewritten here: a restatement is the restatement gate's question,
+    never rewritten here: a restatement is the restatement check's question,
     a near-certain pairing its near-entailment question."""
     key = (f["source"], f["target"])
     relies = [(("reason", key), f"relies_on:{c}",
@@ -90,7 +90,7 @@ def route_edge(d: RepairView, f):
 # the repair instruction shared by both relation-level direction failures
 def route_mechanism(d: RepairView, f):
     """A link account about a fact NEAR one of its claims, or with no way
-    the cause brings the outcome about (the mechanism gate) -> regenerate
+    the cause brings the outcome about (the mechanism check) -> regenerate
     it with the judge's reading quoted. The claims are never rewritten
     here: an account that needs a fact no claim states is left, if the
     regeneration cannot do without it, to the whole-graph review."""
@@ -239,7 +239,7 @@ def route_evidence(d: RepairView, f):
 
 
 def route_observation(d: RepairView, f):
-    """Every verdict of the observation gate regenerates the evidence text:
+    """Every verdict of the observation check regenerates the evidence text:
     "bears_beyond" (kind "observation_beyond:<claim>": screening off),
     "restates_claim" (kind "observation_restates", with the re-asserting
     words quoted), "denies_claim" (kind "observation_denies", with the

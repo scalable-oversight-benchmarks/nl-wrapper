@@ -222,7 +222,7 @@ class Phases:
     # Two phases, each closed before the next starts: CLAIMS (the zero-call
     # claim screens and the claim gates) runs before any generated text
     # exists; the claims are then frozen and the texts generated; then TEXTS
-    # (the zero-call text screens, the entity register and the text gates).
+    # (the zero-call text screens, the entity register and the text checks).
     # A pass JUDGES everything not yet signed off against its current text
     # — every gate CONCURRENTLY, under one bound on calls in flight — then
     # REPAIRS every finding at once, merged per item (one rewrite carrying
