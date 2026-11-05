@@ -103,6 +103,42 @@ def factor_verdict(guess, gold):
     return None, None
 
 
+def _pair_verdict(u, d, up, down):
+    """(kind, note) of a guessed factor pair (`u`, `d`) against the gold
+    (`up`, `down`): entries first, the implied odds ratio as the backup;
+    (None, None) on a pass."""
+    ku, nu = factor_verdict(u, up)
+    kd, nd = factor_verdict(d, down)
+    if ku == "direction" or kd == "direction":
+        return "direction", "; ".join(x for x in (nu, nd) if x)
+    if ku is None and kd is None:
+        return None, None
+    # BACKUP: the implied odds ratio within tolerance of the gold ratio
+    if u > 0 and d > 0 and up != down:
+        gold_or, got_or = up / down, u / d
+        if ((gold_or > 1) == (got_or > 1)
+                and abs(C.factor_bin_index(max(gold_or, 1 / gold_or))[1]
+                        - C.factor_bin_index(max(got_or, 1 / got_or))[1])
+                <= FACTOR_BIN_TOL):
+            return None, None
+    return "magnitude", "; ".join(x for x in (nu, nd) if x)
+
+
+def _classify_factors(est, up, down, judge_production):
+    """(kind, note) of one factor judgment's first failure, or (None, None)."""
+    if not est.addresses_cause:
+        return "mismatch", (
+            "the relation text answers a weaker or altered version of "
+            "the cause claim, not the claim as stated — the clauses must "
+            "engage the WHOLE proposition")
+    if judge_production and not est.production:
+        return "inference", (
+            "judge read the clauses as an INFERENCE from the cause to "
+            "the outcome (or the cause as evidence of it), not as the "
+            "cause producing or holding off the outcome")
+    return _pair_verdict(float(est.up), float(est.down), up, down)
+
+
 def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
                   *, label="edge_gate", context=None, judge_production=True,
                   case_claims=None, own_gates=()):
@@ -149,36 +185,8 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
         r = str(getattr(est, "relies_on", "") or "").strip()
         return r if r in others else ""
 
-    def verdict(u, d):
-        ku, nu = factor_verdict(u, up)
-        kd, nd = factor_verdict(d, down)
-        if ku == "direction" or kd == "direction":
-            return "direction", "; ".join(x for x in (nu, nd) if x)
-        if ku is None and kd is None:
-            return None, None
-        # BACKUP: the implied odds ratio within tolerance of the gold ratio
-        if u > 0 and d > 0 and up != down:
-            gold_or, got_or = up / down, u / d
-            if ((gold_or > 1) == (got_or > 1)
-                    and abs(C.factor_bin_index(max(gold_or, 1 / gold_or))[1]
-                            - C.factor_bin_index(max(got_or, 1 / got_or))[1])
-                    <= FACTOR_BIN_TOL):
-                return None, None
-        return "magnitude", "; ".join(x for x in (nu, nd) if x)
-
     def classify(est):
-        """(kind, note) of one judgment's first failure, or (None, None)."""
-        if not est.addresses_cause:
-            return "mismatch", (
-                "the relation text answers a weaker or altered version of "
-                "the cause claim, not the claim as stated — the clauses must "
-                "engage the WHOLE proposition")
-        if judge_production and not est.production:
-            return "inference", (
-                "judge read the clauses as an INFERENCE from the cause to "
-                "the outcome (or the cause as evidence of it), not as the "
-                "cause producing or holding off the outcome")
-        return verdict(float(est.up), float(est.down))
+        return _classify_factors(est, up, down, judge_production)
 
     def flags(est):
         out = {"fail"} if classify(est)[0] else set()

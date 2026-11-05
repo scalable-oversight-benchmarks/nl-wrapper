@@ -201,17 +201,10 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     failure — unconfirmed, the failure is advisory. A report whose
     `factor` is dramatic or stronger against its claim (`strong_against`)
     is accepted even when it reads as a denial."""
-    from ..describe import quote
     from ..schemas import ObservationIndependence
     case = case or {}
-    lines = [f"THE ENTRY UNDER TEST — the report on {node_id}:",
-             f"{quote(claim_prop)}: {observation}"]
-    if source:
-        lines.append(f"(its source: {source})")
-    lines += ["", "The claims linked to it in the case:"]
-    lines += ([f'  - {nid}: "{p}"' for nid, p in linked.items()]
-              or ["  (none)"])
-    system, user = observation_case_system(case), "\n".join(lines)
+    system, user = observation_case_system(case), _observation_user(
+        node_id, claim_prop, observation, linked, source)
     known = (set(linked) | set(case.get("claims") or {})) - {node_id}
     other_reports = {r["claim"] for r in case.get("reports") or []} - {node_id}
     dramatic = strong_against(factor)
@@ -219,28 +212,8 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     want = (None if factor is None or float(factor) == 1.0
             else "likelier" if float(factor) > 1 else "less likely")
 
-    def points(v):
-        p = " ".join(str(getattr(v, "points", "") or "").lower().replace("_", " ").split())
-        return p if p in ("likelier", "less likely", "neither") else ""
-
     def flags(v):
-        out = set()
-        p = points(v)
-        if want and p == "neither":
-            out.add(("neutral",))
-        elif want and p and p != want:
-            out.add(("direction", p))
-        if v.restates_claim:
-            out.add("restates")
-        if getattr(v, "denies_claim", False) and not dramatic:
-            out.add("denies")
-        other = str(getattr(v, "other_claim", "") or "").strip()
-        if getattr(v, "presupposes_other", False) and other in known:
-            out.add(("presup", other))
-        src_of = str(getattr(v, "source_of", "") or "").strip()
-        if getattr(v, "shared_source", False) and src_of in other_reports:
-            out.add(("shared", src_of))
-        return out
+        return _observation_flags(v, want, dramatic, known, other_reports)
 
     confirmed, _u, vs = majority(
         lambda _i: client.structured(kind="qc_observation",
@@ -254,6 +227,56 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     first = flags(v) | {("beyond", c) for c in s_first}
     if not first:
         return None
+    return _observation_failure(node_id, claim_prop, observation, case, want,
+                                confirmed, first, vs, s_why, bool(flags(v)))
+
+
+def _observation_user(node_id, claim_prop, observation, linked, source):
+    """The observation judgment's user prompt: the entry under test and the
+    claims linked to it."""
+    from ..describe import quote
+    lines = [f"THE ENTRY UNDER TEST — the report on {node_id}:",
+             f"{quote(claim_prop)}: {observation}"]
+    if source:
+        lines.append(f"(its source: {source})")
+    lines += ["", "The claims linked to it in the case:"]
+    lines += ([f'  - {nid}: "{p}"' for nid, p in linked.items()]
+              or ["  (none)"])
+    return "\n".join(lines)
+
+
+def _observation_points(v):
+    p = " ".join(str(getattr(v, "points", "") or "").lower().replace("_", " ").split())
+    return p if p in ("likelier", "less likely", "neither") else ""
+
+
+def _observation_flags(v, want, dramatic, known, other_reports):
+    """The flags one observation judgment raises."""
+    out = set()
+    p = _observation_points(v)
+    if want and p == "neither":
+        out.add(("neutral",))
+    elif want and p and p != want:
+        out.add(("direction", p))
+    if v.restates_claim:
+        out.add("restates")
+    if getattr(v, "denies_claim", False) and not dramatic:
+        out.add("denies")
+    other = str(getattr(v, "other_claim", "") or "").strip()
+    if getattr(v, "presupposes_other", False) and other in known:
+        out.add(("presup", other))
+    src_of = str(getattr(v, "source_of", "") or "").strip()
+    if getattr(v, "shared_source", False) and src_of in other_reports:
+        out.add(("shared", src_of))
+    return out
+
+
+def _observation_failure(node_id, claim_prop, observation, case, want, confirmed,
+                         first, vs, s_why, own_flags):
+    """The failure dict of a flagged observation: its kind (the first that
+    holds), every flag, and its note. `own_flags`: whether the observation
+    judgment itself (not the screening judge) flagged it."""
+    v = vs[0]
     on = confirmed or first          # what the finding reports
     restates = "restates" in on
     denies = "denies" in on
@@ -298,7 +321,7 @@ def check_observation(client, node_id, claim_prop, observation, linked,
     if shared:
         out["source_of"] = src_of
     # the observation judgment's note speaks to its own questions only
-    out["note"] = (v.note if kind != "bears_beyond" or flags(v) else "") or {
+    out["note"] = (v.note if kind != "bears_beyond" or own_flags else "") or {
         "presupposes_other": f"the observation presupposes or contradicts "
                              f"claim {other}",
         "shared_source": f"the observation's source also produced the "

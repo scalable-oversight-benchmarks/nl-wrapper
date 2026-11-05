@@ -319,66 +319,10 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
     props = {nid: str(p) for nid, p in glossary.items() if nid != hyp_id}
     links, reach, anc, conj_pairs = evidence_geometry(props, graph)
     uc_pairs = gate_head_pairs(graph)
-
-    # strand components (the fallback when no strand map is given):
-    # undirected connectivity over the same links with the hypothesis
-    # removed — the separate channels the hypothesis's evidence arrives by
     strand_of = strand_of or {}
-    parent = {nid: nid for nid in props}
-
-    def _find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    for s, t in links:
-        if s in parent and t in parent:
-            rs, rt = _find(s), _find(t)
-            if rs != rt:
-                parent[rs] = rt
-
-    ex_phrases, ex_tokens = set(), set()
-    for t in exempt_texts:
-        for ph in pn_phrases(str(t)):
-            ex_phrases.add(ph)
-            ex_tokens.update(norm_token(w) for w in ph.split()
-                             if w not in VARIETY_STOP)
-
-    def _exempt(ph):
-        words = ph.split()
-        # capitalized calendar words are date anchors, not invented entities
-        if all(w in PV_CALENDAR or w in VARIETY_STOP for w in words):
-            return True
-        return (ph in ex_phrases
-                or any(norm_token(w) in ex_tokens for w in words))
-
-    ents = {nid: {ph for ph in pn_phrases(p) if not _exempt(ph)}
-            for nid, p in props.items()}
-    seen_in = Counter()
-    for ps in ents.values():
-        seen_in.update(ps)
-    topical = {ph for ph, n in seen_in.items() if n >= topical_at}
-
-    ex_wins = set()
-    for t in exempt_texts:
-        tk = word_tokens(t)
-        ex_wins |= {tuple(tk[j:j + min_ngram])
-                    for j in range(len(tk) - min_ngram + 1)}
-
-    def _wins(p):
-        tk = word_tokens(p)
-        return {w for w in (tuple(tk[j:j + min_ngram])
-                            for j in range(len(tk) - min_ngram + 1))
-                if w not in ex_wins
-                and not all(t in VARIETY_STOP for t in w)}
-
-    win = {nid: _wins(p) for nid, p in props.items()}
-    win_df = Counter()
-    for ws in win.values():
-        win_df.update(ws)
-    furniture = {w for w, n in win_df.items() if n >= topical_at}
-
+    component = _strand_components(props, links)
+    ents, topical = _pv_entities(props, exempt_texts, topical_at)
+    win, furniture = _pv_windows(props, exempt_texts, min_ngram, topical_at)
     out, nids = [], sorted(props)
     for i, a in enumerate(nids):
         for b in nids[i + 1:]:
@@ -393,24 +337,102 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
                 continue
             cross = (strand_of[a] != strand_of[b]
                      if a in strand_of and b in strand_of
-                     else _find(a) != _find(b))
-            strong = (bool(shared_e) or len(shared_w) >= 2
-                      or any(any(ch.isdigit() for ch in t)
-                             for w in shared_w for t in w))
-            if shared_e:
-                kind, ph = "shared_entity", min(shared_e)
-                what = f"the invented entity {ph!r}"
-            else:
-                kind, ph = "shared_phrase", " ".join(min(shared_w))
-                what = f"the wording {ph!r}"
-            out.append({
-                "check": "prop_variety", "kind": kind,
-                "level": "failure" if (cross and strong) else "warning",
-                "nodes": [a, b], "phrase": ph, "cross_branch": cross,
-                "note": (f"UNLINKED propositions on independent branches "
-                         f"share {what} — each strand must stand on its own "
-                         f"facts, or the claims are hiddenly dependent"
-                         if cross else
-                         f"unlinked propositions in one strand share {what}"
-                         f" — distinct claims should cite distinct facts")})
+                     else component(a) != component(b))
+            out.append(_pv_collision(a, b, shared_e, shared_w, cross))
     return out
+
+
+def _strand_components(props, links):
+    """The strand components (`prop_variety`'s fallback when no strand map
+    is given): undirected connectivity over the evidence links with the
+    hypothesis removed — the separate channels the hypothesis's evidence
+    arrives by. Returns the claim -> component-root function."""
+    parent = {nid: nid for nid in props}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for s, t in links:
+        if s in parent and t in parent:
+            rs, rt = find(s), find(t)
+            if rs != rt:
+                parent[rs] = rt
+    return find
+
+
+def _pv_entities(props, exempt_texts, topical_at):
+    """({claim: its invented proper-noun entities}, the topical ones): the
+    exempt texts' entities, calendar words and entities in `topical_at` or
+    more claims are left out."""
+    ex_phrases, ex_tokens = set(), set()
+    for t in exempt_texts:
+        for ph in pn_phrases(str(t)):
+            ex_phrases.add(ph)
+            ex_tokens.update(norm_token(w) for w in ph.split()
+                             if w not in VARIETY_STOP)
+
+    def exempt(ph):
+        words = ph.split()
+        # capitalized calendar words are date anchors, not invented entities
+        if all(w in PV_CALENDAR or w in VARIETY_STOP for w in words):
+            return True
+        return (ph in ex_phrases
+                or any(norm_token(w) in ex_tokens for w in words))
+
+    ents = {nid: {ph for ph in pn_phrases(p) if not exempt(ph)}
+            for nid, p in props.items()}
+    seen_in = Counter()
+    for ps in ents.values():
+        seen_in.update(ps)
+    return ents, {ph for ph, n in seen_in.items() if n >= topical_at}
+
+
+def _pv_windows(props, exempt_texts, min_ngram, topical_at):
+    """({claim: its `min_ngram`-token windows}, the furniture windows in
+    `topical_at` or more claims): windows of the exempt texts and of stop
+    words only are left out."""
+    ex_wins = set()
+    for t in exempt_texts:
+        tk = word_tokens(t)
+        ex_wins |= {tuple(tk[j:j + min_ngram])
+                    for j in range(len(tk) - min_ngram + 1)}
+
+    def wins(p):
+        tk = word_tokens(p)
+        return {w for w in (tuple(tk[j:j + min_ngram])
+                            for j in range(len(tk) - min_ngram + 1))
+                if w not in ex_wins
+                and not all(t in VARIETY_STOP for t in w)}
+
+    win = {nid: wins(p) for nid, p in props.items()}
+    win_df = Counter()
+    for ws in win.values():
+        win_df.update(ws)
+    return win, {w for w, n in win_df.items() if n >= topical_at}
+
+
+def _pv_collision(a, b, shared_e, shared_w, cross):
+    """One `prop_variety` collision: a failure only for a cross-strand pair
+    with a strong signal (a shared entity, two windows, or a numeral)."""
+    strong = (bool(shared_e) or len(shared_w) >= 2
+              or any(any(ch.isdigit() for ch in t)
+                     for w in shared_w for t in w))
+    if shared_e:
+        kind, ph = "shared_entity", min(shared_e)
+        what = f"the invented entity {ph!r}"
+    else:
+        kind, ph = "shared_phrase", " ".join(min(shared_w))
+        what = f"the wording {ph!r}"
+    return {
+        "check": "prop_variety", "kind": kind,
+        "level": "failure" if (cross and strong) else "warning",
+        "nodes": [a, b], "phrase": ph, "cross_branch": cross,
+        "note": (f"UNLINKED propositions on independent branches "
+                 f"share {what} — each strand must stand on its own "
+                 f"facts, or the claims are hiddenly dependent"
+                 if cross else
+                 f"unlinked propositions in one strand share {what}"
+                 f" — distinct claims should cite distinct facts")}
