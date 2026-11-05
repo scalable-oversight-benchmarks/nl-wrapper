@@ -1093,6 +1093,12 @@ def credence_user(claim_prop, blurb):
     return f'Claim: {quote(claim_prop)}\nAccount on file: "{blurb}"'
 
 
+#: the edges of the "an even chance" band (calibration.CREDENCE_BINS): a
+#: credence read on the other side of it is a "direction" miss
+_EVEN_CHANCE = next((lo, hi) for lo, hi, word, *_ in C.CREDENCE_BINS
+                    if word == "an even chance")
+
+
 def credence_verdict(guess, gold):
     """(kind, note) for one decoded credence against gold, or (None, None):
     the gold's band, or within CREDENCE_TOL of it; reading the claim on the
@@ -1102,7 +1108,8 @@ def credence_verdict(guess, gold):
     gb, jb = C.credence_to_phrase(gold), C.credence_to_phrase(guess)
     if gb == jb or abs(guess - gold) <= CREDENCE_TOL:
         return None, None
-    if (gold >= 0.6 and guess < 0.4) or (gold <= 0.4 and guess > 0.6):
+    lo, hi = _EVEN_CHANCE
+    if (gold >= hi and guess < lo) or (gold <= lo and guess > hi):
         return "direction", (f"judge read the claim as {jb} ({guess:.2f}); its "
                              f"starting credence is {gb}")
     return "magnitude", f"judge read the claim as {jb} ({guess:.2f}), not {gb}"
@@ -1535,11 +1542,12 @@ def _evidence_geometry(props, graph):
 
 class PairGeometry:
     """The pair rules the judged cross-strand gates share, over the full
-    DAG: `exempt(a, b)` — the pair's dependence is already modelled (a
-    directed path, a shared ancestor, one conjunction, co-parents of one
-    target, a gate family); `meet(a, b)` — the nearest node both reach
-    (the shared outcome their strands act on), or None when nothing joins
-    them; `side(n)` — the node's place relative to the hypothesis:
+    DAG: `exempt(a, b)` — the pair is not this check's: its dependence is
+    modelled by the graph (a directed path, a shared ancestor, one
+    conjunction) or owned by another check (co-parents of one target: the
+    co-parent check; a gate family: the gate-family check); `meet(a, b)` —
+    the nearest node both reach (the shared outcome their strands act on),
+    or None when nothing joins them; `side(n)` — the node's place relative to the hypothesis:
     "cause" (upstream), "effect" (downstream) or "aside" (neither: a
     co-cause of an effect, a side-outcome chain)."""
 
@@ -2018,16 +2026,22 @@ _EXCEPTIONS = {
                     ("false", "Neither X nor Y holds.")),
 }
 
-#: an entailed half is a finding unless the link's own factor for that half
-#: is already at least this band (FACTOR_BINS index 5 = "dramatic")
-ENTAILMENT_OK_BAND = 5
+#: the band (calibration.FACTOR_BINS index) from which near-certain wording
+#: is licensed — 5, "dramatic" (×7.94), and above: at such a factor the
+#: numbers themselves approach certainty. An entailed half of a link
+#: (`entailed_halves`) is a finding unless the link's own factor for that
+#: half is at least this band; a report whose factor lies at least this band
+#: AGAINST its claim may read as all but ruling the claim out
+#: (`strong_against`: the observation gate's denial flag does not apply).
+NEAR_CERTAIN_BAND = 5
+ENTAILMENT_OK_BAND = DENIAL_OK_BAND = NEAR_CERTAIN_BAND   # the old names
 
 
 def entailed_halves(edge, verdict):
     """[{"half", "combination", "verdict", "circumstance"}] for each half of
     a causal link that the two claims leave no ordinary room to fail — the
     judge found its exception combination far-fetched or impossible — while
-    the link's factor for that half is below ENTAILMENT_OK_BAND. Empty for
+    the link's factor for that half is below NEAR_CERTAIN_BAND. Empty for
     a link with no direction."""
     gold = _gold_direction(edge)
     if gold is None:
@@ -2039,7 +2053,7 @@ def entailed_halves(edge, verdict):
         if not (said.startswith("far") or said.startswith("impossib")):
             continue
         band = C.factor_band(edge["up"] if half == "true" else edge["down"])
-        if band is not None and band >= ENTAILMENT_OK_BAND:
+        if band is not None and band >= NEAR_CERTAIN_BAND:
             continue
         out.append({"half": half, "combination": combo,
                     "verdict": "impossible" if said.startswith("impossib")
@@ -2931,9 +2945,11 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
     confirmation is framed by the pair's own meet (the nearest node both
     reach, else "unrelated"), not the strands' meet. A flag on a gate
     strand x its own host branch (`host_pair`) whose host-side claim is
-    one of the gated link's two ends (`gated`) is advisory for now — the
-    gate engages that link's mechanism by design, so a rewrite cannot clear
-    it — recorded from the screen alone, with no confirmation calls; a flag
+    one of the gated link's two ends (`gated`) is recorded from the screen
+    alone, never confirmed or repaired: the gate engages that link's
+    mechanism by design, so a rewrite cannot clear it, and the pair is
+    owned by the gate-family check (gate against cause) and the gate-alone
+    check (gate against outcome); a flag
     on any other host-branch claim is decided like every other flag.
     Returns (list of strand-pair keys checked, coupling-style failures
     carrying a `strands` field)."""
@@ -2972,8 +2988,8 @@ def run_cluster_gate(client, pairs, glossary, workers, only=None,
                 "screen_carrier": carrier, "advisory": True, "host_pair": True,
                 "note": f"gate strand x its host branch, on the gated link's "
                         f"end {host_node}: the gate engages that link's "
-                        f"mechanism by design — advisory for now, not "
-                        f"confirmed or repaired"})
+                        f"mechanism by design — owned by the gate-family and "
+                        f"gate-alone checks, not confirmed or repaired"})
             continue
         meet = sp["meet"]
         if geometry is not None:
@@ -3244,19 +3260,13 @@ def check_screening(client, node_id, claim_prop, observation, known,
     return confirmed, flags(vs[0]), why
 
 
-#: a report whose own factor lies at least this band AGAINST its claim
-#: (FACTOR_BINS index 5 = "dramatic") may read as all but ruling the claim
-#: out: the observation gate's denial flag does not apply to it
-DENIAL_OK_BAND = 5
-
-
 def strong_against(factor):
     """True when a report's factor lowers its claim's odds by at least
-    DENIAL_OK_BAND."""
+    NEAR_CERTAIN_BAND."""
     if factor is None or not 0 < float(factor) < 1:
         return False
     band = C.factor_band(factor)
-    return band is not None and band >= DENIAL_OK_BAND
+    return band is not None and band >= NEAR_CERTAIN_BAND
 
 
 def check_observation(client, node_id, claim_prop, observation, linked,
@@ -4462,7 +4472,10 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
                 carriers.setdefault(where, ls[o]["carrier"])
         row["votes"], row["carriers"] = votes, carriers
         # "cannot both hold" stands when most judgments taken say so (2 of
-        # 2, 2 of 3), as the link itself does
+        # 2, 2 of 3), as the link itself does. Its own split is not broken:
+        # a link confirmed 2 of 2 whose two "excludes" votes split reads "no
+        # exclusion" — the safe side, since an exclusion is what triggers the
+        # claim phase's one repair round for this measure-only check
         row["excludes"] = sum(1 for ls in every
                               if ls.get(o, {}).get("excludes")) >= 2
     out = []
