@@ -31,7 +31,7 @@ def write_document(loaded, gold, log=None, qc_final=None, setting=None):
 
 def unresolved_items(final):
     """{item: [one line per issue]} for every issue on the final text (the
-    QC report's `final` section: the deterministic nets, every gate's
+    QC report's `final` section: the deterministic nets, every judged check's
     remaining failures, edges left without relation text). Advisory flags
     and judge errors are not issues."""
     out = {}

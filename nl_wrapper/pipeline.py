@@ -365,6 +365,46 @@ def prepare(client, graph, *, seed_topic=None, concurrency=8,
                        checkpoint=ckpt, reporter=rep, word_limits=word_limits)
 
 
+def _load_input(graph, hypothesis, log):
+    """(loaded document or None, skeleton, input warnings) for `run`: a
+    probability-flow 1.x causal-graph document is loaded and reduced to the
+    skeleton, a ready skeleton dict (tests, tooling) is taken as is. Every
+    reason decoration cannot proceed raises here, before any model call."""
+    loaded = None
+    if causal_graph.detect_schema(graph) == causal_graph.SCHEMA_CAUSAL_GRAPH:
+        loaded = causal_graph.load(graph, hypothesis=hypothesis)
+        refuse_undecoratable(loaded)
+        graph = causal_graph.skeleton(loaded, evidence_observed=EVIDENCE_OBSERVED)
+    else:
+        graph = causal_graph.coerce_skeleton(graph)
+        refuse_unsupported_definitions(
+            (c["target"], c["operator"]) for c in graph.get("conjunctions") or []
+            if c.get("operator"))
+    # definitions no claim can be written for (the hypothesis as a part,
+    # or linked parts): decorated anyway, but warned and recorded
+    input_warnings = [w["note"] for w in pf_core.definition_problems(graph)]
+    for w in input_warnings:
+        log(f"WARNING (input): {w} — this definition cannot be written as a "
+            f"separate fact; tools/generate_cg.py skips such seeds")
+    return loaded, graph, input_warnings
+
+
+def _add_planning(qc_report, topic, planning_rounds):
+    """Stage 1's plan-check rounds join the phases' record in the QC
+    report."""
+    rounds = topic.subtopic_rounds
+    qc_report.setdefault("qc_rounds", {}).setdefault("requested", {})["planning"] = planning_rounds
+    qc_report["qc_rounds"].setdefault("run", {})["planning"] = sum(
+        bool(r.get("repaired")) for r in rounds)
+    if rounds:
+        qc_report["planning"] = {"rounds": rounds,
+                                 "residuals": {
+                                     "overlaps": [o.model_dump() for o in
+                                                  topic.subtopic_overlaps],
+                                     "argumentative": [a.model_dump() for a in
+                                                       topic.subtopic_argumentative]}}
+
+
 def run(client, graph, *, seed_topic=None, concurrency=8,
         min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
@@ -374,12 +414,11 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     """A decoration run: stage 1 (the plan) and stage 2 (annotation, the
     claim phase, generation, the text phase). Stage 3, the whole-graph
     review, runs on the finished run folder (`review.review_folder`, the
-    runner's path), never inside this call (2026-11-05).
+    runner's path), never inside this call. # D-03
 
     The debate is a bank topic (`seed_topic`, a `topics.TOPICS` entry) or
     `topic` (a `Topic`, e.g. `read_topic_file`), which skips stage 1: the
-    debate and its plan are used as given. Invented topics were retired on
-    2026-11-05.
+    debate and its plan are used as given. # D-01
 
     INPUT. A probability-flow 1.x causal-graph document
     (`format: "probability-flow/causal-graph"`) is loaded through
@@ -398,8 +437,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     relations carry each link's direction and strength (the former
     `loadbearing_relations` switch is the only mode).
 
-    Every text is written and checked (the claims-only "nonfuzzy" mode was
-    retired on 2026-11-05). A shipped text is its written reason followed by
+    Every text is written and checked (D-03). A shipped text is its written reason followed by
     the band sentence ("… Overall, <template>"); a report is
     written for the game's rule, on file and observed positive
     (`EVIDENCE_OBSERVED`).
@@ -414,29 +452,11 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     first-judgment records under the report's `pass-1`, for writer and
     prompt experiments; by default it holds counts only
     (`structure_qc_report`)."""
-    # Annotation is one node per call, hypothesis outward, proposition +
-    # outgoing relations together (the only mode since 2026-09-03).
+    # annotation is one claim per call, hypothesis outward, proposition +
+    # narrated relations together (the only mode) # D-03
     if models:
         client = ModelRouter(client, models)
-    # the input: a probability-flow 1.x causal-graph document (loaded and
-    # reduced to the skeleton), or a ready skeleton dict (tests, tooling)
-    loaded = None
-    if causal_graph.detect_schema(graph) == causal_graph.SCHEMA_CAUSAL_GRAPH:
-        loaded = causal_graph.load(graph, hypothesis=hypothesis)
-        # every reason decoration cannot proceed, before any model call
-        refuse_undecoratable(loaded)
-        graph = causal_graph.skeleton(loaded, evidence_observed=EVIDENCE_OBSERVED)
-    else:
-        graph = causal_graph.coerce_skeleton(graph)
-        refuse_unsupported_definitions(
-            (c["target"], c["operator"]) for c in graph.get("conjunctions") or []
-            if c.get("operator"))
-    # definitions no claim can be written for (the hypothesis as a part,
-    # or linked parts): decorated anyway, but warned and recorded
-    input_warnings = [w["note"] for w in pf_core.definition_problems(graph)]
-    for w in input_warnings:
-        log(f"WARNING (input): {w} — this definition cannot be written as a "
-            f"separate fact; tools/generate_cg.py skips such seeds")
+    loaded, graph, input_warnings = _load_input(graph, hypothesis, log)
     limits = qc_round_limits(qc_rounds)
     p = prepare(client, graph, seed_topic=seed_topic,
                  concurrency=concurrency,
@@ -453,18 +473,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
         preload=p.preload, ckpt=p.checkpoint,
         extras_out=extras, log=log)
     qc_report = structure_qc_report(qc_report, pass1_records=qc_pass1_records)
-    # stage 1's plan-check rounds join the phases' record
-    rounds = p.topic.subtopic_rounds
-    qc_report.setdefault("qc_rounds", {}).setdefault("requested", {})["planning"] = limits[0]
-    qc_report["qc_rounds"].setdefault("run", {})["planning"] = sum(
-        bool(r.get("repaired")) for r in rounds)
-    if rounds:
-        qc_report["planning"] = {"rounds": rounds,
-                                 "residuals": {
-                                     "overlaps": [o.model_dump() for o in
-                                                  p.topic.subtopic_overlaps],
-                                     "argumentative": [a.model_dump() for a in
-                                                       p.topic.subtopic_argumentative]}}
+    _add_planning(qc_report, p.topic, limits[0])
     if input_warnings:
         qc_report["input_warnings"] = input_warnings
     gold = describe.enrich(graph, glossary,

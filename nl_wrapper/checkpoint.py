@@ -73,7 +73,7 @@ def _lists_to_tuples(x):
 
 
 def _judged_dump(judged):
-    """The per-gate judged-text fingerprints as JSON: {check: [[key, fp]]}
+    """The per-check judged-text fingerprints as JSON: {check: [[key, fp]]}
     with tuples tagged so they round-trip (keys and fingerprints are
     tuples of text)."""
     return {check: [[_tuples_to_lists(k), _tuples_to_lists(v)]
@@ -105,12 +105,12 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
     the 1.x text families — {"evidence_texts": {nid: {...}},
     "gate_texts": {(gate, source, target): {...}}, "constituent_texts":
     {(source, target): text}} — persisted so a resume regenerates only
-    what is missing, like reasons and blurbs; plus `judged` (per gate, the
+    what is missing, like reasons and blurbs; plus `judged` (per check, the
     fingerprint of the text each item was LAST judged against; `seen`, the
     same whatever the verdict) and the
-    QC `report` so far, persisted after every gate so a resume re-judges
+    QC `report` so far, persisted after every check so a resume re-judges
     only what is not yet signed off against its current text — a crash
-    mid-stage-2 never costs the gates that already ran."""
+    mid-stage-2 never costs the checks that already ran."""
     extras = extras or {}
     data = {"version": CHECKPOINT_VERSION, "stage": stage,
             "judged": _judged_dump(extras.get("judged")),
