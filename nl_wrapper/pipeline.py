@@ -24,7 +24,7 @@ import random
 import time
 from pathlib import Path
 
-from . import annotate, causal_graph, describe, pf_core, structure, topic_select
+from . import annotate, causal_graph, describe, pf_core, topic_select
 from . import calibration as C
 from . import layout as L
 from .checkpoint import ANNOTATED, STAGE1_END, Checkpointer, load_checkpoint, preload_from
@@ -38,6 +38,7 @@ from .document import write_document
 from .handover import Stage1Result, Stage2Start
 from .preflight import refuse_undecoratable, refuse_unsupported_definitions
 from .schemas import Topic
+from .stage1 import structure
 from .util import trunc as _trunc
 
 # CLI defaults derive from the model distribution (see
@@ -137,7 +138,7 @@ def _topic_framing(topic, given=None):
     """Whether a given topic's hypothesis is the negation framing: a bank
     topic's own wording decides; else `given`; else whether it says
     "not"."""
-    from . import topics
+    from .stage1 import topics
     for t in topics.TOPICS:
         if topic.hypothesis == t.get("hypothesis_neg"):
             return True
@@ -152,7 +153,7 @@ def _check_topic_fits(topic, graph):
     """A given topic must plan exactly this graph's slots (raises
     ValueError otherwise): a plan for another graph would leave claims
     without material, or plan claims that are not there."""
-    from . import slots
+    from .stage1 import slots
     sk = slots.sketch(graph)
     want = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
     have = set(slots.entries_of(topic))

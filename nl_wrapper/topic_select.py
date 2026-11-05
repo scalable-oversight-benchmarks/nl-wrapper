@@ -13,8 +13,8 @@ Two steps:
 """
 import re
 
-from . import slots
 from .schemas import BranchPlan, BranchReplan, EntryAudit, ShapeAudit, Topic
+from .stage1 import slots
 from .util import ThreadPool
 
 # ── the holistic stage-1 plan (2026-10-27) ─────────────────────────────────

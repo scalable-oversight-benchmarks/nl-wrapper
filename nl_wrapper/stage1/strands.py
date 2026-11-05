@@ -2,8 +2,9 @@
 each claim belongs to (the claim writer's strand-mates, the prop-variety
 net's cross-strand criterion), and the strand-pair jobs the cluster gate
 screens."""
-from . import pf_core, structure
-from . import qc as qc_checks
+from .. import pf_core
+from .. import qc as qc_checks
+from . import structure
 
 
 def strand_map(graph, topic):

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from _support import needs_pf
 
-from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons, strands, topic_select
+from nl_wrapper import annotate, decoration, pf_core, pipeline, qc, reasons, topic_select
 from nl_wrapper import calibration as C
 from nl_wrapper import edit_plan as EP
 from nl_wrapper.checkpoint import _checkpoint_extras, _write_checkpoint
@@ -37,6 +37,7 @@ from nl_wrapper.schemas import (
     SubtopicAudit,
     Topic,
 )
+from nl_wrapper.stage1 import strands
 
 # ── from test_coparent_gate.py ─────────────────────────────────────────────────────
 # `qc.majority` (one judgment; a flag gets a second; both -> confirmed; a

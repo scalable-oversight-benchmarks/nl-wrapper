@@ -43,8 +43,9 @@ import re
 import textwrap
 
 from . import calibration as C
-from . import describe, gating, pf_core, structure
+from . import describe, gating, pf_core
 from .schemas import BlurbList
+from .stage1 import structure
 
 # ── assembly helpers (deterministic) ───────────────────────────────────────
 

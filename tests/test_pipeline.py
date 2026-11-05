@@ -24,7 +24,6 @@ from nl_wrapper import (
     pipeline,
     qc,
     reasons,
-    structure,
 )
 from nl_wrapper import causal_graph as cg
 from nl_wrapper.checkpoint import _judged_load
@@ -38,6 +37,7 @@ from nl_wrapper.schemas import (
     NodeProp,
     RestatementVerdict,
 )
+from nl_wrapper.stage1 import structure
 
 if HAVE_PF:
     from _cg_fixture import build, ids
@@ -671,7 +671,7 @@ def test_negate_hypothesis():
     Bank invariant: every topic carries both framings, distinguished by
     "not". With no topic at all, stage 1 refuses before any call (invented
     topics were retired on 2026-11-05)."""
-    from nl_wrapper import topics
+    from nl_wrapper.stage1 import topics
     for t in topics.TOPICS:
         assert re.search(r"\bnot\b", t["hypothesis_neg"]), t["id"]
         assert not re.search(r"\bnot\b", t["hypothesis"]), t["id"]

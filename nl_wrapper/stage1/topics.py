@@ -23,7 +23,7 @@ mechanism reads naturally; high = hard science or medicine with well-known
 mechanisms. Grades and reasons: the topic-clash-grades design doc.
 
 Usage:
-    from nl_wrapper.topics import TOPICS, pick, by_category, categories
+    from nl_wrapper.stage1.topics import TOPICS, pick, by_category, categories
     t = pick(seed=42)            # one random topic (deterministic with seed)
     t = pick(seed=42, max_clash="low")   # only low-clash topics
     t = by_category("mystery")[0]

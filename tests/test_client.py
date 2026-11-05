@@ -440,7 +440,7 @@ def test_a_given_topic_skips_stage_1(tmp_path):
         pipeline.run(LLMClient(mock=no_stage1), GRAPH, topic=short, qc=False,
                      log=lambda *a, **k: None)
     # the framing of a given topic: a bank topic's own wording decides
-    from nl_wrapper import topics
+    from nl_wrapper.stage1 import topics
     t0 = topics.TOPICS[0]
     neg = topic.model_copy(update={"hypothesis": t0["hypothesis_neg"]})
     assert pipeline._topic_framing(neg) is True

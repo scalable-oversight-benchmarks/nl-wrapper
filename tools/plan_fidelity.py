@@ -157,7 +157,7 @@ def repair_findings(log_path):
 
 
 def run(args):
-    from nl_wrapper import slots
+    from nl_wrapper.stage1 import slots
     from nl_wrapper.util import pmap
     rd = Path(args.run_dir)
     ck_path = Path(args.checkpoint) if args.checkpoint else rd / "decoration_checkpoint.json"

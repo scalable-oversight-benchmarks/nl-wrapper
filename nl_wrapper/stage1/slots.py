@@ -5,8 +5,9 @@ linked and what it must tell a reader NOTHING about once its own causes are
 known (the local Markov property, `qc.isolation_contexts`). The planner
 writes one entry per slot against it; the plan check judges the entries
 against the same contexts. Pure graph code: no model calls."""
-from . import gating, pf_core, structure
-from . import qc as qc_checks
+from .. import gating, pf_core
+from .. import qc as qc_checks
+from . import structure
 
 
 def natural_key(n):

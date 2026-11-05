@@ -273,7 +273,8 @@ SHOWCASE = os.path.join(os.path.dirname(__file__), "..", "examples",
 def test_showcase_skeleton_structures():
     """The 20-claim showcase (examples/showcase-20.causal-graph.json): every structure
     the mode decorates, read back through the adapter and the bridge."""
-    from nl_wrapper import pf_core, structure
+    from nl_wrapper import pf_core
+    from nl_wrapper.stage1 import structure
     L = cg.load(SHOWCASE)
     assert L.hypothesis == "H" and len(L.nodes) == 20 and len(L.evidence) == 19
     assert L.node("H").evidence is None                 # H is what we infer
@@ -711,7 +712,7 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
     nodes appear with constitutive edges and logical rules, and the adapter,
     the claim order and oracle pipeline take all of it."""
     from nl_wrapper import causal_graph as cg
-    from nl_wrapper import structure
+    from nl_wrapper.stage1 import structure
     found = None
     for seed in range(30):
         paths = generate_cg.generate_documents(

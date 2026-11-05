@@ -13,7 +13,6 @@ import re
 
 from . import calibration as C
 from . import causal_graph
-from . import slots as slot_sketch
 from .schemas import (
     BlurbList,
     BranchHint,
@@ -64,6 +63,7 @@ from .schemas import (
     StanceList,
     StrandScreen,
 )
+from .stage1 import slots as slot_sketch
 
 
 def mock_blurb(nid, prior):

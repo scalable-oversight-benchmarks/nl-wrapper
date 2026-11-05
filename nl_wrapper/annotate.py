@@ -18,11 +18,12 @@ the same ledger and neighbourhood, with the finding quoted.
 import re
 
 from . import calibration as C
-from . import gating, pf_core, structure
+from . import gating, pf_core
 from .schemas import (
     NodeAnnotationWithFactors,
     PassageEdits,
 )
+from .stage1 import structure
 
 # One node per call, hypothesis-outward: on the cause side a node comes
 # after the outcomes it acts on; on the effect side after its causes.
@@ -931,7 +932,7 @@ def planned_material_lines(topic, nid):
     held the vice-consular appointment" became an application rule that
     acts on the outcome alone, and the n15 -> n14 link lost its
     mechanism)."""
-    from .slots import entries_of, if_false_of
+    from .stage1.slots import entries_of, if_false_of
     entry = entries_of(topic).get(nid)
     alt = if_false_of(topic).get(nid)
     lines = []
@@ -967,8 +968,8 @@ def _strand_lines(graph, nid, topic):
     INVENTIONS). No strand map and no territory (user, 2026-10-27): a
     writer that saw every other slot's material and its strand's theme
     drifted toward both, and only the entries were checked for links."""
-    from .slots import natural_key
-    from .strands import strand_map
+    from .stage1.slots import natural_key
+    from .stage1.strands import strand_map
     _strands, n2s = strand_map(graph, topic)
     lab, mates = n2s.get(nid), set()
     if lab is not None:

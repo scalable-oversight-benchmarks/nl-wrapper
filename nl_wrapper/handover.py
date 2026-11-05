@@ -16,8 +16,8 @@ checkpoint writer and the run's reporter.
 from dataclasses import dataclass, field, replace
 from typing import Any, Optional
 
-from . import slots, strands
 from .schemas import Topic
+from .stage1 import slots, strands
 
 
 @dataclass(frozen=True)

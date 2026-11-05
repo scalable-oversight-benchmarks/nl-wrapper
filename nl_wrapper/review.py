@@ -34,7 +34,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from . import calibration as C
-from . import causal_graph, describe, gating, reasons, review_issues, slots
+from . import causal_graph, describe, gating, reasons, review_issues
 from . import layout as L
 from . import qc as qc_checks
 from .checkpoint import rebuild_decoration
@@ -61,6 +61,7 @@ from .schemas import (
     ReviewResult,
     StanceList,
 )
+from .stage1 import slots
 from .util import ThreadPool
 from .util import trunc as _trunc
 

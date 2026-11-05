@@ -20,11 +20,8 @@ from nl_wrapper import (
     pipeline,
     qc,
     reasons,
-    slots,
     topic_select,
-    topics,
 )
-from nl_wrapper import structure as S
 from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import (
@@ -35,6 +32,8 @@ from nl_wrapper.schemas import (
     IsolationVerdict,
     SubtopicAudit,
 )
+from nl_wrapper.stage1 import slots, topics
+from nl_wrapper.stage1 import structure as S
 
 # ── from test_topics.py ────────────────────────────────────────────────────────────
 # Topic bank: clash grades and the clash / category filters.

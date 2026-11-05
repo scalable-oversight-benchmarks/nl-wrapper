@@ -80,8 +80,9 @@ def graph_index(cfg):
 
 def resolve_topic(cfg):
     """(seed_topic, given_topic, negate_hypothesis) for pipeline.run."""
-    from . import pipeline, topics
+    from . import pipeline
     from .mock import MOCK_TOPIC
+    from .stage1 import topics
     t = cfg.topic
     seed, given, negate = None, None, None
     if t.source == "file":

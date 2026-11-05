@@ -9,7 +9,7 @@ import heapq
 import re
 from collections import deque
 
-from . import pf_core
+from .. import pf_core
 
 
 def _nat(nid):

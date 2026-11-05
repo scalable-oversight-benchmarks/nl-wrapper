@@ -58,8 +58,9 @@ def parse_example(system):
 def example_plan(system=None):
     """(graph, sketch, hypothesis, BranchPlan) for the prompt's example.
     Raises ValueError when the prompt's slots and EXAMPLE_GRAPH disagree."""
-    from nl_wrapper import slots, topic_select
+    from nl_wrapper import topic_select
     from nl_wrapper.schemas import BranchHint, BranchPlan, GateHint, SlotEntry
+    from nl_wrapper.stage1 import slots
     hypothesis, entries = parse_example(
         system or topic_select.BRANCH_SYSTEM)
     sk = slots.sketch(EXAMPLE_GRAPH)
@@ -106,7 +107,8 @@ def make_client(args, log_path):
 def run(args):
     """Judge the example `args.runs` times. Returns the number of runs with
     a confirmed finding."""
-    from nl_wrapper import slots, topic_select
+    from nl_wrapper import topic_select
+    from nl_wrapper.stage1 import slots
     graph, sk, hypothesis, plan = example_plan()
     print("\n".join(slots.sketch_lines(sk)), "\n")
     print("\n".join(topic_select.plan_lines(plan, sk)), "\n")

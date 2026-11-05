@@ -72,7 +72,7 @@ python -m nl_wrapper run.toml --set run.graph=out/gen/gen-7.causal-graph.json \
 
 `run.env_file` points at a `KEY=VALUE` file holding `ANTHROPIC_API_KEY`;
 it is read for credentials only. `topic.id` names the debate (hypothesis,
-world) from the bundled topic bank (`nl_wrapper/topics.py`, 50 topics graded
+world) from the bundled topic bank (`nl_wrapper/stage1/topics.py`, 50 topics graded
 by how much real-world knowledge fights the numbers). A run needs one, a
 saved plan (`topic.source = "file"`) or the benchmark recipe; under the
 mock backend the oracle's own debate stands in. "Running" below has every

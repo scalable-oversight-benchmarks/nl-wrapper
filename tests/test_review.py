@@ -1473,7 +1473,8 @@ def test_an_edit_refused_in_two_rounds_is_recorded(plain_run, tmp_path):
 
 @needs_pf
 def test_the_plan_follows_a_committed_claim_rewrite(plain_run, tmp_path, monkeypatch):
-    from nl_wrapper import annotate, slots
+    from nl_wrapper import annotate
+    from nl_wrapper.stage1 import slots
     st = _state(plain_run, tmp_path)
     plan0 = slots.entries_of(st.d.topic)
     x = next(n for n in plan0 if n in st.d.glossary and n != st.d.hyp_id
