@@ -506,13 +506,13 @@
    "kind": "missing_mechanism",
    "origin": [
     {
+     "check": "mechanism_gate",
+     "stage": "pipeline"
+    },
+    {
      "check": "mechanism",
      "ref": "cold review after round 2 F4",
      "stage": "review"
-    },
-    {
-     "check": "mechanism_gate",
-     "stage": "pipeline"
     }
    ],
    "review": {
@@ -592,11 +592,6 @@
    "kind": "missing_mechanism",
    "origin": [
     {
-     "check": "mechanism",
-     "ref": "cold review after round 2 F3",
-     "stage": "review"
-    },
-    {
      "check": "mechanism_gate",
      "stage": "pipeline"
     },
@@ -608,6 +603,11 @@
     {
      "check": "underdescribed",
      "ref": "round 2 F5",
+     "stage": "review"
+    },
+    {
+     "check": "mechanism",
+     "ref": "cold review after round 2 F3",
      "stage": "review"
     }
    ],

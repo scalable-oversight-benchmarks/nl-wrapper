@@ -19,7 +19,7 @@ recorded real runs. The inputs are gzipped (`*.json.gz`); the outputs are in
 | `stage3-junction9` | `runs/gen20-s145/opus-30-oct-junction9-r12topic/.../review-rounds-2` (its `round1` keys renamed to `step1`) | the same |
 
 **`mock/<case>/`**: whole runs on the oracle mock through the config runner
-(stages 1–3, `stage3.rounds = 2`, concurrency 1):
+(stages 1–3, `stage3.rounds = 2`, concurrency 1 except `fixture-stubborn`, at 4):
 
 | Case | Graph | Notes |
 |---|---|---|
@@ -61,9 +61,10 @@ these, and the output must not move.
 them green and remove the mark.
 
 Normalization drops the clock (`wall_s`, `timestamp`, `duration_s`,
-`waited_s`) and replaces the temporary paths (`<OUT>`, `<TMP>`, `<REPO>`). It
-also compares each check's findings as a set: their order follows the
-judges' finishing order.
+`waited_s`) and replaces the temporary paths (`<OUT>`, `<TMP>`, `<REPO>`).
+Findings keep their order: a run's outputs do not depend on the order its
+parallel judges finish (`util.pmap`), and `fixture-stubborn` runs at
+concurrency 4 against goldens that hold at 1.
 
 ## Updating
 

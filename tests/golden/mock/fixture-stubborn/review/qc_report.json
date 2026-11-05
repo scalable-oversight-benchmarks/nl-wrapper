@@ -380,33 +380,6 @@
      "confirm_down": 0.9,
      "confirm_up": 1.2,
      "confirmed": true,
-     "gold_down": 0.25,
-     "gold_up": 4.0,
-     "guessed_down": 0.9,
-     "guessed_up": 1.2,
-     "judgments": [
-      [
-       1.2,
-       0.9
-      ],
-      [
-       1.2,
-       0.9
-      ]
-     ],
-     "kind": "magnitude",
-     "note": "judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)",
-     "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
-     "source": "v5",
-     "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
-     "target": "v6",
-     "target_text": "claim v6 holds"
-    },
-    {
-     "check": "edge_gate",
-     "confirm_down": 0.9,
-     "confirm_up": 1.2,
-     "confirmed": true,
      "gold_down": 0.5946,
      "gold_up": 4.7568,
      "guessed_down": 0.9,
@@ -428,6 +401,33 @@
      "source_text": "claim v0 holds",
      "target": "v5",
      "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+    },
+    {
+     "check": "edge_gate",
+     "confirm_down": 0.9,
+     "confirm_up": 1.2,
+     "confirmed": true,
+     "gold_down": 0.25,
+     "gold_up": 4.0,
+     "guessed_down": 0.9,
+     "guessed_up": 1.2,
+     "judgments": [
+      [
+       1.2,
+       0.9
+      ],
+      [
+       1.2,
+       0.9
+      ]
+     ],
+     "kind": "magnitude",
+     "note": "judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)",
+     "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+     "source": "v5",
+     "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "target": "v6",
+     "target_text": "claim v6 holds"
     }
    ]
   },
@@ -1139,33 +1139,6 @@
      "confirm_down": 0.9,
      "confirm_up": 1.2,
      "confirmed": true,
-     "gold_down": 0.25,
-     "gold_up": 4.0,
-     "guessed_down": 0.9,
-     "guessed_up": 1.2,
-     "judgments": [
-      [
-       1.2,
-       0.9
-      ],
-      [
-       1.2,
-       0.9
-      ]
-     ],
-     "kind": "magnitude",
-     "note": "judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)",
-     "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
-     "source": "v5",
-     "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
-     "target": "v6",
-     "target_text": "claim v6 holds"
-    },
-    {
-     "check": "edge_gate",
-     "confirm_down": 0.9,
-     "confirm_up": 1.2,
-     "confirmed": true,
      "gold_down": 0.5946,
      "gold_up": 4.7568,
      "guessed_down": 0.9,
@@ -1187,6 +1160,33 @@
      "source_text": "claim v0 holds",
      "target": "v5",
      "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+    },
+    {
+     "check": "edge_gate",
+     "confirm_down": 0.9,
+     "confirm_up": 1.2,
+     "confirmed": true,
+     "gold_down": 0.25,
+     "gold_up": 4.0,
+     "guessed_down": 0.9,
+     "guessed_up": 1.2,
+     "judgments": [
+      [
+       1.2,
+       0.9
+      ],
+      [
+       1.2,
+       0.9
+      ]
+     ],
+     "kind": "magnitude",
+     "note": "judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)",
+     "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+     "source": "v5",
+     "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "target": "v6",
+     "target_text": "claim v6 holds"
     }
    ]
   },

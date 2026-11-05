@@ -26,12 +26,7 @@ def normalize(x, subs=()):
     if isinstance(x, dict):
         return {k: normalize(v, subs) for k, v in x.items() if k not in VOLATILE}
     if isinstance(x, list):
-        out = [normalize(v, subs) for v in x]
-        # a check's findings come in the order its concurrent judges
-        # finished: compared as a set (a cleanup item: sort them at source)
-        if out and all(isinstance(v, dict) and "check" in v for v in out):
-            out.sort(key=lambda v: json.dumps(v, sort_keys=True, ensure_ascii=False))
-        return out
+        return [normalize(v, subs) for v in x]
     if isinstance(x, str):
         for old, new in subs:
             x = x.replace(old, new)

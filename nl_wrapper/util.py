@@ -87,7 +87,8 @@ class ThreadPool(ThreadPoolExecutor):
 
 
 def pmap(thunks, workers, prime=False):
-    """Run {key: callable} concurrently; return {key: result}. Exceptions
+    """Run {key: callable} concurrently; return {key: result}, in the
+    thunks' order. Exceptions
     propagate on .result(). Safe for the LLM fan-out: the client builds a
     fresh orchestral Agent per call (no shared model state) and its
     usage/CSV bookkeeping is locked, so per-item calls parallelize freely.
@@ -117,7 +118,10 @@ def pmap(thunks, workers, prime=False):
         futs = {ex.submit(_run, fn): k for k, fn in items}
         for f in as_completed(futs):
             out[futs[f]] = f.result()
-    return out
+    # in the thunks' order, not the order they finished: what callers build
+    # from it (a check's findings, the review's ledger numbers) is then the
+    # same in every run of the same input
+    return {k: out[k] for k in thunks}
 
 
 def trunc(s, n=90):

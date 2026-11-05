@@ -212,10 +212,12 @@ def test_a_mock_run_end_to_end(case, tmp_path, monkeypatch):
     monkeypatch.setitem(runner.BACKENDS, "golden_flaky", _flaky)
     out = tmp_path / "out"
     cfg = tmp_path / "run.toml"
-    # concurrency 1: with more, a check's findings (and so the review's
-    # ledger numbers P1, P2, ...) come in the order the judges finished
+    # the stubborn case runs at concurrency 4 and must match the goldens
+    # written at 1: a run's outputs do not depend on the order its parallel
+    # judges finish (cleanup E9: util.pmap keeps the thunks' order)
+    conc = 4 if case == "fixture-stubborn" else 1
     cfg.write_text(f'[run]\ngraph = "{EXAMPLES / graph}"\nout = "{out}"\n'
-                   f'backend = "{backend}"\nconcurrency = 1\n')
+                   f'backend = "{backend}"\nconcurrency = {conc}\n')
     s = runner.execute(S.load(cfg, ["run.end=stage3.end", "stage3.rounds=2",
                                     f'topic.framing="{framing}"', *sets]),
                        log=lambda *_: None)
