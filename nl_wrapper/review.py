@@ -754,7 +754,7 @@ reading the whole case yourself by Part A of the rubric above. Answer:
 - reason: one paragraph."""
 
 
-def merge_system(doc):
+def merge_system():
     return review_system() + "\n\n" + MERGE_TASK
 
 
@@ -775,7 +775,7 @@ def run_merge(client, doc, leg, editing, cold, earlier=""):
             + "\n\nTHE EDITING REVIEW'S FINDINGS:\n" + _finding_lines(editing.findings, True)
             + "\n\nTHE COLD REVIEW'S FINDINGS:\n" + _finding_lines(cold.findings, False))
     return client.structured(kind="review_merge", schema=MergeResult,
-                             system=merge_system(doc), user=user)
+                             system=merge_system(), user=user)
 
 
 def confirm_system(doc):

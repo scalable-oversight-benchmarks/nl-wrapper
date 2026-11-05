@@ -366,7 +366,7 @@ def test_the_prompts():
            for op in ("and", "or")},
         "review.review_system()": review.review_system(),
         "review.cold_system()": review.cold_system(),
-        "review.merge_system(fixture)": review.merge_system(doc),
+        "review.merge_system()": review.merge_system(),
         "review.permission_system(fixture)": review.permission_system(doc),
         "review.confirm_system(fixture)": review.confirm_system(doc),
     }

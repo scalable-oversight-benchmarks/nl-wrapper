@@ -574,7 +574,7 @@ def majority(judge, flags):
     return confirmed, f1 - confirmed, verdicts
 
 
-def tally_note(confirmed, verdicts, flagged):
+def tally_note(verdicts, flagged):
     """"k of n" for a report note: how many judgments raised the finding."""
     k = sum(1 for v in verdicts if flagged(v))
     return f"{k} of {len(verdicts)} judgments"
@@ -786,7 +786,7 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
         base["relied_words"] = next(
             (str(e.relied_words).strip() for e in ests
              if relied(e) in rel_ok and str(e.relied_words or "").strip()), "")
-    tally = tally_note(confirmed, ests, lambda e: flags(e))
+    tally = tally_note(ests, lambda e: flags(e))
     if not confirmed:
         return {**base, "kind": kind1, "advisory": True, "note":
                 f"{kind1} flag NOT confirmed ({note1}; flagged by {tally}) — "
@@ -1210,7 +1210,7 @@ def check_credence(client, node_id, claim_prop, blurb, credence,
         base["invented"] = True
     if words and (leans or base.get("invented")):
         base["grounds_words"] = words
-    tally = tally_note(confirmed, ests, flags)
+    tally = tally_note(ests, flags)
     if not confirmed:
         what = note1 or f"the blurb rests on {grounds(ests[0])}"
         return {**base, "advisory": True, "note":
@@ -1402,28 +1402,10 @@ def _tokens(text):
     return re.findall(r"[\w'’%-]+", str(text).lower())
 
 
-def _core_windows(core, n, ladder_seqs):
-    """N-gram windows of a blurb core, with every prescribed ladder token
-    run excised first — register/exemplar/fallback phrasing is shared by
-    design, and excision (rather than window subtraction) also kills the
-    windows that merely STRADDLE a prescribed run. Text around an excised
-    run is windowed as separate segments, never joined."""
+def _core_windows(core, n):
+    """N-gram windows of a blurb core."""
     toks = _tokens(core)
-    segs, cur, i = [], [], 0
-    while i < len(toks):
-        hit = next((s for s in ladder_seqs if toks[i:i + len(s)] == s), None)
-        if hit:
-            if cur:
-                segs.append(cur)
-                cur = []
-            i += len(hit)
-        else:
-            cur.append(toks[i])
-            i += 1
-    if cur:
-        segs.append(cur)
-    return {tuple(s[j:j + n]) for s in segs
-            for j in range(len(s) - n + 1)}
+    return {tuple(toks[j:j + n]) for j in range(len(toks) - n + 1)}
 
 
 def _norm_token(t):
@@ -1470,7 +1452,7 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
     def _furniture(ph):
         return (ph in ex_phrases
                 or any(_norm_token(w) in ex_tokens for w in ph.split()))
-    ladder_seqs, vocab = [], set()
+    vocab = set()
     from .reasons import FRAME_SUFFIX
     vocab.update(_norm_token(t) for t in _tokens(FRAME_SUFFIX))
 
@@ -1497,7 +1479,7 @@ def blurb_variety(blurbs, graph=None, min_ngram=4, exempt_texts=(),
                     "note": f"the named source {ph!r} vouches for two "
                             f"different claims — one instance must never "
                             f"attest twice"})
-    win = {nid: {w for w in _core_windows(core, min_ngram, ladder_seqs)
+    win = {nid: {w for w in _core_windows(core, min_ngram)
                  if not prescribed(w)}
            for nid, core in cores.items()}
     nids = sorted(win)
@@ -2159,7 +2141,7 @@ def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
             "target_text": tgt_prop}
 
     def decided(out, key):
-        tally = tally_note(confirmed, vs, lambda x: key in findings(x))
+        tally = tally_note(vs, lambda x: key in findings(x))
         if key in confirmed:
             return {**out, "confirmed": True, "tally": tally}
         return {**out, "advisory": True, "tally": tally,
@@ -2625,10 +2607,9 @@ Fill EVERY field of the structured output: reasoning (brief), independent
 note (one line naming the carrier)."""
 
 
-def gate_family_system(effects=None):
-    """The gate-family prompt; `effects` ({gate id: effect}) is accepted
-    for the caller's convenience — the prompt covers every effect, and the
-    user message names each gate's."""
+def gate_family_system():
+    """The gate-family prompt: it covers every effect; the user message
+    names each gate's."""
     return GATE_FAMILY_SYSTEM
 
 
@@ -2651,7 +2632,7 @@ def check_gate_family(client, edge, src_prop, tgt_prop, sources,
            + ("   (the link's source claim — the cause)" if nid == s_id
               else gating.judge_role(effects.get(nid)))
            for nid, p in sources.items()])
-    system = gate_family_system(effects)
+    system = gate_family_system()
 
     def _vote(_i):
         v = client.structured(kind="qc_gate_family",

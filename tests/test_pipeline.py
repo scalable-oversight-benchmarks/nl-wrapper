@@ -1294,7 +1294,7 @@ def test_register_hints_change_only_with_the_claims(monkeypatch):
     monkeypatch.setattr(qc, "entity_name_warnings", lambda reg, n2s: [])
     monkeypatch.setattr(qc, "entity_cluster_hints", lambda w: {"read": len(reads)})
     monkeypatch.setattr(qc, "conflict_pairs", lambda reg, ids: {"read": len(reads)})
-    d = SimpleNamespace(is_cg=True, evidence_texts={}, _register_fp=None,
+    d = SimpleNamespace(evidence_texts={}, _register_fp=None,
                         entity_register=None, _hints_claims=None, entity_hints={},
                         conflict_hints={}, n2s={}, hyp_id="H", client=None,
                         topic=SimpleNamespace(world="w", hypothesis="h"),

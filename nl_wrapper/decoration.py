@@ -26,7 +26,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from . import annotate, causal_graph, edit_plan, gating, reasons, slots, strands, structure
+from . import annotate, edit_plan, gating, reasons, slots, strands, structure
 from . import calibration as C
 from . import qc as qc_checks
 from .client import warm_wait
@@ -2145,7 +2145,6 @@ class Decoration:
         self.parts_of = {g["target"]: tuple(g["sources"])
                          for g in graph.get("conjunctions") or []
                          if g.get("operator")}
-        self.is_cg = graph.get("schema") == causal_graph.SCHEMA_CAUSAL_GRAPH
         self.gate_keys = {(g["node"], g["source"], g["target"]): g
                           for g in graph.get("gates") or []}
         # gate universes fixed by the graph (co-parent sets exempt
@@ -2329,18 +2328,17 @@ class Decoration:
                                if n["id"] in gl and n["id"] in self.claims
                                and reasons.blurb_eligible(n)
                                and not self.blurbs.get(n["id"]))}
-        if self.is_cg:
-            out["evidence"] = sorted(
-                nid for nid, e in (g.get("evidence") or {}).items()
-                if nid in gl and e.get("p_if") is not None
-                and not (self.evidence_texts.get(nid) or {}).get("text"))
-            out["gate_text"] = sorted(k for k in self.gate_keys
-                                      if not self.gate_texts.get(k))
-            out["constituent"] = sorted(
-                {c["target"] for c in g.get("conjunctions") or []
-                 if c.get("operator") and c["target"] in gl
-                 for s in c["sources"]
-                 if not self.constituent_texts.get((s, c["target"]))})
+        out["evidence"] = sorted(
+            nid for nid, e in (g.get("evidence") or {}).items()
+            if nid in gl and e.get("p_if") is not None
+            and not (self.evidence_texts.get(nid) or {}).get("text"))
+        out["gate_text"] = sorted(k for k in self.gate_keys
+                                  if not self.gate_texts.get(k))
+        out["constituent"] = sorted(
+            {c["target"] for c in g.get("conjunctions") or []
+             if c.get("operator") and c["target"] in gl
+             for s in c["sources"]
+             if not self.constituent_texts.get((s, c["target"]))})
         return {k: v for k, v in out.items() if v}
 
     # ── which member of a flagged pair / set gets rewritten ─────────────
@@ -2516,7 +2514,7 @@ class Decoration:
                 self.relations.pop(k, None)
             self.relations.update(ok)
 
-    def regen_blurbs(self, fb_by_claim, only_by_claim=None):
+    def regen_blurbs(self, fb_by_claim):
         """Regenerate the blurbs of the flagged claims ({claim: feedback
         lines}), one call each in the claim order; every other blurb (the
         ones rewritten before it included) is the used-source context."""
@@ -2569,8 +2567,6 @@ class Decoration:
         changed: a re-read over the same claims (the text phase's, with the
         reports and sources added) would otherwise make pairs judged
         against unchanged claims look unjudged at the end."""
-        if not (self.is_cg or self.evidence_texts):
-            return
         items = self.register_items(gl)
         fp = tuple(sorted(items.items()))
         if fp == self._register_fp and self.entity_register is not None:
@@ -2607,7 +2603,7 @@ class Decoration:
         return [e.name for e in (reg.entities if reg else [])
                 if len(e.mentions) >= 1]
 
-    def regen_evidence(self, fb_by_claim, only_by_claim=None):
+    def regen_evidence(self, fb_by_claim):
         """Regenerate the evidence text of the flagged claims ({claim:
         feedback lines}), one call each in the claim order, with every
         other report (and its source) as context."""
@@ -2726,9 +2722,9 @@ class Decoration:
         if fb["reason"]:
             self.regen_reasons(fb["reason"], only["reason"])
         if fb["blurb"]:
-            self.regen_blurbs(fb["blurb"], only["blurb"])
+            self.regen_blurbs(fb["blurb"])
         if fb["evidence"]:
-            self.regen_evidence(fb["evidence"], only["evidence"])
+            self.regen_evidence(fb["evidence"])
         if fb["gate_text"]:
             self.regen_gate_texts(fb["gate_text"], only["gate_text"])
         if fb["constituent"]:
@@ -3396,9 +3392,9 @@ class Decoration:
             else:
                 self.constituent_texts.update(got)
         if fb["blurb"]:
-            self.regen_blurbs(fb["blurb"], only["blurb"])
+            self.regen_blurbs(fb["blurb"])
         if fb["evidence"]:
-            self.regen_evidence(fb["evidence"], only["evidence"])
+            self.regen_evidence(fb["evidence"])
         return {"reason_regen_claims": sorted(fb["reason"]),
                 "reason_generated": gen_missing,
                 "unwritten_generated": n_unwritten,
@@ -3454,8 +3450,7 @@ class Decoration:
                           + (f" ({len(unre)} unreasoned after per-edge retry)"
                              if unre else ""))
         self._generate_blurbs()
-        if self.is_cg:
-            self._generate_cg_texts()
+        self._generate_cg_texts()
         self.checkpoint("stage2.generated")
 
     def _generate_blurbs(self):
@@ -3668,8 +3663,6 @@ def decorate(client, graph, topic, hyp_id, annotations, reannotate,
         f"${d_claims['cost'] + d_gen['cost'] + d_texts['cost'] + d_final['cost']:.4f}")
     d.checkpoint(point("texts", "end"))
     if extras_out is not None:
-        # the live state, for the whole-graph review (stage 3)
-        extras_out["decoration"] = d
         extras_out.update({"evidence_texts": dict(d.evidence_texts),
                            "gate_texts": dict(d.gate_texts),
                            "constituent_texts": dict(d.constituent_texts)})

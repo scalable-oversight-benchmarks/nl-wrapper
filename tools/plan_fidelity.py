@@ -110,7 +110,7 @@ def check(client, node_id, entry, claim, if_false=""):
     return {"node": node_id, "entry": entry, "claim": claim,
             "changed": [str(c) for c in v.changed or []],
             "note": v.note or "the claim asserts a different fact from its planned material",
-            "confirmed": bool(confirmed), "tally": tally_note(confirmed, vs, departed)}
+            "confirmed": bool(confirmed), "tally": tally_note(vs, departed)}
 
 
 # ── reading a finished run ───────────────────────────────────────────────────
