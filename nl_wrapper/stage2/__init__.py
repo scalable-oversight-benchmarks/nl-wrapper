@@ -33,49 +33,19 @@ from ..stage1 import strands, structure
 from ..util import ThreadPool
 from ..util import pmap as _parallel
 from ..util import trunc as _trunc
+from .common import (  # noqa: F401  (the package's API)
+    EV_SUFFIX,
+    build_glossary,
+    case_fp,
+    duplicate_claims,
+    norm_text,
+    pkey,
+    point,
+    split_advisory,
+    split_judge_errors,
+)
 
 # ── glossary primitives (shared with the annotation stage) ──────────────────
-
-def _norm(s):
-    return " ".join(s.lower().split())
-
-
-def point(phase, event):
-    """A check phase's checkpoint label — a run's start / end point
-    (docs/master-config-plan.md §6): `stage2.claims.round2` after round 2's
-    repairs, `stage2.claims.end` when the claims are frozen; the text
-    phase's end is stage 2's end, `stage2.end`."""
-    if event == "end":
-        return "stage2.end" if phase == "texts" else f"stage2.{phase}.end"
-    return f"stage2.{phase}.round{event}"
-
-
-def build_glossary(annotations, topic, hyp_id):
-    """{claim: its text}: the written claims (`annotations`, {nid: text})
-    and the hypothesis, which is fixed input."""
-    g = dict(annotations)
-    g[hyp_id] = topic.hypothesis
-    return g
-
-
-def duplicate_claims(glossary, order, skip=()):
-    """Claims whose prose is identical (whitespace and case aside) to an
-    EARLIER claim in `order` (the annotation order): identical prose is
-    unrecoverable for a reader. Zero calls — annotation and repair already
-    refuse an exact duplicate at write time, so this is the backstop the
-    claim screens run every round. Returns failure dicts naming the later
-    claim and the earlier one it repeats."""
-    seen, out = {}, []
-    for nid in order:
-        if nid in skip or nid not in glossary:
-            continue
-        k = _norm(str(glossary[nid]))
-        if k in seen:
-            out.append({"check": "duplicate", "node": nid, "same_as": seen[k],
-                        "text": glossary[nid]})
-        else:
-            seen[k] = nid
-    return out
 
 
 # ── cross-round repair memory ───────────────────────────────────────────────
@@ -205,31 +175,6 @@ class _Slots:
         warm_wait(kw.get("system"))
         with self._sem:
             return self._client.structured(**kw)
-
-
-
-def pkey(key):
-    """Render a repair item key (group, ident) for reports."""
-    g, i = key
-    if g == "reason":
-        return f"{g}:{i[0]}->{i[1]}"
-    if isinstance(i, tuple):                  # a gate-text key (gate, s, t)
-        return f"{g}:{i[0]}|{i[1]}->{i[2]}"
-    return f"{g}:{i}"
-
-
-def _split_gate_errors(fails):
-    """Judge-call failures (kind='gate_error') are reported, never
-    repaired — they say nothing about the text under test."""
-    errs = [f for f in fails if f.get("kind") == "gate_error"]
-    return [f for f in fails if f.get("kind") != "gate_error"], errs
-
-
-def _split_advisory(fails):
-    """Unconfirmed magnitude flags (advisory=True, see qc.check_factors)
-    are reported, never repaired, never issue-counted."""
-    adv = [f for f in fails if f.get("advisory")]
-    return [f for f in fails if not f.get("advisory")], adv
 
 
 # ── repair routes: one failure dict -> [(item key, kind, feedback line)] ────
@@ -384,7 +329,7 @@ def _route_blurb_variety(d, f):
     nid = d.vbase(later)
     if nid not in d.claims:
         return []
-    if later.endswith(_EV_SUFFIX):
+    if later.endswith(EV_SUFFIX):
         return [(("evidence", nid), f"variety:{other}",
                  f"- your observation for {nid} shares the instrument or "
                  f"wording {f['phrase']!r} with another entry ({other}) — "
@@ -1175,7 +1120,7 @@ def _iso_fp(d, k, gl):
     these"), so a rewrite anywhere can change its verdict (user,
     2026-11-05; it was the claim, its ancestors and its linked partners) —
     and the register's hints handed to its judgment."""
-    return (_case(gl), tuple(sorted(_iso_hints(d).get(k, {}).items())))
+    return (case_fp(gl), tuple(sorted(_iso_hints(d).get(k, {}).items())))
 
 
 def _iso_hints(d):
@@ -1392,11 +1337,6 @@ _ITEM_CLAIMS = {
 # (tests/test_fingerprints.py holds every check to this). Texts fixed for a
 # run (the topic's plan notes and overlap notes) are left out.
 
-def _case(gl):
-    """Every claim of the case: the judges whose prompt lists them all
-    (isolation, edge, mechanism, credence, observation)."""
-    return tuple(sorted(gl.items()))
-
 
 def _reports(d):
     """Every report on file as the observation judge reads it: its claim,
@@ -1603,7 +1543,7 @@ TEXT_GATES = (
           fkey=_pair,
           # every claim rides in the judge's system prompt (the
           # screening-off question)
-          fp=lambda d, k, gl: (_case(gl), d.relations.get(k)),
+          fp=lambda d, k, gl: (case_fp(gl), d.relations.get(k)),
           route=_route_edge,
           enabled=lambda d: bool(d.relations)),
     # each link account against its two claims as stated: a nearby version
@@ -1616,7 +1556,7 @@ TEXT_GATES = (
                                   if k[0] in gl and k[1] in gl},
           fkey=_pair,
           # every claim and the setting ride in the judge's system prompt
-          fp=lambda d, k, gl: (_case(gl), getattr(d.topic, "world", None),
+          fp=lambda d, k, gl: (case_fp(gl), getattr(d.topic, "world", None),
                                d.relations.get(k)),
           route=_route_mechanism,
           enabled=lambda d: bool(d.relations)),
@@ -1642,7 +1582,7 @@ TEXT_GATES = (
                                   if b and nid in gl},
           fkey=lambda f: f.get("node"),
           # every claim and the setting ride in the judge's system prompt
-          fp=lambda d, k, gl: (_case(gl), getattr(d.topic, "world", None),
+          fp=lambda d, k, gl: (case_fp(gl), getattr(d.topic, "world", None),
                                d.blurbs.get(k)),
           route=_route_credence,
           enabled=lambda d: bool(d.blurbs)),
@@ -1670,7 +1610,7 @@ TEXT_GATES = (
           # the whole case: every claim and every report's source and
           # observation, its own included — a rewritten report can change
           # the verdict on another (a shared source, a presupposition)
-          fp=lambda d, k, gl: (_case(gl), _reports(d)),
+          fp=lambda d, k, gl: (case_fp(gl), _reports(d)),
           route=_route_observation,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair
@@ -1792,8 +1732,6 @@ class _Det:
     route: object
     warnings: object = None
 
-
-_EV_SUFFIX = "/evidence"
 
 STEP1_DETS = (
     # identical claim prose (the annotation-order later one is rewritten)
@@ -2298,7 +2236,7 @@ class Decoration:
 
     @staticmethod
     def vbase(k):
-        return k[:-len(_EV_SUFFIX)] if k.endswith(_EV_SUFFIX) else k
+        return k[:-len(EV_SUFFIX)] if k.endswith(EV_SUFFIX) else k
 
     def variety_all(self):
         """The variety net over blurbs + observations, minus pairs that are
@@ -2306,7 +2244,7 @@ class Decoration:
         claim's subject by construction — no cross-claim correlation), and
         minus names an entry takes from its own claim or a linked one."""
         src = dict(self.blurbs)
-        src.update({f"{nid}{_EV_SUFFIX}": v["observation"]
+        src.update({f"{nid}{EV_SUFFIX}": v["observation"]
                     for nid, v in self.evidence_texts.items()})
         # each entry's own subject: its claim and the claims linked to it
         own = {k: [self.glossary.get(x, "") for x in
@@ -2778,8 +2716,8 @@ class Decoration:
             if g.name in MEASURE_ONLY_GATES:
                 fails = [x for f in fails for x in _measure_only(f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
-            fails, errs = _split_gate_errors(fails)
-            fails, adv = _split_advisory(fails)
+            fails, errs = split_judge_errors(fails)
+            fails, adv = split_advisory(fails)
             fails = [{**f, "final_pass": True} for f in fails]
             adv = [{**f, "final_pass": True} for f in adv]
             again = {_hk(k) for k in ks}
@@ -2869,8 +2807,8 @@ class Decoration:
             if g.name in MEASURE_ONLY_GATES:
                 fails = [x for f in fails for x in _measure_only(f)]
             self.mark_judged(g, ks, fails, gl, passed_only=True)
-            fails, errs = _split_gate_errors(fails)
-            fails, adv = _split_advisory(fails)
+            fails, errs = split_judge_errors(fails)
+            fails, adv = split_advisory(fails)
             out[g.report_key] = {"checked": len(ks), "failures": fails,
                                  "advisory": adv, "gate_errors": errs,
                                  "keys": list(ks)}
