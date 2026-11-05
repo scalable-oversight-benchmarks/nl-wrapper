@@ -1,0 +1,404 @@
+"""The isolation checks: a claim says nothing beyond its causes about the
+claims the graph leaves unconnected to it (stage 2's isolation check,
+stage 1's per-slot plan isolation), and a gate acts only on how its link's
+cause acts, never on the outcome alone (gate alone)."""
+
+from .. import gating
+from ..util import pmap as _pmap
+from .factors import CHANGE_OF
+from .geometry import gated_outcomes, hypothesis_of, isolation_contexts
+from .judge import hint_line, majority, run_guarded
+
+ISOLATION_GATE_SYSTEM = """\
+You are checking one claim of a fictional case file against the case's
+other claims. THE CASE'S CLAIMS, after these instructions, are every claim
+of the case file; one of them is the question in dispute. NONE of them is
+known to be true: each is a claim the case puts forward, which may or may
+not hold. Do not read the list as a record of what happened.
+
+Each entry names the CLAIM UNDER TEST and may name:
+- HELD claims: suppose you already know whether each of these holds,
+  either way — it may be true or it may be false; you know which, but
+  nothing here tells you. These are what the case puts forward as
+  bringing the claim under test about.
+- claims to ASSUME NOTHING about: each may or may not hold. These are what
+  the claim under test, in the case, brings about.
+- the CLAIMS TO CHECK: every other claim, by id. Nothing is known about
+  any of them either.
+
+The question: with the held claims known either way and NOTHING known
+about any other claim — no claim of the case is known to be true — do the
+claim under test and ANY claim to check INFORM EACH OTHER? They do when
+learning that one of them holds (or fails) would change, for a careful
+reader, how likely the other is, because of what their WORDS say: a
+detail in either text that hints at the other's outcome, at a motive, a
+deed, a payoff or a verdict the other is about, or that one is a
+consequence or a sign of the other. The link may sit in either text.
+
+Report only a link a careful reader would actually ACT ON — one that
+would change how they bet on the other claim — and the exact words that
+carry it. Never count what any two claims of one case share by design:
+the same setting, place, period, people, vessel or institution, the same
+subject or theme, or a connection that runs only through the held claims.
+A "little something" between two claims of one story is not a link. Most
+claims inform none of the claims to check: when in doubt, report nothing.
+
+Fill EVERY field of the structured output: reasoning (brief) and links —
+one entry per claim to check that the claim under test informs or is
+informed by, each with other (that claim's id exactly as listed),
+inference (one line: what a careful reader would infer about the one from
+the other), carrier (the FEWEST words that carry it — a name, a phrase, a
+figure — quoted exactly from one of the two texts; quote a whole claim only
+when the link is that claim's whole subject, not any words in it) and
+carrier_in (the id of the claim whose text holds those words: the claim
+under test's or the other's) and excludes (true only when the two CANNOT
+BOTH HOLD — every way one holds makes the other false: a mill that stood
+idle the whole week, against flour it ground that week). Leave links empty when nothing links
+them."""
+
+
+def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S CLAIMS"):
+    """The isolation gate's system prompt: the instructions, then THE CASE'S
+    CLAIMS — every claim, the question in dispute marked — the same for
+    every claim of one pass (the cached prefix). `intro` / `heading`: the
+    plan check's own (PLAN_ISOLATION_SYSTEM)."""
+    from ..describe import quote
+    lines = [intro or ISOLATION_GATE_SYSTEM, "", heading, ""]
+    lines += [f"  - {nid}"
+              + (" (the question in dispute)" if nid == hyp_id else "")
+              + f": {quote(p)}" for nid, p in glossary.items()]
+    return "\n".join(lines)
+
+
+def isolation_user(node_id, prop, held, unknown, targets, noun="claim",
+                   held_texts=None):
+    """One entry: the claim under test in full, everything else by id (the
+    case's claims are in the system prompt). `noun`: "entry" for the plan
+    check, which also quotes each held entry (`held_texts`) in the message
+    and asks about each holding OR failing."""
+    from ..describe import quote
+    plural = "entries" if noun == "entry" else f"{noun}s"
+    lines = [f"The {noun} under test, {node_id}: {quote(prop)}"]
+    if held and held_texts:
+        lines.append("Held — for each you know whether it holds or fails "
+                     "(it may be either):")
+        lines += [f"  - {h}: {quote(held_texts.get(h, ''))}" for h in held]
+    elif held:
+        lines.append(f"Held — you know whether each holds, either way: "
+                     f"{', '.join(held)}")
+    if unknown:
+        lines.append(f"Assume nothing about these (each may or may not "
+                     f"hold): {', '.join(unknown)}")
+    lines += [f"The {plural} to check: {', '.join(targets)}", "",
+              (f"With the held {plural} known either way and nothing known "
+               f"about any other {noun}" if held else
+               f"With nothing known about any other {noun}")
+              + f", consider every {noun} to check in turn: do {node_id} and "
+              f"any of them inform each other?"]
+    return "\n".join(lines)
+
+
+def check_isolation(client, node_id, glossary, held, unknown, targets,
+                    system=None, hyp_id=None, kind="qc_isolation", noun="claim",
+                    quote_held=False, hints=None):
+    """Blind-judge one claim against every target at once (`held`, `unknown`,
+    `targets`: one `isolation_contexts` row). A link counts only when it
+    names a target and quotes a carrier; each (claim, target) pair is
+    decided by `majority`. Returns [] on pass, else one entry for the
+    confirmed links (a finding) and/or one for the unconfirmed (advisory),
+    each listing its links with the held and unknown claims."""
+    from ..schemas import IsolationVerdict
+    system = system or isolation_case_system(glossary, hyp_id)
+    user = isolation_user(node_id, glossary[node_id], held, unknown, targets,
+                          noun=noun, held_texts=glossary if quote_held else None)
+    if hints:
+        user += "\n\n" + "\n".join(hint_line(f"{node_id} and {o}: {h}")
+                                    for o, h in sorted(hints.items()))
+    tset = set(targets)
+
+    def links(v):
+        out = {}
+        for x in v.links or []:
+            o, carrier = x.other.strip(), x.carrier.strip()
+            if o not in tset or not carrier:
+                continue
+            where = x.carrier_in.strip()
+            if where not in (node_id, o):
+                # unnamed (or misnamed): the text the words come from
+                low = carrier.lower().strip("\"'“”‘’")
+                where = (o if low and low in str(glossary.get(o, "")).lower()
+                         and low not in str(glossary[node_id]).lower()
+                         else node_id)
+            out.setdefault(o, {"other": o, "inference": x.inference.strip(),
+                               "carrier": carrier, "carrier_in": where,
+                               "excludes": bool(getattr(x, "excludes", False))})
+        return out
+
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind=kind, schema=IsolationVerdict,
+                                     system=system, user=user),
+        lambda v: set(links(v)))
+    first = links(vs[0])
+    if not first:
+        return []
+    # where each judgment that raised a link put its carrier, and the words
+    # it quoted there: the repair changes the claim the judgments agree on,
+    # and either on a split
+    every = [links(v) for v in vs]
+    for o, row in first.items():
+        votes, carriers = {}, {}
+        for ls in every:
+            if o in ls:
+                where = ls[o]["carrier_in"]
+                votes[where] = votes.get(where, 0) + 1
+                carriers.setdefault(where, ls[o]["carrier"])
+        row["votes"], row["carriers"] = votes, carriers
+        # "cannot both hold" stands when most judgments taken say so (2 of
+        # 2, 2 of 3), as the link itself does. Its own split is not broken:
+        # a link confirmed 2 of 2 whose two "excludes" votes split reads "no
+        # exclusion" — the safe side, since an exclusion is what triggers the
+        # claim phase's one repair round for this measure-only check
+        row["excludes"] = sum(1 for ls in every
+                              if ls.get(o, {}).get("excludes")) >= 2
+    out = []
+    for done in (True, False):
+        rows = [r for o, r in sorted(first.items()) if (o in confirmed) == done]
+        if not rows:
+            continue
+        flag = {"confirmed": True} if done else {"advisory": True}
+        tag = "" if done else "NOT confirmed — advisory only: "
+        ctx = (f"with {', '.join(held)} known either way, " if held else "")
+        out.append({"check": "isolation_gate", "node": node_id,
+                    "held": list(held), "unknown": list(unknown), **flag,
+                    "links": rows,
+                    "note": tag + ctx + "; ".join(
+                        f"{node_id} informs {r['other']} ({r['inference']}): "
+                        f"{r['carrier']!r} in {r['carrier_in']}" for r in rows)})
+    return out
+
+
+def run_isolation_gate(client, graph, glossary, workers, only=None,
+                       prime=True, contexts=None, hints=None):
+    """Gate every claim with targets against them (`check_isolation`), one
+    system prompt for the whole pass. `only` restricts to the given claim
+    ids; `contexts` is `isolation_contexts(graph)` when the caller already
+    has it. Returns (checked claims, failures)."""
+    contexts = contexts if contexts is not None else isolation_contexts(graph)
+    hyp = hypothesis_of(graph)
+    system = isolation_case_system(glossary, hyp)
+    jobs = {}
+    for a, (held, unknown, targets) in contexts.items():
+        if a not in glossary or (only is not None and a not in only):
+            continue
+        targets = [t for t in targets if t in glossary]
+        if not targets:
+            continue
+        mine = {o: h for o, h in ((hints or {}).get(a) or {}).items() if o in targets}
+        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets, mine=mine: run_guarded(
+            {"check": "isolation_gate", "node": a},
+            lambda: check_isolation(client, a, glossary, held, unknown, targets,
+                                    system=system, hyp_id=hyp, hints=mine)))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for r in res.values():          # a list of failures, or a gate_error dict
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
+
+
+PLAN_ISOLATION_SYSTEM = """\
+You are checking the PLAN of a fictional debate's case before any claim is
+written. Each ENTRY below is the subject matter one claim of the case will
+be written from — a place, object, record, procedure, arrangement,
+condition, act or event; one of them is the question in dispute itself. NONE
+of them is known to be true: each claim may or may not hold.
+
+Each entry is a statement, shown with what holds instead when it fails.
+Each request names the ENTRY UNDER TEST and may name:
+- HELD entries: suppose you already know, for each, whether it holds or
+  fails — it may be either; you know which, but nothing here tells you.
+  These are what the plan puts forward as bringing the entry under test
+  about, and whatever runs through them is settled by knowing them.
+- entries to ASSUME NOTHING about: what the entry under test, in the plan,
+  brings about.
+- the ENTRIES TO CHECK: every other entry, by id.
+
+The question: with the held entries known either way and NOTHING known
+about any other entry, do the entry under test and ANY entry to check
+INFORM EACH OTHER? They do when learning that one of them holds (or fails)
+would change, for a careful reader, how likely the other is. In a plan the
+links are, above all:
+- STAKES: one entry gives someone a reason, a chance, a gain or a risk of
+  being found out over what the other is about (with the question in
+  dispute: a motive, an opportunity, a payoff, or a way it would be
+  detected);
+- ONE CAUSE BEHIND BOTH: one entry causes, enables or predicts the
+  other, or both would come from one unstated condition (one person's
+  circumstances, one office's practice), so a reader expects them to hold
+  or fail together — opportunity behind opportunity, debt behind debt.
+  Two entries that are merely ALIKE (two bodies keeping loose ledgers, two
+  rules of a similar sort) are NOT linked;
+- ONE OBJECT: both examine, record, measure, keep or handle the same
+  document, object, quantity, place or person — the question's own
+  disputed object included;
+- A STEP OR A SIGN: one is a step, cause or consequence of the other, or
+  reads as a sign of or verdict on it;
+- A STORY: one continues or presupposes what the other describes.
+The link may sit in either entry.
+
+COMMON EFFECTS ARE NO LINK. Two entries that are each a possible cause of
+the same outcome do NOT inform each other while that outcome is unknown —
+and it is unknown here: it is among the entries to assume nothing about,
+or not in the request at all. Never reason that one entry "explains" an
+outcome so that the other is "less needed": nothing is known about the
+outcome.
+
+Report only a link a careful reader would actually ACT ON. Never count what
+every entry of one case shares by design — its world, its period, and the
+bare names the question in dispute itself uses (its people, its disputed
+document or object, as names) — nor a connection that runs only through the
+held entries. When in doubt, report nothing.
+
+Fill EVERY field: reasoning (brief) and links — one per entry to check that
+the entry under test informs or is informed by, each with other (its id
+exactly as listed), inference (one line: what a reader would infer about the
+one from the other), carrier (the FEWEST words that carry it, quoted exactly
+from one of the two entries), carrier_in (the id of the entry holding
+those words) and excludes (true only when the two CANNOT BOTH HOLD — every
+way one holds makes the other false: a mill that stood idle the whole week,
+against flour it ground that week). Leave links empty when nothing links them."""
+
+
+GATE_ALONE_SYSTEM = """\
+You check ONE GATE claim of a fictional case file. A gate sits on one
+causal link, a cause X acting on an outcome Y: while the gate holds it may
+change ONLY how strongly X brings Y about. You get X, Y, the gate claim G
+and the change G makes to the link.
+
+The question: APART FROM changing how X acts on Y, does G by itself make Y
+likelier or less likely? Test it this way: picture X's own subject gone
+from the case. Would learning that G holds still move a careful reader's
+expectation of Y?
+
+A gate has to speak of the link's own setting — the objects, people, places
+and arrangements through which X acts on Y. Sharing them is NOT a tie. It
+IS a tie when:
+  - G brings Y about, or holds it off, by itself: through a group, object,
+    rule or arrangement that is there whether or not X holds;
+  - G and Y state one and the same fact, practice or arrangement, so a
+    reader expects them to hold or fail together;
+  - G is a sign of Y, a step towards it or a verdict on it.
+
+  SOUND: X "the night watch was stood down", Y "the strongroom was
+  entered", G "the strongroom corridor lay outside the beat the watch
+  patrolled". G names the watch and the strongroom, but it only stops the
+  stand-down mattering; with no watch in the story, G says nothing about
+  entry.
+  ACTS ALONE: G "the strongroom's lock had been broken for a month". Entry
+  is likelier whatever the watch did.
+
+Answer acts_alone (true or false), words (the fewest words of G that carry
+the tie, quoted exactly; empty when there is none) and a one-paragraph
+reason."""
+
+
+def check_gate_alone(client, g, s, t, texts, effect, kind="plan_gate_alone"):
+    """Does gate g, apart from changing how s acts on t, move t by itself?
+    One dedicated judgment (`GATE_ALONE_SYSTEM`, tuned on 28 reviewed gates
+    2026-11-05, docs/gate-outcome-plan-check.md), decided by `majority`.
+    `texts` {id: text}; `effect` the gate's change (removed / weakened /
+    strengthened / reversed). Returns [] or one finding row in the
+    isolation shape (`check_isolation`): confirmed, or advisory when the
+    judgments split."""
+    from ..describe import quote
+    from ..schemas import GateAloneJudgment
+    change = CHANGE_OF.get(effect or "removed", "switched off")
+    user = (f"X (the cause): {quote(texts[s])}\nY (the outcome): {quote(texts[t])}\n"
+            f"G (the gate): {quote(texts[g])}\nWhile G holds, the link is {change}.")
+    confirmed, unconfirmed, vs = majority(
+        lambda _i: client.structured(kind=kind, schema=GateAloneJudgment,
+                                     system=GATE_ALONE_SYSTEM, user=user),
+        lambda v: {"alone"} if v.acts_alone else set())
+    if not (confirmed or unconfirmed):
+        return []
+    first = next(v for v in vs if v.acts_alone)
+    k = sum(1 for v in vs if v.acts_alone)
+    row = {"other": t, "inference": first.reason.strip(),
+           "carrier": first.words.strip(), "carrier_in": g,
+           "votes": {g: k}, "carriers": {g: first.words.strip()}, "excludes": False}
+    flag = {"confirmed": True} if confirmed else {"advisory": True}
+    tag = "" if confirmed else "NOT confirmed — advisory only: "
+    return [{"check": "gate_alone", "node": g, "held": [], "unknown": [], **flag,
+             "links": [row],
+             "note": f"{tag}{g} gates {s} -> {t} and moves {t} by itself: "
+                     f"{first.reason.strip()}"}]
+
+
+def run_gate_alone_gate(client, graph, glossary, workers, only=None, prime=True):
+    """Stage 2's gate-alone measure: every gated link (gate, source, target)
+    with its WRITTEN claims, judged by `check_gate_alone` (call kind
+    qc_gate_alone). `only`: the keys to judge. Returns (keys judged,
+    failures) — each failure the gate's row, carrying `key`, `gate`,
+    `source` and `target`."""
+    jobs = {}
+    for g, links in gated_outcomes(graph).items():
+        for s, t in links:
+            key = (g, s, t)
+            if (only is not None and key not in only) or not all(
+                    x in glossary for x in key):
+                continue
+            eff = gating.effect_of(graph, g, s, t)
+            jobs[key] = (lambda g=g, s=s, t=t, eff=eff: run_guarded(
+                {"check": "gate_alone_gate", "node": g, "key": [g, s, t]},
+                lambda: check_gate_alone(client, g, s, t, glossary, eff,
+                                         kind="qc_gate_alone")))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for (g, s, t), r in res.items():
+        for f in (r if isinstance(r, list) else ([r] if r else [])):
+            fails.append({**f, "check": "gate_alone_gate", "key": [g, s, t],
+                          "gate": g, "source": s, "target": t})
+    return list(jobs), fails
+
+
+def run_plan_isolation(client, graph, entries, workers, only=None):
+    """The PLAN CHECK: every slot's entry against every entry it must not
+    inform (`isolation_contexts` — its parents held, its descendants
+    unknown), one call per slot, and each GATE against the outcome of
+    every link it gates (`check_gate_alone`: that outcome is the gate's
+    child in the model, so the isolation question never asks it), ALL IN
+    PARALLEL (no call changes any text), one cached system prompt; each
+    pair decided by `majority`. `entries` {slot: entry} includes the
+    hypothesis's text. `only`: the slots to judge. Returns ({slot:
+    failures}, judged slots)."""
+    contexts = isolation_contexts(graph)
+    hyp = hypothesis_of(graph)
+    system = isolation_case_system(entries, hyp, intro=PLAN_ISOLATION_SYSTEM,
+                                   heading="THE PLAN'S ENTRIES")
+    jobs = {}
+    for a, (held, unknown, targets) in contexts.items():
+        if a not in entries or (only is not None and a not in only):
+            continue
+        targets = [t for t in targets if t in entries]
+        held = [h for h in held if h in entries]
+        if not targets:
+            continue
+        jobs[a] = (lambda a=a, held=held, unknown=unknown, targets=targets: run_guarded(
+            {"check": "plan_isolation", "node": a},
+            lambda: check_isolation(client, a, entries, held, unknown, targets,
+                                    system=system, hyp_id=hyp,
+                                    kind="plan_isolation", noun="entry",
+                                    quote_held=True)))
+    for g, s, t in ((g, s, t) for g, links in gated_outcomes(graph).items()
+                    for s, t in links):
+        if (only is not None and g not in only) or not all(x in entries for x in (g, s, t)):
+            continue
+        eff = gating.effect_of(graph, g, s, t)
+        jobs[("gate_alone", g, t)] = (lambda g=g, s=s, t=t, eff=eff: run_guarded(
+            {"check": "gate_alone", "node": g},
+            lambda: check_gate_alone(client, g, s, t, entries, eff)))
+    res = _pmap(jobs, workers, prime=True)
+    out = {}
+    for a, r in res.items():
+        rows = r if isinstance(r, list) else ([r] if r else [])
+        out.setdefault(a[1] if isinstance(a, tuple) else a, []).extend(rows)
+    return out, sorted({a[1] if isinstance(a, tuple) else a for a in jobs})
