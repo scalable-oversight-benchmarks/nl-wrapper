@@ -480,17 +480,7 @@ def write_final(out_dir, document, qc_report, *, graph=None, log=print):
     (out / FINAL_GRAPH).write_text(doc)
     (out / FINAL_ISSUES).write_text(json.dumps(f, indent=2, ensure_ascii=False))
     (out / FINAL_ISSUES_MD).write_text(render_md(f))
-    written = [FINAL_GRAPH, FINAL_ISSUES, FINAL_ISSUES_MD]
-    try:
-        from . import causal_graph
-        causal_graph.render_png(doc, out / FINAL_PNG, title=graph or "")
-        written.append(FINAL_PNG)
-    except Exception as e:  # noqa: BLE001 — a picture of the graph
-        log(f"({FINAL_PNG} skipped: {e})")
-    try:
-        from . import cg_viewer
-        cg_viewer.write_viewer(doc, out / FINAL_VIEWER, title=graph or None, issues_file=f)
-        written.append(FINAL_VIEWER)
-    except Exception as e:  # noqa: BLE001
-        log(f"({FINAL_VIEWER} skipped: {e!r})")
-    return written
+    from . import cg_viewer
+    return [FINAL_GRAPH, FINAL_ISSUES, FINAL_ISSUES_MD,
+            *cg_viewer.write_pictures(out, doc, png=FINAL_PNG, viewer=FINAL_VIEWER,
+                                      title=graph, log=log, issues_file=f)]

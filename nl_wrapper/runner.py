@@ -186,7 +186,6 @@ def place_start(cfg, log):
 def write_run_files(out, res, log=print):
     """The run folder's files from a finished stage 2. Returns their names.
     Pictures never fail a run."""
-    from . import causal_graph
     out, written = Path(out), []
     if res.get("qc") is not None:
         (out / L.QC_REPORT_FILE).write_text(json.dumps(res["qc"], indent=2, default=str))
@@ -195,18 +194,10 @@ def write_run_files(out, res, log=print):
         return written
     (out / DOCUMENT_FILE).write_text(res["document"])
     written.append(DOCUMENT_FILE)
-    try:
-        causal_graph.render_png(res["document"], out / L.GRAPH_PNG_FILE, title=out.name)
-        written.append(L.GRAPH_PNG_FILE)
-    except Exception as e:  # noqa: BLE001
-        log(f"(causal-graph.png skipped: {e!r})")
-    try:
-        from . import cg_viewer
-        cg_viewer.write_viewer(res["document"], out / L.VIEWER_FILE, title=out.name,
-                               qc_report=res.get("qc"))
-        written.append(L.VIEWER_FILE)
-    except Exception as e:  # noqa: BLE001
-        log(f"(viewer.html skipped: {e!r})")
+    from . import cg_viewer
+    written += cg_viewer.write_pictures(out, res["document"], png=L.GRAPH_PNG_FILE,
+                                        viewer=L.VIEWER_FILE, title=out.name, log=log,
+                                        qc_report=res.get("qc"))
     if res.get("qc") is not None:
         from . import issues
         written += issues.write_final(out, res["document"], res["qc"], graph=out.name, log=log)
@@ -376,9 +367,7 @@ def main(argv=None, *, relaunch=None):
             return 0
         if cfg.run.detach:
             return detach(cfg, args, relaunch)
-        for extra in ("/opt/homebrew/bin", str(Path.home() / ".local" / "bin")):
-            if extra not in os.environ.get("PATH", "").split(os.pathsep):
-                os.environ["PATH"] = extra + os.pathsep + os.environ.get("PATH", "")
+        ensure_tool_path()
         summary = execute(cfg, log=lambda m: print(m, flush=True))
     except ConfigError as e:
         print(str(e), file=sys.stderr)
@@ -408,18 +397,8 @@ def main_set(args, relaunch=None):
     if sc.detach and not args.detach_child:
         out = Path(sc.out)
         out.mkdir(parents=True, exist_ok=True)
-        log = out / L.SET_LOG_FILE
-        cmd = (relaunch or [sys.executable, "-u", "-m", "nl_wrapper"]) + [
-            str(Path(args.config).resolve()), *[x for s in args.sets for x in ("--set", s)],
-            "--detach-child"]
-        with open(log, "ab") as fh:
-            proc = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
-                                    stdin=subprocess.DEVNULL, start_new_session=True)
-        print(f"detached: pid {proc.pid}, log {log}")
-        return 0
-    for extra in ("/opt/homebrew/bin", str(Path.home() / ".local" / "bin")):
-        if extra not in os.environ.get("PATH", "").split(os.pathsep):
-            os.environ["PATH"] = extra + os.pathsep + os.environ.get("PATH", "")
+        return relaunch_detached(args, out / L.SET_LOG_FILE, ["--detach-child"], relaunch)
+    ensure_tool_path()
     summary = set_runner.execute_set(sc, log=lambda m: print(m, flush=True))
     print(f"\n=== set: {summary['ok']} of {len(summary['graphs'])} graph(s) done, "
           f"{summary['failed']} failed, {summary['calls']} calls, "
@@ -432,12 +411,27 @@ def detach(cfg, args, relaunch=None):
     session that started it), logging to <out>/runner.log."""
     out = Path(cfg.run.out)
     out.mkdir(parents=True, exist_ok=True)
-    log = out / L.RUNNER_LOG_FILE
+    return relaunch_detached(args, out / L.RUNNER_LOG_FILE, ["--set", "run.detach=false"],
+                             relaunch)
+
+
+def relaunch_detached(args, log, extra, relaunch=None):
+    """Run this command again in a session of its own (it survives the
+    terminal or the session that started it), with `extra` arguments,
+    its output appended to `log`."""
     cmd = (relaunch or [sys.executable, "-u", "-m", "nl_wrapper"]) + [
         str(Path(args.config).resolve()), *[x for s in args.sets for x in ("--set", s)],
-        "--set", "run.detach=false"]
+        *extra]
     with open(log, "ab") as fh:
         proc = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, start_new_session=True)
     print(f"detached: pid {proc.pid}, log {log}")
     return 0
+
+
+def ensure_tool_path():
+    """Homebrew's and the user's local bin on PATH (the claude-code backend
+    finds its CLI there when the runner starts from a bare environment)."""
+    for extra in ("/opt/homebrew/bin", str(Path.home() / ".local" / "bin")):
+        if extra not in os.environ.get("PATH", "").split(os.pathsep):
+            os.environ["PATH"] = extra + os.pathsep + os.environ.get("PATH", "")

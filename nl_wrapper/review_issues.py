@@ -646,19 +646,7 @@ def write_final_pictures(out, *, title=None, log=print):
     gpath, ipath = out / issues.FINAL_GRAPH, out / issues.FINAL_ISSUES
     if not (gpath.exists() and ipath.exists()):
         return []
-    doc, f = gpath.read_text(), json.loads(ipath.read_text())
-    written = []
-    try:
-        from . import causal_graph
-        causal_graph.render_png(doc, out / issues.FINAL_PNG, title=title or "")
-        written.append(issues.FINAL_PNG)
-    except Exception as e:  # noqa: BLE001 — a picture of the graph
-        log(f"({issues.FINAL_PNG} skipped: {e})")
-    try:
-        from . import cg_viewer
-        cg_viewer.write_viewer(doc, out / issues.FINAL_VIEWER, title=title or None,
-                               issues_file=f)
-        written.append(issues.FINAL_VIEWER)
-    except Exception as e:  # noqa: BLE001
-        log(f"({issues.FINAL_VIEWER} skipped: {e!r})")
-    return written
+    from . import cg_viewer
+    return cg_viewer.write_pictures(out, gpath.read_text(), png=issues.FINAL_PNG,
+                                    viewer=issues.FINAL_VIEWER, title=title, log=log,
+                                    issues_file=json.loads(ipath.read_text()))

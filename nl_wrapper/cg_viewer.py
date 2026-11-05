@@ -1067,6 +1067,30 @@ def write_viewer(source, out, title=None, layout_name="tree", qc_report=None,
     return out
 
 
+def write_pictures(out, document, *, png=None, viewer=None, title=None, log=print,
+                   **viewer_kw):
+    """The pictures of a document in folder `out`: the graph's PNG (file
+    name `png`) and the viewer page (`viewer`; `viewer_kw` go to
+    `write_viewer`, e.g. the QC report or the issues file). Either may be
+    None. A picture never fails a run: one that cannot be drawn is logged
+    and skipped. Returns the names written."""
+    from . import causal_graph
+    out, written = Path(out), []
+    if png:
+        try:
+            causal_graph.render_png(document, out / png, title=title or "")
+            written.append(png)
+        except Exception as e:  # noqa: BLE001 — a picture of the graph
+            log(f"({png} skipped: {e!r})")
+    if viewer:
+        try:
+            write_viewer(document, out / viewer, title=title or None, **viewer_kw)
+            written.append(viewer)
+        except Exception as e:  # noqa: BLE001
+            log(f"({viewer} skipped: {e!r})")
+    return written
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Interactive viewer for a decorated causal-graph document.")

@@ -4184,13 +4184,13 @@ def write_outputs(out, res, *, title=None):
                                    res.get("markdown")).items():
         (out / name).write_text(text)
     (out / L.QC_REPORT_FILE).write_text(json.dumps(res["qc_report"], indent=2, default=str))
-    try:
-        from . import cg_viewer
-        cg_viewer.write_viewer(res["document"], out / L.VIEWER_FILE, title=title or out.name)
-    except Exception as e:  # noqa: BLE001
-        print(f"viewer.html skipped: {e!r}", flush=True)
-    review_issues.write_final_pictures(out, title=title or out.name,
-                                       log=lambda m: print(m, flush=True))
+    from . import cg_viewer
+
+    def log(m):
+        print(m, flush=True)
+    cg_viewer.write_pictures(out, res["document"], viewer=L.VIEWER_FILE,
+                             title=title or out.name, log=log)
+    review_issues.write_final_pictures(out, title=title or out.name, log=log)
 
 
 def review_folder(folder, client, *, out=None, seed=0, report_only=False,
