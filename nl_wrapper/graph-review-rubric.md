@@ -451,6 +451,19 @@ conclude.
   Cause-order inversions (an outcome's causes read in one order and
   numbered in another) appear here as advisories: the pipeline records
   them by design rather than repairing them, and they are yours to judge.
+  Judge one from the CLAIMS: read each cause's claim and ask which, by
+  what it states, a juror would expect to move the outcome more. Never
+  from the link texts: those were written to their numbers, so they always
+  read in the numbers' order, and "the accounts track the numbers" answers
+  nothing. When the claims rank the causes against their numbers, fix the
+  numbers (`swap_weights`, or `shift_weight` on one link); numbers come
+  first (B2).
+  An isolation entry ("with x, y known either way, a informs b") holds the
+  named claims FIXED, true or false, and asks whether a still tells the
+  judge anything about b. A drawn chain through a held claim is cut, so
+  "the chain a -> x -> b carries it" is no reason to dismiss it: what
+  remains is a tie the links do not carry (one claim presupposing what the
+  other states, one fact read twice). Judge that tie.
   For every entry, ENDORSE it (then you may act on it) or DISMISS it, with a
   reason. A finding that ties claims of different branches is edited only
   by a claim edit (`rewrite_claim` or `replace_fact`) on the claim whose

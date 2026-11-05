@@ -175,12 +175,26 @@ def _principal(issue):
     return ids or {x["id"] for x in issue["items"]}
 
 
+#: kinds that are two readings of ONE defect when they name the same link
+#: (Port Eldin, 2026-11-05: n10->n9 came out twice, a missing mechanism from
+#: the check and the last cold review, "underdescribed" from the round — the
+#: link only works on a fact nobody states)
+_ONE_DEFECT = {frozenset(("missing_mechanism", "underdescribed"))}
+
+
+def _links_of(issue):
+    return {x["id"] for x in issue["items"] if x["type"] == "link"}
+
+
 def _same_defect(a, b):
     """One defect: the same kind, and the same items, a principal item in
     common (a link, gate, part or report; else a claim), or one's items all
-    among the other's (a gate finding naming only the gate claim)."""
+    among the other's (a gate finding naming only the gate claim). Two
+    kinds that read one defect two ways (`_ONE_DEFECT`) are one when they
+    name the same link."""
     if a["kind"] != b["kind"]:
-        return False
+        return (frozenset((a["kind"], b["kind"])) in _ONE_DEFECT
+                and bool(_links_of(a) & _links_of(b)))
     ia, ib = ({x["id"] for x in y["items"]} for y in (a, b))
     return ia == ib or bool(_principal(a) & _principal(b)) or ia <= ib or ib <= ia
 
@@ -214,6 +228,8 @@ def _review_issue(f, kind, items, status, severity, judgments, history, rnd, rea
         x["judgments"] = judgments
     if reason:
         x["review"]["reason"] = reason
+    x["why_open"] = reason or ("Found by the last cold review, after the last round's "
+                               "edits: no round was left to edit it.")
     return x
 
 
@@ -239,6 +255,9 @@ def _reason(rec, rnd=None):
                 f"no edit was made for it.")
     if out == "proposal":
         return "Proposed as a change to the graph's structure, which the review never carries out."
+    if out == "persisting":
+        return (f"Edited{f' in round {rnd}' if rnd else ''}, but the cold review after the "
+                f"edits still finds it.")
     for pat, rep in _REASONS:
         if re.match(pat, why):
             why = re.sub(pat, rep, why)
@@ -253,15 +272,36 @@ def _tally(rec):
     return f"confirmed {sum(bool(v.get('real')) for v in vs)} of {len(vs)}" if vs else None
 
 
+def _cat_kind(cat):
+    c = (cat or "").lower()
+    return CATEGORY_KIND.get(c, c)
+
+
 def _earlier(rounds, f):
-    """The first round whose findings raised `f` again (same category, an
-    item in common), with that finding's record."""
+    """The first round whose findings raised `f` (the same category with an
+    item in common; or, re-raised under another category, the same kind or
+    one of `_ONE_DEFECT` on a link in common: Port Eldin's n10->n9 was a
+    "mechanism" finding in round 1, "underdescribed" in round 2 and a
+    missing mechanism in the last cold review), with the LAST such
+    finding's record and its round (its reason is the latest attempt)."""
+    first, last, last_r = None, None, None
+    fc, fk = (f.get("category") or "").lower(), _cat_kind(f.get("category"))
+    f_items = set(f.get("items") or [])
+    # its links, and the link between any two claims it names (a cold
+    # finding may name a link by its two claims: ['n10', 'n9'])
+    claims = [i for i in f_items if "->" not in i]
+    f_links = ({i for i in f_items if "->" in i}
+               | {f"{a}->{b}" for a in claims for b in claims if a != b})
     for r in rounds or []:
         for g in r.get("findings") or []:
-            if ((g.get("category") or "").lower() == (f.get("category") or "").lower()
-                    and set(g.get("items") or []) & set(f.get("items") or [])):
-                return r["round"], g
-    return None, None
+            g_items = set(g.get("items") or [])
+            gk = _cat_kind(g.get("category"))
+            same = ((g.get("category") or "").lower() == fc and g_items & f_items) or (
+                (gk == fk or frozenset((gk, fk)) in _ONE_DEFECT) and g_items & f_links)
+            if same:
+                first = first if first is not None else r["round"]
+                last, last_r = g, r["round"]
+    return first, last, last_r
 
 
 def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds):
@@ -290,13 +330,11 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
             unconfirmed.add(key)
             continue
         cat = (f.get("category") or "").lower()
-        status = ("known" if r["outcome"] == "proposal" or (r["outcome"] == "record"
-                                                              and cat in RECORD_ONLY)
-                  else "unresolved")
-        first, _g = _earlier(rounds, f)
-        out.append(_review_issue(f, kind, items, status, sev, _tally(c), "not_fixed",
-                                 first or rnd, _reason(r, rnd=rnd),
-                                 f"round {rnd} {r['id']}"))
+        first, _g, _r = _earlier(rounds, f)
+        why = (RECORDED_BY_RULE if r["outcome"] == "record" and cat in RECORD_ONLY
+               else _reason(r, rnd=rnd))
+        out.append(_review_issue(f, kind, items, "unresolved", sev, _tally(c), "not_fixed",
+                                 first or rnd, why, f"round {rnd} {r['id']}"))
     # the last cold review, confirmed after the last round
     for f in cold or []:
         items = reader.item_list(f.get("items") or [], f.get("category"))
@@ -311,10 +349,10 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
         if not (c and c.get("real")):
             unconfirmed.add(key)
             continue
-        x = _review_issue(f, kind, items,
-                          "known" if (f.get("category") or "").lower() in RECORD_ONLY
-                          else "unresolved", sev, _tally(c), "found_after_review", rnd,
-                          None, f"cold review after round {rnd} {f['id']}")
+        x = _review_issue(f, kind, items, "unresolved", sev, _tally(c), "found_after_review",
+                          rnd, RECORDED_BY_RULE if (f.get("category") or "").lower()
+                          in RECORD_ONLY else None,
+                          f"cold review after round {rnd} {f['id']}")
         same = next((y for y in out if _same_defect(x, y)), None)
         if same is not None:          # the round raised it and did not fix it
             same["origin"] = [*_origins(same), x["origin"]]
@@ -322,10 +360,11 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
             same["judgments"] = f"{same.get('judgments') or 'confirmed'}; again after the " \
                                 f"round, {x['judgments']}"
             continue
-        first, g = _earlier(rounds, f)
+        first, g, last_r = _earlier(rounds, f)
         if first is not None:
             x["review"] = {"history": "not_fixed", "round": first,
-                           "reason": _reason(g, rnd=first)}
+                           "reason": _reason(g, rnd=last_r)}
+            x["why_open"] = x["review"]["reason"]
         out.append(x)
     seen = {issues.identity(x) for x in out}
     return (out, len(minor - seen - unconfirmed),
@@ -359,10 +398,103 @@ def merge(pipeline_list, review_list):
                             *(p.get("details") or [])]
         p["summary"] = r["summary"]
         p["details"] = [*(p.get("details") or []), *r["details"]]
-        p["review"] = r["review"]
+        p["review"] = {**(p.get("review") or {}), **r["review"]}
+        if r.get("why_open"):                # the review's account of it is the later one
+            p["why_open"] = r["why_open"]
         ids = {x["id"] for x in p["items"]}
         p["items"] = [*p["items"], *[x for x in r["items"] if x["id"] not in ids]]
     return out
+
+
+#: why a pipeline flag first raised by the review's closing re-check stays open
+SWEPT_AFTER = ("Flagged when stage 3 ran the checks again after the review's last edits: "
+               "no round was left to edit it.")
+#: why a confirmed review finding of a record-only category stays open
+RECORDED_BY_RULE = ("Recorded by rule: no edit acts on this category yet (era, "
+                    "insinuation).")
+_ID_RE = re.compile(r"\bn\d+\b")
+
+
+def _ids_of_entry(entry):
+    """The claims a findings-list entry is about: its items, or, for an
+    entry without items (cause order), the claims its first clause names."""
+    ids = set()
+    for it in entry.get("items") or []:
+        it = str(it)
+        if it.startswith("report of "):
+            it = it[len("report of "):]
+        ids |= set(_ID_RE.findall(it))
+    if not ids:
+        parts = str(entry.get("note") or "").split(": ")
+        ids = set(_ID_RE.findall(parts[1] if len(parts) > 1 else parts[0]))
+    return ids
+
+
+def _ids_of_issue(issue):
+    out = set()
+    for x in issue["items"]:
+        out |= {str(x[k]) for k in ("source", "target", "claim", "gate", "part", "whole")
+                if x.get(k)}
+        if x["type"] == "claim":
+            out.add(x["id"])
+    return out
+
+
+def _stances(last_round, rnd):
+    """The last round's stances on stage 2's flags: [(check, claim ids,
+    stance, reason, ref)], from its findings list (the ledger) and the
+    editing review's endorse-or-dismiss answer to each entry."""
+    s = (last_round or {}).get("step1") or {}
+    led = {e["ref"]: e for e in s.get("ledger") or []}
+    out = []
+    for st in s.get("findings_list") or []:
+        e = led.get(st.get("ref"))
+        if e:
+            out.append((e.get("check"), _ids_of_entry(e), (st.get("stance") or "").lower(),
+                        " ".join(str(st.get("reason") or "").split()),
+                        f"round {rnd} {st['ref']}"))
+    return out
+
+
+def _ruled(x, stances):
+    """A stage-2 issue with the review's ruling on it (user, 2026-11-05): a
+    confirmed flag the reviewer dismissed is `disputed`; one it endorsed
+    stays `unresolved`. An unconfirmed flag the reviewer endorsed is
+    `disputed` (stage 2's judges said no, the review yes); one it dismissed
+    or never saw is dropped (None; it stays counted under not_shown). The
+    ruling is the stance on the smallest matching entry: the same check,
+    and the issue's claims all among the entry's."""
+    check = (x.get("origin") or {}).get("check")
+    mine = _ids_of_issue(x)
+    hits = [s for s in stances if s[0] == check and mine and mine <= s[1]]
+    hit = min(hits, key=lambda s: len(s[1])) if hits else None
+    unconfirmed = x["status"] == "unconfirmed"
+    if hit is None or hit[2] not in ("endorse", "dismiss"):
+        return None if unconfirmed else x
+    _c, _ids, stance, reason, ref = hit
+    x = dict(x)
+    x["review"] = {"stance": stance, "stance_ref": ref}
+    if stance == "dismiss":
+        if unconfirmed:
+            return None
+        x["status"] = "disputed"
+        x["details"] = [*(x.get("details") or []),
+                        {"label": "The review judged it no defect", "text": reason}]
+        x["judgments"] = "; ".join(s for s in (x.get("judgments"),
+                                               "the review dismissed it") if s)
+        return x
+    x["details"] = [*(x.get("details") or []), {"label": "The review agreed", "text": reason}]
+    if x.get("why_open"):
+        x["why_open"] += " The review agreed it is a defect and did not fix it."
+    if unconfirmed:
+        x["status"] = "disputed"
+        x["_promoted"] = 1
+        x["judgments"] = "; ".join(s for s in (x.get("judgments") or "not confirmed by "
+                                               "stage 2's judges", "the review endorsed it")
+                                   if s)
+        x["why_open"] = ("Stage 2's judges did not confirm it; the review found the "
+                         "defect, and no edit fixed it.")
+    return x
 
 
 def _history(issue, before, edited, rnd):
@@ -452,14 +584,21 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
     pipeline's document, its QC `final`) before the review; `edited`: the
     item labels any round edited (`review._item_label`)."""
     reader = Reader(document)
-    p = issues.pipeline_issues(document, {"final": sweep_final or {}}, graph=graph)
+    p = issues.pipeline_issues(document, {"final": sweep_final or {}}, graph=graph,
+                               with_unconfirmed=True)
     before = issues.pipeline_issues(pre_review[0], {"final": pre_review[1] or {}})["issues"]
-    plist = []
+    stances = _stances(last_round, rnd)
+    plist, promoted = [], 0
     for x in p["issues"]:
         x = dict(x)
         x.pop("id", None)
-        if x["status"] != "unchecked":
-            x["review"] = _history(x, before, set(edited), rnd)
+        x = _ruled(x, stances)
+        if x is None:                     # unconfirmed, and the review did not find it
+            continue
+        promoted += x.pop("_promoted", 0)
+        x["review"] = {**_history(x, before, set(edited), rnd), **(x.get("review") or {})}
+        if x["review"]["history"] != "persisting" and x["status"] == "unresolved":
+            x["why_open"] = SWEPT_AFTER
         plist.append(x)
     rlist, n_minor, n_unconf = review_findings(
         reader, last_round=last_round, rnd=rnd, cold=cold,
@@ -467,6 +606,8 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
     merged = merge(plist, rlist)
     counts, _listed = changes(edits, reader.items.ev_of)
     ns = dict(p.get("not_shown") or {})
+    if ns.get("unconfirmed_flags"):
+        ns["unconfirmed_flags"] -= promoted
     ns.update({"unconfirmed_review_findings": n_unconf, "minor_review_findings": n_minor})
     return issues.file_dict(
         merged, document=issues.FINAL_GRAPH, produced_by="review", graph=p.get("graph"),

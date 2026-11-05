@@ -111,10 +111,13 @@ def test_statuses_come_from_why_a_finding_was_not_fixed(decorated):
     assert ga["review"]["history"] == "not_fixed"
     assert ga["review"]["reason"].startswith("The edit was made, then undone: ")
     assert "UnitFailed" not in json.dumps(ga)
-    # recorded by rule, and a structure proposal: known
-    assert by["era"]["status"] == "known"
-    assert by["cross_strand_coupling"]["status"] == "known"
+    # recorded by rule, and a structure proposal: unresolved for now (user,
+    # 2026-11-05), each saying why
+    assert by["era"]["status"] == "unresolved"
+    assert by["era"]["why_open"] == review_issues.RECORDED_BY_RULE
+    assert by["cross_strand_coupling"]["status"] == "unresolved"
     assert "structure" in by["cross_strand_coupling"]["review"]["reason"]
+    assert all(x["why_open"] for x in out)
     # first raised by the last cold review — unless an earlier round raised it
     un = by["underdescribed"]
     assert un["status"] == "unresolved" and un["review"]["history"] == "not_fixed"
@@ -218,3 +221,59 @@ def test_the_reviewed_file_and_graph(decorated):
     assert g["metadata"]["review"] == {"changes": {"texts_rewritten": {"links": [f"{B}->{H}"]}}}
     assert not any("review_edited" in (v.get("metadata") or {}) for v in g["variables"])
     assert review_issues.final_files(reviewed, {}) == {}
+
+
+def test_a_missing_mechanism_and_an_underdescribed_link_are_one_defect():
+    """Port Eldin, 2026-11-05: n10->n9 came out as two issues, the check's
+    missing mechanism and the round's "underdescribed". On the same link
+    they are one defect; on a claim alone, or another link, they stay apart."""
+    def issue(kind, *items):
+        return {"kind": kind, "items": [
+            {"type": "link" if "->" in i else "claim", "id": i} for i in items]}
+    mech = issue("missing_mechanism", "n10->n9", "n10", "n9")
+    assert review_issues._same_defect(mech, issue("underdescribed", "n10->n9", "n10", "n9"))
+    assert review_issues._same_defect(issue("underdescribed", "n10->n9"), mech)
+    assert not review_issues._same_defect(mech, issue("underdescribed", "n9"))  # a claim gap
+    assert not review_issues._same_defect(mech, issue("underdescribed", "n0->n3", "n0", "n3"))
+    assert not review_issues._same_defect(mech, issue("link_strength", "n10->n9", "n10", "n9"))
+
+
+def test_the_reviews_stance_rules_on_stage_twos_flags():
+    """User, 2026-11-05: a confirmed stage-2 flag the reviewer dismissed is
+    disputed, one it endorsed stays unresolved; an unconfirmed flag it
+    endorsed is disputed, one it dismissed (or never saw) is not listed."""
+    def iso(status, a, b):
+        return {"kind": "claims_inform_each_other", "status": status, "severity": None,
+                "items": [{"type": "claim", "id": a}, {"type": "claim", "id": b}],
+                "summary": "s", "details": [], "origin": {"stage": "pipeline",
+                                                         "check": "isolation_gate"}}
+    cause = {"kind": "cause_order", "status": "unresolved", "severity": None,
+             "items": [{"type": "claim", "id": "n0"},
+                       {"type": "link", "id": "n6->n0", "source": "n6", "target": "n0"},
+                       {"type": "link", "id": "n14->n0", "source": "n14", "target": "n0"}],
+             "summary": "s", "details": [], "origin": {"stage": "pipeline",
+                                                      "check": "cause_order_gate"}}
+    last = {"step1": {
+        "ledger": [{"ref": "P1", "check": "isolation_gate", "items": ["n9", "n7"], "note": ""},
+                   {"ref": "P2", "check": "isolation_gate", "items": ["n2", "n4"], "note": ""},
+                   {"ref": "P3", "check": "isolation_gate", "items": ["n3", "n5"], "note": ""},
+                   {"ref": "P4", "check": "cause_order_gate", "items": [],
+                    "note": "advisory (for the whole-case review): n6 (faint) read as moving "
+                            "n0 more than n14 (weak): a reason"}],
+        "findings_list": [{"ref": "P1", "stance": "dismiss", "reason": "the chain carries it"},
+                          {"ref": "P2", "stance": "endorse", "reason": "a real tie"},
+                          {"ref": "P3", "stance": "endorse", "reason": "real after all"},
+                          {"ref": "P4", "stance": "dismiss", "reason": "texts track numbers"}]}}
+    st = review_issues._stances(last, 2)
+    d = review_issues._ruled(iso("unresolved", "n9", "n7"), st)
+    assert d["status"] == "disputed" and d["details"][-1]["text"] == "the chain carries it"
+    assert "the review dismissed it" in d["judgments"]
+    e = review_issues._ruled(iso("unresolved", "n2", "n4"), st)
+    assert e["status"] == "unresolved" and e["details"][-1]["label"] == "The review agreed"
+    u = review_issues._ruled(iso("unconfirmed", "n3", "n5"), st)
+    assert u["status"] == "disputed" and u["_promoted"] == 1
+    assert review_issues._ruled(iso("unconfirmed", "n9", "n7"), st) is None   # dismissed
+    assert review_issues._ruled(iso("unconfirmed", "n1", "n8"), st) is None   # never seen
+    assert review_issues._ruled(iso("unresolved", "n1", "n8"), st)["status"] == "unresolved"
+    c = review_issues._ruled(cause, st)                  # matched through the entry's note
+    assert c["status"] == "disputed" and c["review"]["stance_ref"] == "round 2 P4"

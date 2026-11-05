@@ -134,7 +134,7 @@ internal record.
 | File | Contents |
 |---|---|
 | `final-graph.json` | the graph to use: the decorated document, each item an issue names carrying `metadata.issues` (stage 3 writes its own `final-*` in `review/`) |
-| `final-issues.json`, `final-issues.md` | what is still wrong with it, for someone running debates or judges on it (`nl_wrapper/issues.py`): every confirmed finding the shipped text still has (`unresolved`), the never-repaired checks' confirmed findings (`known`), items no check judged on their final text (`unchecked`), by group and kind, each with the items it names and their text and a plain summary; plan fidelity, unconfirmed flags and style warnings are left out and counted |
+| `final-issues.json`, `final-issues.md` | what is still wrong with it, for someone running debates or judges on it (`nl_wrapper/issues.py`): every confirmed finding the shipped text still has (`unresolved`, each with why it is still open: the repairs ran out, stage 2's final judgment found it after the last repair, or the check only measures), findings the two stages judged differently (`disputed`, after a review), by group and kind, each with the items it names and their text and a plain summary; unconfirmed flags, entity names and style warnings are left out and counted |
 | `final-graph.png`, `final-viewer.html` | pictures of the final graph; the viewer's issue list is final-issues.json |
 | `decorated-causal-graph.json` | the decorated document |
 | `qc_report.json` | `final` (what ships still flagged), `pass-1` (per check: items checked, failed on the first judgment, left at the end — counts; `--qc-pass1-records` keeps the full first-judgment records), `planning` / `claims` / `texts` (each QC phase's passes: findings, repairs, reverts, changes, residuals), input warnings, spend |
@@ -307,6 +307,15 @@ so a repair that trades one problem for another is reverted and repaired
 against both. What a phase's last judgment still flags is its residual:
 recorded in `qc_report.json` and as `metadata.unresolved` on the item.
 
+**The final judgment.** A verdict is stale once anything its judge read
+has changed: each check's fingerprint holds every text in its judge's
+prompt (several read the whole case, so a rewrite elsewhere can make an
+unchanged item stale). Stage 2 ends with every check judging once more
+exactly its stale items, with no repairs. A finding it raises carries
+`final_pass` (no repair was left for it). Afterwards every item was last
+judged on its final text (`final.coverage`), and a judge call that still
+failed is listed in `final.judge_failures` and the run's `summary.json`.
+
 ---
 
 ## Quality control
@@ -333,7 +342,7 @@ Every judged check uses the same rule: one judgment; if it flags, one
 more; two flags confirm it (two calls), and a split is settled by a third.
 Only a confirmed flag repairs anything; an unconfirmed one is recorded as
 advisory. A passing item costs one call. A check that never repairs
-(isolation, plan fidelity, cause order) is judged once, at the end of its
+(isolation, gate alone, cause order) is judged once, at the end of its
 phase, on the final texts. Claim checks run
 in the claim phase, text checks in the text phase. Every claim repair
 keeps the claim's other facts, actors and records and changes only what
@@ -351,7 +360,6 @@ outcome of the link it gates).
 | definition | On the claims, before any part text exists, read plainly as a juror would (no hunting for circumstances the claims give no hint of): for each part, AND — is the whole true only when this part is true? OR — is the whole true whenever this part is true? Does a part contradict the whole? The converse: AND — with every part true, is the whole true? OR — can the whole be true with no part true? Are any two parts one fact, two readouts of one state, or does one presuppose, entail or cause the other? What two parts share through a common upstream claim (named to the judge) is by design. A misfit the parts alone cannot fix (a part not needed or not enough, the converse failing) rewrites the whole with its parts |
 | cause order | For an outcome with two or more causes whose strongest and weakest links are at least a band apart, each pair of causes a band or more apart: which, by its claim alone, would move the outcome more? A numerically weaker cause read as clearly stronger is recorded as advisory for the whole-case review, never repaired; judged once, at the end of the claim phase |
 | isolation | For each claim, with its causes known either way and nothing assumed about what it brings about (reports stay unknown): do it and any claim that is neither its cause nor downstream of it inform each other? The model says they cannot (every claim is independent of its non-descendants given its parents), so a confirmed link, with the words that carry it, is a hidden link. Measured and reported only, never repaired: stage 1's plan check makes the same test on the slot entries, where a fix does not churn written claims. Judged once, at the end of the claim phase, on the final claims |
-| plan fidelity | Does each claim still state its planned material's fact — the same, adjusted as a writing rule requires, or a different fact? Measured and reported only (how far the claims drifted from the plan), never repaired; one call per planned claim, once at the end of the claim phase (on by default; `stage2.plan_fidelity = false` turns it off) |
 | gate alone | For each gated link, on the written claims: apart from changing how the link's cause acts, does the gate make the outcome likelier or less likely by itself? Sharing the link's own setting is no tie. Measured and reported only, never repaired (stage 1's plan check makes the same test on the entries, with the same judge); one judgment per gated link, majority vote, once at the end of the claim phase |
 | constituent | Does any part text leak the others? |
 | edge | Which two factors does the relation convey? Does it describe the cause producing the outcome? Screening off: with the cause settled true or false, does the account make the outcome's movement depend on any other claim — a fact or an act it states, the cause's own causes included (every claim of the case is in the judge's cached prompt)? Repairs only the relation text, never a claim |
@@ -410,8 +418,7 @@ reason. What the rounds carry, enforced in code:
 - **The plan follows the review.** When a claim rewrite commits, the
   claim's stage-1 slot entry becomes its new text and the entry's
   false-case line is dropped. This is the entry the claim writer's
-  planned-material block, the plan anchor and the plan-fidelity gate
-  read. Without it, a later round would pull the claim back to the
+  planned-material block and the plan anchor read. Without it, a later round would pull the claim back to the
   wording the review edited away.
 - **No undoing.** No round reverses an earlier round's number edit: a
   shift back the other way, a second flip, or the same swap again.
@@ -512,10 +519,18 @@ issue. The review's categories map onto the pipeline's kinds (a link's
 `cross_strand_coupling`, …). New kinds are added only for what no check
 judges (`gate_alone`, `contradiction`, `terms_of_art`, …). A review finding
 on the same kind and item as a pipeline issue joins that issue, with both
-origins. Statuses come from why a finding was not fixed:
-- `unresolved`: the edit was refused, failed and was undone, or ran over a
-  limit;
-- `known`: recorded by rule (era, insinuation), or a structure proposal.
+origins. Statuses (user, 2026-11-05):
+- `unresolved`: confirmed and still in the text, with `why_open` (the
+  edit was refused, failed and was undone, ran over a limit, was recorded
+  by rule — era, insinuation — or is a structure proposal; or stage 2's
+  check only measures and the reviewer agreed);
+- `disputed`: the stages disagree. A stage-2 flag its judges confirmed
+  and the reviewer dismissed, or one they did not confirm and the
+  reviewer endorsed; the reviewer's reason is given. The ruling is the
+  last round's stance on the matching entry of its findings list.
+
+Stage 2's unconfirmed flags the reviewer dismissed or never saw stay
+counted in `not_shown`, as before.
 
 Minor and unconfirmed review findings are counted in `not_shown`. A
 `changes` block counts the links and reports renumbered and the texts
@@ -585,7 +600,7 @@ refused before any call; `--check` stops there.
 | `[run]` | `graph`, `out`, `backend` (`api`, `mock`; other backends register through `runner.register_backend`), `model`, `fallback_model`, `effort`, `concurrency` (calls in flight, process-wide), `resume`, `start`, `end`, `from`, `detach` (its own session, `<out>/runner.log`), `env_file` |
 | `[topic]` | `source` (`bank` by `id`, `benchmark`: `TOPICS[index % 50]` with `index` from the file name, `file`: a saved plan, stage 1 skipped), `framing` (`affirmative`, `negated`, `coin`, `benchmark`: negated for an odd index), `hypothesis` |
 | `[stage1]` | `replan_rounds` |
-| `[stage2]` | `qc`, `claim_rounds`, `text_rounds`, `claim_words`, `plan_fidelity` |
+| `[stage2]` | `qc`, `claim_rounds`, `text_rounds`, `claim_words` |
 | `[stage3]` | `rounds`, `seed` |
 | `[advanced]` | `models` (per-task routing), `pass1_records`, `effort_by_kind`, `call_timeout_s`, `timeout_by_kind`, `pair_tries`, `hub_pairs` |
 
@@ -676,6 +691,7 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | `tools/probe_calibration.py` | do the band words decode back to their numbers? Synthetic, run, word and composed-text probes |
 | `tools/measure_ranking.py` | does a claim's strongest link read strongest? |
 | `tools/measure_calibration.py` | judged-versus-gold calibration of one run's QC calls |
+| `tools/plan_fidelity.py` | on a completed run: which claims left their stage-1 plan entry, when (annotation or a repair) and what called for it (plan notes, repair findings) |
 | `tools/probe_limits.py` | the API rate limits and a recommended `run.concurrency` |
 | `tools/make_cg_fixture.py`, `tools/make_showcase_graph.py` | rebuild the bundled example documents |
 

@@ -540,16 +540,6 @@ class GateAloneJudgment(BaseModel):
     reason: str
 
 
-class PlanFidelityVerdict(BaseModel):
-    """Whether a claim states its stage-1 slot entry's fact
-    (qc.PLAN_FIDELITY_SYSTEM): "same", "adjusted" (a change a writing rule
-    can require) or "departed" (a different fact)."""
-    reasoning: str = ""
-    verdict: str = "same"
-    changed: List[str] = []         # what differs, each "what: entry -> claim"
-    note: str = ""
-
-
 class LinkConflict(BaseModel):
     """Two of one outcome's link accounts that assume opposite things about
     the same unstated fact."""

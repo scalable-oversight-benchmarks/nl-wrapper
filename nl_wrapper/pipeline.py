@@ -170,13 +170,15 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
     "gate_texts": {(gate, source, target): {...}}, "constituent_texts":
     {(source, target): text}} — persisted so a resume regenerates only
     what is missing, like reasons and blurbs; plus `judged` (per gate, the
-    fingerprint of the text each item was LAST judged against) and the
+    fingerprint of the text each item was LAST judged against; `seen`, the
+    same whatever the verdict) and the
     QC `report` so far, persisted after every gate so a resume re-judges
     only what is not yet signed off against its current text — a crash
     mid-stage-2 never costs the gates that already ran."""
     extras = extras or {}
     data = {"version": CHECKPOINT_VERSION, "stage": stage,
             "judged": _judged_dump(extras.get("judged")),
+            "seen": _judged_dump(extras.get("seen")),
             "iso_partners": {k: list(v) for k, v in
                              (extras.get("iso_partners") or {}).items()},
             "phase_rounds": extras.get("phase_rounds") or {},
@@ -211,6 +213,8 @@ def _checkpoint_extras(ck):
             "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
                                   (ck.get("constituent_texts") or {}).items()},
             "judged": _judged_load(ck.get("judged")),
+            # (older checkpoints have none: the decoration falls back on judged)
+            "seen": _judged_load(ck.get("seen")) if ck.get("seen") else None,
             "iso_partners": {k: list(v) for k, v in
                              (ck.get("iso_partners") or {}).items()},
             "phase_rounds": ck.get("phase_rounds") or {},
@@ -496,7 +500,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
         min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
-        hypothesis=None, topic=None, plan_fidelity=True,
+        hypothesis=None, topic=None,
         qc_pass1_records=False, on_point=None):
     """A decoration run: stage 1 (the plan) and stage 2 (annotation, the
     claim phase, generation, the text phase). Stage 3, the whole-graph
@@ -536,12 +540,6 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     instance or a "provider/model" spec string — see `client.ModelRouter`
     (e.g. `{"restatement_gate": "anthropic/<model>"}` for a different model
     on that one check).
-
-    `plan_fidelity` (default on; `stage2.plan_fidelity = false` turns it off)
-    runs the measure-only plan-fidelity gate once at the end of the claim
-    phase: one judgment per planned claim of whether it still states its
-    stage-1 slot entry's fact — reported under `plan_fidelity_gate`, never
-    repaired.
 
     `qc_pass1_records` (`advanced.pass1_records`) keeps every check's full
     first-judgment records under the report's `pass-1`, for writer and
@@ -586,7 +584,7 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
         gates=qc, qc_rounds=limits[1:],
         preload=p["preload"],
         ckpt=p["save_ckpt"],
-        extras_out=extras, log=log, plan_fidelity=plan_fidelity)
+        extras_out=extras, log=log)
     qc_report = structure_qc_report(qc_report, pass1_records=qc_pass1_records)
     # stage 1's plan-check rounds join the phases' record
     rounds = getattr(p["topic"], "subtopic_rounds", None) or []
@@ -1079,9 +1077,6 @@ def oracle_mock(graph, plan_gates=True):
         if kind == "qc_mechanism":
             from .schemas import MechanismVerdict
             return MechanismVerdict()
-        if kind == "qc_plan_fidelity":
-            from .schemas import PlanFidelityVerdict
-            return PlanFidelityVerdict()
         if kind == "qc_link_consistency":
             from .schemas import LinkConsistencyVerdict
             return LinkConsistencyVerdict()

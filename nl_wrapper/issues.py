@@ -24,13 +24,25 @@ FINAL_GRAPH, FINAL_ISSUES, FINAL_ISSUES_MD = (
     "final-graph.json", "final-issues.json", "final-issues.md")
 
 STATUSES = {
-    "unresolved": "A check confirmed it and the shipped text still has it: the repairs "
-                  "ran out (pipeline), or the review could not or did not fix it.",
-    "known": "Confirmed by a check that measures and never repairs, by design. True of "
-             "the shipped text; left for the reader to weigh.",
-    "unchecked": "The item's final text carries no judgment from this check — it changed "
-                 "after its last judgment, or the judge call failed. Not a defect, an "
-                 "unknown.",
+    "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed "
+                  "(or the review's did), and no later judge disputed it. Why it is still "
+                  "open is given with it.",
+    "disputed": "The two stages disagree: stage 2's check confirmed it and the "
+                "whole-graph review judged it no defect, or the review found a defect in "
+                "a flag stage 2's judges did not confirm. Both readings are given.",
+}
+
+#: why a pipeline issue is still open (`why_open`), by how the check treats
+#: a confirmed finding
+WHY_OPEN = {
+    "repairs": "Stage 2's repairs ran out.",
+    "final_pass": "Found by stage 2's last judgment, after its last repair: no repair "
+                  "was left to fix it.",
+    "measure_only": "Stage 2 measures this check and never repairs it; the whole-graph "
+                    "review decides on it.",
+    "advisory_only": "Stage 2 records cause order for the whole-graph review and never "
+                     "repairs it.",
+    "unwritten": "No text was written.",
 }
 
 JUDGMENT_RULE = ("A judged check confirms a flag when two judgments agree (2 of 2) or a "
@@ -122,8 +134,10 @@ _CHECK_KIND = {
 _OBSERVATION_OTHERS = {"bears_beyond", "presupposes_other", "shared_source"}
 
 #: what an outsider never gets (counted in `not_shown`)
-EXCLUDED = {"plan_fidelity_gate": "plan fidelity", "entity_names": "entity names",
-            "prose_warnings": "prose warnings"}
+EXCLUDED = {"entity_names": "entity names", "prose_warnings": "prose warnings"}
+#: checks the pipeline no longer runs, skipped in an older run's report
+#: (plan fidelity: tools/plan_fidelity.py since 2026-11-05)
+RETIRED = {"plan_fidelity_gate"}
 
 _SEVERITY = ("critical", "major", "minor", None)
 _STATUS_ORDER = tuple(STATUSES)
@@ -348,19 +362,24 @@ def describe(check, f, items):
     return its, summary, details
 
 
-def pipeline_issues(document, qc_report, graph=None):
+def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
     """The issues file (a dict) for a decorated document from its QC
     report's `final` section: confirmed findings left on the shipped text
-    (`unresolved`), the never-repaired checks' confirmed findings (`known`),
-    items no check judged on their final text (`unchecked`); exclusions and
-    unconfirmed flags counted in `not_shown`."""
+    (`unresolved`, each with `why_open`: the repairs ran out, stage 2's
+    final judgment found it after the last repair, or the check only
+    measures); exclusions and unconfirmed flags counted in `not_shown`.
+    Failed judge calls are not issues: the run's report lists them
+    (`final.judge_failures`).
+    `with_unconfirmed` (the whole-graph review's issues file, which rules
+    on them): the unconfirmed flags are also listed, status "unconfirmed",
+    for the caller to settle; never written as they are."""
     from .cg_viewer import prepare
     data = prepare(document)
     items = Items(data)
     final = (json.loads(json.dumps(qc_report or {}, default=str)).get("final")) or {}
     out, checked, unconfirmed = [], set(), 0
 
-    def issue(check, f, status):
+    def issue(check, f, status, why=None):
         kind = kind_of(check, f if isinstance(f, dict) else None)
         if kind is None:
             return
@@ -378,61 +397,44 @@ def pipeline_issues(document, qc_report, graph=None):
         x = {"kind": kind, "status": status, "severity": None, "items": its,
              "summary": summary, "details": details,
              "origin": {"stage": "pipeline", "check": check}}
+        if why:
+            x["why_open"] = WHY_OPEN[why]
         if isinstance(f, dict) and _judgments(f):
             x["judgments"] = _judgments(f)
         out.append(x)
 
     for check, v in final.items():
-        if check in EXCLUDED or check in ("coverage", "issues", "warnings", "unwritten"):
+        if (check in EXCLUDED or check in RETIRED
+                or check in ("coverage", "issues", "warnings", "unwritten",
+                             "judge_failures", "final_pass", "sweep")):
             continue
         if isinstance(v, list):
             checked.add(kind_of(check))
             for f in v:
-                issue(check, f, "unresolved")
+                issue(check, f, "unresolved", "repairs")
         elif isinstance(v, dict) and {"remaining", "advisory", "gate_errors"} & set(v):
             checked.add(kind_of(check))
             for f in v.get("remaining") or []:
-                issue(check, f, "unresolved")
+                issue(check, f, "unresolved", "final_pass" if f.get("final_pass") else "repairs")
             for f in v.get("advisory") or []:
-                if f.get("measure_only") or (check == "cause_order_gate" and f.get("confirmed")):
-                    issue(check, f, "known")
+                if f.get("measure_only"):
+                    issue(check, f, "unresolved", "measure_only")
+                elif check == "cause_order_gate" and f.get("confirmed"):
+                    issue(check, f, "unresolved", "advisory_only")
                 else:
                     unconfirmed += 1
-            for f in v.get("gate_errors") or []:
-                issue(check, {k: f.get(k) for k in ("node", "source", "target", "whole")
-                              if f.get(k)} | {"note": "The judge call failed: not judged."},
-                      "unchecked")
+                    if with_unconfirmed:
+                        issue(check, f, "unconfirmed")
+            # `gate_errors`: failed judge calls are the run's report's
+            # (`judge_failures`), never issues
     for group, ids in (final.get("unwritten") or {}).items():
         checked.add("missing_text")
         for ident in ids:
             issue("unwritten", ident if group != "evidence" else {"node": ident,
-                  "note": "No report was ever written."}, "unresolved")
-    # items no check judged on their final text, less what a confirmed
-    # issue of that kind already names
-    for check, cov in (final.get("coverage") or {}).items():
-        kind = kind_of(check)
-        if check in EXCLUDED or kind is None:
-            continue
-        named = {i["id"] for x in out if x["kind"] == kind for i in x["items"]}
-        for u in cov.get("unjudged_final") or []:
-            if check == "cluster_gate":
-                # a strand pair "a->b", a strand being its head claim (a gate
-                # strand "x->y/gate"): name the two strands, not a claim pair
-                heads = re.split(r"->(?![^/]*/gate)", str(u), maxsplit=1)
-                its = [items.claim(h.split("->")[0]) for h in heads]
-                summary = (f"The strands headed by {' and '.join(h.split('->')[0] for h in heads)} "
-                           f"changed after this check last judged them: unjudged on their "
-                           f"final texts.")
-            else:
-                ids = [p for p in re.split(r"->|/|\|", str(u)) if p in data["nodes"]]
-                its = [items.claim(n) for n in ids]
-                summary = "Changed after this check last judged it: unjudged on its final text."
-            its = [x for x in its if x]
-            if not its or {i["id"] for i in its} <= named:
-                continue
-            out.append({"kind": kind, "status": "unchecked", "severity": None, "items": its,
-                        "summary": summary, "details": [],
-                        "origin": {"stage": "pipeline", "check": check}})
+                  "note": "No report was ever written."}, "unresolved", "unwritten")
+    # no "unchecked" (user, 2026-11-05): stage 2's final judgment leaves
+    # `coverage.unjudged_final` empty, and a judge call that still failed is
+    # in the run's report (`final.judge_failures`), not an issue
     checked.discard(None)
     return file_dict(out, document=None, produced_by="pipeline",
                      graph=graph or data.get("name"),
@@ -478,7 +480,7 @@ def render_md(f):
                         *(ns.get("kinds") or [])])
     lines = [f"# Issues: {f.get('graph')} ({f.get('document')})", "",
              f"Hypothesis: {(f.get('hypothesis') or {}).get('text')}", "",
-             f"{c['unresolved']} unresolved · {c['known']} known · {c['unchecked']} unchecked"
+             " · ".join(f"{c.get(s, 0)} {s}" for s in f["statuses"])
              + (f" — not shown: {hidden}" if hidden else "")]
     if f.get("changes"):
         ch = f["changes"]
@@ -503,6 +505,8 @@ def render_md(f):
                              f"{', '.join(x['id'] for x in i['items'])} — {i['summary']}")
                 lines += [f"  - {x['id']}: \"{x.get('text', '')}\"" for x in i["items"]]
                 lines += [f"  - {d['label']}: {d['text']}" for d in i.get("details") or []]
+                if i.get("why_open"):
+                    lines.append(f"  - Why still open: {i['why_open']}")
         clean = [v["title"] for k, v in ks.items() if not v["found"]]
         if clean:
             lines += ["", f"Checked, none found: {', '.join(clean)}."]

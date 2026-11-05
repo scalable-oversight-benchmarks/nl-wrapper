@@ -131,7 +131,6 @@ ISSUE_KINDS = {
     "definition_gate": ("Definition", "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact."),
     "cause_order_gate": ("Cause order", "Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently."),
     "isolation_gate": ("Isolation", "Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them."),
-    "plan_fidelity_gate": ("Plan fidelity", "Measured, never repaired. Each claim should still state the fact its stage-1 plan entry planned; a departure lists what changed."),
     "gate_alone_gate": ("Gate acts alone", "Measured, never repaired. A gate may only change how strongly its link's cause acts; apart from that it must not make the outcome likelier or less likely. Each flag quotes the gate's words carrying the tie."),
     # text checks
     "edge_gate": ("Link strength", "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers."),
@@ -205,7 +204,7 @@ def _measuring():
         never = {f"{g}_gate" for g in (*dc.MEASURE_ONLY_GATES, *dc.ADVISORY_ONLY_GATES)}
         return never, [*dc.QC_DET, "unreasoned_edges", *dc.QC_GATES]
     except Exception:            # noqa: BLE001 — the viewer runs without the pipeline
-        return ({"isolation_gate", "plan_fidelity_gate", "cause_order_gate"},
+        return ({"isolation_gate", "gate_alone_gate", "cause_order_gate"},
                 list(ISSUE_KINDS))
 
 

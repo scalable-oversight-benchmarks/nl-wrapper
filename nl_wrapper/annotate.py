@@ -394,6 +394,23 @@ Rules for propositions:
             planned blaze)
       GOOD: "The baker settled his flour account at the quarter-day
             reckoning."
+  - NO CLOSING WORDS. Never close a class of the world with "only",
+    "sole", "none but", "no other" or a count of its members ("held by
+    just two men", "the one licensed carrier in the valley"): a claim that
+    says how many there were, or that nothing else was, rules on every
+    other claim whose fact falls in that class — the reader learns that
+    claim cannot hold, or must. State the positive fact and leave the
+    class open.
+      BAD:  "Only two carters in the Ashby valley held the toll-road
+            licence."  (beside "The two bidders for the toll-road contract
+            were Ashby carters", it fixes who could have bid)
+      GOOD: "The Ashby toll-road licence required a bonded wagon and five
+            years' carting in the valley."
+    A definitional whole under OR is the one claim that names a closed set
+    (see its own rule), and its set is drawn no wider than its parts: "one
+    of three charges attending the ferry's relicensing", never "one of three
+    heads only" over every charge in the year's accounts, which closes out
+    every other charge the case could mention.
   - UNIQUE across the whole graph in BOTH wording AND meaning — two
     propositions that are merely rephrasings of the same point are NOT unique.
     Self-contained (don't rely on other nodes' wording).

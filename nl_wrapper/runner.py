@@ -281,11 +281,16 @@ def execute(cfg, log=print, shared_budget=False):
                 qc=cfg.stage2.qc, qc_rounds=(cfg.stage1.replan_rounds, cfg.stage2.claim_rounds,
                                              cfg.stage2.text_rounds),
                 models=cfg.advanced.models or None, checkpoint_path=str(out / CHECKPOINT),
-                resume=resume, log=log, plan_fidelity=cfg.stage2.plan_fidelity,
+                resume=resume, log=log,
                 qc_pass1_records=cfg.advanced.pass1_records, on_point=on_point)
             written = write_run_files(out, res, log)
             q = (res.get("qc") or {}).get("final") or {}
-            summary.update(issues=q.get("issues"), unwritten=q.get("unwritten"))
+            summary.update(issues=q.get("issues"), unwritten=q.get("unwritten"),
+                           judge_failures=q.get("judge_failures") or {})
+            if summary["judge_failures"]:
+                log("WARNING: judge call(s) failed in stage 2's final judgment: "
+                    + "; ".join(f"{k} {', '.join(x['item'] for x in v)}"
+                                for k, v in summary["judge_failures"].items()))
         if end_rank > (8,):
             summary["review"] = run_review(cfg, client, out, log)
         summary["status"] = "ok"
@@ -325,7 +330,8 @@ def run_review(cfg, client, out, log):
     rep = res["qc_report"].get("final_report") or {}
     return {"folder": str(out / "review"), "verdict": rep.get("verdict"),
             "issues": rep.get("issues"),
-            "rounds": len(res["review"].get("rounds") or []) or None}
+            "rounds": len(res["review"].get("rounds") or []) or None,
+            "judge_failures": res["qc_report"].get("judge_failures") or {}}
 
 
 # ── the command line ───────────────────────────────────────────────────────

@@ -1361,55 +1361,21 @@ def test_annotation_rule_say_nothing_beyond_your_causes():
     assert "SAY NOTHING BEYOND YOUR CAUSES" in annotate.combined_system_prompt()
 
 
-def test_isolation_rejudges_a_claim_when_any_ancestor_changes():
-    """The ancestor rule: a pair with one claim an ancestor of the other is
-    judged only in the descendant's call, so the descendant is re-judged
-    when ANY ancestor's text changes — a grandparent included — and not
-    when an unrelated claim changes."""
+def test_isolation_rejudges_a_claim_when_any_claim_changes():
+    """The isolation judge lists the whole case, descendants included
+    ("assume nothing about these"), so its fingerprint is every claim (user,
+    2026-11-05; it was the ancestors and the linked partners): a rewrite of
+    an ancestor, a descendant or an unrelated claim re-judges it."""
     from types import SimpleNamespace
 
-    from nl_wrapper import decoration, qc
-    graph = {"nodes": [{"id": n} for n in ("g", "p", "a", "x")],
-             "edges": [{"source": "g", "target": "p"},
-                       {"source": "p", "target": "a"}]}
-    anc = qc.isolation_ancestors(graph)
-    assert anc["a"] == ["g", "p"] and anc["x"] == []
+    from nl_wrapper import decoration
     row = next(g for g in decoration.GATES if g.name == "isolation")
-    d = SimpleNamespace(iso_anc=anc)
-    gl = {"g": "G", "p": "P", "a": "A", "x": "X"}
+    d = SimpleNamespace(conflict_hints={}, iso_ctx={})
+    gl = {"g": "G", "p": "P", "a": "A", "c": "C", "x": "X"}
     before = row.fp(d, "a", gl)
-    assert row.fp(d, "a", {**gl, "g": "G rewritten"}) != before   # grandparent
-    assert row.fp(d, "a", {**gl, "x": "X rewritten"}) == before   # unrelated
-
-
-def test_isolation_rejudges_a_claim_when_a_linked_partner_changes():
-    """s145 opus-29-oct, Pier 9: n15's advisory quoted an n13 three rewrites
-    old — the two are neither upstream of the other, so each is judged from
-    both sides, and n15's finding survived n13's rewrite. The partners a
-    claim's latest judgment linked it to are part of its fingerprint; a
-    gate error leaves the recorded partners as they were."""
-    from types import SimpleNamespace
-
-    from nl_wrapper import decoration, qc
-    graph = {"nodes": [{"id": n} for n in ("a", "b", "x")], "edges": []}
-    d = SimpleNamespace(iso_anc=qc.isolation_ancestors(graph), iso_partners={},
-                        iso_ctx={}, graph=graph, workers=1)
-    row = next(g for g in decoration.GATES if g.name == "isolation")
-    gl = {"a": "A", "b": "B", "x": "X"}
-    calls = iter([(["a", "x"], [{"node": "a", "links": [{"other": "b"}]}]),
-                  (["a"], [{"node": "a", "kind": "gate_error"}])])
-    orig = qc.run_isolation_gate
-    qc.run_isolation_gate = lambda *a, **k: next(calls)
-    try:
-        decoration._run_isolation(d, None, gl, None, False)
-        assert d.iso_partners == {"a": ["b"], "x": []}
-        before = row.fp(d, "a", gl)
-        assert row.fp(d, "a", {**gl, "b": "B rewritten"}) != before   # partner
-        assert row.fp(d, "x", {**gl, "b": "B rewritten"}) == row.fp(d, "x", gl)
-        decoration._run_isolation(d, None, gl, None, False)
-        assert d.iso_partners["a"] == ["b"]                            # kept
-    finally:
-        qc.run_isolation_gate = orig
+    for n in ("g", "c", "x"):                   # ancestor, descendant, unrelated
+        assert row.fp(d, "a", {**gl, n: f"{gl[n]} rewritten"}) != before
+    assert row.fp(d, "a", dict(gl)) == before
 
 
 def test_a_shared_invention_on_a_link_stays():
@@ -1790,48 +1756,6 @@ def test_claim_level_isolation_is_measured_never_repaired():
     assert calls["iso"] == len(qc.isolation_contexts(graph)) + 1
 
 
-# ── plan fidelity, measure only (2026-10-29) ────────────────────────────────
-# s145 opus-29-oct traced most review findings to claims that had left their
-# planned material; one judgment per claim measures that drift.
-
-def test_plan_fidelity_flags_a_claim_that_left_its_planned_fact():
-    from nl_wrapper import decoration, qc
-    from nl_wrapper.client import LLMClient
-    from nl_wrapper.schemas import PlanFidelityVerdict
-    seen = []
-    gone = PlanFidelityVerdict(verdict="departed", note="another body",
-                               changed=["the institution: the tally clerks' "
-                                        "society -> the Marrowgate weighers"])
-    verdicts = iter([gone, gone])
-
-    def stub(kind, schema, system, user):
-        seen.append((kind, user))
-        return next(verdicts)
-    f = qc.check_plan_fidelity(LLMClient(mock=stub), "n11",
-                               "the tally clerks' society's rule",
-                               "the Marrowgate weighers' rule", "no such rule")
-    assert f["confirmed"] and f["kind"] == "departed"
-    assert f["changed"][0].startswith("the institution:")
-    assert seen[0][0] == "qc_plan_fidelity" and "(if it fails:" in seen[0][1]
-    # a kept fact (same or adjusted) is no finding; one judgment
-    seen.clear()
-    verdicts = iter([PlanFidelityVerdict(verdict="adjusted")])
-    assert qc.check_plan_fidelity(LLMClient(mock=stub), "n2", "£20,000",
-                                  "£20,000 or more") is None
-    assert len(seen) == 1
-    # unconfirmed: advisory
-    verdicts = iter([gone, PlanFidelityVerdict(), PlanFidelityVerdict()])
-    f = qc.check_plan_fidelity(LLMClient(mock=stub), "n2", "a", "b")
-    assert f["advisory"] and "NOT confirmed" in f["note"]
-    # measured, never repaired; judged again when the claim or entry changes
-    row = next(g for g in decoration.GATES if g.name == "plan_fidelity")
-    assert "plan_fidelity" in decoration.MEASURE_ONLY_GATES
-    assert row.route(None, f) == []
-    from types import SimpleNamespace
-    d = SimpleNamespace(planned={"n2": "a"})
-    assert row.fp(d, "n2", {"n2": "b"}) != row.fp(d, "n2", {"n2": "b2"})
-
-
 def test_isolation_partners_survive_a_checkpoint():
     """The partners a claim's latest isolation judgment linked it to are part
     of its fingerprint; they are checkpointed beside the fingerprints, so a
@@ -1855,25 +1779,8 @@ def test_isolation_partners_survive_a_checkpoint():
     assert pipeline._checkpoint_extras({})["iso_partners"] == {}
 
 
-def test_plan_fidelity_is_on_by_default_and_can_be_turned_off():
-    """One call per planned claim, judged once at the end of the claim
-    phase: on by default (user, 2026-10-29); off, it covers nothing
-    (coverage never reports it unjudged)."""
-    import inspect
-    from types import SimpleNamespace
-
-    from nl_wrapper import decoration, pipeline
-    row = next(g for g in decoration.GATES if g.name == "plan_fidelity")
-    off = SimpleNamespace(planned={"n2": "a"}, plan_fidelity=False)
-    assert not row.enabled(off) and row.universe(off, {"n2": "b"}) == set()
-    on = SimpleNamespace(planned={"n2": "a"}, plan_fidelity=True)
-    assert row.enabled(on) and row.universe(on, {"n2": "b"}) == {"n2"}
-    assert inspect.signature(decoration.Decoration).parameters["plan_fidelity"].default is True
-    assert inspect.signature(pipeline.run).parameters["plan_fidelity"].default is True
-
-
 def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
-    """Measure-only and advisory-only gates (isolation, plan fidelity,
+    """Measure-only and advisory-only gates (isolation, gate alone,
     cause order) are judged once per phase, on the final claims, however
     many passes the phase takes: the Pier 9 full run (opus-29-oct) spent 94
     isolation calls re-judging claims whose verdicts were then replaced."""
@@ -1882,7 +1789,7 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
     from nl_wrapper import decoration, pipeline
     from nl_wrapper.client import LLMClient
     from nl_wrapper.schemas import RestatementVerdict
-    assert all(decoration.end_of_phase(n) for n in ("isolation", "plan_fidelity", "cause_order"))
+    assert all(decoration.end_of_phase(n) for n in ("isolation", "gate_alone", "cause_order"))
     assert not decoration.end_of_phase("cluster")
     graph = _example_graph()
     base = pipeline.oracle_mock(graph)
@@ -1901,11 +1808,14 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
                        seed_topic=pipeline.MOCK_TOPIC)
     contexts = {c for (_k, c) in seen if c.startswith("claims:")}
     assert "claims:2" in contexts, contexts                # repaired, judged again
-    for kind in ("qc_isolation", "qc_plan_fidelity"):
+    for kind in ("qc_isolation",):
         where = {c for (k, c) in seen if k == kind}
         assert where == {"claims:end"}, (kind, where)
     end = res["qc"]["claims"]["rounds"][-1]["end_of_phase"]
-    assert {"isolation", "plan_fidelity"} <= set(end["checks"])
+    assert "isolation" in end["checks"]
+    # plan fidelity runs on completed runs only (tools/plan_fidelity.py)
+    assert "plan_fidelity" not in end["checks"]
+    assert not any(k == "qc_plan_fidelity" for (k, _c) in seen)
     assert "isolation_gate" in res["qc"]["final"]
 
 
@@ -2045,4 +1955,4 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
     assert "annotate_repair" not in kinds and "annotate_edit" not in kinds
     found = issues.pipeline_issues(res["document"], q)["issues"]
     (gi,) = [i for i in found if i["kind"] == "gate_alone"]
-    assert gi["status"] == "known"
+    assert gi["status"] == "unresolved" and "never repairs" in gi["why_open"]  # no "known"

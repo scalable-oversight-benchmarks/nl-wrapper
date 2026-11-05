@@ -11,6 +11,8 @@ writing of the generated texts (user plan, 2026-10-16):
   TEXTS — the zero-call text screens (`TEXT_DETS`), the entity register and
   the text gates (`TEXT_GATES`) the same way; a text repair never touches a
   claim.
+  FINAL JUDGMENT — every check once more, no repairs, on exactly the items
+  whose fingerprint changed since their last judgment (`final_pass`).
 
 Every judged QC family is one `_Gate` row (how to run it, the items it
 covers, how a failure is keyed, fingerprinted and routed to a repair) and
@@ -1179,18 +1181,12 @@ def _run_isolation(d, cl, gl, only, prime):
 
 
 def _iso_fp(d, k, gl):
-    """The isolation fingerprint: the claim, its ancestors (the ANCESTOR
-    RULE — a pair with one claim an ancestor of the other is judged only in
-    the descendant's call) and the partners its latest judgment linked it to.
-    A pair of claims neither upstream of the other is judged from both
-    sides; without the partners, one side's finding outlived a rewrite of
-    the other claim (s145 opus-29-oct: n15's advisory quoted an n13 three
-    rewrites old)."""
-    return (gl.get(k),
-            tuple((a, gl.get(a)) for a in d.iso_anc.get(k, ())),
-            tuple((p, gl.get(p)) for p in
-                  (getattr(d, "iso_partners", None) or {}).get(k, ())),
-            tuple(sorted(_iso_hints(d).get(k, {}).items())))
+    """The isolation fingerprint: EVERY claim — the judge's prompt lists
+    the whole case, its descendants included ("assume nothing about
+    these"), so a rewrite anywhere can change its verdict (user,
+    2026-11-05; it was the claim, its ancestors and its linked partners) —
+    and the register's hints handed to its judgment."""
+    return (_case(gl), tuple(sorted(_iso_hints(d).get(k, {}).items())))
 
 
 def _iso_hints(d):
@@ -1387,16 +1383,69 @@ def fixes_of(d, name, route, f):
 
 
 #: the claims each claim-gate item's judgment reads (its blast radius: a
-#: rewrite of any of them makes that verdict stale)
+#: rewrite of any of them makes that verdict stale). Isolation's judge
+#: reads every claim, the same for every claim, so its ancestors stand in
+#: here: a constant adds nothing to the cost order
 _ITEM_CLAIMS = {
     "coparent": lambda d, k: {k, *d.mpt.get(k, ())},
-    "cluster": lambda d, k: set(d.cl_ids.get(k, ())),
+    "cluster": lambda d, k: set(d.cl_reads.get(k, ())),
     "restatement": lambda d, k: set(k),
     "gate_family": lambda d, k: {*k, *d.ufam.get(k, ())},
-    "definition": lambda d, k: {k, *d.parts_of.get(k, ())},
+    "definition": lambda d, k: set(d.def_reads.get(k, ())),
     "cause_order": lambda d, k: {k, *d.cause_ids.get(k, ())},
     "isolation": lambda d, k: {k, *d.iso_anc.get(k, ())},
 }
+
+
+# ── fingerprints: everything a judge reads (user, 2026-11-05) ───────────────
+# A check's fingerprint holds every text its judge's prompt contains, so a
+# verdict goes stale when ANY of them changes, not only the item's own text
+# (tests/test_fingerprints.py holds every check to this). Texts fixed for a
+# run (the topic's plan notes and overlap notes) are left out.
+
+def _case(gl):
+    """Every claim of the case: the judges whose prompt lists them all
+    (isolation, edge, mechanism, credence, observation)."""
+    return tuple(sorted(gl.items()))
+
+
+def _reports(d):
+    """Every report on file as the observation judge reads it: its claim,
+    its source and its observation."""
+    return tuple(sorted((k, (v or {}).get("source", ""), (v or {}).get("observation", ""))
+                        for k, v in d.evidence_texts.items()))
+
+
+def cluster_reads(graph, topic, hyp_id):
+    """{strand-pair key: every claim its judgments read}: both strands'
+    claims; where they meet (the hypothesis, or for a gate strand with its
+    host branch the gated link's outcome); and the meet of each cross pair
+    the confirmation can judge (`PairGeometry.meet`)."""
+    ids = {n["id"]: "" for n in graph["nodes"]}
+    geo = qc_checks.pair_geometry(ids, graph, hyp_id)
+    out = {}
+    for sp in strands.cluster_pairs(graph, topic, ids, hyp_id):
+        read = set(sp["a"]) | set(sp["b"])
+        read.add(sp["gated"][1] if sp.get("host_pair") else hyp_id)
+        for a in sp["a"]:
+            for b in sp["b"]:
+                if not geo.exempt(a, b) and geo.meet(a, b):
+                    read.add(geo.meet(a, b))
+        out[tuple(sp["key"])] = sorted(read)
+    return out
+
+
+def definition_reads(graph):
+    """{whole: every claim its judgment reads}: the whole, its parts and
+    the claims upstream that two parts share (`qc.part_geometry`)."""
+    out = {}
+    for g in graph.get("conjunctions") or []:
+        if not g.get("operator"):
+            continue
+        ups, _linked = qc_checks.part_geometry(graph, {s: "" for s in g["sources"]})
+        out[g["target"]] = sorted({g["target"], *g["sources"],
+                                   *(u for us in ups.values() for u in us)})
+    return out
 
 
 def _route_constituent(d, f):
@@ -1472,9 +1521,9 @@ NODE_GATES = (
           universe=lambda d, gl: {k for k, ids in d.cl_ids.items()
                                   if all(n in gl for n in ids)},
           fkey=lambda f: tuple(f.get("strands") or ("?", "?")),
-          # an entity-register hint is part of what the judgment saw: a new
-          # hint re-judges the pair in the next sweep
-          fp=lambda d, k, gl: (tuple(gl.get(n) for n in d.cl_ids.get(k, ())),
+          # the strands' claims, every meet its judgments read, and the
+          # entity-register hint (a new hint re-judges the pair)
+          fp=lambda d, k, gl: (tuple((n, gl.get(n)) for n in d.cl_reads.get(k, ())),
                                d.entity_hints.get(frozenset(k))),
           route=_route_cluster, advisory=True,
           enabled=lambda d: bool(d.cl_ids)),
@@ -1514,8 +1563,8 @@ NODE_GATES = (
           universe=lambda d, gl: {t for t, ps in d.parts_of.items()
                                   if t in gl and any(s in gl for s in ps)},
           fkey=lambda f: f.get("whole"),
-          fp=lambda d, k, gl: (gl.get(k), tuple(
-              (s, gl.get(s)) for s in d.parts_of.get(k, ()))),
+          # the whole, its parts and the claims upstream two parts share
+          fp=lambda d, k, gl: tuple((n, gl.get(n)) for n in d.def_reads.get(k, ())),
           route=_route_definition, advisory=True,
           enabled=lambda d: bool(d.parts_of)),
     # the order of an outcome's causes, read from the claims, against the
@@ -1535,36 +1584,19 @@ NODE_GATES = (
     # each claim against every claim that is neither its cause nor
     # downstream of it, its causes known either way: by the local Markov
     # property they must not inform each other (qc.isolation_contexts). The
-    # fingerprint is the claim, its causes and the claims its latest
-    # judgment linked it to
+    # fingerprint is every claim (`_iso_fp`)
     _Gate("isolation", "isolation gate", "claims",
           run=_run_isolation,
           universe=lambda d, gl: {a for a, (held, _u, _t) in d.iso_ctx.items()
                                   if a in gl and all(p in gl for p in held)},
           fkey=lambda f: f.get("node"),
-          # the ANCESTOR RULE: a claim is re-judged when its own text or any
-          # ancestor's changes — a pair with one claim an ancestor of the
-          # other is judged only in the descendant's call, so every pair is
-          # re-judged whenever either of its texts changes — and when a
-          # partner its latest judgment linked it to changes
           fp=_iso_fp,
           route=_route_isolation, advisory=True,
           enabled=lambda d: bool(d.iso_ctx)),
-    # each claim against its stage-1 slot entry: does it still state the
-    # planned fact? MEASURE ONLY — the drift report, never repaired; judged
-    # once at the end of the claim phase; on unless `plan_fidelity` is False
-    # (stage2.plan_fidelity = false)
-    _Gate("plan_fidelity", "plan-fidelity gate", "planned claims",
-          run=lambda d, cl, gl, only, prime: qc_checks.run_plan_fidelity_gate(
-              cl, gl, d.planned, d.workers, only=only, prime=prime,
-              if_false=d.planned_alt),
-          # off: it covers nothing (coverage never reports it unjudged)
-          universe=lambda d, gl: ({n for n in d.planned if n in gl}
-                                  if getattr(d, "plan_fidelity", False) else set()),
-          fkey=lambda f: f.get("node"),
-          fp=lambda d, k, gl: (gl.get(k), d.planned.get(k)),
-          route=lambda d, f: [], advisory=True,
-          enabled=lambda d: getattr(d, "plan_fidelity", False) and bool(d.planned)),
+    # (a claim's drift from its stage-1 slot entry is measured on completed
+    # runs by tools/plan_fidelity.py — 2026-11-05: in the run, most
+    # departures it flagged were ones a plan note or a finding on the
+    # material called for)
     # a gate against the outcome of the link it gates, on the written
     # claims: measure-only (user, 2026-11-05) — stage 1's plan check judges
     # the entries; this measures what still gets past it, and wording that
@@ -1587,8 +1619,9 @@ TEXT_GATES = (
               prime=prime),
           universe=lambda d, gl: set(d.relations),
           fkey=_pair,
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
-                               d.relations.get(k)),
+          # every claim rides in the judge's system prompt (the
+          # screening-off question)
+          fp=lambda d, k, gl: (_case(gl), d.relations.get(k)),
           route=_route_edge, advisory=True,
           enabled=lambda d: bool(d.relations)),
     # each link account against its two claims as stated: a nearby version
@@ -1600,7 +1633,8 @@ TEXT_GATES = (
           universe=lambda d, gl: {k for k in d.relations
                                   if k[0] in gl and k[1] in gl},
           fkey=_pair,
-          fp=lambda d, k, gl: (gl.get(k[0]), gl.get(k[1]),
+          # every claim and the setting ride in the judge's system prompt
+          fp=lambda d, k, gl: (_case(gl), getattr(d.topic, "world", None),
                                d.relations.get(k)),
           route=_route_mechanism, advisory=True,
           enabled=lambda d: bool(d.relations)),
@@ -1625,7 +1659,9 @@ TEXT_GATES = (
           universe=lambda d, gl: {nid for nid, b in d.blurbs.items()
                                   if b and nid in gl},
           fkey=lambda f: f.get("node"),
-          fp=lambda d, k, gl: (gl.get(k), d.blurbs.get(k)),
+          # every claim and the setting ride in the judge's system prompt
+          fp=lambda d, k, gl: (_case(gl), getattr(d.topic, "world", None),
+                               d.blurbs.get(k)),
           route=_route_credence, advisory=True,
           enabled=lambda d: bool(d.blurbs)),
     # observation + two likelihoods -> rows
@@ -1649,9 +1685,10 @@ TEXT_GATES = (
           universe=lambda d, gl: {nid for nid in d.evidence_texts
                                   if nid in gl},
           fkey=lambda f: f.get("node"),
-          fp=lambda d, k, gl: (
-              gl.get(k), (d.evidence_texts.get(k) or {}).get("observation"),
-              tuple(gl.get(x) for x in d.linked_of.get(k, []))),
+          # the whole case: every claim and every report's source and
+          # observation, its own included — a rewritten report can change
+          # the verdict on another (a shared source, a presupposition)
+          fp=lambda d, k, gl: (_case(gl), _reports(d)),
           route=_route_observation, advisory=True,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair
@@ -1681,12 +1718,47 @@ TEXT_GATES = (
 )
 
 GATES = NODE_GATES + TEXT_GATES
+GATE_BY_KEY = {g.report_key: g for g in GATES}
+
+
+def _hk(k):
+    """An item key, hashable (a key read back from JSON is a list)."""
+    return tuple(_hk(x) for x in k) if isinstance(k, (list, tuple)) else k
+
+
+#: the fields each check's failure records carry its item key in (its
+#: `fkey` reads them back): one field holding the whole key, or one field
+#: per part of a tuple key
+_KEY_FIELDS = {"coparent": "target", "cluster": "strands",
+               "restatement": ("source", "target"), "gate_family": "edge",
+               "definition": "whole", "cause_order": "target", "isolation": "node",
+               "gate_alone": "key", "edge": ("source", "target"),
+               "mechanism": ("source", "target"), "link_consistency": "target",
+               "credence": "node", "evidence": "node", "observation": "node",
+               "gate_text": ("gate", "source", "target"), "constituent": "whole"}
+
+
+def gate_error(gate, k, note):
+    """A judge failure on item `k` of `gate`, shaped like the check's own
+    gate errors (its `fkey` gives `k` back)."""
+    f = _KEY_FIELDS[gate.name]
+    k = _hk(k)
+    fields = (dict(zip(f, k)) if isinstance(f, tuple)
+              else {f: list(k) if isinstance(k, tuple) else k})
+    return {"check": gate.report_key, **fields, "kind": "gate_error", "note": note}
+
+
+def item_name(k):
+    """An item key as the report names it: "a->b" for a pair (a gate
+    text's (gate, source, target): "gate->source->target")."""
+    k = _hk(k)
+    return "->".join(map(str, k)) if isinstance(k, tuple) else str(k)
 
 #: gates judged and REPORTED but never repaired: every confirmed finding is
 #: an advisory flag marked "measure_only" (user, 2026-10-27: the isolation
 #: check moved to the stage-1 plan entries — the claim-level gate measures
 #: what the plan check misses, without the churn its repairs caused)
-MEASURE_ONLY_GATES = {"isolation", "plan_fidelity", "gate_alone"}
+MEASURE_ONLY_GATES = {"isolation", "gate_alone"}
 
 #: gates that report advisories only, by design (never a repairable finding)
 ADVISORY_ONLY_GATES = {"cause_order"}
@@ -1719,7 +1791,7 @@ def end_of_phase(name):
     """Whether gate `name` never repairs anything — a measure-only gate or
     an advisory-only one — and so judges ONCE, at the end of its phase, on
     the final texts: judged every pass, the Pier 9 full run (opus-29-oct)
-    spent 94 isolation and 40 plan-fidelity calls re-judging claims whose
+    spent 94 isolation and 40 drift-measure calls re-judging claims whose
     verdicts were then replaced, when only the last one is reported."""
     return name in MEASURE_ONLY_GATES or name in ADVISORY_ONLY_GATES
 
@@ -1994,17 +2066,12 @@ class Decoration:
 
     def __init__(self, client, graph, topic, hyp_id, annotations,
                  reannotate, workers, *, gates,
-                 preload=None, ckpt=None, log=None,
-                 plan_fidelity=True):
+                 preload=None, ckpt=None, log=None):
         self.client = client
         self._log = log or (lambda *_a, **_k: None)
         self.graph, self.topic, self.hyp_id = graph, topic, hyp_id
         self.annotations, self.reannotate, self.workers = annotations, reannotate, workers
         self.gates, self.preload, self.ckpt = gates, preload or {}, ckpt
-        # the measure-only plan-fidelity gate (one call per planned claim at
-        # the end of the claim phase, to measure drift — never repaired); on
-        # by default, off with plan_fidelity=False (stage2.plan_fidelity = false)
-        self.plan_fidelity = plan_fidelity
         self.index_graph(graph)
         # generated text families (filled in step 3)
         self.relations, self.blurbs = {}, {}
@@ -2016,8 +2083,17 @@ class Decoration:
         for check, items in (self.preload.get("judged") or {}).items():
             if check in self.judged:
                 self.judged[check].update(items)
-        # the partners each claim's latest isolation judgment linked it to:
-        # part of its fingerprint, so restored with the fingerprints
+        # ... and as LAST judged, passed or failed (`seen`): the final
+        # judgment re-judges exactly what differs from it (`stale`). An
+        # older checkpoint has none: its passed items stand, its failed
+        # items are judged again
+        self.seen = {g.name: {} for g in GATES}
+        for check, items in (self.preload.get("seen")
+                             or self.preload.get("judged") or {}).items():
+            if check in self.seen:
+                self.seen[check].update(items)
+        # the partners each claim's latest isolation judgment linked it to
+        # (recorded with each judgment; no longer part of its fingerprint)
         self.iso_partners.update(self.preload.get("iso_partners") or {})
         # each check phase's progress — the rounds done, their records, its
         # cap and whether the extra round was used — so a run resumed from a
@@ -2101,13 +2177,16 @@ class Decoration:
                        for sp in strands.cluster_pairs(
                            graph, self.topic, {n["id"]: "" for n in graph["nodes"]},
                            self.hyp_id)}
+        # every claim each strand pair's and each whole's judgment reads
+        # (their fingerprints), fixed with the graph
+        self.cl_reads = cluster_reads(graph, self.topic, self.hyp_id)
+        self.def_reads = definition_reads(graph)
         # strand membership: the cross-strand criterion of the prop-variety
         # net; each claim's planned material anchors its repairs; the
         # topic's shared furniture is exempt from the variety nets
         self.pv_exempt = (self.topic.hypothesis, self.topic.world)
         _sm, self.n2s = strands.strand_map(graph, self.topic)
         self.planned = slots.entries_of(self.topic)
-        self.planned_alt = slots.if_false_of(self.topic)
 
     # ── small shared helpers ────────────────────────────────────────────
     def ctx(self, label):
@@ -2160,7 +2239,7 @@ class Decoration:
         return {"evidence_texts": self.evidence_texts,
                 "gate_texts": self.gate_texts,
                 "constituent_texts": self.constituent_texts,
-                "judged": self.judged, "report": self.report,
+                "judged": self.judged, "seen": self.seen, "report": self.report,
                 "iso_partners": self.iso_partners, "phase_rounds": self.phase_rounds}
 
     def keep_phase(self, phase, k, rounds, cap, extra, planner, ratchet):
@@ -2701,12 +2780,99 @@ class Decoration:
         repair cannot resume past it); an advisory flag counts as judged.
         The phase checkpoints after every pass: a resume then re-judges only
         what is not signed off against its current text."""
-        skip = {gate.fkey(f) for f in fails if f.get("kind") == "gate_error"}
+        errored = {gate.fkey(f) for f in fails if f.get("kind") == "gate_error"}
+        skip = set(errored)
         if passed_only:        # an advisory flag counts as judged
             skip |= {gate.fkey(f) for f in fails if not f.get("advisory")}
         for k in keys:
+            if k in errored:
+                continue
+            fp = gate.fp(self, k, gl)
+            # judged, pass or fail: the text this verdict is on
+            self.seen.setdefault(gate.name, {})[k] = fp
             if k not in skip:
-                self.judged[gate.name][k] = gate.fp(self, k, gl)
+                self.judged[gate.name][k] = fp
+
+    def stale(self, gate, gl, universe=None):
+        """The items of `gate` whose LAST judgment, passed or failed, was not
+        on their current texts: something its judge reads changed since,
+        it was never judged, or its judge call failed."""
+        if universe is None:
+            universe = gate.universe(self, gl)
+        seen = self.seen.get(gate.name) or {}
+        return {k for k in universe if seen.get(k) != gate.fp(self, k, gl)}
+
+    def final_pass(self):
+        """Stage 2's LAST judgment (user, 2026-11-05): every enabled check
+        judges once more exactly its `stale` items, on the final texts,
+        with no repairs. Its verdicts replace those items' entries in the
+        check's residuals (`remaining`), advisory flags and judge errors
+        (`final_gate_errors`); each finding it raises carries
+        `final_pass: True` — nothing was left to repair it. Records
+        report["final_pass"] (per check: items re-judged, findings,
+        advisory flags, judge errors; the calls' usage)."""
+        if not self.gates:
+            return {}
+        gl = self.glossary
+        live = [g for g in GATES if g.enabled(self)]
+        todo = {g.name: self.stale(g, gl) for g in live}
+        gates = [g for g in live if todo[g.name]]
+        if not gates:
+            self.report["final_pass"] = {"checks": {}}
+            self.say("final judgment: every item was last judged on its final text")
+            return {}
+        self.ctx("final")
+        u0 = self.usage()
+        slots = _Slots(self.client, self.workers)
+
+        def run(g):
+            try:
+                return g.run(self, slots, gl, todo[g.name], False)
+            except Exception as e:  # noqa: BLE001 — the run must go on
+                # the whole check failed: every item it was to judge is a
+                # judge failure (reported, not left unjudged in silence)
+                note = f"the check failed: {_trunc(str(e), 200)}"
+                self.gen_errors.append({"stage": f"final judgment: {g.title}",
+                                        "error": str(e)[:300]})
+                self.lines.append(f"WARNING: {g.title} failed in the final judgment — "
+                                  f"{len(todo[g.name])} item(s) not judged: "
+                                  f"{_trunc(str(e), 110)}")
+                ks = sorted(todo[g.name], key=str)
+                return ks, [gate_error(g, k, note) for k in ks]
+        with ThreadPoolExecutor(max_workers=len(gates)) as ex:
+            futs = {g.name: ex.submit(run, g) for g in gates}
+            results = [(g, futs[g.name].result()) for g in gates]
+        checks = {}
+        for g, (ks, fails) in results:
+            if g.name in MEASURE_ONLY_GATES:
+                fails = [x for f in fails for x in _measure_only(f)]
+            self.mark_judged(g, ks, fails, gl, passed_only=True)
+            fails, errs = _split_gate_errors(fails)
+            fails, adv = _split_advisory(fails) if g.advisory else (fails, [])
+            fails = [{**f, "final_pass": True} for f in fails]
+            adv = [{**f, "final_pass": True} for f in adv]
+            again = {_hk(k) for k in ks}
+
+            def keep(lst, again=again, g=g):
+                return [f for f in lst or () if _hk(g.fkey(f)) not in again]
+            e = self.report.setdefault(g.report_key, {"checked": 0, "failures": [],
+                                                      "remaining": []})
+            e["remaining"] = keep(e.get("remaining")) + fails
+            e["advisory"] = keep(e.get("advisory")) + adv
+            e["final_gate_errors"] = keep(e.get("final_gate_errors",
+                                                e.get("gate_errors"))) + errs
+            checks[g.report_key] = {"rejudged": len(ks), "failures": len(fails),
+                                    "advisory": len(adv), "gate_errors": len(errs)}
+        usage = self.delta(u0, self.usage())
+        self.report["final_pass"] = {"checks": checks, "usage": usage}
+        self.say("final judgment: re-judged on the final texts, no repairs — "
+                 + ", ".join(f"{GATE_BY_KEY[k].title} {v['rejudged']}"
+                             + (f" ({v['failures']} finding(s))" if v["failures"] else "")
+                             + (f" ({v['gate_errors']} judge error(s))"
+                                if v["gate_errors"] else "")
+                             for k, v in checks.items())
+                 + f" — {usage.get('calls', 0)} call(s)")
+        return checks
 
     # ── the QC phases (the two-phase plan, user, 2026-10-16) ────────────
     # Two phases, each closed before the next starts: CLAIMS (the zero-call
@@ -2746,8 +2912,17 @@ class Decoration:
                     else self.uncovered(g, gl))
             if only is not None and not only:
                 return [], []
-            return self.try_(g.title, lambda: g.run(self, slots, gl, only,
-                                                    False), ([], []))
+            try:
+                return g.run(self, slots, gl, only, False)
+            except Exception as e:  # noqa: BLE001 — the run must go on
+                # the whole check failed: every item it was to judge is a
+                # judge error (re-judged next pass, reported if it stays)
+                ks = sorted(g.universe(self, gl) if only is None else only, key=str)
+                self.gen_errors.append({"stage": g.title, "error": str(e)[:300]})
+                self.lines.append(f"WARNING: {g.title} failed — {len(ks)} item(s) "
+                                  f"not judged: {_trunc(str(e), 110)}")
+                note = f"the check failed: {_trunc(str(e), 200)}"
+                return ks, [gate_error(g, k, note) for k in ks]
 
         with ThreadPoolExecutor(max_workers=len(live) + 1) as ex:
             reg = ex.submit(self.refresh_register, gl) if register else None
@@ -3401,7 +3576,7 @@ class Decoration:
 
 def decorate(client, graph, topic, hyp_id, annotations, reannotate,
              workers, *, gates, qc_rounds=(3, 3), preload=None, ckpt=None,
-             extras_out=None, log=None, plan_fidelity=True):
+             extras_out=None, log=None):
     """Stage 2 after annotation (see the module docstring), in two QC phases:
 
       1. CLAIMS — the zero-call claim screens and the claim gates judge
@@ -3416,6 +3591,11 @@ def decorate(client, graph, topic, hyp_id, annotations, reannotate,
       3. TEXTS — the zero-call text screens, the entity register and the
          text gates judge, repairs merged per text item (never a claim),
          re-judge; up to `qc_rounds[1]` repair rounds.
+      4. FINAL JUDGMENT — every check judges once more, with no repairs,
+         exactly the items whose fingerprint (everything its judge reads)
+         changed since their last judgment (`final_pass`); after it, every
+         item was last judged on its final text, and a judge call that
+         still failed is reported under `judge_failures`.
 
     Each phase's last judgment is its measurement: what it still flags is
     recorded as the phase's residuals. `gates=False` runs the zero-call
@@ -3427,8 +3607,7 @@ def decorate(client, graph, topic, hyp_id, annotations, reannotate,
     claim_rounds, text_rounds = qc_rounds
     d = Decoration(client, graph, topic, hyp_id, annotations,
                    reannotate, workers, gates=gates,
-                   preload=preload, ckpt=ckpt, log=log,
-                   plan_fidelity=plan_fidelity)
+                   preload=preload, ckpt=ckpt, log=log)
     u0 = d.usage()
     d.run_phase("claims", STEP1_DETS, NODE_GATES, claim_rounds, register=True)
     u1 = d.usage()
@@ -3436,6 +3615,9 @@ def decorate(client, graph, topic, hyp_id, annotations, reannotate,
     u2 = d.usage()
     d.run_phase("texts", TEXT_DETS, TEXT_GATES, text_rounds, register=True)
     u3 = d.usage()
+    # every check, once more, on what changed since it last judged
+    d.final_pass()
+    u4 = d.usage()
 
     report, lines = d.report, d.lines
     report["unreasoned_edges"] = [f"{s}->{t}" for s, t in d.unreasoned()]
@@ -3446,12 +3628,37 @@ def decorate(client, graph, topic, hyp_id, annotations, reannotate,
         d.lines.append("WARNING: texts never written: " + "; ".join(
             f"{k} {', '.join(v)}" for k, v in report["unwritten"].items()))
     if gates:
-        report["coverage"] = {
-            g.report_key: {"items": len(g.universe(d, d.glossary)),
-                           "unjudged_final": sorted(
-                               f"{k[0]}->{k[1]}" if isinstance(k, tuple) else k
-                               for k in d.uncovered(g, d.glossary))}
-            for g in GATES}
+        # judge calls that still failed in the final judgment: reported
+        # here, never as issues (user, 2026-11-05)
+        failed = {g.report_key: (report.get(g.report_key) or {}).get(
+                      "final_gate_errors",
+                      (report.get(g.report_key) or {}).get("gate_errors")) or []
+                  for g in GATES}
+        report["judge_failures"] = {
+            rk: [{"item": item_name(GATE_BY_KEY[rk].fkey(f)),
+                  "error": f.get("note") or f.get("error") or ""} for f in errs]
+            for rk, errs in failed.items() if errs}
+        if report["judge_failures"]:
+            d.lines.append("WARNING: judge call(s) failed in the final judgment, "
+                           "not judged: " + "; ".join(
+                               f"{GATE_BY_KEY[rk].title} "
+                               + ", ".join(x["item"] for x in v)
+                               for rk, v in report["judge_failures"].items()))
+        # after the final judgment, every item was last judged on its final
+        # text: anything else is a bug
+        report["coverage"] = {}
+        for g in GATES:
+            errored = {_hk(g.fkey(f)) for f in failed[g.report_key]}
+            left = sorted(item_name(k) for k in d.stale(g, d.glossary) - errored)
+            report["coverage"][g.report_key] = {"items": len(g.universe(d, d.glossary)),
+                                                "unjudged_final": left}
+        late = {rk: v["unjudged_final"] for rk, v in report["coverage"].items()
+                if v["unjudged_final"]}
+        if late:
+            d.lines.append("WARNING (a bug): item(s) not judged on their final text "
+                           "after the final judgment: " + "; ".join(
+                               f"{GATE_BY_KEY[rk].title} {', '.join(v)}"
+                               for rk, v in late.items()))
     phases = report.get("phases", {})
     report["qc_rounds"] = {
         "requested": {"claims": claim_rounds, "texts": text_rounds},
@@ -3459,16 +3666,19 @@ def decorate(client, graph, topic, hyp_id, annotations, reannotate,
     if d.gen_errors:
         report["generation_errors"] = d.gen_errors
     d_claims, d_gen, d_texts = d.delta(u0, u1), d.delta(u1, u2), d.delta(u2, u3)
+    d_final = d.delta(u3, u4)
     report["usage"] = {"claims": d_claims, "generation": d_gen,
-                       "texts": d_texts, "decoration_total": d.delta(u0, u3)}
+                       "texts": d_texts, "final": d_final,
+                       "decoration_total": d.delta(u0, u4)}
     residual = {p: sum(len(v) for v in ph["residuals"].values())
                 for p, ph in phases.items()}
     lines.append("residuals: " + ", ".join(f"{p} {n}" for p, n in residual.items()))
     lines.append(
         f"spend: claims ${d_claims['cost']:.4f} ({d_claims['calls']} calls), "
         f"generation ${d_gen['cost']:.4f} ({d_gen['calls']}), texts "
-        f"${d_texts['cost']:.4f} ({d_texts['calls']}) — decoration total "
-        f"${d_claims['cost'] + d_gen['cost'] + d_texts['cost']:.4f}")
+        f"${d_texts['cost']:.4f} ({d_texts['calls']}), final judgment "
+        f"${d_final['cost']:.4f} ({d_final['calls']}) — decoration total "
+        f"${d_claims['cost'] + d_gen['cost'] + d_texts['cost'] + d_final['cost']:.4f}")
     d.checkpoint(point("texts", "end"))
     if extras_out is not None:
         # the live state, for the whole-graph review (stage 3)
@@ -3502,9 +3712,12 @@ def structure_qc_report(report, pass1_records=False):
 
       - `final` — shipped-text state only: each zero-call check's live
         failures, each gate's residuals ({"remaining", "gate_errors",
-        "advisory"}), coverage, edges left without relation text, the
+        "advisory"}; a finding stage 2's final judgment raised carries
+        `final_pass`), coverage, edges left without relation text, the
         zero-call checks' warnings on the shipped text (`warnings`: {check:
-        [warnings]}), and the issue count;
+        [warnings]}), the judge calls that still failed (`judge_failures`:
+        {check: [{"item", "error"}]}), the final judgment's counts
+        (`final_pass`) and the issue count;
       - `pass-1` — every check's FIRST judgment against what its phase
         left: counts (`pass1_counts`: checked, failed_first, left_at_end,
         advisory_first, gate_errors_first, warnings_first) — the writers'
@@ -3528,7 +3741,7 @@ def structure_qc_report(report, pass1_records=False):
                                                     e.get("gate_errors", []))}
         if g.advisory:
             final[g.report_key]["advisory"] = e.get("advisory", [])
-    for k in ("coverage", "unreasoned_edges", "unwritten"):
+    for k in ("coverage", "unreasoned_edges", "unwritten", "judge_failures", "final_pass"):
         if k in report:
             final[k] = report[k]
     # the zero-call checks' warnings on the SHIPPED text (their last

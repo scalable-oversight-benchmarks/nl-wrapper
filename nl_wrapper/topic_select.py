@@ -241,6 +241,19 @@ before the audit", "the ash came up wrong for an accident"), never what
 people believe, say or agree about the question, never the entry's own role
 in the argument.
 
+NO CLOSING WORDS. An entry never closes a class of the world with "only",
+"sole", "none but", "no other" or a count of its members ("held by just
+two men", "the one licensed carrier in the valley"): saying how many there
+were, or that nothing else was, rules on every other slot whose fact falls
+in that class — a reader learns it cannot hold, or must. State the positive
+fact and leave the class open ("the toll-road licence required a bonded
+wagon and five years' carting in the valley", not "only two carters held
+the licence"). An OR definition's whole is the one entry that names a
+closed set (its ROLE says so), and its set is drawn no wider than its own
+parts: "one of three charges attending the ferry's relicensing", never "one
+of three heads only" over every charge in the year's accounts, which closes
+out every other charge the case could mention.
+
 LEAN AWAY FROM TEMPORAL STRUCTURE — a preference, not a ban. Prefer
 standing arrangements, stable conditions and mechanisms over chronologies
 of dated events; a dated event in one strand must not plausibly sit up- or

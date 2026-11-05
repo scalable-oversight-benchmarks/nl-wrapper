@@ -929,31 +929,6 @@ def test_add_edge_rewrites_a_co_cause_account_that_leans_on_the_new_cause(
 
 
 @needs_pf
-def test_the_sweep_skips_plan_fidelity_on_claims_the_review_rewrote(plain_run, tmp_path,
-                                                                    monkeypatch):
-    """2026-10-30: a reviewed claim left its slot entry on purpose."""
-    st = _state(plain_run, tmp_path)
-    x = next(iter(st.d.planned), None)
-    if x is None:
-        pytest.skip("the mock run plans no slot entries")
-    planned0 = dict(st.d.planned)
-    st.edited.add(("node", x))
-    st.d.judged["plan_fidelity"] = {}        # the incremental sweep: judge every claim
-    seen = []
-    from nl_wrapper import qc as Q
-    real = Q.run_plan_fidelity_gate
-
-    def spy(cl, gl, planned, *a, **k):
-        seen.append(set(planned))
-        return real(cl, gl, planned, *a, **k)
-    monkeypatch.setattr(Q, "run_plan_fidelity_gate", spy)
-    out = R.sweep(st)
-    assert out["final"]["plan_fidelity_skipped"] == [x]
-    assert seen and all(x not in s for s in seen)
-    assert st.d.planned == planned0
-
-
-@needs_pf
 @pytest.mark.parametrize("flags, ok", [(1, True), (2, False)])
 def test_a_written_link_account_is_held_to_the_mechanism_check(plain_run, tmp_path,
                                                                monkeypatch, flags, ok):
@@ -1037,6 +1012,8 @@ def causal_graph_lr(st, x):
 
 @needs_pf
 def test_plan_fidelity_stays_out_of_the_reviewers_ledger(plain_run, tmp_path):
+    """An older run's report still carries the retired plan-fidelity check
+    (tools/plan_fidelity.py since 2026-11-05): it never reaches the ledger."""
     st = _state(plain_run, tmp_path)
     final = {"plan_fidelity_gate": {"advisory": [{"node": "K", "note": "drifted"}]},
              "edge_gate": {"remaining": [{"source": "A0", "target": "A1", "note": "x"}]}}
@@ -1976,3 +1953,17 @@ def test_a_link_moves_at_most_three_steps_over_every_round(plain_run, tmp_path):
     # back toward where it started stays legal (the undo rule is separate)
     st.history.bands0[("w", *k)] = b + 2 * step
     assert R.check_action(st, a) is None
+
+
+def test_sweep_judge_failures_go_in_the_report_not_the_issues():
+    """A judge call the closing sweep could not complete is listed in stage
+    2's shape (`judge_failures`) for the review's report, log and the
+    runner's summary; it is never an issue (user, 2026-11-05: no
+    "unchecked")."""
+    final = {"edge_gate": {"remaining": [], "gate_errors": [
+                 {"check": "edge_gate", "source": "a", "target": "b",
+                  "note": "judge call failed"}]},
+             "credence_gate": {"remaining": [], "gate_errors": []}}
+    assert R.sweep_judge_failures(final) == {
+        "edge_gate": [{"item": "a->b", "error": "judge call failed"}]}
+    assert R.sweep_judge_failures({}) == {}

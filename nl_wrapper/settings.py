@@ -80,7 +80,6 @@ class Stage2:
     text_rounds: int = _f(3, "repair rounds of the text phase")
     claim_words: list = _f([8, 30], "a claim's length in words as stated to the writer, "
                            "[min, max]; [] = none")
-    plan_fidelity: bool = _f(True, "measure each claim's drift from its planned material")
 
 
 @dataclass

@@ -596,3 +596,16 @@ def test_every_writer_keeps_one_world_and_one_era():
                  "GATE_SYSTEM"):
         assert "ONE WORLD, ONE ERA" in getattr(reasons, name), name
     assert "ONE WORLD, ONE ERA" in reasons.constituent_system("and")
+
+
+def test_planner_and_claim_writer_leave_classes_open():
+    """User, 2026-11-05 (gen-437 s1score: plan entries "a qualification held
+    by only two men" and "under one of three heads only", copied into the
+    claims, each coupled two claims the graph keeps apart): neither the
+    planner nor the claim writer closes a class of the world, and an OR
+    whole's closed set is drawn no wider than its parts."""
+    from nl_wrapper import annotate, topic_select
+    for text in (topic_select.BRANCH_SYSTEM, annotate.combined_system_prompt()):
+        flat = " ".join(text.split())
+        assert "NO CLOSING WORDS" in flat
+        assert "drawn no wider than" in flat

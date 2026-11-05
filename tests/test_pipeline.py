@@ -1067,12 +1067,37 @@ def test_errored_judgment_coverage(persistent):
     assert final["edge_gate"]["remaining"] == []
     cov = final["coverage"]
     if persistent:
-        assert cov["edge_gate"]["unjudged_final"] == ["node-1->hypothesis"]
+        # a judge call that still fails in the final judgment is reported
+        # as a judge failure, not as an unjudged item (user, 2026-11-05)
+        assert cov["edge_gate"]["unjudged_final"] == []
+        assert final["judge_failures"]["edge_gate"][0]["item"] == "node-1->hypothesis"
+        assert "simulated judge failure" in final["judge_failures"]["edge_gate"][0]["error"]
+        assert final["final_pass"]["checks"]["edge_gate"]["gate_errors"] == 1
     else:
         assert final["edge_gate"]["gate_errors"] == []
         assert len(lr_calls) == 2                 # errored + the re-judge
         assert cov["edge_gate"] == {"items": 1, "unjudged_final": []}
         assert all(c["unjudged_final"] == [] for c in cov.values())
+
+
+def test_residual_counts_as_judged_on_its_final_text():
+    """An item that FAILED its last judgment stays unmarked (so a resume
+    re-judges it), but its verdict is on its final text: coverage must not
+    report it unjudged — the issues file would list it twice, once as an
+    unresolved residual and once as "unchecked"."""
+    base = pipeline.oracle_mock(GRAPH_mag)
+
+    def stub(kind, schema, system, user):
+        if kind == "qc_factors":                 # every judgment: wildly off
+            return FactorEstimate(up=1.2, down=0.9)
+        return base(kind=kind, schema=schema, system=system, user=user)
+
+    res = pipeline.run(LLMClient(mock=stub), GRAPH_mag, qc_rounds=2,
+                       log=lambda *a, **k: None, seed_topic=pipeline.MOCK_TOPIC)
+    final = res["qc"]["final"]
+    assert [f"{f['source']}->{f['target']}"
+            for f in final["edge_gate"]["remaining"]] == ["node-1->hypothesis"]
+    assert final["coverage"]["edge_gate"] == {"items": 1, "unjudged_final": []}
 
 
 # ── from test_magnitude_confirm.py ─────────────────────────────────────────────────

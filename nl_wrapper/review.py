@@ -45,6 +45,7 @@ from .decoration import (
     STEP1_DETS,
     TEXT_DETS,
     TEXT_GATES,
+    item_name,
     structure_qc_report,
 )
 from .schemas import (
@@ -122,11 +123,6 @@ SEVERITY_RANK = {"critical": 0, "major": 1, "minor": 2}
 _SCREENS = DETS
 #: pipeline checks whose findings compare whole strands: shown, record-only
 RECORD_ONLY_CHECKS = ("cluster_gate",)
-#: pipeline checks kept OUT of the reviewer's ledger: plan fidelity measures
-#: drift from the stage-1 plan, which no judge sees (Junction 9 report-only
-#: replay, 2026-10-30: both entries dismissed as "not a judging defect"); it
-#: stays in the QC report
-LEDGER_EXCLUDED_CHECKS = ("plan_fidelity_gate",)
 #: weights of the change-size count (spec §7.2): a number or an edge text
 #: is 1, a claim-side text 3 (other texts were written against it)
 W_NUMBER, W_EDGE, W_CLAIM_SIDE = 1, 1, 3
@@ -418,8 +414,6 @@ def findings_list(d, qc_final):
                             lambda det=det: det.warnings(d, gl), []) or []:
                 add(det.name, f, "warning")
     for g in GATES:
-        if g.report_key in LEDGER_EXCLUDED_CHECKS:
-            continue
         entry = (qc_final or {}).get(g.report_key) or {}
         for f in entry.get("remaining") or []:
             add(g.report_key, f, "residual")
@@ -2893,8 +2887,8 @@ def execute_unit(st, unit):
 def _plan_follows(st, snap):
     """The stage-1 plan follows the review (user, 2026-11-02): a claim the
     unit rewrote gets its new text as its plan entry, and its false-case
-    line is retired, so the next round's claim writer, the plan anchor and
-    the plan-fidelity gate read the claim as the review left it rather than
+    line is retired, so the next round's claim writer and the plan anchor
+    read the claim as the review left it rather than
     pulling it back to the material the review edited away. The entries
     live in the topic (the claim writer's planned-material block reads
     them; `index_graph` re-derives `d.planned` from it). Returns
@@ -2918,7 +2912,6 @@ def _plan_follows(st, snap):
         st.history.plan_edits[x] = {"round": st.history.round, "before": first,
                                     "after": v["after"]}
     d.planned = slots.entries_of(d.topic)
-    d.planned_alt = slots.if_false_of(d.topic)
     return out
 
 
@@ -3217,14 +3210,6 @@ def sweep(st):
     d.judged = {g.name: ({} if g.name in SWEEP_FULL_GATES
                          else dict(d.judged.get(g.name) or {})) for g in GATES}
     d.report = {"mode": saved.get("mode"), "semantics": saved.get("semantics")}
-    # a claim the review rewrote this round: its plan entry is now its own
-    # text (`_plan_follows`), so the plan-fidelity gate would only compare
-    # the claim with itself — it skips those claims (2026-10-30; a later
-    # round's sweep judges them against the new entry once)
-    planned = getattr(d, "planned", None) or {}
-    off_plan = sorted(x for kind, x in st.edited if kind == "node" and x in planned)
-    if off_plan:
-        d.planned = {k: v for k, v in planned.items() if k not in off_plan}
     # which items each check actually judged (the entity register, re-read
     # in the sweep, can widen it), recorded where every judgment is signed
     rejudge, mark = {}, d.mark_judged
@@ -3246,12 +3231,9 @@ def sweep(st):
         universe = {g.report_key: {_hashable(k) for k in g.universe(d, gl)} for g in live}
     finally:
         del d.mark_judged                    # the class's method again
-        if off_plan:
-            d.planned = planned
         report, d.report = d.report, saved
     final = out.setdefault("final", {})
     final["unwritten"] = report["unwritten"]
-    final["plan_fidelity_skipped"] = off_plan
     # the pipeline's verdicts on what was not re-judged stand
     pre = getattr(st, "pre_final", None) or {}
     counts = {}
@@ -3272,6 +3254,27 @@ def sweep(st):
         counts[rk] = {"rejudged": len(rejudge.get(rk, ())), "kept": len(kept),
                       "flags_carried_over": carried}
     final["sweep"] = counts
+    final["judge_failures"] = sweep_judge_failures(final)
+    return out
+
+
+def sweep_judge_failures(final):
+    """The sweep's judge calls that still failed, in stage 2's shape
+    (`final.judge_failures`: {check: [{"item", "error"}]}): reported in the
+    review's QC report, log and the runner's summary, never as issues
+    (user, 2026-11-05)."""
+    out = {}
+    for g in GATES:
+        errs = (final.get(g.report_key) or {}).get("gate_errors") or []
+        rows = []
+        for f in errs:
+            try:
+                item = item_name(g.fkey(f))
+            except Exception:  # noqa: BLE001 — a malformed entry is still a failure
+                item = "?"
+            rows.append({"item": item, "error": f.get("note") or f.get("error") or ""})
+        if rows:
+            out[g.report_key] = rows
     return out
 
 
@@ -3511,7 +3514,6 @@ def _apply_plan_edits(d, plan_edits):
             if e.node_id in plan_edits:
                 e.entry, e.if_false = plan_edits[e.node_id]["after"], ""
     d.planned = slots.entries_of(d.topic)
-    d.planned_alt = slots.if_false_of(d.topic)
 
 
 def _restore_saved(st, saved):
@@ -3847,6 +3849,14 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
                         "usage": _sum_usage([*(r["review"]["usage"] for r in results),
                                              conf_usage])}
     review["usage"] = qc_out["review"]["usage"]
+    # the last sweep's failed judge calls: the report's, never issues
+    last_final = (last["review"].get("sweep") or {}).get("final") or {}
+    qc_out["judge_failures"] = (last_final.get("judge_failures")
+                                or sweep_judge_failures(last_final))
+    if qc_out["judge_failures"]:
+        log("review: WARNING: judge call(s) failed in the closing sweep, not judged: "
+            + "; ".join(f"{k} {', '.join(x['item'] for x in v)}"
+                        for k, v in qc_out["judge_failures"].items()))
     try:
         review["final_issues"] = review_issues.build(
             last["document"], sweep_final=(last["review"].get("sweep") or {}).get("final"),
