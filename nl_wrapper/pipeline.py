@@ -227,12 +227,6 @@ def load_checkpoint(path, graph, hyp_id):
         return None
     if data.get("version") != CHECKPOINT_VERSION:
         return None
-    # checkpoints written before the terminology switch (the contested
-    # claim was "root"; it is now the hypothesis): translate their keys
-    if "negate_root" in data:
-        data["negate_hypothesis"] = data.pop("negate_root")
-    if "root_claim" in (data.get("topic") or {}):
-        data["topic"]["hypothesis"] = data["topic"].pop("root_claim")
     if data.get("stage") == STAGE1_END and not data.get("claims"):
         return data                   # stage 1 done: the topic resumes alone
     if set(data.get("claims") or {}) | {hyp_id} != {n["id"] for n in graph["nodes"]}:
