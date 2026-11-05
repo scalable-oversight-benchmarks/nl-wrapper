@@ -465,7 +465,7 @@ def test_a_claim_rewrite_is_a_passage_edit_first(plain_run, tmp_path, monkeypatc
         st.recheck = lambda st_, g, k: ([], [], False)
         if edit_fails:
             import nl_wrapper.annotate as A
-            monkeypatch.setattr(A, "edit_node", lambda *a, **k: (_ for _ in ()).throw(
+            monkeypatch.setattr(A.repair, "edit_node", lambda *a, **k: (_ for _ in ()).throw(
                 ValueError("passage edit failed")))
         assert R.execute_unit(st, units[0])
         return st, before

@@ -118,7 +118,7 @@ def test_blurb_and_frame_validators():
 
 
 def test_prop_error_should_ban_and_bounds():
-    err = annotate._prop_error
+    err = annotate.prop_error
     assert err("The dam failed in 2019.") is None
     assert err("  ") == "empty proposition"
     assert "multiple lines" in err("The dam\nfailed.")

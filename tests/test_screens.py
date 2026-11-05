@@ -453,9 +453,9 @@ def test_constituent_template(op, leak):
 def test_counted_operators_are_gone_from_every_prompt():
     # ruling 2026-10-12: definitions are logical AND / OR only
     from nl_wrapper import annotate
-    for text in (reasons.CONSTITUENT_SYSTEM, annotate._conj_rule("and"),
-                 annotate._conj_rule("or"), annotate._part_role("and"),
-                 annotate._part_role("or")):
+    for text in (reasons.CONSTITUENT_SYSTEM, annotate.context._conj_rule("and"),
+                 annotate.context._conj_rule("or"), annotate.context._part_role("and"),
+                 annotate.context._part_role("or")):
         assert not re.search(r"at_least|at_most|exactly k|COUNT", text), text
 
 
@@ -715,9 +715,9 @@ def test_every_limit_is_enforced_at_4_40():
     errs = reasons._evidence_ok(_words(41), "the record raises the odds", "x",
                                 source="a clerk")
     assert any("want 8-30" in e for e in errs)
-    assert annotate._prop_error(_words(40), min_words=8, max_words=30) is None
-    assert "want 8-30" in annotate._prop_error(_words(41), min_words=8, max_words=30)
-    assert annotate._prop_error(_words(4), min_words=8, max_words=30) is None
+    assert annotate.prop_error(_words(40), min_words=8, max_words=30) is None
+    assert "want 8-30" in annotate.prop_error(_words(41), min_words=8, max_words=30)
+    assert annotate.prop_error(_words(4), min_words=8, max_words=30) is None
     # evidence validation names the effect-clause problem
     errs = reasons._evidence_ok("A clerk logged the cargo at the quay", "raises the odds",
                                 "x", source="a clerk")

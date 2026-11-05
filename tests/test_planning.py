@@ -1028,8 +1028,8 @@ def _skeleton(with_gates=True):
 
 
 def _lines(graph, nid, case=None):
-    geo = annotate._Geometry(graph)
-    return "\n".join(annotate._neighbourhood_lines(
+    geo = annotate.Geometry(graph)
+    return "\n".join(annotate.neighbourhood_lines(
         graph, nid, case or {"H": 1, "A": 1, "C": 1, "E": 1}, geo))
 
 

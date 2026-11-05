@@ -799,8 +799,8 @@ def test_r3_phase_a_prompt_rulings():
     each prompt carrying only its own operator; the constituent texts'
     gate judges leaks only; claims never presuppose another claim's
     objects and never report opinions."""
-    assert "NECESSARY condition" in annotate._part_role("and")
-    assert "SUFFICIENT condition" in annotate._part_role("or")
+    assert "NECESSARY condition" in annotate.context._part_role("and")
+    assert "SUFFICIENT condition" in annotate.context._part_role("or")
     for op, own, other in (("and", "NECESSARY", "SUFFICIENT"),
                            ("or", "SUFFICIENT", "NECESSARY")):
         w = reasons.constituent_system(op)
