@@ -100,10 +100,13 @@ MODEL_MAX_TOTAL_BITS = 1.5
 #: most this many times (`review_rounds`; the stopping rules there)
 ROUNDS = 2                        # user, 2026-11-02 (3 at first)
 #: how often one text element may be rewritten, every round together
-#: (churn: Junction 9's n7 gate text was rewritten three runs running)
+#: (churn: Junction 9's n7 gate text was rewritten three runs running).
+#: A safety limit for longer reviews: at the default ROUNDS = 2 it cannot
+#: bind (user, 2026-11-06: keep it)
 REWRITE_CAP = 3
 #: an identical edit refused (by the permission check) or failed in this
-#: many earlier rounds is recorded, not tried again
+#: many earlier rounds is recorded, not tried again. Like REWRITE_CAP, it
+#: binds only from a third round on
 DEAD_END_CAP = 2
 #: categories the review records but never edits (user rulings: era
 #: 2026-10-26; insinuation 2026-10-28, advisory until we see how often it

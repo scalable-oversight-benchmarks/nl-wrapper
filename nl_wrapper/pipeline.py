@@ -104,12 +104,13 @@ class _Reporter:
 
 
 # ── decoration checkpointing (crash / rate-limit survival) ─────────────────
-# A large run's expensive artifacts are the GENERATED texts: annotation,
-# reason pairs, blurbs. The checkpoint persists exactly those (plus the
-# topic and hypothesis framing) after every stage that changes them, atomically;
-# --resume rebuilds them and regenerates only what is missing. Gates and
-# verification re-run on resume — judging is cheap relative to generation
-# and its state is not worth the resume complexity.
+# The checkpoint persists, atomically after every stage that changes them,
+# the generated texts (annotation, relations, blurbs, reports, gate and part
+# texts), the topic and hypothesis framing, and the checks' state: the
+# fingerprint each item was last judged on, each check phase's rounds and
+# the QC report so far. A resume regenerates only what is missing and
+# re-judges only what is not signed off against its current text
+# (`_write_checkpoint`).
 
 def _tuples_to_lists(x):
     if isinstance(x, tuple):

@@ -81,8 +81,8 @@ LOG_FIELDS = [
 
 
 def csv_log_row(path, lock, row):
-    """Append one row to a per-call CSV log (shared by the sync and batch
-    clients). Creates the file with a header on first write; multiline
+    """Append one row to a per-call CSV log (shared by every client,
+    the harness's included). Creates the file with a header on first write; multiline
     prompt/output text is safe (csv quoting)."""
     row.setdefault("timestamp",
                    datetime.now(timezone.utc).isoformat(timespec="seconds"))
@@ -307,8 +307,8 @@ class LLMClient:
             key = PROVIDERS[provider]["env_key"]
             if not os.environ.get(key):
                 raise RuntimeError(
-                    f"{key} is not set. Export it (or load it via the "
-                    f"pipeline's --env-file) to use the {provider!r} provider, "
+                    f"{key} is not set. Export it (or name a file of it in the "
+                    f"run config's run.env_file) to use the {provider!r} provider, "
                     f"or construct LLMClient(mock=...) for offline runs.")
             self._llm_cls = self._resolve_llm_cls(provider)
 
@@ -520,9 +520,8 @@ def _to_text(out):
 # ── per-task model routing ─────────────────────────────────────────────────
 # The DEFAULT distribution (2026-10-16): Opus 5 for every call — the
 # production decoration standard (the subscription-backed harness path runs
-# the same model). The pipeline CLI takes its --provider/--model defaults
-# from "default". A different model for one task goes through per-task
-# routing (`models=` / --models).
+# the same model). A different model for one task goes through per-task
+# routing (`models=`; the run config's advanced.models).
 DEFAULT_MODELS = {
     "default": f"anthropic/{DEFAULT_MODEL}",
 }

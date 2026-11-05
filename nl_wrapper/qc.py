@@ -1,7 +1,7 @@
 """Decoration QC — deterministic validators + blind LLM gates.
 
-Primitives only: the pipeline orchestrates the
-single-retry repair loop; everything here either checks text
+Primitives only: stage 2 (`decoration`) runs the checks and their repair
+rounds; everything here either checks text
 deterministically or asks one blind judge question per item, with all gold
 numbers hidden from the judge. Every check returns None on pass or a
 JSON-serializable failure dict; batch runners fan out over a thread pool and
@@ -2760,8 +2760,8 @@ def coupling_system(relation="shared_outcome"):
 
 def check_coupling(client, a_id, a_prop, b_id, b_prop, meet_prop):
     """One cross-strand pair the cluster screen flagged, judged ONCE — the
-    screen's flag is the first judgment, this the confirmation (as
-    `_then_confirm`). `meet_prop` is the claim
+    screen's flag is the first judgment, this the confirmation
+    (`_confirm_screen_flag`). `meet_prop` is the claim
     both strands act on, or None when nothing joins the pair (the
     "unrelated" framing). Returns None on pass, else a failure dict. A
     coupled vote that cannot name a carrier is a misapplication and counts

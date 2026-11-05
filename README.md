@@ -141,7 +141,7 @@ internal record.
 | `causal-graph.png`, `viewer.html` | pf's picture, and the interactive viewer (click any claim, link, gate, part or report for its numbers and its three decorations, and every QC issue that names it; **QC issues** lists every finding and advisory note in `qc_report.json`'s `final` section by kind of check, each kind with what it checks, each issue with its status — unresolved, measured, unconfirmed, judge error — and links to every item it names) |
 | `decoration_checkpoint.json` | progress checkpoint (`run.resume`): the topic as soon as stage 1 ends, then every generated text and judgment |
 | `stage1_state.json` | stage 1's working state, saved after every planning step, so a resumed run continues a plan it was in the middle of |
-| `api_log_<ts>.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to; columns a backend may fill besides (`notional_usd`, `effort`, `retries`, `timeouts`, `waited_s`, and `error` on a failed call) |
+| `llm_log.csv` | one row per model call: prompts, output, tokens (with cache reads and writes), timing, and the stage it belongs to; columns a backend may fill besides (`notional_usd`, `effort`, `retries`, `timeouts`, `waited_s`, and `error` on a failed call) |
 
 With stage 3, `decorated-causal-graph.json` and `qc_report.json` stay the
 pipeline's own output, and `review/` holds the review's: the
@@ -699,7 +699,7 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 
 | Module | Role |
 |---|---|
-| `pipeline` | `run()` (stages 1 and 2; returns data); the oracle mock; the input checks; writing the document |
+| `pipeline` | `run()` (stages 1 and 2; returns data); the oracle mock; the input checks; the checkpoint's reading and writing; writing the document, with each item's issues (`issue_targets`) |
 | `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back, and the review's number edits (weights with the compensating baseline, report rows) |
 | `topic_select`, `topics`, `slots`, `strands` | stage 1: debate, the slot sketch, the plan, the shape audit, the plan check and its replans; the topic bank; the plan flattened for annotation |
 | `structure`, `pf_core` | graph structure: strands, the claim order, narrators, cones, gate clusters, the definition filter |
@@ -708,13 +708,17 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | `gating` | gate effects and their wording |
 | `decoration`, `edit_plan` | the rest of stage 2 (the claim phase, generation, the text phase): every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
 | `review` | stage 3, the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the cold review, the round loop, the report; `review_folder`, the runner's stage 3 |
-| `qc` | the screens and judged checks |
+| `qc` | the screens and judged checks, and the graph geometry they share (pair rules, strands' meets, isolation contexts); its hand-grown word lists are `wordlists/*.txt` |
 | `calibration` | bands, reserved words, implied conditionals |
 | `describe` | templates and numeric sentences |
 | `decorated` | reading a decorated document |
 | `cg_viewer`, `cg_tree` | the viewer and pf's picture with click targets |
 | `ranking` | the link-ranking judge |
-| `client`, `schemas`, `util` | model access and structured types |
+| `catalogue` | what each check is: its public kind and group, its description, whether stage 2 repairs it, the pipeline's order of checks (read by `issues`, `cg_viewer`, `pipeline`, `decoration`) |
+| `issues`, `review_issues` | the outsider issues file: stage 2's, and the reviewed graph's |
+| `runner`, `set_runner`, `settings` | the config runner, sets of graphs, the settings and the run's stage points |
+| `layout` | every file name of a run folder |
+| `client`, `schemas`, `util` | model access (`client.CALL_KINDS`: every call kind's routing task and effort) and structured types |
 
 ---
 
