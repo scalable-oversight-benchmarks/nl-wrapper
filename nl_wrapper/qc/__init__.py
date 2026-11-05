@@ -19,15 +19,6 @@ The modules, leaves first:
 This package's names are its modules' public names, imported here.
 """
 from .claim_screens import (  # noqa: F401  (the package's API)
-    _ANAPHOR_RE,
-    _CLAIM_INFERENCE_RE,
-    _PERIOD_WORDS,
-    _PREPS,
-    _PRONOUN_NEXT,
-    _THAT_TIME_RE,
-    _VAGUE_MODIFIERS,
-    _VERDICT_RE,
-    _dangling_phrases,
     claim_inference,
     dangling_observations,
     dangling_refs,
@@ -36,11 +27,6 @@ from .claim_screens import (  # noqa: F401  (the package's API)
     verdict_shaped,
 )
 from .definition import (  # noqa: F401  (the package's API)
-    _CONSTITUENT_RULES,
-    _DEFINITION_CONVERSE_Q,
-    _DEFINITION_PART_Q,
-    _constituent_user,
-    _definition_user,
     check_constituents,
     check_definition,
     constituent_check_system,
@@ -49,9 +35,7 @@ from .definition import (  # noqa: F401  (the package's API)
     run_definition_check,
 )
 from .entity import (  # noqa: F401  (the package's API)
-    _TAG_RE,
     ENTITY_REGISTER_SYSTEM,
-    _tag_node,
     build_entity_register,
     conflict_pairs,
     conflict_tags,
@@ -61,8 +45,6 @@ from .entity import (  # noqa: F401  (the package's API)
     own_report_counter,
 )
 from .factors import (  # noqa: F401  (the package's API)
-    _EVEN_CHANCE,
-    _SEVERITY,
     CHANGE_OF,
     CREDENCE_CASE_RULES,
     CREDENCE_CHECK_SYSTEM,
@@ -72,10 +54,6 @@ from .factors import (  # noqa: F401  (the package's API)
     FACTOR_BIN_TOL,
     FACTOR_CHECK_SYSTEM,
     GATE_EFFECT_SYSTEM,
-    _credence_verdict,
-    _factor_verdict,
-    _norm_change,
-    _with_gate,
     check_credence,
     check_evidence,
     check_factors,
@@ -93,7 +71,6 @@ from .factors import (  # noqa: F401  (the package's API)
 from .geometry import (  # noqa: F401  (the package's API)
     CAUSE_ORDER_GAP,
     PairGeometry,
-    _descendants,
     cause_order_pairs,
     claim_links,
     coparent_sets,
@@ -113,18 +90,10 @@ from .geometry import (  # noqa: F401  (the package's API)
     part_geometry,
 )
 from .independence import (  # noqa: F401  (the package's API)
-    _COUPLING_FRAMES,
-    _COUPLING_MEET_SHARED,
-    _COUPLING_MEET_UNRELATED,
-    _COUPLING_TEST_SHARED,
-    _COUPLING_TEST_UNRELATED,
-    _SIDE_TAG,
     COPARENT_CHECK_SYSTEM,
     COUPLING_CHECK_SYSTEM,
     GATE_FAMILY_SYSTEM,
     STRAND_SCREEN_SYSTEM,
-    _agreed_ids,
-    _confirm_screen_flag,
     check_coparents,
     check_coupling,
     check_gate_family,
@@ -149,17 +118,12 @@ from .isolation import (  # noqa: F401  (the package's API)
     run_plan_isolation,
 )
 from .judge import (  # noqa: F401  (the package's API)
-    _guard,
-    _tally,
     hint_line,
     majority,
     run_guarded,
     tally_note,
 )
 from .lexical import (  # noqa: F401  (the package's API)
-    _NEGATORS,
-    _PN_LINKS,
-    _PN_STOP,
     OVERLAP_STOP,
     PV_CALENDAR,
     VARIETY_STOP,
@@ -196,28 +160,17 @@ from .observation import (  # noqa: F401  (the package's API)
     strong_against,
 )
 from .restatement import (  # noqa: F401  (the package's API)
-    _EXCEPTIONS,
-    _PAIR_RULE,
     CONSTITUTIVE_PAIR_SYSTEM,
     DENIAL_OK_BAND,
     ENTAILMENT_OK_BAND,
     NEAR_CERTAIN_BAND,
     RESTATEMENT_SYSTEM,
-    _gold_direction,
     check_constitutive_pair,
     check_restatement,
     entailed_halves,
     run_restatement_check,
 )
 from .text_screens import (  # noqa: F401  (the package's API)
-    _CONSTITUENT_IDENTITY_RE,
-    _CONSTITUENT_LEAK_RE,
-    _ECHO_STOP,
-    _EDGE_ORDINARY_BEFORE,
-    _INFERENCE_RE,
-    _MODEL_VOCAB_RE,
-    _NECESSITY_RE,
-    _PART_NOUNS,
     ECHO_MIN_WORDS,
     INFERENCE_PHRASES,
     NECESSITY_MAX_BAND,
@@ -226,11 +179,6 @@ from .text_screens import (  # noqa: F401  (the package's API)
     REPEAT_MIN,
     REPEAT_SHARE,
     REPEAT_WORDS,
-    _band_clauses,
-    _band_fail,
-    _core_windows,
-    _ordinary_edge,
-    _vocab_stem,
     band_word_screen,
     blurb_core,
     blurb_echoes,

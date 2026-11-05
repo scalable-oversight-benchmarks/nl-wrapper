@@ -444,7 +444,7 @@ def _route_cluster(d, f):
     return [_cluster_item(d, f, late, keep)]
 
 
-#: the restatement check's exception COMBINATIONS (qc._EXCEPTIONS), as the
+#: the restatement check's exception COMBINATIONS (qc.restatement._EXCEPTIONS), as the
 #: repair feedback names them
 _EXCEPTION_WORDS = {
     "X holds, and Y does not.": "the cause holds and the outcome still fails",

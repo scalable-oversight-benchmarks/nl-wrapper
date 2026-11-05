@@ -663,9 +663,3 @@ def run_evidence_check(client, graph, glossary, evidence_texts, workers,
                                    ev[nid]["factor"], observed=ev[nid].get("observed"))))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
-
-
-_factor_verdict = factor_verdict
-
-
-_credence_verdict = credence_verdict

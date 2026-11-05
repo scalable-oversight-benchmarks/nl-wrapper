@@ -53,10 +53,3 @@ def tally_note(verdicts, flagged):
     """"k of n" for a report note: how many judgments raised the finding."""
     k = sum(1 for v in verdicts if flagged(v))
     return f"{k} of {len(verdicts)} judgments"
-
-
-# the old private names (cleanup A8), until every caller uses the new
-_guard = run_guarded
-
-
-_tally = tally_note
