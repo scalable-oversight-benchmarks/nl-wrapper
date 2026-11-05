@@ -44,15 +44,14 @@ def _mock(kind, schema, system, user):
 
 
 def test_mock_no_key(monkeypatch):
-    """Mock path: no provider key needed; structured + text + usage all work."""
+    """Mock path: no provider key needed; structured calls and usage work."""
     for spec in PROVIDERS.values():
         monkeypatch.delenv(spec["env_key"], raising=False)
     c = LLMClient(mock=_mock)
     out = c.structured(kind="annotate", schema=NodeAnnotationWithFactors, system="s", user="u")
     assert isinstance(out, NodeAnnotationWithFactors), type(out)
-    assert c.text(kind="smoke", system="s", user="u") == "pong"
     u = c.usage_total()
-    assert u["calls"] == 2
+    assert u["calls"] == 1
     assert u["in"] == 0 and u["out"] == 0 and u["cost"] == 0.0
 
 

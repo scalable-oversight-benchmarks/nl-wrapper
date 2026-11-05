@@ -205,10 +205,6 @@ class _Slots:
         with self._sem:
             return self._client.structured(**kw)
 
-    def text(self, **kw):
-        warm_wait(kw.get("system"))
-        with self._sem:
-            return self._client.text(**kw)
 
 
 def pkey(key):

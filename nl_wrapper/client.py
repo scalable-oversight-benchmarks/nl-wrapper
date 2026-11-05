@@ -504,43 +504,6 @@ class LLMClient:
                   duration_s=round(time.monotonic() - start, 3))
         return out
 
-    # ── free text ────────────────────────────────────────────────────────
-    def text(self, *, kind: str, system: str, user: str) -> str:
-        start = time.monotonic()
-        if self._mock is not None:
-            out = self._mock(kind=kind, schema=None, system=system, user=user)
-            with self._log_lock:
-                self._totals["calls"] += 1
-            self._log(kind=kind, mode="mock", output_kind="text",
-                      system=system, user=user, output=out,
-                      duration_s=round(time.monotonic() - start, 3))
-            return out
-        with cache_warmup(self.model, system):
-            return self._text_call(kind, system, user, start)
-
-    def _text_call(self, kind, system, user, start):
-        holder: dict = {}
-
-        def _once():
-            holder["agent"] = self._agent(system)
-            msg = self._gated(lambda: holder["agent"].run(
-                user, **self._reasoning_kwargs(kind)))
-            return getattr(msg, "text", None) or str(msg)
-
-        out = call_with_retries(_once, retries=self.max_retries,
-                                on_retry=self._note_retry(kind))
-        agent = holder["agent"]
-        self._accrue(agent)
-        tin, tout, cw, cr = _last_usage(agent)
-        self._log(kind=kind, mode="api", output_kind="text",
-                  system=system, user=user, output=out,
-                  thinking=_thinking_text(agent),
-                  input_tokens=tin, output_tokens=tout,
-                  cache_write_tokens=cw, cache_read_tokens=cr,
-                  cost=float(agent.get_total_cost()),
-                  duration_s=round(time.monotonic() - start, 3))
-        return out
-
 
 def _to_text(out):
     if out is None:
@@ -676,9 +639,6 @@ class ModelRouter:
     def structured(self, *, kind: str, schema, system: str, user: str):
         return self._client(kind).structured(kind=kind, schema=schema,
                                              system=system, user=user)
-
-    def text(self, *, kind: str, system: str, user: str) -> str:
-        return self._client(kind).text(kind=kind, system=system, user=user)
 
     def set_context(self, label):
         for c in self._clients():
