@@ -25,6 +25,14 @@ from ..schemas import (
     StrandScreen,
 )
 from ..util import pmap as _pmap
+from .judge import (  # noqa: F401  (the package's API)
+    _guard,
+    _tally,
+    hint_line,
+    majority,
+    run_guarded,
+    tally_note,
+)
 from .lexical import (  # noqa: F401  (the package's API)
     _NEGATORS,
     _PN_LINKS,
@@ -42,18 +50,6 @@ from .lexical import (  # noqa: F401  (the package's API)
     word_tokens,
     wordlist,
 )
-
-
-def run_guarded(base, fn):
-    """Run one gate check. A judge-call failure (malformed structured output,
-    API error) must never kill the decoration — the gate is advisory. It is
-    recorded as kind='gate_error' (reported, never repaired) instead."""
-    try:
-        return fn()
-    except Exception as e:
-        return {**base, "kind": "gate_error",
-                "note": f"gate call failed: {str(e)[:200]}"}
-
 
 # ── deterministic: negation / restatement between linked claims ────────────
 
@@ -542,39 +538,6 @@ def band_word_screen(graph, glossary, relations=None, gate_texts=None,
 # CONFIRMED (2 calls); if they split, a third decides. A pass costs one
 # call, and no single judgment ever repairs anything: an unconfirmed
 # finding is reported as advisory.
-
-def _hint_line(note):
-    """A register conflict handed to a judge as a hint, never a verdict."""
-    return (f"NOTE: a reading of the whole case set these two at odds — {note}. "
-            f"Judge it yourself: it may be a misreading.")
-
-
-def majority(judge, flags):
-    """`judge(i)` -> one verdict; `flags(verdict)` -> the findings it raises
-    (hashable keys: a kind, a part id, a pair). Only the FIRST judgment's
-    findings are in play: each is confirmed when the second judgment raises
-    it too; one the second does not raise goes to a third judgment, which
-    decides. Returns (confirmed, unconfirmed, verdicts): two sets of
-    findings and every verdict taken, in order."""
-    v1 = judge(0)
-    f1 = set(flags(v1))
-    if not f1:
-        return set(), set(), [v1]
-    v2 = judge(1)
-    verdicts = [v1, v2]
-    confirmed = f1 & set(flags(v2))
-    split = f1 - confirmed
-    if split:
-        v3 = judge(2)
-        verdicts.append(v3)
-        confirmed |= split & set(flags(v3))
-    return confirmed, f1 - confirmed, verdicts
-
-
-def tally_note(verdicts, flagged):
-    """"k of n" for a report note: how many judgments raised the finding."""
-    k = sum(1 for v in verdicts if flagged(v))
-    return f"{k} of {len(verdicts)} judgments"
 
 
 FACTOR_GATE_SYSTEM = """\
@@ -1997,7 +1960,7 @@ def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
     combos = _EXCEPTIONS[gold or "likelier"]
     user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n\n'
             f"COMBINATION A: {combos[0][1]}\nCOMBINATION B: {combos[1][1]}"
-            + (f"\n\n{_hint_line(hint)}" if hint else ""))
+            + (f"\n\n{hint_line(hint)}" if hint else ""))
 
     def ask():
         return client.structured(kind="qc_restatement", schema=RestatementVerdict,
@@ -4313,7 +4276,7 @@ def check_isolation(client, node_id, glossary, held, unknown, targets,
     user = isolation_user(node_id, glossary[node_id], held, unknown, targets,
                           noun=noun, held_texts=glossary if quote_held else None)
     if hints:
-        user += "\n\n" + "\n".join(_hint_line(f"{node_id} and {o}: {h}")
+        user += "\n\n" + "\n".join(hint_line(f"{node_id} and {o}: {h}")
                                     for o, h in sorted(hints.items()))
     tset = set(targets)
 
@@ -4977,8 +4940,5 @@ def repeated_closings(texts, family):
             if len(tags) >= REPEAT_MIN and len(tags) >= REPEAT_SHARE * n]
 
 
-# the old private names (cleanup A8), until every caller uses the new
-_guard = run_guarded
-_tally = tally_note
 _factor_verdict = factor_verdict
 _credence_verdict = credence_verdict

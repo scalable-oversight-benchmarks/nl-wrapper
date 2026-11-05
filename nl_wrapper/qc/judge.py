@@ -1,0 +1,56 @@
+"""The judged checks' shared helpers: a guarded judge call, the majority of
+judgments, the vote tally and the hint line."""
+
+
+
+
+def run_guarded(base, fn):
+    """Run one gate check. A judge-call failure (malformed structured output,
+    API error) must never kill the decoration — the gate is advisory. It is
+    recorded as kind='gate_error' (reported, never repaired) instead."""
+    try:
+        return fn()
+    except Exception as e:
+        return {**base, "kind": "gate_error",
+                "note": f"gate call failed: {str(e)[:200]}"}
+
+
+def hint_line(note):
+    """A register conflict handed to a judge as a hint, never a verdict."""
+    return (f"NOTE: a reading of the whole case set these two at odds — {note}. "
+            f"Judge it yourself: it may be a misreading.")
+
+
+def majority(judge, flags):
+    """`judge(i)` -> one verdict; `flags(verdict)` -> the findings it raises
+    (hashable keys: a kind, a part id, a pair). Only the FIRST judgment's
+    findings are in play: each is confirmed when the second judgment raises
+    it too; one the second does not raise goes to a third judgment, which
+    decides. Returns (confirmed, unconfirmed, verdicts): two sets of
+    findings and every verdict taken, in order."""
+    v1 = judge(0)
+    f1 = set(flags(v1))
+    if not f1:
+        return set(), set(), [v1]
+    v2 = judge(1)
+    verdicts = [v1, v2]
+    confirmed = f1 & set(flags(v2))
+    split = f1 - confirmed
+    if split:
+        v3 = judge(2)
+        verdicts.append(v3)
+        confirmed |= split & set(flags(v3))
+    return confirmed, f1 - confirmed, verdicts
+
+
+def tally_note(verdicts, flagged):
+    """"k of n" for a report note: how many judgments raised the finding."""
+    k = sum(1 for v in verdicts if flagged(v))
+    return f"{k} of {len(verdicts)} judgments"
+
+
+# the old private names (cleanup A8), until every caller uses the new
+_guard = run_guarded
+
+
+_tally = tally_note
