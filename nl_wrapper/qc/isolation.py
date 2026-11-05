@@ -69,7 +69,7 @@ them."""
 
 
 def isolation_case_system(glossary, hyp_id=None, intro=None, heading="THE CASE'S CLAIMS"):
-    """The isolation gate's system prompt: the instructions, then THE CASE'S
+    """The isolation check's system prompt: the instructions, then THE CASE'S
     CLAIMS — every claim, the question in dispute marked — the same for
     every claim of one pass (the cached prefix). `intro` / `heading`: the
     plan check's own (PLAN_ISOLATION_SYSTEM)."""

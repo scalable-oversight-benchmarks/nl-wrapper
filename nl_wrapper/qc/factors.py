@@ -70,7 +70,7 @@ those from the account as written. Fill relies_on and relied_words too."""
 
 
 def edge_case_system(glossary):
-    """The edge gate's system prompt: the factor instructions, the reliance
+    """The edge check's system prompt: the factor instructions, the reliance
     question, then THE CASE'S CLAIMS — every claim, the same for every
     edge of one pass, so the list sits in the cached prefix."""
     from ..describe import quote
@@ -80,7 +80,7 @@ def edge_case_system(glossary):
 
 
 #: tolerance for a recovered factor: ±1 bin of the (PROVISIONAL) factor
-#: banding (see calibration), for every factor gate — the edge gate's
+#: banding (see calibration), for every factor check — the edge check's
 #: entries, its implied-odds-ratio backup and magnitude confirm, the
 #: gate-text check, and the evidence check on a report on file # D-32
 FACTOR_BIN_TOL = 1
@@ -158,11 +158,11 @@ def check_factors(client, edge, src_prop, tgt_prop, reason_text, up, down,
     the directions agree. A weakened cause (MISMATCH), an INFERENCE (the
     clauses argue from the cause instead of describing production), a wrong
     DIRECTION and a MAGNITUDE miss are all decided by `majority` (a
-    restatement is the restatement gate's question) — unconfirmed, the
+    restatement is the restatement check's question) — unconfirmed, the
     flag is advisory (no repair). `judge_production=False` ignores the
     production verdict (a switched-off gate's text describes no
     production). `context` (gate text) prefixes the judge's user message.
-    `case_claims` ({id: proposition}, the edge gate) adds the screening-off
+    `case_claims` ({id: proposition}, the edge check) adds the screening-off
     question: with the cause settled true or false, does the account make
     the outcome's movement depend on ANY other claim (the cause's own
     causes included — given the cause, the model adds each cause's effect
@@ -432,7 +432,7 @@ def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
     """Blind-grade one evidence text: the judge recovers the ONE odds factor
     the text conveys (`factor`: LR+ for a positive report, LR- for a
     negative one), and it must land within the factor bands' tolerance in
-    the right direction, as the edge gate's factors must. Decided by
+    the right direction, as the edge check's factors must. Decided by
     `majority` (a pass costs one call); the graded value is the median of
     the judgments that missed. Returns None on pass, else a failure dict
     (advisory when not confirmed). D-33."""
@@ -509,7 +509,7 @@ the probability from the account as written, as before."""
 
 
 def credence_case_system(glossary, setting=None):
-    """The credence gate's system prompt with the grounds question: the
+    """The credence check's system prompt with the grounds question: the
     instructions, then THE CASE — its setting and every claim — the same
     for every claim of one pass (the cached prefix)."""
     from ..describe import quote

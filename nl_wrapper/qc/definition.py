@@ -54,7 +54,7 @@ _DEFINITION_CONVERSE_Q = {
 
 
 def definition_check_system(op):
-    """The definition gate's prompt for one whole, worded for its rule
+    """The definition check's prompt for one whole, worded for its rule
     (`op`: "and" / "or") only. Claims only — no part text exists yet."""
     op = op if op in _CONSTITUENT_RULES else "and"
     return f"""\
@@ -226,8 +226,8 @@ def run_definition_check(client, graph, glossary, workers, only=None,
 
 
 def constituent_check_system(op):
-    """The constituent gate's prompt for one whole: its part TEXTS only
-    (the claims' fit is the definition gate's)."""
+    """The constituent check's prompt for one whole: its part TEXTS only
+    (the claims' fit is the definition check's)."""
     op = op if op in _CONSTITUENT_RULES else "and"
     return f"""\
 You are checking the part texts of one definitional claim from a fictional

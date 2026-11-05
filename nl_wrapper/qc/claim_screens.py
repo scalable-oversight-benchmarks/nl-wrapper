@@ -58,7 +58,7 @@ def negation_pairs(graph, glossary, threshold=0.85):
 # they are rejected mechanically; reporting verbs alone ("records show that
 # water levels remained stable") are NOT flagged — whether an attributed
 # finding is secretly a verdict on the linked claim's question is semantic,
-# and belongs to the edge gate's restatement question. Also exempt: positive
+# and belongs to the edge check's restatement question. Also exempt: positive
 # causal conclusions WITHOUT the ruled-out alternative ("the dam
 # decommissioning caused the 2019 mudslides" is a legitimate inferred
 # claim), non-causal "rather than" contrasts ("used oak rather than pine"),
@@ -280,12 +280,12 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
         gate node and the TARGET of the edge it attacks — the splice
         makes it that target's ancestor): an evidence chain legitimately
         stays on one subject, and its degenerate cases are the negation
-        net's and the restatement gate's job;
+        net's and the restatement check's job;
       - gate-family head pairs (a gate node with the attacked
         edge's SOURCE, or two gate nodes of one edge): marginally
         independent co-parents of the latent splice, but the head must
         engage the gated inference's machinery, so surface overlap is
-        sanctioned — the judged gate-family gate owns their independence
+        sanctioned — the judged gate-family check owns their independence
         (see `gate_head_pairs`);
       - pairs with SHARED UPSTREAM EVIDENCE (a common ancestor in the
         directed evidence graph): both descend from one source, which
@@ -314,7 +314,7 @@ def prop_variety(glossary, graph, hyp_id, exempt_texts=(), min_ngram=4,
     separate loci), or a numeral-bearing window. A single plain shared
     window is register/idiom often enough ("at the time of", "by a wide
     margin") that it stays advisory. Everything else is level="warning"
-    (same strand: co-parents/cousins, where the co-parent gate provides the
+    (same strand: co-parents/cousins, where the co-parent check provides the
     judged check). Returns collision dicts; `nodes` is sorted."""
     props = {nid: str(p) for nid, p in glossary.items() if nid != hyp_id}
     links, reach, anc, conj_pairs = evidence_geometry(props, graph)

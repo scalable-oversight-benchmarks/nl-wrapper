@@ -143,7 +143,7 @@ def entity_name_warnings(register, strand_of=None, lowers=()):
 
 
 def entity_cluster_hints(warnings):
-    """{frozenset of two strand labels: hint} for the cluster gate, from
+    """{frozenset of two strand labels: hint} for the cluster check, from
     the register's cross-strand entities."""
     hints = {}
     for w in warnings:

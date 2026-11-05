@@ -258,7 +258,7 @@ _EXCEPTIONS = {
 #: (`entailed_halves`) is a finding unless the link's own factor for that
 #: half is at least this band; a report whose factor lies at least this band
 #: AGAINST its claim may read as all but ruling the claim out
-#: (`strong_against`: the observation gate's denial flag does not apply).
+#: (`strong_against`: the observation check's denial flag does not apply).
 NEAR_CERTAIN_BAND = 5
 
 
@@ -294,7 +294,7 @@ def entailed_halves(edge, verdict):
 def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
     """Blind-judge one edge's PROPOSITIONS for restatement, for causal
     direction, and for near-entailment. Returns None on pass, else a
-    failure dict: kind="restatement" (same routing key the edge gate uses:
+    failure dict: kind="restatement" (same routing key the edge check uses:
     a proposition is the problem); kind="not_produced" when the target is
     not something the source can bring about (a standing fact, a sign of
     it, or independent of it); kind="entailed" when the two claims leave a

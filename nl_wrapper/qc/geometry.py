@@ -41,7 +41,7 @@ def evidence_geometry(props, graph):
     independent co-parents, nothing above G reaches S. Their sanctioned
     surface overlap (the gate must engage the gated inference's machinery)
     is carried by `gate_head_pairs`, and their independence is judged
-    by the gate-family gate.
+    by the gate-family check.
 
     The geometry is the FULL DAG (D-28): the hypothesis is an
     ordinary node of it, so a cause of the hypothesis reaches every effect
@@ -148,7 +148,7 @@ def gate_families(graph):
 def gate_head_pairs(graph):
     """Pairs within one gate family — frozensets of (source,
     gate node) and (gate node, gate node) for each gated edge.
-    These pairs must be marginally independent (the gate-family gate judges
+    These pairs must be marginally independent (the gate-family check judges
     that), but their TEXTS legitimately share surface anchors: an
     gate node voids one specific inference and cannot do so without
     naming that inference's instrument, session, or procedure. The anchor
@@ -181,7 +181,7 @@ def licensed_coparent_pairs(graph):
     every link, constitutive links included — a part and its whole are
     designed to be close) or sharing
     upstream evidence (a common ancestor). This is the same geometry rule
-    `prop_variety` and the cluster gate's geometry apply (see
+    `prop_variety` and the cluster check's geometry apply (see
     `evidence_geometry`). On a polytree it is empty; on loopy benchmark
     graphs it is most of what the gate used to flag — e.g. sources A and B
     of target T with an edge A -> B are a chain through T's evidence, not
@@ -208,7 +208,7 @@ def licensed_coparent_pairs(graph):
 
 
 def coparent_sets(graph):
-    """The sets the co-parent gate examines: multi_parent_targets MINUS each
+    """The sets the co-parent check examines: multi_parent_targets MINUS each
     target's conjunction members, MINUS any set whose every source pair is
     structurally licensed (see `licensed_coparent_pairs`) — a set with no
     unlicensed pair has nothing left for the gate to judge. NoisyAnd
@@ -261,7 +261,7 @@ def linked_claims(graph):
 
 def part_geometry(graph, parts):
     """The designed overlap between the parts of one whole, which the
-    definition gate's overlap question allows: ({(a, b): [nearest common
+    definition check's overlap question allows: ({(a, b): [nearest common
     ancestor ids]} for each pair sharing an ancestor in the graph — nearest
     only, an ancestor of another common ancestor left out — and the
     (source, destination) pairs one part reaches the other by a directed

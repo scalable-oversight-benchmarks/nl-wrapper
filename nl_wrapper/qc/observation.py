@@ -88,7 +88,7 @@ likely" or "neither"), points_why (one line), and note (one line)."""
 
 
 def observation_case_system(case):
-    """The observation gate's system prompt: its instructions, then THE CASE
+    """The observation check's system prompt: its instructions, then THE CASE
     ON FILE — every claim and every report with its source (`case`:
     {"claims": {id: proposition}, "reports": [{"claim", "source",
     "observation"}]}). The same for every entry of one sweep, so the whole
