@@ -3,6 +3,7 @@ after annotation. A `Decoration` holds the claims and texts, what each
 check last judged, the phases' progress and the entity register, and the
 operations its check rows share; its check phases (`Phases`) and its texts
 (`Texts`) are its two parts."""
+import copy
 import json
 
 from .. import annotate, reasons
@@ -73,6 +74,8 @@ class Decoration(Phases, Texts):
         # each claim's blast radius in the current claim repair round
         # (`Phases._repair_round`, read by `plan_cost`)
         self._blast = {}
+        # the items each check judges in a sweep (`rejudge`), else None
+        self._rejudged = None
         # the case's entity register (read in the text phase, re-read only
         # when a text it reads changed) and the cluster-gate hints it yields
         self.entity_register = None
@@ -239,6 +242,76 @@ class Decoration(Phases, Texts):
                          "deferred_last": sorted(planner.deferred_last, key=str),
                          "passage_tried": sorted(planner.passage_tried, key=str)}},
             default=plain))
+
+    # ── the stage-2 API stage 3 uses (cleanup D5) ──────────────────────────
+
+    def snapshot(self):
+        """The live decoration's state: the graph (it carries the claim
+        order: `index_graph` rebuilds it) and every text family, copied."""
+        return {"graph": self.graph,
+                "annotations": dict(self.annotations), "glossary": dict(self.glossary),
+                "relations": dict(self.relations),
+                "blurbs": dict(self.blurbs),
+                "evidence": copy.deepcopy(self.evidence_texts),
+                "gate_texts": copy.deepcopy(self.gate_texts),
+                "constituents": dict(self.constituent_texts),
+                "gen_errors": len(self.gen_errors)}
+
+    def restore(self, snap, reindex=False):
+        """The decoration as `snapshot` left it. The structure tables are
+        rebuilt when the graph is another (a structure edit was staged), or
+        always with `reindex`."""
+        if reindex or self.graph is not snap["graph"]:
+            self.index_graph(snap["graph"])
+        self.annotations.clear()
+        self.annotations.update(snap["annotations"])
+        self.relations, self.blurbs = snap["relations"], snap["blurbs"]
+        self.evidence_texts, self.gate_texts = snap["evidence"], snap["gate_texts"]
+        self.constituent_texts = snap["constituents"]
+        self.glossary = self.glossary_now()
+
+    #: a text item's family: ("prop", claim), ("reason", (s, t)), ("blurb",
+    #: claim), ("evidence", claim), ("gate_text", (g, s, t)), ("part", (s, whole))
+    _FAMILY = {"prop": "annotations", "reason": "relations", "blurb": "blurbs",
+               "evidence": "evidence_texts", "gate_text": "gate_texts",
+               "part": "constituent_texts"}
+
+    def set_text(self, item, value):
+        """Store one text item as given (a report or gate text is its whole
+        record); a claim's new text also refreshes the glossary."""
+        group, ident = item
+        getattr(self, self._FAMILY[group])[ident] = value
+        if group == "prop":
+            self.glossary = self.glossary_now()
+
+    def drop_claim(self, x):
+        """A deleted claim leaves the decoration: its proposition,
+        starting-credence text, report and every link text at it."""
+        self.annotations.pop(x, None)
+        self.relations = {k: v for k, v in self.relations.items() if x not in k}
+        self.blurbs = {k: v for k, v in self.blurbs.items() if k != x}
+        self.evidence_texts = {k: v for k, v in self.evidence_texts.items() if k != x}
+
+    def follow_structure(self, graph):
+        """Every structure table rebuilt from an edited skeleton, the claim
+        order included."""
+        self.index_graph(graph)
+        self.glossary = self.glossary_now()
+
+    def set_plan(self, stage1):
+        """A new stage-1 result (the review's plan follows): the plan
+        entries the claim writer and the plan anchor read."""
+        self.stage1 = stage1
+        self.planned = stage1.entries
+
+    def restore_judgments(self, judged):
+        """Each check's sign-offs as a saved state holds them (a resumed
+        review round)."""
+        self.judged = judged
+
+    def detach_checkpoint(self):
+        """Never write the run's checkpoint again (stage 3 edits a copy)."""
+        self.ckpt = None
 
     @property
     def topic(self):

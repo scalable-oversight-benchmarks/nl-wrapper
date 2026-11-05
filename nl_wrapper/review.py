@@ -52,15 +52,10 @@ from .schemas import (
 from .stage1 import slots
 from .stage2 import (
     CHECK_ROWS,
-    CLAIM_CHECKS,
     DETS,
     KEEP,
-    STEP1_DETS,
-    TEXT_CHECKS,
-    TEXT_DETS,
     item_key,
     item_name,
-    structure_qc_report,
 )
 from .util import ThreadPool
 from .util import trunc as _trunc
@@ -1893,27 +1888,8 @@ def _refresh_numbers(st, doc):
             n["credence"] = cred[n["id"]]
 
 
-def _snapshot(d):
-    """The live decoration's state (the graph carries the claim order:
-    `Decoration.index_graph` rebuilds it)."""
-    return {"graph": d.graph,
-            "annotations": dict(d.annotations), "glossary": dict(d.glossary),
-            "relations": dict(d.relations),
-            "blurbs": dict(d.blurbs), "evidence": copy.deepcopy(d.evidence_texts),
-            "gate_texts": copy.deepcopy(d.gate_texts),
-            "constituents": dict(d.constituent_texts), "gen_errors": len(d.gen_errors)}
-
-
 def _restore(st, snap):
-    d = st.d
-    if d.graph is not snap["graph"]:                # a structure edit was staged
-        d.index_graph(snap["graph"])
-    d.annotations.clear()
-    d.annotations.update(snap["annotations"])
-    d.relations, d.blurbs = snap["relations"], snap["blurbs"]
-    d.evidence_texts, d.gate_texts = snap["evidence"], snap["gate_texts"]
-    d.constituent_texts = snap["constituents"]
-    d.glossary = d.glossary_now()
+    st.d.restore(snap)
     _refresh_numbers(st, st.doc)
 
 
@@ -1971,18 +1947,6 @@ def _model_impact(st, new_doc):
             "round_shift_bits": total}
 
 
-def _drop_claim(st, x):
-    """A deleted claim leaves the live decoration: its proposition,
-    starting-credence text, report and every link text at it (the claim
-    order is rebuilt with the graph, `_apply_structure`)."""
-    d = st.d
-    d.annotations.pop(x, None)
-    d.relations = {k: v for k, v in d.relations.items() if x not in k}
-    d.blurbs = {k: v for k, v in d.blurbs.items() if k != x}
-    d.evidence_texts = {k: v for k, v in d.evidence_texts.items() if k != x}
-    st.edited.add(("node", x))
-
-
 def _apply_structure(st, new_doc, recs):
     """The live decoration follows the committed-to-be document: texts of
     what was deleted go, then every structure table is rebuilt from the
@@ -1990,11 +1954,11 @@ def _apply_structure(st, new_doc, recs):
     d = st.d
     for r in recs:
         if r["action"] == "delete_node":
-            _drop_claim(st, r["items"][0])
+            d.drop_claim(r["items"][0])
+            st.edited.add(("node", r["items"][0]))
         elif r["action"] == "add_edge":
             st.edited.add(("edge", tuple(r["items"])))
-    d.index_graph(_skeleton(st, new_doc))
-    d.glossary = d.glossary_now()
+    d.follow_structure(_skeleton(st, new_doc))
 
 
 def _feedback(p):
@@ -2173,7 +2137,7 @@ def fix_relation_direction(st, s, t, note=None):
         text = reasons.assemble_factor_relation(out.if_true, out.if_false)
         if reasons.is_framed_relation(text) and all(
                 4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
-            d.relations[(s, t)] = text
+            d.set_text(("reason", (s, t)), text)
             st.edited.add(("edge", (s, t)))
             return text
         user += "\n\nYour previous answer was malformed: return two clauses of 8-30 words."
@@ -2211,7 +2175,7 @@ def fix_relation_strength(st, s, t, note=None):
         text = reasons.assemble_factor_relation(out.if_true, out.if_false)
         if reasons.is_framed_relation(text) and all(
                 4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
-            d.relations[(s, t)] = text
+            d.set_text(("reason", (s, t)), text)
             st.edited.add(("edge", (s, t)))
             return text
         user += "\n\nYour previous answer was malformed: return two clauses of 8-30 words."
@@ -2236,12 +2200,13 @@ def fix_gate_direction(st, key, note=None):
     for _ in range(2):
         out = _edit_clauses(st, "gate", user)
         if all(4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
-            d.gate_texts[key] = {"if_true": reasons.unframed(out.if_true),
-                                 "if_false": reasons.unframed(out.if_false),
-                                 "text": reasons.assemble_gate_relation(
-                                     describe.quote(d.glossary[key[1]]),
-                                     out.if_true, out.if_false,
-                                     gate_q=describe.quote(d.glossary[key[0]]))}
+            d.set_text(("gate_text", key), {
+                "if_true": reasons.unframed(out.if_true),
+                "if_false": reasons.unframed(out.if_false),
+                "text": reasons.assemble_gate_relation(
+                    describe.quote(d.glossary[key[1]]),
+                    out.if_true, out.if_false,
+                    gate_q=describe.quote(d.glossary[key[0]]))})
             st.edited.add(("edge", (key[0], key[2])))
             return d.gate_texts[key]
     raise UnitFailed(f"the direction fix of gate {key[0]} failed validation")
@@ -2294,7 +2259,7 @@ def rewrite_effect(st, x, instruction, *, bare=False):
             ev = dict(ev, effect=reasons.unframed(out.effect))
             ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
                                                    ev.get("effect_if_absent") or None)
-            d.evidence_texts[x] = ev
+            d.set_text(("evidence", x), ev)
             st.edited.add(("evidence", x))
             return ev
         user += "\n\nYour previous answer was malformed; fix it."
@@ -2313,7 +2278,8 @@ def _regen_relations(st, keys, note):
         if missing:
             raise UnitFailed("relation text not written: "
                              + ", ".join(f"{s}->{t}" for s, t in sorted(missing)))
-        d.relations.update(ok)
+        for k, v in ok.items():
+            d.set_text(("reason", k), v)
         st.edited |= {("edge", k) for k in ks}
         st._unit_links |= set(ks)
 
@@ -2324,7 +2290,7 @@ def _regen_gate(st, key, note):
                                    d.topic, feedback=note, only={key})
     if key not in got:
         raise UnitFailed(f"gate text of {key[0]} not written")
-    d.gate_texts[key] = got[key]
+    d.set_text(("gate_text", key), got[key])
     st.edited.add(("edge", (key[0], key[2])))
 
 
@@ -2335,7 +2301,8 @@ def _regen_parts(st, whole, keys, note):
     missing = set(keys) - set(got)
     if missing:
         raise UnitFailed("part text not written: " + ", ".join(f"{s}->{t}" for s, t in missing))
-    d.constituent_texts.update(got)
+    for k, v in got.items():
+        d.set_text(("part", k), v)
     st.edited |= {("edge", k) for k in keys}
 
 
@@ -2347,7 +2314,7 @@ def _regen_credence(st, x, note):
                               feedback=note)
     if x not in got:
         raise UnitFailed(f"starting-credence text of {x} not written")
-    d.blurbs[x] = got[x]
+    d.set_text(("blurb", x), got[x])
     st.edited.add(("node", x))
 
 
@@ -2358,7 +2325,7 @@ def _regen_observation(st, x, note):
                                  names=d.register_names())
     if x not in got:
         raise UnitFailed(f"report of {x} not written")
-    d.evidence_texts[x] = got[x]
+    d.set_text(("evidence", x), got[x])
     st.edited.add(("evidence", x))
 
 
@@ -2414,7 +2381,7 @@ def fit_report_to_claim(st, x, instruction):
                       effect=reasons.unframed(out.effect))
             ev["text"] = reasons.assemble_evidence(ev["observation"], ev["effect"],
                                                    ev.get("effect_if_absent") or None)
-            d.evidence_texts[x] = ev
+            d.set_text(("evidence", x), ev)
             st.edited.add(("evidence", x))
             return ev
         user += "\n\nYour previous answer was malformed; fix it."
@@ -2486,8 +2453,7 @@ def _rewrite_claim_text(st, x, note, *, passage=False, anchor=True):
     new = d.reannotate(x, note + KEEP + (_plan_anchor(d, x) if anchor else ""),
                        d.glossary_now(), dict(d.relations),
                        mode="passage" if passage else None, fallbacks=fallbacks)
-    d.annotations[x] = new
-    d.glossary = d.glossary_now()
+    d.set_text(("prop", x), new)
     if d.glossary.get(x) in (None, before):
         raise UnitFailed(f"the rewrite of {x} returned no new text")
     st.edited.add(("node", x))
@@ -2830,7 +2796,7 @@ def _rewrite_definition(st, target, note, notes):
 def execute_unit(st, unit):
     """Stage, write and commit one unit; nothing of a failed unit is kept."""
     d = st.d
-    snap = _snapshot(d)
+    snap = d.snapshot()
     edited0, fitted0 = set(st.edited), set(st.fitted)
     st._unit_written, st._unit_links = set(), set()
     graph = causal_graph.graph_from_document(st.doc)
@@ -2916,12 +2882,11 @@ def _plan_follows(st, snap):
     planned = d.stage1.entries
     out = {x: {"before": e, "after": changed[x]}
            for x, e in planned.items() if x in changed}
-    d.stage1 = d.stage1.with_entries(changed)
+    d.set_plan(d.stage1.with_entries(changed))
     for x, v in out.items():
         first = st.history.plan_edits.get(x, {}).get("before", v["before"])
         st.history.plan_edits[x] = {"round": st.history.round, "before": first,
                                     "after": v["after"]}
-    d.planned = d.stage1.entries
     return out
 
 
@@ -3211,37 +3176,9 @@ def sweep(st):
     Returns the structured report (the pipeline's `final` shape under
     "final", with `sweep`: per check, how many items were re-judged and
     how many carried over); the pipeline's own report is left as it was."""
-    d = st.d
-    saved = copy.deepcopy(d.report)
-    # the pipeline's sign-offs (its checkpoint's, or the live run's), minus
-    # the checks that always re-judge everything
-    d.judged = {g.name: ({} if g.name in SWEEP_FULL_GATES
-                         else dict(d.judged.get(g.name) or {})) for g in CHECK_ROWS}
-    d.report = {"semantics": saved.get("semantics")}
-    # which items each check actually judged (the entity register, re-read
-    # in the sweep, can widen it), recorded where every judgment is signed
-    rejudge, mark = {}, d.mark_judged
-
-    def recording(gate, keys, *a, **kw):
-        rejudge.setdefault(gate.report_key, set()).update(item_key(k) for k in keys)
-        return mark(gate, keys, *a, **kw)
-    d.mark_judged = recording
-    try:
-        d.ctx("review:sweep")
-        d.run_phase("claims", STEP1_DETS, CLAIM_CHECKS, 0, register=True)
-        d.run_phase("texts", TEXT_DETS, TEXT_CHECKS, 0, register=True)
-        d.report["unwritten"] = {k: [("->".join(x) if isinstance(x, tuple) else x)
-                                     for x in v]
-                                 for k, v in d.unwritten().items() if k != "reason"}
-        out = structure_qc_report(d.report)
-        gl = d.glossary
-        live = [g for g in CHECK_ROWS if g.enabled(d)]
-        universe = {g.report_key: {item_key(k) for k in g.universe(d, gl)} for g in live}
-    finally:
-        del d.mark_judged                    # the class's method again
-        report, d.report = d.report, saved
+    out, unwritten, live, universe, rejudge = st.d.rejudge(full=SWEEP_FULL_GATES)
     final = out.setdefault("final", {})
-    final["unwritten"] = report["unwritten"]
+    final["unwritten"] = unwritten
     # the pipeline's verdicts on what was not re-judged stand
     pre = getattr(st, "pre_final", None) or {}
     counts = {}
@@ -3514,8 +3451,7 @@ _ST_SAVED = ("doc", "edits", "edited", "fitted", "written", "claim_modes", "clai
 def _apply_plan_edits(d, plan_edits):
     """Put the review's plan entries back into a reloaded topic (a resumed
     review: the topic comes from the run's checkpoint)."""
-    d.stage1 = d.stage1.with_entries({x: v["after"] for x, v in plan_edits.items()})
-    d.planned = d.stage1.entries
+    d.set_plan(d.stage1.with_entries({x: v["after"] for x, v in plan_edits.items()}))
 
 
 def _restore_saved(st, saved):
@@ -3533,13 +3469,7 @@ def _restore_saved(st, saved):
 def _restore_decoration(d, snap, history):
     """The live decoration as a snapshot left it, with the review's plan
     entries put back into the topic."""
-    d.index_graph(snap["graph"])
-    d.annotations.clear()
-    d.annotations.update(snap["annotations"])
-    d.relations, d.blurbs = snap["relations"], snap["blurbs"]
-    d.evidence_texts, d.gate_texts = snap["evidence"], snap["gate_texts"]
-    d.constituent_texts = snap["constituents"]
-    d.glossary = d.glossary_now()
+    d.restore(snap, reindex=True)
     _apply_plan_edits(d, history.plan_edits)
 
 
@@ -3582,7 +3512,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
         return {"document": document, "pre_review_document": document,
                 "review": {"skipped": f"{n_claims} claims > {SIZE_CAP}"},
                 "qc_report": qc_report}
-    d.ckpt = None                    # never overwrite the run's checkpoint mid-review
+    d.detach_checkpoint()            # never overwrite the run's checkpoint mid-review
     st = ReviewState(d=d, doc=document, seed=seed, log=log,
                      history=history if history is not None else History())
     st.fitted = set(st.history.fitted)
@@ -3650,7 +3580,7 @@ def review_decoration(d, document, qc_report, *, seed=0, report_only=False, log=
         _record_dead_ends(st, planned)
         st.history.fitted |= st.fitted
     if progress and "post_edit" not in state:
-        progress.put_state("post_edit", {"snap": _snapshot(d), "planned": planned,
+        progress.put_state("post_edit", {"snap": d.snapshot(), "planned": planned,
                                          "st": {k: getattr(st, k) for k in _ST_SAVED}})
     new_doc = document_text(st)                    # the case as the cold review reads it
     d.ctx("review:cold")
@@ -3799,7 +3729,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
             res, history = done["res"], done["history"]
             history.of = rounds              # a resume may give a different cap
             _restore_decoration(d, done["snap"], history)
-            d.judged = done["judged"]
+            d.restore_judgments(done["judged"])
             log(f"review round {k}: reused from saved progress")
         else:
             res = review_decoration(d, doc, qc, log=log, progress=progress,
@@ -3812,7 +3742,7 @@ def review_rounds(d, document, qc_report, *, rounds=ROUNDS, out=None, resume=Fal
                 break
             if progress:
                 progress.put_state("round_done", {"res": res, "history": history,
-                                                  "snap": _snapshot(d), "judged": d.judged})
+                                                  "snap": d.snapshot(), "judged": d.judged})
             if out is not None:
                 for name, text in output_files(res["document"], res["review"],
                                                res["qc_report"], res.get("markdown"),

@@ -3,6 +3,7 @@ what is not signed off, the merged repair round, the phase engine
 (`run_phase`: judge, repair, re-judge, up to the phase's round cap) and the
 final judgment (`final_pass`). Which member of a flagged pair or set is
 rewritten (`repair_pick`) is decided here too."""
+import copy
 from collections import defaultdict
 
 from .. import edit_plan
@@ -13,11 +14,16 @@ from ..util import trunc as _trunc
 from .common import pkey, point, split_advisory, split_judge_errors
 from .fixes import ITEM_CLAIMS, claim_items, fixes_of, implicated, is_passage
 from .memory import Ratchet
+from .report import structure_qc_report
 from .table import (
     CHECK_BY_KEY,
     CHECK_ROWS,
+    CLAIM_CHECKS,
     REGISTER_CHECKS,
     REGISTER_DETS,
+    STEP1_DETS,
+    TEXT_CHECKS,
+    TEXT_DETS,
     end_of_phase,
     is_measure_only,
     item_key,
@@ -124,6 +130,9 @@ class Phases:
         repair cannot resume past it); an advisory flag counts as judged.
         The phase checkpoints after every pass: a resume then re-judges only
         what is not signed off against its current text."""
+        if self._rejudged is not None:      # a sweep records what it judged
+            self._rejudged.setdefault(gate.report_key, set()).update(
+                item_key(k) for k in keys)
         errored = {gate.fkey(f) for f in fails if f.get("kind") == "gate_error"}
         skip = set(errored)
         if passed_only:        # an advisory flag counts as judged
@@ -145,6 +154,71 @@ class Phases:
             universe = gate.universe(self, gl)
         seen = self.seen.get(gate.name) or {}
         return {k for k in universe if seen.get(k) != gate.fp(self, k, gl)}
+
+    def _run_check(self, g, slots, gl, only, final=False):
+        """Check `g`'s judgment of the items `only` (None: its whole
+        universe): (keys judged, failures). A check that fails as a whole
+        makes every item it was to judge a judge error: re-judged next pass,
+        reported if it stays (in the final judgment, a judge failure,
+        reported rather than left unjudged in silence)."""
+        try:
+            return g.run(self, slots, gl, only, False)
+        except Exception as e:  # noqa: BLE001 — the run must go on
+            note = f"the check failed: {_trunc(str(e), 200)}"
+            if final:
+                ks = sorted(only, key=str)
+                self.gen_errors.append({"stage": f"final judgment: {g.title}",
+                                        "error": str(e)[:300]})
+                self.lines.append(f"WARNING: {g.title} failed in the final judgment — "
+                                  f"{len(ks)} item(s) not judged: {_trunc(str(e), 110)}")
+            else:
+                ks = sorted(g.universe(self, gl) if only is None else only, key=str)
+                self.gen_errors.append({"stage": g.title, "error": str(e)[:300]})
+                self.lines.append(f"WARNING: {g.title} failed — {len(ks)} item(s) "
+                                  f"not judged: {_trunc(str(e), 110)}")
+            return ks, [judge_error(g, k, note) for k in ks]
+
+    def _take(self, g, ks, fails, gl):
+        """One check's judgment, taken in: a measure-only check's findings
+        reported as such, the items marked judged, judge errors and
+        advisory flags split off. Returns (failures, judge errors,
+        advisory)."""
+        if is_measure_only(g.name):
+            fails = [x for f in fails for x in measure_only(g, f)]
+        self.mark_judged(g, ks, fails, gl, passed_only=True)
+        fails, errs = split_judge_errors(fails)
+        fails, adv = split_advisory(fails)
+        return fails, errs, adv
+
+    def rejudge(self, full=(), label="review:sweep"):
+        """Stage 3's sweep: every check once over the current texts, no
+        repairs, on a fresh report (the run's own is put back after). A
+        check re-judges the items not signed off against their current
+        texts; the checks in `full` re-judge every item. Returns (the QC
+        report of this judgment, its unwritten texts, the enabled checks,
+        {report key: every item}, {report key: the items judged})."""
+        saved = copy.deepcopy(self.report)
+        self.judged = {g.name: ({} if g.name in full
+                                else dict(self.judged.get(g.name) or {})) for g in CHECK_ROWS}
+        self.report = {"semantics": saved.get("semantics")}
+        self._rejudged = {}
+        try:
+            self.ctx(label)
+            self.run_phase("claims", STEP1_DETS, CLAIM_CHECKS, 0, register=True)
+            self.run_phase("texts", TEXT_DETS, TEXT_CHECKS, 0, register=True)
+            self.report["unwritten"] = {k: [("->".join(x) if isinstance(x, tuple) else x)
+                                            for x in v]
+                                        for k, v in self.unwritten().items() if k != "reason"}
+            out = structure_qc_report(self.report)
+            gl = self.glossary
+            live = [g for g in CHECK_ROWS if g.enabled(self)]
+            universe = {g.report_key: {item_key(k) for k in g.universe(self, gl)}
+                        for g in live}
+            unwritten, rejudged = self.report["unwritten"], self._rejudged
+        finally:
+            self._rejudged = None
+            self.report = saved
+        return out, unwritten, live, universe, rejudged
 
     def final_pass(self):
         """Stage 2's LAST judgment (D-41): every enabled check
@@ -170,29 +244,13 @@ class Phases:
         slots = SharedSlots(self.client, self.workers)
 
         def run(g):
-            try:
-                return g.run(self, slots, gl, todo[g.name], False)
-            except Exception as e:  # noqa: BLE001 — the run must go on
-                # the whole check failed: every item it was to judge is a
-                # judge failure (reported, not left unjudged in silence)
-                note = f"the check failed: {_trunc(str(e), 200)}"
-                self.gen_errors.append({"stage": f"final judgment: {g.title}",
-                                        "error": str(e)[:300]})
-                self.lines.append(f"WARNING: {g.title} failed in the final judgment — "
-                                  f"{len(todo[g.name])} item(s) not judged: "
-                                  f"{_trunc(str(e), 110)}")
-                ks = sorted(todo[g.name], key=str)
-                return ks, [judge_error(g, k, note) for k in ks]
+            return self._run_check(g, slots, gl, todo[g.name], final=True)
         with ThreadPool(max_workers=len(gates)) as ex:
             futs = {g.name: ex.submit(run, g) for g in gates}
             results = [(g, futs[g.name].result()) for g in gates]
         checks = {}
         for g, (ks, fails) in results:
-            if is_measure_only(g.name):
-                fails = [x for f in fails for x in measure_only(g, f)]
-            self.mark_judged(g, ks, fails, gl, passed_only=True)
-            fails, errs = split_judge_errors(fails)
-            fails, adv = split_advisory(fails)
+            fails, errs, adv = self._take(g, ks, fails, gl)
             fails = [{**f, "final_pass": True} for f in fails]
             adv = [{**f, "final_pass": True} for f in adv]
             again = {item_key(k) for k in ks}
@@ -256,17 +314,7 @@ class Phases:
                     else self.uncovered(g, gl))
             if only is not None and not only:
                 return [], []
-            try:
-                return g.run(self, slots, gl, only, False)
-            except Exception as e:  # noqa: BLE001 — the run must go on
-                # the whole check failed: every item it was to judge is a
-                # judge error (re-judged next pass, reported if it stays)
-                ks = sorted(g.universe(self, gl) if only is None else only, key=str)
-                self.gen_errors.append({"stage": g.title, "error": str(e)[:300]})
-                self.lines.append(f"WARNING: {g.title} failed — {len(ks)} item(s) "
-                                  f"not judged: {_trunc(str(e), 110)}")
-                note = f"the check failed: {_trunc(str(e), 200)}"
-                return ks, [judge_error(g, k, note) for k in ks]
+            return self._run_check(g, slots, gl, only)
 
         with ThreadPool(max_workers=len(live) + 1) as ex:
             reg = ex.submit(self.refresh_register, gl) if register else None
@@ -279,11 +327,7 @@ class Phases:
                         futs[g.name] = ex.submit(run, g)
             results = [(g, futs[g.name].result()) for g in live]
         for g, (ks, fails) in results:
-            if is_measure_only(g.name):
-                fails = [x for f in fails for x in measure_only(g, f)]
-            self.mark_judged(g, ks, fails, gl, passed_only=True)
-            fails, errs = split_judge_errors(fails)
-            fails, adv = split_advisory(fails)
+            fails, errs, adv = self._take(g, ks, fails, gl)
             out[g.report_key] = {"checked": len(ks), "failures": fails,
                                  "advisory": adv, "gate_errors": errs,
                                  "keys": list(ks)}
