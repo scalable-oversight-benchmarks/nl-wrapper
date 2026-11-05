@@ -275,6 +275,8 @@ class ReviewState:
     pre_final: dict = field(default_factory=dict)
     #: what earlier rounds left (a fresh one for a single round)
     history: History = field(default_factory=History)
+    #: tests only: replaces the one-item re-check (`_recheck`)
+    recheck: object = None
 
     @property
     def client(self):
@@ -2419,7 +2421,13 @@ def _gate_by_name(name):
 def _recheck(st, gate_name, key):
     """One gate's confirmed findings on one item: (repair feedback lines,
     the findings, errored). An errored judgment is NOT a pass; the caller
-    decides what it means for its unit."""
+    decides what it means for its unit. Goes through `st.recheck` when a
+    test has set one (the seam that survives moving the callers)."""
+    return (st.recheck or recheck_item)(st, gate_name, key)
+
+
+def recheck_item(st, gate_name, key):
+    """`_recheck`'s judgment itself: the gate run on the one item."""
     d = st.d
     g = _gate_by_name(gate_name)
     if not g.enabled(d):
