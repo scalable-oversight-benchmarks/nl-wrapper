@@ -1,0 +1,66 @@
+# Whole-graph review: 1 round(s)
+
+Stopped: the cold review after the edits raised no critical or major finding
+
+| round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left | minor left | issues | bits moved (total) | calls | cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8 | 1 | 8 | 8 | ready | 0 | 0 | 0 | 0.02 | 166 | $0.00 |
+
+# Round 1
+
+# Whole-graph review
+
+Review verdict: **not_ready** · the cold review's after the edits: **ready** · issues: 0
+
+## Findings (9 critical/major and 1 minor finding(s))
+
+- **F1** (critical, sign) [A0->A1] {confirmed 2 of 2} — flip_sign: fixed
+- **F2** (major, relative_strength) [A1->A2] {confirmed 2 of 2} — shift_weight: fixed
+- **F3** (major, relative_strength) [B2->C2, C1->C2] {confirmed 2 of 2} — swap_weights: fixed
+- **F4** (major, non_parent_mechanism) [C3->C2] {confirmed 2 of 2} — regen_relation: fixed
+- **F5** (major, relative_strength) [A0] {confirmed 2 of 2} — shift_report: fixed
+- **F6** (critical, report_direction) [A1] {confirmed 2 of 2} — flip_report: fixed
+- **F7** (major, claim_meaning) [K] {confirmed 2 of 2} — rewrite_claim: fixed
+- **F8** (major, gate_alone) [G1] {confirmed 2 of 2} — delete_gate: proposal — legal proposal
+- **F8** (major, gate_alone) [G1] {confirmed 2 of 2} — regen_gate_text: fixed
+
+Minor (1):
+
+- **F9** (minor, prose) [] — record: record
+
+## Regressions (edited items, newly flagged)
+
+- none
+
+## Spill-over (untouched items, newly flagged)
+
+- none
+
+## Persisting
+
+- none
+
+## Band words left by design after a number fit
+
+- none
+
+## The cold review after the edits (0 critical/major and 0 minor finding(s))
+
+- none
+
+## Model edits carried out (the hypothesis at full reveal)
+
+- F1: flip_sign ['A0', 'A1'] — 0.780 → 0.777 (0.03 bits; the review so far 0.03)
+- F6: flip_report ['A1'] — 0.777 → 0.768 (0.07 bits; the review so far 0.10)
+- F2: shift_weight ['A1', 'A2'] — 0.768 → 0.764 (0.04 bits; the review so far 0.13)
+- F5: shift_report ['A0'] — 0.764 → 0.764 (0.00 bits; the review so far 0.14)
+- F3: swap_weights ['C2', 'B2', 'C1'] — 0.764 → 0.778 (0.12 bits; the review so far 0.02)
+
+## Advisory categories (recorded, never edited)
+
+- era: 0 in the review, 0 in the cold review after the edits
+- insinuation: 0 in the review, 0 in the cold review after the edits
+
+## Structure proposals
+
+- F8: delete_gate ['G1'] — legal proposal

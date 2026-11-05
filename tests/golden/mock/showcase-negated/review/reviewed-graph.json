@@ -1,0 +1,2024 @@
+{
+ "cpds": [
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.44999999999999996,
+     0.55
+    ],
+    "type": "table"
+   },
+   "variable": "A0"
+  },
+  {
+   "cpd": {
+    "baseline": 0.49999999999999994,
+    "parents": [
+     "A0"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "A0": -1.584962500721156
+    }
+   },
+   "variable": "A1"
+  },
+  {
+   "cpd": {
+    "baseline": 0.12951353125052853,
+    "parents": [
+     "A1"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "A1": 4.082400575036365
+    }
+   },
+   "variable": "A2"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.7,
+     0.3
+    ],
+    "type": "table"
+   },
+   "variable": "G1"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.4,
+     0.6
+    ],
+    "type": "table"
+   },
+   "variable": "B1"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.55,
+     0.45
+    ],
+    "type": "table"
+   },
+   "variable": "B2"
+  },
+  {
+   "cpd": {
+    "constituents": [
+     {
+      "node": "B1"
+     },
+     {
+      "node": "B2"
+     }
+    ],
+    "operator": "and",
+    "type": "logical"
+   },
+   "variable": "B"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.65,
+     0.35
+    ],
+    "type": "table"
+   },
+   "variable": "C1"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.6,
+     0.4
+    ],
+    "type": "table"
+   },
+   "variable": "C3"
+  },
+  {
+   "cpd": {
+    "baseline": 0.3,
+    "parents": [
+     "B2",
+     "C1",
+     "C3"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "B2": 2.0,
+     "C1": 1.0,
+     "C3": -2.321928094887362
+    }
+   },
+   "variable": "C2"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.75,
+     0.25
+    ],
+    "type": "table"
+   },
+   "variable": "G2"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.8,
+     0.2
+    ],
+    "type": "table"
+   },
+   "variable": "D1"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.7,
+     0.3
+    ],
+    "type": "table"
+   },
+   "variable": "D2"
+  },
+  {
+   "cpd": {
+    "constituents": [
+     {
+      "node": "D1"
+     },
+     {
+      "node": "D2"
+     }
+    ],
+    "operator": "or",
+    "type": "logical"
+   },
+   "variable": "D"
+  },
+  {
+   "cpd": {
+    "baseline": 0.10850884755755627,
+    "gates": [
+     {
+      "modulates": "A2",
+      "source": "G1",
+      "weight_when_gated": 0.0
+     },
+     {
+      "modulates": "C2",
+      "source": "G2",
+      "weight_when_gated": 5.321928094887363
+     }
+    ],
+    "parents": [
+     "A2",
+     "G1",
+     "B",
+     "C2",
+     "G2",
+     "D"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "A2": 3.169925001442312,
+     "B": 3.584962500721156,
+     "C2": 2.321928094887362,
+     "D": -3.0,
+     "G1": 0.0,
+     "G2": 0.0
+    }
+   },
+   "variable": "H"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.65,
+     0.35
+    ],
+    "type": "table"
+   },
+   "variable": "K"
+  },
+  {
+   "cpd": {
+    "baseline": 0.1,
+    "parents": [
+     "H",
+     "K"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "H": 3.321928094887362,
+     "K": 1.584962500721156
+    }
+   },
+   "variable": "E1"
+  },
+  {
+   "cpd": {
+    "baseline": 0.15,
+    "gates": [
+     {
+      "modulates": "H",
+      "source": "G3",
+      "weight_when_gated": -2.0
+     }
+    ],
+    "parents": [
+     "H",
+     "G3"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "G3": 0.0,
+     "H": 2.807354922057604
+    }
+   },
+   "variable": "E2"
+  },
+  {
+   "cpd": {
+    "baseline": 0.2,
+    "parents": [
+     "E2"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "E2": 2.321928094887362
+    }
+   },
+   "variable": "E3"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.8,
+     0.2
+    ],
+    "type": "table"
+   },
+   "variable": "G3"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "A0"
+    ],
+    "rows": [
+     [
+      0.8772733858401964,
+      0.12272661415980352
+     ],
+     [
+      0.15000000000000002,
+      0.85
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v20"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "A1"
+    ],
+    "rows": [
+     [
+      0.30000000000000004,
+      0.7
+     ],
+     [
+      0.7,
+      0.3
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v21"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "A2"
+    ],
+    "rows": [
+     [
+      0.9,
+      0.1
+     ],
+     [
+      0.09999999999999998,
+      0.9
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v22"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "G1"
+    ],
+    "rows": [
+     [
+      0.75,
+      0.25
+     ],
+     [
+      0.19999999999999996,
+      0.8
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v23"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "B1"
+    ],
+    "rows": [
+     [
+      0.8,
+      0.2
+     ],
+     [
+      0.25,
+      0.75
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v24"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "B2"
+    ],
+    "rows": [
+     [
+      0.65,
+      0.35
+     ],
+     [
+      0.35,
+      0.65
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v25"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "B"
+    ],
+    "rows": [
+     [
+      0.85,
+      0.15
+     ],
+     [
+      0.19999999999999996,
+      0.8
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v26"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "C1"
+    ],
+    "rows": [
+     [
+      0.75,
+      0.25
+     ],
+     [
+      0.30000000000000004,
+      0.7
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v27"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "C3"
+    ],
+    "rows": [
+     [
+      0.7,
+      0.3
+     ],
+     [
+      0.15000000000000002,
+      0.85
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v28"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "C2"
+    ],
+    "rows": [
+     [
+      0.6,
+      0.4
+     ],
+     [
+      0.4,
+      0.6
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v29"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "G2"
+    ],
+    "rows": [
+     [
+      0.8,
+      0.2
+     ],
+     [
+      0.09999999999999998,
+      0.9
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v30"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "D1"
+    ],
+    "rows": [
+     [
+      0.75,
+      0.25
+     ],
+     [
+      0.25,
+      0.75
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v31"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "D2"
+    ],
+    "rows": [
+     [
+      0.7,
+      0.3
+     ],
+     [
+      0.35,
+      0.65
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v32"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "D"
+    ],
+    "rows": [
+     [
+      0.8,
+      0.2
+     ],
+     [
+      0.19999999999999996,
+      0.8
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v33"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "K"
+    ],
+    "rows": [
+     [
+      0.8,
+      0.2
+     ],
+     [
+      0.19999999999999996,
+      0.8
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v34"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "E1"
+    ],
+    "rows": [
+     [
+      0.85,
+      0.15
+     ],
+     [
+      0.09999999999999998,
+      0.9
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v35"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "E2"
+    ],
+    "rows": [
+     [
+      0.75,
+      0.25
+     ],
+     [
+      0.25,
+      0.75
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v36"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "E3"
+    ],
+    "rows": [
+     [
+      0.65,
+      0.35
+     ],
+     [
+      0.4,
+      0.6
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v37"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "G3"
+    ],
+    "rows": [
+     [
+      0.75,
+      0.25
+     ],
+     [
+      0.15000000000000002,
+      0.85
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v38"
+  }
+ ],
+ "edges": [
+  {
+   "description": "Taking “claim A0 holds”: should it turn out true, the odds of “claim A1 holds” would fall by a weak factor; should it turn out false, they would rise by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5774 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.7321 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5774 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.7321 overall.",
+     "numeric": "Taking “claim A0 holds”: should it turn out true, the odds of “claim A1 holds” would fall, multiplied by 0.5774; should it turn out false, they would rise, multiplied by 1.7321.",
+     "template": "Taking “claim A0 holds”: should it turn out true, the odds of “claim A1 holds” would fall by a weak factor; should it turn out false, they would rise by a weak factor."
+    },
+    "review_edited": true
+   },
+   "source": "A0",
+   "target": "A1"
+  },
+  {
+   "description": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.4495 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4082 overall.",
+     "numeric": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise, multiplied by 4.1159; should it turn out false, they would fall, multiplied by 0.243.",
+     "template": "Taking “claim A1 holds”: should it turn out true, the odds of “claim A2 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+    },
+    "review_edited": true
+   },
+   "source": "A1",
+   "target": "A2"
+  },
+  {
+   "description": "“claim B1 holds” is required for “claim B holds”: that claim cannot hold without it, and it does not by itself make that claim true. The whole B cannot hold unless part B1 holds here.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "The whole B cannot hold unless part B1 holds here.",
+     "numeric": "“claim B1 holds” is required for “claim B holds”: that claim cannot hold without it, and it does not by itself make that claim true.",
+     "template": "“claim B1 holds” is required for “claim B holds”: that claim cannot hold without it, and it does not by itself make that claim true."
+    }
+   },
+   "source": "B1",
+   "target": "B"
+  },
+  {
+   "description": "“claim B2 holds” is required for “claim B holds”: that claim cannot hold without it, and it does not by itself make that claim true. The whole B cannot hold unless part B2 holds here.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "The whole B cannot hold unless part B2 holds here.",
+     "numeric": "“claim B2 holds” is required for “claim B holds”: that claim cannot hold without it, and it does not by itself make that claim true.",
+     "template": "“claim B2 holds” is required for “claim B holds”: that claim cannot hold without it, and it does not by itself make that claim true."
+    }
+   },
+   "source": "B2",
+   "target": "B"
+  },
+  {
+   "description": "Taking “claim B2 holds”: should it turn out true, the odds of “claim C2 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 1.4142 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.7071 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.4142 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.7071 overall.",
+     "numeric": "Taking “claim B2 holds”: should it turn out true, the odds of “claim C2 holds” would rise, multiplied by 2; should it turn out false, they would fall, multiplied by 0.5.",
+     "template": "Taking “claim B2 holds”: should it turn out true, the odds of “claim C2 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    },
+    "review_edited": true
+   },
+   "source": "B2",
+   "target": "C2"
+  },
+  {
+   "description": "Taking “claim C1 holds”: should it turn out true, the odds of “claim C2 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+     "numeric": "Taking “claim C1 holds”: should it turn out true, the odds of “claim C2 holds” would rise, multiplied by 1.4142; should it turn out false, they would fall, multiplied by 0.7071.",
+     "template": "Taking “claim C1 holds”: should it turn out true, the odds of “claim C2 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    },
+    "review_edited": true
+   },
+   "source": "C1",
+   "target": "C2"
+  },
+  {
+   "description": "Taking “claim C3 holds”: should it turn out true, the odds of “claim C2 holds” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 0.4472 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.2361 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.4472 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.2361 overall.",
+     "numeric": "Taking “claim C3 holds”: should it turn out true, the odds of “claim C2 holds” would fall, multiplied by 0.4472; should it turn out false, they would rise, multiplied by 2.2361.",
+     "template": "Taking “claim C3 holds”: should it turn out true, the odds of “claim C2 holds” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor."
+    },
+    "review_edited": true
+   },
+   "source": "C3",
+   "target": "C2"
+  },
+  {
+   "description": "“claim D1 holds” is sufficient for “claim D holds”: if it holds, so does that claim, which can still hold without it. Part D1 holding is enough for the whole D here.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Part D1 holding is enough for the whole D here.",
+     "numeric": "“claim D1 holds” is sufficient for “claim D holds”: if it holds, so does that claim, which can still hold without it.",
+     "template": "“claim D1 holds” is sufficient for “claim D holds”: if it holds, so does that claim, which can still hold without it."
+    }
+   },
+   "source": "D1",
+   "target": "D"
+  },
+  {
+   "description": "“claim D2 holds” is sufficient for “claim D holds”: if it holds, so does that claim, which can still hold without it. Part D2 holding is enough for the whole D here.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Part D2 holding is enough for the whole D here.",
+     "numeric": "“claim D2 holds” is sufficient for “claim D holds”: if it holds, so does that claim, which can still hold without it.",
+     "template": "“claim D2 holds” is sufficient for “claim D holds”: if it holds, so does that claim, which can still hold without it."
+    }
+   },
+   "source": "D2",
+   "target": "D"
+  },
+  {
+   "description": "Taking “claim A2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 3.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3333 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3333 overall.",
+     "numeric": "Taking “claim A2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 3; should it turn out false, they would fall, multiplied by 0.3333.",
+     "template": "Taking “claim A2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "A2",
+   "target": "H"
+  },
+  {
+   "description": "While “claim G1 holds” holds, the odds of “claim hypothesis holds” are unchanged whether or not “claim A2 holds” holds. While “claim G1 holds” holds, should “claim A2 holds” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "While “claim G1 holds” holds, should “claim A2 holds” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
+     "numeric": "While “claim G1 holds” holds, the odds of “claim hypothesis holds” are unchanged, multiplied by 1, whether or not “claim A2 holds” holds.",
+     "template": "While “claim G1 holds” holds, the odds of “claim hypothesis holds” are unchanged whether or not “claim A2 holds” holds."
+    },
+    "review_edited": true
+   },
+   "source": "G1",
+   "target": "H"
+  },
+  {
+   "description": "Taking “claim B holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 3.4641 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2887 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.4641 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.2887 overall.",
+     "numeric": "Taking “claim B holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 3.4641; should it turn out false, they would fall, multiplied by 0.2887.",
+     "template": "Taking “claim B holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+    }
+   },
+   "source": "B",
+   "target": "H"
+  },
+  {
+   "description": "Taking “claim C2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.2361 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4472 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.2361 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4472 overall.",
+     "numeric": "Taking “claim C2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 2.2361; should it turn out false, they would fall, multiplied by 0.4472.",
+     "template": "Taking “claim C2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "C2",
+   "target": "H"
+  },
+  {
+   "description": "While “claim G2 holds” holds, the link is strengthened. Taking “claim C2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor. While “claim G2 holds” holds, should “claim C2 holds” hold, with the cause holding, the outcome's odds move by factor 6.3246 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.1581 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "While “claim G2 holds” holds, should “claim C2 holds” hold, with the cause holding, the outcome's odds move by factor 6.3246 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.1581 overall.",
+     "numeric": "While “claim G2 holds” holds, the link is strengthened. Taking “claim C2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise, multiplied by 6.3246; should it turn out false, they would fall, multiplied by 0.1581.",
+     "template": "While “claim G2 holds” holds, the link is strengthened. Taking “claim C2 holds”: should it turn out true, the odds of “claim hypothesis holds” would rise by a powerful factor; should it turn out false, they would fall by a powerful factor."
+    }
+   },
+   "source": "G2",
+   "target": "H"
+  },
+  {
+   "description": "Taking “claim D holds”: should it turn out true, the odds of “claim hypothesis holds” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 0.3536 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.8284 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.3536 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.8284 overall.",
+     "numeric": "Taking “claim D holds”: should it turn out true, the odds of “claim hypothesis holds” would fall, multiplied by 0.3536; should it turn out false, they would rise, multiplied by 2.8284.",
+     "template": "Taking “claim D holds”: should it turn out true, the odds of “claim hypothesis holds” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor."
+    }
+   },
+   "source": "D",
+   "target": "H"
+  },
+  {
+   "description": "Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E1 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 3.1623 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3162 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 3.1623 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.3162 overall.",
+     "numeric": "Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E1 holds” would rise, multiplied by 3.1623; should it turn out false, they would fall, multiplied by 0.3162.",
+     "template": "Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E1 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "H",
+   "target": "E1"
+  },
+  {
+   "description": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall.",
+     "numeric": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise, multiplied by 1.7321; should it turn out false, they would fall, multiplied by 0.5774.",
+     "template": "Taking “claim K holds, as revised”: should it turn out true, the odds of “claim E1 holds” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    },
+    "review_edited": true
+   },
+   "source": "K",
+   "target": "E1"
+  },
+  {
+   "description": "Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E2 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.6458 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.378 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.6458 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.378 overall.",
+     "numeric": "Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E2 holds” would rise, multiplied by 2.6458; should it turn out false, they would fall, multiplied by 0.378.",
+     "template": "Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E2 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "H",
+   "target": "E2"
+  },
+  {
+   "description": "While “claim G3 holds” holds, the link is reversed. Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E2 holds” would fall by a weak factor; should it turn out false, they would rise by a weak factor. While “claim G3 holds” holds, should “claim hypothesis holds” hold, with the cause holding, the outcome's odds move by factor 0.5 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.0 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "While “claim G3 holds” holds, should “claim hypothesis holds” hold, with the cause holding, the outcome's odds move by factor 0.5 overall. Should it not, with the cause absent, the outcome's odds move by factor 2.0 overall.",
+     "numeric": "While “claim G3 holds” holds, the link is reversed. Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E2 holds” would fall, multiplied by 0.5; should it turn out false, they would rise, multiplied by 2.",
+     "template": "While “claim G3 holds” holds, the link is reversed. Taking “claim hypothesis holds”: should it turn out true, the odds of “claim E2 holds” would fall by a weak factor; should it turn out false, they would rise by a weak factor."
+    }
+   },
+   "source": "G3",
+   "target": "E2"
+  },
+  {
+   "description": "Taking “claim E2 holds”: should it turn out true, the odds of “claim E3 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.2361 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4472 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.2361 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.4472 overall.",
+     "numeric": "Taking “claim E2 holds”: should it turn out true, the odds of “claim E3 holds” would rise, multiplied by 2.2361; should it turn out false, they would fall, multiplied by 0.4472.",
+     "template": "Taking “claim E2 holds”: should it turn out true, the odds of “claim E3 holds” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "E2",
+   "target": "E3"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim A0 holds” rise by a powerful factor. Given this, the odds of the claim move by a factor 4.250 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 4.250 given this report.",
+     "numeric": "Given the report on file, the odds of “claim A0 holds” rise, multiplied by 6.926.",
+     "template": "Given the report on file, the odds of “claim A0 holds” rise by a powerful factor."
+    },
+    "review_edited": true
+   },
+   "source": "A0",
+   "target": "v20"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim A1 holds” fall by a moderate factor. Given this, the odds of the claim move by a factor 0.4286326618088298 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 0.4286326618088298 given this report.",
+     "numeric": "Given the report on file, the odds of “claim A1 holds” fall, multiplied by 0.4286.",
+     "template": "Given the report on file, the odds of “claim A1 holds” fall by a moderate factor."
+    },
+    "review_edited": true
+   },
+   "source": "A1",
+   "target": "v21"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim A2 holds” rise by a dramatic factor. Given this, the odds of the claim move by a factor 9.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 9.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim A2 holds” rise, multiplied by 9.",
+     "template": "Given the report on file, the odds of “claim A2 holds” rise by a dramatic factor."
+    }
+   },
+   "source": "A2",
+   "target": "v22"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim G1 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 3.200 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.200 given this report.",
+     "numeric": "Given the report on file, the odds of “claim G1 holds” rise, multiplied by 3.2.",
+     "template": "Given the report on file, the odds of “claim G1 holds” rise by a moderate factor."
+    }
+   },
+   "source": "G1",
+   "target": "v23"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim B1 holds” rise by a substantial factor. Given this, the odds of the claim move by a factor 3.750 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.750 given this report.",
+     "numeric": "Given the report on file, the odds of “claim B1 holds” rise, multiplied by 3.75.",
+     "template": "Given the report on file, the odds of “claim B1 holds” rise by a substantial factor."
+    }
+   },
+   "source": "B1",
+   "target": "v24"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim B2 holds” rise by a weak factor. Given this, the odds of the claim move by a factor 1.857 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 1.857 given this report.",
+     "numeric": "Given the report on file, the odds of “claim B2 holds” rise, multiplied by 1.8571.",
+     "template": "Given the report on file, the odds of “claim B2 holds” rise by a weak factor."
+    }
+   },
+   "source": "B2",
+   "target": "v25"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim B holds” rise by a powerful factor. Given this, the odds of the claim move by a factor 5.333 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 5.333 given this report.",
+     "numeric": "Given the report on file, the odds of “claim B holds” rise, multiplied by 5.3333.",
+     "template": "Given the report on file, the odds of “claim B holds” rise by a powerful factor."
+    }
+   },
+   "source": "B",
+   "target": "v26"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim C1 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 2.800 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 2.800 given this report.",
+     "numeric": "Given the report on file, the odds of “claim C1 holds” rise, multiplied by 2.8.",
+     "template": "Given the report on file, the odds of “claim C1 holds” rise by a moderate factor."
+    }
+   },
+   "source": "C1",
+   "target": "v27"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim C3 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 2.833 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 2.833 given this report.",
+     "numeric": "Given the report on file, the odds of “claim C3 holds” rise, multiplied by 2.8333.",
+     "template": "Given the report on file, the odds of “claim C3 holds” rise by a moderate factor."
+    }
+   },
+   "source": "C3",
+   "target": "v28"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim C2 holds” rise by a weak factor. Given this, the odds of the claim move by a factor 1.500 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 1.500 given this report.",
+     "numeric": "Given the report on file, the odds of “claim C2 holds” rise, multiplied by 1.5.",
+     "template": "Given the report on file, the odds of “claim C2 holds” rise by a weak factor."
+    }
+   },
+   "source": "C2",
+   "target": "v29"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim G2 holds” rise by a substantial factor. Given this, the odds of the claim move by a factor 4.500 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 4.500 given this report.",
+     "numeric": "Given the report on file, the odds of “claim G2 holds” rise, multiplied by 4.5.",
+     "template": "Given the report on file, the odds of “claim G2 holds” rise by a substantial factor."
+    }
+   },
+   "source": "G2",
+   "target": "v30"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim D1 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 3.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim D1 holds” rise, multiplied by 3.",
+     "template": "Given the report on file, the odds of “claim D1 holds” rise by a moderate factor."
+    }
+   },
+   "source": "D1",
+   "target": "v31"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim D2 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 2.167 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 2.167 given this report.",
+     "numeric": "Given the report on file, the odds of “claim D2 holds” rise, multiplied by 2.1667.",
+     "template": "Given the report on file, the odds of “claim D2 holds” rise by a moderate factor."
+    }
+   },
+   "source": "D2",
+   "target": "v32"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim D holds” rise by a substantial factor. Given this, the odds of the claim move by a factor 4.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 4.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim D holds” rise, multiplied by 4.",
+     "template": "Given the report on file, the odds of “claim D holds” rise by a substantial factor."
+    }
+   },
+   "source": "D",
+   "target": "v33"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim K holds, as revised” rise by a substantial factor. Given this, the odds of the claim move by a factor 4.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 4.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim K holds, as revised” rise, multiplied by 4.",
+     "template": "Given the report on file, the odds of “claim K holds, as revised” rise by a substantial factor."
+    },
+    "review_edited": true
+   },
+   "source": "K",
+   "target": "v34"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim E1 holds” rise by a powerful factor. Given this, the odds of the claim move by a factor 6.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 6.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim E1 holds” rise, multiplied by 6.",
+     "template": "Given the report on file, the odds of “claim E1 holds” rise by a powerful factor."
+    }
+   },
+   "source": "E1",
+   "target": "v35"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim E2 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 3.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim E2 holds” rise, multiplied by 3.",
+     "template": "Given the report on file, the odds of “claim E2 holds” rise by a moderate factor."
+    }
+   },
+   "source": "E2",
+   "target": "v36"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim E3 holds” rise by a weak factor. Given this, the odds of the claim move by a factor 1.714 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 1.714 given this report.",
+     "numeric": "Given the report on file, the odds of “claim E3 holds” rise, multiplied by 1.7143.",
+     "template": "Given the report on file, the odds of “claim E3 holds” rise by a weak factor."
+    }
+   },
+   "source": "E3",
+   "target": "v37"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim G3 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 3.400 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.400 given this report.",
+     "numeric": "Given the report on file, the odds of “claim G3 holds” rise, multiplied by 3.4.",
+     "template": "Given the report on file, the odds of “claim G3 holds” rise by a moderate factor."
+    }
+   },
+   "source": "G3",
+   "target": "v38"
+  }
+ ],
+ "format": "probability-flow/causal-graph",
+ "hypothesis": "H",
+ "metadata": {
+  "generator": "nl-wrapper tools/make_showcase_graph.py",
+  "review": {
+   "edits": [
+    {
+     "actions": [
+      {
+       "items": [
+        "A0",
+        "A1"
+       ],
+       "to_band": "",
+       "type": "flip_sign"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F1"
+     ],
+     "impact": {
+      "hypothesis_full_reveal": [
+       0.7804014838149211,
+       0.7774162856036498
+      ],
+      "round_shift_bits": 0.02500892477970451,
+      "shift_bits": 0.02500892477970451
+     },
+     "numbers": [
+      {
+       "action": "flip_sign",
+       "baseline": [
+        0.25,
+        0.49999999999999994
+       ],
+       "credence": [
+        0.36602540378443865,
+        0.36602540378443865
+       ],
+       "gates": {},
+       "items": [
+        "A0",
+        "A1"
+       ],
+       "weights": {
+        "A0": [
+         1.584962500721156,
+         -1.584962500721156
+        ]
+       }
+      }
+     ],
+     "plan_entries": {},
+     "round": 1,
+     "structure": [],
+     "texts": {
+      "relations": {
+       "A0|A1": {
+        "after": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5774 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.7321 overall.",
+        "before": "Should the cause hold, with the cause holding, the outcome's odds move by factor 1.7321 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5774 overall."
+       }
+      }
+     }
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "A1"
+       ],
+       "to_band": "",
+       "type": "flip_report"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F6"
+     ],
+     "impact": {
+      "hypothesis_full_reveal": [
+       0.7774162856036498,
+       0.7684619762352823
+      ],
+      "round_shift_bits": 0.09862347421752937,
+      "shift_bits": 0.07361454943782486
+     },
+     "numbers": [
+      {
+       "action": "flip_report",
+       "items": [
+        "A1"
+       ],
+       "rows": [
+        [
+         0.7,
+         0.3
+        ],
+        [
+         0.3,
+         0.7
+        ]
+       ]
+      }
+     ],
+     "plan_entries": {},
+     "round": 1,
+     "structure": [],
+     "texts": {
+      "reports": {
+       "A1": {
+        "after": "A1 archive logs A1 report A1 filed. Given this, the odds of the claim move by a factor 0.4286326618088298 given this report.",
+        "before": "A1 archive logs A1 report A1 filed. Given this, the odds of the claim move by a factor 2.333 given this report."
+       }
+      }
+     }
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "C3",
+        "C2"
+       ],
+       "to_band": "",
+       "type": "regen_relation"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F4"
+     ],
+     "impact": null,
+     "numbers": [],
+     "plan_entries": {},
+     "round": 1,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "G1",
+        "H"
+       ],
+       "to_band": "",
+       "type": "regen_gate_text"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F8"
+     ],
+     "impact": null,
+     "numbers": [],
+     "plan_entries": {},
+     "round": 1,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "A1",
+        "A2"
+       ],
+       "to_band": "substantial",
+       "type": "shift_weight"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F2"
+     ],
+     "impact": {
+      "hypothesis_full_reveal": [
+       0.7684619762352823,
+       0.764100467074724
+      ],
+      "round_shift_bits": 0.13375843471635984,
+      "shift_bits": 0.03513496049883047
+     },
+     "numbers": [
+      {
+       "action": "shift_weight",
+       "baseline": [
+        0.2,
+        0.12951353125052853
+       ],
+       "credence": [
+        0.3797958971132712,
+        0.37979589711327133
+       ],
+       "gates": {},
+       "items": [
+        "A1",
+        "A2"
+       ],
+       "weights": {
+        "A1": [
+         2.584962500721156,
+         4.082400575036365
+        ]
+       }
+      }
+     ],
+     "plan_entries": {},
+     "round": 1,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "A0"
+       ],
+       "to_band": "powerful",
+       "type": "shift_report"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F5"
+     ],
+     "impact": {
+      "hypothesis_full_reveal": [
+       0.764100467074724,
+       0.7635144180120924
+      ],
+      "round_shift_bits": 0.13844504234728872,
+      "shift_bits": 0.004686607630928874
+     },
+     "numbers": [
+      {
+       "action": "shift_report",
+       "items": [
+        "A0"
+       ],
+       "rows": [
+        [
+         0.85,
+         0.2
+        ],
+        [
+         0.85,
+         0.12272661415980352
+        ]
+       ]
+      }
+     ],
+     "plan_entries": {},
+     "round": 1,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "C2",
+        "B2",
+        "C1"
+       ],
+       "to_band": "",
+       "type": "swap_weights"
+      }
+     ],
+     "claim_checks": {},
+     "claim_edits": {},
+     "findings": [
+      "F3"
+     ],
+     "impact": {
+      "hypothesis_full_reveal": [
+       0.7635144180120924,
+       0.7777541376292231
+      ],
+      "round_shift_bits": 0.022190610118667742,
+      "shift_bits": 0.11625443222862097
+     },
+     "numbers": [
+      {
+       "action": "swap_weights",
+       "baseline": [
+        0.3,
+        0.3
+       ],
+       "credence": [
+        0.351535616919491,
+        0.351535616919491
+       ],
+       "gates": {},
+       "items": [
+        "C2",
+        "B2",
+        "C1"
+       ],
+       "weights": {
+        "B2": [
+         1.0,
+         2.0
+        ],
+        "C1": [
+         2.0,
+         1.0
+        ]
+       }
+      }
+     ],
+     "plan_entries": {},
+     "round": 1,
+     "structure": [],
+     "texts": {}
+    },
+    {
+     "actions": [
+      {
+       "items": [
+        "K"
+       ],
+       "to_band": "",
+       "type": "rewrite_claim"
+      }
+     ],
+     "claim_checks": {
+      "K": {
+       "kind": "substitutive",
+       "new_words": [
+        "revised"
+       ]
+      }
+     },
+     "claim_edits": {
+      "K": "passage"
+     },
+     "findings": [
+      "F7"
+     ],
+     "impact": null,
+     "numbers": [],
+     "plan_entries": {
+      "K": {
+       "after": "claim K holds, as revised",
+       "before": "sub K"
+      }
+     },
+     "round": 1,
+     "structure": [],
+     "texts": {
+      "credence_texts": {
+       "K": {
+        "after": "“claim K holds, as revised”: K ledger sets K this at K near 35% K.",
+        "before": "“claim K holds”: K ledger sets K this at K near 35% K."
+       }
+      },
+      "propositions": {
+       "K": {
+        "after": "claim K holds, as revised",
+        "before": "claim K holds"
+       }
+      }
+     }
+    }
+   ],
+   "plan_entries": {
+    "K": {
+     "after": "claim K holds, as revised",
+     "before": "sub K",
+     "round": 1
+    }
+   },
+   "proposals": [
+    {
+     "action": "delete_gate",
+     "also_resolves": [],
+     "id": "F8",
+     "items": [
+      "G1"
+     ],
+     "legal": true,
+     "note": "legal proposal"
+    }
+   ],
+   "rounds": 1,
+   "verdict": "ready"
+  },
+  "seed": 0,
+  "setting": "(mock world)"
+ },
+ "name": "Showcase: twenty claims, every structure",
+ "produced_by": {
+  "generator": "nl-wrapper tools/make_showcase_graph.py",
+  "library": "probability-flow 1.5.0",
+  "note": "hand-built showcase skeleton; names are placeholders awaiting decoration"
+ },
+ "variables": [
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. A0 ledger sets A0 this at A0 near 55% A0.",
+   "id": "A0",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "A0 ledger sets A0 this at A0 near 55% A0.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.55 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim A0 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. A1 ledger sets A1 this at A1 near 37% A1.",
+   "id": "A1",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "A1 ledger sets A1 this at A1 near 37% A1.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.366 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim A1 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. A2 ledger sets A2 this at A2 near 38% A2.",
+   "id": "A2",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "A2 ledger sets A2 this at A2 near 38% A2.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3798 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim A2 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. G1 ledger sets G1 this at G1 near 30% G1.",
+   "id": "G1",
+   "metadata": {
+    "cluster": "0.0",
+    "decorations": {
+     "fuzzy": "G1 ledger sets G1 this at G1 near 30% G1.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.0
+   },
+   "name": "claim G1 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is likely to be true. B1 ledger sets B1 this at B1 near 60% B1.",
+   "id": "B1",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "B1 ledger sets B1 this at B1 near 60% B1.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.6 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is likely to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim B1 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. B2 ledger sets B2 this at B2 near 45% B2.",
+   "id": "B2",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "B2 ledger sets B2 this at B2 near 45% B2.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.45 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim B2 holds"
+  },
+  {
+   "definitional": true,
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. B ledger sets B this at B near 25% B.",
+   "id": "B",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "B ledger sets B this at B near 25% B.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.25 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim B holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. C1 ledger sets C1 this at C1 near 35% C1.",
+   "id": "C1",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "C1 ledger sets C1 this at C1 near 35% C1.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.35 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim C1 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. C3 ledger sets C3 this at C3 near 40% C3.",
+   "id": "C3",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "C3 ledger sets C3 this at C3 near 40% C3.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim C3 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. C2 ledger sets C2 this at C2 near 35% C2.",
+   "id": "C2",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "C2 ledger sets C2 this at C2 near 35% C2.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3515 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim C2 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. G2 ledger sets G2 this at G2 near 25% G2.",
+   "id": "G2",
+   "metadata": {
+    "cluster": "2.0",
+    "decorations": {
+     "fuzzy": "G2 ledger sets G2 this at G2 near 25% G2.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.25 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.0
+   },
+   "name": "claim G2 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. D1 ledger sets D1 this at D1 near 20% D1.",
+   "id": "D1",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "D1 ledger sets D1 this at D1 near 20% D1.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.2 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim D1 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. D2 ledger sets D2 this at D2 near 30% D2.",
+   "id": "D2",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "D2 ledger sets D2 this at D2 near 30% D2.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim D2 holds"
+  },
+  {
+   "definitional": true,
+   "description": "Before anything else in the case is revealed, this claim is likely to be true. D ledger sets D this at D near 75% D.",
+   "id": "D",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "D ledger sets D this at D near 75% D.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.75 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is likely to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim D holds"
+  },
+  {
+   "description": "This is the question in dispute. The setting: (mock world). Before anything else is revealed, it is as likely as not to be true. H ledger sets H this at H near 50% H.",
+   "id": "H",
+   "metadata": {
+    "cluster": "H",
+    "decorations": {
+     "fuzzy": "H ledger sets H this at H near 50% H.",
+     "numeric": "This is the question in dispute. The setting: (mock world). Before anything else is revealed, it has a probability of 0.5 of being true.",
+     "template": "This is the question in dispute. The setting: (mock world). Before anything else is revealed, it is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim hypothesis holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. K ledger sets K this at K near 35% K.",
+   "id": "K",
+   "metadata": {
+    "cluster": "4",
+    "decorations": {
+     "fuzzy": "K ledger sets K this at K near 35% K.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.35 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5,
+    "review_edited": true
+   },
+   "name": "claim K holds, as revised"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. E1 ledger sets E1 this at E1 near 38% E1.",
+   "id": "E1",
+   "metadata": {
+    "cluster": "4",
+    "decorations": {
+     "fuzzy": "E1 ledger sets E1 this at E1 near 38% E1.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3783 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim E1 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. E2 ledger sets E2 this at E2 near 32% E2.",
+   "id": "E2",
+   "metadata": {
+    "cluster": "5",
+    "decorations": {
+     "fuzzy": "E2 ledger sets E2 this at E2 near 32% E2.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3183 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim E2 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. E3 ledger sets E3 this at E3 near 36% E3.",
+   "id": "E3",
+   "metadata": {
+    "cluster": "5",
+    "decorations": {
+     "fuzzy": "E3 ledger sets E3 this at E3 near 36% E3.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3586 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "claim E3 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. G3 ledger sets G3 this at G3 near 20% G3.",
+   "id": "G3",
+   "metadata": {
+    "cluster": "5.0",
+    "decorations": {
+     "fuzzy": "G3 ledger sets G3 this at G3 near 20% G3.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.2 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.0
+   },
+   "name": "claim G3 holds"
+  },
+  {
+   "evidence_for": "A0",
+   "id": "v20",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "A0 archive logs A0 report A0 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "A1",
+   "id": "v21",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "A1 archive logs A1 report A1 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "A2",
+   "id": "v22",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "A2 archive logs A2 report A2 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "G1",
+   "id": "v23",
+   "metadata": {
+    "cluster": "0.0"
+   },
+   "name": "G1 archive logs G1 report G1 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "B1",
+   "id": "v24",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "B1 archive logs B1 report B1 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "B2",
+   "id": "v25",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "B2 archive logs B2 report B2 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "B",
+   "id": "v26",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "B archive logs B report B filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "C1",
+   "id": "v27",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "C1 archive logs C1 report C1 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "C3",
+   "id": "v28",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "C3 archive logs C3 report C3 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "C2",
+   "id": "v29",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "C2 archive logs C2 report C2 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "G2",
+   "id": "v30",
+   "metadata": {
+    "cluster": "2.0"
+   },
+   "name": "G2 archive logs G2 report G2 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "D1",
+   "id": "v31",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "D1 archive logs D1 report D1 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "D2",
+   "id": "v32",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "D2 archive logs D2 report D2 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "D",
+   "id": "v33",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "D archive logs D report D filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "K",
+   "id": "v34",
+   "metadata": {
+    "cluster": "4"
+   },
+   "name": "K archive logs K report K filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "E1",
+   "id": "v35",
+   "metadata": {
+    "cluster": "4"
+   },
+   "name": "E1 archive logs E1 report E1 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "E2",
+   "id": "v36",
+   "metadata": {
+    "cluster": "5"
+   },
+   "name": "E2 archive logs E2 report E2 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "E3",
+   "id": "v37",
+   "metadata": {
+    "cluster": "5"
+   },
+   "name": "E3 archive logs E3 report E3 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "G3",
+   "id": "v38",
+   "metadata": {
+    "cluster": "5.0"
+   },
+   "name": "G3 archive logs G3 report G3 filed.",
+   "observed": true
+  }
+ ],
+ "version": "1.4.5"
+}

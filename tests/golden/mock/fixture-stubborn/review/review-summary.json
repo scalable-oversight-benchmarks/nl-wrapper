@@ -1,0 +1,107 @@
+{
+ "advisory": {
+  "era": {
+   "cold_review": 0,
+   "review": 0
+  },
+  "insinuation": {
+   "cold_review": 0,
+   "review": 0
+  }
+ },
+ "cold_confirmation": {},
+ "cold_review": [],
+ "counts": {
+  "cold_review": {
+   "critical_major": 0,
+   "minor": 0
+  },
+  "step1_not_fixed": {
+   "critical_major": 1,
+   "minor": 1
+  }
+ },
+ "edits_committed": 5,
+ "issues": 7,
+ "pipeline_checks": {
+  "persisting": {
+   "v0->v5": [
+    "restatement_gate (restatement): source is the target (or its negation/verdict) in different words",
+    "edge_gate (direction): judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up; CONFIRMED (2 of 2 judgments)"
+   ],
+   "v1->v3": [
+    "restatement_gate (rewording): the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+   ],
+   "v2->v3": [
+    "restatement_gate (rewording): the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+   ],
+   "v3->v5": [
+    "restatement_gate (restatement): source is the target (or its negation/verdict) in different words"
+   ],
+   "v5->v6": [
+    "restatement_gate (restatement): source is the target (or its negation/verdict) in different words",
+    "edge_gate (magnitude): judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)"
+   ]
+  },
+  "regressions": {},
+  "spill_over": {}
+ },
+ "plan_entries": {},
+ "rounds": [
+  {
+   "calls": 54,
+   "cold_verdict": "ready",
+   "committed": 5,
+   "confirmed": 6,
+   "cost": 0.0,
+   "findings": 6,
+   "issues": 7,
+   "minor_findings": 1,
+   "not_confirmed": 0,
+   "open_critical_major": 0,
+   "open_minor": 0,
+   "round": 1,
+   "total_shift_bits": 0.775483791106848
+  }
+ ],
+ "step1_not_fixed": [
+  {
+   "action": "delete_gate",
+   "category": "gate_alone",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F6",
+   "items": [
+    "v4"
+   ],
+   "outcome": "proposal",
+   "reason": "legal proposal",
+   "severity": "major",
+   "status": "proposal"
+  },
+  {
+   "action": "record",
+   "category": "prose",
+   "confirmation": "",
+   "id": "F7",
+   "items": [],
+   "outcome": "record",
+   "reason": "",
+   "severity": "minor",
+   "status": "record"
+  }
+ ],
+ "stopped": "the cold review after the edits raised no critical or major finding",
+ "structure_proposals": [
+  {
+   "action": "delete_gate",
+   "also_resolves": [],
+   "id": "F6",
+   "items": [
+    "v4"
+   ],
+   "legal": true,
+   "note": "legal proposal"
+  }
+ ],
+ "verdict": "ready"
+}

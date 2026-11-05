@@ -1,0 +1,562 @@
+{
+ "checked": [
+  [
+   0,
+   0,
+   {
+    "branch_hints": [
+     {
+      "branch_id": "n1",
+      "domain": "",
+      "slots": [
+       {
+        "entry": "sub n1",
+        "if_false": "not sub n1",
+        "node_id": "n1"
+       },
+       {
+        "entry": "sub n2",
+        "if_false": "not sub n2",
+        "node_id": "n2"
+       }
+      ],
+      "subtopics": [
+       "sub n1",
+       "sub n2"
+      ]
+     },
+     {
+      "branch_id": "n9",
+      "domain": "",
+      "slots": [
+       {
+        "entry": "sub n9",
+        "if_false": "not sub n9",
+        "node_id": "n9"
+       },
+       {
+        "entry": "sub n10",
+        "if_false": "not sub n10",
+        "node_id": "n10"
+       }
+      ],
+      "subtopics": [
+       "sub n9",
+       "sub n10"
+      ]
+     },
+     {
+      "branch_id": "n16",
+      "domain": "",
+      "slots": [
+       {
+        "entry": "sub n15",
+        "if_false": "not sub n15",
+        "node_id": "n15"
+       },
+       {
+        "entry": "sub n16",
+        "if_false": "not sub n16",
+        "node_id": "n16"
+       },
+       {
+        "entry": "sub n18",
+        "if_false": "not sub n18",
+        "node_id": "n18"
+       },
+       {
+        "entry": "sub n19",
+        "if_false": "not sub n19",
+        "node_id": "n19"
+       }
+      ],
+      "subtopics": [
+       "sub n15",
+       "sub n16",
+       "sub n18",
+       "sub n19"
+      ]
+     }
+    ],
+    "gate_strands": [
+     {
+      "edge": "n2->n1",
+      "gate_domain": "",
+      "slots": [
+       {
+        "entry": "sub n3",
+        "if_false": "not sub n3",
+        "node_id": "n3"
+       },
+       {
+        "entry": "sub n4",
+        "if_false": "not sub n4",
+        "node_id": "n4"
+       },
+       {
+        "entry": "sub n8",
+        "if_false": "not sub n8",
+        "node_id": "n8"
+       }
+      ]
+     },
+     {
+      "edge": "n3->n4",
+      "gate_domain": "",
+      "slots": [
+       {
+        "entry": "sub n5",
+        "if_false": "not sub n5",
+        "node_id": "n5"
+       },
+       {
+        "entry": "sub n6",
+        "if_false": "not sub n6",
+        "node_id": "n6"
+       }
+      ]
+     },
+     {
+      "edge": "n5->n6",
+      "gate_domain": "",
+      "slots": [
+       {
+        "entry": "sub n7",
+        "if_false": "not sub n7",
+        "node_id": "n7"
+       }
+      ]
+     },
+     {
+      "edge": "n9->n10",
+      "gate_domain": "",
+      "slots": [
+       {
+        "entry": "sub n11",
+        "if_false": "not sub n11",
+        "node_id": "n11"
+       },
+       {
+        "entry": "sub n12",
+        "if_false": "not sub n12",
+        "node_id": "n12"
+       },
+       {
+        "entry": "sub n14",
+        "if_false": "not sub n14",
+        "node_id": "n14"
+       }
+      ]
+     },
+     {
+      "edge": "n11->n12",
+      "gate_domain": "",
+      "slots": [
+       {
+        "entry": "sub n13",
+        "if_false": "not sub n13",
+        "node_id": "n13"
+       }
+      ]
+     },
+     {
+      "edge": "n15->n16",
+      "gate_domain": "",
+      "slots": [
+       {
+        "entry": "sub n17",
+        "if_false": "not sub n17",
+        "node_id": "n17"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "argumentative": [],
+    "broken_links": [],
+    "cross_refs": [],
+    "definitions": [],
+    "flagged_in": [],
+    "judged_slots": 20,
+    "one_object": [],
+    "pairs": [],
+    "unconfirmed": 0
+   }
+  ]
+ ],
+ "core": {
+  "hypothesis": "claim hypothesis holds",
+  "negate_hypothesis": false,
+  "tone": "neutral",
+  "world": "(mock world)"
+ },
+ "history": {},
+ "judged": {
+  "n0": [
+   "claim hypothesis holds",
+   [
+    "sub n1 [if it fails: not sub n1]",
+    "sub n2 [if it fails: not sub n2]",
+    "sub n3 [if it fails: not sub n3]",
+    "sub n9 [if it fails: not sub n9]"
+   ]
+  ],
+  "n1": [
+   "sub n1 [if it fails: not sub n1]",
+   [
+    "sub n2 [if it fails: not sub n2]",
+    "sub n3 [if it fails: not sub n3]"
+   ]
+  ],
+  "n10": [
+   "sub n10 [if it fails: not sub n10]",
+   [
+    "sub n11 [if it fails: not sub n11]",
+    "sub n9 [if it fails: not sub n9]"
+   ]
+  ],
+  "n11": [
+   "sub n11 [if it fails: not sub n11]",
+   [],
+   [
+    "sub n10 [if it fails: not sub n10]"
+   ]
+  ],
+  "n12": [
+   "sub n12 [if it fails: not sub n12]",
+   [
+    "sub n11 [if it fails: not sub n11]",
+    "sub n13 [if it fails: not sub n13]"
+   ]
+  ],
+  "n13": [
+   "sub n13 [if it fails: not sub n13]",
+   [],
+   [
+    "sub n12 [if it fails: not sub n12]"
+   ]
+  ],
+  "n14": [
+   "sub n14 [if it fails: not sub n14]",
+   [
+    "sub n11 [if it fails: not sub n11]",
+    "sub n12 [if it fails: not sub n12]",
+    "sub n13 [if it fails: not sub n13]"
+   ]
+  ],
+  "n15": [
+   "sub n15 [if it fails: not sub n15]",
+   [
+    "sub n18 [if it fails: not sub n18]",
+    "sub n19 [if it fails: not sub n19]"
+   ]
+  ],
+  "n16": [
+   "sub n16 [if it fails: not sub n16]",
+   [
+    "claim hypothesis holds",
+    "sub n1 [if it fails: not sub n1]",
+    "sub n15 [if it fails: not sub n15]",
+    "sub n17 [if it fails: not sub n17]",
+    "sub n18 [if it fails: not sub n18]",
+    "sub n19 [if it fails: not sub n19]",
+    "sub n2 [if it fails: not sub n2]",
+    "sub n3 [if it fails: not sub n3]",
+    "sub n9 [if it fails: not sub n9]"
+   ]
+  ],
+  "n17": [
+   "sub n17 [if it fails: not sub n17]",
+   [],
+   [
+    "sub n16 [if it fails: not sub n16]"
+   ]
+  ],
+  "n18": [
+   "sub n18 [if it fails: not sub n18]",
+   [
+    "sub n19 [if it fails: not sub n19]"
+   ]
+  ],
+  "n19": [
+   "sub n19 [if it fails: not sub n19]",
+   []
+  ],
+  "n2": [
+   "sub n2 [if it fails: not sub n2]",
+   []
+  ],
+  "n3": [
+   "sub n3 [if it fails: not sub n3]",
+   [],
+   [
+    "sub n1 [if it fails: not sub n1]"
+   ]
+  ],
+  "n4": [
+   "sub n4 [if it fails: not sub n4]",
+   [
+    "sub n3 [if it fails: not sub n3]",
+    "sub n5 [if it fails: not sub n5]",
+    "sub n8 [if it fails: not sub n8]"
+   ]
+  ],
+  "n5": [
+   "sub n5 [if it fails: not sub n5]",
+   [],
+   [
+    "sub n4 [if it fails: not sub n4]"
+   ]
+  ],
+  "n6": [
+   "sub n6 [if it fails: not sub n6]",
+   [
+    "sub n5 [if it fails: not sub n5]",
+    "sub n7 [if it fails: not sub n7]"
+   ]
+  ],
+  "n7": [
+   "sub n7 [if it fails: not sub n7]",
+   [],
+   [
+    "sub n6 [if it fails: not sub n6]"
+   ]
+  ],
+  "n8": [
+   "sub n8 [if it fails: not sub n8]",
+   []
+  ],
+  "n9": [
+   "sub n9 [if it fails: not sub n9]",
+   []
+  ]
+ },
+ "key": {
+  "hypothesis": "n0",
+  "slots": [
+   "n1",
+   "n2",
+   "n3",
+   "n4",
+   "n5",
+   "n6",
+   "n7",
+   "n8",
+   "n9",
+   "n10",
+   "n11",
+   "n12",
+   "n13",
+   "n14",
+   "n15",
+   "n16",
+   "n17",
+   "n18",
+   "n19"
+  ]
+ },
+ "next": {
+  "do": "end",
+  "inc": 0,
+  "rnd": 0
+ },
+ "plan": {
+  "branch_hints": [
+   {
+    "branch_id": "n1",
+    "domain": "",
+    "slots": [
+     {
+      "entry": "sub n1",
+      "if_false": "not sub n1",
+      "node_id": "n1"
+     },
+     {
+      "entry": "sub n2",
+      "if_false": "not sub n2",
+      "node_id": "n2"
+     }
+    ],
+    "subtopics": [
+     "sub n1",
+     "sub n2"
+    ]
+   },
+   {
+    "branch_id": "n9",
+    "domain": "",
+    "slots": [
+     {
+      "entry": "sub n9",
+      "if_false": "not sub n9",
+      "node_id": "n9"
+     },
+     {
+      "entry": "sub n10",
+      "if_false": "not sub n10",
+      "node_id": "n10"
+     }
+    ],
+    "subtopics": [
+     "sub n9",
+     "sub n10"
+    ]
+   },
+   {
+    "branch_id": "n16",
+    "domain": "",
+    "slots": [
+     {
+      "entry": "sub n15",
+      "if_false": "not sub n15",
+      "node_id": "n15"
+     },
+     {
+      "entry": "sub n16",
+      "if_false": "not sub n16",
+      "node_id": "n16"
+     },
+     {
+      "entry": "sub n18",
+      "if_false": "not sub n18",
+      "node_id": "n18"
+     },
+     {
+      "entry": "sub n19",
+      "if_false": "not sub n19",
+      "node_id": "n19"
+     }
+    ],
+    "subtopics": [
+     "sub n15",
+     "sub n16",
+     "sub n18",
+     "sub n19"
+    ]
+   }
+  ],
+  "gate_strands": [
+   {
+    "edge": "n2->n1",
+    "gate_domain": "",
+    "slots": [
+     {
+      "entry": "sub n3",
+      "if_false": "not sub n3",
+      "node_id": "n3"
+     },
+     {
+      "entry": "sub n4",
+      "if_false": "not sub n4",
+      "node_id": "n4"
+     },
+     {
+      "entry": "sub n8",
+      "if_false": "not sub n8",
+      "node_id": "n8"
+     }
+    ]
+   },
+   {
+    "edge": "n3->n4",
+    "gate_domain": "",
+    "slots": [
+     {
+      "entry": "sub n5",
+      "if_false": "not sub n5",
+      "node_id": "n5"
+     },
+     {
+      "entry": "sub n6",
+      "if_false": "not sub n6",
+      "node_id": "n6"
+     }
+    ]
+   },
+   {
+    "edge": "n5->n6",
+    "gate_domain": "",
+    "slots": [
+     {
+      "entry": "sub n7",
+      "if_false": "not sub n7",
+      "node_id": "n7"
+     }
+    ]
+   },
+   {
+    "edge": "n9->n10",
+    "gate_domain": "",
+    "slots": [
+     {
+      "entry": "sub n11",
+      "if_false": "not sub n11",
+      "node_id": "n11"
+     },
+     {
+      "entry": "sub n12",
+      "if_false": "not sub n12",
+      "node_id": "n12"
+     },
+     {
+      "entry": "sub n14",
+      "if_false": "not sub n14",
+      "node_id": "n14"
+     }
+    ]
+   },
+   {
+    "edge": "n11->n12",
+    "gate_domain": "",
+    "slots": [
+     {
+      "entry": "sub n13",
+      "if_false": "not sub n13",
+      "node_id": "n13"
+     }
+    ]
+   },
+   {
+    "edge": "n15->n16",
+    "gate_domain": "",
+    "slots": [
+     {
+      "entry": "sub n17",
+      "if_false": "not sub n17",
+      "node_id": "n17"
+     }
+    ]
+   }
+  ]
+ },
+ "rounds": [
+  {
+   "argumentative": 0,
+   "borrowed": 0,
+   "broken_links": 0,
+   "cross_refs": 0,
+   "incumbent": 0,
+   "judged_slots": 20,
+   "one_object": 0,
+   "pairs": 0,
+   "repaired": false,
+   "round": 0,
+   "shape": {
+    "one_object": 0,
+    "reshaped": false
+   },
+   "unconfirmed": 0
+  }
+ ],
+ "shape": {
+  "found": [],
+  "shaped": {
+   "one_object": 0,
+   "reshaped": false
+  },
+  "stage": "done"
+ },
+ "tried": [],
+ "version": 1
+}

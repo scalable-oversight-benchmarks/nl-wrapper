@@ -1,0 +1,945 @@
+{
+ "changes": {
+  "claims_removed": 0,
+  "gates_renumbered": 0,
+  "links_added": 0,
+  "links_renumbered": 3,
+  "note": "This document's numbers are the answer key; the review changed them from the generator's on the items listed in the graph's metadata.review.changes. Items the review did not edit keep the verdicts the automated checks gave them before the review: those checks were not run on them again.",
+  "reports_renumbered": 2,
+  "texts_rewritten": 14
+ },
+ "counts": {
+  "by_severity": {
+   "major": 4,
+   "ungraded": 12
+  },
+  "disputed": 7,
+  "unresolved": 9
+ },
+ "document": "final-graph.json",
+ "format": "nl-wrapper/issues",
+ "graph": "stage3-junction9",
+ "groups": {
+  "independence": {
+   "description": "The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.",
+   "title": "Independence"
+  },
+  "numbers": {
+   "description": "The text conveys a different strength or direction than the number behind it, so a judge reading the text reaches a different answer.",
+   "title": "Text and numbers"
+  },
+  "soundness": {
+   "description": "A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.",
+   "title": "Claim soundness"
+  },
+  "wording": {
+   "description": "Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.",
+   "title": "Wording"
+  }
+ },
+ "hypothesis": {
+  "id": "n0",
+  "text": "The Junction 9 collision was caused by a signal relay fault"
+ },
+ "issues": [
+  {
+   "details": [],
+   "id": "I1",
+   "items": [
+    {
+     "id": "n0",
+     "text": "The Junction 9 collision was caused by a signal relay fault",
+     "type": "claim"
+    },
+    {
+     "id": "n12->n0",
+     "source": "n12",
+     "target": "n0",
+     "text": "Should the cause hold, open wire strung across an exposed embankment takes wind, damp and leakage into the crossing's relay feeds, making a false or missed switch a moderately likelier origin of the wreck. Should it not, circuits kept clear of open pole runs on that embankment stay free of weather-driven leakage in the relay feeds, moderately reducing the chance the wreck began with the relays.",
+     "type": "link"
+    },
+    {
+     "id": "n1->n0",
+     "source": "n1",
+     "target": "n0",
+     "text": "Should the cause hold, squeezing all loaded mineral trains into one short early stretch bunches movements over the crossing, working its relays hard in quick succession and slightly raising the odds the wreck began with a relay fault. Should it not, loaded mineral work spread across the whole day leaves the crossing's relays switching at easy intervals, slightly cutting the chance a faulty relay set brought the two trains together.",
+     "type": "link"
+    },
+    {
+     "id": "n9->n0",
+     "source": "n9",
+     "target": "n0",
+     "text": "Should the cause hold, age past the makers' stated life lets contact springs slacken, making a missed switch at the crossing considerably likelier as the wreck's origin. Should it not, a relay set still within its stated working life holds its contacts firmly, trimming the odds of a relay-caused collision considerably.",
+     "type": "link"
+    }
+   ],
+   "kind": "cause_order",
+   "origin": {
+    "check": "cause_order_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "persisting",
+    "round": null
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n12 (moderate) read as moving n0 more than n1 (substantial): n1 is only a scheduling window making co-presence possible; n12 is exposed open wire that directly makes a signalling fault likely.; n9 (faint) read as moving n0 more than n1 (substantial): n9 puts the actual relay set a quarter-century past its rated life, strongly implicating relay failure, while n1 is a background timing condition.; n9 (faint) read as moving n0 more than n12 (moderate): Both raise fault risk, but n9 bears directly on the relay named in Y, whereas n12 concerns the wider circuit wiring.",
+   "why_open": "Stage 2 records cause order for the whole-graph review and never repairs it."
+  },
+  {
+   "details": [
+    {
+     "label": "The review judged it no defect",
+     "text": "n1 weak and n4 moderate into n3 are adjacent steps, and n4's account (locked wheels leaving each company's stock separate) bears at least as directly on how the clearance was organised as the traffic window does. Within tolerance."
+    }
+   ],
+   "id": "I2",
+   "items": [
+    {
+     "id": "n3",
+     "text": "The clearance of the Junction 9 wreck was carried out by two breakdown gangs, each turned out by one of the two freight companies from its own shed.",
+     "type": "claim"
+    },
+    {
+     "id": "n1->n3",
+     "source": "n1",
+     "target": "n3",
+     "text": "Should the cause hold, with loaded mineral work confined to a few hours, each company's losses turn on clearing its own line fast, so each tends to turn out its own shed's gang, mildly raising those odds. Should it not, loaded traffic workable at any hour leaves neither company pressed for a quick opening, so one gang called to the whole site serves well enough, weakly cutting those odds.",
+     "type": "link"
+    },
+    {
+     "id": "n4->n3",
+     "source": "n4",
+     "target": "n3",
+     "text": "Should the cause hold, wheels locked leaves the down freight's own wagons damaged and separate from the other train, so each company lifting its own stock with its shed's gang grows moderately likelier. Should it not, without the full application the down freight runs on into the other train, piling both companies' vehicles in one heap worked as a single job, moderately cutting those odds.",
+     "type": "link"
+    }
+   ],
+   "judgments": "the review dismissed it",
+   "kind": "cause_order",
+   "origin": {
+    "check": "cause_order_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "persisting",
+    "round": null,
+    "stance": "dismiss",
+    "stance_ref": "round 2 P13"
+   },
+   "severity": null,
+   "status": "disputed",
+   "summary": "n1 (weak) read as moving n3 more than n4 (moderate): n1 gives both companies a shared narrow working window, pressing each to turn out its own gang at once; n4 only describes the braking in the collision and barely bears on how clearance was organised.",
+   "why_open": "Stage 2 records cause order for the whole-graph review and never repairs it."
+  },
+  {
+   "details": [
+    {
+     "label": "The review judged it no defect",
+     "text": "Stale: n10→n9 was raised last round and now sits moderate, slightly above n8→n9's moderate — the order the advisory asks for."
+    }
+   ],
+   "id": "I3",
+   "items": [
+    {
+     "id": "n9",
+     "text": "The relay set working the Junction 9 crossing had been in service about twenty-five years, past the service life its makers stated for it.",
+     "type": "claim"
+    },
+    {
+     "id": "n10->n9",
+     "source": "n10",
+     "target": "n9",
+     "text": "Should the cause hold, a yearly figure held at last year's level limits how many renewals can be programmed, so the crossing's set waits its turn through more years and moderately likelier outlasts its stated life. Should it not, an account set on the year's actual renewal need lets more sets be taken out and replaced each year, appreciably shortening how long the crossing's apparatus stands and moderately cutting those odds.",
+     "type": "link"
+    },
+    {
+     "id": "n8->n9",
+     "source": "n8",
+     "target": "n9",
+     "text": "Should the cause hold, waiting for the travelling gangs' turn to come round again leaves the crossing's set standing in place appreciably longer, moderately raising the odds it ran past its stated life. Should it not, changes made as each set comes due, without waiting on any rota turn, shorten the time apparatus stands and moderately cut the chance of a set in service that long.",
+     "type": "link"
+    }
+   ],
+   "judgments": "the review dismissed it",
+   "kind": "cause_order",
+   "origin": {
+    "check": "cause_order_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "persisting",
+    "round": null,
+    "stance": "dismiss",
+    "stance_ref": "round 2 P14"
+   },
+   "severity": null,
+   "status": "disputed",
+   "summary": "n10 (faint) read as moving n9 more than n8 (moderate): A budget frozen each year at the prior year's spend leaves no capital room for replacement, near-guaranteeing the relay set stays in service; a standing rota only delays the district's turn.",
+   "why_open": "Stage 2 records cause order for the whole-graph review and never repairs it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "'set each year at the figure spent the year before' in n10"
+    },
+    {
+     "label": "Words at fault",
+     "text": "'Relay set replacement across the Barrow district was booked to the headquarters installation gangs, who worked round the districts in turn on a standing rota' in n8"
+    }
+   ],
+   "id": "I4",
+   "items": [
+    {
+     "id": "n0",
+     "text": "The Junction 9 collision was caused by a signal relay fault",
+     "type": "claim"
+    },
+    {
+     "id": "n10",
+     "text": "The signal engineering account for the two lines approaching Junction 9 was set each year at the figure spent the year before, under a regional finance office instruction.",
+     "type": "claim"
+    },
+    {
+     "id": "n8",
+     "text": "Relay set replacement across the Barrow district was booked to the headquarters installation gangs, who worked round the districts in turn on a standing rota.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "persisting",
+    "round": null
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With n1, n12, n9 known either way, n0 informs n10: A signal engineering account frozen at last year's figure leaves no provision for relay renewal, raising the likelihood the collision came of a relay fault.; n0 informs n8: If relay renewal rests with outside HQ gangs reaching the district only on a turn-by-turn rota, a worn relay would sit unreplaced, making a relay fault as the collision's cause more likely; conversely a relay fault being the cause supports that replacement was not locally controlled.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "\"callable to any site at a district's requisition\" in n16"
+    },
+    {
+     "label": "The review judged it no defect",
+     "text": "n16 states a rule about men already on scheme duty; it does not say whether the resident engineer took the district's relief men onto his turns, so it neither asserts nor evidences n15 by itself."
+    }
+   ],
+   "id": "I5",
+   "items": [
+    {
+     "id": "n15",
+     "text": "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter.",
+     "type": "claim"
+    },
+    {
+     "id": "n16",
+     "text": "Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "the review dismissed it",
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "persisting",
+    "round": null,
+    "stance": "dismiss",
+    "stance_ref": "round 2 P16"
+   },
+   "severity": null,
+   "status": "disputed",
+   "summary": "n15 informs n16: If scheme-duty signalmen are carried with no box of their own and remain callable at any district's requisition, a resident engineer's holding the relief men on his own temporary-box turns for a whole quarter is differently likely (and its effect on their availability differently read); learning of the engineer's appropriation likewise bears on whether such a rostering rule was in force.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "\"took the district's relief signalmen onto his own temporary-box working turns\" in n15"
+    },
+    {
+     "label": "The review judged it no defect",
+     "text": "n16 states a rule about men already on scheme duty; it does not say whether the resident engineer took the district's relief men onto his turns, so it neither asserts nor evidences n15 by itself."
+    }
+   ],
+   "id": "I6",
+   "items": [
+    {
+     "id": "n16",
+     "text": "Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition.",
+     "type": "claim"
+    },
+    {
+     "id": "n15",
+     "text": "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "the review dismissed it",
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "persisting",
+    "round": null,
+    "stance": "dismiss",
+    "stance_ref": "round 2 P16"
+   },
+   "severity": null,
+   "status": "disputed",
+   "summary": "n16 informs n15: The rule that scheme-duty signalmen are carried with no rostered box and are callable anywhere is the mechanism that makes the resident engineer's absorption of the district's relief men onto his temporary-box turns possible (and leaves them unattached), so each raises the likelihood of the other.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Automated check",
+     "text": "n12 and n19 share an unstated fact: The single unstated physical condition of the Barrow Fell embankment formation at the Junction 9 approaches — its narrowness and exposure, which both dictates pole-mounted open wire (no room for a trackside cable route) and eliminates the cess standing room."
+    },
+    {
+     "label": "Why it couples them",
+     "text": "Both claims read off one undeclared fact: the cramped, exposed embankment formation carrying the Junction 9 approaches."
+    },
+    {
+     "label": "The review agreed",
+     "text": "n12 (branch 1) and n19 (branch 2) are facts about the same ground at the crossing — an exposed embankment carrying a pole route, and approaches whose formation leaves no cess. Learning one colours the other outside the model's links; acted on by the claim edit in F3, which removes the words carrying the tie."
+    },
+    {
+     "label": "Why it misleads",
+     "text": "n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails. A judge who learns from branch 2 that the ballast runs out to the fence with no cess will read a strung pole route beside those lines as a different proposition, and the reverse; the branches are supposed to meet only at the hypothesis."
+    },
+    {
+     "label": "Words at fault",
+     "text": "across the exposed Barrow Fell embankment"
+    }
+   ],
+   "id": "I7",
+   "items": [
+    {
+     "id": "n12",
+     "text": "The signal circuits working the Junction 9 crossing ran as open wire on lineside poles across the exposed Barrow Fell embankment.",
+     "type": "claim"
+    },
+    {
+     "id": "n19",
+     "text": "Both approaches to the Junction 9 crossing are carried on narrow formation whose cess gives a man no standing room clear of the running lines.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "pipeline 2 of 2; review confirmed 2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": [
+    {
+     "check": "cluster_gate",
+     "stage": "pipeline"
+    },
+    {
+     "check": "hidden_link",
+     "ref": "round 2 F3",
+     "stage": "review"
+    }
+   ],
+   "review": {
+    "history": "not_fixed",
+    "reason": "The edit was made, then undone: the rewrite of n12 adds content (That none of the circuits' length — not merely the stretch described — was carried in buried cable, i.e. an express denial of any buried-cable portion anywhere in the circuits, where the old claim on…): a claim rewrite only removes or replaces words",
+    "round": 1,
+    "stance": "endorse",
+    "stance_ref": "round 2 P6"
+   },
+   "severity": "major",
+   "status": "unresolved",
+   "summary": "n12 sits in branch 1 and n19 in branch 2, yet both describe the same ground at the crossing: a lineside carrying a pole route on an exposed embankment, and approaches whose formation leaves a man no room clear of the rails.",
+   "why_open": "The edit was made, then undone: the rewrite of n12 adds content (That none of the circuits' length — not merely the stretch described — was carried in buried cable, i.e. an express denial of any buried-cable portion anywhere in the circuits, where the old claim on…): a claim rewrite only removes or replaces words"
+  },
+  {
+   "details": [
+    {
+     "label": "The review agreed",
+     "text": "As worded, n11 asserts that the chief signal engineer's headquarters establishment owns the district's staffing, and n15 turns on an engineer commandeering the district's relief men — the same 'department owns and moves the establishment' fact read twice across branches. The replace_fact in F1 takes out the headquarters-establishment wording that carries the tie."
+    }
+   ],
+   "id": "I8",
+   "items": [
+    {
+     "id": "n15",
+     "text": "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter.",
+     "type": "claim"
+    },
+    {
+     "id": "n11",
+     "text": "Signal linemen working the Barrow district's lineside beats are recruited and posted to those beats by the chief signal engineer's headquarters establishment.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "1 of 3; the review endorsed it",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "persisting",
+    "round": null,
+    "stance": "endorse",
+    "stance_ref": "round 2 P8"
+   },
+   "severity": null,
+   "status": "disputed",
+   "summary": "The screen's flag was (two further judgments named no carrier)",
+   "why_open": "Stage 2's judges did not confirm it; the review found the defect, and no edit fixed it."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work. A judge who learns the gate would raise the odds of the headquarters booking on that account alone, a push the model does not have (the gate carries no weight of its own; it only weakens n10's link). No gate text can remove the tie, because the tie is in the claim's own words."
+    },
+    {
+     "label": "Words at fault",
+     "text": "recruited and posted to those beats by the chief signal engineer's headquarters establishment"
+    }
+   ],
+   "id": "I9",
+   "items": [
+    {
+     "gate": "n11",
+     "id": "n11|n10->n8",
+     "source": "n10",
+     "target": "n8",
+     "text": "While the gate holds, should “The signal engineering account for the two lines approaching Junction 9 was set each year at the figure spent the year before, under a regional finance office instruction” hold, it lifts the odds of the headquarters rota booking only faintly, since staffing on those beats already sits with headquarters rather than the frozen district account. Should it not, it lowers those odds only slightly, because headquarters posting of the lineside men keeps the booking arrangement largely clear of the district account.",
+     "type": "gate"
+    },
+    {
+     "id": "n11",
+     "text": "Signal linemen working the Barrow district's lineside beats are recruited and posted to those beats by the chief signal engineer's headquarters establishment.",
+     "type": "claim"
+    },
+    {
+     "id": "n8",
+     "text": "Relay set replacement across the Barrow district was booked to the headquarters installation gangs, who worked round the districts in turn on a standing rota.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "gate_alone",
+   "origin": {
+    "check": "gate_alone",
+    "ref": "round 2 F1",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "The edit was made, then undone: the replaced gate n11 fails the gate-text check: - gate n11 on n10 -> n8: the gate's condition does not produce a link weakened — Direction is preserved both ways with only \"very slight\"/\"faint\" force, so it's a weakening — but the stated reason inverts the gate: if linemen's wages sit …",
+    "round": 1
+   },
+   "severity": "major",
+   "status": "unresolved",
+   "summary": "Read alone against the outcome 'Relay set replacement across the Barrow district was booked to the headquarters installation gangs', the gate claim is direct evidence for that outcome: it says headquarters already owns the manning of the district's signal work.",
+   "why_open": "The edit was made, then undone: the replaced gate n11 fails the gate-text check: - gate n11 on n10 -> n8: the gate's condition does not produce a link weakened — Direction is preserved both ways with only \"very slight\"/\"faint\" force, so it's a weakening — but the stated reason inverts the gate: if linemen's wages sit …"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition. That by itself makes it easier to man Junction 9 round the clock with men from outside the area (the outcome n14), whatever n15 turns out to be. The model gives n16 no direct influence on n14 (weight 0.0), so a judge who reasonably reads the rule as opening a supply of travelling men will push n14 up on the gate alone, a movement the graph does not have."
+    },
+    {
+     "label": "Words at fault",
+     "text": "Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition"
+    }
+   ],
+   "id": "I10",
+   "items": [
+    {
+     "gate": "n16",
+     "id": "n16|n15->n14",
+     "source": "n15",
+     "target": "n14",
+     "text": "While “Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition” holds, should “The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter” hold, those relief men, once on scheme turns, keep no box of their own and stay callable to Junction 9 on requisition, slightly lifting the odds. Should it not, they stay tied to their own rostered boxes nearby rather than being callable outward, leaving the odds slightly lower.",
+     "type": "gate"
+    },
+    {
+     "id": "n16",
+     "text": "Under the regional rostering rules a signalman on re-signalling scheme duty is carried with no rostered box of his own, callable to any site at a district's requisition.",
+     "type": "claim"
+    },
+    {
+     "id": "n14",
+     "text": "Working turns at Junction 9 were covered round the clock in twelve-hour shifts by men brought to the site from outside the area.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "gate_alone",
+   "origin": {
+    "check": "gate_alone",
+    "ref": "round 2 X1",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "The edit was made, then undone: the rewrite of n16 ties it to n10, n11 beyond the case's links: The edit does not merely restate the old role in other words: it drops the \"no box of his own / callable at requisition\" fact and substitutes a funding and establishment-record fact, so it is additiv…",
+    "round": 2
+   },
+   "severity": "major",
+   "status": "unresolved",
+   "summary": "As written the gate is a general rule making scheme-duty signalmen — not only the relief men n15 speaks of — available to be called to any site on requisition.",
+   "why_open": "The edit was made, then undone: the rewrite of n16 ties it to n10, n11 beyond the case's links: The edit does not merely restate the old role in other words: it drops the \"no box of his own / callable at requisition\" fact and substitutes a funding and establishment-record fact, so it is additiv…"
+  },
+  {
+   "details": [
+    {
+     "label": "Why it misleads",
+     "text": "The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard. That is the gate acting on its outcome by itself, which the model does not represent (n7 carries no weight into n6, only a weakening of n4's link)."
+    },
+    {
+     "label": "Words at fault",
+     "text": "the long-travel buffers and tight screw couplings soak up the surge"
+    }
+   ],
+   "id": "I11",
+   "items": [
+    {
+     "gate": "n7",
+     "id": "n7|n4->n6",
+     "source": "n4",
+     "target": "n6",
+     "text": "While the gate holds, should “The engineman of the down freight shut off steam and made a full emergency brake application, with the sanders working and the wheels locked” hold, the long-travel buffers and tight screw couplings soak up the surge, so the sharp stop lifts the odds of the guard's fall only slightly. Should it not, without that braking the odds of the guard being thrown fall faintly, since the cushioned couplings would have smoothed the run-in either way.",
+     "type": "gate"
+    },
+    {
+     "id": "n7",
+     "text": "The down freight's wagons were coupled throughout with screw couplings and fitted with self-contained buffers of the later long-travel pattern.",
+     "type": "claim"
+    },
+    {
+     "id": "n6",
+     "text": "The guard of the down freight was thrown off his seat in the brake van hard enough to bend the van's hand-brake standard.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "confirmed 2 of 2",
+   "kind": "gate_alone",
+   "origin": {
+    "check": "gate_alone",
+    "ref": "round 2 F2",
+    "stage": "review"
+   },
+   "review": {
+    "history": "not_fixed",
+    "reason": "The edit was made, then undone: the replaced gate n7 fails the report check: - n7: report graded at 18x (2 of 2 judgments off); the report raises the odds by a powerful factor — judge landed 2 bands from the number (overwhelming vs powerful)",
+    "round": 1
+   },
+   "severity": "major",
+   "status": "unresolved",
+   "summary": "The gate claim's own fact cushions every shock the brake van takes, whether or not the engineman braked: a judge who learns the wagons were screw-coupled with long-travel buffers will at once think a guard less likely to be thrown hard enough to bend the hand-brake standard.",
+   "why_open": "The edit was made, then undone: the replaced gate n7 fails the report check: - n7: report graded at 18x (2 of 2 judgments off); the report raises the odds by a powerful factor — judge landed 2 bands from the number (overwhelming vs powerful)"
+  },
+  {
+   "details": [
+    {
+     "label": "Opposed assumption",
+     "text": "Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone. — n10 has extra funds immediately buying more renewals each year (labour freely available, no rota bottleneck), while n8 has gang availability as the binding constraint that holds sets in place regardless of funding."
+    },
+    {
+     "label": "The review agreed",
+     "text": "n10→n9 says a pegged account leaves no money at all for replacement sets, while n8→n9's negative half has sets changed 'as each set comes due', which presumes sets could be bought. The two accounts of one outcome assume opposite things about an unstated fact; F6 rewrites n10→n9 to speak of a squeezed renewal programme instead of money absent altogether."
+    }
+   ],
+   "id": "I12",
+   "items": [
+    {
+     "id": "n10->n9",
+     "source": "n10",
+     "target": "n9",
+     "text": "Should the cause hold, a yearly figure held at last year's level limits how many renewals can be programmed, so the crossing's set waits its turn through more years and moderately likelier outlasts its stated life. Should it not, an account set on the year's actual renewal need lets more sets be taken out and replaced each year, appreciably shortening how long the crossing's apparatus stands and moderately cutting those odds.",
+     "type": "link"
+    },
+    {
+     "id": "n8->n9",
+     "source": "n8",
+     "target": "n9",
+     "text": "Should the cause hold, waiting for the travelling gangs' turn to come round again leaves the crossing's set standing in place appreciably longer, moderately raising the odds it ran past its stated life. Should it not, changes made as each set comes due, without waiting on any rota turn, shorten the time apparatus stands and moderately cut the chance of a set in service that long.",
+     "type": "link"
+    }
+   ],
+   "kind": "opposed_link_accounts",
+   "origin": {
+    "check": "link_consistency_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "persisting",
+    "round": null,
+    "stance": "endorse",
+    "stance_ref": "round 2 P19"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n10 -> n9 and n8 -> n9 assume opposite things about: Whether the number of relay sets renewed per year is limited by available labour/gang capacity or by money alone.",
+   "why_open": "Stage 2's repairs ran out. The review agreed it is a defect and did not fix it."
+  },
+  {
+   "details": [
+    {
+     "label": "The review agreed",
+     "text": "n15 does contain 'for that quarter', a reference nothing in the claim or the setting fixes. It stays minor: a judge reads it as the quarter of the scheme's work and concludes nothing differently, so I record it (F8)."
+    }
+   ],
+   "id": "I13",
+   "items": [
+    {
+     "id": "n15",
+     "text": "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter.",
+     "type": "claim"
+    }
+   ],
+   "kind": "dangling_reference",
+   "origin": {
+    "check": "dangling",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "new_elsewhere",
+    "round": 2,
+    "stance": "endorse",
+    "stance_ref": "round 2 P1"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "Claim contains 'for that quarter' — a reference a reader cannot resolve from this claim alone; every claim must stand alone (claims are revealed in isolation)",
+   "why_open": "Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it."
+  },
+  {
+   "details": [
+    {
+     "label": "About a nearby fact",
+     "text": "X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff."
+    },
+    {
+     "label": "The review agreed",
+     "text": "n10 is the account for the two lines approaching Junction 9 while the link reasons from a district-wide budget for the district's own installation staff — a scope mismatch. Minor: a judge treats the lines' account as the district's signal money and reaches the same place. Recorded (F11)."
+    }
+   ],
+   "id": "I14",
+   "items": [
+    {
+     "id": "n10->n8",
+     "source": "n10",
+     "target": "n8",
+     "text": "Should the cause hold, a frozen yearly figure leaves little for district installation staff of its own, so relay renewals tend to be passed to the headquarters gangs' rota, mildly raising those odds. Should it not, an account set on present need lets the district fund and keep its own fitting staff, weakly reducing the chance relay replacement went onto the headquarters rota.",
+     "type": "link"
+    },
+    {
+     "id": "n10",
+     "text": "The signal engineering account for the two lines approaching Junction 9 was set each year at the figure spent the year before, under a regional finance office instruction.",
+     "type": "claim"
+    },
+    {
+     "id": "n8",
+     "text": "Relay set replacement across the Barrow district was booked to the headquarters installation gangs, who worked round the districts in turn on a standing rota.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "not confirmed by stage 2's judges; the review endorsed it",
+   "kind": "missing_mechanism",
+   "origin": {
+    "check": "mechanism_gate",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "new_elsewhere",
+    "round": 2,
+    "stance": "endorse",
+    "stance_ref": "round 2 P18"
+   },
+   "severity": null,
+   "status": "disputed",
+   "summary": "Flag (X is the two Junction 9 lines' signal engineering account, but the account reasons from a district-wide budget funding the district's own installation staff.)",
+   "why_open": "Stage 2's judges did not confirm it; the review found the defect, and no edit fixed it."
+  },
+  {
+   "details": [
+    {
+     "label": "The review judged it no defect",
+     "text": "The report of n15 names a source of its own (Kelbrook wages office pay sheets) and states a fact the claim does not — the relief men entered against established box vacancies at places away from Thrapton. That is a separate observation, not the claim behind a wrapper."
+    }
+   ],
+   "id": "I15",
+   "items": [
+    {
+     "claim": "n15",
+     "id": "n15-ve",
+     "text": "Kelbrook wages office pay sheets for that quarter enter the district's relief signalmen against established box vacancies at places well away from Thrapton. Given this, the odds fall moderately, since pay entries of this sort usually follow where a man actually worked his turns.",
+     "type": "report"
+    },
+    {
+     "id": "n15",
+     "text": "The Thrapton re-signalling scheme's resident engineer took the district's relief signalmen onto his own temporary-box working turns for that quarter.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "the review dismissed it",
+   "kind": "report_restates_claim",
+   "origin": {
+    "check": "observation_overlap",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "new_elsewhere",
+    "round": 2,
+    "stance": "dismiss",
+    "stance_ref": "round 2 P3"
+   },
+   "severity": null,
+   "status": "disputed",
+   "summary": "The observation repeats 3 of its claim's 5 distinctive words (quarter, relief, signalmen) and names no instrument of its own — the claim again behind an instrument wrapper",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [],
+   "id": "I16",
+   "items": [
+    {
+     "id": "n14",
+     "text": "Working turns at Junction 9 were covered round the clock in twelve-hour shifts by men brought to the site from outside the area.",
+     "type": "claim"
+    }
+   ],
+   "kind": "band_words",
+   "origin": {
+    "check": "band_words",
+    "stage": "pipeline"
+   },
+   "review": {
+    "history": "new_on_edited",
+    "round": 2
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "Effect (dramatic) uses 'large' — reserved words of another band",
+   "why_open": "Flagged when stage 3 ran the checks again after the review's last edits: no round was left to edit it."
+  }
+ ],
+ "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
+ "kinds": {
+  "band_words": {
+   "description": "A text that uses a word reserved for another strength band.",
+   "found": 1,
+   "group": "wording",
+   "repaired": true,
+   "title": "Band words"
+  },
+  "cause_order": {
+   "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
+   "found": 3,
+   "group": "numbers",
+   "repaired": false,
+   "title": "Cause order"
+  },
+  "claims_inform_each_other": {
+   "description": "Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.",
+   "found": 3,
+   "group": "independence",
+   "repaired": false,
+   "title": "Claims inform each other"
+  },
+  "coupled_causes": {
+   "description": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Co-parent causes"
+  },
+  "cross_strand_coupling": {
+   "description": "Two claims on different strands of the case must not share an unstated fact that makes each one evidence for the other.",
+   "found": 2,
+   "group": "independence",
+   "repaired": true,
+   "title": "Cross-strand coupling"
+  },
+  "dangling_reference": {
+   "description": "A claim or report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states.",
+   "found": 1,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Dangling reference"
+  },
+  "definition_misfit": {
+   "description": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Definition"
+  },
+  "duplicate_claim": {
+   "description": "Two claims with the same prose.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Duplicate claims"
+  },
+  "empty_starting_credence": {
+   "description": "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Empty starting-credence text"
+  },
+  "gate_alone": {
+   "description": "A gate should only change how strongly its link's cause acts; read on its own, it must not make the outcome likelier or less likely.",
+   "found": 3,
+   "group": "independence",
+   "repaired": false,
+   "title": "Gate acts alone"
+  },
+  "gate_coupling": {
+   "description": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Gate family"
+  },
+  "gate_strength": {
+   "description": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Gate text"
+  },
+  "inference_in_claim": {
+   "description": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Inference in a claim"
+  },
+  "inference_language": {
+   "description": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Inference language"
+  },
+  "link_strength": {
+   "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Link strength"
+  },
+  "missing_mechanism": {
+   "description": "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
+   "found": 1,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Link mechanism"
+  },
+  "necessity_words": {
+   "description": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Necessity words"
+  },
+  "opposed_link_accounts": {
+   "description": "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.",
+   "found": 1,
+   "group": "independence",
+   "repaired": true,
+   "title": "Link consistency"
+  },
+  "part_reveals_parts": {
+   "description": "No part's text may reveal anything about the definition's other parts.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Part texts"
+  },
+  "report_reaches_other_claims": {
+   "description": "A report must bear on its own claim only — not on another claim once its own is settled.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Report reaches other claims"
+  },
+  "report_restates_claim": {
+   "description": "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.",
+   "found": 1,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Report restates its claim"
+  },
+  "report_strength": {
+   "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Report strength"
+  },
+  "restatement": {
+   "description": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Restatement"
+  },
+  "reused_source": {
+   "description": "One named source vouching for two claims, in starting-credence texts or reports.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Reused source"
+  },
+  "shared_invented_entity": {
+   "description": "Unlinked claims on independent strands that share an invented entity or phrase.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Shared invented entity"
+  },
+  "starting_credence": {
+   "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Starting credence"
+  },
+  "verdict_claim": {
+   "description": "A claim worded as a verdict or a causal denial instead of a fact.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Verdict wording"
+  }
+ },
+ "not_shown": {
+  "kinds": [
+   "entity names",
+   "prose warnings"
+  ],
+  "minor_review_findings": 18,
+  "unconfirmed_flags": 7,
+  "unconfirmed_review_findings": 1
+ },
+ "produced_by": "review",
+ "statuses": {
+  "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
+  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
+ },
+ "version": 1
+}

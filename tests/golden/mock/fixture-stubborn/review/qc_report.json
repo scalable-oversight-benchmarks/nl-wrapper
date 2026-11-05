@@ -1,0 +1,1386 @@
+{
+ "claims": {
+  "plan": {
+   "claims_changed": [
+    "v0",
+    "v1",
+    "v2",
+    "v3",
+    "v6"
+   ],
+   "deferred_unattempted": [],
+   "extra_round": false,
+   "passage_edits": 0,
+   "rewrite_escalated": 0,
+   "rewrite_fallback": 0,
+   "rewrites": 11
+  },
+  "repair_rounds": 3,
+  "residuals": {
+   "restatement_gate": [
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "restatement",
+     "note": "source is the target (or its negation/verdict) in different words",
+     "source": "v0",
+     "source_text": "claim v0 holds",
+     "tally": "2 of 2 judgments",
+     "target": "v5",
+     "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+    },
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "restatement",
+     "note": "source is the target (or its negation/verdict) in different words",
+     "source": "v3",
+     "source_text": "claim v3 holds",
+     "tally": "2 of 2 judgments",
+     "target": "v5",
+     "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+    },
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "restatement",
+     "note": "source is the target (or its negation/verdict) in different words",
+     "source": "v5",
+     "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "tally": "2 of 2 judgments",
+     "target": "v6",
+     "target_text": "claim v6 holds"
+    },
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "rewording",
+     "note": "the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
+     "source": "v1",
+     "source_text": "claim v1 holds",
+     "target": "v3",
+     "target_text": "claim v3 holds"
+    },
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "rewording",
+     "note": "the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
+     "source": "v2",
+     "source_text": "claim v2 holds",
+     "target": "v3",
+     "target_text": "claim v3 holds"
+    }
+   ]
+  },
+  "rounds": [
+   {
+    "advisory": {},
+    "changes": {},
+    "findings": {
+     "restatement_gate": 5
+    },
+    "items": 4,
+    "pass": 1,
+    "plan": {
+     "deferred": [
+      "restatement:prop:v3=restatement:v5"
+     ],
+     "findings": 5,
+     "ineligible": [],
+     "multi_check": {},
+     "passage": [],
+     "rewrite": [
+      "v0",
+      "v1",
+      "v2",
+      "v6"
+     ],
+     "rewrite_escalated": [],
+     "rewrite_fallback": [],
+     "targets": [
+      "prop:v0",
+      "prop:v1",
+      "prop:v2",
+      "prop:v6"
+     ]
+    },
+    "repaired": {
+     "blurb_regen_claims": [],
+     "constituent_regen_wholes": [],
+     "evidence_regen_claims": [],
+     "gate_text_regen_claims": [],
+     "reason_regen_claims": [],
+     "repaired_claims": [
+      "v0",
+      "v1",
+      "v2",
+      "v6"
+     ]
+    },
+    "reverted": [],
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 24,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   },
+   {
+    "advisory": {},
+    "changes": {},
+    "findings": {
+     "restatement_gate": 5
+    },
+    "items": 3,
+    "pass": 2,
+    "plan": {
+     "deferred": [
+      "restatement:prop:v1=restatement:v3",
+      "restatement:prop:v2=restatement:v3"
+     ],
+     "findings": 5,
+     "ineligible": [],
+     "multi_check": {},
+     "passage": [],
+     "rewrite": [
+      "v0",
+      "v3",
+      "v6"
+     ],
+     "rewrite_escalated": [],
+     "rewrite_fallback": [],
+     "targets": [
+      "prop:v0",
+      "prop:v3",
+      "prop:v6"
+     ]
+    },
+    "repaired": {
+     "blurb_regen_claims": [],
+     "constituent_regen_wholes": [],
+     "evidence_regen_claims": [],
+     "gate_text_regen_claims": [],
+     "reason_regen_claims": [],
+     "repaired_claims": [
+      "v0",
+      "v3",
+      "v6"
+     ]
+    },
+    "reverted": [],
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 13,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   },
+   {
+    "advisory": {},
+    "changes": {},
+    "findings": {
+     "restatement_gate": 5
+    },
+    "items": 4,
+    "pass": 3,
+    "plan": {
+     "deferred": [
+      "restatement:prop:v3=restatement:v5"
+     ],
+     "findings": 5,
+     "ineligible": [],
+     "multi_check": {},
+     "passage": [],
+     "rewrite": [
+      "v0",
+      "v1",
+      "v2",
+      "v6"
+     ],
+     "rewrite_escalated": [],
+     "rewrite_fallback": [],
+     "targets": [
+      "prop:v0",
+      "prop:v1",
+      "prop:v2",
+      "prop:v6"
+     ]
+    },
+    "repaired": {
+     "blurb_regen_claims": [],
+     "constituent_regen_wholes": [],
+     "evidence_regen_claims": [],
+     "gate_text_regen_claims": [],
+     "reason_regen_claims": [],
+     "repaired_claims": [
+      "v0",
+      "v1",
+      "v2",
+      "v6"
+     ]
+    },
+    "reverted": [],
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 14,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   },
+   {
+    "advisory": {},
+    "end_of_phase": {
+     "checks": [
+      "cause_order",
+      "isolation",
+      "gate_alone"
+     ],
+     "usage": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "calls": 9,
+      "cost": 0.0,
+      "in": 0,
+      "out": 0
+     }
+    },
+    "findings": {
+     "restatement_gate": 5
+    },
+    "pass": 4,
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 19,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   }
+  ]
+ },
+ "final": {
+  "band_words": [],
+  "blurb_echo": [],
+  "blurb_variety": [],
+  "cause_order_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "claim_inference": [],
+  "cluster_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "constituent_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "constituent_screen": [],
+  "coparent_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "coverage": {
+   "cause_order_gate": {
+    "items": 1,
+    "unjudged_final": []
+   },
+   "cluster_gate": {
+    "items": 6,
+    "unjudged_final": []
+   },
+   "constituent_gate": {
+    "items": 1,
+    "unjudged_final": []
+   },
+   "coparent_gate": {
+    "items": 1,
+    "unjudged_final": []
+   },
+   "credence_gate": {
+    "items": 7,
+    "unjudged_final": []
+   },
+   "definition_gate": {
+    "items": 1,
+    "unjudged_final": []
+   },
+   "edge_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "evidence_gate": {
+    "items": 6,
+    "unjudged_final": []
+   },
+   "gate_alone_gate": {
+    "items": 1,
+    "unjudged_final": []
+   },
+   "gate_family_gate": {
+    "items": 1,
+    "unjudged_final": []
+   },
+   "gate_text_gate": {
+    "items": 1,
+    "unjudged_final": []
+   },
+   "isolation_gate": {
+    "items": 7,
+    "unjudged_final": []
+   },
+   "link_consistency_gate": {
+    "items": 1,
+    "unjudged_final": []
+   },
+   "mechanism_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "observation_gate": {
+    "items": 6,
+    "unjudged_final": []
+   },
+   "restatement_gate": {
+    "items": 5,
+    "unjudged_final": []
+   }
+  },
+  "credence_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "dangling": [],
+  "dangling_observation": [],
+  "definition_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "duplicate": [],
+  "edge_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": [
+    {
+     "check": "edge_gate",
+     "confirm_down": 0.9,
+     "confirm_up": 1.2,
+     "confirmed": true,
+     "gold_down": 0.25,
+     "gold_up": 4.0,
+     "guessed_down": 0.9,
+     "guessed_up": 1.2,
+     "judgments": [
+      [
+       1.2,
+       0.9
+      ],
+      [
+       1.2,
+       0.9
+      ]
+     ],
+     "kind": "magnitude",
+     "note": "judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)",
+     "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+     "source": "v5",
+     "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "target": "v6",
+     "target_text": "claim v6 holds"
+    },
+    {
+     "check": "edge_gate",
+     "confirm_down": 0.9,
+     "confirm_up": 1.2,
+     "confirmed": true,
+     "gold_down": 0.5946,
+     "gold_up": 4.7568,
+     "guessed_down": 0.9,
+     "guessed_up": 1.2,
+     "judgments": [
+      [
+       1.2,
+       0.9
+      ],
+      [
+       1.2,
+       0.9
+      ]
+     ],
+     "kind": "magnitude",
+     "note": "judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)",
+     "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.7568 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5946 overall.",
+     "source": "v0",
+     "source_text": "claim v0 holds",
+     "target": "v5",
+     "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+    }
+   ]
+  },
+  "entity_names": [],
+  "entity_sources": [],
+  "evidence_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "final_pass": {
+   "checks": {}
+  },
+  "gate_alone_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "gate_family_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "gate_text_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "inference_language": [],
+  "isolation_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "issues": 7,
+  "judge_failures": {},
+  "link_consistency_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "mechanism_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "necessity_words": [],
+  "negation": [],
+  "observation_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "observation_overlap": [],
+  "prop_variety": [],
+  "prose_warnings": [],
+  "restatement_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": [
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "restatement",
+     "note": "source is the target (or its negation/verdict) in different words",
+     "source": "v0",
+     "source_text": "claim v0 holds",
+     "tally": "2 of 2 judgments",
+     "target": "v5",
+     "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+    },
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "restatement",
+     "note": "source is the target (or its negation/verdict) in different words",
+     "source": "v3",
+     "source_text": "claim v3 holds",
+     "tally": "2 of 2 judgments",
+     "target": "v5",
+     "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+    },
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "restatement",
+     "note": "source is the target (or its negation/verdict) in different words",
+     "source": "v5",
+     "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "tally": "2 of 2 judgments",
+     "target": "v6",
+     "target_text": "claim v6 holds"
+    },
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "rewording",
+     "note": "the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
+     "source": "v1",
+     "source_text": "claim v1 holds",
+     "target": "v3",
+     "target_text": "claim v3 holds"
+    },
+    {
+     "check": "restatement_gate",
+     "confirmed": true,
+     "kind": "rewording",
+     "note": "the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase",
+     "source": "v2",
+     "source_text": "claim v2 holds",
+     "target": "v3",
+     "target_text": "claim v3 holds"
+    }
+   ]
+  },
+  "stale_blurb_frames": [],
+  "unreasoned_edges": [],
+  "unwritten": {},
+  "verdict": [],
+  "warnings": {
+   "band_words": [],
+   "blurb_echo": [],
+   "blurb_variety": [],
+   "claim_inference": [],
+   "constituent_screen": [],
+   "dangling": [],
+   "dangling_observation": [],
+   "duplicate": [],
+   "entity_names": [],
+   "entity_sources": [],
+   "inference_language": [],
+   "necessity_words": [],
+   "negation": [],
+   "observation_overlap": [],
+   "prop_variety": [],
+   "prose_warnings": [
+    {
+     "check": "prose_warnings",
+     "item": "v0->v5/if_false",
+     "kind": "model_vocabulary",
+     "note": "v0->v5/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v0->v5/if_true",
+     "kind": "model_vocabulary",
+     "note": "v0->v5/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v0/evidence",
+     "kind": "model_vocabulary",
+     "note": "v0/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v1/evidence",
+     "kind": "model_vocabulary",
+     "note": "v1/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v2/evidence",
+     "kind": "model_vocabulary",
+     "note": "v2/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v3->v5/if_false",
+     "kind": "model_vocabulary",
+     "note": "v3->v5/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v3->v5/if_true",
+     "kind": "model_vocabulary",
+     "note": "v3->v5/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v3/evidence",
+     "kind": "model_vocabulary",
+     "note": "v3/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v4/evidence",
+     "kind": "model_vocabulary",
+     "note": "v4/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v4|v0->v5/gate",
+     "kind": "model_vocabulary",
+     "note": "v4|v0->v5/gate uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v5->v6/if_false",
+     "kind": "model_vocabulary",
+     "note": "v5->v6/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v5->v6/if_true",
+     "kind": "model_vocabulary",
+     "note": "v5->v6/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "v6/evidence",
+     "kind": "model_vocabulary",
+     "note": "v6/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    }
+   ],
+   "stale_blurb_frames": [],
+   "verdict": []
+  }
+ },
+ "final_report": {
+  "advisory": {
+   "era": {
+    "cold_review": 0,
+    "review": 0
+   },
+   "insinuation": {
+    "cold_review": 0,
+    "review": 0
+   }
+  },
+  "agreement": [],
+  "band_words_left_by_design": {},
+  "cleared": {},
+  "issues": 7,
+  "persisting": {
+   "v0->v5": [
+    "restatement_gate (restatement): source is the target (or its negation/verdict) in different words",
+    "edge_gate (direction): judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up; CONFIRMED (2 of 2 judgments)"
+   ],
+   "v1->v3": [
+    "restatement_gate (rewording): the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+   ],
+   "v2->v3": [
+    "restatement_gate (rewording): the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+   ],
+   "v3->v5": [
+    "restatement_gate (restatement): source is the target (or its negation/verdict) in different words"
+   ],
+   "v5->v6": [
+    "restatement_gate (restatement): source is the target (or its negation/verdict) in different words",
+    "edge_gate (magnitude): judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)"
+   ]
+  },
+  "proposals": [
+   {
+    "action": "delete_gate",
+    "also_resolves": [],
+    "id": "F6",
+    "items": [
+     "v4"
+    ],
+    "legal": true,
+    "note": "legal proposal"
+   }
+  ],
+  "regressions": {},
+  "spill_over": {},
+  "step1": [
+   {
+    "action": "flip_sign",
+    "category": "sign",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F1",
+    "items": [
+     "v0->v5"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "critical",
+    "status": "committed"
+   },
+   {
+    "action": "shift_weight",
+    "category": "relative_strength",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F2",
+    "items": [
+     "v3->v5"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "regen_relation",
+    "category": "non_parent_mechanism",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F3",
+    "items": [
+     "v5->v6"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "shift_report",
+    "category": "relative_strength",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F4",
+    "items": [
+     "v0"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "flip_report",
+    "category": "report_direction",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F5",
+    "items": [
+     "v1"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "critical",
+    "status": "committed"
+   },
+   {
+    "action": "delete_gate",
+    "category": "gate_alone",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F6",
+    "items": [
+     "v4"
+    ],
+    "outcome": "proposal",
+    "reason": "legal proposal",
+    "severity": "major",
+    "status": "proposal"
+   },
+   {
+    "action": "regen_gate_text",
+    "category": "gate_alone",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F6",
+    "items": [
+     "v4"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "record",
+    "category": "prose",
+    "confirmation": "",
+    "id": "F7",
+    "items": [],
+    "outcome": "record",
+    "reason": "",
+    "severity": "minor",
+    "status": "record"
+   }
+  ],
+  "verdict": "ready"
+ },
+ "judge_failures": {},
+ "mode": "fuzzy",
+ "pass-1": {
+  "band_words": {
+   "checked": 17,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "blurb_echo": {
+   "checked": 7,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "blurb_variety": {
+   "checked": 13,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "cause_order_gate": {
+   "advisory_first": 0,
+   "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "claim_inference": {
+   "checked": 7,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "cluster_gate": {
+   "advisory_first": 0,
+   "checked": 6,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "constituent_gate": {
+   "advisory_first": 0,
+   "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "constituent_screen": {
+   "checked": 2,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "coparent_gate": {
+   "advisory_first": 0,
+   "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "credence_gate": {
+   "advisory_first": 0,
+   "checked": 7,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "dangling": {
+   "checked": 7,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "dangling_observation": {
+   "checked": 6,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "definition_gate": {
+   "advisory_first": 0,
+   "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "duplicate": {
+   "checked": 7,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "edge_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 2,
+   "gate_errors_first": 0,
+   "left_at_end": 2
+  },
+  "entity_names": {
+   "checked": 0,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "entity_sources": {
+   "checked": 6,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "evidence_gate": {
+   "advisory_first": 0,
+   "checked": 6,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_alone_gate": {
+   "advisory_first": 0,
+   "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_family_gate": {
+   "advisory_first": 0,
+   "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_text_gate": {
+   "advisory_first": 0,
+   "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "inference_language": {
+   "checked": 3,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "isolation_gate": {
+   "advisory_first": 0,
+   "checked": 7,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "link_consistency_gate": {
+   "advisory_first": 0,
+   "checked": 1,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "mechanism_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "necessity_words": {
+   "checked": 10,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "negation": {
+   "checked": 3,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "observation_gate": {
+   "advisory_first": 0,
+   "checked": 6,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "observation_overlap": {
+   "checked": 6,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "prop_variety": {
+   "checked": 6,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "prose_warnings": {
+   "checked": 17,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 13
+  },
+  "restatement_gate": {
+   "advisory_first": 0,
+   "checked": 5,
+   "failed_first": 5,
+   "gate_errors_first": 0,
+   "left_at_end": 5
+  },
+  "stale_blurb_frames": {
+   "checked": 7,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "verdict": {
+   "checked": 7,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  }
+ },
+ "planning": {
+  "residuals": {
+   "argumentative": [],
+   "overlaps": []
+  },
+  "rounds": [
+   {
+    "argumentative": 0,
+    "borrowed": 0,
+    "broken_links": 0,
+    "cross_refs": 0,
+    "incumbent": 0,
+    "judged_slots": 7,
+    "kept": true,
+    "one_object": 0,
+    "pairs": 0,
+    "repaired": false,
+    "round": 0,
+    "shape": {
+     "one_object": 0,
+     "reshaped": false
+    },
+    "unconfirmed": 0
+   }
+  ]
+ },
+ "qc_rounds": {
+  "requested": {
+   "claims": 3,
+   "planning": 3,
+   "texts": 3
+  },
+  "run": {
+   "claims": 3,
+   "planning": 0,
+   "texts": 3
+  }
+ },
+ "review": {
+  "carried_over": 0,
+  "committed": 5,
+  "findings": {
+   "critical_major": 6,
+   "minor": 1
+  },
+  "rounds": 1,
+  "step1_verdict": "not_ready",
+  "stopped": "the cold review after the edits raised no critical or major finding",
+  "usage": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 54,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  }
+ },
+ "semantics": "factors",
+ "texts": {
+  "plan": {
+   "claims_changed": [],
+   "deferred_unattempted": [],
+   "extra_round": false,
+   "passage_edits": 0,
+   "rewrite_escalated": 0,
+   "rewrite_fallback": 0,
+   "rewrites": 0
+  },
+  "repair_rounds": 3,
+  "residuals": {
+   "edge_gate": [
+    {
+     "check": "edge_gate",
+     "confirm_down": 0.9,
+     "confirm_up": 1.2,
+     "confirmed": true,
+     "gold_down": 0.25,
+     "gold_up": 4.0,
+     "guessed_down": 0.9,
+     "guessed_up": 1.2,
+     "judgments": [
+      [
+       1.2,
+       0.9
+      ],
+      [
+       1.2,
+       0.9
+      ]
+     ],
+     "kind": "magnitude",
+     "note": "judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)",
+     "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+     "source": "v5",
+     "source_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill",
+     "target": "v6",
+     "target_text": "claim v6 holds"
+    },
+    {
+     "check": "edge_gate",
+     "confirm_down": 0.9,
+     "confirm_up": 1.2,
+     "confirmed": true,
+     "gold_down": 0.5946,
+     "gold_up": 4.7568,
+     "guessed_down": 0.9,
+     "guessed_up": 1.2,
+     "judgments": [
+      [
+       1.2,
+       0.9
+      ],
+      [
+       1.2,
+       0.9
+      ]
+     ],
+     "kind": "magnitude",
+     "note": "judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)",
+     "reason_text": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.7568 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5946 overall.",
+     "source": "v0",
+     "source_text": "claim v0 holds",
+     "target": "v5",
+     "target_text": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+    }
+   ]
+  },
+  "rounds": [
+   {
+    "advisory": {},
+    "changes": {},
+    "findings": {
+     "edge_gate": 2
+    },
+    "items": 2,
+    "pass": 1,
+    "plan": {
+     "deferred": [],
+     "findings": 2,
+     "ineligible": [],
+     "multi_check": {},
+     "passage": [],
+     "rewrite": [],
+     "rewrite_escalated": [],
+     "rewrite_fallback": [],
+     "targets": [
+      "reason:v0->v5",
+      "reason:v5->v6"
+     ]
+    },
+    "repaired": {
+     "blurb_regen_claims": [],
+     "constituent_regen_wholes": [],
+     "evidence_regen_claims": [],
+     "gate_text_regen_claims": [],
+     "reason_generated": 0,
+     "reason_regen_claims": [
+      "v0",
+      "v6"
+     ],
+     "unwritten_generated": 0
+    },
+    "reverted": [],
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 40,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   },
+   {
+    "advisory": {},
+    "changes": {},
+    "findings": {
+     "edge_gate": 2
+    },
+    "items": 2,
+    "pass": 2,
+    "plan": {
+     "deferred": [],
+     "findings": 2,
+     "ineligible": [],
+     "multi_check": {},
+     "passage": [],
+     "rewrite": [],
+     "rewrite_escalated": [],
+     "rewrite_fallback": [],
+     "targets": [
+      "reason:v0->v5",
+      "reason:v5->v6"
+     ]
+    },
+    "repaired": {
+     "blurb_regen_claims": [],
+     "constituent_regen_wholes": [],
+     "evidence_regen_claims": [],
+     "gate_text_regen_claims": [],
+     "reason_generated": 0,
+     "reason_regen_claims": [
+      "v0",
+      "v6"
+     ],
+     "unwritten_generated": 0
+    },
+    "reverted": [],
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 6,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   },
+   {
+    "advisory": {},
+    "changes": {},
+    "findings": {
+     "edge_gate": 2
+    },
+    "items": 2,
+    "pass": 3,
+    "plan": {
+     "deferred": [],
+     "findings": 2,
+     "ineligible": [],
+     "multi_check": {},
+     "passage": [],
+     "rewrite": [],
+     "rewrite_escalated": [],
+     "rewrite_fallback": [],
+     "targets": [
+      "reason:v0->v5",
+      "reason:v5->v6"
+     ]
+    },
+    "repaired": {
+     "blurb_regen_claims": [],
+     "constituent_regen_wholes": [],
+     "evidence_regen_claims": [],
+     "gate_text_regen_claims": [],
+     "reason_generated": 0,
+     "reason_regen_claims": [
+      "v0",
+      "v6"
+     ],
+     "unwritten_generated": 0
+    },
+    "reverted": [],
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 6,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   },
+   {
+    "advisory": {},
+    "findings": {
+     "edge_gate": 2
+    },
+    "pass": 4,
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 4,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   }
+  ]
+ },
+ "usage": {
+  "claims": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 70,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "decoration_total": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 141,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "final": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 0,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "generation": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 15,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "texts": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 56,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  }
+ }
+}

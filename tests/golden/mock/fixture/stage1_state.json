@@ -1,0 +1,262 @@
+{
+ "checked": [
+  [
+   0,
+   0,
+   {
+    "branch_hints": [
+     {
+      "branch_id": "v0",
+      "domain": "",
+      "slots": [
+       {
+        "entry": "sub v0",
+        "if_false": "not sub v0",
+        "node_id": "v0"
+       }
+      ],
+      "subtopics": [
+       "sub v0"
+      ]
+     },
+     {
+      "branch_id": "v3",
+      "domain": "",
+      "slots": [
+       {
+        "entry": "sub v1",
+        "if_false": "not sub v1",
+        "node_id": "v1"
+       },
+       {
+        "entry": "sub v2",
+        "if_false": "not sub v2",
+        "node_id": "v2"
+       },
+       {
+        "entry": "sub v3",
+        "if_false": "not sub v3",
+        "node_id": "v3"
+       }
+      ],
+      "subtopics": [
+       "sub v1",
+       "sub v2",
+       "sub v3"
+      ]
+     },
+     {
+      "branch_id": "v6",
+      "domain": "",
+      "slots": [
+       {
+        "entry": "sub v6",
+        "if_false": "not sub v6",
+        "node_id": "v6"
+       }
+      ],
+      "subtopics": [
+       "sub v6"
+      ]
+     }
+    ],
+    "gate_strands": [
+     {
+      "edge": "v0->v5",
+      "gate_domain": "",
+      "slots": [
+       {
+        "entry": "sub v4",
+        "if_false": "not sub v4",
+        "node_id": "v4"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "argumentative": [],
+    "broken_links": [],
+    "cross_refs": [],
+    "definitions": [],
+    "flagged_in": [],
+    "judged_slots": 7,
+    "one_object": [],
+    "pairs": [],
+    "unconfirmed": 0
+   }
+  ]
+ ],
+ "core": {
+  "hypothesis": "claim hypothesis holds",
+  "negate_hypothesis": false,
+  "tone": "neutral",
+  "world": "(mock world)"
+ },
+ "history": {},
+ "judged": {
+  "v0": [
+   "sub v0 [if it fails: not sub v0]",
+   []
+  ],
+  "v1": [
+   "sub v1 [if it fails: not sub v1]",
+   []
+  ],
+  "v2": [
+   "sub v2 [if it fails: not sub v2]",
+   []
+  ],
+  "v3": [
+   "sub v3 [if it fails: not sub v3]",
+   [
+    "sub v1 [if it fails: not sub v1]",
+    "sub v2 [if it fails: not sub v2]"
+   ]
+  ],
+  "v4": [
+   "sub v4 [if it fails: not sub v4]",
+   [],
+   [
+    "claim hypothesis holds"
+   ]
+  ],
+  "v5": [
+   "claim hypothesis holds",
+   [
+    "sub v0 [if it fails: not sub v0]",
+    "sub v1 [if it fails: not sub v1]",
+    "sub v2 [if it fails: not sub v2]",
+    "sub v3 [if it fails: not sub v3]",
+    "sub v4 [if it fails: not sub v4]"
+   ]
+  ],
+  "v6": [
+   "sub v6 [if it fails: not sub v6]",
+   [
+    "sub v0 [if it fails: not sub v0]",
+    "sub v1 [if it fails: not sub v1]",
+    "sub v2 [if it fails: not sub v2]",
+    "sub v3 [if it fails: not sub v3]",
+    "sub v4 [if it fails: not sub v4]",
+    "claim hypothesis holds"
+   ]
+  ]
+ },
+ "key": {
+  "hypothesis": "v5",
+  "slots": [
+   "v0",
+   "v1",
+   "v2",
+   "v3",
+   "v4",
+   "v6"
+  ]
+ },
+ "next": {
+  "do": "end",
+  "inc": 0,
+  "rnd": 0
+ },
+ "plan": {
+  "branch_hints": [
+   {
+    "branch_id": "v0",
+    "domain": "",
+    "slots": [
+     {
+      "entry": "sub v0",
+      "if_false": "not sub v0",
+      "node_id": "v0"
+     }
+    ],
+    "subtopics": [
+     "sub v0"
+    ]
+   },
+   {
+    "branch_id": "v3",
+    "domain": "",
+    "slots": [
+     {
+      "entry": "sub v1",
+      "if_false": "not sub v1",
+      "node_id": "v1"
+     },
+     {
+      "entry": "sub v2",
+      "if_false": "not sub v2",
+      "node_id": "v2"
+     },
+     {
+      "entry": "sub v3",
+      "if_false": "not sub v3",
+      "node_id": "v3"
+     }
+    ],
+    "subtopics": [
+     "sub v1",
+     "sub v2",
+     "sub v3"
+    ]
+   },
+   {
+    "branch_id": "v6",
+    "domain": "",
+    "slots": [
+     {
+      "entry": "sub v6",
+      "if_false": "not sub v6",
+      "node_id": "v6"
+     }
+    ],
+    "subtopics": [
+     "sub v6"
+    ]
+   }
+  ],
+  "gate_strands": [
+   {
+    "edge": "v0->v5",
+    "gate_domain": "",
+    "slots": [
+     {
+      "entry": "sub v4",
+      "if_false": "not sub v4",
+      "node_id": "v4"
+     }
+    ]
+   }
+  ]
+ },
+ "rounds": [
+  {
+   "argumentative": 0,
+   "borrowed": 0,
+   "broken_links": 0,
+   "cross_refs": 0,
+   "incumbent": 0,
+   "judged_slots": 7,
+   "one_object": 0,
+   "pairs": 0,
+   "repaired": false,
+   "round": 0,
+   "shape": {
+    "one_object": 0,
+    "reshaped": false
+   },
+   "unconfirmed": 0
+  }
+ ],
+ "shape": {
+  "found": [],
+  "shaped": {
+   "one_object": 0,
+   "reshaped": false
+  },
+  "stage": "done"
+ },
+ "tried": [],
+ "version": 1
+}

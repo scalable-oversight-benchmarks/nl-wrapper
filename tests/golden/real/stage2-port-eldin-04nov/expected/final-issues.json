@@ -1,0 +1,642 @@
+{
+ "counts": {
+  "by_severity": {
+   "ungraded": 14
+  },
+  "disputed": 0,
+  "unresolved": 14
+ },
+ "document": "final-graph.json",
+ "format": "nl-wrapper/issues",
+ "graph": "stage2-port-eldin-04nov",
+ "groups": {
+  "independence": {
+   "description": "The model treats these claims as independent, but their text couples them, so evidence counts twice or leaks between strands.",
+   "title": "Independence"
+  },
+  "numbers": {
+   "description": "The text conveys a different strength or direction than the number behind it, so a judge reading the text reaches a different answer.",
+   "title": "Text and numbers"
+  },
+  "soundness": {
+   "description": "A claim or a link account that misleads on its own: it restates its cause, rules on the question, or leans on something unstated.",
+   "title": "Claim soundness"
+  },
+  "wording": {
+   "description": "Rule-based wording faults: reserved strength words in the wrong band, near-certainty wording, a reused source, an empty text.",
+   "title": "Wording"
+  }
+ },
+ "hypothesis": {
+  "id": "n0",
+  "text": "The Port Eldin harbourmaster election was decided by tampered ballot boxes"
+ },
+ "issues": [
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "\"out of the firms' own books\" in n14"
+    }
+   ],
+   "id": "I1",
+   "items": [
+    {
+     "id": "n15",
+     "text": "Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews.",
+     "type": "claim"
+    },
+    {
+     "id": "n14",
+     "text": "Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With n13 known either way, n15 informs n14: Taking on forty extra hands on season articles marks a flush 1886 for the two firms, making it likelier they had the means to meet the challenger's whole election charges from their own funds.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Words at fault",
+     "text": "'came in 1886 to more than twice his seventy pound salary' in n6"
+    }
+   ],
+   "id": "I2",
+   "items": [
+    {
+     "id": "n14",
+     "text": "Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books.",
+     "type": "claim"
+    },
+    {
+     "id": "n6",
+     "text": "The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary.",
+     "type": "claim"
+    }
+   ],
+   "kind": "claims_inform_each_other",
+   "origin": {
+    "check": "isolation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With n13 known either way, n14 informs n6: If the harbourmaster's poundage made the office worth several times its salary, outside firms had a clear money motive to bankroll a challenger's whole election charges; absent such value, such outlay by the curing houses is less likely.",
+   "why_open": "Stage 2 measures this check and never repairs it; the whole-graph review decides on it."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it couples them",
+     "text": "A and B are two readings of one unstated fact — the port's 1880s landings boom — so each raises belief in the other independently of the tampered-ballot claim."
+    }
+   ],
+   "id": "I3",
+   "items": [
+    {
+     "id": "n13",
+     "text": "Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season.",
+     "type": "claim"
+    },
+    {
+     "id": "n1",
+     "text": "Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n13 and n1 share an unstated fact: The unstated shared condition of a sustained 1880s surge in cargo/fish landings at Port Eldin — the same supply volume that keeps every curing floor and smokehouse occupied all season is what a 400-shipper small-parcel trade describes.",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it couples them",
+     "text": "Both numbers are measurements of the same underlying port population, so each informs the other independently of the tampering question."
+    }
+   ],
+   "id": "I4",
+   "items": [
+    {
+     "id": "n8",
+     "text": "One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling.",
+     "type": "claim"
+    },
+    {
+     "id": "n1",
+     "text": "Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n8 and n1 share an unstated fact: Shared unstated condition: the scale of Port Eldin's harbour trade, which fixes both the number of distinct shippers and the size of the harbour-user electorate counted at the poll",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it couples them",
+     "text": "Shared unstated condition: one bumper 1886 season underwrites both the full smokehouses and the oversized poundage."
+    }
+   ],
+   "id": "I5",
+   "items": [
+    {
+     "id": "n13",
+     "text": "Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season.",
+     "type": "claim"
+    },
+    {
+     "id": "n6",
+     "text": "The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n13 and n6 share an unstated fact: The unstated 1886 boom in Port Eldin landings/harbour traffic volume — the common driver of both full curing capacity and the inflated dues poundage",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it couples them",
+     "text": "Shared unstated condition: one finite 1886 workforce underwrites both the turnout count and the full-capacity claim."
+    }
+   ],
+   "id": "I6",
+   "items": [
+    {
+     "id": "n8",
+     "text": "One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling.",
+     "type": "claim"
+    },
+    {
+     "id": "n13",
+     "text": "Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n8 and n13 share an unstated fact: Port Eldin's finite 1886 working population / polling-day labour availability",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it couples them",
+     "text": "Shared unstated condition: a bumper 1886 season at Port Eldin makes both the forty extra hands and the outsized poundage likely together."
+    }
+   ],
+   "id": "I7",
+   "items": [
+    {
+     "id": "n15",
+     "text": "Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews.",
+     "type": "claim"
+    },
+    {
+     "id": "n6",
+     "text": "The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n15 and n6 share an unstated fact: The unstated magnitude of the 1886 Port Eldin season — the same volume of landings/harbour traffic that both drives curing-house seasonal hiring and inflates harbour dues on which the harbourmaster's poundage is levied",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Why it couples them",
+     "text": "Shared unstated condition: one town's day-labour market in one season, so the curing houses' forty extra articles bear on who was left to work the count."
+    }
+   ],
+   "id": "I8",
+   "items": [
+    {
+     "id": "n9",
+     "text": "Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before.",
+     "type": "claim"
+    },
+    {
+     "id": "n15",
+     "text": "Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews.",
+     "type": "claim"
+    }
+   ],
+   "judgments": "2 of 2",
+   "kind": "cross_strand_coupling",
+   "origin": {
+    "check": "cluster_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n9 and n15 share an unstated fact: Port Eldin's single 1886 casual-labour pool — the unstated bumper curing season drawing off experienced local hands, leaving the returning officer day-fee novices",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [
+    {
+     "label": "Misfit",
+     "text": "the parts together: with every part as stated the whole is still open — The whole only requires some extraordinary charge; the trust could have had another such charge in 1887 (e.g. a dredger purchase or litigation costs) with all three named items false."
+    }
+   ],
+   "id": "I9",
+   "items": [
+    {
+     "id": "n17",
+     "text": "The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour.",
+     "type": "claim"
+    }
+   ],
+   "kind": "definition_misfit",
+   "origin": {
+    "check": "definition_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "n17's parts do not fit its rule: the parts together: with every part as stated the whole is still open",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [],
+   "id": "I10",
+   "items": [
+    {
+     "claim": "n15",
+     "id": "n15-ve",
+     "text": "The Shore Street model lodging house register for 1886 shows a block of beds let by the week, spring to autumn, to incomers from outside the parish. Given this, a seasonal influx of hired hands is one ready explanation for such lettings, though fishing and building work could fill those beds too, so the claim's odds rise mildly.",
+     "type": "report"
+    },
+    {
+     "id": "n15",
+     "text": "Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews.",
+     "type": "claim"
+    }
+   ],
+   "kind": "report_reaches_other_claims",
+   "origin": {
+    "check": "observation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n13",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [],
+   "id": "I11",
+   "items": [
+    {
+     "claim": "n19",
+     "id": "n19-ve",
+     "text": "The Private Bill Office deposit register enters plans and sections for the deepening of the Port Eldin approach channel, received in late 1887 from the Port Eldin harbour trust. Given this, plans are deposited at that office only where harbour powers are being pursued, so the claim's odds rise moderately.",
+     "type": "report"
+    },
+    {
+     "id": "n19",
+     "text": "The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum.",
+     "type": "claim"
+    }
+   ],
+   "kind": "report_reaches_other_claims",
+   "origin": {
+    "check": "observation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n17",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [],
+   "id": "I12",
+   "items": [
+    {
+     "claim": "n6",
+     "id": "n6-ve",
+     "text": "The surveyor's 1886 assessment on the Port Eldin harbourmaster enters the whole yearly emoluments of his office at upwards of two hundred and thirty pounds. Given this, a tax assessment taken on total office income of that size, set against a fixed pay of seventy pounds, raises the claim's odds moderately.",
+     "type": "report"
+    },
+    {
+     "id": "n6",
+     "text": "The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary.",
+     "type": "claim"
+    }
+   ],
+   "kind": "report_reaches_other_claims",
+   "origin": {
+    "check": "observation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n0",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [],
+   "id": "I13",
+   "items": [
+    {
+     "claim": "n8",
+     "id": "n8-ve",
+     "text": "The registration clerk's 1886 roll carries a pencil stroke against each elector who came forward on poll day, the struck names filling all but a small remainder of a roll of some sixteen hundred. Given this, a stroke entered elector by elector is a tally kept quite apart from the papers themselves, and little else would fill the roll so, so the odds rise dramatically.",
+     "type": "report"
+    },
+    {
+     "id": "n8",
+     "text": "One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling.",
+     "type": "claim"
+    }
+   ],
+   "kind": "report_reaches_other_claims",
+   "origin": {
+    "check": "observation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n7",
+   "why_open": "Stage 2's repairs ran out."
+  },
+  {
+   "details": [],
+   "id": "I14",
+   "items": [
+    {
+     "claim": "n9",
+     "id": "n9-ve",
+     "text": "The association's roll, which enters each member's engagements year by year, shows its Port Eldin members' columns blank for 1886, with no burgh work booked against any of them. Given this, with the district's practised association clerks left unbooked that year, the burgh's counting hands must have come from off the roll, so the odds rise substantially.",
+     "type": "report"
+    },
+    {
+     "id": "n9",
+     "text": "Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before.",
+     "type": "claim"
+    }
+   ],
+   "kind": "report_reaches_other_claims",
+   "origin": {
+    "check": "observation_gate",
+    "stage": "pipeline"
+   },
+   "severity": null,
+   "status": "unresolved",
+   "summary": "With its own claim settled, true or false, the observation still bears on claim n0",
+   "why_open": "Stage 2's repairs ran out."
+  }
+ ],
+ "judgment_rule": "A judged check confirms a flag when two judgments agree (2 of 2) or a third breaks a split (2 of 3); a flag only one judgment raised is not an issue. Rule-based screens need no judgment: what they find is confirmed.",
+ "kinds": {
+  "band_words": {
+   "description": "A text that uses a word reserved for another strength band.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Band words"
+  },
+  "cause_order": {
+   "description": "Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": false,
+   "title": "Cause order"
+  },
+  "claims_inform_each_other": {
+   "description": "Two claims the graph leaves unconnected must not inform each other once each one's causes are known; two that cannot both hold are repaired, the rest are measured.",
+   "found": 2,
+   "group": "independence",
+   "repaired": false,
+   "title": "Claims inform each other"
+  },
+  "coupled_causes": {
+   "description": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Co-parent causes"
+  },
+  "cross_strand_coupling": {
+   "description": "Two claims on different strands of the case must not share an unstated fact that makes each one evidence for the other.",
+   "found": 6,
+   "group": "independence",
+   "repaired": true,
+   "title": "Cross-strand coupling"
+  },
+  "dangling_reference": {
+   "description": "A claim or report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Dangling reference"
+  },
+  "definition_misfit": {
+   "description": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
+   "found": 1,
+   "group": "independence",
+   "repaired": true,
+   "title": "Definition"
+  },
+  "duplicate_claim": {
+   "description": "Two claims with the same prose.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Duplicate claims"
+  },
+  "empty_starting_credence": {
+   "description": "A starting-credence text that says nothing beyond its band, or quotes an outdated version of its claim.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Empty starting-credence text"
+  },
+  "gate_coupling": {
+   "description": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Gate family"
+  },
+  "gate_strength": {
+   "description": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Gate text"
+  },
+  "inference_in_claim": {
+   "description": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Inference in a claim"
+  },
+  "inference_language": {
+   "description": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Inference language"
+  },
+  "link_strength": {
+   "description": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Link strength"
+  },
+  "missing_mechanism": {
+   "description": "A link's account must be about the two claims as stated, give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Link mechanism"
+  },
+  "missing_text": {
+   "description": "A text the case needs was never written: generation failed.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Missing text"
+  },
+  "necessity_words": {
+   "description": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Necessity words"
+  },
+  "opposed_link_accounts": {
+   "description": "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Link consistency"
+  },
+  "part_reveals_parts": {
+   "description": "No part's text may reveal anything about the definition's other parts.",
+   "found": 0,
+   "group": "independence",
+   "repaired": true,
+   "title": "Part texts"
+  },
+  "report_reaches_other_claims": {
+   "description": "A report must bear on its own claim only — not on another claim once its own is settled.",
+   "found": 5,
+   "group": "independence",
+   "repaired": true,
+   "title": "Report reaches other claims"
+  },
+  "report_restates_claim": {
+   "description": "A report must not merely restate, deny or say nothing about its claim, and must name an instrument of its own.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Report restates its claim"
+  },
+  "report_strength": {
+   "description": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Report strength"
+  },
+  "restatement": {
+   "description": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Restatement"
+  },
+  "reused_source": {
+   "description": "One named source vouching for two claims, in starting-credence texts or reports.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Reused source"
+  },
+  "shared_invented_entity": {
+   "description": "Unlinked claims on independent strands that share an invented entity or phrase.",
+   "found": 0,
+   "group": "wording",
+   "repaired": true,
+   "title": "Shared invented entity"
+  },
+  "starting_credence": {
+   "description": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
+   "found": 0,
+   "group": "numbers",
+   "repaired": true,
+   "title": "Starting credence"
+  },
+  "verdict_claim": {
+   "description": "A claim worded as a verdict or a causal denial instead of a fact.",
+   "found": 0,
+   "group": "soundness",
+   "repaired": true,
+   "title": "Verdict wording"
+  }
+ },
+ "not_shown": {
+  "kinds": [
+   "entity names",
+   "prose warnings"
+  ],
+  "unconfirmed_flags": 9
+ },
+ "produced_by": "pipeline",
+ "statuses": {
+  "disputed": "The two stages disagree: stage 2's check confirmed it and the whole-graph review judged it no defect, or the review found a defect in a flag stage 2's judges did not confirm. Both readings are given.",
+  "unresolved": "Confirmed and still in the shipped text: a check's judgments agreed (or the review's did), and no later judge disputed it. Why it is still open is given with it."
+ },
+ "version": 1
+}

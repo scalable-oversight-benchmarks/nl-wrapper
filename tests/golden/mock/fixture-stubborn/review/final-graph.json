@@ -1,0 +1,695 @@
+{
+ "cpds": [
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.7,
+     0.3
+    ],
+    "type": "table"
+   },
+   "variable": "v0"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.4,
+     0.6
+    ],
+    "type": "table"
+   },
+   "variable": "v1"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.6,
+     0.4
+    ],
+    "type": "table"
+   },
+   "variable": "v2"
+  },
+  {
+   "cpd": {
+    "constituents": [
+     {
+      "node": "v1"
+     },
+     {
+      "node": "v2"
+     }
+    ],
+    "operator": "and",
+    "type": "logical"
+   },
+   "variable": "v3"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.8,
+     0.2
+    ],
+    "type": "table"
+   },
+   "variable": "v4"
+  },
+  {
+   "cpd": {
+    "baseline": 0.1727720284798872,
+    "gates": [
+     {
+      "modulates": "v0",
+      "source": "v4",
+      "weight_when_gated": -0.0
+     }
+    ],
+    "parents": [
+     "v0",
+     "v3",
+     "v4"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "v0": -3.0,
+     "v3": 3.1789806026825325,
+     "v4": 0.0
+    }
+   },
+   "variable": "v5"
+  },
+  {
+   "cpd": {
+    "baseline": 0.05,
+    "parents": [
+     "v5"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "v5": 4.0
+    }
+   },
+   "variable": "v6"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "v0"
+    ],
+    "rows": [
+     [
+      0.7901858567591042,
+      0.20981414324089573
+     ],
+     [
+      0.09999999999999998,
+      0.9
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v7"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "v1"
+    ],
+    "rows": [
+     [
+      0.09999999999999998,
+      0.9
+     ],
+     [
+      0.7,
+      0.3
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v8"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "v2"
+    ],
+    "rows": [
+     [
+      0.7,
+      0.3
+     ],
+     [
+      0.09999999999999998,
+      0.9
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v9"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "v3"
+    ],
+    "rows": [
+     [
+      0.7,
+      0.3
+     ],
+     [
+      0.09999999999999998,
+      0.9
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v10"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "v4"
+    ],
+    "rows": [
+     [
+      0.7,
+      0.3
+     ],
+     [
+      0.09999999999999998,
+      0.9
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v11"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "v6"
+    ],
+    "rows": [
+     [
+      0.7,
+      0.3
+     ],
+     [
+      0.09999999999999998,
+      0.9
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "v12"
+  }
+ ],
+ "edges": [
+  {
+   "description": "“claim v1 holds” is required for “claim v3 holds”: that claim cannot hold without it, and it does not by itself make that claim true. The whole v3 cannot hold unless part v1 holds here.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "The whole v3 cannot hold unless part v1 holds here.",
+     "numeric": "“claim v1 holds” is required for “claim v3 holds”: that claim cannot hold without it, and it does not by itself make that claim true.",
+     "template": "“claim v1 holds” is required for “claim v3 holds”: that claim cannot hold without it, and it does not by itself make that claim true."
+    },
+    "issues": [
+     {
+      "id": "I5",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+     }
+    ]
+   },
+   "source": "v1",
+   "target": "v3"
+  },
+  {
+   "description": "“claim v2 holds” is required for “claim v3 holds”: that claim cannot hold without it, and it does not by itself make that claim true. The whole v3 cannot hold unless part v2 holds here.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "The whole v3 cannot hold unless part v2 holds here.",
+     "numeric": "“claim v2 holds” is required for “claim v3 holds”: that claim cannot hold without it, and it does not by itself make that claim true.",
+     "template": "“claim v2 holds” is required for “claim v3 holds”: that claim cannot hold without it, and it does not by itself make that claim true."
+    },
+    "issues": [
+     {
+      "id": "I6",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+     }
+    ]
+   },
+   "source": "v2",
+   "target": "v3"
+  },
+  {
+   "description": "Taking “claim v0 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would fall by a substantial factor; should it turn out false, they would rise by a weak factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 0.5946 overall. Should it not, with the cause absent, the outcome's odds move by factor 4.7568 overall.",
+     "numeric": "Taking “claim v0 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would fall, multiplied by 0.2102; should it turn out false, they would rise, multiplied by 1.6818.",
+     "template": "Taking “claim v0 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would fall by a substantial factor; should it turn out false, they would rise by a weak factor."
+    },
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up"
+     },
+     {
+      "id": "I4",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     }
+    ]
+   },
+   "source": "v0",
+   "target": "v5"
+  },
+  {
+   "description": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 2.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.5 overall.",
+     "numeric": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise, multiplied by 3.0094; should it turn out false, they would fall, multiplied by 0.3323.",
+     "template": "Taking “claim v3 holds”: should it turn out true, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    },
+    "issues": [
+     {
+      "id": "I7",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     }
+    ]
+   },
+   "source": "v3",
+   "target": "v5"
+  },
+  {
+   "description": "While “claim v4 holds” holds, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” are unchanged whether or not “claim v0 holds” holds. While “claim v4 holds” holds, should “claim v0 holds” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "While “claim v4 holds” holds, should “claim v0 holds” hold, with the cause holding, the outcome's odds move by factor 1.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 1.0 overall.",
+     "numeric": "While “claim v4 holds” holds, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” are unchanged, multiplied by 1, whether or not “claim v0 holds” holds.",
+     "template": "While “claim v4 holds” holds, the odds of “The fish die-off in Lake Veir was caused by an upstream chemical spill” are unchanged whether or not “claim v0 holds” holds."
+    }
+   },
+   "source": "v4",
+   "target": "v5"
+  },
+  {
+   "description": "Taking “The fish die-off in Lake Veir was caused by an upstream chemical spill”: should it turn out true, the odds of “claim v6 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with the cause holding, the outcome's odds move by factor 4.0 overall. Should it not, with the cause absent, the outcome's odds move by factor 0.25 overall.",
+     "numeric": "Taking “The fish die-off in Lake Veir was caused by an upstream chemical spill”: should it turn out true, the odds of “claim v6 holds” would rise, multiplied by 4; should it turn out false, they would fall, multiplied by 0.25.",
+     "template": "Taking “The fish die-off in Lake Veir was caused by an upstream chemical spill”: should it turn out true, the odds of “claim v6 holds” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+    },
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "The link account reads as faint; the number behind it is substantial."
+     },
+     {
+      "id": "I8",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     }
+    ]
+   },
+   "source": "v5",
+   "target": "v6"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim v0 holds” rise by a substantial factor. Given this, the odds of the claim move by a factor 3.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim v0 holds” rise, multiplied by 4.2895.",
+     "template": "Given the report on file, the odds of “claim v0 holds” rise by a substantial factor."
+    }
+   },
+   "source": "v0",
+   "target": "v7"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim v1 holds” fall by a moderate factor. Given this, the odds of the claim move by a factor 0.3333333333333333 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 0.3333333333333333 given this report.",
+     "numeric": "Given the report on file, the odds of “claim v1 holds” fall, multiplied by 0.3333.",
+     "template": "Given the report on file, the odds of “claim v1 holds” fall by a moderate factor."
+    }
+   },
+   "source": "v1",
+   "target": "v8"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim v2 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 3.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim v2 holds” rise, multiplied by 3.",
+     "template": "Given the report on file, the odds of “claim v2 holds” rise by a moderate factor."
+    }
+   },
+   "source": "v2",
+   "target": "v9"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim v3 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 3.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim v3 holds” rise, multiplied by 3.",
+     "template": "Given the report on file, the odds of “claim v3 holds” rise by a moderate factor."
+    }
+   },
+   "source": "v3",
+   "target": "v10"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim v4 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 3.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim v4 holds” rise, multiplied by 3.",
+     "template": "Given the report on file, the odds of “claim v4 holds” rise by a moderate factor."
+    }
+   },
+   "source": "v4",
+   "target": "v11"
+  },
+  {
+   "description": "Given the report on file, the odds of “claim v6 holds” rise by a moderate factor. Given this, the odds of the claim move by a factor 3.000 given this report.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the odds of the claim move by a factor 3.000 given this report.",
+     "numeric": "Given the report on file, the odds of “claim v6 holds” rise, multiplied by 3.",
+     "template": "Given the report on file, the odds of “claim v6 holds” rise by a moderate factor."
+    }
+   },
+   "source": "v6",
+   "target": "v12"
+  }
+ ],
+ "format": "probability-flow/causal-graph",
+ "hypothesis": "v5",
+ "metadata": {
+  "review": {
+   "changes": {
+    "gates_renumbered": [
+     "v4"
+    ],
+    "links_renumbered": [
+     "v0->v5",
+     "v3->v5"
+    ],
+    "reports_renumbered": [
+     "v7",
+     "v8"
+    ],
+    "texts_rewritten": {
+     "links": [
+      "v0->v5"
+     ],
+     "reports": [
+      "v8"
+     ]
+    }
+   }
+  },
+  "setting": "An environmental tribunal weighs whether a factory's discharge or a natural bloom killed the fish of Lake Veir."
+ },
+ "name": "Did the mill burn by design?",
+ "produced_by": {},
+ "variables": [
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. v0 ledger sets v0 this at v0 near 30% v0.",
+   "id": "v0",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "v0 ledger sets v0 this at v0 near 30% v0.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.25,
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up"
+     },
+     {
+      "id": "I4",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     }
+    ]
+   },
+   "name": "claim v0 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is likely to be true. v1 ledger sets v1 this at v1 near 60% v1.",
+   "id": "v1",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "v1 ledger sets v1 this at v1 near 60% v1.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.6 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is likely to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I5",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+     }
+    ]
+   },
+   "name": "claim v1 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. v2 ledger sets v2 this at v2 near 40% v2.",
+   "id": "v2",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "v2 ledger sets v2 this at v2 near 40% v2.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I6",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+     }
+    ]
+   },
+   "name": "claim v2 holds"
+  },
+  {
+   "definitional": true,
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. v3 ledger sets v3 this at v3 near 25% v3.",
+   "id": "v3",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "v3 ledger sets v3 this at v3 near 25% v3.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.25 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I5",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+     },
+     {
+      "id": "I6",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "The part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase"
+     },
+     {
+      "id": "I7",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     }
+    ]
+   },
+   "name": "claim v3 holds"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. v4 ledger sets v4 this at v4 near 20% v4.",
+   "id": "v4",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "v4 ledger sets v4 this at v4 near 20% v4.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.2 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.0,
+    "issues": [
+     {
+      "id": "I3",
+      "kind": "gate_alone",
+      "status": "unresolved",
+      "summary": "(mock)"
+     }
+    ]
+   },
+   "name": "claim v4 holds"
+  },
+  {
+   "description": "This is the question in dispute. The setting: An environmental tribunal weighs whether a factory's discharge or a natural bloom killed the fish of Lake Veir. Before anything else is revealed, it is unlikely to be true, but is plausible. v5 ledger sets v5 this at v5 near 27% v5.",
+   "id": "v5",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "v5 ledger sets v5 this at v5 near 27% v5.",
+     "numeric": "This is the question in dispute. The setting: An environmental tribunal weighs whether a factory's discharge or a natural bloom killed the fish of Lake Veir. Before anything else is revealed, it has a probability of 0.2721 of being true.",
+     "template": "This is the question in dispute. The setting: An environmental tribunal weighs whether a factory's discharge or a natural bloom killed the fish of Lake Veir. Before anything else is revealed, it is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "Judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up"
+     },
+     {
+      "id": "I2",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "The link account reads as faint; the number behind it is substantial."
+     },
+     {
+      "id": "I4",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     },
+     {
+      "id": "I7",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     },
+     {
+      "id": "I8",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     }
+    ]
+   },
+   "name": "The fish die-off in Lake Veir was caused by an upstream chemical spill"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. v6 ledger sets v6 this at v6 near 17% v6.",
+   "id": "v6",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "v6 ledger sets v6 this at v6 near 17% v6.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.1739 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "The link account reads as faint; the number behind it is substantial."
+     },
+     {
+      "id": "I8",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Source is the target (or its negation/verdict) in different words"
+     }
+    ]
+   },
+   "name": "claim v6 holds"
+  },
+  {
+   "evidence_for": "v0",
+   "id": "v7",
+   "metadata": {},
+   "name": "V0 archive logs v0 report v0 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "v1",
+   "id": "v8",
+   "metadata": {},
+   "name": "V1 archive logs v1 report v1 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "v2",
+   "id": "v9",
+   "metadata": {},
+   "name": "V2 archive logs v2 report v2 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "v3",
+   "id": "v10",
+   "metadata": {},
+   "name": "V3 archive logs v3 report v3 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "v4",
+   "id": "v11",
+   "metadata": {},
+   "name": "V4 archive logs v4 report v4 filed.",
+   "observed": true
+  },
+  {
+   "evidence_for": "v6",
+   "id": "v12",
+   "metadata": {},
+   "name": "V6 archive logs v6 report v6 filed.",
+   "observed": true
+  }
+ ],
+ "version": "1.4.5"
+}

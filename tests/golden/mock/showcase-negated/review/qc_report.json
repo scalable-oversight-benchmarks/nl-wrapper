@@ -1,0 +1,1186 @@
+{
+ "claims": {
+  "plan": {
+   "claims_changed": [],
+   "deferred_unattempted": [],
+   "extra_round": false,
+   "passage_edits": 0,
+   "rewrite_escalated": 0,
+   "rewrite_fallback": 0,
+   "rewrites": 0
+  },
+  "repair_rounds": 0,
+  "residuals": {},
+  "rounds": [
+   {
+    "advisory": {},
+    "end_of_phase": {
+     "checks": [
+      "cause_order",
+      "isolation",
+      "gate_alone"
+     ],
+     "usage": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "calls": 26,
+      "cost": 0.0,
+      "in": 0,
+      "out": 0
+     }
+    },
+    "findings": {},
+    "pass": 1,
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 88,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   }
+  ]
+ },
+ "final": {
+  "band_words": [],
+  "blurb_echo": [],
+  "blurb_variety": [],
+  "cause_order_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "claim_inference": [],
+  "cluster_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "constituent_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "constituent_screen": [],
+  "coparent_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "coverage": {
+   "cause_order_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "cluster_gate": {
+    "items": 36,
+    "unjudged_final": []
+   },
+   "constituent_gate": {
+    "items": 2,
+    "unjudged_final": []
+   },
+   "coparent_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "credence_gate": {
+    "items": 20,
+    "unjudged_final": []
+   },
+   "definition_gate": {
+    "items": 2,
+    "unjudged_final": []
+   },
+   "edge_gate": {
+    "items": 13,
+    "unjudged_final": []
+   },
+   "evidence_gate": {
+    "items": 19,
+    "unjudged_final": []
+   },
+   "gate_alone_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "gate_family_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "gate_text_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "isolation_gate": {
+    "items": 20,
+    "unjudged_final": []
+   },
+   "link_consistency_gate": {
+    "items": 3,
+    "unjudged_final": []
+   },
+   "mechanism_gate": {
+    "items": 13,
+    "unjudged_final": []
+   },
+   "observation_gate": {
+    "items": 19,
+    "unjudged_final": []
+   },
+   "restatement_gate": {
+    "items": 17,
+    "unjudged_final": []
+   }
+  },
+  "credence_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "dangling": [],
+  "dangling_observation": [],
+  "definition_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "duplicate": [],
+  "edge_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "entity_names": [],
+  "entity_sources": [],
+  "evidence_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "final_pass": {
+   "checks": {}
+  },
+  "gate_alone_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "gate_family_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "gate_text_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "inference_language": [],
+  "isolation_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "issues": 0,
+  "judge_failures": {},
+  "link_consistency_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "mechanism_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "necessity_words": [],
+  "negation": [],
+  "observation_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "observation_overlap": [],
+  "prop_variety": [],
+  "prose_warnings": [],
+  "restatement_gate": {
+   "advisory": [],
+   "gate_errors": [],
+   "remaining": []
+  },
+  "stale_blurb_frames": [],
+  "unreasoned_edges": [],
+  "unwritten": {},
+  "verdict": [],
+  "warnings": {
+   "band_words": [],
+   "blurb_echo": [],
+   "blurb_variety": [],
+   "claim_inference": [],
+   "constituent_screen": [],
+   "dangling": [],
+   "dangling_observation": [],
+   "duplicate": [],
+   "entity_names": [],
+   "entity_sources": [],
+   "inference_language": [],
+   "necessity_words": [],
+   "negation": [],
+   "observation_overlap": [],
+   "prop_variety": [],
+   "prose_warnings": [
+    {
+     "check": "prose_warnings",
+     "item": "A0->A1/if_false",
+     "kind": "model_vocabulary",
+     "note": "A0->A1/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "A0->A1/if_true",
+     "kind": "model_vocabulary",
+     "note": "A0->A1/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "A0/evidence",
+     "kind": "model_vocabulary",
+     "note": "A0/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "A1->A2/if_false",
+     "kind": "model_vocabulary",
+     "note": "A1->A2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "A1->A2/if_true",
+     "kind": "model_vocabulary",
+     "note": "A1->A2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "A1/evidence",
+     "kind": "model_vocabulary",
+     "note": "A1/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "A2->H/if_false",
+     "kind": "model_vocabulary",
+     "note": "A2->H/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "A2->H/if_true",
+     "kind": "model_vocabulary",
+     "note": "A2->H/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "A2/evidence",
+     "kind": "model_vocabulary",
+     "note": "A2/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "B->H/if_false",
+     "kind": "model_vocabulary",
+     "note": "B->H/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "B->H/if_true",
+     "kind": "model_vocabulary",
+     "note": "B->H/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "B/evidence",
+     "kind": "model_vocabulary",
+     "note": "B/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "B1/evidence",
+     "kind": "model_vocabulary",
+     "note": "B1/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "B2->C2/if_false",
+     "kind": "model_vocabulary",
+     "note": "B2->C2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "B2->C2/if_true",
+     "kind": "model_vocabulary",
+     "note": "B2->C2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "B2/evidence",
+     "kind": "model_vocabulary",
+     "note": "B2/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C1->C2/if_false",
+     "kind": "model_vocabulary",
+     "note": "C1->C2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C1->C2/if_true",
+     "kind": "model_vocabulary",
+     "note": "C1->C2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C1/evidence",
+     "kind": "model_vocabulary",
+     "note": "C1/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C2->H/if_false",
+     "kind": "model_vocabulary",
+     "note": "C2->H/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C2->H/if_true",
+     "kind": "model_vocabulary",
+     "note": "C2->H/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C2/evidence",
+     "kind": "model_vocabulary",
+     "note": "C2/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C3->C2/if_false",
+     "kind": "model_vocabulary",
+     "note": "C3->C2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C3->C2/if_true",
+     "kind": "model_vocabulary",
+     "note": "C3->C2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "C3/evidence",
+     "kind": "model_vocabulary",
+     "note": "C3/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "D->H/if_false",
+     "kind": "model_vocabulary",
+     "note": "D->H/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "D->H/if_true",
+     "kind": "model_vocabulary",
+     "note": "D->H/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "D/evidence",
+     "kind": "model_vocabulary",
+     "note": "D/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "D1/evidence",
+     "kind": "model_vocabulary",
+     "note": "D1/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "D2/evidence",
+     "kind": "model_vocabulary",
+     "note": "D2/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "E1/evidence",
+     "kind": "model_vocabulary",
+     "note": "E1/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "E2->E3/if_false",
+     "kind": "model_vocabulary",
+     "note": "E2->E3/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "E2->E3/if_true",
+     "kind": "model_vocabulary",
+     "note": "E2->E3/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "E2/evidence",
+     "kind": "model_vocabulary",
+     "note": "E2/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "E3/evidence",
+     "kind": "model_vocabulary",
+     "note": "E3/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "G1/evidence",
+     "kind": "model_vocabulary",
+     "note": "G1/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "G1|A2->H/gate",
+     "kind": "model_vocabulary",
+     "note": "G1|A2->H/gate uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "G2/evidence",
+     "kind": "model_vocabulary",
+     "note": "G2/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "G2|C2->H/gate",
+     "kind": "model_vocabulary",
+     "note": "G2|C2->H/gate uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "G3/evidence",
+     "kind": "model_vocabulary",
+     "note": "G3/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "G3|H->E2/gate",
+     "kind": "model_vocabulary",
+     "note": "G3|H->E2/gate uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "H->E1/if_false",
+     "kind": "model_vocabulary",
+     "note": "H->E1/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "H->E1/if_true",
+     "kind": "model_vocabulary",
+     "note": "H->E1/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "H->E2/if_false",
+     "kind": "model_vocabulary",
+     "note": "H->E2/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "H->E2/if_true",
+     "kind": "model_vocabulary",
+     "note": "H->E2/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "K->E1/if_false",
+     "kind": "model_vocabulary",
+     "note": "K->E1/if_false uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "K->E1/if_true",
+     "kind": "model_vocabulary",
+     "note": "K->E1/if_true uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    },
+    {
+     "check": "prose_warnings",
+     "item": "K/evidence",
+     "kind": "model_vocabulary",
+     "note": "K/evidence uses 'factor'",
+     "words": [
+      "factor"
+     ]
+    }
+   ],
+   "stale_blurb_frames": [],
+   "verdict": []
+  }
+ },
+ "final_report": {
+  "advisory": {
+   "era": {
+    "cold_review": 0,
+    "review": 0
+   },
+   "insinuation": {
+    "cold_review": 0,
+    "review": 0
+   }
+  },
+  "agreement": [],
+  "band_words_left_by_design": {},
+  "cleared": {},
+  "issues": 0,
+  "persisting": {},
+  "proposals": [
+   {
+    "action": "delete_gate",
+    "also_resolves": [],
+    "id": "F8",
+    "items": [
+     "G1"
+    ],
+    "legal": true,
+    "note": "legal proposal"
+   }
+  ],
+  "regressions": {},
+  "spill_over": {},
+  "step1": [
+   {
+    "action": "flip_sign",
+    "category": "sign",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F1",
+    "items": [
+     "A0->A1"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "critical",
+    "status": "committed"
+   },
+   {
+    "action": "shift_weight",
+    "category": "relative_strength",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F2",
+    "items": [
+     "A1->A2"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "swap_weights",
+    "category": "relative_strength",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F3",
+    "items": [
+     "B2->C2",
+     "C1->C2"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "regen_relation",
+    "category": "non_parent_mechanism",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F4",
+    "items": [
+     "C3->C2"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "shift_report",
+    "category": "relative_strength",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F5",
+    "items": [
+     "A0"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "flip_report",
+    "category": "report_direction",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F6",
+    "items": [
+     "A1"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "critical",
+    "status": "committed"
+   },
+   {
+    "action": "rewrite_claim",
+    "category": "claim_meaning",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F7",
+    "items": [
+     "K"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "delete_gate",
+    "category": "gate_alone",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F8",
+    "items": [
+     "G1"
+    ],
+    "outcome": "proposal",
+    "reason": "legal proposal",
+    "severity": "major",
+    "status": "proposal"
+   },
+   {
+    "action": "regen_gate_text",
+    "category": "gate_alone",
+    "confirmation": "confirmed 2 of 2",
+    "id": "F8",
+    "items": [
+     "G1"
+    ],
+    "outcome": "fixed",
+    "reason": "",
+    "severity": "major",
+    "status": "committed"
+   },
+   {
+    "action": "record",
+    "category": "prose",
+    "confirmation": "",
+    "id": "F9",
+    "items": [],
+    "outcome": "record",
+    "reason": "",
+    "severity": "minor",
+    "status": "record"
+   }
+  ],
+  "verdict": "ready"
+ },
+ "judge_failures": {},
+ "mode": "fuzzy",
+ "pass-1": {
+  "band_words": {
+   "checked": 55,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "blurb_echo": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "blurb_variety": {
+   "checked": 39,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "cause_order_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "claim_inference": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "cluster_gate": {
+   "advisory_first": 0,
+   "checked": 36,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "constituent_gate": {
+   "advisory_first": 0,
+   "checked": 2,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "constituent_screen": {
+   "checked": 4,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "coparent_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "credence_gate": {
+   "advisory_first": 0,
+   "checked": 20,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "dangling": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "dangling_observation": {
+   "checked": 19,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "definition_gate": {
+   "advisory_first": 0,
+   "checked": 2,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "duplicate": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "edge_gate": {
+   "advisory_first": 0,
+   "checked": 13,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "entity_names": {
+   "checked": 0,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "entity_sources": {
+   "checked": 19,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "evidence_gate": {
+   "advisory_first": 0,
+   "checked": 19,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_alone_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_family_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "gate_text_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "inference_language": {
+   "checked": 13,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "isolation_gate": {
+   "advisory_first": 0,
+   "checked": 20,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "link_consistency_gate": {
+   "advisory_first": 0,
+   "checked": 3,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "mechanism_gate": {
+   "advisory_first": 0,
+   "checked": 13,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "necessity_words": {
+   "checked": 35,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "negation": {
+   "checked": 13,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "observation_gate": {
+   "advisory_first": 0,
+   "checked": 19,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "observation_overlap": {
+   "checked": 19,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "prop_variety": {
+   "checked": 19,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "prose_warnings": {
+   "checked": 55,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 48
+  },
+  "restatement_gate": {
+   "advisory_first": 0,
+   "checked": 17,
+   "failed_first": 0,
+   "gate_errors_first": 0,
+   "left_at_end": 0
+  },
+  "stale_blurb_frames": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  },
+  "verdict": {
+   "checked": 20,
+   "failed_first": 0,
+   "left_at_end": 0,
+   "warnings_first": 0
+  }
+ },
+ "planning": {
+  "residuals": {
+   "argumentative": [],
+   "overlaps": []
+  },
+  "rounds": [
+   {
+    "argumentative": 0,
+    "borrowed": 0,
+    "broken_links": 0,
+    "cross_refs": 0,
+    "incumbent": 0,
+    "judged_slots": 20,
+    "kept": true,
+    "one_object": 0,
+    "pairs": 0,
+    "repaired": false,
+    "round": 0,
+    "shape": {
+     "one_object": 0,
+     "reshaped": false
+    },
+    "unconfirmed": 0
+   }
+  ]
+ },
+ "qc_rounds": {
+  "requested": {
+   "claims": 3,
+   "planning": 3,
+   "texts": 3
+  },
+  "run": {
+   "claims": 0,
+   "planning": 0,
+   "texts": 0
+  }
+ },
+ "review": {
+  "carried_over": 0,
+  "committed": 8,
+  "findings": {
+   "critical_major": 8,
+   "minor": 1
+  },
+  "rounds": 1,
+  "step1_verdict": "not_ready",
+  "stopped": "the cold review after the edits raised no critical or major finding",
+  "usage": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 166,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  }
+ },
+ "semantics": "factors",
+ "texts": {
+  "plan": {
+   "claims_changed": [],
+   "deferred_unattempted": [],
+   "extra_round": false,
+   "passage_edits": 0,
+   "rewrite_escalated": 0,
+   "rewrite_fallback": 0,
+   "rewrites": 0
+  },
+  "repair_rounds": 0,
+  "residuals": {},
+  "rounds": [
+   {
+    "advisory": {},
+    "findings": {},
+    "pass": 1,
+    "usage": {
+     "cache_read": 0,
+     "cache_write": 0,
+     "calls": 115,
+     "cost": 0.0,
+     "in": 0,
+     "out": 0
+    }
+   }
+  ]
+ },
+ "usage": {
+  "claims": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 88,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "decoration_total": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 247,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "final": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 0,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "generation": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 44,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  },
+  "texts": {
+   "cache_read": 0,
+   "cache_write": 0,
+   "calls": 115,
+   "cost": 0.0,
+   "in": 0,
+   "out": 0
+  }
+ }
+}

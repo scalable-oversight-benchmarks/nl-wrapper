@@ -1,0 +1,1844 @@
+{
+ "cpds": [
+  {
+   "cpd": {
+    "baseline": 0.024145485862305957,
+    "parents": [
+     "n6",
+     "n7",
+     "n9",
+     "n14"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n14": 1.1028459013854597,
+     "n6": 0.8761896386723007,
+     "n7": 1.1511095587403808,
+     "n9": 1.1021295663623054
+    }
+   },
+   "variable": "n0"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.5053733055588717,
+     0.4946266944411283
+    ],
+    "type": "table"
+   },
+   "variable": "n1"
+  },
+  {
+   "cpd": {
+    "baseline": 0.2118006547934992,
+    "parents": [
+     "n1",
+     "n5"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n1": 3.6193511333019184,
+     "n5": 2.9119770319541547
+    }
+   },
+   "variable": "n2"
+  },
+  {
+   "cpd": {
+    "baseline": 0.07883241084201888,
+    "gates": [
+     {
+      "modulates": "n2",
+      "source": "n4",
+      "weight_when_gated": 0.27862639389823673
+     }
+    ],
+    "parents": [
+     "n0",
+     "n2",
+     "n4"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n0": -1.4569928342673375,
+     "n2": 1.9294897064234122,
+     "n4": 0.0
+    }
+   },
+   "variable": "n3"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.7835697654180029,
+     0.2164302345819971
+    ],
+    "type": "table"
+   },
+   "variable": "n4"
+  },
+  {
+   "cpd": {
+    "baseline": 0.03706309011678867,
+    "parents": [
+     "n1"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n1": 3.094873009451369
+    }
+   },
+   "variable": "n5"
+  },
+  {
+   "cpd": {
+    "baseline": 0.29518272115863614,
+    "parents": [
+     "n5"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n5": 1.5547113046407892
+    }
+   },
+   "variable": "n6"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.6667310124947786,
+     0.3332689875052214
+    ],
+    "type": "table"
+   },
+   "variable": "n7"
+  },
+  {
+   "cpd": {
+    "baseline": 0.046547339831994924,
+    "parents": [
+     "n7"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n7": -2.6387168098443414
+    }
+   },
+   "variable": "n8"
+  },
+  {
+   "cpd": {
+    "baseline": 0.28554234518774635,
+    "parents": [
+     "n8",
+     "n10"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n10": 2.764701311725667,
+     "n8": 3.052124099618116
+    }
+   },
+   "variable": "n9"
+  },
+  {
+   "cpd": {
+    "baseline": 0.1911101540644351,
+    "parents": [
+     "n11"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n11": 1.5724676729706515
+    }
+   },
+   "variable": "n10"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.5484056959974468,
+     0.4515943040025532
+    ],
+    "type": "table"
+   },
+   "variable": "n11"
+  },
+  {
+   "cpd": {
+    "baseline": 0.139664611139434,
+    "parents": [
+     "n13"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n13": -1.5133617571588223
+    }
+   },
+   "variable": "n12"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.8237977793592552,
+     0.17620222064074478
+    ],
+    "type": "table"
+   },
+   "variable": "n13"
+  },
+  {
+   "cpd": {
+    "baseline": 0.22581648096455378,
+    "parents": [
+     "n13"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n13": 3.6458353343425505
+    }
+   },
+   "variable": "n14"
+  },
+  {
+   "cpd": {
+    "baseline": 0.1656634577095029,
+    "parents": [
+     "n13"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n13": 3.095177121339322
+    }
+   },
+   "variable": "n15"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.64126175754169,
+     0.35873824245831
+    ],
+    "type": "table"
+   },
+   "variable": "n16"
+  },
+  {
+   "cpd": {
+    "constituents": [
+     {
+      "node": "n16"
+     },
+     {
+      "node": "n18"
+     },
+     {
+      "node": "n19"
+     }
+    ],
+    "leak": 0.009192301948189522,
+    "operator": "or",
+    "type": "logical"
+   },
+   "variable": "n17"
+  },
+  {
+   "cpd": {
+    "baseline": 0.297311548043323,
+    "parents": [
+     "n0"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n0": 2.281969614041638
+    }
+   },
+   "variable": "n18"
+  },
+  {
+   "cpd": {
+    "baseline": 0.15989377511841543,
+    "parents": [
+     "n0"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n0": -3.967174122086277
+    }
+   },
+   "variable": "n19"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n1"
+    ],
+    "rows": [
+     [
+      0.8740403400248952,
+      0.12595965997510486
+     ],
+     [
+      0.6953190659941176,
+      0.30468093400588236
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n1-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n2"
+    ],
+    "rows": [
+     [
+      0.9625924476449282,
+      0.03740755235507176
+     ],
+     [
+      0.9933437863097434,
+      0.006656213690256558
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n2-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n3"
+    ],
+    "rows": [
+     [
+      0.6741242684174291,
+      0.3258757315825709
+     ],
+     [
+      0.9421718161987009,
+      0.0578281838012991
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n3-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n4"
+    ],
+    "rows": [
+     [
+      0.8438084461868762,
+      0.15619155381312383
+     ],
+     [
+      0.9806886817165359,
+      0.01931131828346412
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n4-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n5"
+    ],
+    "rows": [
+     [
+      0.8009882352941401,
+      0.19901176470585988
+     ],
+     [
+      0.01000000000000012,
+      0.9899999999999999
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n5-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n6"
+    ],
+    "rows": [
+     [
+      0.8566284249862074,
+      0.14337157501379263
+     ],
+     [
+      0.5970403496900207,
+      0.40295965030997927
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n6-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n7"
+    ],
+    "rows": [
+     [
+      0.7390891195414659,
+      0.2609108804585341
+     ],
+     [
+      0.5894470029135892,
+      0.41055299708641074
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n7-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n8"
+    ],
+    "rows": [
+     [
+      0.8940745658584563,
+      0.1059254341415437
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n8-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n9"
+    ],
+    "rows": [
+     [
+      0.7952194354344923,
+      0.20478056456550778
+     ],
+     [
+      0.20905355147137106,
+      0.7909464485286289
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n9-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n10"
+    ],
+    "rows": [
+     [
+      0.7834361819876412,
+      0.21656381801235886
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n10-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n11"
+    ],
+    "rows": [
+     [
+      0.7534419998381825,
+      0.24655800016181745
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n11-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n12"
+    ],
+    "rows": [
+     [
+      0.9760663851292818,
+      0.02393361487071824
+     ],
+     [
+      0.9224598663189019,
+      0.07754013368109812
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n12-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n13"
+    ],
+    "rows": [
+     [
+      0.8627667311078974,
+      0.1372332688921026
+     ],
+     [
+      0.7072948664179229,
+      0.29270513358207706
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n13-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n14"
+    ],
+    "rows": [
+     [
+      0.8237284709525171,
+      0.17627152904748292
+     ],
+     [
+      0.9459168165023235,
+      0.054083183497676504
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n14-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n15"
+    ],
+    "rows": [
+     [
+      0.9176340658698883,
+      0.08236593413011176
+     ],
+     [
+      0.8834135709625968,
+      0.11658642903740328
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n15-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n16"
+    ],
+    "rows": [
+     [
+      0.7025011430190449,
+      0.2974988569809551
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n16-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n17"
+    ],
+    "rows": [
+     [
+      0.7506256126679927,
+      0.2493743873320074
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n17-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n18"
+    ],
+    "rows": [
+     [
+      0.779290940370396,
+      0.22070905962960397
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n18-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n19"
+    ],
+    "rows": [
+     [
+      0.8405923952460258,
+      0.1594076047539742
+     ],
+     [
+      0.6244931653026919,
+      0.375506834697308
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n19-ve"
+  }
+ ],
+ "edges": [
+  {
+   "description": "Taking “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a faint factor; should it turn out false, they would fall by a faint factor. Should the cause hold, an office whose poundage far outruns the salary gives its holder a slight extra pull toward securing the seat by meddling with the boxes. Should it not, a post worth little beyond the salary leaves faintly less for anyone to gain by interfering with the boxes.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, an office whose poundage far outruns the salary gives its holder a slight extra pull toward securing the seat by meddling with the boxes. Should it not, a post worth little beyond the salary leaves faintly less for anyone to gain by interfering with the boxes.",
+     "numeric": "Taking “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise, multiplied by 1.3548; should it turn out false, they would fall, multiplied by 0.7381.",
+     "template": "Taking “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a faint factor; should it turn out false, they would fall by a faint factor."
+    }
+   },
+   "source": "n6",
+   "target": "n0"
+  },
+  {
+   "description": "Taking “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, voting gathered into one room puts every box within reach of the same few hands, mildly raising the odds of interference. Should it not, polling split among separate stations divides custody of the boxes between different sets of hands, weakly lowering the odds of tampering.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, voting gathered into one room puts every box within reach of the same few hands, mildly raising the odds of interference. Should it not, polling split among separate stations divides custody of the boxes between different sets of hands, weakly lowering the odds of tampering.",
+     "numeric": "Taking “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise, multiplied by 1.4903; should it turn out false, they would fall, multiplied by 0.671.",
+     "template": "Taking “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n7",
+   "target": "n0"
+  },
+  {
+   "description": "Taking “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, counters new to a contested poll watch the boxes loosely and miss the usual checks, mildly raising the odds that interference with the boxes settled the result. Should it not, men practised at contested counts keep the boxes under proper eye at every stage, weakly lowering the odds of a result turned by tampering.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, counters new to a contested poll watch the boxes loosely and miss the usual checks, mildly raising the odds that interference with the boxes settled the result. Should it not, men practised at contested counts keep the boxes under proper eye at every stage, weakly lowering the odds of a result turned by tampering.",
+     "numeric": "Taking “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise, multiplied by 1.4652; should it turn out false, they would fall, multiplied by 0.6825.",
+     "template": "Taking “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n9",
+   "target": "n0"
+  },
+  {
+   "description": "Taking “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, a candidature carried on trading firms' money brings backers who expect a return on the outlay, mildly raising the odds that the boxes were meddled with. Should it not, a challenger funded from his own pocket, with no firm standing behind him, leaves fewer hands with an interest in the boxes, weakly lowering those odds.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a candidature carried on trading firms' money brings backers who expect a return on the outlay, mildly raising the odds that the boxes were meddled with. Should it not, a challenger funded from his own pocket, with no firm standing behind him, leaves fewer hands with an interest in the boxes, weakly lowering those odds.",
+     "numeric": "Taking “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise, multiplied by 1.4655; should it turn out false, they would fall, multiplied by 0.6823.",
+     "template": "Taking “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n14",
+   "target": "n0"
+  },
+  {
+   "description": "Taking “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments”: should it turn out true, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, a crowd of shippers each landing one small parcel gives no body of regular traffic to fix a common rate against, so bargaining cargo by cargo becomes considerably more likely. Should it not, a trade in bulk consignments by few shippers settles into uniform loads that invite a published tariff, cutting the odds of private bargaining substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a crowd of shippers each landing one small parcel gives no body of regular traffic to fix a common rate against, so bargaining cargo by cargo becomes considerably more likely. Should it not, a trade in bulk consignments by few shippers settles into uniform loads that invite a published tariff, cutting the odds of private bargaining substantially.",
+     "numeric": "Taking “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments”: should it turn out true, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” would rise, multiplied by 3.5056; should it turn out false, they would fall, multiplied by 0.2853.",
+     "template": "Taking “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments”: should it turn out true, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+    }
+   },
+   "source": "n1",
+   "target": "n2"
+  },
+  {
+   "description": "Taking “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo”: should it turn out true, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, money handled in coin at the quayside as cargo comes out keeps the whole business of the outer quay informal, moderately favouring charges struck by bargain. Should it not, dues gathered through accounts and written demands push the quay's other charges onto printed scales too, moderately lowering the odds of case-by-case bargaining.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, money handled in coin at the quayside as cargo comes out keeps the whole business of the outer quay informal, moderately favouring charges struck by bargain. Should it not, dues gathered through accounts and written demands push the quay's other charges onto printed scales too, moderately lowering the odds of case-by-case bargaining.",
+     "numeric": "Taking “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo”: should it turn out true, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” would rise, multiplied by 2.7434; should it turn out false, they would fall, multiplied by 0.3645.",
+     "template": "Taking “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo”: should it turn out true, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n5",
+   "target": "n2"
+  },
+  {
+   "description": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would fall by a weak factor; should it turn out false, they would rise by a weak factor. Should the cause hold, a seat won by meddling with the boxes leaves the trust's standing open to challenge, and the lightermen hold back from signing on for a term, mildly lowering those odds. Should it not, a harbourmaster seated on an honest count can carry the trust's business forward without dispute, so the lightermen come forward to sign a term engagement somewhat more readily.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a seat won by meddling with the boxes leaves the trust's standing open to challenge, and the lightermen hold back from signing on for a term, mildly lowering those odds. Should it not, a harbourmaster seated on an honest count can carry the trust's business forward without dispute, so the lightermen come forward to sign a term engagement somewhat more readily.",
+     "numeric": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would fall, multiplied by 0.6035; should it turn out false, they would rise, multiplied by 1.6569.",
+     "template": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would fall by a weak factor; should it turn out false, they would rise by a weak factor."
+    }
+   },
+   "source": "n0",
+   "target": "n3"
+  },
+  {
+   "description": "Taking “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, charges struck cargo by cargo leave the lightermen's earnings unsettled, and men so placed press for a term engagement somewhat more often. Should it not, a published scale already gives the lightermen settled earnings, so they seek no binding term, mildly reducing the chance of a three-year agreement.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, charges struck cargo by cargo leave the lightermen's earnings unsettled, and men so placed press for a term engagement somewhat more often. Should it not, a published scale already gives the lightermen settled earnings, so they seek no binding term, mildly reducing the chance of a three-year agreement.",
+     "numeric": "Taking “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would rise, multiplied by 1.9517; should it turn out false, they would fall, multiplied by 0.5124.",
+     "template": "Taking “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n2",
+   "target": "n3"
+  },
+  {
+   "description": "While “The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated” holds, the link is weakened. Taking “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would rise by a faint factor; should it turn out false, they would fall by a faint factor. While “The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated” holds, should “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” hold, the re-rating of the shore berths dominated what the Society weighed, leaving per-cargo bargaining only a faint push toward the agreement. Should it not, a published standing rate would then count for very little against the berth re-rating, slightly easing the odds of the agreement.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "While “The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated” holds, should “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” hold, the re-rating of the shore berths dominated what the Society weighed, leaving per-cargo bargaining only a faint push toward the agreement. Should it not, a published standing rate would then count for very little against the berth re-rating, slightly easing the odds of the agreement.",
+     "numeric": "While “The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated” holds, the link is weakened. Taking “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would rise, multiplied by 1.1014; should it turn out false, they would fall, multiplied by 0.908.",
+     "template": "While “The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated” holds, the link is weakened. Taking “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published”: should it turn out true, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” would rise by a faint factor; should it turn out false, they would fall by a faint factor."
+    }
+   },
+   "source": "n4",
+   "target": "n3"
+  },
+  {
+   "description": "Taking “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments”: should it turn out true, the odds of “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, many small shippers, each in for one parcel, leave no standing account to settle later, moderately raising the odds of coin taken at the quay as each vessel discharges. Should it not, a trade carried by a handful of regular shippers invites quarterly billing on account, moderately lowering the odds of hand-to-hand cash collection at the quayside.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, many small shippers, each in for one parcel, leave no standing account to settle later, moderately raising the odds of coin taken at the quay as each vessel discharges. Should it not, a trade carried by a handful of regular shippers invites quarterly billing on account, moderately lowering the odds of hand-to-hand cash collection at the quayside.",
+     "numeric": "Taking “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments”: should it turn out true, the odds of “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo” would rise, multiplied by 2.923; should it turn out false, they would fall, multiplied by 0.3421.",
+     "template": "Taking “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments”: should it turn out true, the odds of “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n1",
+   "target": "n5"
+  },
+  {
+   "description": "Taking “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo”: should it turn out true, the odds of “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, dues taken in coin from every vessel as she discharges let none slip past unpaid, swelling the collected total on which the twopence in the shilling is reckoned and mildly lifting the chance it passed twice a seventy pound salary. Should it not, dues left to be demanded after the vessel sails breed arrears and written-off accounts, shrinking the sum the poundage is struck on and weakly reducing the odds of its exceeding twice that salary.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, dues taken in coin from every vessel as she discharges let none slip past unpaid, swelling the collected total on which the twopence in the shilling is reckoned and mildly lifting the chance it passed twice a seventy pound salary. Should it not, dues left to be demanded after the vessel sails breed arrears and written-off accounts, shrinking the sum the poundage is struck on and weakly reducing the odds of its exceeding twice that salary.",
+     "numeric": "Taking “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo”: should it turn out true, the odds of “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary” would rise, multiplied by 1.714; should it turn out false, they would fall, multiplied by 0.5834.",
+     "template": "Taking “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo”: should it turn out true, the odds of “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n5",
+   "target": "n6"
+  },
+  {
+   "description": "Taking “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office”: should it turn out true, the odds of “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor. Should the cause hold, one room in the harbour office makes voters queue and wait, turning some away unpolled, moderately cutting the papers taken in by the close. Should it not, polling spread over several stations lets voters cast near their own work and homes, moderately raising the count of papers received before close.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, one room in the harbour office makes voters queue and wait, turning some away unpolled, moderately cutting the papers taken in by the close. Should it not, polling spread over several stations lets voters cast near their own work and homes, moderately raising the count of papers received before close.",
+     "numeric": "Taking “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office”: should it turn out true, the odds of “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling” would fall, multiplied by 0.4007; should it turn out false, they would rise, multiplied by 2.4956.",
+     "template": "Taking “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office”: should it turn out true, the odds of “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor."
+    }
+   },
+   "source": "n7",
+   "target": "n8"
+  },
+  {
+   "description": "Taking “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling”: should it turn out true, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, a poll of that many papers needs extra hands at the table for the evening, moderately raising the odds that day-fee men were taken on for the count. Should it not, a light poll can be counted by the officer and his own staff, moderately lowering the odds of three outside men engaged at a day's fee.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a poll of that many papers needs extra hands at the table for the evening, moderately raising the odds that day-fee men were taken on for the count. Should it not, a light poll can be counted by the officer and his own staff, moderately lowering the odds of three outside men engaged at a day's fee.",
+     "numeric": "Taking “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling”: should it turn out true, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” would rise, multiplied by 2.88; should it turn out false, they would fall, multiplied by 0.3472.",
+     "template": "Taking “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling”: should it turn out true, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n8",
+   "target": "n9"
+  },
+  {
+   "description": "Taking “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day”: should it turn out true, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, a standing day rate for odd clerical work gives the returning officer a ready way to take on counters for the day, moderately raising the odds of such engagements. Should it not, with no settled day rate for casual clerical work, the officer leans on salaried staff or sworn officials, moderately reducing the odds of men hired at a day's fee.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a standing day rate for odd clerical work gives the returning officer a ready way to take on counters for the day, moderately raising the odds of such engagements. Should it not, with no settled day rate for casual clerical work, the officer leans on salaried staff or sworn officials, moderately reducing the odds of men hired at a day's fee.",
+     "numeric": "Taking “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day”: should it turn out true, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” would rise, multiplied by 2.6069; should it turn out false, they would fall, multiplied by 0.3836.",
+     "template": "Taking “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day”: should it turn out true, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n10",
+   "target": "n9"
+  },
+  {
+   "description": "Taking “Port Eldin burgh's funds stood charged with yearly instalments on a six thousand pound loan raised in 1881 for the burgh's new water supply”: should it turn out true, the odds of “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, yearly loan instalments on the water supply keep the burgh's spare money tight, so odd clerical work is handed out at a low flat day rate somewhat more often. Should it not, a burgh free of loan charges can carry clerks on regular salary or pay by the piece, mildly lowering the odds of a flat daily rate for casual work.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, yearly loan instalments on the water supply keep the burgh's spare money tight, so odd clerical work is handed out at a low flat day rate somewhat more often. Should it not, a burgh free of loan charges can carry clerks on regular salary or pay by the piece, mildly lowering the odds of a flat daily rate for casual work.",
+     "numeric": "Taking “Port Eldin burgh's funds stood charged with yearly instalments on a six thousand pound loan raised in 1881 for the burgh's new water supply”: should it turn out true, the odds of “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day” would rise, multiplied by 1.7246; should it turn out false, they would fall, multiplied by 0.5799.",
+     "template": "Taking “Port Eldin burgh's funds stood charged with yearly instalments on a six thousand pound loan raised in 1881 for the burgh's new water supply”: should it turn out true, the odds of “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n11",
+   "target": "n10"
+  },
+  {
+   "description": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “The Port Eldin parish poor roll carried more than ninety names through the whole of 1886” would fall by a weak factor; should it turn out false, they would rise by a weak factor. Should the cause hold, curing floors and smokehouses worked flat out all season take on hands who would otherwise seek parish relief, mildly lowering the odds of a long roll. Should it not, idle curing floors through part of the season leave shore hands without wages, weakly raising the number of names carried on the parish roll.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, curing floors and smokehouses worked flat out all season take on hands who would otherwise seek parish relief, mildly lowering the odds of a long roll. Should it not, idle curing floors through part of the season leave shore hands without wages, weakly raising the number of names carried on the parish roll.",
+     "numeric": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “The Port Eldin parish poor roll carried more than ninety names through the whole of 1886” would fall, multiplied by 0.5919; should it turn out false, they would rise, multiplied by 1.6896.",
+     "template": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “The Port Eldin parish poor roll carried more than ninety names through the whole of 1886” would fall by a weak factor; should it turn out false, they would rise by a weak factor."
+    }
+   },
+   "source": "n13",
+   "target": "n12"
+  },
+  {
+   "description": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, floors and smokehouses working full through the season leave the firms with ready cash and a close interest in quay arrangements, considerably raising the odds they carried a candidate's costs on their own books. Should it not, idle curing floors in the season thin the firms' takings and loosen their stake in harbour management, substantially cutting the odds of their paying a candidate's whole charges.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, floors and smokehouses working full through the season leave the firms with ready cash and a close interest in quay arrangements, considerably raising the odds they carried a candidate's costs on their own books. Should it not, idle curing floors in the season thin the firms' takings and loosen their stake in harbour management, substantially cutting the odds of their paying a candidate's whole charges.",
+     "numeric": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books” would rise, multiplied by 3.538; should it turn out false, they would fall, multiplied by 0.2826.",
+     "template": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+    }
+   },
+   "source": "n13",
+   "target": "n14"
+  },
+  {
+   "description": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, floors and smokehouses worked to their limit all season need more hands than the standing crews can give, moderately raising the odds of extra season hires. Should it not, floors left idle part of the season can be worked by the standing crews alone, moderately reducing the need to take on seasonal coopers and gutting women.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, floors and smokehouses worked to their limit all season need more hands than the standing crews can give, moderately raising the odds of extra season hires. Should it not, floors left idle part of the season can be worked by the standing crews alone, moderately reducing the need to take on seasonal coopers and gutting women.",
+     "numeric": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews” would rise, multiplied by 2.9233; should it turn out false, they would fall, multiplied by 0.3421.",
+     "template": "Taking “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season”: should it turn out true, the odds of “Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n13",
+   "target": "n15"
+  },
+  {
+   "description": "“A February 1887 gale carried away some sixty feet of the Port Eldin south breakwater parapet, and the harbour trust let a contract that summer to rebuild it” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless. A summer contract to rebuild sixty feet of storm-wrecked south breakwater parapet on its own guarantees that the trust's eighteen eighty-seven expenditure carried a charge outside the regular yearly working of the harbour.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "A summer contract to rebuild sixty feet of storm-wrecked south breakwater parapet on its own guarantees that the trust's eighteen eighty-seven expenditure carried a charge outside the regular yearly working of the harbour.",
+     "numeric": "“A February 1887 gale carried away some sixty feet of the Port Eldin south breakwater parapet, and the harbour trust let a contract that summer to rebuild it” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. With probability 0.0092, that claim holds regardless.",
+     "template": "“A February 1887 gale carried away some sixty feet of the Port Eldin south breakwater parapet, and the harbour trust let a contract that summer to rebuild it” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless."
+    }
+   },
+   "source": "n16",
+   "target": "n17"
+  },
+  {
+   "description": "“At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless. Paying off three quay porters with half a year's wages in lieu of notice, unprovided for in the estimate, on its own guarantees an extraordinary charge in the trust's eighteen eighty-seven expenditure.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Paying off three quay porters with half a year's wages in lieu of notice, unprovided for in the estimate, on its own guarantees an extraordinary charge in the trust's eighteen eighty-seven expenditure.",
+     "numeric": "“At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. With probability 0.0092, that claim holds regardless.",
+     "template": "“At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless."
+    }
+   },
+   "source": "n18",
+   "target": "n17"
+  },
+  {
+   "description": "“The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless. Parliamentary charges for the provisional order application, falling on harbour revenue under a head the estimate left without any sum, on their own guarantee an extraordinary charge outside the harbour's regular yearly working.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Parliamentary charges for the provisional order application, falling on harbour revenue under a head the estimate left without any sum, on their own guarantee an extraordinary charge outside the harbour's regular yearly working.",
+     "numeric": "“The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. With probability 0.0092, that claim holds regardless.",
+     "template": "“The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” is sufficient for “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless."
+    }
+   },
+   "source": "n19",
+   "target": "n17"
+  },
+  {
+   "description": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, a harbourmaster seated by tampered boxes clears the quay of porters to make room for hands of his own, moderately raising the odds of term payoffs left unprovided. Should it not, a harbourmaster returned on a sound count leaves the standing porters in their berths, moderately lowering the odds of wages paid in lieu of notice outside the estimate.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a harbourmaster seated by tampered boxes clears the quay of porters to make room for hands of his own, moderately raising the odds of term payoffs left unprovided. Should it not, a harbourmaster returned on a sound count leaves the standing porters in their berths, moderately lowering the odds of wages paid in lieu of notice outside the estimate.",
+     "numeric": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” would rise, multiplied by 2.2053; should it turn out false, they would fall, multiplied by 0.4534.",
+     "template": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n0",
+   "target": "n18"
+  },
+  {
+   "description": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” would fall by a substantial factor; should it turn out false, they would rise by a substantial factor. Should the cause hold, an election settled by tampered boxes leaves the harbour office in dispute, and the trust withholds instructions for costly parliamentary work, considerably cutting the odds of such an application. Should it not, a poll settled by untouched boxes leaves the harbourmaster's standing unquestioned, so the trust instructs its agents on channel powers freely, substantially raising the odds the order was lodged.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, an election settled by tampered boxes leaves the harbour office in dispute, and the trust withholds instructions for costly parliamentary work, considerably cutting the odds of such an application. Should it not, a poll settled by untouched boxes leaves the harbourmaster's standing unquestioned, so the trust instructs its agents on channel powers freely, substantially raising the odds the order was lodged.",
+     "numeric": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” would fall, multiplied by 0.2529; should it turn out false, they would rise, multiplied by 3.9548.",
+     "template": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” would fall by a substantial factor; should it turn out false, they would rise by a substantial factor."
+    }
+   },
+   "source": "n0",
+   "target": "n19"
+  },
+  {
+   "description": "Given the report on file, the odds of “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments” rise by a moderate factor. Given this, a trade moved in that many tiny separately-consigned loads fits a very wide body of small shippers, so the claim's odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a trade moved in that many tiny separately-consigned loads fits a very wide body of small shippers, so the claim's odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments” rise, multiplied by 2.4189.",
+     "template": "Given the report on file, the odds of “Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments” rise by a moderate factor."
+    }
+   },
+   "source": "n1",
+   "target": "n1-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” fall by a powerful factor. Given this, a printed scale of rates posted for all to read at the quay is just what a trade without private bargaining keeps up, so the claim's odds fall powerfully.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a printed scale of rates posted for all to read at the quay is just what a trade without private bargaining keeps up, so the claim's odds fall powerfully.",
+     "numeric": "Given the report on file, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” fall, multiplied by 0.1779.",
+     "template": "Given the report on file, the odds of “Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published” fall by a powerful factor."
+    }
+   },
+   "source": "n2",
+   "target": "n2-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” fall by a powerful factor. Given this, a three-year agreement of that sort would have gone through a writer's hands for stamping and been entered like the rest, so the claim's odds fall powerfully.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a three-year agreement of that sort would have gone through a writer's hands for stamping and been entered like the rest, so the claim's odds fall powerfully.",
+     "numeric": "Given the report on file, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” fall, multiplied by 0.1775.",
+     "template": "Given the report on file, the odds of “The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll” fall by a powerful factor."
+    }
+   },
+   "source": "n3",
+   "target": "n3-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated” fall by a dramatic factor. Given this, the appeal committee sits only when subjects have been re-rated, and its five-yearly cycle plainly fell in other years, so the claim's odds fall dramatically.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the appeal committee sits only when subjects have been re-rated, and its five-yearly cycle plainly fell in other years, so the claim's odds fall dramatically.",
+     "numeric": "Given the report on file, the odds of “The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated” fall, multiplied by 0.1236.",
+     "template": "Given the report on file, the odds of “The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated” fall by a dramatic factor."
+    }
+   },
+   "source": "n4",
+   "target": "n4-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo” rise by a substantial factor. Given this, a guarantee office words and prices such a bond from how the money actually comes in, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a guarantee office words and prices such a bond from how the money actually comes in, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo” rise, multiplied by 4.9746.",
+     "template": "Given the report on file, the odds of “The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo” rise by a substantial factor."
+    }
+   },
+   "source": "n5",
+   "target": "n5-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary” rise by a moderate factor. Given this, a tax assessment taken on total office income of that size, set against a fixed pay of seventy pounds, raises the claim's odds moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a tax assessment taken on total office income of that size, set against a fixed pay of seventy pounds, raises the claim's odds moderately.",
+     "numeric": "Given the report on file, the odds of “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary” rise, multiplied by 2.8106.",
+     "template": "Given the report on file, the odds of “The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary” rise by a moderate factor."
+    },
+    "issues": [
+     {
+      "id": "I12",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n0"
+     }
+    ]
+   },
+   "source": "n6",
+   "target": "n6-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office” rise by a weak factor. Given this, one set of fittings ordered and carted to that one room sits better with undivided voting, though further fittings could have come from elsewhere, so the claim's odds rise weakly.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, one set of fittings ordered and carted to that one room sits better with undivided voting, though further fittings could have come from elsewhere, so the claim's odds rise weakly.",
+     "numeric": "Given the report on file, the odds of “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office” rise, multiplied by 1.5735.",
+     "template": "Given the report on file, the odds of “All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office” rise by a weak factor."
+    }
+   },
+   "source": "n7",
+   "target": "n7-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling” rise by a dramatic factor. Given this, a stroke entered elector by elector is a tally kept quite apart from the papers themselves, and little else would fill the roll so, so the odds rise dramatically.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a stroke entered elector by elector is a tally kept quite apart from the papers themselves, and little else would fill the roll so, so the odds rise dramatically.",
+     "numeric": "Given the report on file, the odds of “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling” rise, multiplied by 9.3462.",
+     "template": "Given the report on file, the odds of “One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling” rise by a dramatic factor."
+    },
+    "issues": [
+     {
+      "id": "I13",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n7"
+     }
+    ]
+   },
+   "source": "n8",
+   "target": "n8-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” rise by a substantial factor. Given this, with the district's practised association clerks left unbooked that year, the burgh's counting hands must have come from off the roll, so the odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, with the district's practised association clerks left unbooked that year, the burgh's counting hands must have come from off the roll, so the odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” rise, multiplied by 3.8624.",
+     "template": "Given the report on file, the odds of “Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before” rise by a substantial factor."
+    },
+    "issues": [
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n0"
+     }
+    ]
+   },
+   "source": "n9",
+   "target": "n9-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day” rise by a substantial factor. Given this, an unvarying figure across different jobs and different men points to a settled customary day rate rather than separate bargains, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, an unvarying figure across different jobs and different men points to a settled customary day rate rather than separate bargains, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day” rise, multiplied by 4.5714.",
+     "template": "Given the report on file, the odds of “Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day” rise by a substantial factor."
+    }
+   },
+   "source": "n10",
+   "target": "n10-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin burgh's funds stood charged with yearly instalments on a six thousand pound loan raised in 1881 for the burgh's new water supply” rise by a substantial factor. Given this, a fresh yearly levy of that kind is normally imposed to meet repayments on borrowed waterworks money, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a fresh yearly levy of that kind is normally imposed to meet repayments on borrowed waterworks money, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “Port Eldin burgh's funds stood charged with yearly instalments on a six thousand pound loan raised in 1881 for the burgh's new water supply” rise, multiplied by 4.0153.",
+     "template": "Given the report on file, the odds of “Port Eldin burgh's funds stood charged with yearly instalments on a six thousand pound loan raised in 1881 for the burgh's new water supply” rise by a substantial factor."
+    }
+   },
+   "source": "n11",
+   "target": "n11-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Port Eldin parish poor roll carried more than ninety names through the whole of 1886” rise by a moderate factor. Given this, pauper attendance held at that level all year usually goes with a long roll, so the claim's odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, pauper attendance held at that level all year usually goes with a long roll, so the claim's odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “The Port Eldin parish poor roll carried more than ninety names through the whole of 1886” rise, multiplied by 3.2398.",
+     "template": "Given the report on file, the odds of “The Port Eldin parish poor roll carried more than ninety names through the whole of 1886” rise by a moderate factor."
+    }
+   },
+   "source": "n12",
+   "target": "n12-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season” rise by a moderate factor. Given this, such work needs a smokehouse cold and out of use, so its being put off until after the close lifts the claim's odds moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, such work needs a smokehouse cold and out of use, so its being put off until after the close lifts the claim's odds moderately.",
+     "numeric": "Given the report on file, the odds of “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season” rise, multiplied by 2.1329.",
+     "template": "Given the report on file, the odds of “Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season” rise by a moderate factor."
+    }
+   },
+   "source": "n13",
+   "target": "n13-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books” fall by a moderate factor. Given this, a printing account cleared by tradesmen's subscriptions shows charges met from outside sources, so the claim's odds fall moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a printing account cleared by tradesmen's subscriptions shows charges met from outside sources, so the claim's odds fall moderately.",
+     "numeric": "Given the report on file, the odds of “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books” fall, multiplied by 0.3068.",
+     "template": "Given the report on file, the odds of “Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books” fall by a moderate factor."
+    }
+   },
+   "source": "n14",
+   "target": "n14-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews” rise by a weak factor. Given this, a seasonal influx of hired hands is one ready explanation for such lettings, though fishing and building work could fill those beds too, so the claim's odds rise mildly.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a seasonal influx of hired hands is one ready explanation for such lettings, though fishing and building work could fill those beds too, so the claim's odds rise mildly.",
+     "numeric": "Given the report on file, the odds of “Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews” rise, multiplied by 1.4155.",
+     "template": "Given the report on file, the odds of “Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews” rise by a weak factor."
+    },
+    "issues": [
+     {
+      "id": "I10",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n13"
+     }
+    ]
+   },
+   "source": "n15",
+   "target": "n15-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “A February 1887 gale carried away some sixty feet of the Port Eldin south breakwater parapet, and the harbour trust let a contract that summer to rebuild it” rise by a moderate factor. Given this, quarry weighbridge entries of that kind are made for repairing storm-broken masonry, though other harbour works could call for stone, so the claim's odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, quarry weighbridge entries of that kind are made for repairing storm-broken masonry, though other harbour works could call for stone, so the claim's odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “A February 1887 gale carried away some sixty feet of the Port Eldin south breakwater parapet, and the harbour trust let a contract that summer to rebuild it” rise, multiplied by 3.3277.",
+     "template": "Given the report on file, the odds of “A February 1887 gale carried away some sixty feet of the Port Eldin south breakwater parapet, and the harbour trust let a contract that summer to rebuild it” rise by a moderate factor."
+    }
+   },
+   "source": "n16",
+   "target": "n16-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour” rise by a substantial factor. Given this, trusts borrow short in this way when a year's outlays run past what ordinary working receipts cover, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, trusts borrow short in this way when a year's outlays run past what ordinary working receipts cover, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour” rise, multiplied by 3.9699.",
+     "template": "Given the report on file, the odds of “The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour” rise by a substantial factor."
+    }
+   },
+   "source": "n17",
+   "target": "n17-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” rise by a substantial factor. Given this, members off work yet claiming no allowance are commonly men with money already in hand from their late employer, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, members off work yet claiming no allowance are commonly men with money already in hand from their late employer, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” rise, multiplied by 4.4855.",
+     "template": "Given the report on file, the odds of “At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for” rise by a substantial factor."
+    }
+   },
+   "source": "n18",
+   "target": "n18-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” rise by a moderate factor. Given this, plans are deposited at that office only where harbour powers are being pursued, so the claim's odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, plans are deposited at that office only where harbour powers are being pursued, so the claim's odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” rise, multiplied by 2.3556.",
+     "template": "Given the report on file, the odds of “The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum” rise by a moderate factor."
+    },
+    "issues": [
+     {
+      "id": "I11",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n17"
+     }
+    ]
+   },
+   "source": "n19",
+   "target": "n19-ve"
+  }
+ ],
+ "format": "probability-flow/causal-graph",
+ "hypothesis": "n0",
+ "metadata": {
+  "generator": "probability_flow.generation",
+  "generator_commit": "4265c29",
+  "generator_version": "1.4.3",
+  "seed": 437,
+  "setting": "A nine-vote upset for harbourmaster sends Port Eldin's audit commission into the warehouse of ballot boxes, sorting clerical slop from the fingerprints of design."
+ },
+ "name": "generated/437",
+ "produced_by": {},
+ "variables": [
+  {
+   "description": "This is the question in dispute. The setting: A nine-vote upset for harbourmaster sends Port Eldin's audit commission into the warehouse of ballot boxes, sorting clerical slop from the fingerprints of design. Before anything else is revealed, it is very unlikely to be true, but is possible. Close burgh polls are usually settled by miscounting, spoiled papers and tired clerks rather than deliberate interference with the boxes, so this starts out very unlikely.",
+   "id": "n0",
+   "metadata": {
+    "cluster": "H",
+    "decorations": {
+     "fuzzy": "Close burgh polls are usually settled by miscounting, spoiled papers and tired clerks rather than deliberate interference with the boxes, so this starts out very unlikely.",
+     "numeric": "This is the question in dispute. The setting: A nine-vote upset for harbourmaster sends Port Eldin's audit commission into the warehouse of ballot boxes, sorting clerical slop from the fingerprints of design. Before anything else is revealed, it has a probability of 0.0969 of being true.",
+     "template": "This is the question in dispute. The setting: A nine-vote upset for harbourmaster sends Port Eldin's audit commission into the warehouse of ballot boxes, sorting clerical slop from the fingerprints of design. Before anything else is revealed, it is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "The Port Eldin harbourmaster election was decided by tampered ballot boxes"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Some small coastal ports did handle a great scatter of petty shippers, others a few bulk traders; this has a roughly even chance of being the pattern here.",
+   "id": "n1",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Some small coastal ports did handle a great scatter of petty shippers, others a few bulk traders; this has a roughly even chance of being the pattern here.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4946 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I3",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n13 and n1 share an unstated fact: The unstated shared condition of a sustained 1880s surge in cargo/fish landings at Port Eldin — the same supply volume that keeps every curing floor and smokehouse occupied all season is what a 400-shipper small-parcel trade describes."
+     },
+     {
+      "id": "I4",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n8 and n1 share an unstated fact: Shared unstated condition: the scale of Port Eldin's harbour trade, which fixes both the number of distinct shippers and the size of the harbour-user electorate counted at the poll"
+     }
+    ]
+   },
+   "name": "Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is likely to be true. At open quays of this period lighterage was usually haggled cargo by cargo, with no tariff posted; that makes this likely from the outset.",
+   "id": "n2",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "At open quays of this period lighterage was usually haggled cargo by cargo, with no tariff posted; that makes this likely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.721 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is likely to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Lightermen's societies seldom bound themselves to a harbour trust by a fixed multi-year agreement, and the named Whitsunday term narrows it further; this is very unlikely at the start.",
+   "id": "n3",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Lightermen's societies seldom bound themselves to a harbour trust by a fixed multi-year agreement, and the named Whitsunday term narrows it further; this is very unlikely at the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0916 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "The Eldin Lighterage Society bound itself to the Port Eldin harbour trust by a three-year agreement at the Whitsunday following the 1886 harbourmaster poll."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. District assessors re-valued on their own cycles, and shore berths were often left out of a lighterage re-rating; the particular year makes this unlikely going in.",
+   "id": "n4",
+   "metadata": {
+    "cluster": "0.0",
+    "decorations": {
+     "fuzzy": "District assessors re-valued on their own cycles, and shore berths were often left out of a lighterage re-rating; the particular year makes this unlikely going in.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.2164 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.0
+   },
+   "name": "The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Harbour trusts of that period normally billed by account and receipt through an office, not coin taken at the quayside, which makes this very unlikely from the start.",
+   "id": "n5",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Harbour trusts of that period normally billed by account and receipt through an office, not coin taken at the quayside, which makes this very unlikely from the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.1011 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Poundage on dues sometimes swelled far past an officer's fixed salary and sometimes barely matched it, depending on the traffic; so this has an even chance going in.",
+   "id": "n6",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Poundage on dues sometimes swelled far past an officer's fixed salary and sometimes barely matched it, depending on the traffic; so this has an even chance going in.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4179 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n13 known either way, n14 informs n6: If the harbourmaster's poundage made the office worth several times its salary, outside firms had a clear money motive to bankroll a challenger's whole election charges; absent such value, such outlay by the curing houses is less likely."
+     },
+     {
+      "id": "I5",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n13 and n6 share an unstated fact: The unstated 1886 boom in Port Eldin landings/harbour traffic volume — the common driver of both full curing capacity and the inflated dues poundage"
+     },
+     {
+      "id": "I7",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n15 and n6 share an unstated fact: The unstated magnitude of the 1886 Port Eldin season — the same volume of landings/harbour traffic that both drives curing-house seasonal hiring and inflates harbour dues on which the harbourmaster's poundage is levied"
+     },
+     {
+      "id": "I12",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n0"
+     }
+    ]
+   },
+   "name": "The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Burgh polls of this period were commonly split across two or three stations by district, with a public hall or school used rather than a harbour office, so this starts out unlikely.",
+   "id": "n7",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Burgh polls of this period were commonly split across two or three stations by district, with a public hall or school used rather than a harbour office, so this starts out unlikely.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3333 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. A harbourmaster contest in a small port would normally draw a few hundred papers at most, which makes a tally this large very unlikely going in.",
+   "id": "n8",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "A harbourmaster contest in a small port would normally draw a few hundred papers at most, which makes a tally this large very unlikely going in.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0192 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I4",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n8 and n1 share an unstated fact: Shared unstated condition: the scale of Port Eldin's harbour trade, which fixes both the number of distinct shippers and the size of the harbour-user electorate counted at the poll"
+     },
+     {
+      "id": "I6",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n8 and n13 share an unstated fact: Port Eldin's finite 1886 working population / polling-day labour availability"
+     },
+     {
+      "id": "I13",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n7"
+     }
+    ]
+   },
+   "name": "One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is likely to be true. Returning officers in small burghs usually hired a few casual hands for counting night, and such temporary help rarely had any prior count behind them; this looks likely going in.",
+   "id": "n9",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Returning officers in small burghs usually hired a few casual hands for counting night, and such temporary help rarely had any prior count behind them; this looks likely going in.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.75 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is likely to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I8",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n9 and n15 share an unstated fact: Port Eldin's single 1886 casual-labour pool — the unstated bumper curing season drawing off experienced local hands, leaving the returning officer day-fee novices"
+     },
+     {
+      "id": "I14",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n0"
+     }
+    ]
+   },
+   "name": "Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Occasional burgh clerical work was more often paid by the hour or by the job than at one flat daily figure; this is unlikely from the outset.",
+   "id": "n10",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Occasional burgh clerical work was more often paid by the hour or by the job than at one flat daily figure; this is unlikely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.2895 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Many burghs borrowed for waterworks in those years and many managed without; this has an even chance of holding here.",
+   "id": "n11",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Many burghs borrowed for waterworks in those years and many managed without; this has an even chance of holding here.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4516 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "Port Eldin burgh's funds stood charged with yearly instalments on a six thousand pound loan raised in 1881 for the burgh's new water supply."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Parish poor rolls in a burgh this size usually held a few dozen names, and they rose and fell month by month rather than staying high all year; this is very unlikely from the outset.",
+   "id": "n12",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "Parish poor rolls in a burgh this size usually held a few dozen names, and they rose and fell month by month rather than staying high all year; this is very unlikely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0877 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "The Port Eldin parish poor roll carried more than ninety names through the whole of 1886."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Curing work rose and fell with the catch, and a whole season without one floor standing quiet is a strong thing to claim; this is unlikely at the start.",
+   "id": "n13",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "Curing work rose and fell with the catch, and a whole season without one floor standing quiet is a strong thing to claim; this is unlikely at the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.1762 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I3",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n13 and n1 share an unstated fact: The unstated shared condition of a sustained 1880s surge in cargo/fish landings at Port Eldin — the same supply volume that keeps every curing floor and smokehouse occupied all season is what a 400-shipper small-parcel trade describes."
+     },
+     {
+      "id": "I5",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n13 and n6 share an unstated fact: The unstated 1886 boom in Port Eldin landings/harbour traffic volume — the common driver of both full curing capacity and the inflated dues poundage"
+     },
+     {
+      "id": "I6",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n8 and n13 share an unstated fact: Port Eldin's finite 1886 working population / polling-day labour availability"
+     }
+    ]
+   },
+   "name": "Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. A burgh candidate's expenses were sometimes carried wholly by local trading firms, sometimes out of his own pocket or a subscription among friends; this is as likely as not.",
+   "id": "n14",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "A burgh candidate's expenses were sometimes carried wholly by local trading firms, sometimes out of his own pocket or a subscription among friends; this is as likely as not.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.5079 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n13 known either way, n15 informs n14: Taking on forty extra hands on season articles marks a flush 1886 for the two firms, making it likelier they had the means to meet the challenger's whole election charges from their own funds."
+     },
+     {
+      "id": "I2",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n13 known either way, n14 informs n6: If the harbourmaster's poundage made the office worth several times its salary, outside firms had a clear money motive to bankroll a challenger's whole election charges; absent such value, such outlay by the curing houses is less likely."
+     }
+    ]
+   },
+   "name": "Port Eldin's two curing houses met the challenger's whole election charges at the 1886 harbourmaster poll out of the firms' own books."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Curing firms did take on seasonal hands, but forty between two houses, above standing crews, is a big figure for a port this size; this is unlikely going in.",
+   "id": "n15",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "Curing firms did take on seasonal hands, but forty between two houses, above standing crews, is a big figure for a port this size; this is unlikely going in.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3673 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n13 known either way, n15 informs n14: Taking on forty extra hands on season articles marks a flush 1886 for the two firms, making it likelier they had the means to meet the challenger's whole election charges from their own funds."
+     },
+     {
+      "id": "I7",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n15 and n6 share an unstated fact: The unstated magnitude of the 1886 Port Eldin season — the same volume of landings/harbour traffic that both drives curing-house seasonal hiring and inflates harbour dues on which the harbourmaster's poundage is levied"
+     },
+     {
+      "id": "I8",
+      "kind": "cross_strand_coupling",
+      "status": "unresolved",
+      "summary": "n9 and n15 share an unstated fact: Port Eldin's single 1886 casual-labour pool — the unstated bumper curing season drawing off experienced local hands, leaving the returning officer day-fee novices"
+     },
+     {
+      "id": "I10",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n13"
+     }
+    ]
+   },
+   "name": "Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Winter gales damaged breakwaters often enough, but a named stretch lost in one month, with a rebuilding contract let the same summer, is a narrow thing; this is unlikely from the outset.",
+   "id": "n16",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "Winter gales damaged breakwaters often enough, but a named stretch lost in one month, with a rebuilding contract let the same summer, is a narrow thing; this is unlikely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3587 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "A February 1887 gale carried away some sixty feet of the Port Eldin south breakwater parapet, and the harbour trust let a contract that summer to rebuild it."
+  },
+  {
+   "definitional": true,
+   "description": "Before anything else in the case is revealed, this claim is very likely to be true. Harbour trust accounts of that period almost always carried something outside the ordinary year's working, whether repairs, legal costs or odd payments, so this is very likely at the start.",
+   "id": "n17",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "Harbour trust accounts of that period almost always carried something outside the ordinary year's working, whether repairs, legal costs or odd payments, so this is very likely at the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.8761 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very likely to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I9",
+      "kind": "definition_misfit",
+      "status": "unresolved",
+      "summary": "n17's parts do not fit its rule: the parts together: with every part as stated the whole is still open"
+     }
+    ]
+   },
+   "name": "The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Paying off quay hands with wages in lieu of notice was a common enough step at a term day, and as often it was not done at all; this stands at an even chance.",
+   "id": "n18",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "Paying off quay hands with wages in lieu of notice was a common enough step at a term day, and as often it was not done at all; this stands at an even chance.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4827 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Provisional order applications for deepening powers were costly undertakings that small trusts rarely began, and the unprovided head narrows it further; going in, this is very unlikely.",
+   "id": "n19",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "Provisional order applications for deepening powers were costly undertakings that small trusts rarely began, and the unprovided head narrows it further; going in, this is very unlikely.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0459 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I11",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n17"
+     }
+    ]
+   },
+   "name": "The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum."
+  },
+  {
+   "evidence_for": "n1",
+   "id": "n1-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "The quay porters' barrow-hire tickets for the 1880s run to thousands of separate hires a year, most for a crate or two carried to a different consignee.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n2",
+   "id": "n2-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "A printed scale of lighterage rates by the ton, headed for Port Eldin's outer quay and dated 1886, hangs framed on that notice board.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n3",
+   "id": "n3-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "Caddell's register of deeds brought in for stamping lists every writ presented at that Whitsunday term, with nothing between the lightermen and the Port Eldin harbour trust.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n4",
+   "id": "n4-ve",
+   "metadata": {
+    "cluster": "0.0"
+   },
+   "name": "The committee's sederunt book shows its five-yearly sittings on lighterage and shore subjects held in 1885 and again in 1890, with no sitting called in 1887.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n5",
+   "id": "n5-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "The association's fidelity bond on the Port Eldin harbour trust's dues collector is written and premium-rated for a man receiving money out of doors at the ship's side.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n6",
+   "id": "n6-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "The surveyor's 1886 assessment on the Port Eldin harbourmaster enters the whole yearly emoluments of his office at upwards of two hundred and thirty pounds.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n7",
+   "id": "n7-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "The joiner's account to Port Eldin burgh for the 1886 harbourmaster poll charges for one voting screen and one trestle table, carted to the harbour office.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n8",
+   "id": "n8-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "The registration clerk's 1886 roll carries a pencil stroke against each elector who came forward on poll day, the struck names filling all but a small remainder of a roll of some sixteen hundred.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n9",
+   "id": "n9-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "The association's roll, which enters each member's engagements year by year, shows its Port Eldin members' columns blank for 1886, with no burgh work booked against any of them.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n10",
+   "id": "n10-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "Every entry in the cash book for casual office help over several years stands at one and the same sum, whatever the task or the man engaged.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n11",
+   "id": "n11-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "The notices carry a separate water assessment, absent before 1881 and appearing on every notice in the same column each year thereafter.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n12",
+   "id": "n12-ve",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "Begg's visiting book records calls on pauper patients in every month of 1886, his quarterly claims for such attendance never falling off.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n13",
+   "id": "n13-ve",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "Keir's order book enters sweeping and limewashing of both Port Eldin curing houses' smokehouse flues once before the 1886 season opened and once after its close, with no call between.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n14",
+   "id": "n14-ve",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "The Crosshaven Press bill for the challenger's 1886 handbills and posters is receipted as settled by a subscription list of small sums from quay tradesmen.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n15",
+   "id": "n15-ve",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "The Shore Street model lodging house register for 1886 shows a block of beds let by the week, spring to autumn, to incomers from outside the parish.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n16",
+   "id": "n16-ve",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "Ardgour quarry's weighbridge book enters cartloads of dressed coping stone and rubble sent out to Port Eldin harbour over several weeks of 1887.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n17",
+   "id": "n17-ve",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "The company's loan ledger records a temporary advance taken in 1887 by the Port Eldin harbour trust's treasurer on the security of harbour revenue.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n18",
+   "id": "n18-ve",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "The society's benefit book shows three quay porter members entered as out of employment at the 1887 term, none of them drawing the out-of-work allowance.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n19",
+   "id": "n19-ve",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "The Private Bill Office deposit register enters plans and sections for the deepening of the Port Eldin approach channel, received in late 1887 from the Port Eldin harbour trust.",
+   "observed": true
+  }
+ ],
+ "version": "1.4.3"
+}

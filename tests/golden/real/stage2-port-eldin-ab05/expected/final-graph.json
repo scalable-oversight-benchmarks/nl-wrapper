@@ -1,0 +1,1900 @@
+{
+ "cpds": [
+  {
+   "cpd": {
+    "baseline": 0.024145485862305957,
+    "parents": [
+     "n6",
+     "n7",
+     "n9",
+     "n14"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n14": 1.1028459013854597,
+     "n6": 0.8761896386723007,
+     "n7": 1.1511095587403808,
+     "n9": 1.1021295663623054
+    }
+   },
+   "variable": "n0"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.5053733055588717,
+     0.4946266944411283
+    ],
+    "type": "table"
+   },
+   "variable": "n1"
+  },
+  {
+   "cpd": {
+    "baseline": 0.2118006547934992,
+    "parents": [
+     "n1",
+     "n5"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n1": 3.6193511333019184,
+     "n5": 2.9119770319541547
+    }
+   },
+   "variable": "n2"
+  },
+  {
+   "cpd": {
+    "baseline": 0.07883241084201888,
+    "gates": [
+     {
+      "modulates": "n2",
+      "source": "n4",
+      "weight_when_gated": 0.27862639389823673
+     }
+    ],
+    "parents": [
+     "n0",
+     "n2",
+     "n4"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n0": -1.4569928342673375,
+     "n2": 1.9294897064234122,
+     "n4": 0.0
+    }
+   },
+   "variable": "n3"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.7835697654180029,
+     0.2164302345819971
+    ],
+    "type": "table"
+   },
+   "variable": "n4"
+  },
+  {
+   "cpd": {
+    "baseline": 0.03706309011678867,
+    "parents": [
+     "n1"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n1": 3.094873009451369
+    }
+   },
+   "variable": "n5"
+  },
+  {
+   "cpd": {
+    "baseline": 0.29518272115863614,
+    "parents": [
+     "n5"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n5": 1.5547113046407892
+    }
+   },
+   "variable": "n6"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.6667310124947786,
+     0.3332689875052214
+    ],
+    "type": "table"
+   },
+   "variable": "n7"
+  },
+  {
+   "cpd": {
+    "baseline": 0.046547339831994924,
+    "parents": [
+     "n7"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n7": -2.6387168098443414
+    }
+   },
+   "variable": "n8"
+  },
+  {
+   "cpd": {
+    "baseline": 0.28554234518774635,
+    "parents": [
+     "n8",
+     "n10"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n10": 2.764701311725667,
+     "n8": 3.052124099618116
+    }
+   },
+   "variable": "n9"
+  },
+  {
+   "cpd": {
+    "baseline": 0.1911101540644351,
+    "parents": [
+     "n11"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n11": 1.5724676729706515
+    }
+   },
+   "variable": "n10"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.5484056959974468,
+     0.4515943040025532
+    ],
+    "type": "table"
+   },
+   "variable": "n11"
+  },
+  {
+   "cpd": {
+    "baseline": 0.139664611139434,
+    "parents": [
+     "n13"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n13": -1.5133617571588223
+    }
+   },
+   "variable": "n12"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.8237977793592552,
+     0.17620222064074478
+    ],
+    "type": "table"
+   },
+   "variable": "n13"
+  },
+  {
+   "cpd": {
+    "baseline": 0.22581648096455378,
+    "parents": [
+     "n13"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n13": 3.6458353343425505
+    }
+   },
+   "variable": "n14"
+  },
+  {
+   "cpd": {
+    "baseline": 0.1656634577095029,
+    "parents": [
+     "n13"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n13": 3.095177121339322
+    }
+   },
+   "variable": "n15"
+  },
+  {
+   "cpd": {
+    "parents": [],
+    "rows": [
+     0.64126175754169,
+     0.35873824245831
+    ],
+    "type": "table"
+   },
+   "variable": "n16"
+  },
+  {
+   "cpd": {
+    "constituents": [
+     {
+      "node": "n16"
+     },
+     {
+      "node": "n18"
+     },
+     {
+      "node": "n19"
+     }
+    ],
+    "leak": 0.009192301948189522,
+    "operator": "or",
+    "type": "logical"
+   },
+   "variable": "n17"
+  },
+  {
+   "cpd": {
+    "baseline": 0.297311548043323,
+    "parents": [
+     "n0"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n0": 2.281969614041638
+    }
+   },
+   "variable": "n18"
+  },
+  {
+   "cpd": {
+    "baseline": 0.15989377511841543,
+    "parents": [
+     "n0"
+    ],
+    "type": "independent_evidence",
+    "weights": {
+     "n0": -3.967174122086277
+    }
+   },
+   "variable": "n19"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n1"
+    ],
+    "rows": [
+     [
+      0.8740403400248952,
+      0.12595965997510486
+     ],
+     [
+      0.6953190659941176,
+      0.30468093400588236
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n1-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n2"
+    ],
+    "rows": [
+     [
+      0.9625924476449282,
+      0.03740755235507176
+     ],
+     [
+      0.9933437863097434,
+      0.006656213690256558
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n2-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n3"
+    ],
+    "rows": [
+     [
+      0.6741242684174291,
+      0.3258757315825709
+     ],
+     [
+      0.9421718161987009,
+      0.0578281838012991
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n3-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n4"
+    ],
+    "rows": [
+     [
+      0.8438084461868762,
+      0.15619155381312383
+     ],
+     [
+      0.9806886817165359,
+      0.01931131828346412
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n4-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n5"
+    ],
+    "rows": [
+     [
+      0.8009882352941401,
+      0.19901176470585988
+     ],
+     [
+      0.01000000000000012,
+      0.9899999999999999
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n5-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n6"
+    ],
+    "rows": [
+     [
+      0.8566284249862074,
+      0.14337157501379263
+     ],
+     [
+      0.5970403496900207,
+      0.40295965030997927
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n6-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n7"
+    ],
+    "rows": [
+     [
+      0.7390891195414659,
+      0.2609108804585341
+     ],
+     [
+      0.5894470029135892,
+      0.41055299708641074
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n7-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n8"
+    ],
+    "rows": [
+     [
+      0.8940745658584563,
+      0.1059254341415437
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n8-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n9"
+    ],
+    "rows": [
+     [
+      0.7952194354344923,
+      0.20478056456550778
+     ],
+     [
+      0.20905355147137106,
+      0.7909464485286289
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n9-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n10"
+    ],
+    "rows": [
+     [
+      0.7834361819876412,
+      0.21656381801235886
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n10-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n11"
+    ],
+    "rows": [
+     [
+      0.7534419998381825,
+      0.24655800016181745
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n11-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n12"
+    ],
+    "rows": [
+     [
+      0.9760663851292818,
+      0.02393361487071824
+     ],
+     [
+      0.9224598663189019,
+      0.07754013368109812
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n12-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n13"
+    ],
+    "rows": [
+     [
+      0.8627667311078974,
+      0.1372332688921026
+     ],
+     [
+      0.7072948664179229,
+      0.29270513358207706
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n13-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n14"
+    ],
+    "rows": [
+     [
+      0.8237284709525171,
+      0.17627152904748292
+     ],
+     [
+      0.9459168165023235,
+      0.054083183497676504
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n14-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n15"
+    ],
+    "rows": [
+     [
+      0.9176340658698883,
+      0.08236593413011176
+     ],
+     [
+      0.8834135709625968,
+      0.11658642903740328
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n15-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n16"
+    ],
+    "rows": [
+     [
+      0.7025011430190449,
+      0.2974988569809551
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n16-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n17"
+    ],
+    "rows": [
+     [
+      0.7506256126679927,
+      0.2493743873320074
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n17-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n18"
+    ],
+    "rows": [
+     [
+      0.779290940370396,
+      0.22070905962960397
+     ],
+     [
+      0.010000000000000009,
+      0.99
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n18-ve"
+  },
+  {
+   "cpd": {
+    "parents": [
+     "n19"
+    ],
+    "rows": [
+     [
+      0.8405923952460258,
+      0.1594076047539742
+     ],
+     [
+      0.6244931653026919,
+      0.375506834697308
+     ]
+    ],
+    "type": "table"
+   },
+   "variable": "n19-ve"
+  }
+ ],
+ "edges": [
+  {
+   "description": "Taking “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a faint factor; should it turn out false, they would fall by a faint factor. Should the cause hold, one agent drawing up both men's election business leaves no rival hand to question the arrangements, a slight push toward interference settling the contest. Should it not, separate agents for each man each pick at the other's paperwork and arrangements, very slightly lowering the chance meddling decided it.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, one agent drawing up both men's election business leaves no rival hand to question the arrangements, a slight push toward interference settling the contest. Should it not, separate agents for each man each pick at the other's paperwork and arrangements, very slightly lowering the chance meddling decided it.",
+     "numeric": "Taking “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise, multiplied by 1.3548; should it turn out false, they would fall, multiplied by 0.7381.",
+     "template": "Taking “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a faint factor; should it turn out false, they would fall by a faint factor."
+    },
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "cause_order",
+      "status": "unresolved",
+      "summary": "n6 (faint) read as moving n0 more than n14 (weak): A paid tie to a towage firm only supplies motive and says nothing about the boxes, while a single agent for both candidates removes the adversarial check that normally prevents tampering."
+     }
+    ]
+   },
+   "source": "n6",
+   "target": "n0"
+  },
+  {
+   "description": "Taking “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, papers lodged days ahead sit in store with no voters present at the boxes, mildly raising the chance interference settled the contest. Should it not, electors marking papers at a station fill the boxes under watch on the day, weakly lowering the chance tampering decided it.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, papers lodged days ahead sit in store with no voters present at the boxes, mildly raising the chance interference settled the contest. Should it not, electors marking papers at a station fill the boxes under watch on the day, weakly lowering the chance tampering decided it.",
+     "numeric": "Taking “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise, multiplied by 1.4903; should it turn out false, they would fall, multiplied by 0.671.",
+     "template": "Taking “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n7",
+   "target": "n0"
+  },
+  {
+   "description": "Taking “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, boxes in the charge of one unaccompanied man leave the seals unwatched by any second person, mildly raising the chance interference settled the contest. Should it not, boxes brought in company, with others beside them from lifting to delivery, keep each handler in view, weakly lowering the chance tampering decided it.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, boxes in the charge of one unaccompanied man leave the seals unwatched by any second person, mildly raising the chance interference settled the contest. Should it not, boxes brought in company, with others beside them from lifting to delivery, keep each handler in view, weakly lowering the chance tampering decided it.",
+     "numeric": "Taking “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise, multiplied by 1.4652; should it turn out false, they would fall, multiplied by 0.6825.",
+     "template": "Taking “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n9",
+   "target": "n0"
+  },
+  {
+   "description": "Taking “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, a candidate on the towage company's pay stands to win berth allotment for its tugs, a mild push toward interfering with the boxes. Should it not, neither man drawing wages from a firm working the basin leaves the office without that private gain to buy, weakly lowering the chance the boxes were meddled with.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a candidate on the towage company's pay stands to win berth allotment for its tugs, a mild push toward interfering with the boxes. Should it not, neither man drawing wages from a firm working the basin leaves the office without that private gain to buy, weakly lowering the chance the boxes were meddled with.",
+     "numeric": "Taking “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise, multiplied by 1.4655; should it turn out false, they would fall, multiplied by 0.6823.",
+     "template": "Taking “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted”: should it turn out true, the odds of “The Port Eldin harbourmaster election was decided by tampered ballot boxes” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    },
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "cause_order",
+      "status": "unresolved",
+      "summary": "n6 (faint) read as moving n0 more than n14 (weak): A paid tie to a towage firm only supplies motive and says nothing about the boxes, while a single agent for both candidates removes the adversarial check that normally prevents tampering."
+     }
+    ]
+   },
+   "source": "n14",
+   "target": "n0"
+  },
+  {
+   "description": "Taking “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund”: should it turn out true, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, a fund that thin pays for carting and clearing stores only once a year, considerably raising the chance of a single Whitsunday clearance. Should it not, an ample fund meets the cost of clearing the clerk's stores at every term as paper accumulates, substantially lowering the chance of one yearly clearance.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a fund that thin pays for carting and clearing stores only once a year, considerably raising the chance of a single Whitsunday clearance. Should it not, an ample fund meets the cost of clearing the clerk's stores at every term as paper accumulates, substantially lowering the chance of one yearly clearance.",
+     "numeric": "Taking “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund”: should it turn out true, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” would rise, multiplied by 3.5056; should it turn out false, they would fall, multiplied by 0.2853.",
+     "template": "Taking “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund”: should it turn out true, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+    },
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "cause_order",
+      "status": "unresolved",
+      "summary": "n5 (moderate) read as moving n2 more than n1 (substantial): n5 puts the stores in a private office run as a side-line, nearly dictating casual once-a-term clearing; n1 is only a distant budget condition."
+     }
+    ]
+   },
+   "source": "n1",
+   "target": "n2"
+  },
+  {
+   "description": "Taking “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office”: should it turn out true, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, a clerkship run as a side-line of a private office gets store-clearing attention once a year at term time, moderately raising the chance of a single Whitsunday clearance. Should it not, a clerkship staffed as proper burgh work keeps hands free to clear waste paper whenever it piles up, moderately lowering the chance of one yearly clearance.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a clerkship run as a side-line of a private office gets store-clearing attention once a year at term time, moderately raising the chance of a single Whitsunday clearance. Should it not, a clerkship staffed as proper burgh work keeps hands free to clear waste paper whenever it piles up, moderately lowering the chance of one yearly clearance.",
+     "numeric": "Taking “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office”: should it turn out true, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” would rise, multiplied by 2.7434; should it turn out false, they would fall, multiplied by 0.3645.",
+     "template": "Taking “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office”: should it turn out true, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    },
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "cause_order",
+      "status": "unresolved",
+      "summary": "n5 (moderate) read as moving n2 more than n1 (substantial): n5 puts the stores in a private office run as a side-line, nearly dictating casual once-a-term clearing; n1 is only a distant budget condition."
+     }
+    ]
+   },
+   "source": "n5",
+   "target": "n2"
+  },
+  {
+   "description": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would fall by a weak factor; should it turn out false, they would rise by a weak factor. Should the cause hold, a contest settled by interference with the boxes brings pressure to hold the papers back under lock, mildly lowering the chance they had left the clerk's keeping by summer. Should it not, a contest settled by honest counting raises no call to hold the papers back, so they are let go in the usual way, weakly raising that chance.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a contest settled by interference with the boxes brings pressure to hold the papers back under lock, mildly lowering the chance they had left the clerk's keeping by summer. Should it not, a contest settled by honest counting raises no call to hold the papers back, so they are let go in the usual way, weakly raising that chance.",
+     "numeric": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would fall, multiplied by 0.6035; should it turn out false, they would rise, multiplied by 1.6569.",
+     "template": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would fall by a weak factor; should it turn out false, they would rise by a weak factor."
+    },
+    "issues": [
+     {
+      "id": "I3",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "The account's mechanism relies on what claim(s) n2 state"
+     },
+     {
+      "id": "I14",
+      "kind": "necessity_words",
+      "status": "unresolved",
+      "summary": "If_false (weak) says 'no call to' — near-certainty wording under a weak link"
+     }
+    ]
+   },
+   "source": "n0",
+   "target": "n3"
+  },
+  {
+   "description": "Taking “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, one yearly turn-out of waste stationery and spent poll stores at the Whitsunday term carries the poll papers off before the summer, mildly raising that chance. Should it not, clearances falling at other times leave the spent poll stores stacked in the clerk's charge through the term, weakly lowering the chance they had gone.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, one yearly turn-out of waste stationery and spent poll stores at the Whitsunday term carries the poll papers off before the summer, mildly raising that chance. Should it not, clearances falling at other times leave the spent poll stores stacked in the clerk's charge through the term, weakly lowering the chance they had gone.",
+     "numeric": "Taking “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would rise, multiplied by 1.9517; should it turn out false, they would fall, multiplied by 0.5124.",
+     "template": "Taking “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n2",
+   "target": "n3"
+  },
+  {
+   "description": "While “The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it” holds, the link is weakened. Taking “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would rise by a faint factor; should it turn out false, they would fall by a faint factor. While “The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it” holds, should “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” hold, the yearly clearing lifts the odds of the papers being gone only slightly, since poll stores kept in chests and locked cases were left where they sat. Should it not, the odds of the papers being gone fall very slightly, because the carter would have passed over the boxed poll stores in any case.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "While “The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it” holds, should “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” hold, the yearly clearing lifts the odds of the papers being gone only slightly, since poll stores kept in chests and locked cases were left where they sat. Should it not, the odds of the papers being gone fall very slightly, because the carter would have passed over the boxed poll stores in any case.",
+     "numeric": "While “The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it” holds, the link is weakened. Taking “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would rise, multiplied by 1.1014; should it turn out false, they would fall, multiplied by 0.908.",
+     "template": "While “The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it” holds, the link is weakened. Taking “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term”: should it turn out true, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” would rise by a faint factor; should it turn out false, they would fall by a faint factor."
+    }
+   },
+   "source": "n4",
+   "target": "n3"
+  },
+  {
+   "description": "Taking “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund”: should it turn out true, the odds of “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, a fund of that size affords only small fees, so the burgh's work and clerkship are taken on as spare-time additions to a private practice, moderately raising that chance. Should it not, ampler means for legal charges pay a proper salary for burgh business and the clerkship, drawing the work out of a private office side-line and moderately lowering that chance.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a fund of that size affords only small fees, so the burgh's work and clerkship are taken on as spare-time additions to a private practice, moderately raising that chance. Should it not, ampler means for legal charges pay a proper salary for burgh business and the clerkship, drawing the work out of a private office side-line and moderately lowering that chance.",
+     "numeric": "Taking “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund”: should it turn out true, the odds of “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office” would rise, multiplied by 2.923; should it turn out false, they would fall, multiplied by 0.3421.",
+     "template": "Taking “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund”: should it turn out true, the odds of “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n1",
+   "target": "n5"
+  },
+  {
+   "description": "Taking “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office”: should it turn out true, the odds of “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, with one practitioner handling the burgh's work and the clerkship from his own office, both candidates have him to turn to, mildly raising the chance he did both sides' election business. Should it not, the town's legal work being spread beyond a single side-line office leaves each candidate a separate man to instruct, weakly lowering the chance one agent served both.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, with one practitioner handling the burgh's work and the clerkship from his own office, both candidates have him to turn to, mildly raising the chance he did both sides' election business. Should it not, the town's legal work being spread beyond a single side-line office leaves each candidate a separate man to instruct, weakly lowering the chance one agent served both.",
+     "numeric": "Taking “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office”: should it turn out true, the odds of “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster” would rise, multiplied by 1.714; should it turn out false, they would fall, multiplied by 0.5834.",
+     "template": "Taking “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office”: should it turn out true, the odds of “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n5",
+   "target": "n6"
+  },
+  {
+   "description": "Taking “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers”: should it turn out true, the odds of “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor. Should the cause hold, a poll taken wholly on papers lodged beforehand calls for no voting room at all, moderately lowering the chance a hall was borrowed on the Links. Should it not, electors coming in person to mark papers need a room hired for the day, moderately raising the chance a lent hall a mile out served.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a poll taken wholly on papers lodged beforehand calls for no voting room at all, moderately lowering the chance a hall was borrowed on the Links. Should it not, electors coming in person to mark papers need a room hired for the day, moderately raising the chance a lent hall a mile out served.",
+     "numeric": "Taking “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers”: should it turn out true, the odds of “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held” would fall, multiplied by 0.4007; should it turn out false, they would rise, multiplied by 2.4956.",
+     "template": "Taking “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers”: should it turn out true, the odds of “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held” would fall by a moderate factor; should it turn out false, they would rise by a moderate factor."
+    },
+    "issues": [
+     {
+      "id": "I13",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Y is a standing venue arrangement — which hall was lent and how far it sat from the town house — unaffected by whether the votes came in by proxy."
+     }
+    ]
+   },
+   "source": "n7",
+   "target": "n8"
+  },
+  {
+   "description": "Taking “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held”: should it turn out true, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, a mile of road between polling hall and count forces the boxes to be carried through the streets, moderately raising the chance one man wheeled them alone. Should it not, polling in the same building as the count leaves the boxes to be handed straight across, moderately lowering the chance of a lone handcart journey.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a mile of road between polling hall and count forces the boxes to be carried through the streets, moderately raising the chance one man wheeled them alone. Should it not, polling in the same building as the count leaves the boxes to be handed straight across, moderately lowering the chance of a lone handcart journey.",
+     "numeric": "Taking “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held”: should it turn out true, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” would rise, multiplied by 2.88; should it turn out false, they would fall, multiplied by 0.3472.",
+     "template": "Taking “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held”: should it turn out true, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n8",
+   "target": "n9"
+  },
+  {
+   "description": "Taking “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store”: should it turn out true, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, a corps resting on one salaried man lodged at the store turns out no squad for poll-day escort work, so moderately better odds the boxes went with a single pusher. Should it not, without a paid man kept at the store the corps depends on its members turning out in numbers, and such hands are readily lent for carrying duty, moderately lowering the chance one man travelled with the boxes alone.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a corps resting on one salaried man lodged at the store turns out no squad for poll-day escort work, so moderately better odds the boxes went with a single pusher. Should it not, without a paid man kept at the store the corps depends on its members turning out in numbers, and such hands are readily lent for carrying duty, moderately lowering the chance one man travelled with the boxes alone.",
+     "numeric": "Taking “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store”: should it turn out true, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” would rise, multiplied by 2.6069; should it turn out false, they would fall, multiplied by 0.3836.",
+     "template": "Taking “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store”: should it turn out true, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    },
+    "issues": [
+     {
+      "id": "I12",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "It rests on an unstated premise that a paid staff-sergeant means the corps can turn out no squad, giving no real route from the paid post to a single unaccompanied pusher."
+     }
+    ]
+   },
+   "source": "n10",
+   "target": "n9"
+  },
+  {
+   "description": "Taking “The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year”: should it turn out true, the odds of “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store” would rise by a weak factor; should it turn out false, they would fall by a weak factor. Should the cause hold, money tied to a heavy drill count rewards corps that employ a full-time drill man, mildly raising the chance of a paid permanent sergeant on the roll. Should it not, grant money coming regardless of drills attended removes the pressure to keep a salaried instructor quartered at the store, weakly lowering that chance.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, money tied to a heavy drill count rewards corps that employ a full-time drill man, mildly raising the chance of a paid permanent sergeant on the roll. Should it not, grant money coming regardless of drills attended removes the pressure to keep a salaried instructor quartered at the store, weakly lowering that chance.",
+     "numeric": "Taking “The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year”: should it turn out true, the odds of “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store” would rise, multiplied by 1.7246; should it turn out false, they would fall, multiplied by 0.5799.",
+     "template": "Taking “The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year”: should it turn out true, the odds of “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store” would rise by a weak factor; should it turn out false, they would fall by a weak factor."
+    }
+   },
+   "source": "n11",
+   "target": "n10"
+  },
+  {
+   "description": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs” would fall by a weak factor; should it turn out false, they would rise by a weak factor. Should the cause hold, a towage firm mustering its own crews through a resident agent takes trade away from a quay hiring hall, mildly lowering the chance such a hall ran basin crews. Should it not, crews taken on at a quayside office leave room for a co-operative hall to do the shipping, weakly raising the chance it served the inner basin.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a towage firm mustering its own crews through a resident agent takes trade away from a quay hiring hall, mildly lowering the chance such a hall ran basin crews. Should it not, crews taken on at a quayside office leave room for a co-operative hall to do the shipping, weakly raising the chance it served the inner basin.",
+     "numeric": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs” would fall, multiplied by 0.5919; should it turn out false, they would rise, multiplied by 1.6896.",
+     "template": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs” would fall by a weak factor; should it turn out false, they would rise by a weak factor."
+    }
+   },
+   "source": "n13",
+   "target": "n12"
+  },
+  {
+   "description": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor. Should the cause hold, a firm that engages and musters its crews through one resident man of its own keeps townsmen on its wage book, considerably raising the chance a candidate drew its pay. Should it not, hiring and mustering handled otherwise than by a resident man of the firm's own leaves few local names on its wage book, substantially lowering the chance either candidate drew pay from it.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a firm that engages and musters its crews through one resident man of its own keeps townsmen on its wage book, considerably raising the chance a candidate drew its pay. Should it not, hiring and mustering handled otherwise than by a resident man of the firm's own leaves few local names on its wage book, substantially lowering the chance either candidate drew pay from it.",
+     "numeric": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted” would rise, multiplied by 3.538; should it turn out false, they would fall, multiplied by 0.2826.",
+     "template": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted” would rise by a substantial factor; should it turn out false, they would fall by a substantial factor."
+    }
+   },
+   "source": "n13",
+   "target": "n14"
+  },
+  {
+   "description": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, a firm working the basin through one resident shore agent keeps no manned counter of its own, so orders for its tugs go over the public post office wire, moderately raising that chance. Should it not, mustering crews at a quayside hiring office gives the firm a staffed place on the quay where tug orders can be left by hand, moderately lowering the chance it worked through the High Street telegraph counter.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a firm working the basin through one resident shore agent keeps no manned counter of its own, so orders for its tugs go over the public post office wire, moderately raising that chance. Should it not, mustering crews at a quayside hiring office gives the firm a staffed place on the quay where tug orders can be left by hand, moderately lowering the chance it worked through the High Street telegraph counter.",
+     "numeric": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin” would rise, multiplied by 2.9233; should it turn out false, they would fall, multiplied by 0.3421.",
+     "template": "Taking “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office”: should it turn out true, the odds of “The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n13",
+   "target": "n15"
+  },
+  {
+   "description": "“Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless. A tidewaiter holding the paid shore dues collector's place at half that salary on its own guarantees the harbour's paid roll saw a change in the year, namely a place passed to a lower-paid man.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "A tidewaiter holding the paid shore dues collector's place at half that salary on its own guarantees the harbour's paid roll saw a change in the year, namely a place passed to a lower-paid man.",
+     "numeric": "“Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. With probability 0.0092, that claim holds regardless.",
+     "template": "“Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless."
+    }
+   },
+   "source": "n16",
+   "target": "n17"
+  },
+  {
+   "description": "“Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless. The long-serving assistant harbourmaster working as a dock gateman at Leith before the year was out on its own guarantees the paid roll saw a change in the year, namely an officer's departure.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "The long-serving assistant harbourmaster working as a dock gateman at Leith before the year was out on its own guarantees the paid roll saw a change in the year, namely an officer's departure.",
+     "numeric": "“Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. With probability 0.0092, that claim holds regardless.",
+     "template": "“Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless."
+    }
+   },
+   "source": "n18",
+   "target": "n17"
+  },
+  {
+   "description": "“Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless. A paid engineer-storekeeper put on wages at the dredging plant store on its own guarantees the harbour's paid roll saw a change in the year, namely a wage post opened.",
+   "kind": "constitutive",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "A paid engineer-storekeeper put on wages at the dredging plant store on its own guarantees the harbour's paid roll saw a change in the year, namely a wage post opened.",
+     "numeric": "“Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. With probability 0.0092, that claim holds regardless.",
+     "template": "“Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” is sufficient for “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened”: if it holds, so does that claim, which can still hold without it. Rarely, that claim holds regardless."
+    }
+   },
+   "source": "n19",
+   "target": "n17"
+  },
+  {
+   "description": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor. Should the cause hold, an office won by interference with the boxes makes service under the new master unbearable for an experienced deputy, moderately raising the chance he left for lesser work elsewhere. Should it not, a result reached by ordinary counting leaves a deputy no quarrel with his chief and no push to take humbler work in another port, moderately lowering that chance.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, an office won by interference with the boxes makes service under the new master unbearable for an experienced deputy, moderately raising the chance he left for lesser work elsewhere. Should it not, a result reached by ordinary counting leaves a deputy no quarrel with his chief and no push to take humbler work in another port, moderately lowering that chance.",
+     "numeric": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” would rise, multiplied by 2.2053; should it turn out false, they would fall, multiplied by 0.4534.",
+     "template": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” would rise by a moderate factor; should it turn out false, they would fall by a moderate factor."
+    }
+   },
+   "source": "n0",
+   "target": "n18"
+  },
+  {
+   "description": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” would fall by a substantial factor; should it turn out false, they would rise by a substantial factor. Should the cause hold, a master seated by interference with the boxes keeps his first weeks quiet, pressing the board for no new wage post at the dredging store, substantially lowering that chance. Should it not, a master seated by the votes as counted carries weight with the board at once, so his early call for a paid engineer-storekeeper goes through, considerably raising that chance.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Should the cause hold, a master seated by interference with the boxes keeps his first weeks quiet, pressing the board for no new wage post at the dredging store, substantially lowering that chance. Should it not, a master seated by the votes as counted carries weight with the board at once, so his early call for a paid engineer-storekeeper goes through, considerably raising that chance.",
+     "numeric": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” would fall, multiplied by 0.2529; should it turn out false, they would rise, multiplied by 3.9548.",
+     "template": "Taking “The Port Eldin harbourmaster election was decided by tampered ballot boxes”: should it turn out true, the odds of “Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” would fall by a substantial factor; should it turn out false, they would rise by a substantial factor."
+    }
+   },
+   "source": "n0",
+   "target": "n19"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund” rise by a moderate factor. Given this, receipts are endorsed that way only where such modest park rents are the income actually answering the burgh's law accounts, so the claim's odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, receipts are endorsed that way only where such modest park rents are the income actually answering the burgh's law accounts, so the claim's odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund” rise, multiplied by 2.4189.",
+     "template": "Given the report on file, the odds of “Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund” rise by a moderate factor."
+    },
+    "issues": [
+     {
+      "id": "I15",
+      "kind": "reused_source",
+      "status": "unresolved",
+      "summary": "The named source 'martinmas' vouches for two different claims — one instance must never attest twice"
+     }
+    ]
+   },
+   "source": "n1",
+   "target": "n1-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” fall by a powerful factor. Given this, the burgh's own advertised disposal of that waste falls at the November term rather than Whitsunday, and an insertion ledger is kept by date for charging, so the claim's odds fall powerfully.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the burgh's own advertised disposal of that waste falls at the November term rather than Whitsunday, and an insertion ledger is kept by date for charging, so the claim's odds fall powerfully.",
+     "numeric": "Given the report on file, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” fall, multiplied by 0.1779.",
+     "template": "Given the report on file, the odds of “Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term” fall by a powerful factor."
+    },
+    "issues": [
+     {
+      "id": "I10",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n3"
+     },
+     {
+      "id": "I15",
+      "kind": "reused_source",
+      "status": "unresolved",
+      "summary": "The named source 'martinmas' vouches for two different claims — one instance must never attest twice"
+     }
+    ]
+   },
+   "source": "n2",
+   "target": "n2-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” fall by a powerful factor. Given this, a binder books work in and out by hand and returns it to the owner's own room, so the claim's odds fall steeply.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a binder books work in and out by hand and returns it to the owner's own room, so the claim's odds fall steeply.",
+     "numeric": "Given the report on file, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” fall, multiplied by 0.1775.",
+     "template": "Given the report on file, the odds of “The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll” fall by a powerful factor."
+    }
+   },
+   "source": "n3",
+   "target": "n3-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it” fall by a dramatic factor. Given this, a gate weighman who books in receptacles arriving on these rounds would have nothing of the sort to enter were such things habitually left standing, so the odds fall dramatically.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a gate weighman who books in receptacles arriving on these rounds would have nothing of the sort to enter were such things habitually left standing, so the odds fall dramatically.",
+     "numeric": "Given the report on file, the odds of “The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it” fall, multiplied by 0.1236.",
+     "template": "Given the report on file, the odds of “The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it” fall by a dramatic factor."
+    }
+   },
+   "source": "n4",
+   "target": "n4-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office” rise by a substantial factor. Given this, a stabler's charges split that way, journey after journey, fit one man carrying burgh work alongside paying clients' work, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a stabler's charges split that way, journey after journey, fit one man carrying burgh work alongside paying clients' work, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office” rise, multiplied by 4.9746.",
+     "template": "Given the report on file, the odds of “The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office” rise by a substantial factor."
+    }
+   },
+   "source": "n5",
+   "target": "n5-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster” rise by a moderate factor. Given this, forms for each man going to one door is hard to explain except by shared professional handling, though stationers' delivery notes can be loose, so the claim's odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, forms for each man going to one door is hard to explain except by shared professional handling, though stationers' delivery notes can be loose, so the claim's odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster” rise, multiplied by 2.8106.",
+     "template": "Given the report on file, the odds of “A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster” rise by a moderate factor."
+    }
+   },
+   "source": "n6",
+   "target": "n6-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers” rise by a weak factor. Given this, no fitting-up of marking stalls was bought in for that day, which fits papers lodged beforehand, though old stores can be re-used, so the claim's odds rise weakly.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, no fitting-up of marking stalls was bought in for that day, which fits papers lodged beforehand, though old stores can be re-used, so the claim's odds rise weakly.",
+     "numeric": "Given the report on file, the odds of “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers” rise, multiplied by 1.5735.",
+     "template": "Given the report on file, the odds of “Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers” rise by a weak factor."
+    }
+   },
+   "source": "n7",
+   "target": "n7-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held” rise by a dramatic factor. Given this, a constable kept out at the Links hall all that day, drawn away from the town house, is not ordered for an idle building, so the claim's odds rise dramatically.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a constable kept out at the Links hall all that day, drawn away from the town house, is not ordered for an idle building, so the claim's odds rise dramatically.",
+     "numeric": "Given the report on file, the odds of “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held” rise, multiplied by 9.3462.",
+     "template": "Given the report on file, the odds of “Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held” rise by a dramatic factor."
+    },
+    "issues": [
+     {
+      "id": "I11",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n7"
+     }
+    ]
+   },
+   "source": "n8",
+   "target": "n8-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” rise by a substantial factor. Given this, a lone hirer and one cart with no helpers hired fits the claim closely, so its odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a lone hirer and one cart with no helpers hired fits the claim closely, so its odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” rise, multiplied by 3.8624.",
+     "template": "Given the report on file, the odds of “The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied” rise by a substantial factor."
+    }
+   },
+   "source": "n9",
+   "target": "n9-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store” rise by a substantial factor. Given this, a drill store carrying a family's rent-free quarters is kept that way for a resident paid man, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a drill store carrying a family's rent-free quarters is kept that way for a resident paid man, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store” rise, multiplied by 4.5714.",
+     "template": "Given the report on file, the odds of “The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store” rise by a substantial factor."
+    }
+   },
+   "source": "n10",
+   "target": "n10-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year” rise by a substantial factor. Given this, a grant paid by head-count rather than a flat sum fits payment on a drill test applied man by man, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a grant paid by head-count rather than a flat sum fits payment on a drill test applied man by man, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year” rise, multiplied by 4.0153.",
+     "template": "Given the report on file, the odds of “The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year” rise by a substantial factor."
+    }
+   },
+   "source": "n11",
+   "target": "n11-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs” rise by a moderate factor. Given this, a printer's paid order of rules, share cards and a signboard fits a working men's society fully set up and trading under its own roof, so the claim's odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a printer's paid order of rules, share cards and a signboard fits a working men's society fully set up and trading under its own roof, so the claim's odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs” rise, multiplied by 3.2398.",
+     "template": "Given the report on file, the odds of “A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs” rise by a moderate factor."
+    }
+   },
+   "source": "n12",
+   "target": "n12-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office” rise by a moderate factor. Given this, the company kept one resident man housed on the shore at its own charge, which fits engagement through such an agent and raises the claim's odds moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, the company kept one resident man housed on the shore at its own charge, which fits engagement through such an agent and raises the claim's odds moderately.",
+     "numeric": "Given the report on file, the odds of “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office” rise, multiplied by 2.1329.",
+     "template": "Given the report on file, the odds of “The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office” rise by a moderate factor."
+    }
+   },
+   "source": "n13",
+   "target": "n13-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted” fall by a moderate factor. Given this, a man's stated trade need not name every source of his pay, but both entries point away from towage wages, so the claim's odds fall moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a man's stated trade need not name every source of his pay, but both entries point away from towage wages, so the claim's odds fall moderately.",
+     "numeric": "Given the report on file, the odds of “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted” fall, multiplied by 0.3068.",
+     "template": "Given the report on file, the odds of “One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted” fall by a moderate factor."
+    }
+   },
+   "source": "n14",
+   "target": "n14-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin” rise by a weak factor. Given this, orders coming in on walked-down printed slips rather than by hand from the berths raises the claim's odds weakly, since a private office note could read much the same.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, orders coming in on walked-down printed slips rather than by hand from the berths raises the claim's odds weakly, since a private office note could read much the same.",
+     "numeric": "Given the report on file, the odds of “The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin” rise, multiplied by 1.4155.",
+     "template": "Given the report on file, the odds of “The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin” rise by a weak factor."
+    }
+   },
+   "source": "n15",
+   "target": "n15-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary” rise by a moderate factor. Given this, a tidewaiter on harbour board pay at a junior man's modest quarterly scale fits the claim, so its odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a tidewaiter on harbour board pay at a junior man's modest quarterly scale fits the claim, so its odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary” rise, multiplied by 3.3277.",
+     "template": "Given the report on file, the odds of “Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary” rise by a moderate factor."
+    }
+   },
+   "source": "n16",
+   "target": "n16-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened” rise by a substantial factor. Given this, a lasting shift in the wage cash drawn is hard to account for without some alteration among the board's paid places, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a lasting shift in the wage cash drawn is hard to account for without some alteration among the board's paid places, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened” rise, multiplied by 3.9699.",
+     "template": "Given the report on file, the odds of “Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened” rise by a substantial factor."
+    }
+   },
+   "source": "n17",
+   "target": "n17-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” rise by a substantial factor. Given this, a factor takes the trade and former town from the tenant himself at letting, and few other men fit that entry, so the claim's odds rise substantially.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a factor takes the trade and former town from the tenant himself at letting, and few other men fit that entry, so the claim's odds rise substantially.",
+     "numeric": "Given the report on file, the odds of “Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” rise, multiplied by 4.4855.",
+     "template": "Given the report on file, the odds of “Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out” rise by a substantial factor."
+    }
+   },
+   "source": "n18",
+   "target": "n18-ve"
+  },
+  {
+   "description": "Given the report on file, the odds of “Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” rise by a moderate factor. Given this, a branch enters a member's place of employment as he gives it, and contributions run only while he earns, though such entries are sometimes written loosely, so the claim's odds rise moderately.",
+   "kind": "causal",
+   "metadata": {
+    "decorations": {
+     "fuzzy": "Given this, a branch enters a member's place of employment as he gives it, and contributions run only while he earns, though such entries are sometimes written loosely, so the claim's odds rise moderately.",
+     "numeric": "Given the report on file, the odds of “Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” rise, multiplied by 2.3556.",
+     "template": "Given the report on file, the odds of “Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store” rise by a moderate factor."
+    }
+   },
+   "source": "n19",
+   "target": "n19-ve"
+  }
+ ],
+ "format": "probability-flow/causal-graph",
+ "hypothesis": "n0",
+ "metadata": {
+  "generator": "probability_flow.generation",
+  "generator_commit": "4265c29",
+  "generator_version": "1.4.3",
+  "seed": 437,
+  "setting": "A nine-vote upset for harbourmaster sends Port Eldin's audit commission into the warehouse of ballot boxes, sorting clerical slop from the fingerprints of design."
+ },
+ "name": "generated/437",
+ "produced_by": {},
+ "variables": [
+  {
+   "description": "This is the question in dispute. The setting: A nine-vote upset for harbourmaster sends Port Eldin's audit commission into the warehouse of ballot boxes, sorting clerical slop from the fingerprints of design. Before anything else is revealed, it is very unlikely to be true, but is possible. Narrow results in small harbour polls almost always come down to sloppy paperwork and counting errors, not deliberate interference; starting out, this is very unlikely.",
+   "id": "n0",
+   "metadata": {
+    "cluster": "H",
+    "decorations": {
+     "fuzzy": "Narrow results in small harbour polls almost always come down to sloppy paperwork and counting errors, not deliberate interference; starting out, this is very unlikely.",
+     "numeric": "This is the question in dispute. The setting: A nine-vote upset for harbourmaster sends Port Eldin's audit commission into the warehouse of ballot boxes, sorting clerical slop from the fingerprints of design. Before anything else is revealed, it has a probability of 0.0969 of being true.",
+     "template": "This is the question in dispute. The setting: A nine-vote upset for harbourmaster sends Port Eldin's audit commission into the warehouse of ballot boxes, sorting clerical slop from the fingerprints of design. Before anything else is revealed, it is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I1",
+      "kind": "cause_order",
+      "status": "unresolved",
+      "summary": "n6 (faint) read as moving n0 more than n14 (weak): A paid tie to a towage firm only supplies motive and says nothing about the boxes, while a single agent for both candidates removes the adversarial check that normally prevents tampering."
+     },
+     {
+      "id": "I3",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "The account's mechanism relies on what claim(s) n2 state"
+     },
+     {
+      "id": "I5",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n14, n6, n7, n9 known either way, n0 informs n8: If the poll was taken in a lent hall a mile from the counting place, the boxes had an unwatched mile of transit, raising the chance the election was decided by tampered boxes; conversely, a finding of tampering makes such a separated polling place more likely."
+     },
+     {
+      "id": "I14",
+      "kind": "necessity_words",
+      "status": "unresolved",
+      "summary": "If_false (weak) says 'no call to' — near-certainty wording under a weak link"
+     }
+    ]
+   },
+   "name": "The Port Eldin harbourmaster election was decided by tampered ballot boxes"
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Common good funds in small harbour burghs ran anywhere from a few score pounds to several hundred, and legal charges fell sometimes there, sometimes on the rates; this has an even chance going in.",
+   "id": "n1",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Common good funds in small harbour burghs ran anywhere from a few score pounds to several hundred, and legal charges fell sometimes there, sometimes on the rates; this has an even chance going in.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4946 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "Port Eldin's common good fund yielded under four hundred pounds a year, and the burgh's legal charges were met out of that fund."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is likely to be true. Offices of this sort rarely clear old paper more than once a year, and they tend to do it at one of the fixed terms; that makes this likely from the start.",
+   "id": "n2",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Offices of this sort rarely clear old paper more than once a year, and they tend to do it at one of the fixed terms; that makes this likely from the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.721 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is likely to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I2",
+      "kind": "cause_order",
+      "status": "unresolved",
+      "summary": "n5 (moderate) read as moving n2 more than n1 (substantial): n5 puts the stores in a private office run as a side-line, nearly dictating casual once-a-term clearing; n1 is only a distant budget condition."
+     },
+     {
+      "id": "I7",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n1, n5 known either way, n2 informs n4: n4 describes the very removal that n2's annual clearing would consist of, and limits it to loose paper by weight — so learning n4 holds makes it less likely that \"spent poll stores\" (kept in chests or locked cases) were in fact cleared out at the Whitsunday term, and vice versa."
+     },
+     {
+      "id": "I10",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n3"
+     }
+    ]
+   },
+   "name": "Waste stationery and spent poll stores held in the Port Eldin town clerk's charge were cleared out once in the year, at the Whitsunday term."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Poll papers are meant to be kept sealed in the clerk's press for a fixed spell after an election, and in practice they usually are; this is very unlikely at the outset.",
+   "id": "n3",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Poll papers are meant to be kept sealed in the clerk's press for a fixed spell after an election, and in practice they usually are; this is very unlikely at the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0916 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I3",
+      "kind": "link_strength",
+      "status": "unresolved",
+      "summary": "The account's mechanism relies on what claim(s) n2 state"
+     },
+     {
+      "id": "I14",
+      "kind": "necessity_words",
+      "status": "unresolved",
+      "summary": "If_false (weak) says 'no call to' — near-certainty wording under a weak link"
+     }
+    ]
+   },
+   "name": "The harbourmaster poll papers were gone from the Port Eldin town clerk's keeping by the summer that followed the poll."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Mill carters collecting from town offices usually clear whatever is set out at the door and sort it later; that careful weighing and leaving back makes this unlikely at the start.",
+   "id": "n4",
+   "metadata": {
+    "cluster": "0.0",
+    "decorations": {
+     "fuzzy": "Mill carters collecting from town offices usually clear whatever is set out at the door and sort it later; that careful weighing and leaving back makes this unlikely at the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.2164 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.0,
+    "issues": [
+     {
+      "id": "I7",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n1, n5 known either way, n2 informs n4: n4 describes the very removal that n2's annual clearing would consist of, and limits it to loose paper by weight — so learning n4 holds makes it less likely that \"spent poll stores\" (kept in chests or locked cases) were in fact cleared out at the Whitsunday term, and vice versa."
+     }
+    ]
+   },
+   "name": "The paper-mill carter who removed waste from the Port Eldin town clerk's stores took away loose paper by weight alone, leaving behind any chest or locked case set out with it."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Burghs of this size usually keep a town clerk on their own books and put legal business out to whichever agents are at hand; one man holding the whole of it inside his private office is very unlikely at the start.",
+   "id": "n5",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Burghs of this size usually keep a town clerk on their own books and put legal business out to whichever agents are at hand; one man holding the whole of it inside his private office is very unlikely at the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.1011 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "The one law agent practising in Port Eldin held the burgh's own business together with the town clerkship, running both as a side-line of his private office."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Election work in a small burgh is sometimes handled for both sides by whoever is nearest, but candidates just as often bring in an agent from a larger town; as likely as not, this holds.",
+   "id": "n6",
+   "metadata": {
+    "cluster": "0",
+    "decorations": {
+     "fuzzy": "Election work in a small burgh is sometimes handled for both sides by whoever is nearest, but candidates just as often bring in an agent from a larger town; as likely as not, this holds.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4179 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "A single law agent in Port Eldin conducted the election business of both men standing for harbourmaster."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Polls for a port office are nearly always taken with electors coming in person on the day, proxies allowed only as a small side provision; this is unlikely from the outset.",
+   "id": "n7",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Polls for a port office are nearly always taken with electors coming in person on the day, proxies allowed only as a small side provision; this is unlikely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3333 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I4",
+      "kind": "starting_credence",
+      "status": "unresolved",
+      "summary": "Judge read the claim as very unlikely (0.07), not unlikely; CONFIRMED (2 of 2 judgments; judgments read 0.07, 0.06)"
+     },
+     {
+      "id": "I8",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n10, n8 known either way, n9 informs n7: If the poll was taken entirely on proxy papers lodged in advance rather than at a station, there would be little occasion for sealed boxes to be carted in from the polling hall to the count, so n7 holding makes n9's unaccompanied box journey less likely (and vice versa)."
+     },
+     {
+      "id": "I13",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Y is a standing venue arrangement — which hall was lent and how far it sat from the town house — unaffected by whether the votes came in by proxy."
+     }
+    ]
+   },
+   "name": "Port Eldin's harbourmaster was polled wholly on proxy voting papers lodged before polling day, rather than by electors attending a station to mark papers."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Harbour towns almost always poll in their own town house or a room beside it, not in a borrowed hall a mile off; this starts out very unlikely.",
+   "id": "n8",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Harbour towns almost always poll in their own town house or a room beside it, not in a borrowed hall a mile off; this starts out very unlikely.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0192 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I5",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n14, n6, n7, n9 known either way, n0 informs n8: If the poll was taken in a lent hall a mile from the counting place, the boxes had an unwatched mile of transit, raising the chance the election was decided by tampered boxes; conversely, a finding of tampering makes such a separated polling place more likely."
+     },
+     {
+      "id": "I11",
+      "kind": "report_reaches_other_claims",
+      "status": "unresolved",
+      "summary": "With its own claim settled, true or false, the observation still bears on claim n7"
+     },
+     {
+      "id": "I13",
+      "kind": "restatement",
+      "status": "unresolved",
+      "summary": "Y is a standing venue arrangement — which hall was lent and how far it sat from the town house — unaffected by whether the votes came in by proxy."
+     }
+    ]
+   },
+   "name": "Port Eldin's harbourmaster poll was taken in a hall lent on the Links, a mile out from the town house where the count was held."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is likely to be true. Small harbour towns usually move their boxes with whatever cart and whoever is free that day, no escort arranged; that makes this likely at the outset.",
+   "id": "n9",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Small harbour towns usually move their boxes with whatever cart and whoever is free that day, no escort arranged; that makes this likely at the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.75 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is likely to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I8",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n10, n8 known either way, n9 informs n7: If the poll was taken entirely on proxy papers lodged in advance rather than at a station, there would be little occasion for sealed boxes to be carted in from the polling hall to the count, so n7 holding makes n9's unaccompanied box journey less likely (and vice versa)."
+     },
+     {
+      "id": "I12",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "It rests on an unstated premise that a paid staff-sergeant means the corps can turn out no squad, giving no real route from the paid post to a single unaccompanied pusher."
+     }
+    ]
+   },
+   "name": "The harbourmaster ballot boxes reached Port Eldin town house for the count on a handcart pushed by one man travelling with them unaccompanied."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Most small-town volunteer corps got by with part-time drill instructors and a store shed, not a paid man with family quarters on the premises; this is unlikely to begin with.",
+   "id": "n10",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Most small-town volunteer corps got by with part-time drill instructors and a store shed, not a paid man with family quarters on the premises; this is unlikely to begin with.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.2895 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I12",
+      "kind": "missing_mechanism",
+      "status": "unresolved",
+      "summary": "It rests on an unstated premise that a paid staff-sergeant means the corps can turn out no squad, giving no real route from the paid post to a single unaccompanied pusher."
+     }
+    ]
+   },
+   "name": "The Port Eldin Volunteer corps kept a paid permanent staff-sergeant on the War Department's roll, quartered with his family in married lodgings at the corps store."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Capitation grants to volunteer corps were paid on all sorts of terms, sometimes a fixed drill count, sometimes efficiency tests or muster strength; this has a roughly even chance at the start.",
+   "id": "n11",
+   "metadata": {
+    "cluster": "1",
+    "decorations": {
+     "fuzzy": "Capitation grants to volunteer corps were paid on all sorts of terms, sometimes a fixed drill count, sometimes efficiency tests or muster strength; this has a roughly even chance at the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4516 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "The War Department paid the Volunteer corps its capitation grant only for members certified as having attended forty drills in the year."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Boatmen's co-operatives in harbours of this size ran benefit funds and little else; a standing hall on the quay shipping tug crews is very unlikely from the outset.",
+   "id": "n12",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "Boatmen's co-operatives in harbours of this size ran benefit funds and little else; a standing hall on the quay shipping tug crews is very unlikely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0877 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "A boatmen's co-operative ran a hiring hall on Port Eldin's north quay that shipped crews for the inner basin tugs."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Tug hands in ports like this were mostly taken on at the quayside hiring rooms the waterfront trades shared; a firm keeping its own resident agent for the work is improbable at the start.",
+   "id": "n13",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "Tug hands in ports like this were mostly taken on at the quayside hiring rooms the waterfront trades shared; a firm keeping its own resident agent for the work is improbable at the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.1762 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "The Eldin Towage Company engaged and mustered its inner-basin tug crews through a single resident shore agent of its own rather than any quayside hiring office."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Men who stand for a harbour post commonly come out of the waterfront trades, so towage wages fit; just as many come from shipping agency or burgh work. This has an even chance going in.",
+   "id": "n14",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "Men who stand for a harbour post commonly come out of the waterfront trades, so towage wages fit; just as many come from shipping agency or burgh work. This has an even chance going in.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.5079 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "One of the two men standing for Port Eldin harbourmaster drew pay from the Eldin Towage Company, whose tugs worked the inner basin berths the harbourmaster allotted."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Orders for work inside a basin are normally passed at the quay or by a runner from the shipping office, so this is unlikely from the outset.",
+   "id": "n15",
+   "metadata": {
+    "cluster": "2",
+    "decorations": {
+     "fuzzy": "Orders for work inside a basin are normally passed at the quay or by a runner from the shipping office, so this is unlikely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3673 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "The Eldin Towage Company took its inner-basin tug orders over the public telegraph counter at the High Street post office in Port Eldin."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible. Boards of this sort fill a salaried dues collectorship with a man on the full rate, and junior tidewaiters seldom hold it at half pay; this is improbable going in.",
+   "id": "n16",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "Boards of this sort fill a salaried dues collectorship with a man on the full rate, and junior tidewaiters seldom hold it at half pay; this is improbable going in.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.3587 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is unlikely to be true, but is plausible."
+    },
+    "implicit_prior": 0.5
+   },
+   "name": "Port Eldin harbour board's place of paid collector of shore dues was held during the year by a tidewaiter taken on at half the collector's salary."
+  },
+  {
+   "definitional": true,
+   "description": "Before anything else in the case is revealed, this claim is very likely to be true. A harbour's paid roll seldom stands unchanged through a whole year: men leave, places get filled cheaply, new wage posts appear. So this is very likely from the outset.",
+   "id": "n17",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "A harbour's paid roll seldom stands unchanged through a whole year: men leave, places get filled cheaply, new wage posts appear. So this is very likely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.8761 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very likely to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I9",
+      "kind": "definition_misfit",
+      "status": "unresolved",
+      "summary": "n17's parts do not fit its rule: the parts together: with every part as stated the whole is still open"
+     }
+    ]
+   },
+   "name": "Port Eldin harbour's paid roll saw one of three changes in the year: an officer's departure, a place passed to a lower-paid man, or a wage post opened."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is as likely as not to be true. Long-serving port officers sometimes leave within the year and take humbler dock work in another harbour, but as often they stay in post; this has an even chance at the start.",
+   "id": "n18",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "Long-serving port officers sometimes leave within the year and take humbler dock work in another harbour, but as often they stay in post; this has an even chance at the start.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.4827 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is as likely as not to be true."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I6",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n0 known either way, n19 informs n18: n19's words place a change of officer at the top of the harbour staff just before the new post, which makes a turnover among the old staff — the long-serving assistant harbourmaster leaving — more likely."
+     }
+    ]
+   },
+   "name": "Port Eldin's long-serving assistant harbourmaster was working as a dock gateman at Leith before the year was out."
+  },
+  {
+   "description": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible. Harbour boards of this size keep dredging gear in the charge of an existing foreman and add wage posts only at the yearly estimates, so this is very unlikely from the outset.",
+   "id": "n19",
+   "metadata": {
+    "cluster": "3",
+    "decorations": {
+     "fuzzy": "Harbour boards of this size keep dredging gear in the charge of an existing foreman and add wage posts only at the yearly estimates, so this is very unlikely from the outset.",
+     "numeric": "Before anything else in the case is revealed, this claim has a probability of 0.0459 of being true.",
+     "template": "Before anything else in the case is revealed, this claim is very unlikely to be true, but is possible."
+    },
+    "implicit_prior": 0.5,
+    "issues": [
+     {
+      "id": "I6",
+      "kind": "claims_inform_each_other",
+      "status": "unresolved",
+      "summary": "With n0 known either way, n19 informs n18: n19's words place a change of officer at the top of the harbour staff just before the new post, which makes a turnover among the old staff — the long-serving assistant harbourmaster leaving — more likely."
+     }
+    ]
+   },
+   "name": "Within weeks of the new harbourmaster taking up his office, Port Eldin harbour board put a paid engineer-storekeeper on wages at its dredging plant store."
+  },
+  {
+   "evidence_for": "n1",
+   "id": "n1-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "Hendry's receipts for the burgh grass parks are endorsed by the treasurer at each Martinmas term as carried straight to discharge of law business accounts.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n2",
+   "id": "n2-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "The Eldin Courier advertisement ledger enters a burgh notice offering waste paper out of the Port Eldin town clerk's stores, inserted in the week before Martinmas.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n3",
+   "id": "n3-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "Semple's work book enters a bundle of harbourmaster poll papers taken in to be stitched into covers and carried back to the Port Eldin town clerk's room that summer.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n4",
+   "id": "n4-ve",
+   "metadata": {
+    "cluster": "0.0"
+   },
+   "name": "The Eldin paper mill's intake book weighs in the paper-mill waste carter's rounds with boxes, hampers and nailed-down trunks listed beside the paper.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n5",
+   "id": "n5-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "Braid's horse-hire day book enters a gig let out week by week to one hirer, each journey charged part to the burgh's account and part to named private clients.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n6",
+   "id": "n6-ve",
+   "metadata": {
+    "cluster": "0"
+   },
+   "name": "The Eldin law stationer's counter delivery book enters two sets of election forms, one named for each man standing for harbourmaster, both addressed to one office door in Port Eldin.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n7",
+   "id": "n7-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "Caddell's Bridge Street order book carries no order for marking pencils, booth screens or station tally sheets against the harbourmaster polling day.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n8",
+   "id": "n8-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "The burgh constable's patrol notebook enters him stationed at the hall on the Links for the whole harbourmaster polling day, off his town house beat.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n9",
+   "id": "n9-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "The Scaur Street carrier's yard hire book shows a single handcart let out that polling evening to one hirer, with no porters or horse engaged.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n10",
+   "id": "n10-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "The burgh assessor's valuation roll enters the Port Eldin Volunteer corps store with a dwelling portion occupied rent-free by a man, wife and children.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n11",
+   "id": "n11-ve",
+   "metadata": {
+    "cluster": "1"
+   },
+   "name": "The Caledonian Bank's Port Eldin pass-book shows the corps' yearly grant credited in a sum that shifts year to year with a stated head-count of men.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n12",
+   "id": "n12-ve",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "Mackie's print order book enters rule books, share cards and a lettered signboard worked off for a society of working harbour men in Port Eldin.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n13",
+   "id": "n13-ve",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "The Phoenix Fire Office policy register enters the Eldin Towage Company's only insured Port Eldin premises as a small shore office with a dwelling above it, occupied by a salaried man of the company.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n14",
+   "id": "n14-ve",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "The sheriff clerk's nomination register enters both men standing for Port Eldin harbourmaster in their own hand, one as sailmaker, the other as grain merchant.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n15",
+   "id": "n15-ve",
+   "metadata": {
+    "cluster": "2"
+   },
+   "name": "The pilots' watch-house log enters orders for inner-basin towage reaching the pier by a lad walking down from the town with flimsy printed message slips.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n16",
+   "id": "n16-ve",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "Greig's credit book enters a customer styled tidewaiter, settling a small account each quarter out of pay drawn from Port Eldin harbour board.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n17",
+   "id": "n17-ve",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "The Union Bank's Eldin branch cash-order book shows Port Eldin harbour board's monthly wage cash drawn in one steady sum, then in a different sum from midsummer on.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n18",
+   "id": "n18-ve",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "The Bonnington Road factor's rent book enters a new weekly tenant that autumn, removed from Port Eldin, with his trade written down as dock gate work.",
+   "observed": true
+  },
+  {
+   "evidence_for": "n19",
+   "id": "n19-ve",
+   "metadata": {
+    "cluster": "3"
+   },
+   "name": "The engineers' society Eldin branch book enters a member's card lodged soon after the harbourmaster poll, his place of employment written as Port Eldin harbour board's dredging plant store.",
+   "observed": true
+  }
+ ],
+ "version": "1.4.5"
+}

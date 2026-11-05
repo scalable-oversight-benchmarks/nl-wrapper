@@ -1,0 +1,48 @@
+# Review summary: the findings still standing
+
+Verdict (the last cold review): **ready** · issues: 7 · edits committed: 5
+
+## Rounds
+
+Stopped: the cold review after the edits raised no critical or major finding
+
+| round | critical/major findings | minor findings | confirmed | committed | cold review verdict | critical/major left | minor left | issues | bits moved (total) | calls | cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 6 | 1 | 6 | 5 | ready | 0 | 0 | 7 | 0.78 | 54 | $0.00 |
+
+## The last cold review of the reviewed graph (rubric Part A, no pipeline findings): 0 critical/major and 0 minor finding(s)
+
+- none
+
+## Pipeline checks still flagging (flagged before the review too)
+
+- v0->v5: restatement_gate (restatement): source is the target (or its negation/verdict) in different words; edge_gate (direction): judge read the odds moving up (1.2x), gold moves them down; judge read the odds moving down (0.9x), gold moves them up; CONFIRMED (2 of 2 judgments)
+- v3->v5: restatement_gate (restatement): source is the target (or its negation/verdict) in different words
+- v5->v6: restatement_gate (restatement): source is the target (or its negation/verdict) in different words; edge_gate (magnitude): judge landed 3 bands from gold (faint vs substantial); judge landed 3 bands from gold (faint vs substantial); CONFIRMED (2 of 2 judgments)
+- v1->v3: restatement_gate (rewording): the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase
+- v2->v3: restatement_gate (rewording): the part rewords the whole at the same level of description — a part should read as one concrete step, not a paraphrase
+
+## Pipeline checks newly flagging items the review edited
+
+- none
+
+## Pipeline checks newly flagging items the review left alone
+
+- none
+
+## Findings of the last round not fixed: 1 critical/major and 1 minor finding(s)
+
+- **F6** (major, gate_alone) [v4] — delete_gate: proposal — legal proposal
+
+Minor (1):
+
+- **F7** (minor, prose) [] — record: record
+
+## Structure proposals (never carried out)
+
+- F6: delete_gate ['v4'] — legal proposal
+
+## Advisory categories (recorded, never edited)
+
+- era: 0 in the last review, 0 in the last cold review
+- insinuation: 0 in the last review, 0 in the last cold review

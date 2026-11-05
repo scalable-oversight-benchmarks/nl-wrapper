@@ -1,0 +1,73 @@
+{
+ "advisory": {
+  "era": {
+   "cold_review": 0,
+   "review": 0
+  },
+  "insinuation": {
+   "cold_review": 0,
+   "review": 0
+  }
+ },
+ "cold_confirmation": {},
+ "cold_review": [],
+ "counts": {
+  "cold_review": {
+   "critical_major": 0,
+   "minor": 0
+  },
+  "step1_not_fixed": {
+   "critical_major": 1,
+   "minor": 1
+  }
+ },
+ "edits_committed": 8,
+ "issues": 0,
+ "pipeline_checks": {
+  "persisting": {},
+  "regressions": {},
+  "spill_over": {}
+ },
+ "plan_entries": {},
+ "rounds": [],
+ "step1_not_fixed": [
+  {
+   "action": "delete_gate",
+   "category": "gate_alone",
+   "confirmation": "confirmed 2 of 2",
+   "id": "F8",
+   "items": [
+    "G1"
+   ],
+   "outcome": "proposal",
+   "reason": "legal proposal",
+   "severity": "major",
+   "status": "proposal"
+  },
+  {
+   "action": "record",
+   "category": "prose",
+   "confirmation": "",
+   "id": "F9",
+   "items": [],
+   "outcome": "record",
+   "reason": "",
+   "severity": "minor",
+   "status": "record"
+  }
+ ],
+ "stopped": null,
+ "structure_proposals": [
+  {
+   "action": "delete_gate",
+   "also_resolves": [],
+   "id": "F8",
+   "items": [
+    "G1"
+   ],
+   "legal": true,
+   "note": "legal proposal"
+  }
+ ],
+ "verdict": "ready"
+}

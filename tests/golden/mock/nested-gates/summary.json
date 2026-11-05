@@ -1,0 +1,30 @@
+{
+ "calls": 478,
+ "cost_usd": 0.0,
+ "end": "stage3.end",
+ "graph": "<REPO>/examples/nested-gates-20.causal-graph.json",
+ "issues": 0,
+ "judge_failures": {},
+ "notional_usd": 0.0,
+ "review": {
+  "folder": "<OUT>/review",
+  "issues": 0,
+  "judge_failures": {},
+  "rounds": 1,
+  "verdict": "ready"
+ },
+ "start": "stage1.start",
+ "status": "ok",
+ "unwritten": {},
+ "written": [
+  "qc_report.json",
+  "decorated-causal-graph.json",
+  "causal-graph.png",
+  "viewer.html",
+  "final-graph.json",
+  "final-issues.json",
+  "final-issues.md",
+  "final-graph.png",
+  "final-viewer.html"
+ ]
+}

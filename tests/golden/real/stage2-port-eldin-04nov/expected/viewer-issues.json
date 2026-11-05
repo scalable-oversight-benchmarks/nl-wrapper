@@ -1,0 +1,1291 @@
+{
+ "counts": {
+  "error": 0,
+  "measured": 7,
+  "unconfirmed": 9,
+  "unresolved": 12
+ },
+ "kinds": [
+  {
+   "desc": "Two claims with the same prose.",
+   "items": [],
+   "key": "duplicate",
+   "never_repaired": false,
+   "title": "Duplicate claims",
+   "unjudged": []
+  },
+  {
+   "desc": "A linked cause and outcome where one is the other negated or restated.",
+   "items": [],
+   "key": "negation",
+   "never_repaired": false,
+   "title": "Negation",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim that refers to something it never introduces; every claim must stand on its own.",
+   "items": [],
+   "key": "dangling",
+   "never_repaired": false,
+   "title": "Dangling reference",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim worded as a verdict or a causal denial instead of a fact.",
+   "items": [],
+   "key": "verdict",
+   "never_repaired": false,
+   "title": "Verdict wording",
+   "unjudged": []
+  },
+  {
+   "desc": "A claim that builds in an inference (“which marks …”, “a sign that”) instead of stating a fact.",
+   "items": [],
+   "key": "claim_inference",
+   "never_repaired": false,
+   "title": "Inference in a claim",
+   "unjudged": []
+  },
+  {
+   "desc": "Unlinked claims on independent strands that share an invented entity or phrase.",
+   "items": [],
+   "key": "prop_variety",
+   "never_repaired": false,
+   "title": "Shared entity across strands",
+   "unjudged": []
+  },
+  {
+   "desc": "A starting-credence text that says nothing beyond its band.",
+   "items": [],
+   "key": "blurb_echo",
+   "never_repaired": false,
+   "title": "Empty starting-credence text",
+   "unjudged": []
+  },
+  {
+   "desc": "One named source vouching for two claims, in starting-credence texts or reports.",
+   "items": [],
+   "key": "blurb_variety",
+   "never_repaired": false,
+   "title": "Reused source",
+   "unjudged": []
+  },
+  {
+   "desc": "A starting-credence text that quotes an outdated version of its claim.",
+   "items": [],
+   "key": "stale_blurb_frames",
+   "never_repaired": false,
+   "title": "Stale starting-credence text",
+   "unjudged": []
+  },
+  {
+   "desc": "A link account that argues from cause to outcome (“implies”, “means that”) instead of describing how the cause brings it about.",
+   "items": [],
+   "key": "inference_language",
+   "never_repaired": false,
+   "title": "Inference language",
+   "unjudged": []
+  },
+  {
+   "desc": "A text that uses a word reserved for another strength band.",
+   "items": [],
+   "key": "band_words",
+   "never_repaired": false,
+   "title": "Band words",
+   "unjudged": []
+  },
+  {
+   "desc": "Near-certainty wording (“cannot”, “requires”, “only”) in a faint-to-moderate clause.",
+   "items": [],
+   "key": "necessity_words",
+   "never_repaired": false,
+   "title": "Necessity words",
+   "unjudged": []
+  },
+  {
+   "desc": "A report that repeats its claim's distinctive words and names no instrument of its own.",
+   "items": [],
+   "key": "observation_overlap",
+   "never_repaired": false,
+   "title": "Observation overlap",
+   "unjudged": []
+  },
+  {
+   "desc": "A report that points at something (“for that quarter”, “those entries”) neither it nor its own claim states; a report is read beside its claim only.",
+   "items": [],
+   "key": "dangling_observation",
+   "never_repaired": false,
+   "title": "Dangling report reference",
+   "unjudged": []
+  },
+  {
+   "desc": "A part's text that points at the definition's other parts (“also”, “both”, “the other”).",
+   "items": [],
+   "key": "constituent_screen",
+   "never_repaired": false,
+   "title": "Part-text leak",
+   "unjudged": []
+  },
+  {
+   "desc": "One source behind the reports on two claims.",
+   "items": [],
+   "key": "entity_sources",
+   "never_repaired": false,
+   "title": "Shared report source",
+   "unjudged": []
+  },
+  {
+   "desc": "A link left without its account: generation failed.",
+   "items": [],
+   "key": "unreasoned_edges",
+   "never_repaired": false,
+   "title": "Missing link account",
+   "unjudged": []
+  },
+  {
+   "desc": "An outcome's causes, read side by side, must not depend on each other: if one cause's claim makes another's likelier, the two links count the same support twice.",
+   "items": [],
+   "key": "coparent_gate",
+   "never_repaired": false,
+   "title": "Co-parent causes",
+   "unjudged": []
+  },
+  {
+   "desc": "Two claims on different strands of the case must not share an unstated fact (the carrier) that makes each one evidence for the other. A screen proposes pairs; further judgments confirm them.",
+   "items": [
+    {
+     "head": "Shared unstated condition: one bumper 1886 season underwrites both the full smokehouses and the oversized poundage.",
+     "refs": [
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n6",
+       "n6"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n13: Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season.\nn6: The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary."
+      ],
+      [
+       "carrier",
+       "The unstated 1886 boom in Port Eldin landings/harbour traffic volume — the common driver of both full curing capacity and the inflated dues poundage"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent state: the scale of the 1886 Port Eldin landings season drives both full curing-floor capacity and the dues volume behind the poundage."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "Shared unstated condition: a bumper 1886 season at Port Eldin makes both the forty extra hands and the outsized poundage likely together.",
+     "refs": [
+      [
+       "node:n15",
+       "n15"
+      ],
+      [
+       "node:n6",
+       "n6"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n15: Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews.\nn6: The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary."
+      ],
+      [
+       "carrier",
+       "The unstated magnitude of the 1886 Port Eldin season — the same volume of landings/harbour traffic that both drives curing-house seasonal hiring and inflates harbour dues on which the harbourmaster's poundage is levied"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent state: a heavy 1886 season both forces forty extra season hires and inflates dues-based poundage."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "A and B are two readings of one unstated fact — the port's 1880s landings boom — so each raises belief in the other independently of the tampered-ballot claim.",
+     "refs": [
+      [
+       "node:n13",
+       "n13"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n13: Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season.\nn1: Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments."
+      ],
+      [
+       "carrier",
+       "The unstated shared condition of a sustained 1880s surge in cargo/fish landings at Port Eldin — the same supply volume that keeps every curing floor and smokehouse occupied all season is what a 400-shipper small-parcel trade describes."
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Causal chain: the cargo landed by the four hundred shippers is the raw fish supply that keeps every curing floor at capacity."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "Shared unstated condition: one town's day-labour market in one season, so the curing houses' forty extra articles bear on who was left to work the count.",
+     "refs": [
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n9: Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before.\nn15: Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews."
+      ],
+      [
+       "carrier",
+       "Port Eldin's single 1886 casual-labour pool — the unstated bumper curing season drawing off experienced local hands, leaving the returning officer day-fee novices"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent local labour pool: forty extra season engagements by the curing houses deplete the supply of available, poll-experienced men the returning officer could hire for the count."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "Both numbers are measurements of the same underlying port population, so each informs the other independently of the tampering question.",
+     "refs": [
+      [
+       "node:n8",
+       "n8"
+      ],
+      [
+       "node:n1",
+       "n1"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n8: One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling.\nn1: Through the 1880s more than four hundred separate shippers landed cargo at Port Eldin, each bringing in small parcels rather than bulk consignments."
+      ],
+      [
+       "carrier",
+       "Shared unstated condition: the scale of Port Eldin's harbour trade, which fixes both the number of distinct shippers and the size of the harbour-user electorate counted at the poll"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Arithmetic/latent chain: the 1,462 voting papers and the 400+ separate shippers are both readouts of the same unstated port-trading population from which the harbourmaster franchise is drawn."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "Shared unstated condition: one finite 1886 workforce underwrites both the turnout count and the full-capacity claim.",
+     "refs": [
+      [
+       "node:n8",
+       "n8"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n8: One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling.\nn13: Port Eldin's two curing houses ran every curing floor and smokehouse at full capacity through the whole of the 1886 season, with no floor standing idle at any point in that season."
+      ],
+      [
+       "carrier",
+       "Port Eldin's finite 1886 working population / polling-day labour availability"
+      ],
+      [
+       "votes",
+       "Coupled: 2\nUncoupled: 0"
+      ],
+      [
+       "the screen's carrier",
+       "Causal chain between the claims' own facts: every curing floor and smokehouse working at full capacity all season constrains how many men were free to reach the single station and lodge papers, bearing on the 1,462 count."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Arithmetic/causal chain through the valuation roll: the assessor's re-rating of Port Eldin subjects sets the rateable value from which the burgh rates servicing the 1881 water-loan instalments are computed.",
+     "refs": [
+      [
+       "node:n11",
+       "n11"
+      ],
+      [
+       "node:n4",
+       "n4"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n11: Port Eldin burgh's funds stood charged with yearly instalments on a six thousand pound loan raised in 1881 for the burgh's new water supply.\nn4: The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Arithmetic/causal chain through the valuation roll: the assessor's re-rating of Port Eldin subjects sets the rateable value from which the burgh rates servicing the 1881 water-loan instalments are computed."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Shared latent state: the harbour trust's unsupervised single-point administration on its own premises — one station in the harbour office, dues taken loose in cash at the quay.",
+     "refs": [
+      [
+       "node:n7",
+       "n7"
+      ],
+      [
+       "node:n5",
+       "n5"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n7: All voting at Port Eldin's 1886 harbourmaster poll was taken at a single station fitted up in the harbour office.\nn5: The Port Eldin harbour trust collected its dues in cash at the quay from each vessel as she discharged her cargo."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent state: the harbour trust's unsupervised single-point administration on its own premises — one station in the harbour office, dues taken loose in cash at the quay."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Same latent labour market/wage state: the burgh's flat five-shilling day rate competes with the curing firms' season articles for the same casual hands.",
+     "refs": [
+      [
+       "node:n10",
+       "n10"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n10: Port Eldin burgh paid for occasional clerical duty, such work being given out at a flat five shillings for the day.\nn15: Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Same latent labour market/wage state: the burgh's flat five-shilling day rate competes with the curing firms' season articles for the same casual hands."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Shared latent state: the 1887 physical condition/shelter value of the Port Eldin south breakwater frontage — gale damage to the parapet is the same underlying fact that would bear on the assessor's re-rating of the lightermen's shore berths it shelters.",
+     "refs": [
+      [
+       "node:n16",
+       "n16"
+      ],
+      [
+       "node:n4",
+       "n4"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n16: A February 1887 gale carried away some sixty feet of the Port Eldin south breakwater parapet, and the harbour trust let a contract that summer to rebuild it.\nn4: The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent state: the 1887 physical condition/shelter value of the Port Eldin south breakwater frontage — gale damage to the parapet is the same underlying fact that would bear on the assessor's re-rating of the lightermen's shore berths it shelters."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    },
+    {
+     "head": "Suspected shared fact (the screen's): Shared latent state never asserted as a claim — the volume/value of Port Eldin lighterage trade — read out once as the size of the harbourmaster's poundage and once as the rateable value the assessor puts on lighterage subjects.",
+     "refs": [
+      [
+       "node:n6",
+       "n6"
+      ],
+      [
+       "node:n4",
+       "n4"
+      ]
+     ],
+     "rows": [
+      [
+       "claims",
+       "n6: The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary.\nn4: The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated."
+      ],
+      [
+       "votes",
+       "Coupled: 1\nUncoupled: 2"
+      ],
+      [
+       "the screen's carrier",
+       "Shared latent state never asserted as a claim — the volume/value of Port Eldin lighterage trade — read out once as the size of the harbourmaster's poundage and once as the rateable value the assessor puts on lighterage subjects."
+      ],
+      [
+       "verdict",
+       "The screen's flag was NOT confirmed (two further judgments named no carrier) — advisory only"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    }
+   ],
+   "key": "cluster_gate",
+   "never_repaired": false,
+   "title": "Cross-strand coupling",
+   "unjudged": [
+    {
+     "key": "n14->n2->n3/gate",
+     "refs": [
+      [
+       "node:n14",
+       "n14"
+      ],
+      [
+       "node:n2",
+       "n2"
+      ],
+      [
+       "node:n3",
+       "n3"
+      ]
+     ]
+    },
+    {
+     "key": "n14->n3",
+     "refs": [
+      [
+       "node:n14",
+       "n14"
+      ],
+      [
+       "node:n3",
+       "n3"
+      ]
+     ]
+    },
+    {
+     "key": "n3->n18",
+     "refs": [
+      [
+       "node:n3",
+       "n3"
+      ],
+      [
+       "node:n18",
+       "n18"
+      ]
+     ]
+    },
+    {
+     "key": "n3->n2->n3/gate",
+     "refs": [
+      [
+       "node:n3",
+       "n3"
+      ],
+      [
+       "node:n2",
+       "n2"
+      ]
+     ]
+    },
+    {
+     "key": "n7->n14",
+     "refs": [
+      [
+       "node:n7",
+       "n7"
+      ],
+      [
+       "node:n14",
+       "n14"
+      ]
+     ]
+    },
+    {
+     "key": "n7->n3",
+     "refs": [
+      [
+       "node:n7",
+       "n7"
+      ],
+      [
+       "node:n3",
+       "n3"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "desc": "A linked cause and outcome must be two different facts: the cause must not reword, deny or entail the outcome, and must be something that can bring it about.",
+   "items": [
+    {
+     "head": "Flag NOT confirmed (X is undated while Y is tied to the 1887 term; the election may as well have followed the pay-off, so no process runs from X to Y.) — advisory only",
+     "refs": [
+      [
+       "edge:e18",
+       "n0 → n18"
+      ],
+      [
+       "node:n0",
+       "n0"
+      ],
+      [
+       "node:n18",
+       "n18"
+      ]
+     ],
+     "rows": [
+      [
+       "source text",
+       "The Port Eldin harbourmaster election was decided by tampered ballot boxes"
+      ],
+      [
+       "target text",
+       "At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for."
+      ],
+      [
+       "tally",
+       "1 of 3 judgments"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": "not produced"
+    }
+   ],
+   "key": "restatement_gate",
+   "never_repaired": false,
+   "title": "Restatement",
+   "unjudged": []
+  },
+  {
+   "desc": "A gated link's cause and its gates must be independent of each other before anything downstream is known.",
+   "items": [],
+   "key": "gate_family_gate",
+   "never_repaired": false,
+   "title": "Gate family",
+   "unjudged": []
+  },
+  {
+   "desc": "A definition's parts must fit its rule read plainly: for AND, the whole is true only when every part is; for OR, whenever any part is. No two parts may be one fact.",
+   "items": [
+    {
+     "head": "* not_settled: The whole only requires some extraordinary charge; the trust could have had another such charge in 1887 (e.g. a dredger purchase or litigation costs) with all three named items false.",
+     "refs": [
+      [
+       "node:n17",
+       "n17"
+      ]
+     ],
+     "rows": [
+      [
+       "operator",
+       "Or"
+      ],
+      [
+       "misfits",
+       "Part: *\nKind: not_settled\nNote: The whole only requires some extraordinary charge; the trust could have had another such charge in 1887 (e.g. a dredger purchase or litigation costs) with all three named items false.\nClaim: The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour."
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "definition misfit"
+    }
+   ],
+   "key": "definition_gate",
+   "never_repaired": false,
+   "title": "Definition",
+   "unjudged": []
+  },
+  {
+   "desc": "Measured, never repaired. Reading an outcome's cause claims, the cause that seems to move it more should also have the stronger link. An inversion means the prose and the numbers rank the causes differently.",
+   "items": [],
+   "key": "cause_order_gate",
+   "never_repaired": true,
+   "title": "Cause order",
+   "unjudged": []
+  },
+  {
+   "desc": "Measured, never repaired. Two claims the graph leaves unconnected must not inform each other once each one's causes are known. Each link names the other claim, the carrier (the words that couple them) and which claim holds them.",
+   "items": [
+    {
+     "head": "With n13 known either way, n14 informs n6 (If the harbourmaster's poundage made the office worth several times its salary, outside firms had a clear money motive to bankroll a challenger's whole election charges; absent such value, such outlay by the curing houses is less likely.): 'came in 1886 to more than twice his seventy pound salary' in n6",
+     "refs": [
+      [
+       "node:n14",
+       "n14"
+      ],
+      [
+       "node:n6",
+       "n6"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n13"
+      ],
+      [
+       "left unknown",
+       "n0, n17, n18, n19, n3"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    },
+    {
+     "head": "With n13 known either way, n15 informs n14 (Taking on forty extra hands on season articles marks a flush 1886 for the two firms, making it likelier they had the means to meet the challenger's whole election charges from their own funds.): \"out of the firms' own books\" in n14",
+     "refs": [
+      [
+       "node:n15",
+       "n15"
+      ],
+      [
+       "node:n14",
+       "n14"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n13"
+      ]
+     ],
+     "status": "measured",
+     "tag": null
+    },
+    {
+     "head": "NOT confirmed — advisory only: with n5 known either way, n6 informs n15 (Extra seasonal hands taken on over the standing crews points to an exceptionally heavy 1886 landing season, raising the harbour dues on which the harbourmaster's poundage was reckoned.): 'forty extra coopers and gutting women on season articles for 1886' in n15",
+     "refs": [
+      [
+       "node:n6",
+       "n6"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ]
+     ],
+     "rows": [
+      [
+       "causes held known",
+       "n5"
+      ],
+      [
+       "left unknown",
+       "n0, n17, n18, n19, n3"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": null
+    }
+   ],
+   "key": "isolation_gate",
+   "never_repaired": true,
+   "title": "Isolation",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads the two claims and the link's account and guesses the link's two odds factors; the guess must land in the right direction and within one band of the real numbers.",
+   "items": [],
+   "key": "edge_gate",
+   "never_repaired": false,
+   "title": "Link strength",
+   "unjudged": []
+  },
+  {
+   "desc": "A link's account must be about the two claims as stated (not a nearby version of either), give a way the cause brings the outcome about, and keep both its halves inside the case's setting.",
+   "items": [
+    {
+     "head": "Flag NOT confirmed (It asserts a spillover of informality from the trust's own cash dues to bargains struck between shipper and lighterman, resting on an unstated norm-setting fact no claim supplies.) — advisory only",
+     "refs": [
+      [
+       "edge:e6",
+       "n5 → n2"
+      ],
+      [
+       "node:n5",
+       "n5"
+      ],
+      [
+       "node:n2",
+       "n2"
+      ]
+     ],
+     "rows": [
+      [
+       "relation",
+       "Should the cause hold, money handled in coin at the quayside as cargo comes out keeps the whole business of the outer quay informal, moderately favouring charges struck by bargain. Should it not, dues gathered through accounts and written demands push the quay's other charges onto printed scales too, moderately lowering the odds of case-by-case bargaining."
+      ],
+      [
+       "missing why",
+       "It asserts a spillover of informality from the trust's own cash dues to bargains struck between shipper and lighterman, resting on an unstated norm-setting fact no claim supplies."
+      ],
+      [
+       "also",
+       "Missing"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": "missing"
+    }
+   ],
+   "key": "mechanism_gate",
+   "never_repaired": false,
+   "title": "Link mechanism",
+   "unjudged": []
+  },
+  {
+   "desc": "The accounts of one outcome's incoming links, read together, must not assume opposite things about the same unstated fact.",
+   "items": [],
+   "key": "link_consistency_gate",
+   "never_repaired": false,
+   "title": "Link consistency",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads a claim and its starting-credence text and estimates the credence; it must land in the right band.",
+   "items": [],
+   "key": "credence_gate",
+   "never_repaired": false,
+   "title": "Starting credence",
+   "unjudged": []
+  },
+  {
+   "desc": "A judge reads a report and grades how far it moves its claim's odds; the grade must land within one band of the real factor.",
+   "items": [],
+   "key": "evidence_gate",
+   "never_repaired": false,
+   "title": "Report strength",
+   "unjudged": []
+  },
+  {
+   "desc": "A report must bear on its own claim only (not on another claim once its own is settled), and must not merely restate, deny or say nothing about its claim.",
+   "items": [
+    {
+     "head": "With its own claim settled, true or false, the observation still bears on claim n0",
+     "refs": [
+      [
+       "ev:n6-ve",
+       "report on n6"
+      ],
+      [
+       "node:n6",
+       "n6"
+      ],
+      [
+       "node:n0",
+       "n0"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "The surveyor's 1886 assessment on the Port Eldin harbourmaster enters the whole yearly emoluments of his office at upwards of two hundred and thirty pounds"
+      ],
+      [
+       "claim",
+       "The twopence-in-the-shilling poundage on harbour dues drawn by the Port Eldin harbourmaster came in 1886 to more than twice his seventy pound salary."
+      ],
+      [
+       "beyond claim",
+       "n0"
+      ],
+      [
+       "beyond why",
+       "[if n6 is both] The surveyor's figure of upwards of £230 total emoluments shows, independently of the poundage/salary ratio, that the office was a lucrative prize worth seizing — bearing directly on motive for tampering."
+      ],
+      [
+       "also",
+       "Bears beyond"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "bears beyond"
+    },
+    {
+     "head": "With its own claim settled, true or false, the observation still bears on claim n13",
+     "refs": [
+      [
+       "ev:n15-ve",
+       "report on n15"
+      ],
+      [
+       "node:n15",
+       "n15"
+      ],
+      [
+       "node:n13",
+       "n13"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "The Shore Street model lodging house register for 1886 shows a block of beds let by the week, spring to autumn, to incomers from outside the parish"
+      ],
+      [
+       "claim",
+       "Port Eldin's two curing houses engaged forty extra coopers and gutting women on season articles for 1886, over and above the firms' standing crews."
+      ],
+      [
+       "beyond claim",
+       "n13"
+      ],
+      [
+       "beyond why",
+       "[if n15 is both] A block of beds let week by week to outside incomers from spring to autumn is direct evidence of sustained season-long working at the curing houses, independent of whether forty were engaged on articles."
+      ],
+      [
+       "also",
+       "Bears beyond"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "bears beyond"
+    },
+    {
+     "head": "With its own claim settled, true or false, the observation still bears on claim n17",
+     "refs": [
+      [
+       "ev:n19-ve",
+       "report on n19"
+      ],
+      [
+       "node:n19",
+       "n19"
+      ],
+      [
+       "node:n17",
+       "n17"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "The Private Bill Office deposit register enters plans and sections for the deepening of the Port Eldin approach channel, received in late 1887 from the Port Eldin harbour trust"
+      ],
+      [
+       "claim",
+       "The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum."
+      ],
+      [
+       "beyond claim",
+       "n17"
+      ],
+      [
+       "beyond why",
+       "[if n19 is both] Deposit of plans for channel deepening is itself a non-routine 1887 harbour venture, evidencing an extraordinary charge independently of n19's particulars."
+      ],
+      [
+       "also",
+       "Bears beyond"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "bears beyond"
+    },
+    {
+     "head": "With its own claim settled, true or false, the observation still bears on claim n7",
+     "refs": [
+      [
+       "ev:n8-ve",
+       "report on n8"
+      ],
+      [
+       "node:n8",
+       "n8"
+      ],
+      [
+       "node:n7",
+       "n7"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "The registration clerk's 1886 roll carries a pencil stroke against each elector who came forward on poll day, the struck names filling all but a small remainder of a roll of some sixteen hundred"
+      ],
+      [
+       "claim",
+       "One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling."
+      ],
+      [
+       "beyond claim",
+       "n7"
+      ],
+      [
+       "beyond why",
+       "[if n8 is both] A single poll-day-marked roll, rather than separate station registers, is faint evidence of one polling station."
+      ],
+      [
+       "also",
+       "Bears beyond"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "bears beyond"
+    },
+    {
+     "head": "With its own claim settled, true or false, the observation still bears on claim n0",
+     "refs": [
+      [
+       "ev:n9-ve",
+       "report on n9"
+      ],
+      [
+       "node:n9",
+       "n9"
+      ],
+      [
+       "node:n0",
+       "n0"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "The association's roll, which enters each member's engagements year by year, shows its Port Eldin members' columns blank for 1886, with no burgh work booked against any of them"
+      ],
+      [
+       "claim",
+       "Port Eldin burgh's returning officer engaged three men at a day's fee to work the 1886 harbourmaster count, none having served at a contested poll before."
+      ],
+      [
+       "beyond claim",
+       "n0"
+      ],
+      [
+       "beyond why",
+       "[if n9 is false] Blank 1886 columns show no professional election clerk served at Port Eldin that year, so the count was worked by unpractised hands — bearing on the poll's integrity independently of n9's particular terms."
+      ],
+      [
+       "also",
+       "Bears beyond"
+      ]
+     ],
+     "status": "unresolved",
+     "tag": "bears beyond"
+    },
+    {
+     "head": "Flag NOT confirmed (with its own claim settled, true or false, the observation still bears on claim n3) — advisory only",
+     "refs": [
+      [
+       "ev:n2-ve",
+       "report on n2"
+      ],
+      [
+       "node:n2",
+       "n2"
+      ],
+      [
+       "node:n3",
+       "n3"
+      ]
+     ],
+     "rows": [
+      [
+       "observation",
+       "A printed scale of lighterage rates by the ton, headed for Port Eldin's outer quay and dated 1886, hangs framed on that notice board"
+      ],
+      [
+       "claim",
+       "Lighterage charges at Port Eldin's outer quay were settled by private bargain for each cargo between shipper and lighterman, with no standing rate published."
+      ],
+      [
+       "beyond claim",
+       "n3"
+      ],
+      [
+       "beyond why",
+       "[if n2 is false] A genuine published tonnage scale for the outer quay indicates lightermen acting as an organised collective rate-fixing body, bearing on whether the Eldin Lighterage Society contracted with the harbour trust."
+      ],
+      [
+       "also",
+       "Bears beyond"
+      ]
+     ],
+     "status": "unconfirmed",
+     "tag": "bears beyond"
+    }
+   ],
+   "key": "observation_gate",
+   "never_repaired": false,
+   "title": "Observation",
+   "unjudged": []
+  },
+  {
+   "desc": "A gate's text must convey the gated link's two factors while the gate holds, and the effect it claims (strengthened, weakened, removed …).",
+   "items": [],
+   "key": "gate_text_gate",
+   "never_repaired": false,
+   "title": "Gate text",
+   "unjudged": []
+  },
+  {
+   "desc": "No part's text may reveal anything about the definition's other parts.",
+   "items": [],
+   "key": "constituent_gate",
+   "never_repaired": false,
+   "title": "Part texts",
+   "unjudged": []
+  },
+  {
+   "desc": "",
+   "items": [
+    {
+     "head": "Duplicate",
+     "refs": [
+      [
+       "node:n8",
+       "n8"
+      ]
+     ],
+     "rows": [
+      [
+       "entry",
+       "Port Eldin harbour trust's franchise roll for 1886 carried 1,462 names, nearly every householder of the burgh being enrolled on it."
+      ],
+      [
+       "claim",
+       "One thousand four hundred and sixty-two voting papers were taken in at Port Eldin's 1886 harbourmaster poll before the close of polling."
+      ],
+      [
+       "tally",
+       "2 of 2 judgments"
+      ]
+     ],
+     "status": "measured",
+     "tag": "departed"
+    },
+    {
+     "head": "Same actors and year, but the application seeks a different power than planned.",
+     "refs": [
+      [
+       "node:n19",
+       "n19"
+      ]
+     ],
+     "rows": [
+      [
+       "entry",
+       "The trust's agents in Edinburgh lodged a provisional order application in 1887 for extending the harbour boundary, its parliamentary charges falling on the harbour revenue."
+      ],
+      [
+       "claim",
+       "The Port Eldin harbour trust's Edinburgh agents lodged a provisional order application in 1887 for channel-deepening powers, its parliamentary charges falling on harbour revenue under a head the 1887 estimate left without any sum."
+      ],
+      [
+       "changed",
+       "The purpose of the application: extending the harbour boundary -> channel-deepening powers, added condition: charges fall under a head the 1887 estimate left without any sum"
+      ],
+      [
+       "tally",
+       "2 of 2 judgments"
+      ]
+     ],
+     "status": "measured",
+     "tag": "departed"
+    },
+    {
+     "head": "Recharacterises an estimate omission as an inherently extraordinary charge and drops the record comparison.",
+     "refs": [
+      [
+       "node:n17",
+       "n17"
+      ]
+     ],
+     "rows": [
+      [
+       "entry",
+       "Port Eldin harbour trust's 1887 abstract of accounts showed expenditure under a head for which no sum had been entered in the estimate laid before the commissioners for that year."
+      ],
+      [
+       "claim",
+       "The Port Eldin harbour trust's expenditure for 1887 included at least one extraordinary charge, falling outside the regular yearly working of the harbour."
+      ],
+      [
+       "changed",
+       "The condition: expenditure under a head with no sum in the estimate laid before the commissioners -> an extraordinary charge outside the harbour's regular yearly working, the records: abstract of accounts compared with the year's estimate -> dropped, no documents cited"
+      ],
+      [
+       "tally",
+       "2 of 2 judgments"
+      ]
+     ],
+     "status": "measured",
+     "tag": "departed"
+    },
+    {
+     "head": "Same year and cycle, but a different class of subjects and different items re-rated — a different fact.",
+     "refs": [
+      [
+       "node:n4",
+       "n4"
+      ]
+     ],
+     "rows": [
+      [
+       "entry",
+       "The county's quinquennial re-valuation of harbour subjects fell due in 1887, quay rents and dues being re-rated in that year."
+      ],
+      [
+       "claim",
+       "The Kilgarroch district assessor's quinquennial re-valuation of lighterage subjects fell due in 1887, the lightermen's shore berths at Port Eldin being among the subjects re-rated."
+      ],
+      [
+       "changed",
+       "The subjects: harbour subjects -> lighterage subjects, what was re-rated: quay rents and dues -> lightermen's shore berths at Port Eldin, the actor: the county -> the Kilgarroch district assessor"
+      ],
+      [
+       "tally",
+       "2 of 2 judgments"
+      ]
+     ],
+     "status": "measured",
+     "tag": "departed"
+    },
+    {
+     "head": "Pay-off retained, but the planned engagement of three replacements is dropped and an unplanned budget-shortfall claim added.",
+     "refs": [
+      [
+       "node:n18",
+       "n18"
+      ]
+     ],
+     "rows": [
+      [
+       "entry",
+       "At the 1887 term the harbourmaster paid off the harbour's three quay porters with a half-year's wages in lieu of notice and engaged three new men in their room."
+      ],
+      [
+       "claim",
+       "At the 1887 term the Port Eldin harbourmaster paid off three quay porters with half a year's wages in lieu of notice, an outlay the 1887 estimate left unprovided for."
+      ],
+      [
+       "changed",
+       "The replacement hiring: three new men engaged in their room -> dropped entirely, added fact: none -> the 1887 estimate left the outlay unprovided for"
+      ],
+      [
+       "tally",
+       "2 of 2 judgments"
+      ]
+     ],
+     "status": "measured",
+     "tag": "departed"
+    }
+   ],
+   "key": "plan_fidelity_gate",
+   "never_repaired": false,
+   "title": "Plan fidelity",
+   "unjudged": []
+  }
+ ],
+ "rule": "How a judged check confirms a flag: one judgment; if it flags, a second; if both flag, it is confirmed; if they split, a third decides. Confirmed means 2 of 2 or 2 of 3 judgments flagged it; unconfirmed, 1 of 3. The zero-call screens (duplicate claims, band words …) are rule-based: what they find is unresolved.",
+ "status": {
+  "error": [
+   "judge error",
+   "the judge call failed, so the item went unjudged"
+  ],
+  "measured": [
+   "measured",
+   "confirmed by a check that measures and never repairs: for the whole-case review"
+  ],
+  "unconfirmed": [
+   "unconfirmed",
+   "flagged once but not confirmed by further judgments: advisory only"
+  ],
+  "unresolved": [
+   "unresolved",
+   "confirmed, and the repairs ran out: the text shipped with it"
+  ]
+ }
+}
