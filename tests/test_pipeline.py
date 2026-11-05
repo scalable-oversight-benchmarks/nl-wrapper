@@ -789,7 +789,7 @@ def test_the_text_phase_never_rewrites_a_claim(monkeypatch):
         check=lambda d, gl: [{"node": "node-1"}],
         count=lambda d, gl: 1,
         route=lambda d, f: [(("prop", "node-1"), "rogue", "- rewrite it")])
-    monkeypatch.setattr(stage2, "TEXT_DETS", (rogue,))
+    monkeypatch.setattr(stage2.decoration, "TEXT_DETS", (rogue,))
     base = oracle_mock(GRAPH)
     contexts = []
     holder = {}
