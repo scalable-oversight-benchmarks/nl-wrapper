@@ -969,7 +969,6 @@ def oracle_mock(graph, plan_gates=True):
         CouplingVerdict,
         EdgeFactorList,
         EdgeFactors,
-        EvidenceEstimate,
         EvidenceFactorEstimate,
         EvidenceList,
         FactorEstimate,
@@ -1088,12 +1087,7 @@ def oracle_mock(graph, plan_gates=True):
             return FactorEstimate(up=up, down=down, production=True)
         if kind == "qc_evidence":
             fac = re.search(r"factor ([0-9.]+) given", user)
-            if fac:
-                return EvidenceFactorEstimate(factor=float(fac.group(1)))
-            nums = re.findall(r"near ([0-9.]+)%", user)
-            p1, p0 = (float(nums[0]) / 100, float(nums[1]) / 100) \
-                if len(nums) >= 2 else (0.5, 0.5)
-            return EvidenceEstimate(p_if=p1, p_if_not=p0)
+            return EvidenceFactorEstimate(factor=float(fac.group(1)) if fac else 1.0)
         if kind == "qc_credence":
             from .schemas import CredenceEstimate
             p = re.search(r"near ([0-9.]+)%", user)

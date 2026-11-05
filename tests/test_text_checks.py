@@ -34,7 +34,6 @@ from nl_wrapper.schemas import (
     EntityConflict,
     EntityMention,
     EntityRegister,
-    EvidenceEstimate,
     EvidenceFactorEstimate,
     EvidenceList,
     FactorEstimate,
@@ -275,8 +274,7 @@ def test_edge_gate_odds_ratio_backup_is_one_band():
 def _evidence(factor_seq, gold=3.0):
     c, calls = _seq("qc_evidence",
                     [EvidenceFactorEstimate(factor=f) for f in factor_seq])
-    f = qc.check_evidence(c, "n", "claim n holds", "obs. Given this, effect.",
-                          0.9, 0.3, observed=True, factor=gold)
+    f = qc.check_evidence(c, "n", "claim n holds", "obs. Given this, effect.", gold)
     return f, calls
 
 
@@ -291,17 +289,6 @@ def test_evidence_gate_tolerance(reads, n_calls, fails):
         assert f is None
     else:
         assert f["kind"] == "magnitude" and f["graded_factor"] == reads[0] and f["confirmed"]
-
-
-def test_unknown_outcome_evidence_keeps_row_tolerance():
-    # observed=None: the two row probabilities within tol=0.2, untouched
-    c, _ = _seq("qc_evidence", [EvidenceEstimate(p_if=0.75, p_if_not=0.45)])
-    assert qc.check_evidence(c, "n", "claim", "text", 0.9, 0.3,
-                             observed=None, factor=None) is None
-    c, _ = _seq("qc_evidence", [EvidenceEstimate(p_if=0.6, p_if_not=0.3)])
-    f = qc.check_evidence(c, "n", "claim", "text", 0.9, 0.3,
-                          observed=None, factor=None)
-    assert f is not None and f["graded_p_if"] == 0.6
 
 
 # ── from test_credence_and_unresolved.py ───────────────────────────────────────────

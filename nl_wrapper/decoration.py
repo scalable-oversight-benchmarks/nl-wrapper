@@ -1644,7 +1644,7 @@ TEXT_GATES = (
                                d.blurbs.get(k)),
           route=_route_credence,
           enabled=lambda d: bool(d.blurbs)),
-    # observation + two likelihoods -> rows
+    # observation + the report's odds factor
     _Gate("evidence", "evidence gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_evidence_gate(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,

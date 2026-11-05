@@ -968,22 +968,7 @@ def _with_gate(fail, gate):
     return fail
 
 
-# ── blind gate: evidence text (the two row probabilities) ──────────────────
-
-EVIDENCE_GATE_SYSTEM = """\
-You will be given an entry from a fictional case file: a claim (quoted),
-then the OBSERVATION the case has on file about it — what some record,
-test, witness, log, or instrument reported — followed by two sentences:
-"Were the claim true, …" and "Were it false, …", describing how likely
-such a report would be in each case. Assume the fictional world operates
-under the same regularities as the real world.
-
-Estimate the two probabilities the entry conveys:
-- p_if: the probability of this report appearing if the claim is TRUE;
-- p_if_not: the probability of this report appearing if the claim is
-  FALSE.
-Commit to your best estimates. Fill EVERY field of the structured
-output: reasoning (brief), p_if and p_if_not (numbers between 0 and 1)."""
+# ── blind gate: evidence text (the report's odds factor) ───────────────────
 
 EVIDENCE_FACTOR_GATE_SYSTEM = """\
 You will be given an entry from a fictional case file: a claim (quoted),
@@ -1000,76 +985,48 @@ report. Commit to your best estimate. Fill EVERY field of the structured
 output: reasoning (brief), factor (a positive number)."""
 
 
-def check_evidence(client, node_id, claim_prop, text, p_if, p_if_not,
-                   tol=0.2, observed=True, factor=None):
-    """Blind-grade one evidence text. For a report ON FILE (`observed` not
-    None — the game's rule is True) the judge recovers the ONE odds factor
+def check_evidence(client, node_id, claim_prop, text, factor, observed=True):
+    """Blind-grade one evidence text: the judge recovers the ONE odds factor
     the text conveys (`factor`: LR+ for a positive report, LR- for a
-    negative one) and it must land within the factor bands' tolerance in
-    the right direction, as the edge gate's factors must. For a report
-    whose outcome is not known the two row probabilities are recovered
-    instead, within `tol`. Decided by `majority` (a pass costs one call);
-    the graded value is the median of the judgments that missed. Returns
-    None on pass, else a failure dict (advisory when not confirmed)."""
+    negative one), and it must land within the factor bands' tolerance in
+    the right direction, as the edge gate's factors must. Decided by
+    `majority` (a pass costs one call); the graded value is the median of
+    the judgments that missed. Returns None on pass, else a failure dict
+    (advisory when not confirmed). (A report without a factor, whose two
+    row probabilities were graded instead, cannot occur on pf 1.x graphs:
+    removed 2026-11-06.)"""
     from .describe import quote
-    from .schemas import EvidenceEstimate, EvidenceFactorEstimate
+    from .schemas import EvidenceFactorEstimate
     user = f"{quote(claim_prop)}: {text}"
 
-    if observed is not None and factor is not None:
-        def _ask(_i=0):
-            est = client.structured(kind="qc_evidence", schema=EvidenceFactorEstimate,
-                                    system=EVIDENCE_FACTOR_GATE_SYSTEM, user=user)
-            return float(est.factor)
+    def _ask(_i=0):
+        est = client.structured(kind="qc_evidence", schema=EvidenceFactorEstimate,
+                                system=EVIDENCE_FACTOR_GATE_SYSTEM, user=user)
+        return float(est.factor)
 
-        def ok(f):
-            return f > 0 and factor_verdict(f, factor) == (None, None)
+    def ok(f):
+        return f > 0 and factor_verdict(f, factor) == (None, None)
 
-        confirmed, _u, ests = majority(_ask,
-                                       lambda f: set() if ok(f) else {"miss"})
-        if ok(ests[0]):
-            return None
-        misses = sorted(e for e in ests if not ok(e) and e > 0) or [ests[0]]
-        med = misses[len(misses) // 2]
-        kind, note = factor_verdict(med, factor)
-        g_dir, g_word = C.factor_to_phrase(factor)
-        out = {"check": "evidence_gate", "node": node_id, "text": text,
-               "kind": kind or "magnitude", "observed": observed,
-               "gold_factor": round(factor, 4), "graded_factor": round(med, 4),
-               "estimates": [round(e, 4) for e in ests],
-               "note": (f"evidence text graded at {med:g}x ({len(misses)} of "
-                        f"{len(ests)} judgments off); the report "
-                        f"{'raises' if g_dir == 'up' else 'lowers'} the odds by "
-                        f"a {g_word} factor" + (f" — {note}" if note else ""))}
-        if not confirmed:
-            return {**out, "advisory": True,
-                    "note": f"NOT confirmed ({out['note']}) — advisory only"}
-        return {**out, "confirmed": True}
-
-    def _ask_rows(_i=0):
-        est = client.structured(kind="qc_evidence", schema=EvidenceEstimate,
-                                system=EVIDENCE_GATE_SYSTEM, user=user)
-        return float(est.p_if), float(est.p_if_not)
-
-    def ok_rows(pair):
-        return (abs(pair[0] - p_if) <= tol and abs(pair[1] - p_if_not) <= tol
-                and all(0.0 <= x <= 1.0 for x in pair))
-
-    confirmed, _u, ests = majority(_ask_rows,
-                                   lambda pr: set() if ok_rows(pr) else {"miss"})
-    if ok_rows(ests[0]):
+    confirmed, _u, ests = majority(_ask,
+                                   lambda f: set() if ok(f) else {"miss"})
+    if ok(ests[0]):
         return None
-    misses = [e for e in ests if not ok_rows(e)]
-    med = (sorted(e[0] for e in misses)[len(misses) // 2],
-           sorted(e[1] for e in misses)[len(misses) // 2])
-    extra = ({} if confirmed else {"advisory": True})
-    return {**extra, "check": "evidence_gate", "node": node_id, "text": text,
-            "gold_p_if": round(p_if, 3), "gold_p_if_not": round(p_if_not, 3),
-            "graded_p_if": round(med[0], 3), "graded_p_if_not": round(med[1], 3),
-            "estimates": [[round(a, 3), round(b, 3)] for a, b in ests],
-            "note": (f"evidence text graded at {med[0]:.2f} / {med[1]:.2f} "
-                     f"(medians of {len(ests)}); the rows are {p_if:.2f} "
-                     f"({C.credence_to_phrase(p_if)}) / {p_if_not:.2f} "
-                     f"({C.credence_to_phrase(p_if_not)})")}
+    misses = sorted(e for e in ests if not ok(e) and e > 0) or [ests[0]]
+    med = misses[len(misses) // 2]
+    kind, note = factor_verdict(med, factor)
+    g_dir, g_word = C.factor_to_phrase(factor)
+    out = {"check": "evidence_gate", "node": node_id, "text": text,
+           "kind": kind or "magnitude", "observed": observed,
+           "gold_factor": round(factor, 4), "graded_factor": round(med, 4),
+           "estimates": [round(e, 4) for e in ests],
+           "note": (f"evidence text graded at {med:g}x ({len(misses)} of "
+                    f"{len(ests)} judgments off); the report "
+                    f"{'raises' if g_dir == 'up' else 'lowers'} the odds by "
+                    f"a {g_word} factor" + (f" — {note}" if note else ""))}
+    if not confirmed:
+        return {**out, "advisory": True,
+                "note": f"NOT confirmed ({out['note']}) — advisory only"}
+    return {**out, "confirmed": True}
 
 
 # ── blind gate: a blurb's starting credence ───────────────────────────────
@@ -1251,20 +1208,19 @@ def run_credence_gate(client, graph, glossary, blurbs, workers, only=None,
 
 
 def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
-                      only=None, tol=0.2, prime=True):
+                      only=None, prime=True):
     ev = graph.get("evidence") or {}
     jobs = {}
     for nid, et in evidence_texts.items():
-        if nid not in ev or nid not in glossary or ev[nid].get("p_if") is None:
+        if (nid not in ev or nid not in glossary or ev[nid].get("p_if") is None
+                or ev[nid].get("factor") is None):
             continue
         if only is not None and nid not in only:
             continue
         jobs[nid] = (lambda nid=nid, et=et: run_guarded(
             {"check": "evidence_gate", "node": nid},
             lambda: check_evidence(client, nid, glossary[nid], et["text"],
-                                   ev[nid]["p_if"], ev[nid]["p_if_not"], tol,
-                                   observed=ev[nid].get("observed"),
-                                   factor=ev[nid].get("factor"))))
+                                   ev[nid]["factor"], observed=ev[nid].get("observed"))))
     res = _pmap(jobs, workers, prime=prime)
     return list(jobs), [f for f in res.values() if f]
 
