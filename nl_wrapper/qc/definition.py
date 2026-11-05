@@ -1,0 +1,320 @@
+"""The definition checks: a definition's parts must fit its rule read
+plainly (AND: the whole only when every part holds; OR: whenever any
+does), no two parts one fact; and no part's text may reveal anything about
+the other parts (the judged part-text check)."""
+import re
+import textwrap
+
+from ..util import pmap as _pmap
+from .geometry import part_geometry
+from .judge import majority, run_guarded
+
+_CONSTITUENT_RULES = {
+    "and": ("AND: the whole is a different fact from each part, and it "
+            "cannot be true unless EVERY part is true — each part is a "
+            "NECESSARY condition of it — while all the parts together "
+            "guarantee it."),
+    "or": ("OR: the whole is a different fact from each part, and ANY ONE "
+           "part being true guarantees it — each part is a SUFFICIENT "
+           "condition of it — while it cannot be true when no part is."),
+}
+
+
+#: the definition gate's questions, read plainly (calibrated 2026-10-29 on
+#: built controls: the old exception hunt — "name the most ordinary
+#: circumstance…" — flagged 3 of 5 textbook-sound definitions, with or
+#: without a strict bar for "ordinary"; these questions flagged none and
+#: caught 6 of 6 planted faults)
+_DEFINITION_PART_Q = {
+    "and": ("For each part: is the whole true ONLY WHEN this part is true? "
+            "Answer holds=false when, read plainly, the whole could be true "
+            "with this part false; contradicts=true when the part and the "
+            "whole cannot both be true as written."),
+    "or": ("For each part: is the whole true WHENEVER this part is true? "
+           "Answer holds=false when, read plainly, this part could be true "
+           "with the whole false; contradicts=true when the part and the "
+           "whole cannot both be true as written."),
+}
+
+
+_DEFINITION_CONVERSE_Q = {
+    "and": ("Then the converse: once EVERY part is known true, is the whole "
+            "then true? Answer converse_holds=false when, read plainly, the "
+            "whole asserts something the parts together leave open."),
+    "or": ("Then the converse: can the whole be true when NO part is true? "
+           "Answer converse_holds=false when, read plainly, it can."),
+}
+
+
+def definition_gate_system(op):
+    """The definition gate's prompt for one whole, worded for its rule
+    (`op`: "and" / "or") only. Claims only — no part text exists yet."""
+    op = op if op in _CONSTITUENT_RULES else "and"
+    return f"""\
+You are checking one definitional claim from a fictional case file and the
+claims that are its parts. The WHOLE is defined by a fixed logical rule
+over its parts:
+{textwrap.fill(_CONSTITUENT_RULES[op], 74)}
+
+Read every claim as written, the way a careful juror would: by what its
+words plainly assert about the world described. Do not invent
+circumstances the claims give no hint of, do not lean on technicalities,
+and do not read an absolute word at its most literal.
+
+You are given the whole, then every part's claim, then any upstream claim
+two parts both stem from in the case. Answer three questions.
+
+{textwrap.fill("1. PARTS. " + _DEFINITION_PART_Q[op], 74)}
+
+{textwrap.fill("2. CONVERSE. " + _DEFINITION_CONVERSE_Q[op], 74)}
+
+3. OVERLAPS. Each part is meant to be a SEPARATE fact. Name every pair of
+parts that are not:
+  - they are ONE fact, or two readouts of one underlying state (the same
+    shortfall measured two ways; one decision described from two sides);
+  - one part presupposes, entails, or rules out the other;
+  - one part describes the other's cause, mechanism or consequence.
+NAME the shared thing concretely (the carrier). Sharing the whole's
+setting, actors or subject matter does NOT count — every part is about the
+whole. When the message says two parts both stem from an upstream claim,
+whatever they share THROUGH that claim is by design, and likewise when it
+says one part leads to the other: flag such a pair only for a carrier
+other than that claim or path.
+
+Fill EVERY field of the structured output: reasoning (brief); parts (one
+entry per part — its id exactly as given, e.g. "b", holds, contradicts,
+and why in one line); converse_holds and converse_why (one line); overlaps
+(one entry per overlapping pair — both ids exactly as given, the named
+carrier, and a one-line note; empty when the parts are separate)."""
+
+
+def _definition_user(whole_prop, parts, shared=None, linked=None):
+    lines = [f'The whole: "{whole_prop}"', "", "Its parts:"]
+    lines += [f'  - part {pid}: "{prop}"' for pid, prop in parts.items()]
+    for (a, b), ups in sorted((shared or {}).items()):
+        names = "; ".join(f'{u} ("{p}")' for u, p in ups)
+        lines += ["", f"Parts {a} and {b} both stem from {names} in the case "
+                      f"— what they share through it is by design."]
+    for src, dst in sorted(linked or []):
+        lines += ["", f"Part {src} leads to part {dst} in the case (a causal "
+                      f"path) — what they share through that path is by design."]
+    return "\n".join(lines)
+
+
+def check_definition(client, whole_id, whole_prop, parts, op="and",
+                     shared=None, linked=None):
+    """Blind-judge one whole's CLAIMS in one call (`parts` = {part id:
+    proposition}, `op` the whole's rule, `shared` = {(a, b): [(ancestor id,
+    proposition)]} and `linked` = [(source part, destination part)] the
+    designed overlap, see `part_geometry`), read plainly: each part's
+    answer (AND: is the whole true only when it is? OR: is the whole true
+    whenever it is? — "no" is its not_necessary / not_sufficient misfit,
+    a contradiction its "contradicts"), the CONVERSE (AND: with every part
+    true, is the whole true? OR: can the whole hold with none? — a failure
+    is the whole-level misfit, part "*", kind "not_settled"), and OVERLAPS
+    (two parts that are not separate facts, beyond what they share through
+    a common upstream claim). Each finding (a part and kind; a pair) is
+    decided by `majority`. Returns a
+    list of failures: at most one "definition_misfit" and at most one
+    "part_overlap" for the whole, confirmed findings and unconfirmed
+    (advisory) ones in separate entries."""
+    from ..schemas import DefinitionVerdict
+    system = definition_gate_system(op)
+    user = _definition_user(whole_prop, parts, shared, linked)
+
+    def judge():
+        return client.structured(kind="qc_definition", schema=DefinitionVerdict,
+                                 system=system, user=user)
+
+    loose = "not_necessary" if op == "and" else "not_sufficient"
+
+    def pid_of(raw):
+        # a judge often writes the id as the message shows it ("part b")
+        return re.sub(r"^part\s+", "", str(raw).strip(), flags=re.I).strip()
+
+    def misfits(v):
+        out = {}
+        for x in v.parts or []:
+            pid = pid_of(x.part)
+            if pid not in parts:
+                continue
+            if x.contradicts:
+                out.setdefault((pid, "contradicts"), x.why)
+            elif not x.holds:
+                out.setdefault((pid, loose), x.why)
+        if not v.converse_holds:
+            out.setdefault(("*", "not_settled"), v.converse_why)
+        return out
+
+    def overlaps(v):
+        out = {}
+        for x in v.overlaps or []:
+            a, b = pid_of(x.a), pid_of(x.b)
+            if a in parts and b in parts and a != b and x.carrier.strip():
+                out.setdefault(tuple(sorted((a, b))), (x.carrier.strip(), x.note))
+        return out
+
+    def keys(v):
+        return ({("m", *k) for k in misfits(v)}
+                | {("o", *k) for k in overlaps(v)})
+
+    confirmed, _u, vs = majority(lambda _i: judge(), keys)
+    m1, o1 = misfits(vs[0]), overlaps(vs[0])
+    if not (m1 or o1):
+        return []
+    out = []
+    for done, part in ((True, "confirmed"), (False, "advisory")):
+        mf = {k: n for k, n in m1.items() if (("m", *k) in confirmed) == done}
+        ov = {k: v for k, v in o1.items() if (("o", *k) in confirmed) == done}
+        flag = {"confirmed": True} if done else {"advisory": True}
+        tag = "" if done else "NOT confirmed — advisory only: "
+        if mf:
+            out.append({"check": "definition_gate", "kind": "definition_misfit",
+                        "whole": whole_id, "operator": op, **flag,
+                        "misfits": [{"part": pid, "kind": kind, "note": note,
+                                     "claim": parts.get(pid, whole_prop)}
+                                    for (pid, kind), note in sorted(mf.items())],
+                        "note": tag + "; ".join(f"{pid} {kind}: {note}"
+                                                for (pid, kind), note in sorted(mf.items()))})
+        if ov:
+            out.append({"check": "definition_gate", "kind": "part_overlap",
+                        "whole": whole_id, "operator": op, **flag,
+                        "overlaps": [{"parts": list(k), "carrier": c, "note": n,
+                                      "shared_upstream": [u for u, _p in
+                                                          (shared or {}).get(k, [])]}
+                                     for k, (c, n) in sorted(ov.items())],
+                        "note": tag + "; ".join(f"{a}/{b} share {c}: {n}"
+                                                for (a, b), (c, n) in sorted(ov.items()))})
+    return out
+
+
+def run_definition_gate(client, graph, glossary, workers, only=None,
+                        prime=True):
+    """Gate every definitional whole on its CLAIMS (`check_definition`),
+    before any part text is written. `only` restricts to the given whole
+    ids. Returns (checked wholes, failures)."""
+    jobs = {}
+    for g in graph.get("conjunctions") or []:
+        t = g["target"]
+        if not g.get("operator") or t not in glossary:
+            continue
+        if only is not None and t not in only:
+            continue
+        parts = {s: glossary[s] for s in g["sources"] if s in glossary}
+        if not parts:
+            continue
+        ups, linked = part_geometry(graph, parts)
+        shared = {k: [(u, glossary.get(u, "")) for u in us]
+                  for k, us in ups.items()}
+        op = g.get("operator") or "and"
+        jobs[t] = (lambda t=t, parts=parts, op=op, shared=shared, linked=linked: run_guarded(
+            {"check": "definition_gate", "whole": t},
+            lambda: check_definition(client, t, glossary[t], parts, op=op,
+                                     shared=shared, linked=linked)))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for r in res.values():          # a list of failures, or a gate_error dict
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
+
+
+def constituent_gate_system(op):
+    """The constituent gate's prompt for one whole: its part TEXTS only
+    (the claims' fit is the definition gate's)."""
+    op = op if op in _CONSTITUENT_RULES else "and"
+    return f"""\
+You are checking the part texts of one definitional claim from a fictional
+case file. The WHOLE is defined by a fixed logical rule over its parts:
+{textwrap.fill(_CONSTITUENT_RULES[op], 74)}
+Each PART has a short text explaining its role in the whole.
+
+You are given the whole, then every part: its claim and its text. Parts
+are revealed to the reader ONE AT A TIME, so each text must be ATOMIC: it
+may speak only of its own part and the whole. Name every part whose TEXT
+reveals anything about parts other than its own:
+  - it says or implies that further parts, conditions or ways exist
+    ("also", "another", "the other", "the remaining", "both", "either",
+    "together with", "alongside", "one of the conditions", "the first
+    condition", "as its second requirement");
+  - it counts the parts or says how many there are;
+  - it names, paraphrases or alludes to the content of another part's
+    claim.
+Do NOT flag what a text says about its OWN part's standing (that the whole
+cannot hold without this part, or that this part suffices for it).
+
+Fill EVERY field of the structured output: leaks (one entry per offending
+part — its id exactly as given, the offending words quoted from its text,
+and a one-line note; empty when every text is atomic) and reasoning
+(brief)."""
+
+
+def _constituent_user(whole_prop, parts):
+    lines = [f'The whole: "{whole_prop}"', "", "Its parts:"]
+    for pid, prop, text in parts:
+        lines += [f'  - part {pid}: claim "{prop}"', f'      text: "{text}"']
+    return "\n".join(lines)
+
+
+def check_constituents(client, whole_id, whole_prop, parts, op="and"):
+    """Blind-judge one whole's part TEXTS in ONE call (`parts` = [(part id,
+    part proposition, text)], `op` the whole's rule): text LEAKS (a part's
+    text revealing anything about the other parts), each part's leak
+    decided by `majority`. Returns a list with at most one confirmed
+    "structure_leak" failure (the text repair) and one advisory one."""
+    from ..schemas import ConstituentLeakVerdict
+    system, user = constituent_gate_system(op), _constituent_user(whole_prop, parts)
+    texts = {pid: text for pid, _, text in parts}
+
+    def leaks(v):
+        return {x.part.strip() for x in v.leaks if x.part.strip() in texts}
+
+    confirmed, _u, vs = majority(
+        lambda _i: client.structured(kind="qc_constituent",
+                                     schema=ConstituentLeakVerdict,
+                                     system=system, user=user), leaks)
+    flagged = {}
+    for x in vs[0].leaks:
+        pid = x.part.strip()
+        if pid in texts and pid not in flagged:
+            flagged[pid] = {"part": pid, "words": x.words, "note": x.note,
+                            "text": texts[pid]}
+    out = []
+    for done in (True, False):
+        ps = [p for pid, p in flagged.items() if (pid in confirmed) == done]
+        if ps:
+            out.append({"check": "constituent_gate", "kind": "structure_leak",
+                        "whole": whole_id, "parts": ps,
+                        **({"confirmed": True} if done else {"advisory": True}),
+                        "note": ("" if done else "NOT confirmed — advisory only: ")
+                        + "; ".join(f"{p['part']}: {p['note'] or p['words']}"
+                                    for p in ps)})
+    return out
+
+
+def run_constituent_gate(client, graph, glossary, constituent_texts, workers,
+                         only=None, prime=True):
+    """Gate every definitional whole that has constituent text: one blind
+    call per whole with all its part texts shown (`check_constituents`).
+    `only` restricts to the given whole ids. Returns (checked wholes,
+    failures)."""
+    jobs = {}
+    for g in graph.get("conjunctions") or []:
+        t = g["target"]
+        if not g.get("operator") or t not in glossary:
+            continue
+        if only is not None and t not in only:
+            continue
+        parts = [(s, glossary[s], constituent_texts[(s, t)])
+                 for s in g["sources"]
+                 if s in glossary and (s, t) in constituent_texts]
+        if not parts:
+            continue
+        op = g.get("operator") or "and"
+        jobs[t] = (lambda t=t, parts=parts, op=op: run_guarded(
+            {"check": "constituent_gate", "whole": t},
+            lambda: check_constituents(client, t, glossary[t], parts, op=op)))
+    res = _pmap(jobs, workers, prime=prime)
+    fails = []
+    for r in res.values():          # a list of failures, or a gate_error dict
+        fails += r if isinstance(r, list) else ([r] if r else [])
+    return list(jobs), fails
