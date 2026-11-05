@@ -1,0 +1,19 @@
+# Words that never start a proper-noun phrase (qc._pn_phrases): articles,
+# determiners, and words of the debate frame itself ("debaters").
+# Provenance: qc.py, 9c0b394 (2026-08-06, the first decoration QC).
+
+a
+an
+before
+debaters
+it
+its
+no
+one
+several
+that
+the
+their
+these
+this
+those

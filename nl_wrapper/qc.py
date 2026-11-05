@@ -14,6 +14,7 @@ import math
 import re
 import textwrap
 from collections import Counter
+from pathlib import Path
 
 from . import calibration as C
 from . import gating, pf_core
@@ -25,6 +26,15 @@ from .schemas import (
     StrandScreen,
 )
 from .util import pmap as _pmap
+
+
+def _wordlist(name, kind=set):
+    """A word list from nl_wrapper/wordlists/<name>.txt: one word per line;
+    blank lines and `#` comments (what the list is for, where it came from)
+    are skipped."""
+    path = Path(__file__).resolve().parent / "wordlists" / f"{name}.txt"
+    return kind(w for w in (line.strip() for line in path.read_text().splitlines())
+                if w and not w.startswith("#"))
 
 
 def run_guarded(base, fn):
@@ -1242,12 +1252,7 @@ def run_evidence_gate(client, graph, glossary, evidence_texts, workers,
 
 ECHO_MIN_WORDS = 3
 
-_ECHO_STOP = frozenset("""
-    this that it is be to true but possible plausible as not of a an the
-    and so going in at start starting out from outset begin beginning with
-    first glance call put chance even likely unlikely very quite fairly
-    rather probable improbable beyond dispute cannot looks seems on its
-    own face""".split())
+_ECHO_STOP = _wordlist("echo_stop", frozenset)
 
 
 def blurb_echoes(cores):
@@ -1285,39 +1290,12 @@ def blurb_echoes(cores):
 # of prescribed language are ignored: register scaffolding — attribution verbs, hedge adverbs, and
 # rumor-tier nouns are HOW a rung talks, not WHICH source is talking.
 
-_PN_STOP = {"the", "a", "an", "this", "that", "these", "those", "before",
-            "several", "its", "their", "no", "one", "it", "debaters"}
+_PN_STOP = _wordlist("proper_noun_stop")
 _PN_LINKS = {"of", "the", "de", "du", "la", "von", "van"}
 
 # Function words + register scaffolding: a shared window counts only if it
 # contains at least one token OUTSIDE this set and the ladder vocabulary.
-_VARIETY_STOP = {
-    # function words
-    "the", "a", "an", "of", "in", "on", "at", "to", "for", "with", "by",
-    "from", "as", "that", "this", "these", "those", "it", "its", "is",
-    "are", "was", "were", "be", "been", "being", "and", "or", "but",
-    "nor", "not", "no", "such", "though", "although", "however", "while",
-    "yet", "so", "if", "any", "all", "some", "one", "two", "near",
-    "about", "among", "amongst", "within", "may", "might", "can", "could",
-    "will", "would", "has", "have", "had", "there", "here", "which",
-    "who", "whose", "when", "where", "than", "then", "them", "they",
-    # hedge adverbs (rung-register calibration language)
-    "often", "rarely", "usually", "sometimes", "seldom", "frequently",
-    "almost", "always", "never", "nearly", "occasionally", "occasional",
-    "generally", "typically", "reliably", "reliable", "unreliable",
-    # attribution verbs (how any source is cited)
-    "attest", "attests", "attested", "allege", "alleges", "alleged",
-    "state", "states", "stated", "mention", "mentions", "mentioned",
-    "suggest", "suggests", "suggested", "imply", "implies", "implied",
-    "note", "notes", "noted", "report", "reports", "reported", "assert",
-    "asserts", "asserted", "claim", "claims", "claimed", "record",
-    "records", "recorded", "vouch", "vouches", "vouched", "confirm",
-    "confirms", "confirmed", "hold", "holds", "held", "place", "places",
-    "placed", "puts", "put",
-    # rumor-tier register nouns (the rung's voice, not a source identity)
-    "rumor", "rumors", "whisper", "whispers", "whispered", "talk",
-    "gossip", "hearsay", "tale", "tales", "letter", "letters",
-}
+_VARIETY_STOP = _wordlist("variety_stop")
 
 
 def blurb_core(filled):
@@ -3466,14 +3444,7 @@ OVERLAP_RATIO = 0.25        # ... as a share of the claim's distinctive words
 
 # prepositions, quantifiers and reading verbs the variety stop-list leaves
 # in: how ANY claim or report talks, never what it is about
-_OVERLAP_STOP = {
-    "across", "along", "around", "through", "throughout", "beyond", "over",
-    "under", "between", "toward", "towards", "into", "onto", "upon",
-    "against", "without", "during", "after", "before", "since", "until",
-    "via", "per", "past", "every", "each", "very", "show", "shows", "shown",
-    "showed", "yield", "yields", "yielded", "give", "gives", "gave", "find",
-    "finds", "found",
-}
+_OVERLAP_STOP = _wordlist("overlap_stop")
 
 
 def _content_words(text):
@@ -5010,11 +4981,7 @@ _MODEL_VOCAB_RE = re.compile(
 #: "edge" in an ordinary sense is no model vocabulary: after a noun or
 #: adjective ("shelf edge", "the reef's edge", "leading edge") or before
 #: "of" ("the edge of the bank")
-_EDGE_ORDINARY_BEFORE = frozenset("""
-    shelf reef cliff bank plate knife leading trailing outer inner sharp
-    cutting table road field wood forest town harbour quay pier deck hatch
-    sea ice water water's continental far very northern southern eastern
-    western ragged broken rocky""".split())
+_EDGE_ORDINARY_BEFORE = _wordlist("edge_ordinary_before", frozenset)
 
 
 def _ordinary_edge(text, m):

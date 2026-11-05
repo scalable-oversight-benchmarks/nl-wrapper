@@ -1,0 +1,42 @@
+# Words after which "edge" is ordinary language, not model vocabulary
+# (qc.model_vocabulary): "shelf edge", "the reef's edge", "leading edge".
+# Grown from run texts, the harbour cases among them: the list is not general.
+# Provenance: qc.py, ac967e7 (2026-10-21).
+
+shelf
+reef
+cliff
+bank
+plate
+knife
+leading
+trailing
+outer
+inner
+sharp
+cutting
+table
+road
+field
+wood
+forest
+town
+harbour
+quay
+pier
+deck
+hatch
+sea
+ice
+water
+water's
+continental
+far
+very
+northern
+southern
+eastern
+western
+ragged
+broken
+rocky
