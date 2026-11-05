@@ -15,7 +15,7 @@ from .findings import (
 from .plan import plan_lines, strand_slots
 
 #: how many replans may change a slot for one pair before it is left as a
-#: plan note (2 until 2026-10-28)
+#: plan note # D-13
 PAIR_TRIES = 3
 
 
@@ -195,8 +195,7 @@ def _clip(s, n=160):
 
 
 #: the screening tag: a slot that holds this one as a cause and passes its
-#: check now — rewriting a cause it rests on is how it starts to leak (s145
-#: r11: ~40% of the pairs replans created)
+#: check now — rewriting a cause it rests on is how it starts to leak # D-13
 CLEAN_TAG = "clean now — it rests on yours: keep what yours says that it rests on"
 
 

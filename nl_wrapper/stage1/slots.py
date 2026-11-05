@@ -117,15 +117,8 @@ def role(sk, n):
 
 
 def _whole_rule(sk, w):
-    """The whole's side of the definition rule (s145 opus-29-oct: both
-    planned wholes were judged unsettled by their parts, and Meridian's
-    final whole was a list of them). One level up from its parts: the
-    concept they define, closed over exactly them (2026-11-04, the judge
-    and the part-whole restatement check on reworded gen-145 / gen-437
-    definitions: an umbrella wider than its parts never settled; a whole
-    stringing the parts' own words together settled but read as their
-    rewording; a window bounded by its two ends, and a charge under one of
-    three named heads, passed both)."""
+    """The whole's side of the definition rule: one level up from its
+    parts, the concept they define, closed over exactly them (D-11)."""
     op, parts = sk["defs"][w]
     if op == "and":
         return (f"a DEFINITION over {_names(sk, parts)} (AND): ONE fact one "
@@ -149,10 +142,7 @@ def _whole_rule(sk, w):
 
 def _part_rule(sk, w, op):
     """A part's side of the definition rule: the condition the whole needs,
-    never one way of meeting it (s145 opus-29-oct, the definition judge on
-    both r10 plans' entries: every part pinned one way — "used at every
-    port", "her sister's husband", "£20,000 under the deed", "under £2,000
-    at the Glamorgan Bank")."""
+    never one way of meeting it (D-11)."""
     if op == "and":
         return (f"it states a condition {_names(sk, [w])} needs, as "
                 f"{_names(sk, [w])} needs it, concretely at its own level — a "
@@ -457,6 +447,3 @@ def entries_of(topic_or_plan, hypothesis=None, hyp_id=None):
         out[hyp_id] = hypothesis
     return out
 
-
-# the old private names (cleanup A8), until every caller uses the new
-_nat = natural_key

@@ -56,9 +56,8 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
     (`kept_apart`). "entries" (ENTRY_AUDIT_SYSTEM, beside every slot check):
     cross-references and broken links — each about one slot; a broken link
     the sketch does not draw is dropped. Neither audit asks for
-    argumentative entries any more (2026-10-28: none raised in eight slot
-    checks; the planner's LITERAL rule and the claim screens stand), so
-    that list is always empty. Each finding either of two
+    argumentative entries (D-07), so that list is always empty. Each
+    finding either of two
     judgments raises is decided by `either_majority`. Returns
     (argumentative, one_object, cross_refs, number of unconfirmed findings,
     broken_links) — the lists the other scope asks for empty."""
@@ -89,8 +88,7 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
 
     known = labels | ids | {sk["hyp"]}
     # a one-object strand needs two slots the sketch keeps apart: a strand
-    # that is one cause and the effect it brings about has none (the Corran
-    # example's [k], 2026-10-28: r -> k flagged as "one watch roster")
+    # that is one cause and the effect it brings about has none # D-08
     apart = {s["label"] for s in sk["strands"] + sk["gates"]
              if kept_apart(sk, s["slots"])}
 
@@ -98,9 +96,7 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
         a = client.structured(kind="subtopic_audit", schema=schema,
                               system=system, user=user)
         # a judgment often names a strand the way the plan shows it,
-        # bracketed or with more words after it (Corran example,
-        # 2026-10-27: 5 of 7 one-object flags were dropped as unknown
-        # labels)
+        # bracketed or with more words after it (`plain_label`) # D-08
         for x in ((getattr(a, "one_object", None) or [])
                   + (getattr(a, "cross_refs", None) or [])
                   + (getattr(a, "broken_links", None) or [])
@@ -148,12 +144,9 @@ def check_plan(client, graph, sk, hypothesis, plan, judged, workers=8,
     "broken_links", "unconfirmed", "judged_slots", "flagged_in" (the slots
     whose own call raised a confirmed link), "definitions" (the hypothesis's
     own definition, `check_hyp_definition`; empty for any other graph)}.
-    (A check of EVERY definition ran here on 2026-10-29 and was removed the
-    same day: on the Pier 9 run it never settled a definition in three
-    replans and drew the replans away from the independence findings stage
-    1 exists for; other definitions are the claim phase's definition gate's.
-    The hypothesis's own definition is checked here because the claim phase
-    can never repair it whole: the hypothesis is fixed.)"""
+    Only the hypothesis's own definition is checked here: the claim phase
+    can never repair it whole (the hypothesis is fixed); other definitions
+    are the claim phase's definition check's (D-09)."""
 
     from .. import qc as qc_checks
     ent = slots.check_texts(plan, hypothesis, sk["hyp"])

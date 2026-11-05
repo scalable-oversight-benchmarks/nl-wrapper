@@ -305,7 +305,7 @@ def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
     """Return a Topic for the bank topic `seed_topic` (a topics.py entry:
     hypothesis, hypothesis_neg, world, tone), or for the debate a saved
     stage-1 state holds; with neither, a ValueError before any call
-    (invented topics were retired on 2026-11-05).
+    (D-01).
 
     `negate_hypothesis` takes the bank topic's hand-written `hypothesis_neg`.
 

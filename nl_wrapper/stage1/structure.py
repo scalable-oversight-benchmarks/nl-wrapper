@@ -39,7 +39,7 @@ _SIDE_ORDER = {"up": 0, "mixed": 1, "down": 2}
 
 
 def cluster_strands(graph):
-    """Strands from pf's `metadata.cluster` tags (ruling 2026-10-08): the
+    """Strands from pf's `metadata.cluster` tags (D-12): the
     generator grows each structure attached to the hypothesis as one
     closed cluster and tags every node with it — an integer tag for a
     main cluster (its causes of the hypothesis, their upstream cones, side
@@ -135,7 +135,7 @@ def narrators(graph):
     narr = {(e["source"], e["target"]): pf_core.narrator(e, down)
             for e in graph["edges"]}
     # conjunction / constitutive links are judged as (part, whole) pairs
-    # too (the restatement gate's strict-pair rubric); their narrator is
+    # too (the restatement check's strict-pair rubric); their narrator is
     # the later-written member — on the cause side the PART (parts are
     # written after the whole they define), on the effect side the WHOLE
     # (a joint effect is written after its causes), see `claim_order`

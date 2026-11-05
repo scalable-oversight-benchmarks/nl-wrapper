@@ -65,7 +65,7 @@ def ask_plan(client, sk, hypothesis, world, tone,
     if_false, a named slot returned unchanged, an edit that does not apply —
     are asked for again, once, in a call that shows the plan as it now
     stands and names just those slots; a re-ask never throws away the good
-    output (user, 2026-10-30). Still wrong after it: a slot to rewrite keeps
+    output (D-10). Still wrong after it: a slot to rewrite keeps
     its previous entry; a slot to edit falls back to a whole entry an answer
     gave, else stays as it was; a first plan's slot is left without one."""
     kind = "branches_replan" if feedback else "branches"

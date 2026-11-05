@@ -1,6 +1,6 @@
 """The stage-1 plan's strands as the later stages read them: which strand
 each claim belongs to (the claim writer's strand-mates, the prop-variety
-net's cross-strand criterion), and the strand-pair jobs the cluster gate
+net's cross-strand criterion), and the strand-pair jobs the cluster check
 screens."""
 from .. import pf_core
 from .. import qc as qc_checks
@@ -38,18 +38,18 @@ def strand_map(graph, topic):
 
 
 def cluster_pairs(graph, topic, glossary, hyp_id, entity_hints=None):
-    """Strand-pair jobs for the cluster gate: every pair of strands from
+    """Strand-pair jobs for the cluster check: every pair of strands from
     the strand map (branches + the planned gate strands) whose members
     are annotated. Cross-branch (and uc x other-strand) pairs meet only
     at the hypothesis, so the hypothesis is the meet. A gate node strand
-    with its OWN HOST branch is included too — the gate-family gate judges
-    only the head family, and the blind-confirmed seed130/Ardmore
-    couplings were exactly host-evidence x uc-cluster pairs — with the
+    with its OWN HOST branch is included too — the gate-family check judges
+    only the head family (D-14) — with the
     gated edge's TARGET as the meet and a sanctioned-engagement hint
     (the head must engage the gated inference's machinery); such a job
     carries `host_pair` = True, the gated link's two ends (`gated`) and
     which cluster is the host branch (`host_side`, "a" or "b"): a flag on
-    one of those two ends is advisory for now (see `qc.run_cluster_gate`).
+    one of those two ends is advisory: that pair is owned by the
+    gate-family and gate-alone checks (see `qc.run_cluster_gate`).
     Stage-1 audit residual notes ride along as screen hints."""
     strands, n2s = strand_map(graph, topic)
     members = {}
