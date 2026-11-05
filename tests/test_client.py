@@ -134,7 +134,8 @@ def test_schema_retry(tmp_path, script, modes):
     # one accrual per attempt
     assert c.usage_total()["calls"] == len(modes)
     assert c.usage_total()["cost"] == pytest.approx(0.01 * len(modes))
-    rows = list(csv.DictReader(open(c.log_path, newline="")))
+    with open(c.log_path, newline="") as fh:
+        rows = list(csv.DictReader(fh))
     assert [r["mode"] for r in rows] == modes
     if script[0] == "fail":
         # the failed attempt carries its raw payload as evidence

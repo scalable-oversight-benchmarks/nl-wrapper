@@ -177,10 +177,7 @@ def place_start(cfg, log):
         # a stage-1 start: the decoration checkpoint of a later point must
         # not take over (the pipeline resumes from the checkpoint first)
         (out / CHECKPOINT).unlink(missing_ok=True)
-    pr = S.point_round(start)
-    log(f"starting at {start} from {_source(cfg)}"
-        + (f" — note: the {pr[0]} phase counts its rounds afresh from here"
-           if pr and pr[0] in ("claims", "texts") else ""))
+    log(f"starting at {start} from {_source(cfg)}")
     return True
 
 

@@ -346,7 +346,7 @@ def test_showcase_has_the_generators_document_shape():
         generate,
         leaks_ground_truth,
     )
-    show = json.loads(open(SHOWCASE).read())
+    show = json.loads(Path(SHOWCASE).read_text())
     # a generated document WITH gates, so the gate record shape is compared too
     spec = GraphSpec(structures=(StructureSpec(n=2, m=1, size=5),), gate_prob=1.0)
     gen = next(d for d in (json.loads(generate(spec, seed=s).to_json()) for s in range(20))
@@ -370,7 +370,7 @@ def test_showcase_has_the_generators_document_shape():
     assert not leaks_ground_truth(show)
     assert show["metadata"]["generator"].startswith("nl-wrapper")
     # pf accepts it unchanged and it is reveal-legal
-    g = pf.CausalGraph.from_json(open(SHOWCASE).read())
+    g = pf.CausalGraph.from_json(Path(SHOWCASE).read_text())
     check_reveal_legal(g)
     assert json.loads(g.to_json()) == show
 

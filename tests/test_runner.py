@@ -209,3 +209,56 @@ def test_the_command_line(tmp_path, capsys, monkeypatch):
     (cmd,) = launched
     assert cmd[-2:] == ["--set", "run.detach=false"] and str(path) in cmd
     assert (tmp_path / "out" / "runner.log").exists()
+
+
+@needs_pf
+def test_a_start_inside_a_check_phase_counts_on_from_its_round(tmp_path, monkeypatch):
+    """A link the restatement check never clears keeps the claim phase
+    repairing. A run stopped after claim round 1, then started there with
+    claim_rounds = 2, makes ONE more repair round (rounds done count
+    against the cap), and the phase's record keeps round 1."""
+    from nl_wrapper.client import LLMClient
+    from nl_wrapper.pipeline import oracle_mock
+    from nl_wrapper.schemas import RestatementVerdict
+
+    def stubborn(_cfg, log_path, doc):
+        base = oracle_mock(doc)
+
+        def mock(kind, schema, system, user):
+            if kind == "qc_restatement":
+                return RestatementVerdict(restatement=True)
+            return base(kind=kind, schema=schema, system=system, user=user)
+        return LLMClient(mock=mock, log_path=log_path)
+    monkeypatch.setitem(runner.BACKENDS, "stubborn", stubborn)
+    sets = ['run.backend="stubborn"', 'topic.id="lake-veir-dieoff"', "stage2.claim_words=[]",
+            "stage2.claim_rounds=2"]
+    s = _run(_config(tmp_path), [*sets, "run.end=stage2.claims.round1"])
+    assert s["status"] == "stopped" and s["stopped_at"] == "stage2.claims.round1"
+    ck = json.loads((tmp_path / "out" / "checkpoints" / "stage2.claims.round1.json").read_text())
+    assert ck["phase_rounds"]["claims"]["done"] == 1
+    s2 = _run(_config(tmp_path, "run2.toml"),
+              [*sets, f'run.out="{tmp_path / "out2"}"', "run.start=stage2.claims.round1",
+               f'run.from="{tmp_path / "out"}"'])
+    assert s2["status"] == "ok"
+    # the same rounds as the run straight through (the extra round for a
+    # deferred finding included), not two more on top of round 1
+    _run(_config(tmp_path, "run3.toml"), [*sets, f'run.out="{tmp_path / "out3"}"'])
+
+    def rounds(out):
+        q = json.loads((tmp_path / out / "qc_report.json").read_text())
+        c = q["claims"]
+        return c["repair_rounds"], [(r["pass"], "repaired" in r) for r in c["rounds"]]
+    assert rounds("out2") == rounds("out3")
+    assert rounds("out2")[1][0] == (1, True)            # round 1's record kept
+
+
+def test_a_phases_repair_memory_survives_its_checkpoint():
+    from nl_wrapper.decoration import Ratchet
+    r = Ratchet()
+    r.observe(("prop", "n1"), "restatement", "- the line", "old text")
+    r.observe(("reason", ("a", "b")), "magnitude", "- reads faint", "a text")
+    r.observe(("reason", ("a", "b")), "direction", "- reads reversed", "a new text")
+    again = Ratchet()
+    again.load(json.loads(json.dumps(r.dump())))          # through the checkpoint's JSON
+    assert again._items == r._items
+    assert again.baseline(("reason", ("a", "b"))) == "a text"

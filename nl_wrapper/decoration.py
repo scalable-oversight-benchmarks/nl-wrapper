@@ -19,6 +19,7 @@ the run's state and the operations the rows share — one phase engine
 (`run_phase`: judge, merged repair, re-judge), the repair routers
 (`_apply` for claims, `_apply_texts` for texts) and a per-phase repair
 memory (`Ratchet`) — so adding a check is adding a row, not a block."""
+import json
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -103,6 +104,19 @@ class Ratchet:
     def __init__(self):
         # key -> {"baseline": text, "notes": {kind: line}, "now": {kinds}}
         self._items = {}
+
+    def dump(self):
+        """The memory as JSON-able rows, for a phase's checkpoint."""
+        return [[k[0], list(k[1]) if isinstance(k[1], tuple) else k[1],
+                 v["baseline"], v["notes"], sorted(v.get("now") or ()),
+                 bool(v.get("reverted"))]
+                for k, v in self._items.items()]
+
+    def load(self, rows):
+        for g, i, base, notes, now, reverted in rows or ():
+            key = (g, tuple(i) if isinstance(i, list) else i)
+            self._items[key] = {"baseline": base, "notes": dict(notes), "now": set(now),
+                                "reverted": reverted}
 
     #: the families whose partner set shifts pass to pass
     VOLATILE = ("pair", "isolation")
@@ -313,7 +327,7 @@ def shared_invention(d, nid):
     linked = list((getattr(d, "linked_of", None) or {}).get(nid, ()))
     if not linked:
         return SHARED_INVENTION
-    ends = next((f" — for a gate, the cause and outcome of the link it gates"
+    ends = next((" — for a gate, the cause and outcome of the link it gates"
                  for k in getattr(d, "gate_keys", ()) if k[0] == nid), "")
     return (f"{SHARED_INVENTION}. Never replace one your claim shares with a "
             f"claim it is linked to ({', '.join(linked)}{ends}): that one "
@@ -1539,7 +1553,7 @@ NODE_GATES = (
     # each claim against its stage-1 slot entry: does it still state the
     # planned fact? MEASURE ONLY — the drift report, never repaired; judged
     # once at the end of the claim phase; on unless `plan_fidelity` is False
-    # (CLI --no-plan-fidelity)
+    # (stage2.plan_fidelity = false)
     _Gate("plan_fidelity", "plan-fidelity gate", "planned claims",
           run=lambda d, cl, gl, only, prime: qc_checks.run_plan_fidelity_gate(
               cl, gl, d.planned, d.workers, only=only, prime=prime,
@@ -1989,7 +2003,7 @@ class Decoration:
         self.gates, self.preload, self.ckpt = gates, preload or {}, ckpt
         # the measure-only plan-fidelity gate (one call per planned claim at
         # the end of the claim phase, to measure drift — never repaired); on
-        # by default, off with plan_fidelity=False (CLI --no-plan-fidelity)
+        # by default, off with plan_fidelity=False (stage2.plan_fidelity = false)
         self.plan_fidelity = plan_fidelity
         self.index_graph(graph)
         # generated text families (filled in step 3)
@@ -2005,6 +2019,10 @@ class Decoration:
         # the partners each claim's latest isolation judgment linked it to:
         # part of its fingerprint, so restored with the fingerprints
         self.iso_partners.update(self.preload.get("iso_partners") or {})
+        # each check phase's progress — the rounds done, their records, its
+        # cap and whether the extra round was used — so a run resumed from a
+        # round's checkpoint counts on from there (`run_phase`)
+        self.phase_rounds = dict(self.preload.get("phase_rounds") or {})
         self.gen_errors = []
         # the case's entity register (read in the text phase, re-read only
         # when a text it reads changed) and the cluster-gate hints it yields
@@ -2143,7 +2161,25 @@ class Decoration:
                 "gate_texts": self.gate_texts,
                 "constituent_texts": self.constituent_texts,
                 "judged": self.judged, "report": self.report,
-                "iso_partners": self.iso_partners}
+                "iso_partners": self.iso_partners, "phase_rounds": self.phase_rounds}
+
+    def keep_phase(self, phase, k, rounds, cap, extra, planner, ratchet):
+        """Record a check phase's progress for the checkpoint — the rounds
+        done, their records, the cap, the extra round, the repair memory
+        (`Ratchet`) and the edit planner's (what was attempted, deferred,
+        changed), so a
+        resumed phase plans as the uninterrupted one would. JSON only: sets
+        become sorted lists."""
+        def plain(x):
+            return sorted(x, key=str) if isinstance(x, (set, frozenset)) else str(x)
+        self.phase_rounds[phase] = json.loads(json.dumps(
+            {"done": k, "records": rounds, "cap": cap, "extra_used": extra is not None,
+             "ratchet": ratchet.dump(),
+             "planner": {"attempts": dict(planner.attempts),
+                         "changed": [list(c) for c in planner.changed],
+                         "deferred_seen": sorted(planner.deferred_seen, key=str),
+                         "deferred_last": sorted(planner.deferred_last, key=str)}},
+            default=plain))
 
     def checkpoint(self, stage):
         if self.ckpt:
@@ -2907,6 +2943,7 @@ class Decoration:
         end_gates = [g for g in gates if end_of_phase(g.name)]
         gates = [g for g in gates if not end_of_phase(g.name)]
         ratchet, rounds, first, last = Ratchet(), [], None, None
+        saved = self.phase_rounds.get(phase)
         planner = edit_plan.EditPlanner(self.plan_cost, self.plan_depth)
         # each item's LATEST judgment decides whether it ships an advisory
         # flag: a re-judged item replaces (or clears) its earlier one
@@ -2914,6 +2951,21 @@ class Decoration:
         # the EXTRA round: at the cap, findings deferred and never attempted
         # get one more repair round of their own (once per phase)
         cap, extra = max_rounds, None
+        k = 0
+        if saved:
+            # a run resumed from a round's checkpoint: the rounds already done
+            # count against the cap, and their records stay in the report
+            k, rounds = saved["done"], list(saved["records"])
+            cap = max(saved.get("cap", max_rounds), max_rounds)
+            extra = frozenset() if saved.get("extra_used") else None
+            pm = saved.get("planner") or {}
+            planner.attempts.update(pm.get("attempts") or {})
+            planner.changed |= {(g, tuple(i) if isinstance(i, list) else i)
+                                for g, i in pm.get("changed") or ()}
+            planner.deferred_seen |= set(pm.get("deferred_seen") or ())
+            planner.deferred_last = set(pm.get("deferred_last") or ())
+            ratchet.load(saved.get("ratchet"))
+            self.say(f"{phase}: resumed after round {k} of at most {cap}")
 
         def _akey(k):
             return tuple(k) if isinstance(k, list) else k
@@ -2941,7 +2993,6 @@ class Decoration:
                 adv_now[g.report_key] = {_akey(g.fkey(f)): f
                                          for f in v.get("advisory") or ()}
             end_usage.append(self.delta(u0, self.usage()))
-        k = 0
         while True:
             k += 1
             self.ctx(f"{phase}:{k}")
@@ -2997,6 +3048,7 @@ class Decoration:
                         rec["exclusion_round"] = True
                         rec["usage"] = self.delta(u, self.usage())
                         rounds.append(rec)
+                        self.keep_phase(phase, k, rounds, cap, extra, planner, ratchet)
                         self.checkpoint(point(phase, k))
                         continue
                 rec["usage"] = self.delta(u, self.usage())
@@ -3030,6 +3082,7 @@ class Decoration:
                              f"{len(p.get('deferred', []))} deferred")
             rec["usage"] = self.delta(u, self.usage())
             rounds.append(rec)
+            self.keep_phase(phase, k, rounds, cap, extra, planner, ratchet)
             self.checkpoint(point(phase, k))
         if end_gates:
             self.ctx(f"{phase}:end")

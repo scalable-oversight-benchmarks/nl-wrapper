@@ -383,7 +383,6 @@ def _ask_plan(client, sk, hypothesis, world, tone,
     gave, else stays as it was; a first plan's slot is left without one."""
     kind = "branches_replan" if feedback else "branches"
     edit = set(edit or ()) & set(allowed or ())
-    whole = set(allowed or ()) - edit
     parts = [f"HYPOTHESIS under debate: {hypothesis}", f"WORLD: {world}",
              f"TONE: {tone}", "", *slots.sketch_lines(sk)]
     if feedback:
@@ -494,8 +493,8 @@ def _slots_error(ans, bad, edit, previous, first):
     same = [n for n in whole if n not in miss]
     errs = []
     if miss:
-        errs.append((f"slots without an entry or an if_false: " if first else
-                     f"slots named for a rewrite without an entry or an if_false: ")
+        errs.append(("slots without an entry or an if_false: " if first else
+                     "slots named for a rewrite without an entry or an if_false: ")
                     + ", ".join(miss))
     if same:
         errs.append(f"slots returned unchanged: {', '.join(same)} — every slot "

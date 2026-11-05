@@ -17,10 +17,9 @@ Two principles govern every edit (user rulings): INTERNAL CONSISTENCY of
 the invented world, and NUMBERS FIRST — fit the number to the text; text is
 changed only when no number edit resolves the finding.
 
-Entry points: `review_rounds` (in-process, from `pipeline.run(...,
-review=True)`; one round is `review_decoration`) and `review_folder` /
-`python -m nl_wrapper.review <run folder>` over a finished run (rebuilt
-from its checkpoint).
+Entry point: `review_folder`, over a finished run folder (rebuilt from
+its checkpoint; the runner's stage 3, `run.end = "stage3.end"`). It runs
+`review_rounds`; one round is `review_decoration`.
 """
 from __future__ import annotations
 
@@ -3541,8 +3540,10 @@ def _restore_decoration(d, snap, history):
 
 
 def plan_from_review(path):
-    """`--plan-from`: step 1's result from an earlier review of the SAME
-    run (its review.json), so the edits run on a plan already read — the
+    """`plan_from`: step 1's result from an earlier review of the SAME run
+    (its review.json; the runner's `run.start = "stage3.round1.review"`
+    reads <run.from>/review/review.json), so the edits run on a plan already
+    read — the
     test then measures the edit machinery, not a new sample of findings.
     Its own ledger comes with it (the stances are numbered against it). A
     review.json written before 2026-11-04 names step 1 "round1":
@@ -3964,7 +3965,8 @@ def _complete_stances(st, result, document, plist, leg):
 
 
 def _report_only(st, document, qc_report, plist, result, u0):
-    """`--report-only` (spec §2): step 1 alone — the review's verdict,
+    """`report_only` (spec §2; the runner's `run.end =
+    "stage3.round1.review"`): step 1 alone — the review's verdict,
     stances and findings with the actions it WOULD take, pre-screened for
     legality but never staged; no permission check, no sweep, no cold
     review after edits. The document is returned unchanged."""
@@ -4137,8 +4139,8 @@ def render_summary_md(s, title="Review summary: the findings still standing"):
 
 
 def output_files(document, review, qc_report, markdown=None, *, round_no=None):
-    """{file name: text} of the review's outputs, for every writer (this
-    module's, the pipeline CLI's `--review`, the harness drivers): always
+    """{file name: text} of the review's outputs (written by
+    `write_outputs`, and per round by `review_rounds`): always
     the full record (review.json, review.md); after a review that ran its
     edits, the reviewed graph (`reviewed-graph.json`) and our summary of
     every finding still standing (review-summary.json / .md; for one round,

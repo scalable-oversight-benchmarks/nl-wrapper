@@ -1785,7 +1785,8 @@ def test_a_first_attempt_changes_only_the_carrier_words():
     far = _pair("a1", "b2", "a1", "b2", "b2", {"a1": 2})
     line = topic_select.assign_changes(_found(pairs=far), sk, plan, {})["by_slot"]["a1"][0]
     assert "the words carrying it are not in this entry" in line
-    line = topic_select.assign_changes(_found(pairs=one), sk, plan, {key: ["a1"]})["by_slot"]["a1"][0]
+    line = topic_select.assign_changes(_found(pairs=one), sk, plan,
+                                       {key: ["a1"]})["by_slot"]["a1"][0]
     assert "attempt 2 of 3" in line and "you may change this entry's subject" in line
     fb, _al, _g = topic_select._plan_feedback(_found(pairs=one), plan, sk, {}, {}, 1)
     assert "For a link on its FIRST attempt, change only the words" in fb

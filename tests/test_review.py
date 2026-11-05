@@ -78,19 +78,23 @@ def _client(doc):
     return LLMClient(mock=pipeline.oracle_mock(json.loads(doc)))
 
 
-@pytest.fixture(scope="module")
-def plain_run(tmp_path_factory):
-    """A finished, un-reviewed mock run folder of the showcase graph."""
+def _finished_run(doc, folder):
+    """A finished, un-reviewed mock run folder of graph `doc` (stages 1-2):
+    what stage 3 reads, as the runner leaves it."""
     from nl_wrapper import pipeline
-    pytest.importorskip("probability_flow")
-    folder = tmp_path_factory.mktemp("plain")
-    doc = SHOWCASE.read_text()
     res = pipeline.run(_client(doc), json.loads(doc), negate_hypothesis=False,
                        checkpoint_path=str(folder / "decoration_checkpoint.json"),
                        log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
     (folder / pipeline.DOCUMENT_FILE).write_text(res["document"])
     (folder / "qc_report.json").write_text(json.dumps(res["qc"], default=str))
     return folder
+
+
+@pytest.fixture(scope="module")
+def plain_run(tmp_path_factory):
+    """A finished, un-reviewed mock run folder of the showcase graph."""
+    pytest.importorskip("probability_flow")
+    return _finished_run(SHOWCASE.read_text(), tmp_path_factory.mktemp("plain"))
 
 
 def _state(folder, tmp_path):
@@ -286,17 +290,6 @@ def test_report_only_changes_nothing(plain_run, tmp_path):
     conf = res["review"]["step1"]["hybrid"]["confirmation"]
     assert calls.count("review_confirm") == 2 * len(conf) and all(
         c["real"] for c in conf.values())
-
-
-@needs_pf
-def test_pipeline_run_with_review():
-    from nl_wrapper import pipeline
-    doc = SHOWCASE.read_text()
-    res = pipeline.run(_client(doc), json.loads(doc), negate_hypothesis=False,
-                       review=True, log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
-    assert res["review"]["step1"]["findings"]
-    assert res["document"] != res["document_pre_review"]
-    assert "final_report" in res["qc"] and "final_report" not in res["qc_pre_review"]
 
 
 def test_rubric_parts():
@@ -1890,17 +1883,19 @@ def test_a_graph_with_nested_gate_subgraphs_is_reviewed(tmp_path):
     "0.0.0" inside "0.0", …). The whole review runs on such a graph, every
     gate at every depth is in the gate table, and the issues file treats a
     gate's sub-graph as a strand of its own."""
-    from nl_wrapper import pipeline
     from nl_wrapper import review_issues as RI
     doc = NESTED.read_text()
     tags = {v["id"]: str((v.get("metadata") or {}).get("cluster"))
             for v in json.loads(doc)["variables"]}
     assert max(t.count(".") for t in tags.values()) >= 2          # nested two deep at least
-    res = pipeline.run(_client(doc), json.loads(doc), negate_hypothesis=False, review=True,
-                       log=lambda *_: None, seed_topic=pipeline.MOCK_TOPIC)
+    run = tmp_path / "run"
+    run.mkdir()
+    _finished_run(doc, run)
+    res = R.review_folder(run, _client(doc), out=tmp_path / "review", log=lambda *_: None)
     rv = res["review"]
     assert rv["step1"]["findings"] and rv["step1"]["hybrid"]["cold"] is not None
-    assert res["document"] != res["document_pre_review"]
+    assert res["document"] != res["pre_review_document"]
+    assert (tmp_path / "review" / "final-issues.json").exists()
     # gates sit in the outcome's cpd: (gate, the parent it modulates, outcome)
     keys = [(gt["source"], gt["modulates"], c["variable"])
             for c in json.loads(doc)["cpds"] for gt in (c["cpd"].get("gates") or [])]

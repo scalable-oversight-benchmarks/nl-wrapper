@@ -604,8 +604,9 @@ a later run starts there with `run.start` and `run.from` (that folder,
 never written). A run stops at its end point, or at the first point past
 it when a phase finishes sooner. Stage 1 alone: `end = "stage1.end"`
 (its plan in `topic.json`); stage 3 alone on a finished run: `start =
-"stage2.end"`. A start inside a check phase counts that phase's rounds
-afresh.
+"stage2.end"`. A start inside a check phase goes on from that round: its
+rounds done count against the cap, and the phase's repair memory and edit
+plan come with the snapshot.
 
 Every run folder gets `run-config.json` (the resolved settings and their
 digest) and `summary.json` (status, calls, cost, the end reached).
@@ -684,7 +685,7 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 
 | Module | Role |
 |---|---|
-| `pipeline` | `run()` (stages 1 and 2, and stage 3, the review, with `review=True`; returns data) and the CLI; the oracle mock; the input checks; writing the document |
+| `pipeline` | `run()` (stages 1 and 2; returns data); the oracle mock; the input checks; writing the document |
 | `causal_graph` | the adapter over probability-flow: load, skeleton, reveal-game numbers, write-back, and the review's number edits (weights with the compensating baseline, report rows) |
 | `topic_select`, `topics`, `slots`, `strands` | stage 1: debate, the slot sketch, the plan, the shape audit, the plan check and its replans; the topic bank; the plan flattened for annotation |
 | `structure`, `pf_core` | graph structure: strands, the claim order, narrators, cones, gate clusters, the definition filter |
@@ -692,7 +693,7 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | `reasons` | relation, starting-credence, report, gate and part-text writers |
 | `gating` | gate effects and their wording |
 | `decoration`, `edit_plan` | the rest of stage 2 (the claim phase, generation, the text phase): every screen and check as a table row, the two QC phases (judge, edit plan, repair, re-judge), generation, repair routing |
-| `review` | stage 3, the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the cold review, the round loop, the report; the standalone CLI |
+| `review` | stage 3, the whole-graph review: the ledger and legality index, the review and permission calls, the pre-screen, stage-and-commit, the sweep and the cold review, the round loop, the report; `review_folder`, the runner's stage 3 |
 | `qc` | the screens and judged checks |
 | `calibration` | bands, reserved words, implied conditionals |
 | `describe` | templates and numeric sentences |

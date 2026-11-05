@@ -5,15 +5,17 @@ Orchestrator for a decoration run (see README), in three stages:
   stage 1  graph -> topic and plan (topic_select)
   stage 2  the main pipeline: annotation (one claim per call), the claim
            phase, generation, the text phase (decoration)
-  stage 3  the whole-graph review, with --review (review)
+  stage 3  the whole-graph review, on the finished run folder
+           (review.review_folder; the runner's run.end = "stage3.end")
         -> the decorated document (proposition + texts on every item).
 
-Run against a real model (needs the provider key, e.g. via --env-file):
-    python -m nl_wrapper examples/example-graph.json -o out/ --world "a courtroom drama"
+A run is driven by a TOML config through the runner (nl_wrapper.runner,
+settings in nl_wrapper.settings; README "Running"):
+    python -m nl_wrapper examples/run.toml
+    python -m nl_wrapper run.toml --set run.backend=api --set run.env_file=/path/.env
 
-Or fully offline, to exercise the plumbing (schemas, structure, calibration,
-gates, checkpointing) with a built-in oracle mock:
-    python -m nl_wrapper examples/example-graph.json --mock -o out/
+`run()` is the library entry: stages 1 and 2 on one graph, with the
+oracle mock (`oracle_mock`) for offline runs.
 """
 import json
 import os
@@ -157,7 +159,6 @@ STAGE1_END = "stage1.end"
 ANNOTATED = "stage2.annotated"
 GENERATED = "stage2.generated"
 STAGE2_END = "stage2.end"
-STAGE3_END = "stage3.end"
 
 #: (a check phase's round labels: `decoration.point`)
 
@@ -178,6 +179,7 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
             "judged": _judged_dump(extras.get("judged")),
             "iso_partners": {k: list(v) for k, v in
                              (extras.get("iso_partners") or {}).items()},
+            "phase_rounds": extras.get("phase_rounds") or {},
             "report": _tuples_to_lists(extras.get("report") or {}),
             "topic": topic.model_dump(),
             "negate_hypothesis": bool(negate_hypothesis),
@@ -211,6 +213,7 @@ def _checkpoint_extras(ck):
             "judged": _judged_load(ck.get("judged")),
             "iso_partners": {k: list(v) for k, v in
                              (ck.get("iso_partners") or {}).items()},
+            "phase_rounds": ck.get("phase_rounds") or {},
             "report": _lists_to_tuples(ck.get("report") or {}),
             "stage": ck.get("stage")}
 
@@ -327,7 +330,7 @@ def _prepare(client, graph, *, seed_topic=None, concurrency=8,
     (`stage1_state.json`, `topic_select.PlanState`) and the finished topic
     into the checkpoint itself (stage `stage1.end`) before any annotation, so
     `resume` never plans twice. `topic` (a `Topic`) skips stage 1: the
-    debate and plan are taken as given (`--topic-file`)."""
+    debate and plan are taken as given (the runner's `topic.source = "file"`)."""
     ann_kwargs = {
                   "min_words": min_node_words, "max_words": max_node_words}
     reason_seed = {}            # relations written by the annotation calls
@@ -493,11 +496,13 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
         min_node_words=None, max_node_words=None,
         negate_hypothesis=None, qc=True, qc_rounds=QC_ROUNDS_DEFAULT,
         models=None, checkpoint_path=None, resume=False, log=print,
-        hypothesis=None, review=False, review_seed=0,
-        topic=None, plan_fidelity=True, review_rounds=None,
+        hypothesis=None, topic=None, plan_fidelity=True,
         qc_pass1_records=False, on_point=None):
-    """A decoration run: stage 1 (the plan), stage 2 (annotation, the claim
-    phase, generation, the text phase) and, with `review=True`, stage 3.
+    """A decoration run: stage 1 (the plan) and stage 2 (annotation, the
+    claim phase, generation, the text phase). Stage 3, the whole-graph
+    review, runs on the finished run folder (`review.review_folder`, the
+    runner's path), never inside this call (2026-11-05).
+
     The debate is a bank topic (`seed_topic`, a `topics.TOPICS` entry) or
     `topic` (a `Topic`, e.g. `read_topic_file`), which skips stage 1: the
     debate and its plan are used as given. Invented topics were retired on
@@ -532,22 +537,13 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
     (e.g. `{"restatement_gate": "anthropic/<model>"}` for a different model
     on that one check).
 
-    `review=True` (CLI `--review`) runs STAGE 3, the whole-graph review
-    (the graph-review spec), on the finished decoration: per round, one
-    review, its edits, then a sweep of every check over the new graph in
-    parallel with a fresh final review; at most `review_rounds` rounds
-    (default `review.ROUNDS`), each on the last one's output. The result's
-    `document` is then the reviewed one; `document_pre_review`,
-    `qc_pre_review`, `review` and `review_markdown` carry the rest.
-    `review_seed` seeds the noise of the numbers a band shift sets.
-
-    `plan_fidelity` (default on; CLI `--no-plan-fidelity` turns it off)
+    `plan_fidelity` (default on; `stage2.plan_fidelity = false` turns it off)
     runs the measure-only plan-fidelity gate once at the end of the claim
     phase: one judgment per planned claim of whether it still states its
     stage-1 slot entry's fact — reported under `plan_fidelity_gate`, never
     repaired.
 
-    `qc_pass1_records` (CLI `--qc-pass1-records`) keeps every check's full
+    `qc_pass1_records` (`advanced.pass1_records`) keeps every check's full
     first-judgment records under the report's `pass-1`, for writer and
     prompt experiments; by default it holds counts only
     (`structure_qc_report`)."""
@@ -618,20 +614,6 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
             loaded, gold, log=log, qc_final=(qc_report or {}).get("final"),
             setting=getattr(p["topic"], "world", None))
     p["rep"].stage("Stage 2 · claim and text phases", dec_lines)
-    review_out, document_pre, qc_pre = None, document, qc_report
-    if review and document is not None and qc:
-        from .review import ROUNDS
-        from .review import review_rounds as run_rounds
-        review_out = run_rounds(
-            extras["decoration"], document, qc_report, seed=review_seed,
-            rounds=review_rounds or ROUNDS, log=log)
-        document, qc_report = review_out["document"], review_out["qc_report"]
-        rep4 = (qc_report or {}).get("final_report") or {}
-        p["rep"].stage("Stage 3 · whole-graph review", [
-            f"final verdict: {rep4.get('verdict')}, issues {rep4.get('issues')}"])
-        if p.get("save_ckpt"):
-            d4 = extras["decoration"]
-            p["save_ckpt"](STAGE3_END, d4.relations, d4.blurbs, extras=d4.extras())
     usage = client.usage_total()
     if hasattr(client, "usage_by_model"):        # per-task routing active
         usage["by_model"] = client.usage_by_model()
@@ -644,10 +626,6 @@ def run(client, graph, *, seed_topic=None, concurrency=8,
            "glossary": glossary, "gold": gold,
            "document": document,
            "qc": qc_report, "usage": usage}
-    if review_out is not None:
-        out.update({"document_pre_review": document_pre, "qc_pre_review": qc_pre,
-                    "review": review_out.get("review"),
-                    "review_markdown": review_out.get("markdown")})
     return out
 
 
