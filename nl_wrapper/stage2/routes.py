@@ -167,18 +167,6 @@ def route_cluster(d: RepairView, f):
     return [cluster_item(d, f, late, keep)]
 
 
-#: the restatement check's exception COMBINATIONS (qc.restatement._EXCEPTIONS), as the
-#: repair feedback names them
-_EXCEPTION_WORDS = {
-    "X holds, and Y does not.": "the cause holds and the outcome still fails",
-    "X does not hold, and Y does.": "the cause fails and the outcome still "
-                                    "comes about",
-    "X holds, and so does Y.": "the cause holds and the outcome still comes "
-                               "about",
-    "Neither X nor Y holds.": "the cause fails and the outcome still fails",
-}
-
-
 def route_presupposition(d: RepairView, f):
     """The outcome's wording takes for granted what its cause asserts:
     rewrite the OUTCOME claim (whichever was written later), so it stands
@@ -230,7 +218,7 @@ def route_restatement(d: RepairView, f):
         e = d.emap.get((f["source"], f["target"]))
         if e is None:
             return []
-        gaps = "; ".join(_EXCEPTION_WORDS[h["combination"]]
+        gaps = "; ".join(qc_checks.EXCEPTION_GAPS[h["combination"]]
                          for h in f.get("halves") or [])
         line = (f"- your proposition for {nn} and {rel} ({d.glossary[o]!r}) "
                 f"leave the link no room to fail ({note}). The case gives it "

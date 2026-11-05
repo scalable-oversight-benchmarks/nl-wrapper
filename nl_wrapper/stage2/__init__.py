@@ -69,7 +69,6 @@ from .report import (  # noqa: F401  (the package's API)
 )
 from .routes import (  # noqa: F401  (the package's API)
     _DEF_FORM,
-    _EXCEPTION_WORDS,
     _MISFIT,
     _PART_FORM,
     _WHOLE_MISFITS,

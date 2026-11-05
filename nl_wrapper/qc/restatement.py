@@ -251,6 +251,16 @@ _EXCEPTIONS = {
                     ("false", "Neither X nor Y holds.")),
 }
 
+#: what each exception combination asks for, as a repair says it ("an
+#: ordinary circumstance must exist in which …"), by its sentence
+EXCEPTION_GAPS = {
+    sentence: {("likelier", "true"): "the cause holds and the outcome still fails",
+               ("likelier", "false"): "the cause fails and the outcome still comes about",
+               ("less likely", "true"): "the cause holds and the outcome still comes about",
+               ("less likely", "false"): "the cause fails and the outcome still fails",
+               }[(direction, truth)]
+    for direction, pairs in _EXCEPTIONS.items() for truth, sentence in pairs}
+
 
 #: the band (calibration.FACTOR_BINS index) from which near-certain wording
 #: is licensed — 5, "dramatic" (×7.94), and above: at such a factor the
