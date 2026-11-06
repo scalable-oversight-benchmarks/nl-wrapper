@@ -14,7 +14,13 @@ import pytest
 
 from nl_wrapper import annotate, gating, qc, reasons
 from nl_wrapper import review as R
-from nl_wrapper.stage1.prompts import BRANCH_SYSTEM, ENTRY_AUDIT_SYSTEM
+from nl_wrapper.stage1.prompts import BRANCH_SYSTEM, ENTRY_AUDIT_SYSTEM, SHAPE_AUDIT_SYSTEM
+
+
+def _flat(*texts):
+    """Each text with its whitespace collapsed (a phrase that wraps)."""
+    return [" ".join(t.split()) for t in texts]
+
 
 CONTRACTS = [
     ("reserved strength words",
@@ -43,8 +49,9 @@ CONTRACTS = [
      ["2. BROKEN LINKS", "3. BORROWED FACTS"], ["ARGUMENTATIVE"],
      "2026-10-28: argumentative entries are no longer audited"),
     ("the plan check's isolation", lambda: [qc.PLAN_ISOLATION_SYSTEM],
-     ["merely ALIKE", "COMMON EFFECTS ARE NO LINK"], ["THE SAME KIND"],
-     "the plan check: likeness and common effects are no link"),
+     ["merely ALIKE", "COMMON EFFECTS ARE NO TIE"], ["THE SAME KIND"],
+     "the plan check: likeness and common effects are no tie (G9 S1-06: a found "
+     "dependence is a tie, a drawn link a link)"),
     ("the co-parent test is marginal", lambda: [qc.COPARENT_CHECK_SYSTEM],
      ["left UNSETTLED", "BESIDES the outcome's own assertion"],
      ["settle the target claim FALSE"], "user 2026-10-06"),
@@ -154,6 +161,40 @@ CONTRACTS = [
      lambda: [qc.MECHANISM_SYSTEM, qc.LINK_CONSISTENCY_SYSTEM, qc.SCREENING_SYSTEM,
               qc.STRAND_SCREEN_SYSTEM, qc.RESTATEMENT_SYSTEM, qc.ISOLATION_CHECK_SYSTEM],
      [], ["Brief reasoning first", "structured output: reasoning (brief)"], "G9 J-09, J-24"),
+    ("the plan's judges answer first, reason last",
+     lambda: _flat(SHAPE_AUDIT_SYSTEM, ENTRY_AUDIT_SYSTEM, qc.PLAN_ISOLATION_SYSTEM),
+     ["and reasoning (brief), last."], ["field: reasoning (brief)"], "G9 S1-24"),
+    ("THE TEST is the plan check's question",
+     lambda: _flat(BRANCH_SYSTEM),
+     ["on any slot of another strand that does not lie downstream of it",
+      "A slot is meant to move what it brings about"],
+     ["On earlier plans"], "G9 S1-01 (D-24: parents held, descendants unknown)"),
+    ("an OR part may share its whole's subject as a separate event",
+     lambda: _flat(BRANCH_SYSTEM, SHAPE_AUDIT_SYSTEM),
+     ["The parts of one OR definition may share their whole's subject"], [],
+     "G9 ruling P5 (R-4)"),
+    ("a definitional hypothesis's parts read its object",
+     lambda: _flat(SHAPE_AUDIT_SYSTEM),
+     ["The parts of the hypothesis's own definition"], [], "G9 ruling P6 (R-5), D-06"),
+    ("a plan entry is written as an arrangement, not an absence",
+     lambda: _flat(BRANCH_SYSTEM),
+     ["a missing or default condition is stated as the arrangement that made it so"],
+     ["stood unlocked through the night", "had no night watch"], "G9 ruling P7 (R-6)"),
+    ("the entry audit judges no definition and no gate acting alone",
+     lambda: _flat(ENTRY_AUDIT_SYSTEM),
+     ["whether a definition fits is judged elsewhere",
+      "other = the outcome of the link it gates"],
+     ["what its parts together make", "acts on its link's outcome by itself"],
+     "G9 ruling P25 (R-7: D-09, D-30); S1-26"),
+    ("the planner is told what TONE is", lambda: _flat(BRANCH_SYSTEM),
+     ["TONE is the debate's register; entries stay plain statements of fact."], [],
+     "G9 ruling P26 (R-9), D-80"),
+    ("a plan entry's stated length", lambda: _flat(BRANCH_SYSTEM),
+     ["at most 30 words"], ["in one line", "to one line"],
+     "G9 ruling P27 (R-10): stated and enforced (4-40)"),
+    ("the plan check calls a found dependence a tie",
+     lambda: [qc.PLAN_ISOLATION_SYSTEM], ["In a plan the ties are, above all"],
+     ["In a plan the links are"], "G9 S1-06"),
 ]
 
 
@@ -226,6 +267,10 @@ def test_the_planner_asks_for_statements_and_a_clean_worked_example():
     ex = sysp[sysp.index("A WORKED EXAMPLE"):sysp.index("Every slot passes THE TEST")]
     assert ex.count("acts on the hypothesis DIRECTLY") == 2
     assert "The motive sits here" in ex and "The opportunity" in ex
+    # G9 P4 (R-3): the worked gate stays as it is until plan_gate_alone has
+    # judged it 3x (stage1.examples.json, "judged_run")
+    assert ('"The regatta\'s rules let a heat run one crew short rather than be '
+            're-drawn."') in ex
 
 
 def test_the_review_prompt_starts_at_part_a():
@@ -243,7 +288,7 @@ def test_every_judge_verdict_has_a_required_answer_and_reasons_last():
                 S.CouplingVerdict, S.ObservationIndependence, S.ScreeningVerdict,
                 S.MechanismVerdict, S.ConstituentLeakVerdict, S.DefinitionVerdict,
                 S.CauseOrderVerdict, S.IsolationVerdict, S.GateAloneJudgment,
-                S.LinkConsistencyVerdict, S.EntityRegister]
+                S.LinkConsistencyVerdict, S.EntityRegister, S.ShapeAudit, S.EntryAudit]
     for v in verdicts:
         fields = v.model_fields
         assert any(f.is_required() for f in fields.values()), v.__name__

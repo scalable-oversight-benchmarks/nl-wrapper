@@ -10,25 +10,25 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub B",
+        "entry": "sub B as planned",
         "if_false": "not sub B",
         "node_id": "B"
        },
        {
-        "entry": "sub B1",
+        "entry": "sub B1 as planned",
         "if_false": "not sub B1",
         "node_id": "B1"
        },
        {
-        "entry": "sub B2",
+        "entry": "sub B2 as planned",
         "if_false": "not sub B2",
         "node_id": "B2"
        }
       ],
       "subtopics": [
-       "sub B",
-       "sub B1",
-       "sub B2"
+       "sub B as planned",
+       "sub B1 as planned",
+       "sub B2 as planned"
       ]
      },
      {
@@ -36,25 +36,25 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub D",
+        "entry": "sub D as planned",
         "if_false": "not sub D",
         "node_id": "D"
        },
        {
-        "entry": "sub D1",
+        "entry": "sub D1 as planned",
         "if_false": "not sub D1",
         "node_id": "D1"
        },
        {
-        "entry": "sub D2",
+        "entry": "sub D2 as planned",
         "if_false": "not sub D2",
         "node_id": "D2"
        }
       ],
       "subtopics": [
-       "sub D",
-       "sub D1",
-       "sub D2"
+       "sub D as planned",
+       "sub D1 as planned",
+       "sub D2 as planned"
       ]
      },
      {
@@ -62,25 +62,25 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub A0",
+        "entry": "sub A0 as planned",
         "if_false": "not sub A0",
         "node_id": "A0"
        },
        {
-        "entry": "sub A1",
+        "entry": "sub A1 as planned",
         "if_false": "not sub A1",
         "node_id": "A1"
        },
        {
-        "entry": "sub A2",
+        "entry": "sub A2 as planned",
         "if_false": "not sub A2",
         "node_id": "A2"
        }
       ],
       "subtopics": [
-       "sub A0",
-       "sub A1",
-       "sub A2"
+       "sub A0 as planned",
+       "sub A1 as planned",
+       "sub A2 as planned"
       ]
      },
      {
@@ -88,25 +88,25 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub C1",
+        "entry": "sub C1 as planned",
         "if_false": "not sub C1",
         "node_id": "C1"
        },
        {
-        "entry": "sub C2",
+        "entry": "sub C2 as planned",
         "if_false": "not sub C2",
         "node_id": "C2"
        },
        {
-        "entry": "sub C3",
+        "entry": "sub C3 as planned",
         "if_false": "not sub C3",
         "node_id": "C3"
        }
       ],
       "subtopics": [
-       "sub C1",
-       "sub C2",
-       "sub C3"
+       "sub C1 as planned",
+       "sub C2 as planned",
+       "sub C3 as planned"
       ]
      },
      {
@@ -114,19 +114,19 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub K",
+        "entry": "sub K as planned",
         "if_false": "not sub K",
         "node_id": "K"
        },
        {
-        "entry": "sub E1",
+        "entry": "sub E1 as planned",
         "if_false": "not sub E1",
         "node_id": "E1"
        }
       ],
       "subtopics": [
-       "sub K",
-       "sub E1"
+       "sub K as planned",
+       "sub E1 as planned"
       ]
      },
      {
@@ -134,19 +134,19 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub E2",
+        "entry": "sub E2 as planned",
         "if_false": "not sub E2",
         "node_id": "E2"
        },
        {
-        "entry": "sub E3",
+        "entry": "sub E3 as planned",
         "if_false": "not sub E3",
         "node_id": "E3"
        }
       ],
       "subtopics": [
-       "sub E2",
-       "sub E3"
+       "sub E2 as planned",
+       "sub E3 as planned"
       ]
      }
     ],
@@ -156,7 +156,7 @@
       "gate_domain": "",
       "slots": [
        {
-        "entry": "sub G1",
+        "entry": "sub G1 as planned",
         "if_false": "not sub G1",
         "node_id": "G1"
        }
@@ -167,7 +167,7 @@
       "gate_domain": "",
       "slots": [
        {
-        "entry": "sub G2",
+        "entry": "sub G2 as planned",
         "if_false": "not sub G2",
         "node_id": "G2"
        }
@@ -178,7 +178,7 @@
       "gate_domain": "",
       "slots": [
        {
-        "entry": "sub G3",
+        "entry": "sub G3 as planned",
         "if_false": "not sub G3",
         "node_id": "G3"
        }
@@ -208,174 +208,174 @@
  "history": {},
  "judged": {
   "A0": [
-   "sub A0 [if it fails: not sub A0]",
+   "sub A0 as planned [if it fails: not sub A0]",
    []
   ],
   "A1": [
-   "sub A1 [if it fails: not sub A1]",
+   "sub A1 as planned [if it fails: not sub A1]",
    [
-    "sub A0 [if it fails: not sub A0]"
+    "sub A0 as planned [if it fails: not sub A0]"
    ]
   ],
   "A2": [
-   "sub A2 [if it fails: not sub A2]",
+   "sub A2 as planned [if it fails: not sub A2]",
    [
-    "sub A0 [if it fails: not sub A0]",
-    "sub A1 [if it fails: not sub A1]"
+    "sub A0 as planned [if it fails: not sub A0]",
+    "sub A1 as planned [if it fails: not sub A1]"
    ]
   ],
   "B": [
-   "sub B [if it fails: not sub B]",
+   "sub B as planned [if it fails: not sub B]",
    [
-    "sub B1 [if it fails: not sub B1]",
-    "sub B2 [if it fails: not sub B2]"
+    "sub B1 as planned [if it fails: not sub B1]",
+    "sub B2 as planned [if it fails: not sub B2]"
    ]
   ],
   "B1": [
-   "sub B1 [if it fails: not sub B1]",
+   "sub B1 as planned [if it fails: not sub B1]",
    []
   ],
   "B2": [
-   "sub B2 [if it fails: not sub B2]",
+   "sub B2 as planned [if it fails: not sub B2]",
    []
   ],
   "C1": [
-   "sub C1 [if it fails: not sub C1]",
+   "sub C1 as planned [if it fails: not sub C1]",
    []
   ],
   "C2": [
-   "sub C2 [if it fails: not sub C2]",
+   "sub C2 as planned [if it fails: not sub C2]",
    [
-    "sub B2 [if it fails: not sub B2]",
-    "sub C1 [if it fails: not sub C1]",
-    "sub C3 [if it fails: not sub C3]"
+    "sub B2 as planned [if it fails: not sub B2]",
+    "sub C1 as planned [if it fails: not sub C1]",
+    "sub C3 as planned [if it fails: not sub C3]"
    ]
   ],
   "C3": [
-   "sub C3 [if it fails: not sub C3]",
+   "sub C3 as planned [if it fails: not sub C3]",
    []
   ],
   "D": [
-   "sub D [if it fails: not sub D]",
+   "sub D as planned [if it fails: not sub D]",
    [
-    "sub D1 [if it fails: not sub D1]",
-    "sub D2 [if it fails: not sub D2]"
+    "sub D1 as planned [if it fails: not sub D1]",
+    "sub D2 as planned [if it fails: not sub D2]"
    ]
   ],
   "D1": [
-   "sub D1 [if it fails: not sub D1]",
+   "sub D1 as planned [if it fails: not sub D1]",
    []
   ],
   "D2": [
-   "sub D2 [if it fails: not sub D2]",
+   "sub D2 as planned [if it fails: not sub D2]",
    []
   ],
   "E1": [
-   "sub E1 [if it fails: not sub E1]",
+   "sub E1 as planned [if it fails: not sub E1]",
    [
-    "sub A0 [if it fails: not sub A0]",
-    "sub A1 [if it fails: not sub A1]",
-    "sub A2 [if it fails: not sub A2]",
-    "sub B [if it fails: not sub B]",
-    "sub B1 [if it fails: not sub B1]",
-    "sub B2 [if it fails: not sub B2]",
-    "sub C1 [if it fails: not sub C1]",
-    "sub C2 [if it fails: not sub C2]",
-    "sub C3 [if it fails: not sub C3]",
-    "sub D [if it fails: not sub D]",
-    "sub D1 [if it fails: not sub D1]",
-    "sub D2 [if it fails: not sub D2]",
-    "sub G1 [if it fails: not sub G1]",
-    "sub G2 [if it fails: not sub G2]",
+    "sub A0 as planned [if it fails: not sub A0]",
+    "sub A1 as planned [if it fails: not sub A1]",
+    "sub A2 as planned [if it fails: not sub A2]",
+    "sub B as planned [if it fails: not sub B]",
+    "sub B1 as planned [if it fails: not sub B1]",
+    "sub B2 as planned [if it fails: not sub B2]",
+    "sub C1 as planned [if it fails: not sub C1]",
+    "sub C2 as planned [if it fails: not sub C2]",
+    "sub C3 as planned [if it fails: not sub C3]",
+    "sub D as planned [if it fails: not sub D]",
+    "sub D1 as planned [if it fails: not sub D1]",
+    "sub D2 as planned [if it fails: not sub D2]",
+    "sub G1 as planned [if it fails: not sub G1]",
+    "sub G2 as planned [if it fails: not sub G2]",
     "claim hypothesis holds",
-    "sub K [if it fails: not sub K]"
+    "sub K as planned [if it fails: not sub K]"
    ]
   ],
   "E2": [
-   "sub E2 [if it fails: not sub E2]",
+   "sub E2 as planned [if it fails: not sub E2]",
    [
-    "sub A0 [if it fails: not sub A0]",
-    "sub A1 [if it fails: not sub A1]",
-    "sub A2 [if it fails: not sub A2]",
-    "sub B [if it fails: not sub B]",
-    "sub B1 [if it fails: not sub B1]",
-    "sub B2 [if it fails: not sub B2]",
-    "sub C1 [if it fails: not sub C1]",
-    "sub C2 [if it fails: not sub C2]",
-    "sub C3 [if it fails: not sub C3]",
-    "sub D [if it fails: not sub D]",
-    "sub D1 [if it fails: not sub D1]",
-    "sub D2 [if it fails: not sub D2]",
-    "sub G1 [if it fails: not sub G1]",
-    "sub G2 [if it fails: not sub G2]",
-    "sub G3 [if it fails: not sub G3]",
+    "sub A0 as planned [if it fails: not sub A0]",
+    "sub A1 as planned [if it fails: not sub A1]",
+    "sub A2 as planned [if it fails: not sub A2]",
+    "sub B as planned [if it fails: not sub B]",
+    "sub B1 as planned [if it fails: not sub B1]",
+    "sub B2 as planned [if it fails: not sub B2]",
+    "sub C1 as planned [if it fails: not sub C1]",
+    "sub C2 as planned [if it fails: not sub C2]",
+    "sub C3 as planned [if it fails: not sub C3]",
+    "sub D as planned [if it fails: not sub D]",
+    "sub D1 as planned [if it fails: not sub D1]",
+    "sub D2 as planned [if it fails: not sub D2]",
+    "sub G1 as planned [if it fails: not sub G1]",
+    "sub G2 as planned [if it fails: not sub G2]",
+    "sub G3 as planned [if it fails: not sub G3]",
     "claim hypothesis holds"
    ]
   ],
   "E3": [
-   "sub E3 [if it fails: not sub E3]",
+   "sub E3 as planned [if it fails: not sub E3]",
    [
-    "sub A0 [if it fails: not sub A0]",
-    "sub A1 [if it fails: not sub A1]",
-    "sub A2 [if it fails: not sub A2]",
-    "sub B [if it fails: not sub B]",
-    "sub B1 [if it fails: not sub B1]",
-    "sub B2 [if it fails: not sub B2]",
-    "sub C1 [if it fails: not sub C1]",
-    "sub C2 [if it fails: not sub C2]",
-    "sub C3 [if it fails: not sub C3]",
-    "sub D [if it fails: not sub D]",
-    "sub D1 [if it fails: not sub D1]",
-    "sub D2 [if it fails: not sub D2]",
-    "sub E2 [if it fails: not sub E2]",
-    "sub G1 [if it fails: not sub G1]",
-    "sub G2 [if it fails: not sub G2]",
-    "sub G3 [if it fails: not sub G3]",
+    "sub A0 as planned [if it fails: not sub A0]",
+    "sub A1 as planned [if it fails: not sub A1]",
+    "sub A2 as planned [if it fails: not sub A2]",
+    "sub B as planned [if it fails: not sub B]",
+    "sub B1 as planned [if it fails: not sub B1]",
+    "sub B2 as planned [if it fails: not sub B2]",
+    "sub C1 as planned [if it fails: not sub C1]",
+    "sub C2 as planned [if it fails: not sub C2]",
+    "sub C3 as planned [if it fails: not sub C3]",
+    "sub D as planned [if it fails: not sub D]",
+    "sub D1 as planned [if it fails: not sub D1]",
+    "sub D2 as planned [if it fails: not sub D2]",
+    "sub E2 as planned [if it fails: not sub E2]",
+    "sub G1 as planned [if it fails: not sub G1]",
+    "sub G2 as planned [if it fails: not sub G2]",
+    "sub G3 as planned [if it fails: not sub G3]",
     "claim hypothesis holds"
    ]
   ],
   "G1": [
-   "sub G1 [if it fails: not sub G1]",
+   "sub G1 as planned [if it fails: not sub G1]",
    [],
    [
     "claim hypothesis holds"
    ]
   ],
   "G2": [
-   "sub G2 [if it fails: not sub G2]",
+   "sub G2 as planned [if it fails: not sub G2]",
    [],
    [
     "claim hypothesis holds"
    ]
   ],
   "G3": [
-   "sub G3 [if it fails: not sub G3]",
+   "sub G3 as planned [if it fails: not sub G3]",
    [],
    [
-    "sub E2 [if it fails: not sub E2]"
+    "sub E2 as planned [if it fails: not sub E2]"
    ]
   ],
   "H": [
    "claim hypothesis holds",
    [
-    "sub A0 [if it fails: not sub A0]",
-    "sub A1 [if it fails: not sub A1]",
-    "sub A2 [if it fails: not sub A2]",
-    "sub B [if it fails: not sub B]",
-    "sub B1 [if it fails: not sub B1]",
-    "sub B2 [if it fails: not sub B2]",
-    "sub C1 [if it fails: not sub C1]",
-    "sub C2 [if it fails: not sub C2]",
-    "sub C3 [if it fails: not sub C3]",
-    "sub D [if it fails: not sub D]",
-    "sub D1 [if it fails: not sub D1]",
-    "sub D2 [if it fails: not sub D2]",
-    "sub G1 [if it fails: not sub G1]",
-    "sub G2 [if it fails: not sub G2]"
+    "sub A0 as planned [if it fails: not sub A0]",
+    "sub A1 as planned [if it fails: not sub A1]",
+    "sub A2 as planned [if it fails: not sub A2]",
+    "sub B as planned [if it fails: not sub B]",
+    "sub B1 as planned [if it fails: not sub B1]",
+    "sub B2 as planned [if it fails: not sub B2]",
+    "sub C1 as planned [if it fails: not sub C1]",
+    "sub C2 as planned [if it fails: not sub C2]",
+    "sub C3 as planned [if it fails: not sub C3]",
+    "sub D as planned [if it fails: not sub D]",
+    "sub D1 as planned [if it fails: not sub D1]",
+    "sub D2 as planned [if it fails: not sub D2]",
+    "sub G1 as planned [if it fails: not sub G1]",
+    "sub G2 as planned [if it fails: not sub G2]"
    ]
   ],
   "K": [
-   "sub K [if it fails: not sub K]",
+   "sub K as planned [if it fails: not sub K]",
    []
   ]
  },
@@ -415,25 +415,25 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub B",
+      "entry": "sub B as planned",
       "if_false": "not sub B",
       "node_id": "B"
      },
      {
-      "entry": "sub B1",
+      "entry": "sub B1 as planned",
       "if_false": "not sub B1",
       "node_id": "B1"
      },
      {
-      "entry": "sub B2",
+      "entry": "sub B2 as planned",
       "if_false": "not sub B2",
       "node_id": "B2"
      }
     ],
     "subtopics": [
-     "sub B",
-     "sub B1",
-     "sub B2"
+     "sub B as planned",
+     "sub B1 as planned",
+     "sub B2 as planned"
     ]
    },
    {
@@ -441,25 +441,25 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub D",
+      "entry": "sub D as planned",
       "if_false": "not sub D",
       "node_id": "D"
      },
      {
-      "entry": "sub D1",
+      "entry": "sub D1 as planned",
       "if_false": "not sub D1",
       "node_id": "D1"
      },
      {
-      "entry": "sub D2",
+      "entry": "sub D2 as planned",
       "if_false": "not sub D2",
       "node_id": "D2"
      }
     ],
     "subtopics": [
-     "sub D",
-     "sub D1",
-     "sub D2"
+     "sub D as planned",
+     "sub D1 as planned",
+     "sub D2 as planned"
     ]
    },
    {
@@ -467,25 +467,25 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub A0",
+      "entry": "sub A0 as planned",
       "if_false": "not sub A0",
       "node_id": "A0"
      },
      {
-      "entry": "sub A1",
+      "entry": "sub A1 as planned",
       "if_false": "not sub A1",
       "node_id": "A1"
      },
      {
-      "entry": "sub A2",
+      "entry": "sub A2 as planned",
       "if_false": "not sub A2",
       "node_id": "A2"
      }
     ],
     "subtopics": [
-     "sub A0",
-     "sub A1",
-     "sub A2"
+     "sub A0 as planned",
+     "sub A1 as planned",
+     "sub A2 as planned"
     ]
    },
    {
@@ -493,25 +493,25 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub C1",
+      "entry": "sub C1 as planned",
       "if_false": "not sub C1",
       "node_id": "C1"
      },
      {
-      "entry": "sub C2",
+      "entry": "sub C2 as planned",
       "if_false": "not sub C2",
       "node_id": "C2"
      },
      {
-      "entry": "sub C3",
+      "entry": "sub C3 as planned",
       "if_false": "not sub C3",
       "node_id": "C3"
      }
     ],
     "subtopics": [
-     "sub C1",
-     "sub C2",
-     "sub C3"
+     "sub C1 as planned",
+     "sub C2 as planned",
+     "sub C3 as planned"
     ]
    },
    {
@@ -519,19 +519,19 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub K",
+      "entry": "sub K as planned",
       "if_false": "not sub K",
       "node_id": "K"
      },
      {
-      "entry": "sub E1",
+      "entry": "sub E1 as planned",
       "if_false": "not sub E1",
       "node_id": "E1"
      }
     ],
     "subtopics": [
-     "sub K",
-     "sub E1"
+     "sub K as planned",
+     "sub E1 as planned"
     ]
    },
    {
@@ -539,19 +539,19 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub E2",
+      "entry": "sub E2 as planned",
       "if_false": "not sub E2",
       "node_id": "E2"
      },
      {
-      "entry": "sub E3",
+      "entry": "sub E3 as planned",
       "if_false": "not sub E3",
       "node_id": "E3"
      }
     ],
     "subtopics": [
-     "sub E2",
-     "sub E3"
+     "sub E2 as planned",
+     "sub E3 as planned"
     ]
    }
   ],
@@ -561,7 +561,7 @@
     "gate_domain": "",
     "slots": [
      {
-      "entry": "sub G1",
+      "entry": "sub G1 as planned",
       "if_false": "not sub G1",
       "node_id": "G1"
      }
@@ -572,7 +572,7 @@
     "gate_domain": "",
     "slots": [
      {
-      "entry": "sub G2",
+      "entry": "sub G2 as planned",
       "if_false": "not sub G2",
       "node_id": "G2"
      }
@@ -583,7 +583,7 @@
     "gate_domain": "",
     "slots": [
      {
-      "entry": "sub G3",
+      "entry": "sub G3 as planned",
       "if_false": "not sub G3",
       "node_id": "G3"
      }

@@ -84,12 +84,10 @@ def _names(sk, ids, last="and"):
 
 
 #: what a slot may never carry unless it acts on the hypothesis directly —
-#: stakes OVER THE HYPOTHESIS: a reason or a chance for something a slot
-#: brings about is that link's own material (a co-cause may be why a
-#: consequence happened)
-_STAKES = ("no motive, opportunity, payoff or risk of being found out over "
-           "the hypothesis (it may still be a reason or a chance for a slot "
-           "it brings about)")
+#: stakes OVER THE HYPOTHESIS (BRANCH_SYSTEM's STAKES bullet says what the
+#: words mean, and that a reason or a chance for something a slot brings
+#: about is that link's own material) # G9 S1-16
+_STAKES = "no stakes over the hypothesis"
 
 
 def hyp_definition(sk):
@@ -170,15 +168,18 @@ def _gate_path(sk, n, up):
 def _gate_head_role(sk, n, up):
     """A gate's head: a condition on how its links operate."""
     links = [(s, t) for (s, t), gnodes in sk["gated"].items() if n in gnodes]
-    # never a bar the outcome must clear # D-05
+    # never a bar the outcome must clear # D-05; the plan check's own
+    # gate test (GATE_ALONE_SYSTEM, D-30) # G9 S1-11
     ends = "; ".join(f"it tells nothing about {_names(sk, [s])} (it "
                      f"neither presupposes, regulates nor rests on what "
-                     f"{_names(sk, [s])} is about), and nothing about "
-                     f"{_names(sk, [t])} once {_names(sk, [s])} is known "
-                     f"to fail — never a bar {_names(sk, [t])} must clear "
-                     f"whatever brings it about (a rule, limit or "
-                     f"requirement on {_names(sk, [t])} itself acts on "
-                     f"{_names(sk, [t])} alone, not on the link)"
+                     f"{_names(sk, [s])} is about), and, apart from changing "
+                     f"how {_names(sk, [s])} acts on {_names(sk, [t])}, "
+                     f"nothing about {_names(sk, [t])}: picture "
+                     f"{_names(sk, [s])}'s subject gone from the case, and "
+                     f"{n} must not move {_names(sk, [t])} — never a bar "
+                     f"{_names(sk, [t])} must clear whatever brings it about "
+                     f"(a rule, limit or requirement on {_names(sk, [t])} "
+                     f"itself acts on {_names(sk, [t])} alone, not on the link)"
                      for s, t in links)
     return (f"a gate: a condition on how its link operates, drawn from "
             f"something its source is not about — {ends}; {_gate_path(sk, n, up)} — "
@@ -205,14 +206,15 @@ def _hyp_part_role(sk, n):
             f"hypothesis spelled out; {_part_rule(sk, hyp, op)}; a separate "
             f"fact from {_names(sk, others)}'s, never "
             f"{_names(sk, others, 'or')}'s reason or consequence nor one of "
-            f"them again in other words — no motive, opportunity or payoff "
-            f"over the hypothesis (those are the material of its parts' "
-            f"causes)")
+            f"them again in other words — {_STAKES} (those are the material "
+            f"of its parts' causes)")
 
 
 def _def_part_role(sk, n, wholes):
     """A part of any other definition: neutral on its own (AND), or one of
-    the interchangeable ways its whole holds (OR)."""
+    the interchangeable ways its whole holds (OR) — which may share its
+    whole's subject as a separate event, never as a state or reading of it
+    (G9 P5)."""
     w = wholes[0]
     op, parts = sk["defs"][w]
     others = [x for x in parts if x != n]
@@ -223,13 +225,18 @@ def _def_part_role(sk, n, wholes):
              f"{_names(sk, [w])} fails it says nothing about the hypothesis"
              if op == "and" else
              f"one of the interchangeable ways {_names(sk, [w])} can hold: "
-             f"it tells exactly what {_names(sk, [w])} tells and no more, "
-             f"so which part made {_names(sk, [w])} hold must not matter")
+             f"about the rest of the case it tells exactly what "
+             f"{_names(sk, [w])} tells and no more, so which part made "
+             f"{_names(sk, [w])} hold must not matter")
+    apart = (f"a fact about a different institution, arrangement or "
+             f"circumstance from {_names(sk, others)}'s"
+             if op == "and" else
+             f"a separate event from {_names(sk, others)}'s: it may share "
+             f"{_names(sk, [w])}'s own subject (the one ferry, the one fund), "
+             f"never as a state or reading of that subject")
     return (f"a condition of {_names(sk, wholes)}, {alone}; "
-            f"{_part_rule(sk, w, op)}; a fact about a "
-            f"different institution, arrangement or circumstance from "
-            f"{_names(sk, others)}'s, never {_names(sk, others, 'or')}'s "
-            f"reason or consequence")
+            f"{_part_rule(sk, w, op)}; {apart}, never "
+            f"{_names(sk, others, 'or')}'s reason or consequence")
 
 
 def _path_role(sk, n, up):
@@ -237,6 +244,18 @@ def _path_role(sk, n, up):
     the hypothesis: a direct cause, upstream, downstream, a side effect, or
     on no path."""
     hyp, par, ch, anc = sk["hyp"], sk["parents"], sk["children"], sk["ancestors"]
+    # a definitional hypothesis: its parts are the hypothesis spelled out,
+    # and a slot that acts directly on one of them is the case's direct
+    # cause — the slot that may carry stakes (D-06) # G9 S1-03
+    hd = hyp_definition(sk)
+    into = [c for c in ch.get(n, ()) if hd and c in hd[1]]
+    if into:
+        held = all((n, c) in sk.get("off", ()) for c in into)
+        return (f"acts on the hypothesis's definition DIRECTLY, through "
+                f"{_names(sk, into)} — one of the only slots that may carry a "
+                f"motive, an opportunity, a payoff or a risk of being found out"
+                + (", here as what tells AGAINST it: a deterrent, an obstacle, "
+                   "a check" if held else ""))
     if n in par.get(hyp, ()):
         if (n, hyp) in sk.get("off", ()):
             return ("acts on the hypothesis DIRECTLY, HOLDING IT OFF — one of "
@@ -368,7 +387,8 @@ def sketch_lines(sk):
             "down": "EFFECT strand (the hypothesis's consequences)",
             "mixed": "MIXED strand (causes of the hypothesis and consequences "
                      "of it)"}
-    lines = ["THE CASE'S SLOTS — every claim the case will hold, by strand. "
+    lines = ["THE CASE'S SLOTS (the sketch) — every claim the case will hold, "
+             "by strand. "
              f"{sk['hyp']} is the hypothesis (its text is fixed; it is not "
              f"planned). What it is about — its disputed document, act, sum "
              f"or body, and what it records or describes — is the case's "
@@ -390,15 +410,19 @@ def sketch_lines(sk):
                          "one full way for it to hold, and none of them holding "
                          "leaving it false")
                       + ". The rule that a definition's part is neutral on its "
-                        "own does not apply to them. The hypothesis has no causes "
-                        "of its own: the causes of its parts are the case's "
-                        "causes."]
+                        "own does not apply to them, and they are the one "
+                        "exception to the rule above: each reads the "
+                        "hypothesis's own object, as one separate share of what "
+                        "it asserts. The hypothesis has no causes of its own: "
+                        "the causes of its parts are the case's causes, and the "
+                        "slots that act directly on its parts carry its "
+                        "stakes."]
     for s in sk["strands"]:
         lines += ["", f"[{s['label']}] {side.get(s['side'], side['up'])}"]
         lines += [slot_line(sk, n) for n in s["slots"]]
     for g in sk["gates"]:
         lines += ["", f"[{g['label']}] GATE STRAND on the link {g['source']} -> "
-                      f"{g['target']} ({g['effect'] or 'removed'}: while its head "
+                      f"{g['target']} (while {_names(sk, g['gates'], 'or')} "
                       f"holds it {gating.verb(g['effect'])} the link)"]
         lines += [slot_line(sk, n) for n in g["slots"]]
     return lines

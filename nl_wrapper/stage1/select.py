@@ -41,7 +41,7 @@ def select_branch_subtopics(client, graph, hypothesis, world, tone, *,
     its slots), audited once more; what is left is a plan note. Then the
     SLOT rounds, which never see a strand's shape: each check runs the
     per-slot isolation calls in parallel beside the entry audit
-    (argumentative entries, cross-references), and up to `max_rounds`
+    (cross-references, broken links, borrowed facts), and up to `max_rounds`
     replans follow. Each replan starts from the INCUMBENT — the best plan
     checked so far (the fewest findings, a pair with the hypothesis counting
     double, the later on a tie): a check that does not improve on it is
@@ -201,7 +201,6 @@ class _PlanRun:
                                    else f" (after replan {rnd})")
             + f": {found['judged_slots']} slot(s) judged — "
             f"{len(found['pairs'])} linked pair(s), "
-            f"{len(found['argumentative'])} argumentative entr(ies), "
             f"{len(found['cross_refs'])} cross-reference(s), "
             f"{n_links(found, False)} broken link(s), "
             f"{n_links(found, True)} borrowed fact(s)"
@@ -339,8 +338,7 @@ def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
     ids = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
     lines = finding_lines(found, sk, plan)
     notes = {k: list(v) for k, v in lines.items() if k in ids}
-    # a strand-level note (one-object, argumentative) reaches every slot of
-    # that strand
+    # a strand-level note (one-object) reaches every slot of that strand
     for s in sk["strands"] + sk["gates"]:
         for ln in lines.get(f"[{s['label']}]", []):
             for n in s["slots"]:
@@ -467,7 +465,6 @@ def stage1_lines(graph, s1):
                          for e in g.slots))),
         *(["plan check: " + " → ".join(
             f"{r.get('pairs', r.get('overlaps', 0))} pair(s)/"
-            f"{r.get('argumentative', 0)} argumentative/"
             f"{r.get('one_object', 0)} one-object/"
             f"{r.get('cross_refs', 0)} cross-ref(s)/"
             f"{r.get('broken_links', 0)} broken link(s)"

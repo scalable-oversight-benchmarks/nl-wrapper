@@ -1390,7 +1390,7 @@
      "plan_entries": {
       "n4": {
        "after": "claim n4 holds, as revised",
-       "before": "sub n4"
+       "before": "sub n4 as planned"
       }
      },
      "round": 1,
@@ -1437,7 +1437,7 @@
    "plan_entries": {
     "n4": {
      "after": "claim n4 holds, as revised",
-     "before": "sub n4",
+     "before": "sub n4 as planned",
      "round": 1
     }
    },

@@ -5,7 +5,6 @@ replans, and the feedback the replan call reads."""
 from ..util import natural_key
 from . import slots
 from .findings import (
-    argument_slot,
     carrier_slot,
     def_items,
     def_line,
@@ -37,8 +36,6 @@ def finding_keys(findings):
     out = {}
     for (a, b), f in findings["pairs"].items():
         out[("pair", a, b)] = f
-    for x in findings["argumentative"]:
-        out[("arg", x.strand, x.entry)] = x
     for x in findings["one_object"]:
         out[("obj", x.where)] = x
     for x in findings["cross_refs"]:
@@ -66,13 +63,12 @@ def assign_changes(findings, sk, plan, tried=None):
     was changed for PAIR_TRIES times (`tried` {pair key: [slots changed]})
     is EXHAUSTED — no longer replanned, a plan note for its claims. A slot
     KEPT while in HUB_PAIRS or more pairs is a hub: `hubs` names it under
-    each slot changed for one of its pairs. An argumentative entry goes to
-    its slot (`argument_slot`), a cross-reference to the pointing slot.
-    Each pair's line says its attempt: the first changes only the words
-    quoted as carrying the link; a later one may change the subject.
-    `edit`: the slots whose every finding is a link on its first attempt
-    with the words carrying it in that slot — edited in place (passage
-    edits), never rewritten whole."""
+    each slot changed for one of its pairs. A cross-reference goes to the
+    pointing slot. Each pair's line says its attempt: the first changes
+    only the words quoted as carrying the tie; a later one may change the
+    subject. `edit`: the slots whose every finding is a tie on its first
+    attempt with the words carrying it in that slot — edited in place
+    (passage edits), never rewritten whole."""
     hyp, ctx, tried = sk["hyp"], sk["contexts"], tried or {}
     own = findings.get("flagged_in") or set()
     by_slot, chosen, exhausted = {}, {}, []
@@ -94,12 +90,6 @@ def assign_changes(findings, sk, plan, tried=None):
     for key, pick in chosen.items():
         by_slot.setdefault(pick, []).append(
             _pair_attempt_line(sk, key, pick, findings["pairs"][key[1:]], tried, edit_ok))
-    for x in findings["argumentative"]:
-        slot = argument_slot(x, sk, plan)
-        if slot is not None:
-            by_slot.setdefault(slot, []).append(
-                f"[{x.strand}] {x.entry!r} is argumentative: {x.note}")
-            edit_ok[slot] = False
     for x in findings["cross_refs"]:
         by_slot.setdefault(x.where, []).append(
             f"{x.where} points at {x.other}, which the sketch does not link "
@@ -172,12 +162,12 @@ def _pair_attempt_line(sk, key, pick, f, tried, edit_ok):
                          "keeping this entry's subject"
                          if f.get("carrier_in") == pick else
                          "the words carrying it are not in this entry: "
-                         "write it so it carries no such link")
+                         "write it so it carries no such tie")
     else:
         again = tries + ("this slot was rewritten for this pair before and "
-                         "still carries the link" if pick == done[-1] else
+                         "still carries the tie" if pick == done[-1] else
                          "the other slot was rewritten for this pair "
-                         "before; the link is now carried here") + (
+                         "before; the tie is now carried here") + (
             "; you may change this entry's subject")
     return pair_line(sk, a, b, f) + again
 
@@ -189,7 +179,7 @@ def _why(sk, key, f, n):
         return "the hypothesis" if x == sk["hyp"] else x
     if key[0] == "pair":
         other = key[2] if n == key[1] else key[1]
-        return f"read as linked to {name(other)}: {_clip(f.get('inference', ''))}"
+        return f"read as tied to {name(other)}: {_clip(f.get('inference', ''))}"
     if key[0] == "link":
         return f"its link with {name(key[2])} did not hold: {_clip(f.note)}"
     if key[0] == "borrow":
@@ -198,9 +188,7 @@ def _why(sk, key, f, n):
         return f"pointed at {name(key[2])}: {_clip(f.note)}"
     if key[0] == "obj":
         return f"its strand read as one object: {_clip(f.note)}"
-    if key[0] in ("def", "defo"):
-        return f"the hypothesis's definition did not fit: {_clip(f['note'])}"
-    return f"argumentative: {_clip(f.note)}"
+    return f"the hypothesis's definition did not fit: {_clip(f['note'])}"
 
 
 def _clip(s, n=160):
@@ -211,7 +199,7 @@ def _clip(s, n=160):
 
 #: the screening tag: a slot that holds this one as a cause and passes its
 #: check now — rewriting a cause it rests on is how it starts to leak # D-13
-CLEAN_TAG = "clean now — it rests on yours: keep what yours says that it rests on"
+CLEAN_TAG = "passes its check now and rests on this slot: keep what this slot gives it"
 
 
 def links_line(sk, plan, n, rewritten, clean=frozenset()):
@@ -271,9 +259,6 @@ def remember(history, findings, sk, plan, rnd):
     for key, f in keyed.items():
         if key[0] == "pair":
             names, line = key[1:], pair_line(sk, key[1], key[2], f)
-        elif key[0] == "arg":
-            names = members.get(key[1], [key[1]])
-            line = f"[{key[1]}] {key[2]!r} is argumentative: {f.note}"
         elif key[0] == "obj":
             names = members.get(key[1], [])
             line = f"[{key[1]}] reads as successive states of one object: {f.note}"
@@ -318,13 +303,13 @@ def rejected_lessons(found, plan, inc_found, inc_plan, sk, rnd):
         if len(touched) == 1:
             n = next(iter(touched))
             u = b if n == a else a
-            out.setdefault(n, []).append(f"read as linked to {name(u)}: {why}")
+            out.setdefault(n, []).append(f"read as tied to {name(u)}: {why}")
         elif not touched:
             d = f.get("node")
             x = b if d == a else a
             for p in sorted(set(sk["ancestors"].get(d, ())) & rewritten, key=natural_key):
                 out.setdefault(p, []).append(
-                    f"with it, {name(d)} became linked to {name(x)}: {why}")
+                    f"with it, {name(d)} became tied to {name(x)}: {why}")
     return {n: [{"round": rnd, "key": ("rejected", n, rnd, i), "line": w, "why": w,
                  "entry": new_ent.get(n, ""), "rejected": True}
                 for i, w in enumerate(ws)]
@@ -344,9 +329,10 @@ def shape_feedback(one_obj, plan, sk):
           "THE PLAN'S SHAPE was audited before any slot was checked, and these "
           "strands need rethinking AS A WHOLE. For each, write a NEW entry "
           "(with its if_false) for EVERY one of its slots — none may come "
-          "back as it stands: the entries you would keep are what the strand "
-          "converged on. A strand's slots are separate links, so each entry "
-          "is a different KIND of thing reached through its own channel — a "
+          "back as it stands, nor as the same thing in other words. A "
+          "strand's slots are joined only by the links their lines draw, so "
+          "each entry is a different KIND of thing reached through its own "
+          "channel — a "
           "person's act, an institution's decision, a physical condition, a "
           "market or legal consequence — never another record, reading, "
           "measurement or account of the object the audit names, nor of the "
@@ -388,14 +374,14 @@ def plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
           "Rewrite ONLY the slots named here; every other entry is kept "
           "exactly as written, whatever you return — so "
           "fix each problem inside the slot it is assigned to. For each "
-          "slot: its ROLE (its full line is in THE CASE'S SLOTS above), its "
+          "slot: its ROLE (its full line is in the sketch), its "
           "current entry, the entries it is linked to as they stand (one "
           "marked \"also being rewritten\" changes in this replan too: keep "
           "the link with what you write for it), what the check found, and "
-          "the entries it had before. A link WITH THE HYPOTHESIS matters most: "
+          "the entries it had before. A TIE WITH THE HYPOTHESIS matters most: "
           "the slots holding one come first, and within a slot it is listed "
           "first. A slot marked EDIT IN PLACE is changed only by passage "
-          "edits — the words that carry its links replaced, every other word "
+          "edits — the words that carry its ties replaced, every other word "
           "kept; every other named slot gets a new entry."]
     # a pair with the hypothesis first: its slots open the list, its lines
     # open the slot's block
@@ -415,11 +401,11 @@ def plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
             fb.append("    EDIT IN PLACE: return `edits` for this slot — each "
                       "replaces ONE passage of its current entry, copied "
                       "verbatim, with the words that stand in its place; "
-                      "replace only the words quoted as carrying its links "
+                      "replace only the words quoted as carrying its ties "
                       "(and the fewest around them that must change with "
                       "them); every other word stays.")
         for h, k in sorted(asg["hubs"].get(n, {}).items()):
-            fb.append(f"    WATCH {h}: it sits in {k} of this check's linked "
+            fb.append(f"    WATCH {h}: it sits in {k} of this check's tied "
                       f"pairs and is KEPT as written — its subject "
                       f"({ent.get(h, '')!r}) is one several slots keep "
                       f"reaching for. Write this slot so it neither names, "
@@ -436,23 +422,23 @@ def plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
         if gone:
             fb.append("    ITS EARLIER ENTRIES, replaced — do not bring one back "
                       "or reach for the same thing in other words:")
-            for e, (r0, whys, rej) in sorted(gone.items(), key=lambda kv: kv[1][0]):
-                fb.append(f"      - check {r0}"
-                          + (" (tried in a replan that was rejected)" if rej else "")
-                          + f": {e!r} — " + "; ".join(dict.fromkeys(whys)))
+            for e, (_r0, whys, rej) in sorted(gone.items(), key=lambda kv: kv[1][0]):
+                fb.append("      - "
+                          + ("tried in a replan that was rejected: " if rej else "")
+                          + f"{e!r} — " + "; ".join(dict.fromkeys(whys)))
     fb += ["", "Write each named slot an entry that passes THE TEST against the "
                "hypothesis and EVERY slot its line lists — not only the slot "
-               "named in its finding. For a link on its FIRST attempt, change "
+               "named in its finding. For a tie on its FIRST attempt, change "
                "only the words the finding quotes as carrying it, keeping the "
                "entry's subject; on a later attempt, or for a "
-               "finding that is not a link, write the entry anew as far as it "
+               "finding that is not a tie, write the entry anew as far as it "
                "needs — a different subject if need be. Either way do not reach "
                "for the same thing in other words, nor back to an earlier "
                "entry; the entry still plays the slot's ROLE and keeps every "
                "link its line names real, in the direction the line gives — "
                "never cut off from its own causes or effects — and still covers "
-               "what the slots marked \"clean now\" rest on: a slot that holds "
-               "it as a cause stays clean only so."]
+               "what the slots marked \"passes its check now\" rest on: a slot "
+               "that holds it as a cause keeps passing only so."]
     if asg.get("definition"):
         op, parts = slots.hyp_definition(sk)
         fb += ["", f"THE HYPOTHESIS'S DEFINITION did not fit, so its parts "

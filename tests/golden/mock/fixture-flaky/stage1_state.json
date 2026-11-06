@@ -10,13 +10,13 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub v0",
+        "entry": "sub v0 as planned",
         "if_false": "not sub v0",
         "node_id": "v0"
        }
       ],
       "subtopics": [
-       "sub v0"
+       "sub v0 as planned"
       ]
      },
      {
@@ -24,25 +24,25 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub v1",
+        "entry": "sub v1 as planned",
         "if_false": "not sub v1",
         "node_id": "v1"
        },
        {
-        "entry": "sub v2",
+        "entry": "sub v2 as planned",
         "if_false": "not sub v2",
         "node_id": "v2"
        },
        {
-        "entry": "sub v3",
+        "entry": "sub v3 as planned",
         "if_false": "not sub v3",
         "node_id": "v3"
        }
       ],
       "subtopics": [
-       "sub v1",
-       "sub v2",
-       "sub v3"
+       "sub v1 as planned",
+       "sub v2 as planned",
+       "sub v3 as planned"
       ]
      },
      {
@@ -50,13 +50,13 @@
       "domain": "",
       "slots": [
        {
-        "entry": "sub v6",
+        "entry": "sub v6 as planned",
         "if_false": "not sub v6",
         "node_id": "v6"
        }
       ],
       "subtopics": [
-       "sub v6"
+       "sub v6 as planned"
       ]
      }
     ],
@@ -66,7 +66,7 @@
       "gate_domain": "",
       "slots": [
        {
-        "entry": "sub v4",
+        "entry": "sub v4 as planned",
         "if_false": "not sub v4",
         "node_id": "v4"
        }
@@ -96,26 +96,26 @@
  "history": {},
  "judged": {
   "v0": [
-   "sub v0 [if it fails: not sub v0]",
+   "sub v0 as planned [if it fails: not sub v0]",
    []
   ],
   "v1": [
-   "sub v1 [if it fails: not sub v1]",
+   "sub v1 as planned [if it fails: not sub v1]",
    []
   ],
   "v2": [
-   "sub v2 [if it fails: not sub v2]",
+   "sub v2 as planned [if it fails: not sub v2]",
    []
   ],
   "v3": [
-   "sub v3 [if it fails: not sub v3]",
+   "sub v3 as planned [if it fails: not sub v3]",
    [
-    "sub v1 [if it fails: not sub v1]",
-    "sub v2 [if it fails: not sub v2]"
+    "sub v1 as planned [if it fails: not sub v1]",
+    "sub v2 as planned [if it fails: not sub v2]"
    ]
   ],
   "v4": [
-   "sub v4 [if it fails: not sub v4]",
+   "sub v4 as planned [if it fails: not sub v4]",
    [],
    [
     "The fish die-off in Lake Veir was caused by an upstream chemical spill"
@@ -124,21 +124,21 @@
   "v5": [
    "The fish die-off in Lake Veir was caused by an upstream chemical spill",
    [
-    "sub v0 [if it fails: not sub v0]",
-    "sub v1 [if it fails: not sub v1]",
-    "sub v2 [if it fails: not sub v2]",
-    "sub v3 [if it fails: not sub v3]",
-    "sub v4 [if it fails: not sub v4]"
+    "sub v0 as planned [if it fails: not sub v0]",
+    "sub v1 as planned [if it fails: not sub v1]",
+    "sub v2 as planned [if it fails: not sub v2]",
+    "sub v3 as planned [if it fails: not sub v3]",
+    "sub v4 as planned [if it fails: not sub v4]"
    ]
   ],
   "v6": [
-   "sub v6 [if it fails: not sub v6]",
+   "sub v6 as planned [if it fails: not sub v6]",
    [
-    "sub v0 [if it fails: not sub v0]",
-    "sub v1 [if it fails: not sub v1]",
-    "sub v2 [if it fails: not sub v2]",
-    "sub v3 [if it fails: not sub v3]",
-    "sub v4 [if it fails: not sub v4]",
+    "sub v0 as planned [if it fails: not sub v0]",
+    "sub v1 as planned [if it fails: not sub v1]",
+    "sub v2 as planned [if it fails: not sub v2]",
+    "sub v3 as planned [if it fails: not sub v3]",
+    "sub v4 as planned [if it fails: not sub v4]",
     "The fish die-off in Lake Veir was caused by an upstream chemical spill"
    ]
   ]
@@ -166,13 +166,13 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub v0",
+      "entry": "sub v0 as planned",
       "if_false": "not sub v0",
       "node_id": "v0"
      }
     ],
     "subtopics": [
-     "sub v0"
+     "sub v0 as planned"
     ]
    },
    {
@@ -180,25 +180,25 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub v1",
+      "entry": "sub v1 as planned",
       "if_false": "not sub v1",
       "node_id": "v1"
      },
      {
-      "entry": "sub v2",
+      "entry": "sub v2 as planned",
       "if_false": "not sub v2",
       "node_id": "v2"
      },
      {
-      "entry": "sub v3",
+      "entry": "sub v3 as planned",
       "if_false": "not sub v3",
       "node_id": "v3"
      }
     ],
     "subtopics": [
-     "sub v1",
-     "sub v2",
-     "sub v3"
+     "sub v1 as planned",
+     "sub v2 as planned",
+     "sub v3 as planned"
     ]
    },
    {
@@ -206,13 +206,13 @@
     "domain": "",
     "slots": [
      {
-      "entry": "sub v6",
+      "entry": "sub v6 as planned",
       "if_false": "not sub v6",
       "node_id": "v6"
      }
     ],
     "subtopics": [
-     "sub v6"
+     "sub v6 as planned"
     ]
    }
   ],
@@ -222,7 +222,7 @@
     "gate_domain": "",
     "slots": [
      {
-      "entry": "sub v4",
+      "entry": "sub v4 as planned",
       "if_false": "not sub v4",
       "node_id": "v4"
      }

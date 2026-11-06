@@ -1512,7 +1512,7 @@
      "plan_entries": {
       "K": {
        "after": "claim K holds, as revised",
-       "before": "sub K"
+       "before": "sub K as planned"
       }
      },
      "round": 1,
@@ -1536,7 +1536,7 @@
    "plan_entries": {
     "K": {
      "after": "claim K holds, as revised",
-     "before": "sub K",
+     "before": "sub K as planned",
      "round": 1
     }
    },

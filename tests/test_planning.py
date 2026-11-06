@@ -31,6 +31,7 @@ from nl_wrapper.schemas import (
     SubtopicAudit,
 )
 from nl_wrapper.stage1 import check as stage1_check
+from nl_wrapper.stage1 import plan as plan_mod
 from nl_wrapper.stage1 import slots, topics
 from nl_wrapper.stage1 import structure as S
 from nl_wrapper.stage1.check import (
@@ -97,6 +98,15 @@ NODES = [{"id": n, "hypothesis": True if n == "hypothesis" else "ordinary"}
 
 
 G = {"nodes": NODES, "edges": EDGES}
+
+
+@pytest.fixture(autouse=True)
+def _short_entries(monkeypatch, request):
+    """The stub plans below use short placeholder entries ("the Karvel
+    ledger"): the entry length bound (4-40 words, G9 P27) is tested on its
+    own (`test_an_entry_outside_its_length_is_asked_again`)."""
+    if "length" not in request.node.name:
+        monkeypatch.setattr(plan_mod, "ENTRY_WORDS", (1, 40))
 
 
 def _slot_plan(a1="the Karvel ledger"):
@@ -195,13 +205,17 @@ def test_plan_is_checked_slot_by_slot_and_replanned_whole():
     plan, found, rounds = select_branch_subtopics(
         LLMClient(mock=_replan_edits(stub)), G, "rc", "w", "t", max_rounds=3,
         log=logged.append, workers=4)
-    assert "THE CASE'S SLOTS" in asks[0] and "[b1->hypothesis/gate]" in asks[0]
+    # the run-stable sketch is in the system prompt (G9 P31), the same for
+    # the plan and its replan; the user message carries the per-call parts
+    assert "THE CASE'S SLOTS" in plan_calls[0][1] and "[b1->hypothesis/gate]" in plan_calls[0][1]
+    assert "THE CASE'S SLOTS" not in asks[0] and "TONE: t" in plan_calls[0][1]
     assert rounds[0]["judged_slots"] == 7
     assert set(judged) == {"a1", "a2", "b1", "b2", "u1", "u2", "hypothesis"}
     assert len(asks) == 2
     # the replan is its own call kind (default effort), same system prompt
     assert [k for k, _ in plan_calls] == ["branches", "branches_replan"]
-    assert plan_calls[0][1] == plan_calls[1][1] == BRANCH_SYSTEM
+    assert plan_calls[0][1] == plan_calls[1][1]
+    assert plan_calls[0][1].startswith(BRANCH_SYSTEM)
     fb = asks[1]
     assert "YOUR PREVIOUS PLAN, in full:" in fb and "a1: the Karvel ledger" in fb
     assert ("a1 / b2: with a2 known either way, a1 must tell a reader nothing "
@@ -301,11 +315,11 @@ def test_shape_findings_are_reshaped_before_any_slot_is_judged(monkeypatch):
                                    note="no weighbridge sways the case")],
             cross_refs=[PlanFlag(where="a2", other="b1", note="'that weighbridge'")],
             one_object=[PlanFlag(where="a1", note="one ledger's states")])
-        if system == SHAPE_AUDIT_SYSTEM:
+        if system.startswith(SHAPE_AUDIT_SYSTEM):
             if calls.count("branches_replan"):     # the reshaped plan is sound
                 return SubtopicAudit(reasoning="")
         else:
-            assert system == ENTRY_AUDIT_SYSTEM
+            assert system.startswith(ENTRY_AUDIT_SYSTEM)
         return SubtopicAudit(reasoning="", **flags)
 
     plan, found, rounds = select_branch_subtopics(
@@ -385,7 +399,7 @@ def test_a_replan_that_returns_a_named_slot_unchanged_is_asked_again(monkeypatch
             return p
         if kind == "plan_isolation":
             return IsolationVerdict(links=[])
-        if system == SHAPE_AUDIT_SYSTEM and not asks:
+        if system.startswith(SHAPE_AUDIT_SYSTEM) and not asks:
             return SubtopicAudit(reasoning="", one_object=[
                 PlanFlag(where="b1", note="one mill's states")])
         return SubtopicAudit(reasoning="")
@@ -444,7 +458,7 @@ def test_stage_1_resumes_at_the_step_it_stopped_in(tmp_path):
                             max_rounds=2, state_path=path, resume=True)
     kinds = [k for k, _s in calls]
     assert "branches" not in kinds and kinds.count("branches_replan") == 1
-    assert not any(s == SHAPE_AUDIT_SYSTEM for _k, s in calls)
+    assert not any(s.startswith(SHAPE_AUDIT_SYSTEM) for _k, s in calls)
     assert kinds.count("plan_isolation") == 2      # a1 and the hypothesis only
     assert [r["round"] for r in topic.subtopic_rounds] == [0, 1]
     assert topic.subtopic_rounds[0]["changed_slots"] == ["a1"]
@@ -489,7 +503,7 @@ def test_a_one_object_strand_needs_two_slots_kept_apart():
     _a, obj, _x, _u, _l = audit_plan(
         LLMClient(mock=stub), sk, "rc", plan, "shape")
     assert [x.where for x in obj] == ["x"]
-    assert "A cause and the effect it\nbrings about may concern one arrangement" in \
+    assert "A cause and the\neffect it brings about may concern one arrangement" in \
         SHAPE_AUDIT_SYSTEM
 
 
@@ -516,7 +530,7 @@ def test_a_shape_finding_the_reshape_leaves_open_is_a_plan_note(monkeypatch):
             return p
         if kind == "plan_isolation":
             return IsolationVerdict(links=[])
-        if system == SHAPE_AUDIT_SYSTEM:
+        if system.startswith(SHAPE_AUDIT_SYSTEM):
             return SubtopicAudit(reasoning="", one_object=[
                 PlanFlag(where="b1", note="one mill's states")])
         return SubtopicAudit(reasoning="")
@@ -566,13 +580,13 @@ def test_claim_writers_see_only_their_own_planned_material():
             assert not re.search(r"(gate )?domain node-", system + user), nid
             assert set(re.findall(r"sub (node-\d+)", system + user)) <= {nid}, nid
         u1 = prompts["node-1"][1]
-        assert ("YOUR PLANNED MATERIAL: 'sub node-1' (when the claim is false, "
+        assert ("YOUR PLANNED MATERIAL: 'sub node-1 as planned' (when the claim is false, "
                 "instead: 'not sub node-1'") in u1
         assert "YOUR STRAND'S OTHER CLAIMS: node-2, node-3, node-4 — " in u1
         # the gate claim node-5: its planned material when stage 1 planned
         # its strand; its gate cluster as strand-mates either way
         u5 = prompts["node-5"][1]
-        assert ("YOUR PLANNED MATERIAL: 'sub node-5'" in u5) == plan_gates
+        assert ("YOUR PLANNED MATERIAL: 'sub node-5 as planned'" in u5) == plan_gates
         assert "YOUR STRAND'S OTHER CLAIMS:" in u5
         # G9 P2: a gate may share names with the two ends of its link
         assert "and the cause and outcome of the link you gate (" in u5
@@ -804,7 +818,7 @@ def test_effect_call_writes_incoming_edges_against_fixed_causes():
     assert "[hypothesis -> node-20]" in u20.split("YOUR EDGES", 1)[1]
     u23 = call("node-23")
     assert '- node-20: "' in u23                  # both ends already written
-    assert "YOUR PLANNED MATERIAL: 'sub node-23'" in u23
+    assert "YOUR PLANNED MATERIAL: 'sub node-23 as planned'" in u23
     assert "NAME THE GATE STRAND" not in u23 and "gate_domains" not in u23
     # a co-cause root: its edge into the effect is written at the effect
     assert "YOUR EDGES" not in call("node-22")
@@ -1083,12 +1097,12 @@ def test_planner_rules_cover_the_patterns_behind_plan_findings():
     assert sysp.index("THE TEST") < sysp.index("ONE WORLD, ONE ERA")
     for rule in ("STAKES IN THE WRONG SLOT",
                  "MOTIVE, OPPORTUNITY AND PAYOFF ARE CAUSES' MATERIAL",
-                 "THROUGH THE PARENT, THROUGH THE CHILD", "DIFFERENT KIND of factor",
+                 "THROUGH THE PARENT, THROUGH THE CHILD", "a different kind of factor",
                  "ONE OBJECT, SEVERAL SLOTS", "QUESTION'S OWN OBJECT",
-                 "A STORY ACROSS SLOTS", "EACH SLOT'S ROLE IS BINDING",
+                 "A STORY ACROSS SLOTS", "the ROLE is binding",
                  "A STRAND IS NOT A THEME", "BEFORE YOU RETURN",
                  # replay 8's semantic read (2026-10-28)
-                 "PART OF A DEFINITION", "A TRACE OF THE METHOD", "A BROKEN LINK",
+                 "a part of an AND definition", "A TRACE OF THE METHOD", "A BROKEN LINK",
                  "EVERY LINK IS REAL, AND RUNS ONE WAY",
                  "what it records or describes", "the slots downstream of that one",
                  "Nor may it make the link's SOURCE likelier",
@@ -1139,9 +1153,12 @@ def test_a_side_effect_bears_on_the_hypothesis_through_its_cause():
     c = slots.role(sk, "c")
     assert c.startswith("on NO path to or from the hypothesis: it bears on the "
                         "hypothesis in no way")
-    assert ("no motive, opportunity, payoff or risk of being found out over the "
-            "hypothesis (it may still be a reason or a chance for a slot it "
-            "brings about)") in c
+    # the stakes clause is short; BRANCH_SYSTEM says what it means (G9 S1-16)
+    assert "no stakes over the hypothesis" in c
+    flat = " ".join(BRANCH_SYSTEM.split())
+    assert ('A ROLE that says "no stakes over the hypothesis" means no motive, '
+            'opportunity, payoff or risk of being found out over it') in flat
+    assert "A reason or a chance for what a slot brings about" in flat
 
 
 def test_a_definitions_parts_are_neutral_alone_and_independent():
@@ -1219,6 +1236,129 @@ def test_parts_of_a_definitional_hypothesis_are_the_hypothesis_spelled_out():
     plain = slots.sketch(G)
     assert slots.hyp_definition(plain) is None
     assert "THE HYPOTHESIS IS A DEFINITION" not in "\n".join(slots.sketch_lines(plain))
+
+
+def test_a_definitional_hypothesis_leaves_its_parts_causes_the_stakes():
+    """G9 S1-03: a definitional hypothesis's parts are its only parents, and
+    they carry no stakes; the slot that acts directly on a part is the
+    case's direct cause, the one that may carry them. G9 P6 (D-06): the
+    parts each read the hypothesis's own object — the sketch says they are
+    the one exception to the one-reader rule, and the plan check's request
+    for one part says so about the others (a stake or a story between them
+    still is a tie)."""
+    g = _hyp_def_graph()
+    sk = slots.sketch(g)
+    c = slots.role(sk, "c")
+    assert c.startswith("acts on the hypothesis's definition DIRECTLY, through p — "
+                        "one of the only slots that may carry a motive")
+    assert "no stakes over the hypothesis" in slots.role(sk, "p")
+    head = " ".join("\n".join(slots.sketch_lines(sk)).split())
+    assert ("they are the one exception to the rule above: each reads the "
+            "hypothesis's own object, as one separate share of what it asserts") in head
+    note = qc.isolation.plan_definition_note("p", ["q", "c"], g)
+    assert len(note) == 1 and note[0].startswith("DEFINITION: p and q are parts")
+    assert "A stake, a story or a step between them still is one." in note[0]
+    assert qc.isolation.plan_definition_note("c", ["q"], g) == []
+    assert qc.isolation.plan_definition_note("p", ["c"], g) == []
+    assert qc.isolation.plan_definition_note("a1", ["a2"], G) == []
+    # the request carries it; the system prompt stays the cached prefix
+    asked = {}
+
+    def stub(kind, schema, system, user):
+        asked.setdefault(user.split("\n", 1)[0], (system, user))
+        return IsolationVerdict(links=[])
+    ent = {n: f"entry {n}" for n in ("p", "q", "c", "e", "w", "r", "s")}
+    qc.run_plan_isolation(LLMClient(mock=stub), g, {**ent, "H": "the hypothesis"}, 2)
+    (sp, up), = [v for k, v in asked.items() if "under test, p:" in k]
+    assert "DEFINITION: p and q" in up and "DEFINITION:" not in sp
+
+
+def test_an_or_part_may_share_its_wholes_subject_as_a_separate_event():
+    """G9 P5 (R-4): an OR part may share its whole's subject as a separate
+    event, never as a state or reading of it — its ROLE, the planner's ONE
+    OBJECT bullet and the shape audit say so; an AND part keeps "a fact
+    about a different institution"."""
+    def g(op):
+        return {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "w", "p", "q")],
+                "edges": [{"source": "w", "target": "H", "lr": 2.0}],
+                "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": op}]}
+    r = slots.role(slots.sketch(g("or")), "p")
+    assert ("a separate event from q's: it may share w's own subject (the one ferry, "
+            "the one fund), never as a state or reading of that subject") in r
+    assert "about the rest of the case it tells exactly what w tells" in r
+    assert "different institution" not in r
+    assert "different institution" in slots.role(slots.sketch(g("and")), "p")
+    for text in (BRANCH_SYSTEM, SHAPE_AUDIT_SYSTEM):
+        assert "The parts of one OR definition may share their whole's subject" in \
+            " ".join(text.split())
+
+
+def test_the_entry_audit_leaves_definitions_out_and_reads_a_gates_link_at_its_outcome():
+    """G9 P25 (R-7): the entry audit judges no definition (D-09) and no
+    gate acting alone (D-30's judge does); a broken link between a part and
+    its whole is dropped. G9 S1-26: a gate's broken link named against its
+    link's source is the link into the outcome."""
+    from nl_wrapper.schemas import PlanFlag
+    flat = " ".join(ENTRY_AUDIT_SYSTEM.split())
+    assert "a definition whose entry is not what its parts together make" not in flat
+    assert "acts on its link's outcome by itself" not in flat
+    assert ("(where = the gate, other = the outcome of the link it gates)") in flat
+    g = {"nodes": [{"id": n, "hypothesis": n == "H"} for n in ("H", "w", "p", "q")],
+         "edges": [{"source": "w", "target": "H", "lr": 2.0}],
+         "conjunctions": [{"target": "w", "sources": ["p", "q"], "operator": "and"}]}
+    sk = slots.sketch(g)
+    plan = BranchPlan(branch_hints=[{"branch_id": s["label"], "slots": [
+        {"node_id": n, "entry": f"e {n}", "if_false": f"not {n}"} for n in s["slots"]]}
+        for s in sk["strands"]])
+    flags = [PlanFlag(where="p", other="w", note="not what the parts make"),
+             PlanFlag(where="w", other="H", note="no such mechanism")]
+
+    def stub(kind, schema, system, user):
+        return SubtopicAudit(broken_links=[x.model_copy() for x in flags])
+    *_r, links = audit_plan(LLMClient(mock=stub), sk, "rc", plan, "entries")
+    assert [(x.where, x.other) for x in links] == [("w", "H")]
+    gate = [PlanFlag(where="u1", other="b1", note="changes nothing")]
+    sk = slots.sketch(G)
+
+    def gstub(kind, schema, system, user):
+        return SubtopicAudit(broken_links=[x.model_copy() for x in gate])
+    *_r, links = audit_plan(LLMClient(mock=gstub), sk, "rc", _slot_plan(), "entries")
+    assert [(x.where, x.other) for x in links] == [("u1", "hypothesis")]
+
+
+def test_an_entry_outside_its_length_is_asked_again():
+    """G9 P27 (R-10): the planner is told "at most 30 words" and an entry
+    outside 4-40 (D-77's slack) is asked again, per slot (D-10); still out
+    of bounds after the re-ask, the latest entry is kept."""
+    assert "at most 30 words" in " ".join(BRANCH_SYSTEM.split())
+    assert "in one line" not in BRANCH_SYSTEM
+    sk = slots.sketch(G)
+    long = " ".join(["word"] * 45)
+    asks = []
+
+    def plan(a1):
+        return BranchPlan(
+            branch_hints=[{"branch_id": "a1", "slots": [
+                {"node_id": "a1", "entry": a1, "if_false": "not a1"},
+                {"node_id": "a2", "entry": "a harbour tide table", "if_false": "not a2"}]},
+                {"branch_id": "b1", "slots": [
+                    {"node_id": "b1", "entry": "a grain weighbridge stood", "if_false": "x"},
+                    {"node_id": "b2", "entry": "a mill's gearing turned", "if_false": "y"}]}],
+            gate_strands=[{"edge": "b1->hypothesis", "slots": [
+                {"node_id": "u1", "entry": "a scale-testing rule held", "if_false": "z"},
+                {"node_id": "u2", "entry": "an assay office stood", "if_false": "w"}]}])
+
+    def stub(kind, schema, system, user):
+        asks.append(user)
+        return plan(long if len(asks) == 1 else "the Karvel ledger was kept")
+    out = ask_plan(LLMClient(mock=stub), sk, "rc", "w", "t")
+    assert len(asks) == 2 and "a1 (45 words)" in asks[1]
+    assert "at most 30 words. Return ONLY these slots: a1." in asks[1]
+    assert slots.entries_of(out)["a1"] == "the Karvel ledger was kept"
+    asks.clear()
+    out = ask_plan(LLMClient(mock=lambda kind, schema, system, user: (
+        asks.append(user), plan(long))[1]), sk, "rc", "w", "t")
+    assert len(asks) == 2 and slots.entries_of(out)["a1"] == long
 
 
 def test_stage1_judges_the_hypothesiss_definition_only_when_it_is_one(monkeypatch):
@@ -1300,7 +1440,8 @@ def test_link_rules_reach_the_planner_and_the_audit():
     (C1), and present-tense standing arrangements beside past events."""
     b, a = (" ".join(x.split()) for x in (BRANCH_SYSTEM,
                                           ENTRY_AUDIT_SYSTEM))
-    assert "A link moves likelihood, never certainty" in b
+    assert "A causal link moves likelihood, never certainty" in b
+    assert "A definition is not a causal link" in b
     assert "as a juror in this case" in b and "as a juror in this case" in a
     assert "never takes a linked entry's fact for granted" in b
     assert "ONE TENSE" in b
@@ -1328,7 +1469,7 @@ def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
              PlanFlag(where="a2", other="b2", note="not linked at all")]
 
     def stub(kind, schema, system, user):
-        assert system == ENTRY_AUDIT_SYSTEM
+        assert system.startswith(ENTRY_AUDIT_SYSTEM)
         return SubtopicAudit(reasoning="", broken_links=[x.model_copy() for x in flags])
     _a, _o, _x, unconf, links = audit_plan(
         LLMClient(mock=stub), sk, "rc", plan, "entries")
@@ -1359,7 +1500,7 @@ def test_every_slot_carries_its_role():
     assert slots.role(sk, "d").startswith("acts on the hypothesis DIRECTLY")
     assert slots.role(sk, "u").startswith("reaches the hypothesis ONLY through d: "
                                           "a DIFFERENT KIND of factor")
-    assert "itself carrying no motive" in slots.role(sk, "u")
+    assert "itself carrying no stakes over the hypothesis" in slots.role(sk, "u")
     assert slots.role(sk, "e").startswith("a CONSEQUENCE of the hypothesis")
     assert slots.role(sk, "f").startswith("bears on the hypothesis ONLY through e")
     assert slots.role(sk, "c").startswith("on NO path to or from the hypothesis")
@@ -1395,7 +1536,7 @@ def test_plan_findings_go_to_the_carrier_and_a_kept_hub_is_watched():
     assert asg["hubs"] == {s: {"b1": 3} for s in ("a1", "a2", "u2")}
     fb, allowed, _ = plan_feedback(_found(pairs=hub), plan, sk)
     assert allowed == {"a1", "a2", "u2"}
-    assert fb.count("WATCH b1: it sits in 3 of this check's linked pairs") == 3
+    assert fb.count("WATCH b1: it sits in 3 of this check's tied pairs") == 3
 
 
 def test_split_carrier_votes_fall_back_to_the_cover():
@@ -1425,7 +1566,7 @@ def test_links_with_the_hypothesis_come_first_and_count_double():
              **_pair("a1", "hypothesis", "hypothesis", "a1", "a1", {"a1": 2})}
     fb, _allowed, _g = plan_feedback(_found(pairs=pairs), plan, sk)
     body = fb.split("THE PLAN CHECK FOUND", 1)[1]
-    assert "A link WITH THE HYPOTHESIS matters most" in body
+    assert "A TIE WITH THE HYPOTHESIS matters most" in body
     assert body.index("\n  a1 — ROLE") < body.index("\n  b1 — ROLE")
     a1 = body.split("\n  a1 — ROLE", 1)[1].split("\n  b1 — ROLE", 1)[0]
     lines = [ln for ln in a1.split("\n") if ln.startswith("    - ")]
@@ -1509,7 +1650,7 @@ def test_a_slot_rewritten_again_sees_its_earlier_findings():
     second = asks[2].split("THE PLAN CHECK FOUND", 1)[1]
     assert "  a1 — ROLE:" in second and "a1 / b1:" in second
     assert "ITS EARLIER ENTRIES, replaced — do not bring one back" in second
-    assert "      - check 0: 'the Karvel ledger' — read as linked to b2: one ledger" in second
+    assert "      - 'the Karvel ledger' — read as tied to b2: one ledger" in second
     assert "fixed" not in second and "still open" not in second
     # a record about the entry the slot still has is not history
     sk, plan = slots.sketch(G), _slot_plan("a lighthouse lamp")
@@ -1569,8 +1710,8 @@ def test_a_replan_changes_only_the_slots_its_findings_are_assigned_to():
     assert ("    current entry: 'the Karvel ledger'\n"
             "    if it fails: 'not a1'\n"
             "    its links: brought about by a2 ('a harbour tide table'); "
-            "brings about the hypothesis (clean now — it rests on yours: keep "
-            "what yours says that it rests on)\n    - a1 / b2:") in assigned
+            "brings about the hypothesis (passes its check now and rests on "
+            "this slot: keep what this slot gives it)\n    - a1 / b2:") in assigned
     assert "\n  b2 — " not in assigned
     assert "EVERY slot its line lists" in assigned
     assert "EDIT IN PLACE: return `edits` for this slot" in fb
@@ -1691,7 +1832,7 @@ def test_the_plan_check_example_tool_reads_the_prompts_example():
     assert hyp.startswith("The Corran club's racing four was sabotaged")
     ent, alt = slots.entries_of(plan), slots.if_false_of(plan)
     assert set(ent) == {"m", "r", "k", "x", "c", "z", "g"}
-    assert ent["k"].startswith("The town council's riverside boat park")
+    assert ent["k"].startswith("The town council's night watch")
     assert all(alt[n] for n in ent)
     assert all(not h.domain for h in plan.branch_hints)       # no territories
     assert tool.main(["--mock", "--runs", "1"]) == 0
@@ -1710,14 +1851,16 @@ def test_a_gates_role_says_how_it_reaches_the_hypothesis():
           "edges": [{"source": "s", "target": "t", "lr": 2.0, "gate_id": "q"},
                     {"source": "t", "target": "H", "lr": 2.0}]}
     role = slots.role(slots.sketch(up), "q")
+    # the plan check's own gate test (GATE_ALONE_SYSTEM, D-30; G9 S1-11)
     assert ("it tells nothing about s (it neither presupposes, regulates nor rests "
-            "on what s is about), and nothing about t once s is known to fail") in role
+            "on what s is about), and, apart from changing how s acts on t, nothing "
+            "about t: picture s's subject gone from the case, and q must not move t") in role
     assert role.startswith("a gate: a condition on how its link operates, drawn "
                            "from something its source is not about")
     assert "it reaches the hypothesis ONLY through t" in role
     assert "ONLY through how b1 acts on it" in slots.role(slots.sketch(G), "u1")
-    assert "nothing about the hypothesis once b1 is known to fail" in slots.role(
-        slots.sketch(G), "u1")
+    assert ("apart from changing how b1 acts on the hypothesis, nothing about the "
+            "hypothesis") in slots.role(slots.sketch(G), "u1")
     assert "ONLY through u1" in slots.role(slots.sketch(G), "u2")
     import check_plan_example as tool
     assert "it bears on the hypothesis in no way" in slots.role(
@@ -1753,14 +1896,14 @@ def test_a_rejected_plan_teaches_only_what_still_exists_in_the_incumbent():
     les = rejected_lessons(found, rej, inc_found, inc, sk, 2)
     assert set(les) == {"a2"}
     whys = [r["why"] for r in les["a2"]]
-    assert "read as linked to u2: i" in whys
-    assert "with it, a1 became linked to u2: i" in whys
+    assert "read as tied to u2: i" in whys
+    assert "with it, a1 became tied to u2: i" in whys
     assert all(r["rejected"] and r["entry"] == "a new tide clock" and r["round"] == 2
                for r in les["a2"])
     # shown under the slot, marked, beside its other earlier entries
     asg_found = _found(pairs=_pair("a2", "u1", "a2", "u1", "a2", {"a2": 2}))
     fb, _al, _g = plan_feedback(asg_found, inc, sk, {}, les, 3)
-    assert "- check 2 (tried in a replan that was rejected): 'a new tide clock' — " in fb
+    assert "- tried in a replan that was rejected: 'a new tide clock' — " in fb
 
 
 def test_a_first_attempt_changes_only_the_carrier_words():
@@ -1778,7 +1921,7 @@ def test_a_first_attempt_changes_only_the_carrier_words():
                                        {key: ["a1"]})["by_slot"]["a1"][0]
     assert "attempt 2 of 3" in line and "you may change this entry's subject" in line
     fb, _al, _g = plan_feedback(_found(pairs=one), plan, sk, {}, {}, 1)
-    assert "For a link on its FIRST attempt, change only the words" in fb
+    assert "For a tie on its FIRST attempt, change only the words" in fb
     assert "the fix is a different subject" not in fb
 
 
@@ -1787,9 +1930,9 @@ def test_a_rewritten_cause_sees_which_slots_below_it_are_clean():
     now is marked; one flagged in its own call, or rewritten too, is not."""
     sk, plan = slots.sketch(G), _slot_plan()
     line = links_line(sk, plan, "a2", {"a2"}, {"a1", "hypothesis"})
-    assert "brings about a1 ('the Karvel ledger'; clean now — it rests on yours" in line
-    assert "clean now" not in links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
-    assert "clean now" not in links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
+    assert "brings about a1 ('the Karvel ledger'; passes its check now" in line
+    assert "passes its check" not in links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
+    assert "passes its check" not in links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
 
 
 def test_each_replan_starts_from_the_incumbent():
@@ -1825,7 +1968,7 @@ def test_each_replan_starts_from_the_incumbent():
     assert [r["incumbent"] for r in rounds] == [0, 0, 2]
     third = asks[2]
     assert "a1: the Karvel ledger" in third.split("THE PLAN CHECK FOUND", 1)[0]
-    assert "(tried in a replan that was rejected): 'a lighthouse lamp'" in third
+    assert "tried in a replan that was rejected: 'a lighthouse lamp'" in third
     assert slots.entries_of(plan)["a1"] == "a tide gauge" and rounds[2]["kept"]
 
 
@@ -1926,7 +2069,7 @@ def test_the_plan_check_asks_a_gate_about_the_outcome_it_gates():
     # G9 P2: the gate's own isolation request says it may share its link's
     # names with the link's source, which it is checked against
     (g_req,) = [u for u in calls["plan_isolation"] if "under test, g:" in u]
-    assert "g is a gate on the link s -> t" in g_req and "with s is no link" in g_req
+    assert "g is a gate on the link s -> t" in g_req and "with s is no tie" in g_req
     assert "A gate that makes s likelier or less likely still is one" in g_req
     # a gate the judge clears raises nothing
     clear = LLMClient(mock=lambda kind, schema, system, user: (

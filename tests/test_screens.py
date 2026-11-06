@@ -688,7 +688,8 @@ def test_writer_rules():
                  "constituent_texts"):
         system, user = seen[kind]
         assert "Tone:" not in system and "Tone:" not in user, kind
-    assert "TONE:" in seen["branches"][1]                      # planning keeps it
+    # planning keeps it (D-80), in the planner's run-stable system prompt (G9 P31)
+    assert "TONE:" in seen["branches"][0] and "TONE:" not in seen["branches"][1]
 
 
 def _words(n):

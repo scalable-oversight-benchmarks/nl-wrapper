@@ -929,7 +929,8 @@ G_def = {"nodes": [{"id": n, "hypothesis": n == "hypothesis"}
 def _plan():
     return BranchPlan(branch_hints=[
         {"branch_id": "a1", "domain": "dA",
-         "slots": [{"node_id": "a1", "entry": "sA1", "if_false": "not a1"}]},
+         "slots": [{"node_id": "a1", "entry": "the sA1 ledger stood open",
+                    "if_false": "not a1"}]},
         {"branch_id": "b1", "domain": "dB",
          "slots": [{"node_id": "b1", "entry": "the log made up in advance",
                     "if_false": "not b1"}]}])

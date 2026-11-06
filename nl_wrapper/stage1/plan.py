@@ -8,6 +8,26 @@ from ..util import natural_key
 from . import slots
 from .prompts import BRANCH_SYSTEM
 
+#: an entry's words: "at most 30" stated, 4-40 enforced (D-77's slack),
+#: re-asked per slot like any other slot it got wrong (D-10) # G9 P27
+ENTRY_WORDS = (4, 40)
+
+
+def entry_words_ok(entry):
+    """Whether an entry's length is within ENTRY_WORDS."""
+    lo, hi = ENTRY_WORDS
+    return lo <= len(str(entry or "").split()) <= hi
+
+
+def planner_system(sk, hypothesis, world, tone):
+    """The planner's system prompt: BRANCH_SYSTEM, then the run-stable
+    hypothesis, world, tone and sketch — the same for the first plan,
+    every replan and every re-ask of a run, so the user message carries
+    only the per-call parts (D-76's layout) # G9 P31"""
+    return "\n".join([BRANCH_SYSTEM, "", f"HYPOTHESIS under debate: {hypothesis}",
+                      f"WORLD: {world}", f"TONE: {tone}", "",
+                      *slots.sketch_lines(sk)])
+
 
 def plan_lines(plan, sk):
     """The plan as the audits and the replan read it: each strand's label,
@@ -71,18 +91,18 @@ def ask_plan(client, sk, hypothesis, world, tone,
     gave, else stays as it was; a first plan's slot is left without one."""
     kind = "branches_replan" if feedback else "branches"
     edit = set(edit or ()) & set(allowed or ())
-    parts = [f"HYPOTHESIS under debate: {hypothesis}", f"WORLD: {world}",
-             f"TONE: {tone}", "", *slots.sketch_lines(sk)]
+    system = planner_system(sk, hypothesis, world, tone)
+    parts = []
     if feedback:
-        parts.append("\n" + feedback)
+        parts.append(feedback + "\n")
     if allowed is None:
-        parts.append("\nReturn `branch_hints` — one per strand above, keyed by "
+        parts.append("Return `branch_hints` — one per strand of the sketch, keyed by "
                      "its label as `branch_id`, each with one `slots` entry "
                      "per slot (node_id, entry, if_false) — and "
                      "`gate_strands` — one per GATE STRAND, keyed by its link "
                      "as `edge` (\"source->target\"), each with its `slots`.")
     else:
-        parts.append("\nReturn `branch_hints` only for the strands holding a "
+        parts.append("Return `branch_hints` only for the strands holding a "
                      "slot named above to be rewritten — each keyed by its "
                      "label as `branch_id`, with ONLY those slots — and "
                      "`gate_strands` the same way, keyed by `edge`"
@@ -103,7 +123,7 @@ def ask_plan(client, sk, hypothesis, world, tone,
     base = previous if not first else _skeleton(sk)
     answers, todo, prompt = [], set(want), user
     for _attempt in range(2):
-        ans = client.structured(kind=kind, schema=schema, system=BRANCH_SYSTEM,
+        ans = client.structured(kind=kind, schema=schema, system=system,
                                 user=prompt)
         answers.append(ans)
         good = _slots_ok(ans, todo, edit & todo, previous, first)
@@ -127,6 +147,13 @@ def ask_plan(client, sk, hypothesis, world, tone,
     for n in sorted(todo & edit, key=natural_key):
         for ans in reversed(answers):
             if slots.entries_of(ans).get(n, "").strip():
+                base = merge_replan(base, ans, sk, {n})
+                break
+    # a slot whose only fault, after its re-ask, is its length keeps the
+    # latest such entry (an over-long entry beats none, or a stale one)
+    for n in sorted(todo - edit, key=natural_key):
+        for ans in reversed(answers):
+            if n in _slots_ok(ans, {n}, set(), previous, first, bound=False):
                 base = merge_replan(base, ans, sk, {n})
                 break
     return _finish(base)
@@ -158,10 +185,11 @@ def _carry_strand_fields(base, ans):
         g.gate_domain = g.gate_domain or gdom.get(g.edge, "")
 
 
-def _slots_ok(ans, todo, edit, previous, first):
+def _slots_ok(ans, todo, edit, previous, first, bound=True):
     """The slots of `todo` this answer got right: a slot to edit (in
     `edit`) whose edits all apply; any other slot with an entry and an
-    if_false — and, in a replan, an entry that changed."""
+    if_false — and, in a replan, an entry that changed — whose entry is
+    within ENTRY_WORDS (`bound`)."""
     ent, alt = slots.entries_of(ans), slots.if_false_of(ans)
     old = slots.entries_of(previous) if previous is not None else {}
     ok = _edits_ok(ans, edit, previous) if edit else set()
@@ -169,6 +197,8 @@ def _slots_ok(ans, todo, edit, previous, first):
         if not ent.get(n, "").strip() or not alt.get(n, "").strip():
             continue
         if not first and n in old and _norm(ent[n]).lower() == _norm(old[n]).lower():
+            continue
+        if bound and not entry_words_ok(ent[n]):
             continue
         ok.add(n)
     return ok
@@ -179,12 +209,17 @@ def _slots_error(ans, bad, edit, previous, first):
     ent, alt = slots.entries_of(ans), slots.if_false_of(ans)
     whole = sorted(bad - edit, key=natural_key)
     miss = [n for n in whole if not ent.get(n, "").strip() or not alt.get(n, "").strip()]
-    same = [n for n in whole if n not in miss]
+    long = [n for n in whole if n not in miss and not entry_words_ok(ent[n])]
+    same = [n for n in whole if n not in miss and n not in long]
     errs = []
     if miss:
         errs.append(("slots without an entry or an if_false: " if first else
                      "slots named for a rewrite without an entry or an if_false: ")
                     + ", ".join(miss))
+    if long:
+        errs.append("entries outside the length: " + ", ".join(
+            f"{n} ({len(ent[n].split())} words)" for n in long)
+            + " — each entry is at most 30 words")
     if same:
         errs.append(f"slots returned unchanged: {', '.join(same)} — every slot "
                     f"named above must get a NEW entry")

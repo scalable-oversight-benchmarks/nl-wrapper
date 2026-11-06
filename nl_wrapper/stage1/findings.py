@@ -59,7 +59,7 @@ def n_links(findings, borrowed):
 
 
 def count_findings(findings):
-    return (len(findings["pairs"]) + len(findings["argumentative"])
+    return (len(findings["pairs"])
             + len(findings["one_object"]) + len(findings["cross_refs"])
             + len(findings.get("broken_links") or ())
             + len(def_items(findings)))
@@ -119,8 +119,8 @@ def pair_line(sk, a, b, f):
     if gp:
         g, s, t = gp
         need = (f"{name(g)} GATES the link {name(s)} -> {name(t)}: it may change "
-                f"only how strongly {name(s)} brings {name(t)} about, and apart "
-                f"from that must tell a reader nothing about {name(t)}")
+                f"only how {name(s)} acts on {name(t)}, and apart from that must "
+                f"tell a reader nothing about {name(t)}")
     else:
         need = (f"with {', '.join(name(h) for h in held)} known either way, "
                 f"{name(u)} must tell a reader nothing about {name(o)}"
@@ -150,11 +150,6 @@ def finding_lines(findings, sk, plan=None):
                 out.setdefault(n, []).append(
                     line + (f" — {o}'s planned material: {ent[o]!r}"
                             if ent.get(o) else ""))
-    for x in findings["argumentative"]:
-        # an entry's finding goes to its slot (the strand, with no plan)
-        slot = argument_slot(x, sk, plan) if plan is not None else None
-        out.setdefault(slot or f"[{x.strand}]", []).append(
-            f"[{x.strand}] {x.entry!r} is argumentative: {x.note}")
     for x in findings["one_object"]:
         out.setdefault(f"[{x.where}]", []).append(
             f"[{x.where}] reads as successive states of one object: {x.note}")
@@ -187,17 +182,3 @@ def carrier_slot(f, pair, hyp, gate=None):
     top = [n for n, v in votes.items() if v == max(votes.values())]
     return top[0] if len(top) == 1 else None
 
-
-def argument_slot(x, sk, plan):
-    """The slot an argumentative finding is about — the one whose entry it
-    quotes, else the slot it names — or None (it quotes no entry: there is
-    nothing else in the plan for it to be about)."""
-    members = {s["label"]: s["slots"] for s in sk["strands"] + sk["gates"]}
-    ent = slots.entries_of(plan)
-    quoted = str(x.entry).strip().lower()
-    hit = next((n for n in members.get(x.strand, [x.strand])
-                if quoted and (quoted in ent.get(n, "").lower()
-                               or ent.get(n, "").lower() in quoted)), None)
-    # a strand's label is also its head slot's id: read it as the strand
-    return hit or (x.strand if x.strand in ent and x.strand not in members
-                   else None)

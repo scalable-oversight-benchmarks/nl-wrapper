@@ -230,13 +230,13 @@ def _branches(o, schema, user):
     return (schema or BranchPlan)(
         branch_hints=[
             BranchHint(branch_id=s["label"],
-                       slots=[SlotEntry(node_id=n, entry=f"sub {n}",
+                       slots=[SlotEntry(node_id=n, entry=f"sub {n} as planned",
                                         if_false=f"not sub {n}")
                               for n in s["slots"]])
             for s in sk["strands"]],
         gate_strands=[
             GateHint(edge=g["edge"],
-                     slots=[SlotEntry(node_id=n, entry=f"sub {n}",
+                     slots=[SlotEntry(node_id=n, entry=f"sub {n} as planned",
                                       if_false=f"not sub {n}")
                             for n in g["slots"]])
             for g in sk["gates"]] if o.plan_gates else [])
@@ -351,8 +351,9 @@ _KINDS = {
     "qc_observation": _fixed(lambda: ObservationIndependence(restates_claim=False)),
     "branches": _branches,
     "branches_replan": _branches,
-    # the shape or the entry audit
-    "subtopic_audit": lambda o, schema, user: schema(reasoning=""),
+    # the shape or the entry audit: its required answers, empty
+    "subtopic_audit": lambda o, schema, user: schema(**{
+        k: [] for k, f in schema.model_fields.items() if f.is_required()}),
     "plan_isolation": _fixed(lambda: IsolationVerdict(links=[])),
     "plan_gate_alone": _gates_only,
     "qc_gate_alone": _gates_only,

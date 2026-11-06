@@ -229,12 +229,12 @@ def run_isolation_check(client, graph, glossary, workers, only=None,
 
 PLAN_ISOLATION_SYSTEM = """\
 You are checking the PLAN of a fictional debate's case before any claim is
-written. Each ENTRY below is the subject matter one claim of the case will
-be written from — a place, object, record, procedure, arrangement,
-condition, act or event; one of them is the question in dispute itself. NONE
-of them is known to be true: each claim may or may not hold.
+written. Each ENTRY below is the statement one claim of the case will be
+written from — a condition, act or event that may hold or fail; one of them
+is the question in dispute itself. NONE of them is known to be true: each
+claim may or may not hold. Each entry is shown with what holds instead
+when it fails.
 
-Each entry is a statement, shown with what holds instead when it fails.
 Each request names the ENTRY UNDER TEST and may name:
 - HELD entries: suppose you already know, for each, whether it holds or
   fails — it may be either; you know which, but nothing here tells you.
@@ -247,55 +247,60 @@ Each request names the ENTRY UNDER TEST and may name:
 The question: with the held entries known either way and NOTHING known
 about any other entry, do the entry under test and ANY entry to check
 INFORM EACH OTHER? They do when learning that one of them holds (or fails)
-would change, for a careful reader, how likely the other is. In a plan the
-links are, above all:
+would change, for a careful reader, how likely the other is: the two are
+TIED. In a plan the ties are, above all:
 - STAKES: one entry gives someone a reason, a chance, a gain or a risk of
   being found out over what the other is about (with the question in
   dispute: a motive, an opportunity, a payoff, or a way it would be
   detected);
-- ONE CAUSE BEHIND BOTH: one entry causes, enables or predicts the
-  other, or both would come from one unstated condition (one person's
-  circumstances, one office's practice), so a reader expects them to hold
-  or fail together — opportunity behind opportunity, debt behind debt.
-  Two entries that are merely ALIKE (two bodies keeping loose ledgers, two
-  rules of a similar sort) are NOT linked;
+- ONE CAUSE BEHIND BOTH: both would come from one unstated condition (one
+  person's circumstances, one office's practice), so a reader expects them
+  to hold or fail together — or one entry widens the same kind of factor
+  the held entries already give (opportunity behind opportunity, debt
+  behind debt). Two entries that are merely ALIKE (two bodies keeping loose
+  ledgers, two rules of a similar sort) are NOT tied;
 - ONE OBJECT: both examine, record, measure, keep or handle the same
   document, object, quantity, place or person — the question's own
-  disputed object included;
-- A STEP OR A SIGN: one is a step, cause or consequence of the other, or
-  reads as a sign of or verdict on it;
+  disputed object included (naming the question's own people or disputed
+  object is no tie; two entries that each examine, record or handle it
+  are);
+- A STEP OR A SIGN: one causes, enables or predicts the other, is a step
+  or a consequence of it, or reads as a sign of or verdict on it;
 - A STORY: one continues or presupposes what the other describes.
-The link may sit in either entry.
+The tie may sit in either entry. A request may end with a GATE or a
+DEFINITION line about pairs it names: it says what those two may share.
 
-COMMON EFFECTS ARE NO LINK. Two entries that are each a possible cause of
+COMMON EFFECTS ARE NO TIE. Two entries that are each a possible cause of
 the same outcome do NOT inform each other while that outcome is unknown —
 and it is unknown here: it is among the entries to assume nothing about,
 or not in the request at all. Never reason that one entry "explains" an
 outcome so that the other is "less needed": nothing is known about the
 outcome.
 
-Report only a link a careful reader would actually ACT ON. Never count what
+Report only a tie a careful reader would actually ACT ON. Never count what
 every entry of one case shares by design — its world, its period, and the
-bare names the question in dispute itself uses (its people, its disputed
-document or object, as names) — nor a connection that runs only through the
-held entries. When in doubt, report nothing.
+bare names the question in dispute itself uses (its people, as names) —
+nor a connection that runs only through the held entries. When in doubt,
+report nothing.
 
-Fill EVERY field: reasoning (brief) and links — one per entry to check that
-the entry under test informs or is informed by, each with other (its id
-exactly as listed), inference (one line: what a reader would infer about the
-one from the other), carrier (the FEWEST words that carry it, quoted exactly
-from one of the two entries), carrier_in (the id of the entry holding
-those words) and excludes (true only when the two CANNOT BOTH HOLD — every
-way one holds makes the other false: a mill that stood idle the whole week,
-against flour it ground that week). Leave links empty when nothing links them."""
+Fill EVERY field: links — one per entry to check that the entry under
+test is tied to, each with other (its id exactly as listed), inference
+(one line: what a reader would infer about the one from the other),
+carrier (the FEWEST words that carry it, quoted exactly from one of the two
+entries), carrier_in (the id of the entry holding those words) and
+excludes (true only when the two CANNOT BOTH HOLD — every way one holds
+makes the other false: a mill that stood idle the whole week, against flour
+it ground that week); leave links empty when nothing ties them — and
+reasoning (brief), last."""
 
 
 GATE_ALONE_SYSTEM = """\
-You check ONE GATE claim of a fictional case file. A gate sits on one
-causal link, a cause X acting on an outcome Y: while the gate holds it may
+You check ONE GATE of a fictional case file. A gate sits on one causal
+link, a cause X acting on an outcome Y: while the gate holds it may
 change ONLY how X acts on Y (switch the link off, weaken, strengthen or
-reverse it). You get X, Y, the gate claim G and the change G makes to the
-link.
+reverse it). You get X, Y, the gate G and the change G makes to the link.
+Each of X, Y and G is a claim, or a planned entry shown with what holds
+instead when it fails, in brackets.
 
 The question: APART FROM changing how X acts on Y, does G by itself make Y
 likelier or less likely? Test it this way: picture X's own subject gone
@@ -392,9 +397,30 @@ def plan_gate_note(a, targets, graph):
                 out.append(f"GATE: {g} is a gate on the link {s} -> {t}. It may name "
                            f"that link's own arrangements, institutions or apparatus "
                            f"with the names {s} and {t} use: sharing those names with "
-                           f"{' or '.join(ends)} is no link by itself. A gate that "
+                           f"{' or '.join(ends)} is no tie by itself. A gate that "
                            f"makes {s} likelier or less likely still is one.")
     return out
+
+
+def plan_definition_note(a, targets, graph):
+    """The plan check's per-request line for two parts of the question in
+    dispute's own definition (G9 P6, D-06): the parts are the question
+    spelled out, so each reads its own object, as one separate share of
+    what it asserts — no tie by itself; a stake or a story between them
+    still is one. Per request, so the system prompt stays the cached
+    prefix."""
+    hyp = hypothesis_of(graph)
+    parts = next((list(c["sources"]) for c in graph.get("conjunctions") or []
+                  if c.get("target") == hyp and c.get("operator")), [])
+    others = [p for p in parts if p != a and p in targets]
+    if a not in parts or not others:
+        return []
+    return [f"DEFINITION: {a} and {' and '.join(others)} are parts of the "
+            f"question in dispute's own definition, the question spelled out: "
+            f"each reads the question's own object, as one separate share of "
+            f"what it asserts, and reading that object is no tie between "
+            f"them by itself. A stake, a story or a step between them still "
+            f"is one."]
 
 
 def run_plan_isolation(client, graph, entries, workers, only=None):
@@ -419,7 +445,7 @@ def run_plan_isolation(client, graph, entries, workers, only=None):
         held = [h for h in held if h in entries]
         if not targets:
             continue
-        notes = plan_gate_note(a, targets, graph)
+        notes = plan_gate_note(a, targets, graph) + plan_definition_note(a, targets, graph)
         jobs[a] = ({"check": "plan_isolation", "node": a},
                    lambda a=a, held=held, unknown=unknown, targets=targets, notes=notes:
                    check_isolation(client, a, entries, held, unknown, targets,

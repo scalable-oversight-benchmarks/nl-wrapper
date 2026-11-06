@@ -38,8 +38,9 @@ class SlotEntry(BaseModel):
     """One slot of the plan: the statement the claim for `node_id` will be
     written from, and what holds instead when it fails."""
     node_id: str
-    entry: str              # one statement that can hold or fail
-    if_false: str = ""      # what holds instead when it fails (one line)
+    entry: str              # one statement that can hold or fail, at most 30
+                            # words (4-40 enforced, stage1.plan.ENTRY_WORDS)
+    if_false: str = ""      # what holds instead when it fails, as short
 
 
 class BranchHint(BaseModel):
@@ -145,38 +146,42 @@ class SubtopicAudit(BaseModel):
     # phase) and EntryAudit (beside each slot check); test stubs still
     # answer with it, as it carries every field of both. `overlaps` (the
     # retired cross-strand question) is never asked of the model.
-    reasoning: str
     overlaps: SkipJsonSchema[List[SubtopicOverlap]] = []
     argumentative: List[ArgumentativeEntry] = []
     one_object: List[PlanFlag] = []
     cross_refs: List[PlanFlag] = []
     broken_links: List[PlanFlag] = []
     borrowed: List[PlanFlag] = []
+    reasoning: str = ""
 
 
 class ShapeAudit(BaseModel):
     """The audit of each strand as a whole: strands whose entries read one
     object."""
-    # kind "subtopic_audit" (SHAPE_AUDIT_SYSTEM), the shape phase only
-    reasoning: str
-    one_object: List[PlanFlag] = []
+    # kind "subtopic_audit" (SHAPE_AUDIT_SYSTEM), the shape phase only;
+    # the answer is REQUIRED (empty when every strand is sound) and comes
+    # first, `reasoning` last: no answer is never a pass (G9 S1-24, J-09)
+    one_object: List[PlanFlag]
     # never asked here (EntryAudit's): present so both audits read alike
     cross_refs: SkipJsonSchema[List[PlanFlag]] = []
     broken_links: SkipJsonSchema[List[PlanFlag]] = []
     borrowed: SkipJsonSchema[List[PlanFlag]] = []
+    reasoning: str = ""
 
 
 class EntryAudit(BaseModel):
     """The audit of each entry and each drawn link: cross-references, and
     links the entries do not carry."""
     # kind "subtopic_audit" (ENTRY_AUDIT_SYSTEM), beside every slot check;
-    # argumentative entries are no longer asked (2026-10-28)
-    reasoning: str
-    cross_refs: List[PlanFlag] = []
-    broken_links: List[PlanFlag] = []
-    borrowed: List[PlanFlag] = []
+    # argumentative entries are no longer asked (D-07). The answers are
+    # REQUIRED (empty when every entry is clean) and come first,
+    # `reasoning` last (G9 S1-24, J-09)
+    cross_refs: List[PlanFlag]
+    broken_links: List[PlanFlag]
+    borrowed: List[PlanFlag]
     # never asked here (ShapeAudit's): present so both audits read alike
     one_object: SkipJsonSchema[List[PlanFlag]] = []
+    reasoning: str = ""
 
 
 class Topic(BaseModel):

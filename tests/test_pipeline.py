@@ -713,7 +713,7 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
     assert len(repairs) == 1
     assert "cannot resolve" in repairs[0] and "rules on a causal question" in repairs[0]
     # the rewrite sees its own planned material, never a strand map
-    assert "YOUR PLANNED MATERIAL: 'sub node-1'" in repairs[0]
+    assert "YOUR PLANNED MATERIAL: 'sub node-1 as planned'" in repairs[0]
     assert "STRAND MAP" not in repairs[0]
     # G9 P16: the material printed bare, and ONE anchor — a whole rewrite's
     # (D-43) — however many findings the claim has

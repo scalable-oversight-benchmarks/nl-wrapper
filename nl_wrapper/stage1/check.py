@@ -50,31 +50,51 @@ def kept_apart(sk, members):
                for n in ms)
 
 
+def audit_system(system, sk, hypothesis):
+    """An audit's system prompt: its constant, then the run-stable
+    hypothesis and sketch (D-76's layout); the plan is the user message
+    # G9 P31"""
+    return "\n".join([system, "", f"HYPOTHESIS: {hypothesis}", "",
+                      *slots.sketch_lines(sk)])
+
+
 def audit_plan(client, sk, hypothesis, plan, scope="entries"):
     """One holistic audit of the plan. `scope` "shape" (SHAPE_AUDIT_SYSTEM,
     the shape phase): one-object strands — the finding about a strand as a
     whole, kept only for a strand with two slots the sketch keeps apart
     (`kept_apart`). "entries" (ENTRY_AUDIT_SYSTEM, beside every slot check):
     cross-references and broken links — each about one slot; a broken link
-    the sketch does not draw is dropped. Neither audit asks for
+    the sketch does not draw, or one between a definition's part and its
+    whole (a definition's fit is not the entry audit's, D-09, G9 P25), is
+    dropped, and a gate's broken link named against its link's source is
+    read against that link's outcome (G9 S1-26). Neither audit asks for
     argumentative entries (D-07), so that list is always empty. Each
-    finding either of two
-    judgments raises is decided by `either_majority`. Returns
+    finding either of two judgments raises is decided by
+    `either_majority`. Returns
     (argumentative, one_object, cross_refs, number of unconfirmed findings,
     broken_links) — the lists the other scope asks for empty."""
-    user = "\n".join([f"QUESTION IN DISPUTE: {hypothesis}", "",
-                      *slots.sketch_lines(sk), "", "THE PLAN:",
-                      *plan_lines(plan, sk)])
+    user = "\n".join(["THE PLAN:", *plan_lines(plan, sk)])
     labels = {s["label"] for s in sk["strands"] + sk["gates"]}
     ids = {n for s in sk["strands"] + sk["gates"] for n in s["slots"]}
     shape = scope == "shape"
     schema, system = ((ShapeAudit, SHAPE_AUDIT_SYSTEM) if shape
                       else (EntryAudit, ENTRY_AUDIT_SYSTEM))
+    system = audit_system(system, sk, hypothesis)
+    part_of = {(p, w) for w, (_o, ps) in sk["defs"].items() for p in ps}
+    # a gate's link: its source -> its outcome, per gate
+    gate_src = {}
+    for (s_, t_), gnodes in sk["gated"].items():
+        for g in gnodes:
+            gate_src.setdefault(g, {})[s_] = t_
 
     def drawn(x):                 # a broken link the sketch draws
         return (not shape and x.where in ids and x.other != x.where
                 and (x.other in sk["parents"].get(x.where, ())
                      or x.other in sk["children"].get(x.where, ())))
+
+    def judged_link(x):           # a drawn link the entry audit judges
+        return (drawn(x) and (x.where, x.other) not in part_of
+                and (x.other, x.where) not in part_of)
 
     def keys(a):
         return ({("obj", x.where) for x in a.one_object
@@ -83,7 +103,7 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
                    for x in a.cross_refs
                    if not shape and x.where in ids and x.other in ids}
                 | {("link", x.where, x.other)
-                   for x in a.broken_links if drawn(x)}
+                   for x in a.broken_links if judged_link(x)}
                 | {("borrow", x.where, x.other)
                    for x in a.borrowed if drawn(x)})
 
@@ -105,6 +125,12 @@ def audit_plan(client, sk, hypothesis, plan, scope="entries"):
             x.where, x.other = plain_label(x.where, known), plain_label(x.other, known)
         for x in a.borrowed:
             x.kind = "borrowed"
+        for x in a.broken_links:
+            # "its link" read as the source end: the gate's drawn link is
+            # into the outcome # G9 S1-26
+            t_ = gate_src.get(x.where, {}).get(x.other)
+            if t_ is not None and x.other not in sk["children"].get(x.where, ()):
+                x.other = t_
         for x in (a.broken_links
                   + a.borrowed):
             if x.where == sk["hyp"]:      # the hypothesis is fixed: its end changes
