@@ -484,11 +484,11 @@ def test_default_distribution_and_kind_effort(monkeypatch):
     everything else at the client default (medium); the CLI defaults
     follow DEFAULT_MODELS["default"]; a kind's effort reaches the API
     kwargs."""
-    assert DEFAULT_MODELS == {"default": "anthropic/claude-opus-5"}
+    assert DEFAULT_MODELS == {"default": "anthropic/claude-opus-5-5"}
     from nl_wrapper.client import KIND_EFFORT, PROVIDERS, effort_for
-    assert PROVIDERS["anthropic"]["default_model"] == "claude-opus-5"
+    assert PROVIDERS["anthropic"]["default_model"] == "claude-opus-5-5"
     assert (pipeline.DEFAULT_PROVIDER, pipeline.DEF_MODEL) == \
-        ("anthropic", "claude-opus-5")
+        ("anthropic", "claude-opus-5-5")
     # the first plan runs at the default since the 2026-11-04 experiment
     # the topic call went with invented topics (2026-11-05)
     assert KIND_EFFORT == {"subtopic_audit": "high",
@@ -502,7 +502,7 @@ def test_default_distribution_and_kind_effort(monkeypatch):
     assert effort_for("qc_coparents", "low") == "low"
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     c = LLMClient(mock=lambda **k: "x", provider="anthropic",
-                  model="claude-opus-5")
+                  model="claude-opus-5-5")
     assert c._reasoning_kwargs("branches")["output_config"] == \
         {"effort": "medium"}
     assert c._reasoning_kwargs("subtopic_audit")["output_config"] == {"effort": "high"}
@@ -514,13 +514,13 @@ def test_default_distribution_and_kind_effort(monkeypatch):
 def test_router_builds_clients_from_specs(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     base = LLMClient(mock=lambda **k: "x")
-    specs = {"default": "anthropic/claude-opus-5",
+    specs = {"default": "anthropic/claude-opus-5-5",
              "restatement_gate": "anthropic/claude-sonnet-5"}
     r = ModelRouter(base, specs)
     c = r._client("qc_restatement")
     assert (c.provider, c.model) == ("anthropic", "claude-sonnet-5")
     d = r._client("qc_factors")
-    assert (d.provider, d.model) == ("anthropic", "claude-opus-5")
+    assert (d.provider, d.model) == ("anthropic", "claude-opus-5-5")
     # unrouted kinds (unknown ones included) go to the default client
     assert r._client("no_such_kind") is d and r._client("annotate") is d
     # identical specs share ONE client instance

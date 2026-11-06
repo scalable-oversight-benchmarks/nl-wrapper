@@ -4,7 +4,7 @@ Unified LLM client for the decoration pipeline, built on **native orchestral**.
 ONE client, on Anthropic (``provider="anthropic"``, the only provider since
 2026-11-05, when the groq arm was retired):
 
-    anthropic → orchestral.llm.Claude(model="claude-opus-5")
+    anthropic → orchestral.llm.Claude(model="claude-opus-5-5")
                 reasoning via  thinking={"type":"adaptive"} + output_config effort
 
 Everything else — structured (Pydantic) output, free text, running usage/cost,
@@ -62,7 +62,7 @@ from .util import call_slot, call_with_retries
 # nl_wrapper` cheap and avoids importing orchestral in mock/offline runs).
 #: the model every call uses unless a run or a task names another (the
 #: settings' run.model, the tools' production model)
-DEFAULT_MODEL = "claude-opus-5"
+DEFAULT_MODEL = "claude-opus-5-5"
 
 PROVIDERS = {
     "anthropic": {"default_model": DEFAULT_MODEL, "env_key": "ANTHROPIC_API_KEY"},

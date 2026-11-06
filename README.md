@@ -431,7 +431,7 @@ checked; a shipped text is its written reason followed by the band sentence
 ## Models and providers
 
 One client, `nl_wrapper.client.LLMClient`, built on **orchestral**, on
-Anthropic (Opus 5, `claude-opus-5`, unless `run.model` says otherwise, from
+Anthropic (Opus 5.5, `claude-opus-5-5`, unless `run.model` says otherwise, from
 `client.DEFAULT_MODELS`). One client answers every call; per-task routing
 (below) sends a task to another model. It handles
 structured output, reasoning effort, prompt caching, retries with backoff,
