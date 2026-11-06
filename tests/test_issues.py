@@ -180,10 +180,7 @@ def test_the_catalogue_names_every_check_stage2_runs():
 
 TARGET_CASES = [
     ("gate_text_gate", {"gate": "g", "source": "s", "target": "t"}, [("edge", ("g", "t"))]),
-    ("band_words", {"item": "gate_text", "gate": "g", "target": "t"}, [("edge", ("g", "t"))]),
-    ("band_words", {"item": "evidence", "node": "a"}, [("evidence", "a")]),
-    ("band_words", {"item": "relation", "source": "a", "target": "b"},
-     [("edge", ("a", "b"))]),
+    # band_words: test_calibration.test_issue_targets_for_band_words
     ("necessity_words", {"item": "evidence", "node": "a"}, [("evidence", "a")]),
     ("entity_sources", {"nodes": ["a", "b"]}, [("evidence", "a"), ("evidence", "b")]),
     ("constituent_gate", {"whole": "w", "parts": [{"part": "p"}]}, [("edge", ("p", "w"))]),

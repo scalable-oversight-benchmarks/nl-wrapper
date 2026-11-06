@@ -57,20 +57,17 @@ EVIDENCE_OBSERVED = causal_graph.EVIDENCE_OBSERVED
 
 def qc_round_limits(qc_rounds=QC_ROUNDS_DEFAULT):
     """(planning, claims, texts) — the repair-round caps of stage 1's plan
-    check (its replans), the claim checks and the text checks — from a 3-sequence, an
-    "R1,R2,R3" string, or a single N (N for all three). 0 judges and
-    reports without repairing."""
-    if isinstance(qc_rounds, str):
-        parts = [p.strip() for p in qc_rounds.split(",") if p.strip()]
-        vals = [int(p) for p in parts]
-    elif isinstance(qc_rounds, int):
+    check (its replans), the claim checks and the text checks — from a
+    3-sequence or a single N (N for all three). 0 judges and reports without
+    repairing."""
+    if isinstance(qc_rounds, int):
         vals = [qc_rounds]
     else:
         vals = [int(v) for v in qc_rounds]
     if len(vals) == 1:
         vals *= 3
     if len(vals) != 3 or any(v < 0 for v in vals):
-        raise ValueError(f"qc rounds must be N or R1,R2,R3 with every value "
+        raise ValueError(f"qc rounds must be N or (R1, R2, R3) with every value "
                          f">= 0, got {qc_rounds!r}")
     return tuple(vals)
 

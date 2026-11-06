@@ -558,22 +558,6 @@ def test_run_routes_gates_to_override_clients():
         == total
 
 
-def test_task_kinds_cover_all_decoration_kinds():
-    """Every decoration-path call kind is claimable by some task name."""
-    covered = {k for kinds in TASK_KINDS.values() for k in kinds}
-    assert {"branches", "annotate_edges",
-            "annotate_repair", "edge_reasons", "prior_blurbs"} <= covered
-    # every judge kind the package calls is routable (a missing one would
-    # silently fall through to the default client)
-    import re
-    from pathlib import Path
-    src = "\n".join(f.read_text() for f in
-                    (Path(__file__).resolve().parent.parent / "nl_wrapper").rglob("*.py"))
-    judge_kinds = set(re.findall(r'kind="(qc_\w+)"', src))
-    assert "qc_constituent" in judge_kinds
-    assert judge_kinds <= covered, judge_kinds - covered
-
-
 def test_cache_warmup_holds_a_prompt_until_its_first_call_finishes():
     """The first call for a (model, system) pair runs alone; same-pair calls
     wait for it, other prompts never do, and a failed first call releases

@@ -34,6 +34,8 @@ CONTRACTS = [
      "r3 review plan, phase A (2026-10-15)"),
     ("claims are strength-neutral", lambda: [annotate.combined_system_prompt()],
      ["STRENGTH-NEUTRAL"], ["STRENGTH COMPATIBILITY"], "user 2026-10-12"),
+    ("a claim says nothing beyond its causes", lambda: [annotate.combined_system_prompt()],
+     ["SAY NOTHING BEYOND YOUR CAUSES"], [], "the annotation rule (was a test of its own)"),
     ("one world, one era", lambda: [BRANCH_SYSTEM], ["ONE WORLD, ONE ERA"], [],
      "the planner and every writer keep one world"),
     ("the entry audit's questions", lambda: [ENTRY_AUDIT_SYSTEM],

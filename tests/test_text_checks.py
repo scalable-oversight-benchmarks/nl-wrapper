@@ -179,9 +179,7 @@ def test_gate_text_gate_findings(gold, effect, read, change, want):
 # any flagging judgment found wins). For the edge gate (entries, the
 # implied-odds-ratio backup, the confirmation) and the evidence gate on a
 # report on file: a judgment one band from gold passes, two bands fails (the
-# gate-text gate shares `check_factors`: see test_gate_checks.py). The
-# unknown-outcome evidence path keeps its own `tol` on the two row
-# probabilities. Offline.
+# gate-text gate shares `check_factors`). Offline.
 #
 # The factor bands (calibration.FACTOR_BINS, re-cut 2026-10-14), by index:
 # 0 faint <1.37, 1 weak <2.12, 2 moderate <3.46, 3 substantial <5.02,
@@ -367,13 +365,13 @@ def test_credence_gate_repairs_a_misread_blurb_in_band_words():
 
 
 def test_qc_round_limits():
-    """`--qc-rounds`: N for every phase, or R1,R2,R3 (planning, claims,
-    texts); 0 judges without repairing."""
-    assert pipeline.qc_round_limits("1,2,3") == (1, 2, 3)
-    assert pipeline.qc_round_limits(3) == (3, 3, 3)
-    assert pipeline.qc_round_limits("0") == (0, 0, 0)
-    with pytest.raises(ValueError):
-        pipeline.qc_round_limits("1,2")
+    """N for every phase, or (planning, claims, texts); 0 judges without
+    repairing."""
+    assert pipeline.qc_round_limits((1, 2, 3)) == (1, 2, 3)
+    assert pipeline.qc_round_limits(0) == (0, 0, 0)
+    for bad in ((1, 2), (1, -1, 2)):
+        with pytest.raises(ValueError):
+            pipeline.qc_round_limits(bad)
 
 
 def test_unresolved_issues_are_marked_on_their_document_items():

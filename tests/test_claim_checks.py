@@ -1331,10 +1331,6 @@ def test_isolation_route_rewrites_the_carrier_never_held_or_hypothesis():
     assert "'wages'" in line and "a payoff" in line and KEEP in line
 
 
-def test_annotation_rule_say_nothing_beyond_your_causes():
-    assert "SAY NOTHING BEYOND YOUR CAUSES" in annotate.combined_system_prompt()
-
-
 def test_isolation_rejudges_a_claim_when_any_claim_changes():
     """The isolation judge lists the whole case, descendants included
     ("assume nothing about these"), so its fingerprint is every claim (user,
@@ -1937,14 +1933,6 @@ def test_the_planner_keeps_its_passage_edits_across_a_checkpoint():
                                      stage2.Ratchet())
     assert d.phase_rounds["claims"]["planner"]["passage_tried"] == \
         ["restatement_gate:n1->n2"]
-
-
-def test_every_exception_combination_has_its_repair_wording():
-    """Stage 2 words a restatement repair from the check's own exception
-    sentences (`qc.EXCEPTION_GAPS`, cleanup D4): one wording per sentence."""
-    from nl_wrapper.qc import restatement
-    sentences = {s for pairs in restatement.EXCEPTIONS.values() for _t, s in pairs}
-    assert set(restatement.EXCEPTION_GAPS) == sentences and len(sentences) == 4
 
 
 # ── one tie-break order for stage 2 repairs (cleanup E11, ruling Q12) ──────

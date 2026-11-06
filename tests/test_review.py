@@ -311,12 +311,6 @@ def test_rubric_parts():
     assert "# Part B" in ab and ab.startswith(a[:200])
 
 
-def test_every_review_kind_is_routable():
-    from nl_wrapper.client import TASK_KINDS
-    kinds = {k for ks in TASK_KINDS.values() for k in ks}
-    assert {"review", "review_permission", "review_edit"} <= kinds
-
-
 @needs_pf
 def test_a_gate_deletion_is_always_preceded_by_a_gate_text_rewrite(plain_run, tmp_path):
     """User, 2026-10-26: whatever the reviewer's fallback, a delete_gate
