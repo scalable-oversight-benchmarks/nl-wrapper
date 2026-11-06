@@ -1781,9 +1781,13 @@ def test_gates_that_never_repair_judge_once_at_the_end_of_their_phase():
 
     def stub(kind, schema, system, user):
         seen[(kind, held["client"]._context)] += 1
-        # the first restatement judgment and its confirmation flag: a
-        # confirmed finding, so the claim phase repairs and judges again
-        if kind == "qc_restatement" and len(flags) < 2:
+        # one item's first restatement judgment and its confirmation flag: a
+        # confirmed finding, so the claim phase repairs and judges again.
+        # Keyed on that item's prompt: the judges run concurrently, and two
+        # different items' first judgments split, so nothing was confirmed
+        # (it failed 3 runs in 6 under load, G9)
+        if kind == "qc_restatement" and len(flags) < 2 and \
+                held.setdefault("first", user) == user:
             flags.append(1)
             return RestatementVerdict(restatement=True, note="reworded")
         return base(kind=kind, schema=schema, system=system, user=user)
