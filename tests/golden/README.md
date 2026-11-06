@@ -12,7 +12,7 @@ recorded real runs. The inputs are gzipped (`*.json.gz`); the outputs are in
 
 | Case | From | Rebuilds |
 |---|---|---|
-| `stage2-port-eldin-ab05` | `runs/gen20-s437/ab-05-nov/new` (decorated document, `qc_report.final`) | `issues.write_final`: final-issues.json / .md, final-graph.json; the internal viewer's issue list (`cg_viewer.issues`) |
+| `stage2-port-eldin-ab05` | `runs/gen20-s437/ab-05-nov/new` (decorated document, `qc_report.final`) | `issues.write_final`: final-issues.json / .md, final-graph.json; the internal viewer's issue list (`viewer.issues`) |
 | `stage2-port-eldin-04nov` | `runs/gen20-s437/opus-04-nov-port-eldin` (older format: `unjudged_final` items, gate errors) | the same |
 | `stage2-port-eldin-score27`, `-score12`, `-score04`, `stage2-pier9-r10`, `stage2-meridian-r10`, `stage2-pier9-27oct`, `stage2-junction-16oct` | the s1score arms (05-nov) and four October gen-145 runs | the same, minus final-graph.json; between them a residual of every current check family the first two lack |
 | `stage3-port-eldin` | `runs/gen20-s437/s1score-05-nov/review-ab05-new/review` plus the stage-2 state it started from | `review_issues.build` as `review.review` calls it, then `review_issues.final_files` |

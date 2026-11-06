@@ -4,7 +4,7 @@
 evidence node, the text the document carries — names, descriptions and
 `metadata.decorations` ({numeric, template, fuzzy}) — together with the
 numbers pf gives through the adapter (`causal_graph.load` / `skeleton`).
-The viewer (`cg_viewer`) and the calibration tools read documents through
+The viewer (`viewer`) and the calibration tools read documents through
 it; nothing here rebuilds an intermediate graph format.
 
 Items are keyed as the viewer wires them: causal edges by the adapter's

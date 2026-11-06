@@ -21,7 +21,7 @@ import pytest
 from _golden import check_json, check_text, load_input, sha, shape
 from _support import needs_pf
 
-from nl_wrapper import cg_viewer, issues, review_issues, runner
+from nl_wrapper import issues, review_issues, runner, viewer
 from nl_wrapper import settings as S
 from nl_wrapper.document import unresolved_items
 
@@ -55,7 +55,7 @@ def test_stage2_outsider_files_from_a_real_run(case, tmp_path):
         check_json(f"{exp}/final-graph.json",
                    json.loads((tmp_path / issues.FINAL_GRAPH).read_text()))
     # the internal QC viewer's issue list, from the same report
-    check_json(f"{exp}/viewer-issues.json", cg_viewer.issues(qc, cg_viewer.prepare(doc)))
+    check_json(f"{exp}/viewer-issues.json", viewer.issues(qc, viewer.prepare(doc)))
     # the decorated document's metadata.unresolved, per item
     check_json(f"{exp}/unresolved.json",
                {str(k): v for k, v in sorted(unresolved_items(qc["final"]).items(),
@@ -319,7 +319,7 @@ def test_the_check_and_call_catalogues():
     check_json("catalogue/issues.json", {n: _plain(getattr(issues, n)) for n in (
         "KINDS", "_CHECK_KIND", "GROUPS", "STATUSES", "WHY_OPEN", "JUDGMENT_RULE",
         "EXCLUDED", "RETIRED")} | {"kind_of": {c: issues.kind_of(c) for c in checks}})
-    check_json("catalogue/viewer.json", {n: _plain(getattr(cg_viewer, n)) for n in (
+    check_json("catalogue/viewer.json", {n: _plain(getattr(viewer.qc_issues, n)) for n in (
         "ISSUE_KINDS", "_EVIDENCE_KINDS", "_BARE", "CONFIRM_RULE", "ISSUE_STATUS")})
     check_json("catalogue/stage2.json", {
         "QC_DET": _plain(stage2.QC_DET), "QC_GATES": _plain(stage2.QC_CHECKS),

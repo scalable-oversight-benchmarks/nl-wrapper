@@ -6,7 +6,7 @@ switch for a gate, a chip on a node for virtual evidence that has fired, a
 thick border on the hypothesis, probability bars from the engine. The
 viewer takes that figure as drawn and lays INVISIBLE hit areas over it —
 one per node box, evidence chip, causal edge, constitutive link and gate
-link — tagged with the ids `cg_viewer` wires (`hit:node:`, `hit:ev:`,
+link — tagged with the ids `viewer` wires (`hit:node:`, `hit:ev:`,
 `hit:edge:`, `hit:conj:`, `hit:gate:`), so clicking the picture opens the
 decoration text in the panel. The hit geometry comes from pf's own
 `viz.layout` (node positions and boxes, the bend points of routed edges);
@@ -50,7 +50,7 @@ def _polyline(pos, bends, u, v):
 
 def render_figure(data, document, title=None):
     """Draw the document with pf's renderer and overlay the hit areas named
-    by the viewer's DATA (`cg_viewer.prepare`: edge ids, evidence ids, gate
+    by the viewer's DATA (`viewer.prepare`: edge ids, evidence ids, gate
     keys). Returns the matplotlib axes."""
     from matplotlib.patches import Rectangle
     from probability_flow import viz

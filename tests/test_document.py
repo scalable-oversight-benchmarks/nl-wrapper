@@ -2,7 +2,7 @@
 generator, and the viewer.
 
 Sections, one per former test file: test_causal_graph.py,
-test_causal_graph_pipeline.py, test_generate_cg.py, test_cg_viewer.py."""
+test_causal_graph_pipeline.py, test_generate_cg.py, test_viewer.py."""
 import csv
 import json
 import math
@@ -14,7 +14,7 @@ from _support import HAVE_PF, needs_pf, pf
 
 from nl_wrapper import calibration as C
 from nl_wrapper import causal_graph as cg
-from nl_wrapper import cg_viewer, pipeline, reasons
+from nl_wrapper import pipeline, reasons, viewer
 from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.preflight import preflight, preflight_files, preflight_report
@@ -745,7 +745,7 @@ def test_generator_gates_are_pure_closed_components(tmp_path):
     assert res["qc"]["final"]["issues"] == 0
 
 
-# ── from test_cg_viewer.py ─────────────────────────────────────────────────────────
+# ── from test_viewer.py ─────────────────────────────────────────────────────────
 # The interactive viewer, read straight off the decorated document: text from
 # its names, descriptions and `metadata.decorations`, numbers from pf through
 # the adapter. Needs the probability-flow 1.x package (skips otherwise).
@@ -786,7 +786,7 @@ def _counts(doc):
 def test_panel_text_comes_from_the_document(decorated, tmp_path):
     i, text = decorated
     doc = json.loads(text)
-    data = cg_viewer.prepare(text)
+    data = viewer.prepare(text)
     assert not data["skeleton_only"]
     V = {v["id"]: v for v in doc["variables"]}
     E = {(e["source"], e["target"]): e for e in doc["edges"]}
@@ -823,7 +823,7 @@ def test_panel_text_comes_from_the_document(decorated, tmp_path):
     assert len(data["evidence"]) == len(data["nodes"]) - 1           # H carries none
     # beliefs follow the document's observations: every report on file is
     # observed positive, so the two belief sets differ
-    page = _data(cg_viewer.write_viewer(text, tmp_path / "v.html").read_text())
+    page = _data(viewer.write_viewer(text, tmp_path / "v.html").read_text())
     hyp = i["H"]
     assert page["hypothesis"] == hyp
     assert 0 < page["beliefs"][hyp] < 1 and 0 < page["beliefs_none"][hyp] < 1
@@ -841,7 +841,7 @@ def test_picture_has_a_hit_area_per_item(decorated, tmp_path, layout, wrap):
     i, text = decorated
     n_claims, n_causal, n_gates, n_conj, n_ev = _counts(json.loads(text))
     kw = {"layout_name": layout} if layout else {}
-    page = cg_viewer.write_viewer(text, tmp_path / "v.html", **kw).read_text()
+    page = viewer.write_viewer(text, tmp_path / "v.html", **kw).read_text()
     assert wrap in page
     assert page.count('id="hit:node:') == n_claims
     assert page.count('id="hit:edge:') == n_causal
@@ -857,8 +857,8 @@ def test_picture_has_a_hit_area_per_item(decorated, tmp_path, layout, wrap):
 @needs_pf
 def test_layout_is_layered_causes_above_effects(decorated):
     i, text = decorated
-    data = cg_viewer.prepare(text)
-    pos, w, h = cg_viewer.layout(data)
+    data = viewer.prepare(text)
+    pos, w, h = viewer.layout(data)
     y = {k: pos[i[k]][1] for k in ("A", "B", "H", "E", "C")}
     assert y["A"] < y["H"] < y["E"]               # cause, hypothesis, effect
     assert y["C"] < y["B"] < y["H"]               # part above its definitional whole
@@ -877,24 +877,24 @@ def test_viewer_inputs(decorated, tmp_path):
         folder = tmp_path / name.split(".")[0].replace("-", "_")
         folder.mkdir()
         (folder / name).write_text(text)
-        page = cg_viewer.write_viewer(folder, folder / "viewer.html",
+        page = viewer.write_viewer(folder, folder / "viewer.html",
                                       layout_name="layered").read_text()
         assert not _data(page)["skeleton_only"]
     empty = tmp_path / "empty"
     empty.mkdir()
     with pytest.raises(FileNotFoundError):
-        cg_viewer.write_viewer(empty, tmp_path / "x.html")
+        viewer.write_viewer(empty, tmp_path / "x.html")
     with pytest.raises(ValueError, match="radial"):
-        cg_viewer.write_viewer(text, tmp_path / "x.html", layout_name="radial")
+        viewer.write_viewer(text, tmp_path / "x.html", layout_name="radial")
     with pytest.raises(ValueError, match="layout"):
-        cg_viewer.write_viewer(text, tmp_path / "x.html", layout_name="spiral")
+        viewer.write_viewer(text, tmp_path / "x.html", layout_name="spiral")
     with pytest.raises(ValueError, match="causal-graph"):
-        cg_viewer.write_viewer({"nodes": [], "edges": []}, tmp_path / "x.html")
+        viewer.write_viewer({"nodes": [], "edges": []}, tmp_path / "x.html")
 
 
 @needs_pf
 def test_undecorated_document_renders_as_skeleton(tmp_path):
-    out = cg_viewer.write_viewer(str(SHOWCASE_view), tmp_path / "s.html")   # dispatches by `format`
+    out = viewer.write_viewer(str(SHOWCASE_view), tmp_path / "s.html")   # dispatches by `format`
     page = out.read_text()
     assert "SKELETON" in page and page.count('id="hit:node:') == 20
     assert page.count('id="hit:ev:') == 19 and page.count('id="hit:gate:') == 3   # H: none
@@ -917,7 +917,7 @@ def test_every_panel_is_rebuilt_on_each_render():
     built their views once at selection, so the Decorations field buttons
     (Numeric / Template / Fuzzy) re-rendered stale content. Every show*
     function must hand render() views built at render time."""
-    js = cg_viewer.JS
+    js = viewer.JS
     assert "views, ''" not in js                  # a views object built once
     for item in ("g", "v", "c"):                  # gate, evidence, constituent
         assert f"views(), '', {item})" in js
@@ -936,7 +936,7 @@ def test_unresolved_issues_show_in_the_viewer(decorated, tmp_path):
     claim["metadata"]["unresolved"] = ["credence_gate (magnitude): reads as likely"]
     edge = next(e for e in doc["edges"] if (e["source"], e["target"]) == (i["B"], i["H"]))
     edge["metadata"]["unresolved"] = ["edge_gate (magnitude): far", "inference_language: x"]
-    page = cg_viewer.write_viewer(doc, tmp_path / "u.html", layout_name="layered").read_text()
+    page = viewer.write_viewer(doc, tmp_path / "u.html", layout_name="layered").read_text()
     data = _data(page)
     assert data["nodes"][i["A"]]["unresolved"] == ["credence_gate (magnitude): reads as likely"]
     eid = next(k for k, e in data["edges"].items()
@@ -944,7 +944,7 @@ def test_unresolved_issues_show_in_the_viewer(decorated, tmp_path):
     assert len(data["edges"][eid]["unresolved"]) == 2
     assert data["nodes"][i["H"]]["unresolved"] == []
     assert "⚠ 2 item(s) with unresolved QC issues" in page
-    assert "function unresolvedBox(x)" in cg_viewer.JS
+    assert "function unresolvedBox(x)" in viewer.JS
 
 
 def _qc_report(i):
@@ -985,8 +985,8 @@ def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
     card already shows is not listed twice; warning-only checks are not
     listed as clean."""
     i, text = decorated
-    data = cg_viewer.prepare(text)
-    iss = cg_viewer.issues(_qc_report(i), data)
+    data = viewer.prepare(text)
+    iss = viewer.issues(_qc_report(i), data)
     kinds = {k["key"]: k for k in iss["kinds"]}
     assert iss["counts"] == {"unresolved": 3, "measured": 1, "unconfirmed": 1, "error": 0}
     A, B, C, H = i["A"], i["B"], i["C"], i["H"]
@@ -1000,7 +1000,7 @@ def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
     assert adv["status"] == "unconfirmed" and "one owner's discretion" in adv["head"]
     assert ["verdict", "The screen's flag was NOT confirmed — advisory only"] in adv["rows"]
     assert adv["head"].startswith("Suspected")
-    iso_head = cg_viewer.issues(_qc_report(i), data)["kinds"]
+    iso_head = viewer.issues(_qc_report(i), data)["kinds"]
     assert next(k for k in iso_head if k["key"] == "isolation_gate")["items"][0]["head"] \
         == f"{B} informs {C}"                                    # an id keeps its case
     # the unchecked pair the failing card covers is dropped; the other stays
@@ -1016,7 +1016,7 @@ def test_issue_list_groups_every_record_by_kind(decorated, tmp_path):
     assert "entity_names" not in kinds                  # warns only: never "clean"
     assert kinds["credence_gate"]["items"] == [] and kinds["duplicate"]["items"] == []
     assert kinds["cluster_gate"]["desc"] and kinds["isolation_gate"]["never_repaired"]
-    assert cg_viewer.issues(None, data) is None
+    assert viewer.issues(None, data) is None
 
 
 @needs_pf
@@ -1027,28 +1027,28 @@ def test_viewer_reads_the_report_beside_the_document(decorated, tmp_path):
     folder = tmp_path / "out"
     folder.mkdir()
     (folder / "decorated-causal-graph.json").write_text(text)
-    page = cg_viewer.write_viewer(folder, folder / "v.html", layout_name="layered").read_text()
+    page = viewer.write_viewer(folder, folder / "v.html", layout_name="layered").read_text()
     assert _data(page)["issues"] is None and 'id="issuesbtn"' not in page
     (folder / "qc_report.json").write_text(json.dumps(_qc_report(i)))
-    page = cg_viewer.write_viewer(folder, folder / "v.html", layout_name="layered").read_text()
+    page = viewer.write_viewer(folder, folder / "v.html", layout_name="layered").read_text()
     assert _data(page)["issues"]["counts"]["unresolved"] == 3
     assert "QC issues: 3 unresolved · 2 notes" in page
     # an explicit report wins, as a dict or a path
-    page = cg_viewer.write_viewer(text, tmp_path / "w.html", layout_name="layered",
+    page = viewer.write_viewer(text, tmp_path / "w.html", layout_name="layered",
                                   qc_report=folder / "qc_report.json").read_text()
     assert _data(page)["issues"]["counts"]["measured"] == 1
 
 
 @needs_pf
 def test_the_viewer_command_line(decorated, tmp_path, capsys):
-    """`python -m nl_wrapper.cg_viewer` (the one viewer CLI since the
+    """`python -m nl_wrapper.viewer` (the one viewer CLI since the
     tools/graph_viewer.py wrapper went, 2026-11-06): a run folder in, its
     viewer.html out, the path printed."""
     _i, text = decorated
     folder = tmp_path / "out"
     folder.mkdir()
     (folder / "decorated-causal-graph.json").write_text(text)
-    cg_viewer.main([str(folder), "--layout", "layered", "--title", "t"])
+    viewer.main([str(folder), "--layout", "layered", "--title", "t"])
     assert (folder / "viewer.html").exists()
     assert capsys.readouterr().out.strip() == str(folder / "viewer.html")
 

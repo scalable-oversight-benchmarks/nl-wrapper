@@ -197,8 +197,8 @@ def write_run_files(out, res, log=print):
         return written
     (out / DOCUMENT_FILE).write_text(res["document"])
     written.append(DOCUMENT_FILE)
-    from . import cg_viewer
-    written += cg_viewer.write_pictures(out, res["document"], png=L.GRAPH_PNG_FILE,
+    from . import viewer
+    written += viewer.write_pictures(out, res["document"], png=L.GRAPH_PNG_FILE,
                                         viewer=L.VIEWER_FILE, title=out.name, log=log,
                                         qc_report=res.get("qc"))
     if res.get("qc") is not None:

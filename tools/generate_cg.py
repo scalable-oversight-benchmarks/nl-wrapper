@@ -235,8 +235,8 @@ def generate_documents(seeds, spec, out_dir, *, viewer=False, log=print,
         written.append(path)
         if viewer:
             try:
-                from nl_wrapper import cg_viewer
-                cg_viewer.write_viewer(str(path), path.with_suffix("").with_suffix(".viewer.html"),
+                from nl_wrapper.viewer import write_viewer
+                write_viewer(str(path), path.with_suffix("").with_suffix(".viewer.html"),
                                      title=path.stem)
             except Exception as e:  # noqa: BLE001 — a convenience
                 log(f"seed {seed}: viewer skipped ({e!r})")

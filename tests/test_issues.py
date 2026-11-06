@@ -8,7 +8,7 @@ import json
 import pytest
 from _support import needs_pf
 
-from nl_wrapper import cg_viewer, issues, pipeline
+from nl_wrapper import issues, pipeline, viewer
 from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 
@@ -155,7 +155,7 @@ def test_the_review_merges_under_one_identity(decorated):
     assert [x["severity"] for x in f["issues"]] == ["major", None]   # graded first
     assert f["counts"]["by_severity"] == {"major": 1, "ungraded": 1}
     assert "Changes: links renumbered 1. n" in issues.render_md(f)
-    assert cg_viewer.issues_from_file(f, {"edges": {}})["counts"]["unresolved"] == 2
+    assert viewer.issues_from_file(f, {"edges": {}})["counts"]["unresolved"] == 2
 
 
 def test_the_catalogue_names_every_check_stage2_runs():

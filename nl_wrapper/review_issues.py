@@ -57,7 +57,7 @@ class Reader:
     strands; "1.0", a gate's sub-graph, is a strand of its own)."""
 
     def __init__(self, document):
-        from .cg_viewer import prepare
+        from .viewer import prepare
         self.data = prepare(document)
         self.items = issues.Items(self.data)
         self.claim_of_ev = {ev: c for c, ev in self.items.ev_of.items()}
@@ -646,7 +646,7 @@ def write_final_pictures(out, *, title=None, log=print):
     gpath, ipath = out / issues.FINAL_GRAPH, out / issues.FINAL_ISSUES
     if not (gpath.exists() and ipath.exists()):
         return []
-    from . import cg_viewer
-    return cg_viewer.write_pictures(out, gpath.read_text(), png=issues.FINAL_PNG,
+    from . import viewer
+    return viewer.write_pictures(out, gpath.read_text(), png=issues.FINAL_PNG,
                                     viewer=issues.FINAL_VIEWER, title=title, log=log,
                                     issues_file=json.loads(ipath.read_text()))

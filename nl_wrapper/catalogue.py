@@ -3,7 +3,7 @@
 (their group, description, whether stage 2 repairs them) and, per check,
 its kind, how the QC viewer titles and describes it when that differs from
 its kind, whether its findings concern a claim's report, and the pipeline's
-order of checks. The issues file (`issues`), the QC viewer (`cg_viewer`),
+order of checks. The issues file (`issues`), the QC viewer (`viewer`),
 the document's per-item issues (`pipeline`) and stage 2's tables
 (`stage2`) all read it; nothing here imports the pipeline."""
 from dataclasses import dataclass

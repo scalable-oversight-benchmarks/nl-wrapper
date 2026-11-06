@@ -691,7 +691,7 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | `tools/measure_ranking.py` | does a claim's strongest link read strongest? |
 | `tools/measure_calibration.py` | judged-versus-gold calibration of one run's QC calls |
 | `tools/plan_fidelity.py` | on a completed run: which claims left their stage-1 plan entry, when (annotation or a repair) and what called for it (plan notes, repair findings) |
-| `python -m nl_wrapper.cg_viewer` | write `viewer.html` for a document or run folder (`-o`, `--title`, `--layout tree\|layered`, `--qc`) |
+| `python -m nl_wrapper.viewer` | write `viewer.html` for a document or run folder (`-o`, `--title`, `--layout tree\|layered`, `--qc`) |
 
 ---
 
@@ -712,9 +712,9 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | `calibration` | bands, reserved words, implied conditionals |
 | `describe` | templates and numeric sentences |
 | `decorated` | reading a decorated document |
-| `cg_viewer`, `cg_tree` | the viewer and pf's picture with click targets |
+| `viewer`, `cg_tree` | the viewer and pf's picture with click targets |
 | `ranking` | the link-ranking judge |
-| `catalogue` | what each check is: its public kind and group, its description, whether stage 2 repairs it, the pipeline's order of checks (read by `issues`, `cg_viewer`, `document`, `stage2`) |
+| `catalogue` | what each check is: its public kind and group, its description, whether stage 2 repairs it, the pipeline's order of checks (read by `issues`, `viewer`, `document`, `stage2`) |
 | `issues`, `review_issues` | the outsider issues file: stage 2's, and the reviewed graph's |
 | `runner`, `set_runner`, `settings` | the config runner, sets of graphs, the settings and the run's stage points |
 | `layout` | every file name of a run folder |

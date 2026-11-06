@@ -230,11 +230,11 @@ def write_outputs(out, res, *, title=None):
                                    res.get("markdown")).items():
         (out / name).write_text(text)
     (out / L.QC_REPORT_FILE).write_text(json.dumps(res["qc_report"], indent=2, default=str))
-    from .. import cg_viewer
+    from .. import viewer
 
     def log(m):
         print(m, flush=True)
-    cg_viewer.write_pictures(out, res["document"], viewer=L.VIEWER_FILE,
+    viewer.write_pictures(out, res["document"], viewer=L.VIEWER_FILE,
                              title=title or out.name, log=log)
     review_issues.write_final_pictures(out, title=title or out.name, log=log)
 

@@ -89,7 +89,7 @@ class Items:
     """The document's items by the ids an issue uses (claim `n7`, link
     `n10->n9`, gate `n4|n2->n3`, report `n9-ve`, part `n16->n17`), each
     with its current text — from the viewer's reading of the document
-    (`cg_viewer.prepare`)."""
+    (`viewer.prepare`)."""
 
     def __init__(self, data):
         self.d = data
@@ -283,7 +283,7 @@ def pipeline_issues(document, qc_report, graph=None, *, with_unconfirmed=False):
     `with_unconfirmed` (the whole-graph review's issues file, which rules
     on them): the unconfirmed flags are also listed, status "unconfirmed",
     for the caller to settle; never written as they are."""
-    from .cg_viewer import prepare
+    from .viewer import prepare
     data = prepare(document)
     items = Items(data)
     final = (json.loads(json.dumps(qc_report or {}, default=str)).get("final")) or {}
@@ -478,7 +478,7 @@ def write_final(out_dir, document, qc_report, *, graph=None, log=print):
     (out / FINAL_GRAPH).write_text(doc)
     (out / FINAL_ISSUES).write_text(json.dumps(f, indent=2, ensure_ascii=False))
     (out / FINAL_ISSUES_MD).write_text(render_md(f))
-    from . import cg_viewer
+    from . import viewer
     return [FINAL_GRAPH, FINAL_ISSUES, FINAL_ISSUES_MD,
-            *cg_viewer.write_pictures(out, doc, png=FINAL_PNG, viewer=FINAL_VIEWER,
+            *viewer.write_pictures(out, doc, png=FINAL_PNG, viewer=FINAL_VIEWER,
                                       title=graph, log=log, issues_file=f)]
