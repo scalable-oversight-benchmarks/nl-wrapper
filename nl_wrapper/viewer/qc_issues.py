@@ -53,9 +53,6 @@ _LABELS = {"texts": "claims", "offending_texts": "claims", "offending": "coupled
 _WARNINGS_ONLY = {"entity_names", "prose_warnings"}
 
 
-_BARE = {"unreasoned_edges": "no link account was written"}
-
-
 def _measuring():
     """The judged checks that never repair, as report keys, and the
     pipeline's order of every check (nl_wrapper.catalogue)."""
@@ -133,7 +130,7 @@ def _cap(s, ids):
 def _head(kind, f):
     """One line saying what was found."""
     if isinstance(f, str):
-        return _BARE.get(kind, "flagged")
+        return catalogue.bare_note(kind)
     if f.get("screen_carrier") and not f.get("confirmed"):
         # an unconfirmed screen flag: its note says only that it failed to
         # confirm; what the screen suspected is the substance

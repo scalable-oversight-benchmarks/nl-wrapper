@@ -40,9 +40,6 @@ class Decoration(Phases, Texts):
         # read through it, and a plan change replaces it
         self.stage1 = stage1
         self.graph, self.hyp_id = graph, stage1.hyp_id
-        # the graph the claims were annotated on: claim repairs are written
-        # against it, even after a structure edit of the review (§H5)
-        self.annotated_graph = graph
         self.word_limits = dict(word_limits or {})
         self.annotations, self.workers = annotations, workers
         self.with_judges, self.preload, self.ckpt = with_judges, preload or {}, ckpt
@@ -323,10 +320,11 @@ class Decoration(Phases, Texts):
 
     def reannotate(self, nid, feedback, case_props, case_reasons, mode=None,
                    fallbacks=None):
-        """Rewrite ONE flagged claim against the current case
-        (`annotate.reannotate`)."""
+        """Rewrite ONE flagged claim against the current case and the
+        current graph (`annotate.reannotate`): after a review's structure
+        edit, the claim's new neighbourhood (§H5)."""
         return annotate.reannotate(
-            self.client, self.annotated_graph, nid, self.topic, self.hyp_id,
+            self.client, self.graph, nid, self.topic, self.hyp_id,
             feedback, case_props, case_reasons, mode=mode, fallbacks=fallbacks,
             **self.word_limits)
 

@@ -42,8 +42,7 @@ def unresolved_items(final):
             note = (f.get("note") or f.get("carrier") or f.get("phrase")
                     or "flagged")
         else:
-            kind, note = None, {"unreasoned_edges": "no relation text was "
-                                                    "generated"}.get(check, "flagged")
+            kind, note = None, catalogue.bare_note(check)
         label = check + (f" ({kind})" if kind and kind != check else "")
         line = " ".join(f"{label}: {note}".split())
         for item in issue_targets(check, f):

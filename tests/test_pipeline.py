@@ -8,7 +8,6 @@ test_constitutive_restatement.py."""
 import json
 import re
 import threading
-import time
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
@@ -745,35 +744,43 @@ def test_one_claim_flagged_twice_gets_one_merged_rewrite():
 
 
 def test_checks_of_a_pass_judge_concurrently_within_the_bound():
+    """Two checks of one pass are in flight together, and never more calls
+    than the bound. The first call of each check waits (on a condition, not
+    a sleep: §H1, the 0.1 s sleep missed under load) until a call of ANOTHER
+    check is in flight, or until the first overlap has been seen."""
     base = oracle_mock(GRAPH)
-    lock = threading.Lock()
-    state = {"now": 0, "max": 0, "kinds_live": set(), "overlap": False}
+    cond = threading.Condition()
+    state = {"now": 0, "max": 0, "overlap": False}
+    live = Counter()                                # kind -> calls in flight
+    waited = set()
+
+    def others(kind):
+        return any(n for k, n in live.items() if k != kind)
 
     def stub(kind, schema, system, user):
         judged = kind.startswith("qc_")
         if judged:
-            with lock:
+            with cond:
                 state["now"] += 1
                 state["max"] = max(state["max"], state["now"])
-                if state["kinds_live"] - {kind}:
+                live[kind] += 1
+                cond.notify_all()
+                # a pass that runs its checks concurrently overlaps them, a
+                # serial one never does. The first call of each check waits
+                # (at most 1 s) until another check's call is in flight
+                if kind not in waited:
+                    waited.add(kind)
+                    cond.wait_for(lambda: state["overlap"] or others(kind), timeout=1)
+                if others(kind):
                     state["overlap"] = True
-                state["kinds_live"].add(kind)
-            # hold the call (up to 0.1 s) until a call of another check is in
-            # flight: a pass that runs its checks concurrently overlaps them
-            # every time, a serial one never does
-            for _ in range(10):
-                with lock:
-                    if state["kinds_live"] - {kind}:
-                        state["overlap"] = True
-                        break
-                time.sleep(0.01)
+                    cond.notify_all()
         try:
             return base(kind=kind, schema=schema, system=system, user=user)
         finally:
             if judged:
-                with lock:
+                with cond:
                     state["now"] -= 1
-                    state["kinds_live"].discard(kind)
+                    live[kind] -= 1
 
     pipeline.run(LLMClient(mock=stub), GRAPH, concurrency=2, **NOLOG,
                  seed_topic=MOCK_TOPIC)

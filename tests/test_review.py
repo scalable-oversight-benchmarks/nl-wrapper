@@ -2140,3 +2140,20 @@ def test_the_stop_rule_counts_only_confirmed_cold_findings():
     unconfirmed = {"F1": {"real": False}, "F2": {"real": True, "severity": "minor"}}
     assert "confirmation found real" in R.stop_reason(h, res, 1, 2, unconfirmed)
     assert R.stop_reason(h, res, 1, 2, {"F1": {"real": True, "severity": "major"}}) is None
+
+
+@needs_pf
+def test_a_claim_rewrite_reads_the_graph_after_a_structure_edit(plain_run, tmp_path,
+                                                               monkeypatch):
+    """§H5: `Decoration.reannotate` wrote against the graph the run was
+    annotated on, so a rewrite after a structure edit in the same round saw
+    the old neighbourhood. It reads the current graph."""
+    from nl_wrapper.stage2 import decoration
+    st = _state(plain_run, tmp_path)
+    seen = []
+    monkeypatch.setattr(decoration.annotate, "reannotate",
+                        lambda client, graph, *a, **kw: seen.append(graph))
+    edited = {**st.d.graph, "edges": list(st.d.graph["edges"])}
+    st.d.restore({**st.d.snapshot(), "graph": edited})
+    st.d.reannotate("K", "feedback", {}, {})
+    assert seen == [edited] and seen[0] is st.d.graph

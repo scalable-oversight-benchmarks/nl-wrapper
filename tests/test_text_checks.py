@@ -433,7 +433,7 @@ def test_unresolved_items_maps_every_report_shape():
                           ("evidence", "a"), ("edge", ("a", "b")),
                           ("edge", ("g", "b")), ("edge", ("p", "w"))}
     assert items[("edge", ("a", "b"))] == [
-        "unreasoned_edges: no relation text was generated",
+        "unreasoned_edges: no link account was written",
         "edge_gate (magnitude): far"]
     assert "credence_gate (magnitude): reads as likely" in items[("node", "c")]
 
