@@ -1,6 +1,6 @@
 """The restatement check: a linked cause and outcome (or a part and its
 whole) must be two different facts, and the cause something that can bring
-the outcome about; with the exception combinations (`_EXCEPTIONS`) and
+the outcome about; with the exception combinations (`EXCEPTIONS`) and
 the near-certain band that licenses entailment wording.
 
 The check needs only the two propositions, no account, so it also
@@ -243,7 +243,7 @@ def _gold_direction(edge):
 #: the two COMBINATIONS whose possibility keeps a link from being certain:
 #: (half of the link, wording) for a link that makes its outcome likelier
 #: and for one that makes it less likely
-_EXCEPTIONS = {
+EXCEPTIONS = {
     "likelier": (("true", "X holds, and Y does not."),
                  ("false", "X does not hold, and Y does.")),
     "less likely": (("true", "X holds, and so does Y."),
@@ -258,7 +258,7 @@ EXCEPTION_GAPS = {
                ("less likely", "true"): "the cause holds and the outcome still comes about",
                ("less likely", "false"): "the cause fails and the outcome still fails",
                }[(direction, truth)]
-    for direction, pairs in _EXCEPTIONS.items() for truth, sentence in pairs}
+    for direction, pairs in EXCEPTIONS.items() for truth, sentence in pairs}
 
 
 #: the band (calibration.FACTOR_BINS index) from which near-certain wording
@@ -284,7 +284,7 @@ def entailed_halves(edge, verdict):
     if gold is None:
         return []
     out = []
-    for (half, combo), slot in zip(_EXCEPTIONS[gold], ("a", "b"), strict=True):
+    for (half, combo), slot in zip(EXCEPTIONS[gold], ("a", "b"), strict=True):
         said, circumstance = {"a": (verdict.combination_a, verdict.circumstance_a),
                               "b": (verdict.combination_b, verdict.circumstance_b)}[slot]
         if said not in ("far-fetched", "impossible"):
@@ -316,7 +316,7 @@ def check_restatement(client, edge, src_prop, tgt_prop, hint=None):
     Every finding is decided by `majority` before it rewrites a
     proposition — unconfirmed, it is advisory (no repair)."""
     gold = _gold_direction(edge)
-    combos = _EXCEPTIONS[gold or "likelier"]
+    combos = EXCEPTIONS[gold or "likelier"]
     user = (f'X: "{src_prop}"\nY: "{tgt_prop}"\n\n'
             f"COMBINATION A: {combos[0][1]}\nCOMBINATION B: {combos[1][1]}"
             + (f"\n\n{hint_line(hint)}" if hint else ""))

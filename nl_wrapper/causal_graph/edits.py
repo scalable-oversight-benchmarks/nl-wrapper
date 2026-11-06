@@ -102,12 +102,12 @@ def _claims(graph):
     return [v for v in graph.variables if not isinstance(v, Evidence)]
 
 
-def _credences(graph):
+def credences(graph):
     return {v.id: starting_credence(graph, v) for v in _claims(graph)}
 
 
 def _same_credences(before, graph, what):
-    after = _credences(graph)
+    after = credences(graph)
     moved = {k: (before[k], after[k]) for k in after
              if k in before and abs(after[k] - before[k]) > 1e-9}
     if moved:
@@ -120,7 +120,7 @@ def add_link(graph, source, target, bits):
     `set_edge_weights`, whose baseline shift keeps the target's starting
     credence. No other starting credence can move (every claim folds its
     causes at their implicit priors), and that is asserted."""
-    before = _credences(graph)
+    before = credences(graph)
     _additive(graph, target)
     import warnings
     with warnings.catch_warnings():
@@ -176,7 +176,7 @@ def remove_claim(graph, claim):
         pc = graph._cpd(v)
         if hasattr(pc, "gates") and any(gt.source is p for gt in pc.gates):
             raise ValueError(f"{claim} is the outcome of a gated link")
-    before = _credences(graph)
+    before = credences(graph)
     comp = [_drop_compensated(graph, c.id, claim) for c in kids]
     import warnings
     with warnings.catch_warnings():

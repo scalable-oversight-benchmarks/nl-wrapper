@@ -32,7 +32,7 @@ from nl_wrapper.schemas import (
     NodeBlurb,
     NodeProp,
 )
-from nl_wrapper.stage1.select import _topic_framing, read_topic_file
+from nl_wrapper.stage1.select import read_topic_file, topic_framing
 
 # ── from test_client.py ────────────────────────────────────────────────────────────
 # The unified orchestral LLMClient (nl_wrapper.client), offline: the mock
@@ -147,11 +147,11 @@ def test_schema_retry(tmp_path, script, modes):
 def test_xml_drift_salvaged_without_api_call():
     """The measured sonnet-5 failure: JSON tool payload drifts into XML
     parameter syntax mid-object — the missing fields sit embedded in the
-    reasoning string (first tag mangled). _repair_structured recovers them
+    reasoning string (first tag mangled). repair_structured recovers them
     deterministically."""
     from orchestral.llm.base.structured import StructuredOutputError
 
-    from nl_wrapper.client import _repair_structured
+    from nl_wrapper.client import repair_structured
     raw = {"reasoning": (
         'X and Y concern the same alleged poisoning event.\n'
         'estatement">true</parameter>\n'
@@ -159,7 +159,7 @@ def test_xml_drift_salvaged_without_api_call():
         'harvest.</parameter>\n</invoke>')}
     err = StructuredOutputError("missing fields", raw=raw, attempts=2)
     from nl_wrapper.schemas import RestatementVerdict
-    out = _repair_structured(RestatementVerdict, err)
+    out = repair_structured(RestatementVerdict, err)
     assert out is not None and out.restatement is True
     assert out.note.startswith("Both rule on")
     assert "parameter" not in out.reasoning and "</" not in out.reasoning
@@ -444,8 +444,8 @@ def test_a_given_topic_skips_stage_1(tmp_path):
     from nl_wrapper.stage1 import topics
     t0 = topics.TOPICS[0]
     neg = topic.model_copy(update={"hypothesis": t0["hypothesis_neg"]})
-    assert _topic_framing(neg) is True
-    assert _topic_framing(topic.model_copy(
+    assert topic_framing(neg) is True
+    assert topic_framing(topic.model_copy(
         update={"hypothesis": t0["hypothesis"]}), given=True) is False
 
 
@@ -487,7 +487,7 @@ def test_default_distribution_and_kind_effort(monkeypatch):
     assert DEFAULT_MODELS == {"default": "anthropic/claude-opus-5"}
     from nl_wrapper.client import KIND_EFFORT, PROVIDERS, effort_for
     assert PROVIDERS["anthropic"]["default_model"] == "claude-opus-5"
-    assert (pipeline.DEFAULT_PROVIDER, pipeline._DEF_MODEL) == \
+    assert (pipeline.DEFAULT_PROVIDER, pipeline.DEF_MODEL) == \
         ("anthropic", "claude-opus-5")
     # the first plan runs at the default since the 2026-11-04 experiment
     # the topic call went with invented topics (2026-11-05)

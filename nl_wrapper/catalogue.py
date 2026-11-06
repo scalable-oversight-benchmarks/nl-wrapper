@@ -178,12 +178,12 @@ JUDGED_CHECKS = tuple(c for c in ORDER if c.endswith("_gate"))
 
 #: the one wording of a finding that is a bare id ("s->t"), not a record:
 #: the document's notes, the issues file and the QC viewer share it (§H3)
-_BARE_NOTES = {"unreasoned_edges": "no link account was written"}
+BARE_NOTES = {"unreasoned_edges": "no link account was written"}
 
 
 def bare_note(check):
     """What a bare-id finding of `check` says, lower case, no full stop."""
-    return _BARE_NOTES.get(check, "flagged")
+    return BARE_NOTES.get(check, "flagged")
 
 
 # ── the document items a finding concerns ──────────────────────────────────

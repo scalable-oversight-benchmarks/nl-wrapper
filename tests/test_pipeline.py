@@ -25,7 +25,7 @@ from nl_wrapper import (
     stage2,
 )
 from nl_wrapper import causal_graph as cg
-from nl_wrapper.checkpoint import _judged_load
+from nl_wrapper.checkpoint import judged_load
 from nl_wrapper.client import LLMClient
 from nl_wrapper.document import issue_targets, unresolved_items
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
@@ -791,7 +791,7 @@ def test_checks_of_a_pass_judge_concurrently_within_the_bound():
 def test_the_text_phase_never_rewrites_a_claim(monkeypatch):
     """Even a text-phase finding that routes to a claim is dropped (and
     recorded), never repaired."""
-    rogue = stage2.table._Det(
+    rogue = stage2.table.Det(
         "rogue", "rogue",
         check=lambda d, gl: [{"node": "node-1"}],
         count=lambda d, gl: 1,
@@ -1190,7 +1190,7 @@ def test_resume_rejudges_only_what_is_not_signed_off(tmp_path):
     _run_rj(doc, ck, resume=False)
     data = json.loads(ck.read_text())
     assert data["stage"] == "stage2.end"
-    judged = _judged_load(data["judged"])
+    judged = judged_load(data["judged"])
     assert judged["edge"] and judged["observation"] and judged["evidence"]
     assert all(isinstance(k, tuple) for k in judged["edge"])          # keys round-trip
     data["judged"]["evidence"] = []

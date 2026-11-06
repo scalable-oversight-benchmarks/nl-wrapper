@@ -422,7 +422,7 @@ class Phases:
         for key, kind, line in plan.items:
             if ratchet.observe(key, kind, line, self.text_of(key)):
                 reverted.append(key)
-                self._set_text(key, ratchet.baseline(key))
+                self.restore_text(key, ratchet.baseline(key))
         if any(k[0] == "prop" for k in reverted):
             self.glossary = self.glossary_now()
         # the kinds each item must NOT act on this round: findings deferred

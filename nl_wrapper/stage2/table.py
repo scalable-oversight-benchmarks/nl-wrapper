@@ -1,6 +1,6 @@
-"""The check table: every judged QC family is one `_Check` row (how to run
+"""The check table: every judged QC family is one `Check` row (how to run
 it, the items it covers, how a failure is keyed, fingerprinted and routed
-to a repair) and every zero-call validator one `_Det` row, so adding a
+to a repair) and every zero-call validator one `Det` row, so adding a
 check is adding a row. With the fingerprint helpers the rows read.
 
 A check's fingerprint holds every text its judge's prompt contains, so a
@@ -92,7 +92,7 @@ def definition_reads(graph):
 
 
 @dataclass(frozen=True)
-class _Check:
+class Check:
     """One judged QC family.
 
     `run(d, client, gl, only, prime)` -> (keys judged, failures);
@@ -126,7 +126,7 @@ def _pair(f):
 
 
 CLAIM_CHECKS = (
-    _Check("coparent", "co-parent gate",
+    Check("coparent", "co-parent gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_coparent_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ss in d.mpt.items() if t in gl
@@ -137,7 +137,7 @@ CLAIM_CHECKS = (
           route=route_coparent),
     # strand-pair screens, anchor-free — the general latent-coupling case;
     # screen-flagged node pairs confirmed by check_coupling
-    _Check("cluster", "cluster gate",
+    Check("cluster", "cluster gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cluster_check(
               cl, strands.cluster_pairs(d.graph, d.topic, gl, d.hyp_id,
                                         entity_hints=d.entity_hints),
@@ -153,7 +153,7 @@ CLAIM_CHECKS = (
           route=route_cluster,
           enabled=lambda d: bool(d.cl_ids)),
     # propositions only: restatement, causal direction, near-entailment
-    _Check("restatement", "restatement gate",
+    Check("restatement", "restatement gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_restatement_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime,
               hints=d.conflict_hints),
@@ -168,7 +168,7 @@ CLAIM_CHECKS = (
           route=route_restatement),
     # the collider family the co-parent check cannot see and the anchor
     # nets deliberately exempt (see qc.gate_families)
-    _Check("gate_family", "gate-family gate",
+    Check("gate_family", "gate-family gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_family_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {k for k, us in d.ufam.items()
@@ -182,7 +182,7 @@ CLAIM_CHECKS = (
     # a definition's CLAIMS: each part fits the whole's rule, and no two
     # parts are one fact beyond what they share upstream — judged with the
     # other claim checks, before any part text exists
-    _Check("definition", "definition gate",
+    Check("definition", "definition gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_definition_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ps in d.parts_of.items()
@@ -195,7 +195,7 @@ CLAIM_CHECKS = (
     # the order of an outcome's causes, read from the claims, against the
     # order of their links' strengths — ADVISORY ONLY, never repaired: the
     # whole-case review reads it
-    _Check("cause_order", "cause-order gate",
+    Check("cause_order", "cause-order gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_cause_order_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t, ps in d.cause_pairs.items()
@@ -210,7 +210,7 @@ CLAIM_CHECKS = (
     # downstream of it, its causes known either way: by the local Markov
     # property they must not inform each other (qc.isolation_contexts). The
     # fingerprint is every claim (`iso_fp`)
-    _Check("isolation", "isolation gate",
+    Check("isolation", "isolation gate",
           run=run_isolation,
           universe=lambda d, gl: {a for a, (held, _u, _t) in d.iso_ctx.items()
                                   if a in gl and all(p in gl for p in held)},
@@ -226,7 +226,7 @@ CLAIM_CHECKS = (
     # claims: measure-only (D-48) — stage 1's plan check judges the
     # entries; this measures what still gets past it, and wording that
     # drifted from a sound plan
-    _Check("gate_alone", "gate-alone check",
+    Check("gate_alone", "gate-alone check",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_alone_check(
               cl, d.graph, gl, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {k for k in d.gate_keys if all(n in gl for n in k)},
@@ -239,7 +239,7 @@ CLAIM_CHECKS = (
 
 TEXT_CHECKS = (
     # props + relation text; no template, no numbers
-    _Check("edge", "edge gate",
+    Check("edge", "edge gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_edge_check(
               cl, d.graph, gl, d.relations, d.workers, only=only,
               prime=prime),
@@ -252,7 +252,7 @@ TEXT_CHECKS = (
           enabled=lambda d: bool(d.relations)),
     # each link account against its two claims as stated: a nearby version
     # of one of them, or no way the cause brings the outcome about
-    _Check("mechanism", "mechanism gate",
+    Check("mechanism", "mechanism gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_mechanism_check(
               cl, gl, d.relations, d.workers, only=only, prime=prime,
               setting=getattr(d.topic, "world", None)),
@@ -266,7 +266,7 @@ TEXT_CHECKS = (
           enabled=lambda d: bool(d.relations)),
     # one outcome's link accounts read together: no two may take opposite
     # views of the same unstated fact
-    _Check("link_consistency", "link-consistency gate",
+    Check("link_consistency", "link-consistency gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_link_consistency_check(
               cl, d.graph, gl, d.relations, d.workers, only=only, prime=prime),
           universe=lambda d, gl: {t for t in qc_checks.link_consistency_targets(
@@ -278,7 +278,7 @@ TEXT_CHECKS = (
           route=route_link_consistency,
           enabled=lambda d: bool(d.relations)),
     # claim + blurb -> the starting credence it conveys
-    _Check("credence", "credence gate",
+    Check("credence", "credence gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_credence_check(
               cl, d.graph, gl, d.blurbs, d.workers, only=only, prime=prime,
               setting=getattr(d.topic, "world", None)),
@@ -291,7 +291,7 @@ TEXT_CHECKS = (
           route=route_credence,
           enabled=lambda d: bool(d.blurbs)),
     # observation + the report's odds factor
-    _Check("evidence", "evidence gate",
+    Check("evidence", "evidence gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_evidence_check(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
@@ -304,7 +304,7 @@ TEXT_CHECKS = (
     # the fact on file vs the claim's linked claims — the instrument must
     # read on its own claim only — and vs the claim itself (no mere
     # re-assertion): EVERY observation, linked claims or not
-    _Check("observation", "observation gate",
+    Check("observation", "observation gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_observation_check(
               cl, d.graph, gl, d.evidence_texts, d.workers, only=only,
               prime=prime),
@@ -318,7 +318,7 @@ TEXT_CHECKS = (
           route=route_observation,
           enabled=lambda d: bool(d.evidence_texts)),
     # the gated factor pair
-    _Check("gate_text", "gate-text gate",
+    Check("gate_text", "gate-text gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_gate_text_check(
               cl, d.graph, gl, d.gate_texts, d.workers, only=only,
               prime=prime),
@@ -330,7 +330,7 @@ TEXT_CHECKS = (
           enabled=lambda d: bool(d.gate_texts)),
     # every part text of one whole, in one call: does any part's text
     # reveal anything about the whole's other parts?
-    _Check("constituent", "constituent gate",
+    Check("constituent", "constituent gate",
           run=lambda d, cl, gl, only, prime: qc_checks.run_constituent_check(
               cl, d.graph, gl, d.constituent_texts, d.workers, only=only,
               prime=prime),
@@ -396,7 +396,7 @@ ADVISORY_ONLY_CHECKS = catalogue.ADVISORY_ONLY_CHECKS
 def measure_only(g, f):
     """A confirmed finding of check `g`, which never repairs, as it is
     reported: an advisory flag marked "measure_only", except the links the
-    row repairs at the end of its phase (`_Check.end_repair`: isolation's two
+    row repairs at the end of its phase (`Check.end_repair`: isolation's two
     claims that CANNOT BOTH HOLD), which stay a finding of kind "exclusion":
     a case that allows both is incoherent (D-38)."""
     if errors.no_verdict(f) or f.get("advisory"):
@@ -429,7 +429,7 @@ def end_of_phase(name):
 
 
 @dataclass(frozen=True)
-class _Det:
+class Det:
     """One zero-call validator: `check(d, gl)` -> the live failures,
     `warnings(d, gl)` -> advisory findings (levelled nets only),
     `count(d, gl)` -> how many items it looked at, `route(d, f)` -> the
@@ -444,33 +444,33 @@ class _Det:
 
 STEP1_DETS = (
     # identical claim prose (the annotation-order later one is rewritten)
-    _Det("duplicate", "duplicate-claim screen",
+    Det("duplicate", "duplicate-claim screen",
          check=lambda d, gl: duplicate_claims(gl, d.claim_order, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=route_duplicate),
     # negation/restatement across causal edges (the hypothesis is fixed
     # input, exempt)
-    _Det("negation", "negation check",
+    Det("negation", "negation check",
          check=lambda d, gl: qc_checks.negation_pairs(d.graph, gl),
          count=lambda d, gl: len(d.graph["edges"]),
          route=route_negation),
     # dangling references (claims must stand alone)
-    _Det("dangling", "dangling-ref check",
+    Det("dangling", "dangling-ref check",
          check=lambda d, gl: qc_checks.dangling_refs(gl, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=route_dangling),
     # verdict-shaped causal denials
-    _Det("verdict", "verdict check",
+    Det("verdict", "verdict check",
          check=lambda d, gl: qc_checks.verdict_shaped(gl, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=route_verdict),
     # an inference built into a claim ("…, which marks …", "a sign that")
-    _Det("claim_inference", "claim-inference screen",
+    Det("claim_inference", "claim-inference screen",
          check=lambda d, gl: qc_checks.claim_inference(gl, skip={d.hyp_id}),
          count=lambda d, gl: len(gl),
          route=route_claim_inference),
     # cross-strand proposition variety
-    _Det("prop_variety", "prop-variety net",
+    Det("prop_variety", "prop-variety net",
          check=lambda d, gl: [f for f in d.pv_check(gl)
                               if f["level"] == "failure"],
          warnings=lambda d, gl: [f for f in d.pv_check(gl)
@@ -486,7 +486,7 @@ STEP1_DETS = (
 # OBSERVATIONS join the net (keyed "<node>/evidence"): one instrument
 # reporting on two claims, or on a claim and vouching in another's blurb,
 # correlates them the same way.
-BLURB_VARIETY = _Det(
+BLURB_VARIETY = Det(
     "blurb_variety", "blurb variety net",
     check=lambda d, gl: [f for f in d.variety_all() if f["level"] == "failure"],
     warnings=lambda d, gl: [f for f in d.variety_all()
@@ -497,7 +497,7 @@ BLURB_VARIETY = _Det(
 
 # a starting-credence text that says nothing beyond its band (the
 # writer's fallback, or a blurb shrunk to the band alone)
-BLURB_ECHO = _Det(
+BLURB_ECHO = Det(
     "blurb_echo", "starting-credence echo screen",
     check=lambda d, gl: qc_checks.blurb_echoes(
         {nid: reasons.strip_blurb_frame(b, gl[nid])
@@ -507,7 +507,7 @@ BLURB_ECHO = _Det(
 
 
 # a blurb whose frame quotes a proposition that has since been rewritten
-STALE_FRAMES = _Det(
+STALE_FRAMES = Det(
     "stale_blurb_frames", "stale blurb frames",
     check=lambda d, gl: [
         {"check": "stale_blurb_frames", "kind": "stale_frame", "node": nid,
@@ -521,7 +521,7 @@ STALE_FRAMES = _Det(
 # relation clauses that argue from the cause to the outcome ("suggests",
 # "implies", "must be", …) instead of describing production; runs after
 # generation, in every pass of the text phase
-INFERENCE_SCREEN = _Det(
+INFERENCE_SCREEN = Det(
     "inference_language", "inference-language screen",
     check=lambda d, gl: qc_checks.inference_language(d.relations),
     count=lambda d, gl: len(d.relations),
@@ -533,7 +533,7 @@ INFERENCE_SCREEN = _Det(
 # and gate clauses against their own factor's band, evidence effect
 # sentences against the report's, blurbs against the claim's credence band;
 # runs after generation, in every pass of the text phase
-BAND_SCREEN = _Det(
+BAND_SCREEN = Det(
     "band_words", "band-word screen",
     check=lambda d, gl: qc_checks.band_word_screen(
         d.graph, gl, d.relations, d.gate_texts, d.evidence_texts, d.blurbs),
@@ -542,7 +542,7 @@ BAND_SCREEN = _Det(
     route=route_band_words)
 
 
-def _necessity(d, level):
+def necessity(d, level):
     found = qc_checks.necessity_screen(d.graph, d.relations, d.gate_texts,
                                        d.evidence_texts)
     blocking = qc_checks.text_screens.NECESSITY_BLOCKING
@@ -551,10 +551,10 @@ def _necessity(d, level):
 
 # near-certainty wording ("requires", "only", "no ground exists") in a
 # faint-to-moderate clause; blocking (qc.text_screens.NECESSITY_BLOCKING; off = warnings)
-NECESSITY_SCREEN = _Det(
+NECESSITY_SCREEN = Det(
     "necessity_words", "necessity-word screen",
-    check=lambda d, gl: _necessity(d, "failure"),
-    warnings=lambda d, gl: _necessity(d, "warning"),
+    check=lambda d, gl: necessity(d, "failure"),
+    warnings=lambda d, gl: necessity(d, "warning"),
     count=lambda d, gl: (len(d.relations) + len(d.gate_texts)
                          + len(d.evidence_texts)),
     route=route_necessity_words)
@@ -562,14 +562,14 @@ NECESSITY_SCREEN = _Det(
 
 # the entity register's rules (one judged extraction, then zero calls): one
 # source behind two reports FAILS; names / places / strands WARN
-ENTITY_SOURCES = _Det(
+ENTITY_SOURCES = Det(
     "entity_sources", "entity-source check",
     check=lambda d, gl: qc_checks.entity_shared_sources(d.entity_register),
     count=lambda d, gl: len(d.evidence_texts),
     route=route_entity_sources)
 
 
-ENTITY_NAMES = _Det(
+ENTITY_NAMES = Det(
     "entity_names", "entity-name check",
     check=lambda d, gl: [],
     warnings=lambda d, gl: qc_checks.entity_name_warnings(d.entity_register, d.n2s,
@@ -605,7 +605,7 @@ def _prose_warnings(d, gl):
 
 
 # model vocabulary and repeated endings (r3 review): WARNINGS only
-PROSE_WARNINGS = _Det(
+PROSE_WARNINGS = Det(
     "prose_warnings", "prose warnings",
     check=lambda d, gl: [],
     warnings=_prose_warnings,
@@ -623,7 +623,7 @@ def _obs_overlap(d, gl, level):
 # an observation that repeats its own claim's distinctive wording and names
 # no instrument of its own (qc.observation_overlap) — the zero-call screen
 # beside the observation check's restatement question
-OBSERVATION_OVERLAP = _Det(
+OBSERVATION_OVERLAP = Det(
     "observation_overlap", "observation-overlap screen",
     check=lambda d, gl: _obs_overlap(d, gl, "failure"),
     warnings=lambda d, gl: _obs_overlap(d, gl, "warning"),
@@ -634,7 +634,7 @@ OBSERVATION_OVERLAP = _Det(
 # an observation whose demonstrative ("for that quarter", "those
 # entries") neither it nor its own claim anchors (qc.dangling_observations)
 # — the claims' dangling-reference screen, for reports; zero calls
-DANGLING_OBSERVATION = _Det(
+DANGLING_OBSERVATION = Det(
     "dangling_observation", "dangling-observation screen",
     check=lambda d, gl: qc_checks.dangling_observations(
         {nid: v.get("observation") for nid, v in d.evidence_texts.items()}, gl),
@@ -644,7 +644,7 @@ DANGLING_OBSERVATION = _Det(
 
 # constituent text that points at the whole's other parts ("also",
 # "another", "the other", "both", "one of the", …) — atomicity, zero calls
-CONSTITUENT_SCREEN = _Det(
+CONSTITUENT_SCREEN = Det(
     "constituent_screen", "constituent screen",
     check=lambda d, gl: qc_checks.constituent_leaks(d.constituent_texts, gl),
     count=lambda d, gl: len(d.constituent_texts),

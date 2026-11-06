@@ -173,7 +173,7 @@ def _bands(note):
     return (m.group(1), m.group(2)) if m else (None, None)
 
 
-_MISFIT = {"not_necessary": "the whole can hold without it",
+MISFIT = {"not_necessary": "the whole can hold without it",
            "not_sufficient": "it can hold without the whole",
            "contradicts": "it contradicts the whole",
            "not_settled": "with every part as stated the whole is still open"}
@@ -236,7 +236,7 @@ def describe(check, f, items):
             if p and p != "*":
                 add(items.pair(p, w))
             parts.append(f"{'the parts together' if p == '*' else p}: "
-                         f"{_MISFIT.get(m.get('kind'), m.get('kind'))} — {m.get('note', '')}")
+                         f"{MISFIT.get(m.get('kind'), m.get('kind'))} — {m.get('note', '')}")
         for o in f.get("overlaps") or []:
             for p in o.get("parts") or []:
                 add(items.pair(p, w))

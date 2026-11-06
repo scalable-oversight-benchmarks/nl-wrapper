@@ -157,7 +157,7 @@ def effect_clause_problem(clause):
     return None
 
 
-def _evidence_ok(obs, effect, prop, *, source=None):
+def evidence_ok(obs, effect, prop, *, source=None):
     errs = []
     if source is not None and not 1 <= len(normalize_clause(source).split()) <= 15:
         errs.append("source must name who or what produced the record in "
@@ -269,7 +269,7 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
         for nid in pending:
             x = got.get(nid)
             errs = (["missing entry"] if x is None else
-                    _evidence_ok(x.observation, x.effect, glossary[nid],
+                    evidence_ok(x.observation, x.effect, glossary[nid],
                                  source=x.source))
             if errs:
                 bad.append(f"{nid}: " + "; ".join(errs))

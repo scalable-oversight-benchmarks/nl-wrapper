@@ -250,7 +250,7 @@ def route_restatement(d: RepairView, f):
     return [(("prop", nn), f"restatement:{o}", line)]
 
 
-_MISFIT = {
+MISFIT = {
     "not_necessary": ("the whole could be true without it — under AND every "
                       "part must be a condition the whole cannot happen "
                       "without"),
@@ -325,7 +325,7 @@ def _whole_line(d: RepairView, t, op, m):
             else "each one enough on its own to make it hold")
     return (f"- your proposition for {t} is the definitional claim over "
             f"{', '.join(parts)} ({op.upper()}), and its parts do not fit it: "
-            f"{_MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}). Restate "
+            f"{MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}). Restate "
             f"it as one fact its parts settle fully, {each}, and that asserts "
             f"nothing they leave open. {_DEF_FORM.get(op, _DEF_FORM['and'])}. "
             f"When it compares "
@@ -346,7 +346,7 @@ def _part_after_whole_line(d: RepairView, nn, t, op, m):
     cond = "necessary" if op == "and" else "sufficient"
     settle = (" that, with its fellow parts, settles it fully"
               if m["part"] == "*" else "")
-    gap = (_MISFIT.get(m["kind"], m["kind"]) if m["part"] != "*" else
+    gap = (MISFIT.get(m["kind"], m["kind"]) if m["part"] != "*" else
            "with every part holding, the whole could still fail" if op == "and"
            else "with every part failing, the whole could still hold")
     return (f"- your proposition for {nn} is a part of the definitional claim "
@@ -415,7 +415,7 @@ def route_misfit(d: RepairView, f):
         out.append((("prop", nn), f"definition:{p}:{m['kind']}",
                     f"- your proposition for {nn} and {role} "
                     f"({d.glossary.get(o, '')!r}) do not fit the definition: "
-                    f"{_MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}); "
+                    f"{MISFIT.get(m['kind'], m['kind'])} ({m.get('note', '')}); "
                     f"rewrite it so that the part is a genuine "
                     f"{'necessary' if op == 'and' else 'sufficient'} "
                     f"condition of the whole — two different facts, neither "

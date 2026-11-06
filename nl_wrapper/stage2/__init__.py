@@ -14,9 +14,9 @@ writing of the generated texts (D-39):
   FINAL JUDGMENT — every check once more, no repairs, on exactly the items
   whose fingerprint changed since their last judgment (`final_pass`).
 
-Every judged QC family is one `_Check` row (how to run it, the items it
+Every judged QC family is one `Check` row (how to run it, the items it
 covers, how a failure is keyed, fingerprinted and routed to a repair) and
-every zero-call validator is one `_Det` row. The `Decoration` object holds
+every zero-call validator is one `Det` row. The `Decoration` object holds
 the run's state and the operations the rows share — one phase engine
 (`run_phase`: judge, merged repair, re-judge), the repair routers
 (`_apply` for claims, `_apply_texts` for texts) and a per-phase repair

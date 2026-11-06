@@ -182,7 +182,7 @@ def _links_of(issue):
     return {x["id"] for x in issue["items"] if x["type"] == "link"}
 
 
-def _same_defect(a, b):
+def same_defect(a, b):
     """One defect: the same kind, and the same items, a principal item in
     common (a link, gate, part or report; else a claim), or one's items all
     among the other's (a gate finding naming only the gate claim). Two
@@ -350,7 +350,7 @@ def review_findings(reader, *, last_round, rnd, cold, cold_confirmation, rounds)
                           rnd, RECORDED_BY_RULE if (f.get("category") or "").lower()
                           in RECORD_ONLY else None,
                           f"cold review after round {rnd} {f['id']}")
-        same = next((y for y in out if _same_defect(x, y)), None)
+        same = next((y for y in out if same_defect(x, y)), None)
         if same is not None:          # the round raised it and did not fix it
             same["origin"] = [*_origins(same), x["origin"]]
             same["severity"] = sev
@@ -379,7 +379,7 @@ def merge(pipeline_list, review_list):
     severity and summary; unresolved when either says so)."""
     out = [dict(x) for x in pipeline_list]
     for r in review_list:
-        p = next((x for x in out if _same_defect(x, r)), None)
+        p = next((x for x in out if same_defect(x, r)), None)
         if p is None:
             out.append(r)
             continue
@@ -437,7 +437,7 @@ def _ids_of_issue(issue):
     return out
 
 
-def _stances(last_round, rnd):
+def stance_rows(last_round, rnd):
     """The last round's stances on stage 2's flags: [(check, claim ids,
     stance, reason, ref)], from its findings list (the ledger) and the
     editing review's endorse-or-dismiss answer to each entry."""
@@ -453,7 +453,7 @@ def _stances(last_round, rnd):
     return out
 
 
-def _ruled(x, stances):
+def ruled(x, stances):
     """A stage-2 issue with the review's ruling on it (user, 2026-11-05): a
     confirmed flag the reviewer dismissed is `disputed`; one it endorsed
     stays `unresolved`. An unconfirmed flag the reviewer endorsed is
@@ -498,7 +498,7 @@ def _history(issue, before, edited, rnd):
     """A pipeline issue on the reviewed graph: flagged before the review
     too (the same kind on the same item), else newly flagged on an item the
     review edited, or on one it left alone."""
-    if any(_same_defect(issue, b) for b in before):
+    if any(same_defect(issue, b) for b in before):
         return {"history": "persisting", "round": None}
     if _labels(issue) & edited:
         return {"history": "new_on_edited", "round": rnd}
@@ -584,12 +584,12 @@ def build(document, *, sweep_final, pre_review, edited, edits, last_round, rnd,
     p = issues.pipeline_issues(document, {"final": sweep_final or {}}, graph=graph,
                                with_unconfirmed=True)
     before = issues.pipeline_issues(pre_review[0], {"final": pre_review[1] or {}})["issues"]
-    stances = _stances(last_round, rnd)
+    stances = stance_rows(last_round, rnd)
     plist, promoted = [], 0
     for x in p["issues"]:
         x = dict(x)
         x.pop("id", None)
-        x = _ruled(x, stances)
+        x = ruled(x, stances)
         if x is None:                     # unconfirmed, and the review did not find it
             continue
         promoted += x.pop("_promoted", 0)

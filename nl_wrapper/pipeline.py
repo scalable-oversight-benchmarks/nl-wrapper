@@ -43,7 +43,7 @@ from .util import trunc as _trunc
 # CLI defaults derive from the model distribution (see
 # client.DEFAULT_MODELS): its "default" entry is the client's
 # provider/model.
-DEFAULT_PROVIDER, _, _DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
+DEFAULT_PROVIDER, _, DEF_MODEL = DEFAULT_MODELS["default"].partition("/")
 
 #: the default repair-round caps: (stage-1 plan, claims, texts) — the plan
 #: is checked slot by slot and rewritten as a whole (stage1); the

@@ -86,7 +86,7 @@ class ReviewState:
     recheck: object = None
     #: each claim's q, read from the round's document (`review_decoration`)
     q: dict = field(default_factory=dict)
-    #: ledger entries the reviewer gave no stance (`_complete_stances`)
+    #: ledger entries the reviewer gave no stance (`complete_stances`)
     stances_missing: list = field(default_factory=list)
     #: the outcomes a unit's structure edits touch (`execute_unit`)
     _struct_outcomes: set = field(default_factory=set)

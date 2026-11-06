@@ -16,7 +16,7 @@ from nl_wrapper import review as R
 from nl_wrapper.checkpoint import rebuild_decoration
 from nl_wrapper.errors import InputError
 from nl_wrapper.layout import DOCUMENT_FILE
-from nl_wrapper.mock import MOCK_TOPIC, _mock_factor_clause, oracle_mock
+from nl_wrapper.mock import MOCK_TOPIC, mock_factor_clause, oracle_mock
 from nl_wrapper.schemas import ReviewAction, ReviewFinding, ReviewResult
 
 SHOWCASE = Path(__file__).resolve().parent.parent / "examples" / "showcase-20.causal-graph.json"
@@ -227,7 +227,7 @@ def test_a_failed_unit_commits_nothing(plain_run, tmp_path, monkeypatch):
 
 # ── end to end ─────────────────────────────────────────────────────────────
 
-def _credences(doc):
+def credences(doc):
     from nl_wrapper import causal_graph as cg
     return {n: round(i.starting_credence, 9) for n, i in cg.load(doc).nodes.items()}
 
@@ -268,7 +268,7 @@ def test_review_folder_end_to_end(plain_run, tmp_path):
                     "flip_report", "rewrite_claim", "regen_relation"}
     assert all(e["findings"] and "texts" in e for e in edits)       # full records
     # R2: no edit moved any claim's starting credence
-    assert _credences(res["document"]) == _credences(res["pre_review_document"])
+    assert credences(res["document"]) == credences(res["pre_review_document"])
     plan = {p["id"]: p for p in res["review"]["step1"]["plan"]}
     assert any(p["status"] == "proposal" for p in res["review"]["step1"]["plan"])
     assert all(p["status"] in ("committed", "proposal", "record") for p in plan.values())
@@ -500,7 +500,7 @@ def test_the_ledger_drops_scale_only_warnings_and_folds_the_rest():
         {"ref": "?", "check": "edge_gate", "status": "residual", "items": ["a->b"],
          "note": "off", "record_only": False},
     ]
-    out = R.ledger._tidy_ledger(entries)
+    out = R.ledger.tidy_ledger(entries)
     assert [p["ref"] for p in out] == ["P1", "P2"]
     bv = next(p for p in out if p["check"] == "blurb_variety")
     assert bv["note"].startswith("2 warnings") and set(bv["items"]) == {"n15", "n18"}
@@ -516,7 +516,7 @@ def test_missing_stances_get_one_follow_up(plain_run, tmp_path):
               "record_only": False}]
     res = ReviewResult(verdict="not_ready",
                        findings_list=[FindingStance(ref="P1", stance="dismiss")])
-    left = R.rounds._complete_stances(st, res, st.doc, plist, R.legality(st.d))
+    left = R.rounds.complete_stances(st, res, st.doc, plist, R.legality(st.d))
     assert left == [] and {s.ref for s in res.findings_list} == {"P1", "P2"}
 
 
@@ -596,15 +596,15 @@ def test_structure_adapters_keep_every_starting_credence():
     def fresh():
         return cg.graph_from_document(SHOWCASE.read_text())
     g = fresh()
-    c0 = cg.edits._credences(g)
+    c0 = cg.edits.credences(g)
     cg.add_link(g, "A0", "A2", 1.5)
     cg.check_document(g)
     assert cg.edge_weight(g, "A0", "A2") == pytest.approx(1.5)
-    assert cg.edits._credences(g) == pytest.approx(c0)
+    assert cg.edits.credences(g) == pytest.approx(c0)
     g = fresh()
     cg.remove_claim(g, "K")
     cg.check_document(g)
-    assert cg.edits._credences(g) == pytest.approx({n: c for n, c in c0.items() if n != "K"})
+    assert cg.edits.credences(g) == pytest.approx({n: c for n, c in c0.items() if n != "K"})
 
 
 def _legal(st, t, cands):
@@ -629,8 +629,8 @@ def _mock_new_links(st):
             e = st.d.emap
             return EdgeFactorList(reasons=[EdgeFactors(
                 source=a, target=b,
-                if_true=_mock_factor_clause(e[(a, b)]["up"], True),
-                if_false=_mock_factor_clause(e[(a, b)]["down"], False))
+                if_true=mock_factor_clause(e[(a, b)]["up"], True),
+                if_false=mock_factor_clause(e[(a, b)]["down"], False))
                 for a, b in pairs])
         return real(kind=kind, schema=schema, system=system, user=user)
     st.d.client._mock = mock
@@ -648,7 +648,7 @@ def test_a_legal_add_edge_is_carried_out(plain_run, tmp_path):
     st = _state(plain_run, tmp_path)
     nodes = [n["id"] for n in st.d.graph["nodes"]]
     a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes if x != y])
-    c0 = cg.edits._credences(cg.graph_from_document(st.doc))
+    c0 = cg.edits.credences(cg.graph_from_document(st.doc))
     _mock_new_links(st)
     units, planned = _run(st, _finding(1, "major", a))
     assert planned[0].status == "pending" and len(units) == 1
@@ -657,7 +657,7 @@ def test_a_legal_add_edge_is_carried_out(plain_run, tmp_path):
     assert k in st.d.emap and st.d.relations.get(k)
     doc = R.document_text(st)
     g = cg.graph_from_document(doc)
-    assert cg.edits._credences(g) == pytest.approx(c0)
+    assert cg.edits.credences(g) == pytest.approx(c0)
     assert k[0] in {p.id for p in g[k[1]].parents}
     rec = st.edits[-1]
     assert rec["structure"][0]["action"] == "add_edge"
@@ -708,7 +708,7 @@ def test_a_legal_structure_edit_wins_over_any_claim_rewrite(plain_run, tmp_path,
 def test_delete_node_is_carried_out_and_delete_edge_is_a_proposal(plain_run, tmp_path):
     from nl_wrapper import causal_graph as cg
     st = _state(plain_run, tmp_path)
-    c0 = cg.edits._credences(cg.graph_from_document(st.doc))
+    c0 = cg.edits.credences(cg.graph_from_document(st.doc))
     a = _legal(st, "delete_edge", list(st.d.emap))
     _units, planned = _run(st, _finding(1, "major", a))
     assert planned[0].status == "proposal"
@@ -720,7 +720,7 @@ def test_delete_node_is_carried_out_and_delete_edge_is_a_proposal(plain_run, tmp
     assert x not in st.d.glossary and x not in st.d.claims
     assert not any(x in kk for kk in st.d.relations) and x not in st.d.evidence_texts
     g = cg.graph_from_document(R.document_text(st))
-    c1 = cg.edits._credences(g)
+    c1 = cg.edits.credences(g)
     assert c1 == pytest.approx({n: c for n, c in c0.items() if n != x})
 
 
@@ -1312,7 +1312,7 @@ def test_a_shifted_reports_strength_sentence_gives_no_reason():
                         ("the claim's odds drop sharply, since such marks survive", True),
                         ("the odds fall a good deal, as the marks would show", True),
                         ("the claim's odds rise substantially for twelve-hour shifts", True)):
-        assert bool(R.writers._REASONING_RE.search(clause)) is bad, clause
+        assert bool(R.writers.REASONING_RE.search(clause)) is bad, clause
 
 
 @needs_pf
@@ -1696,12 +1696,12 @@ def test_a_dispute_not_confirmed_gives_the_editing_review_its_edit_back():
                                         "fallback_before": ReviewAction().model_dump()}}}
     f.severity, f.action = "major", ReviewAction(type="regen_credence", items=["K"])
     rec["confirmation"] = {"F1": {"real": True, "severity": "minor"}}
-    R.hybrid._settle_disputes(result, rec)
+    R.hybrid.settle_disputes(result, rec)
     assert f.action.type == "record" and f.severity == "major"
     assert rec["severity_disputes"]["F1"]["outcome"] == "confirmed only minor"
     f.action = ReviewAction(type="regen_credence", items=["K"])
     rec["confirmation"] = {"F1": {"real": False, "severity": None}}
-    R.hybrid._settle_disputes(result, rec)
+    R.hybrid.settle_disputes(result, rec)
     assert f.action.type == "record" and f.severity == "minor"
 
 
@@ -1872,10 +1872,10 @@ def test_the_ledger_drops_what_is_not_a_defect():
     # a claim against its own report is the register's to drop (22a034f):
     # whatever reaches the ledger as a name conflict stays
     own = {"kind": "name_conflict", "note": "n3 has two gangs; n3/evidence has one crane"}
-    assert not R.ledger._not_a_defect("entity_names", own)
-    assert R.ledger._not_a_defect("observation_overlap",
+    assert not R.ledger.not_a_defect("entity_names", own)
+    assert R.ledger.not_a_defect("observation_overlap",
                            {"level": "warning", "own_instrument": "house"})
-    assert not R.ledger._not_a_defect("observation_overlap",
+    assert not R.ledger.not_a_defect("observation_overlap",
                                {"level": "failure", "own_instrument": None})
 
 
@@ -2191,7 +2191,7 @@ def test_a_colliding_merge_id_takes_the_next_free_one():
 def test_overrides_built_in_code_survive_quotes_and_backslashes(tmp_path):
     from nl_wrapper import settings as S
     weird = 'a "quoted" \\ path'
-    assert S._parse_value(S.toml_value(weird)) == weird
-    assert S._parse_value(S.toml_value([1, "x", True])) == [1, "x", True]
-    assert S._parse_value(S.toml_value({"a": 1.5})) == {"a": 1.5}
+    assert S.parse_value(S.toml_value(weird)) == weird
+    assert S.parse_value(S.toml_value([1, "x", True])) == [1, "x", True]
+    assert S.parse_value(S.toml_value({"a": 1.5})) == {"a": 1.5}
     assert S.override("run.graph", weird) == f"run.graph={S.toml_value(weird)}"

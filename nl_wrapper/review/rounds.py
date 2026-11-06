@@ -126,7 +126,7 @@ def _step1(st, document, pre_final, leg, progress, plan_from, cold):
         if result is None:
             return None
         st.say(f"review step 1: verdict {result.verdict}, {counts_text(result.findings)}")
-        st.stances_missing = _complete_stances(st, result, document, plist, leg)
+        st.stances_missing = complete_stances(st, result, document, plist, leg)
     if progress and not progress.data.get("step1"):
         progress.put("step1", {"result": result.model_dump(), "ledger": plist,
                                 "stances_missing": st.stances_missing,
@@ -453,7 +453,7 @@ def confirm_last_cold(d, res, progress=None, log=print):
     return out
 
 
-def _complete_stances(st, result, document, plist, leg):
+def complete_stances(st, result, document, plist, leg):
     """Every ledger entry needs an endorse-or-dismiss stance (a ruling the
     rubric states and code now checks): entries the review left out get ONE
     follow-up call; whatever is still missing is returned and recorded."""

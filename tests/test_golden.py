@@ -322,7 +322,7 @@ def test_the_check_and_call_catalogues():
     # "_BARE": the bare-id notes, one table since §H3 (`catalogue.bare_note`)
     check_json("catalogue/viewer.json", {n: _plain(getattr(viewer.qc_issues, n)) for n in (
         "ISSUE_KINDS", "_EVIDENCE_KINDS", "CONFIRM_RULE", "ISSUE_STATUS")}
-        | {"_BARE": _plain(catalogue._BARE_NOTES)})
+        | {"_BARE": _plain(catalogue.BARE_NOTES)})
     check_json("catalogue/stage2.json", {
         "QC_DET": _plain(stage2.QC_DET), "QC_GATES": _plain(stage2.QC_CHECKS),
         "MEASURE_ONLY_GATES": _plain(stage2.MEASURE_ONLY_CHECKS),

@@ -107,7 +107,7 @@ def unit_feedback(p):
             + (f"\n  what to change: {why}" if why else ""))
 
 
-def _finding_keys(st, f):
+def finding_keys(st, f):
     """The text elements a finding is about, from its items (and its
     category for a bare claim id): links, gate texts, part texts, reports,
     starting-credence texts, claims."""
@@ -148,7 +148,7 @@ def build_notes(st, planned):
     for p in planned:
         if p.status == "refused":
             continue
-        keys = _finding_keys(st, p.finding)
+        keys = finding_keys(st, p.finding)
         if p.action is not None:
             keys |= touch_keys(st, p.action)[0]
         line = unit_feedback(p)

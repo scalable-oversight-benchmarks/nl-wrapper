@@ -120,7 +120,7 @@ class Geometry:
         return e["target"] if e["source"] == nid else e["source"]
 
 
-def _conj_rule(op, leak=0.0):
+def conj_rule(op, leak=0.0):
     """How a definitional whole follows from its parts, in words: a logical
     AND or OR (the only operators decoration accepts — pipeline.run refuses
     any other), plus the leak when it is not negligible."""
@@ -134,7 +134,7 @@ def _conj_rule(op, leak=0.0):
     return rule
 
 
-def _part_role(op):
+def part_role(op):
     """What ONE part is for the whole, per operator (AND / OR): a condition
     between two different facts (D-78), never a piece of
     what the whole means."""
@@ -363,7 +363,7 @@ def _conjunction_lines(nid, case, geo):
         members = geo.conj_sources[nid]
         meta = geo.conj_meta.get(nid, {})
         op = geo.conj_ops.get(nid, "and")
-        rule = _conj_rule(op, meta.get("leak") or 0.0)
+        rule = conj_rule(op, meta.get("leak") or 0.0)
         nb.append(f"  - it is a DEFINITIONAL claim over "
                   f"{', '.join(_fellow_label(case, m) for m in members)}: {rule} "
                   f"(a definition, not a causal link). "
@@ -374,7 +374,7 @@ def _conjunction_lines(nid, case, geo):
         others = sorted(set(members) - {nid})
         lab = ", ".join(_fellow_label(case, m) for m in others) or "nothing else"
         meta = geo.conj_meta.get(t, {})
-        rule = _conj_rule(geo.conj_ops.get(t, "and"), meta.get("leak") or 0.0)
+        rule = conj_rule(geo.conj_ops.get(t, "and"), meta.get("leak") or 0.0)
         if t in geo.down and not meta.get("operator"):
             # a conjunction without an operator; a definitional whole on
             # the effect side is still a DEFINITION (its parts may straddle
@@ -384,7 +384,7 @@ def _conjunction_lines(nid, case, geo):
                       f"comes about only when all of them hold")
         else:
             op = geo.conj_ops.get(t, "and")
-            part = _part_role(op)
+            part = part_role(op)
             nb.append(f"  - it is a CONSTITUENT of the definitional claim "
                       f"{_fellow_label(case, t)}{', FIXED' if t in case else ''}, "
                       f"alongside {lab}: {rule}; this node is {part}. Write a "

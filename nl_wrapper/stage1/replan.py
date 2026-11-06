@@ -30,7 +30,7 @@ HUB_PAIRS = 3
 DEF_TRIED = ("def", "hypothesis")
 
 
-def _finding_keys(findings):
+def finding_keys(findings):
     """{key: line} for every finding — a pair by its two slots, an audit
     finding by what it names — the identity the history and the per-pair
     tries are kept under."""
@@ -214,7 +214,7 @@ def _clip(s, n=160):
 CLEAN_TAG = "clean now — it rests on yours: keep what yours says that it rests on"
 
 
-def _links_line(sk, plan, n, rewritten, clean=frozenset()):
+def links_line(sk, plan, n, rewritten, clean=frozenset()):
     """The entries `n` is linked to, by kind and direction, as they stand:
     a linked slot this same replan rewrites is named, not quoted (its entry
     is about to change); one that holds `n` as a cause (an effect, or a
@@ -266,7 +266,7 @@ def remember(history, findings, sk, plan, rnd):
     "key", "line", "entry"}]} — the entry as it stood when found, so a later
     rewrite of the slot sees what wording failed."""
     ent = slots.entries_of(plan)
-    keyed = _finding_keys(findings)
+    keyed = finding_keys(findings)
     members = {s["label"]: s["slots"] for s in sk["strands"] + sk["gates"]}
     for key, f in keyed.items():
         if key[0] == "pair":
@@ -404,7 +404,7 @@ def plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
     def first(ln):
         return not (ln.startswith("the hypothesis / ") or " / the hypothesis:" in ln)
     for n in sorted(by_slot, key=lambda x: (x not in with_hyp, natural_key(x))):
-        links = _links_line(sk, plan, n, set(by_slot), clean)
+        links = links_line(sk, plan, n, set(by_slot), clean)
         fb += ["", f"  {n} — ROLE: {slots.role(sk, n)}",
                f"    current entry: {ent.get(n, '')!r}",
                f"    if it fails: {alt.get(n, '')!r}",

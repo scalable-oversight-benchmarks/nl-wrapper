@@ -138,7 +138,7 @@ def _fixes_definition(d: RepairView, f):
                            source="definition")] if items else [])
 
 
-def _fixes_isolation(d: RepairView, f):
+def fixes_isolation(d: RepairView, f):
     """One fix per linked pair, keyed by the PAIR — the pair judged from
     both of its claims' calls, or by another check, is one finding.
     Alternatives: the carrier's claim, then the other (never the hypothesis
@@ -181,7 +181,7 @@ def _fixes_link_consistency(d: RepairView, f):
 
 _FIX_BUILDERS = {"cluster": _fixes_cluster, "prop_variety": _fixes_prop_variety,
                  "coparent": _fixes_coparent, "definition": _fixes_definition,
-                 "isolation": _fixes_isolation,
+                 "isolation": fixes_isolation,
                  "link_consistency": _fixes_link_consistency}
 
 

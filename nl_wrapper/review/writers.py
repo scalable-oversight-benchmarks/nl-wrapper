@@ -145,7 +145,7 @@ BARE_CURRENT = ("Rewrite the clause as a bare statement of how far the claim's o
                  "'because', 'as', 'for' or 'though', and none of the observation's facts.")
 
 
-_REASONING_RE = re.compile(r"\b(since|because|though|although|whereas|as|for|"
+REASONING_RE = re.compile(r"\b(since|because|though|although|whereas|as|for|"
                            r"given that|so that)\b", re.I)
 
 
@@ -167,7 +167,7 @@ def rewrite_effect(st, x, instruction, *, bare=False):
 
     def accept(out):
         n = len(out.effect.split())
-        if bare and _REASONING_RE.search(out.effect):
+        if bare and REASONING_RE.search(out.effect):
             return None, ("\n\nYour previous answer gave a reason or an argument: return "
                           "only how far the claim's odds move, with the scale word.")
         if 4 <= n <= 40 and not reasons.effect_clause_problem(out.effect):

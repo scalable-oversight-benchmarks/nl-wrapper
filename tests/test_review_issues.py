@@ -232,11 +232,11 @@ def test_a_missing_mechanism_and_an_underdescribed_link_are_one_defect():
         return {"kind": kind, "items": [
             {"type": "link" if "->" in i else "claim", "id": i} for i in items]}
     mech = issue("missing_mechanism", "n10->n9", "n10", "n9")
-    assert review_issues._same_defect(mech, issue("underdescribed", "n10->n9", "n10", "n9"))
-    assert review_issues._same_defect(issue("underdescribed", "n10->n9"), mech)
-    assert not review_issues._same_defect(mech, issue("underdescribed", "n9"))  # a claim gap
-    assert not review_issues._same_defect(mech, issue("underdescribed", "n0->n3", "n0", "n3"))
-    assert not review_issues._same_defect(mech, issue("link_strength", "n10->n9", "n10", "n9"))
+    assert review_issues.same_defect(mech, issue("underdescribed", "n10->n9", "n10", "n9"))
+    assert review_issues.same_defect(issue("underdescribed", "n10->n9"), mech)
+    assert not review_issues.same_defect(mech, issue("underdescribed", "n9"))  # a claim gap
+    assert not review_issues.same_defect(mech, issue("underdescribed", "n0->n3", "n0", "n3"))
+    assert not review_issues.same_defect(mech, issue("link_strength", "n10->n9", "n10", "n9"))
 
 
 def test_the_reviews_stance_rules_on_stage_twos_flags():
@@ -265,16 +265,16 @@ def test_the_reviews_stance_rules_on_stage_twos_flags():
                           {"ref": "P2", "stance": "endorse", "reason": "a real tie"},
                           {"ref": "P3", "stance": "endorse", "reason": "real after all"},
                           {"ref": "P4", "stance": "dismiss", "reason": "texts track numbers"}]}}
-    st = review_issues._stances(last, 2)
-    d = review_issues._ruled(iso("unresolved", "n9", "n7"), st)
+    st = review_issues.stance_rows(last, 2)
+    d = review_issues.ruled(iso("unresolved", "n9", "n7"), st)
     assert d["status"] == "disputed" and d["details"][-1]["text"] == "the chain carries it"
     assert "the review dismissed it" in d["judgments"]
-    e = review_issues._ruled(iso("unresolved", "n2", "n4"), st)
+    e = review_issues.ruled(iso("unresolved", "n2", "n4"), st)
     assert e["status"] == "unresolved" and e["details"][-1]["label"] == "The review agreed"
-    u = review_issues._ruled(iso("unconfirmed", "n3", "n5"), st)
+    u = review_issues.ruled(iso("unconfirmed", "n3", "n5"), st)
     assert u["status"] == "disputed" and u["_promoted"] == 1
-    assert review_issues._ruled(iso("unconfirmed", "n9", "n7"), st) is None   # dismissed
-    assert review_issues._ruled(iso("unconfirmed", "n1", "n8"), st) is None   # never seen
-    assert review_issues._ruled(iso("unresolved", "n1", "n8"), st)["status"] == "unresolved"
-    c = review_issues._ruled(cause, st)                  # matched through the entry's note
+    assert review_issues.ruled(iso("unconfirmed", "n9", "n7"), st) is None   # dismissed
+    assert review_issues.ruled(iso("unconfirmed", "n1", "n8"), st) is None   # never seen
+    assert review_issues.ruled(iso("unresolved", "n1", "n8"), st)["status"] == "unresolved"
+    c = review_issues.ruled(cause, st)                  # matched through the entry's note
     assert c["status"] == "disputed" and c["review"]["stance_ref"] == "round 2 P4"

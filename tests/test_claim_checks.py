@@ -17,7 +17,7 @@ from _support import needs_pf
 from nl_wrapper import annotate, pf_core, pipeline, qc, reasons, stage2
 from nl_wrapper import calibration as C
 from nl_wrapper import edit_plan as EP
-from nl_wrapper.checkpoint import _checkpoint_extras, _write_checkpoint
+from nl_wrapper.checkpoint import checkpoint_extras, write_checkpoint
 from nl_wrapper.client import LLMClient
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 from nl_wrapper.schemas import (
@@ -686,11 +686,11 @@ def test_necessity_screen_reads_weak_clauses_only(monkeypatch):
         relations = {("a", "b"): "Should the cause hold, no ground exists, "
                                  "mildly. Should it not, weakly."}
     assert qc.text_screens.NECESSITY_BLOCKING is True
-    assert len(stage2.table._necessity(D, "failure")) == 1
-    assert stage2.table._necessity(D, "warning") == []
+    assert len(stage2.table.necessity(D, "failure")) == 1
+    assert stage2.table.necessity(D, "warning") == []
     monkeypatch.setattr(qc.text_screens, "NECESSITY_BLOCKING", False)
-    assert stage2.table._necessity(D, "failure") == []
-    assert len(stage2.table._necessity(D, "warning")) == 1
+    assert stage2.table.necessity(D, "failure") == []
+    assert len(stage2.table.necessity(D, "warning")) == 1
 
 
 # ── from test_definitions.py ───────────────────────────────────────────────────────
@@ -799,8 +799,8 @@ def test_r3_phase_a_prompt_rulings():
     each prompt carrying only its own operator; the constituent texts'
     gate judges leaks only; claims never presuppose another claim's
     objects and never report opinions."""
-    assert "NECESSARY condition" in annotate.context._part_role("and")
-    assert "SUFFICIENT condition" in annotate.context._part_role("or")
+    assert "NECESSARY condition" in annotate.context.part_role("and")
+    assert "SUFFICIENT condition" in annotate.context.part_role("or")
     for op, own, other in (("and", "NECESSARY", "SUFFICIENT"),
                            ("or", "SUFFICIENT", "NECESSARY")):
         w = reasons.constituent_system(op)
@@ -1548,7 +1548,7 @@ def test_fixes_from_an_isolation_finding():
     first, never a held claim or the hypothesis; one pair kind."""
     from types import SimpleNamespace
 
-    from nl_wrapper.stage2.fixes import _fixes_isolation
+    from nl_wrapper.stage2.fixes import fixes_isolation
     d = SimpleNamespace(claims={n: "c" for n in ("a", "b", "c")}, hyp_id="H",
                         glossary={"a": "the ledger was kept in the shed",
                                   "b": "B", "c": "C", "H": "H"},
@@ -1557,7 +1557,7 @@ def test_fixes_from_an_isolation_finding():
         {"other": "c", "inference": "i", "carrier": "kept in the shed",
          "carrier_in": "a", "votes": {"a": 2, "c": 1}},
         {"other": "H", "inference": "i", "carrier": "ledger", "carrier_in": "H"}]}
-    fx = {x.fid: x for x in _fixes_isolation(d, f)}
+    fx = {x.fid: x for x in fixes_isolation(d, f)}
     assert set(fx) == {"pair:a|c", "pair:H|a"}
     ac = fx["pair:a|c"]
     assert [EP.targets(o) for o in ac.options] == [frozenset({_P("a")}),
@@ -1775,12 +1775,12 @@ def test_judgments_survive_a_checkpoint():
     from pathlib import Path
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "ck.json"
-        _write_checkpoint(path, "claims:1", topic, False, {}, {}, {},
+        write_checkpoint(path, "claims:1", topic, False, {}, {}, {},
                                    extras={"iso_partners": {"n15": ["n13"]},
                                            "judged": {"isolation": {"n15": ("A", ())}}})
         ck = json.loads(path.read_text())
     assert "iso_partners" not in ck
-    extras = _checkpoint_extras(dict(ck, iso_partners={"n15": ["n13"]}))
+    extras = checkpoint_extras(dict(ck, iso_partners={"n15": ["n13"]}))
     assert "iso_partners" not in extras
     assert extras["judged"]["isolation"]["n15"] == ("A", ())
 
@@ -1966,12 +1966,12 @@ def test_the_gate_alone_check_measures_written_gates_and_never_repairs():
 
 
 def test_every_definition_misfit_kind_has_its_wording():
-    """The writer is told what a misfit means (`stage2.routes._MISFIT`), never
+    """The writer is told what a misfit means (`stage2.routes.MISFIT`), never
     shown the raw kind: every kind the definition check emits, the
     whole-level "not_settled" included (cleanup E6)."""
     from nl_wrapper import stage2
     assert {"not_necessary", "not_sufficient", "contradicts", "not_settled"} \
-        <= set(stage2.routes._MISFIT)
+        <= set(stage2.routes.MISFIT)
 
 
 def test_the_planner_keeps_its_passage_edits_across_a_checkpoint():
@@ -1994,7 +1994,7 @@ def test_every_exception_combination_has_its_repair_wording():
     """Stage 2 words a restatement repair from the check's own exception
     sentences (`qc.EXCEPTION_GAPS`, cleanup D4): one wording per sentence."""
     from nl_wrapper.qc import restatement
-    sentences = {s for pairs in restatement._EXCEPTIONS.values() for _t, s in pairs}
+    sentences = {s for pairs in restatement.EXCEPTIONS.values() for _t, s in pairs}
     assert set(restatement.EXCEPTION_GAPS) == sentences and len(sentences) == 4
 
 

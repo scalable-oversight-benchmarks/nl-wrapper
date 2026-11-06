@@ -352,7 +352,7 @@ def select_topic(client, graph, *, seed_topic=None, negate_hypothesis=False,
                  subtopic_rounds=rounds, slot_notes=notes)
 
 
-def _topic_framing(topic, given=None):
+def topic_framing(topic, given=None):
     """Whether a given topic's hypothesis is the negation framing: a bank
     topic's own wording decides; else `given`; else whether it says
     "not"."""
@@ -402,7 +402,7 @@ def _framing(graph, ck, topic, negate_hypothesis, resume, state_path):
     if ck is not None:
         negate_hypothesis = ck["negate_hypothesis"]
     elif topic is not None:
-        negate_hypothesis = _topic_framing(topic, negate_hypothesis)
+        negate_hypothesis = topic_framing(topic, negate_hypothesis)
     elif resume and state_path and (
             saved := saved_framing(state_path, graph)) is not None:
         negate_hypothesis = saved

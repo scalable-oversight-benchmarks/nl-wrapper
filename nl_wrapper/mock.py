@@ -110,8 +110,8 @@ class _Oracle:
 
     def factor_reasons(self, pairs):
         return [EdgeFactors(source=s, target=t,
-                            if_true=_mock_factor_clause(self.efac[(s, t)][0], True),
-                            if_false=_mock_factor_clause(self.efac[(s, t)][1], False))
+                            if_true=mock_factor_clause(self.efac[(s, t)][0], True),
+                            if_false=mock_factor_clause(self.efac[(s, t)][1], False))
                 for s, t in pairs]
 
     def __call__(self, kind, schema, system, user):
@@ -156,8 +156,8 @@ def _gate_texts(o, schema, user):
                       r"cause (\S+) .*? to outcome (\S+) ", user, flags=re.S)
     return GateTextList(gates=[GateText(
         gate=g, source=s, target=t,
-        if_true=_mock_factor_clause(o.egate[(g, s, t)][0], True),
-        if_false=_mock_factor_clause(o.egate[(g, s, t)][1], False))
+        if_true=mock_factor_clause(o.egate[(g, s, t)][0], True),
+        if_false=mock_factor_clause(o.egate[(g, s, t)][1], False))
         for g, s, t in keys if (g, s, t) in o.egate])
 
 
@@ -458,7 +458,7 @@ def _mock_review_edit(user):
     return EditedClauses(effect=eff, observation=obs.group(1) if obs else "")
 
 
-def _mock_factor_clause(factor, when_true):
+def mock_factor_clause(factor, when_true):
     """The oracle's factors-semantics clause: carries one gold factor as an
     explicit marker (read back by the qc_factors stub in clause order)."""
     state = "holding" if when_true else "absent"

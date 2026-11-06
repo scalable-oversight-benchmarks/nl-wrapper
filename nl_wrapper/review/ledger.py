@@ -50,7 +50,7 @@ def split_md(entries, line, empty="- none"):
     return out
 
 
-def _not_a_defect(check, f):
+def not_a_defect(check, f):
     """Warnings the independent reviews and the pipeline agree are not
     defects (D-60), kept out of the ledger: an
     observation that repeats its claim's words but names its own
@@ -72,7 +72,7 @@ def findings_list(d, qc_final):
     out = []
 
     def add(check, f, status):
-        if _not_a_defect(check, f):
+        if not_a_defect(check, f):
             return
         if isinstance(f, dict):
             note = (f.get("note") or f.get("carrier") or f.get("phrase")
@@ -104,7 +104,7 @@ def findings_list(d, qc_final):
                         "status": "residual", "items": [str(ident)],
                         "note": f"no {group} text was ever written",
                         "record_only": False})
-    return _tidy_ledger(out)
+    return tidy_ledger(out)
 
 
 #: words a shared phrase may consist of without being a finding: the scale
@@ -120,7 +120,7 @@ _SCALE_WORDS = frozenset(
 _SHARED_RE = re.compile(r"share the wording '([^']*)'")
 
 
-def _tidy_ledger(entries):
+def tidy_ledger(entries):
     """Drop the variety warnings whose shared phrase is only scale wording
     (D-60), then fold every remaining WARNING of one check into one entry,
     and renumber."""

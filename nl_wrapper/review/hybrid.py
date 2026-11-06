@@ -210,7 +210,7 @@ def _escalate(editing, cold, merged):
     return out
 
 
-def _settle_disputes(result, rec):
+def settle_disputes(result, rec):
     """After the confirmation: a disputed finding confirmed at critical or
     major keeps the edit; otherwise its editing-review edit comes back (and
     the confirmation's severity, or the editing review's when not real)."""
@@ -275,7 +275,7 @@ def hybrid_step1(st, doc, plist, leg, cold=None):
             rec["severity_disputes"] = _escalate(editing, cold, merged)
     result = editing.model_copy(update={"findings": [*editing.findings, *added]})
     rec["confirmation"] = confirm_findings(st, doc, result.findings, workers=d.workers)
-    _settle_disputes(result, rec)
+    settle_disputes(result, rec)
     conf = rec["confirmation"]
     moved = sum(1 for c in conf.values() if c["real"] and c["severity"] != c["severity_before"])
     st.say(f"review confirmation: {sum(c['real'] for c in conf.values())} of {len(conf)} "

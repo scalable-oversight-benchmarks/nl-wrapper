@@ -231,7 +231,7 @@ def _coerce(f, value, where):
 
 def toml_value(v):
     """`v` as a TOML value (strings escaped, lists and tables inline): the
-    other side of `_parse_value`, for `section.key=value` overrides built in
+    other side of `parse_value`, for `section.key=value` overrides built in
     code (cleanup E26: a path with `"` or `\\` broke an f-string)."""
     if isinstance(v, bool):
         return "true" if v else "false"
@@ -252,7 +252,7 @@ def override(key, value):
     return f"{key}={toml_value(value)}"
 
 
-def _parse_value(text):
+def parse_value(text):
     """A `--set` value: TOML syntax when it parses (numbers, booleans,
     lists, quoted strings), else the bare string."""
     import tomllib
@@ -310,7 +310,7 @@ def load(path=None, overrides=(), base=None):
             continue
         k, v = item.split("=", 1)
         sec, key = k.strip().split(".", 1)
-        data.setdefault(sec, {})[key] = _parse_value(v.strip())
+        data.setdefault(sec, {})[key] = parse_value(v.strip())
     sections = {f.name for f in dataclasses.fields(cfg)}
     for sec, values in data.items():
         section = getattr(cfg, sec) if sec in sections else None

@@ -453,9 +453,9 @@ def test_constituent_template(op, leak):
 def test_counted_operators_are_gone_from_every_prompt():
     # ruling 2026-10-12: definitions are logical AND / OR only
     from nl_wrapper import annotate
-    for text in (reasons.CONSTITUENT_SYSTEM, annotate.context._conj_rule("and"),
-                 annotate.context._conj_rule("or"), annotate.context._part_role("and"),
-                 annotate.context._part_role("or")):
+    for text in (reasons.CONSTITUENT_SYSTEM, annotate.context.conj_rule("and"),
+                 annotate.context.conj_rule("or"), annotate.context.part_role("and"),
+                 annotate.context.part_role("or")):
         assert not re.search(r"at_least|at_most|exactly k|COUNT", text), text
 
 
@@ -709,17 +709,17 @@ def test_every_limit_is_enforced_at_4_40():
     (err,) = reasons.clause_errors(("a", "b"), [("if_true", _words(41))])
     assert "want 8-30" in err
     assert reasons.clause_errors(("a", "b"), [("if_true", _words(3))])
-    ok = reasons.evidence._evidence_ok(_words(38), "the record raises the odds " + _words(30),
+    ok = reasons.evidence.evidence_ok(_words(38), "the record raises the odds " + _words(30),
                               "an unrelated claim", source="a clerk")
     assert ok == []
-    errs = reasons.evidence._evidence_ok(_words(41), "the record raises the odds", "x",
+    errs = reasons.evidence.evidence_ok(_words(41), "the record raises the odds", "x",
                                 source="a clerk")
     assert any("want 8-30" in e for e in errs)
     assert annotate.prop_error(_words(40), min_words=8, max_words=30) is None
     assert "want 8-30" in annotate.prop_error(_words(41), min_words=8, max_words=30)
     assert annotate.prop_error(_words(4), min_words=8, max_words=30) is None
     # evidence validation names the effect-clause problem
-    errs = reasons.evidence._evidence_ok("A clerk logged the cargo at the quay", "raises the odds",
+    errs = reasons.evidence.evidence_ok("A clerk logged the cargo at the quay", "raises the odds",
                                 "x", source="a clerk")
     assert any(e.startswith("effect has no subject") for e in errs)
 

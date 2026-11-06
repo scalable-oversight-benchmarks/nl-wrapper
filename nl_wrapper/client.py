@@ -230,7 +230,7 @@ def _thinking_text(agent):
         return ""
 
 
-def _repair_structured(schema: Type, err: Exception):
+def repair_structured(schema: Type, err: Exception):
     """Deterministic salvage of an orchestral ``StructuredOutputError``.
 
     orchestral's forced-tool structured path (used on Claude) occasionally gets
@@ -503,7 +503,7 @@ class LLMClient:
             # unbounded per-item spend.
             self._log_structured_failure(kind, system, user,
                                          holder.get("agent"), e)
-            out = _repair_structured(schema, e)
+            out = repair_structured(schema, e)
             mode = "api-repaired"      # payload salvaged locally
             retries = 0
             while out is None:
@@ -533,7 +533,7 @@ class LLMClient:
                     e = e2
                     self._log_structured_failure(kind, system, amended,
                                                  holder.get("agent"), e2)
-                    out = _repair_structured(schema, e2)
+                    out = repair_structured(schema, e2)
                     mode = "api-repaired"
         agent = holder["agent"]
         self._accrue(agent)

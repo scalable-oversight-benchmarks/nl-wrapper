@@ -8,7 +8,7 @@ texts), the topic and hypothesis framing, and the checks' state: the
 fingerprint each item was last judged on, each check phase's rounds and
 the QC report so far. A resume regenerates only what is missing and
 re-judges only what is not signed off against its current text
-(`_write_checkpoint`).
+(`write_checkpoint`).
 """
 import json
 import os
@@ -32,7 +32,7 @@ class PhaseRounds(TypedDict, total=False):
 
 
 class CheckpointData(TypedDict):
-    """`decoration_checkpoint.json` (version 2), as `_write_checkpoint`
+    """`decoration_checkpoint.json` (version 2), as `write_checkpoint`
     writes it. Tuples inside `judged`, `seen` and `report` are tagged
     `{"__t__": [...]}` so they round-trip."""
     version: int              # CHECKPOINT_VERSION
@@ -81,7 +81,7 @@ def _judged_dump(judged):
             for check, items in (judged or {}).items()}
 
 
-def _judged_load(data):
+def judged_load(data):
     return {check: {_lists_to_tuples(k): _lists_to_tuples(v) for k, v in items}
             for check, items in (data or {}).items()}
 
@@ -99,7 +99,7 @@ GENERATED = "stage2.generated"
 #: (a check phase's round labels: `stage2.point`)
 
 
-def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
+def write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
                       relations, blurbs, extras=None):
     """`annotations` is {claim: text} (the hypothesis excluded). `extras`:
     the 1.x text families — {"evidence_texts": {nid: {...}},
@@ -134,7 +134,7 @@ def _write_checkpoint(path, stage, topic, negate_hypothesis, annotations,
     os.replace(tmp, str(path))
 
 
-def _checkpoint_extras(ck):
+def checkpoint_extras(ck):
     """The persisted 1.x text families of a loaded checkpoint, keys
     restored (older checkpoints have none)."""
     gt = {}
@@ -146,9 +146,9 @@ def _checkpoint_extras(ck):
             "gate_texts": gt,
             "constituent_texts": {tuple(k.split("->", 1)): v for k, v in
                                   (ck.get("constituent_texts") or {}).items()},
-            "judged": _judged_load(ck.get("judged")),
+            "judged": judged_load(ck.get("judged")),
             # (older checkpoints have none: the decoration falls back on judged)
-            "seen": _judged_load(ck.get("seen")) if ck.get("seen") else None,
+            "seen": judged_load(ck.get("seen")) if ck.get("seen") else None,
             "phase_rounds": ck.get("phase_rounds") or {},
             "report": _lists_to_tuples(ck.get("report") or {}),
             "stage": ck.get("stage")}
@@ -172,7 +172,7 @@ def load_checkpoint(path, graph, hyp_id):
 
 
 class Checkpointer:
-    """The decoration checkpoint of one run (`_write_checkpoint`): the
+    """The decoration checkpoint of one run (`write_checkpoint`): the
     stage-1 result and the annotated claims it was made with (the same
     dict decoration repairs in place), saved after every stage that
     changes generated text; `on_point` is called with each saved stage."""
@@ -182,7 +182,7 @@ class Checkpointer:
         self.on_point = on_point
 
     def save(self, stage, relations=None, blurbs=None, extras=None):
-        _write_checkpoint(self.path, stage, self.stage1.topic,
+        write_checkpoint(self.path, stage, self.stage1.topic,
                           self.stage1.negate_hypothesis, self.annotations,
                           relations, blurbs, extras=extras)
         if self.on_point:
@@ -197,7 +197,7 @@ def preload_from(ck, reason_seed, seed_gl):
         return {"relations": {tuple(k.split("->", 1)): v
                               for k, v in (ck.get("relations") or {}).items()},
                 "blurbs": dict(ck.get("blurbs") or {}),
-                **_checkpoint_extras(ck)}
+                **checkpoint_extras(ck)}
     if reason_seed:
         return {"relations": dict(reason_seed), "blurbs": {},
                 "relation_seed_glossary": seed_gl}

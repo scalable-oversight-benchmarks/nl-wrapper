@@ -114,13 +114,13 @@ class Texts:
                                                         feedback=note, only=ks), {}))
         if not parallel:
             for key, job in jobs.items():
-                self._store_regen(key, job(), labels)
+                self.store_regen(key, job(), labels)
             return
         done = _parallel(jobs, self.workers) if jobs else {}
         for key, got in sorted(done.items(), key=lambda kv: str(kv[0])):
-            self._store_regen(key, got, labels)
+            self.store_regen(key, got, labels)
 
-    def _store_regen(self, key, got, labels):
+    def store_regen(self, key, got, labels):
         group, owner = key
         if group == "reason":
             ok = self.framed(got, f"{labels['reason']} for {owner}")
@@ -410,7 +410,7 @@ class Texts:
             self.lines.append(f"constituent text: {len(self.constituent_texts)} "
                               f"of {len(conj_keys)} parts")
 
-    def _set_text(self, key, text):
+    def restore_text(self, key, text):
         group, ident = key
         if group == "prop":
             self.annotations[ident] = text

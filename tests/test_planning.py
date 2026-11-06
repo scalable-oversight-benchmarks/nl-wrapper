@@ -55,9 +55,9 @@ from nl_wrapper.stage1.prompts import BRANCH_SYSTEM, ENTRY_AUDIT_SYSTEM, SHAPE_A
 from nl_wrapper.stage1.replan import (
     DEF_TRIED,
     PAIR_TRIES,
-    _finding_keys,
-    _links_line,
     assign_changes,
+    finding_keys,
+    links_line,
     plan_feedback,
     rejected_lessons,
 )
@@ -1324,7 +1324,7 @@ def test_an_entry_that_borrows_a_linked_entrys_fact_is_a_finding():
         LLMClient(mock=stub), sk, "rc", plan, "entries")
     assert [(x.where, x.other, x.kind) for x in links] == [("a1", "a2", "borrowed")]
     found = _found(broken_links=links)
-    assert ("borrow", "a1", "a2") in _finding_keys(found)
+    assert ("borrow", "a1", "a2") in finding_keys(found)
     line = assign_changes(found, sk, plan)["by_slot"]["a1"][0]
     assert line.startswith("a1's entry takes for granted what a2's asserts")
     assert "must still read as possible were a2's to fail" in line
@@ -1838,10 +1838,10 @@ def test_a_rewritten_cause_sees_which_slots_below_it_are_clean():
     """A slot that holds the rewritten one as a cause and passes its check
     now is marked; one flagged in its own call, or rewritten too, is not."""
     sk, plan = slots.sketch(G), _slot_plan()
-    line = _links_line(sk, plan, "a2", {"a2"}, {"a1", "hypothesis"})
+    line = links_line(sk, plan, "a2", {"a2"}, {"a1", "hypothesis"})
     assert "brings about a1 ('the Karvel ledger'; clean now — it rests on yours" in line
-    assert "clean now" not in _links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
-    assert "clean now" not in _links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
+    assert "clean now" not in links_line(sk, plan, "a2", {"a2"}, {"hypothesis"})
+    assert "clean now" not in links_line(sk, plan, "a2", {"a2", "a1"}, {"a1"})
 
 
 def test_each_replan_starts_from_the_incumbent():
