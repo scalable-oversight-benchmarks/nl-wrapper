@@ -277,3 +277,20 @@ def test_the_console_script_and_the_example_config(capsys):
     assert callable(getattr(importlib.import_module(module), attr))
     assert runner.main([str(root / "examples" / "run.toml"), "--check"]) == 0
     assert "config ok" in capsys.readouterr().out
+
+
+def test_the_wheel_ships_every_subpackage_and_data_file():
+    """pyproject's package list finds every package directory of
+    nl_wrapper (cleanup D split it into subpackages), and its package data
+    names files that exist."""
+    import tomllib
+
+    from setuptools import find_packages
+    root = Path(__file__).resolve().parent.parent
+    cfg = tomllib.loads((root / "pyproject.toml").read_text())["tool"]["setuptools"]
+    found = set(find_packages(str(root), include=cfg["packages"]["find"]["include"]))
+    dirs = {".".join(p.parent.relative_to(root).parts)
+            for p in (root / "nl_wrapper").rglob("__init__.py")}
+    assert dirs <= found
+    for pattern in cfg["package-data"]["nl_wrapper"]:
+        assert list((root / "nl_wrapper").glob(pattern)), pattern
