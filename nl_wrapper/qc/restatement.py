@@ -271,8 +271,6 @@ EXCEPTION_GAPS = {
 NEAR_CERTAIN_BAND = 5
 
 
-ENTAILMENT_OK_BAND = DENIAL_OK_BAND = NEAR_CERTAIN_BAND   # the old names
-
 
 def entailed_halves(edge, verdict):
     """[{"half", "combination", "verdict", "circumstance"}] for each half of

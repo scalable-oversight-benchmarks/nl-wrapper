@@ -61,7 +61,8 @@ Return an entry for every listed part, keyed by the source and target ids
 exactly as given."""
 
 
-#: the AND wording, kept for readers of the old constant
+#: the AND wording as a constant: the prompt goldens pin it, and the
+#: contracts test reads it
 CONSTITUENT_SYSTEM = constituent_system("and")
 
 

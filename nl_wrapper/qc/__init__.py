@@ -170,8 +170,6 @@ from .observation import (  # noqa: F401  (the package's API)
 )
 from .restatement import (  # noqa: F401  (the package's API)
     CONSTITUTIVE_PAIR_SYSTEM,
-    DENIAL_OK_BAND,
-    ENTAILMENT_OK_BAND,
     EXCEPTION_GAPS,
     NEAR_CERTAIN_BAND,
     RESTATEMENT_SYSTEM,

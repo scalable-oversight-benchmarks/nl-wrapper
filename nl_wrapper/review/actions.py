@@ -90,7 +90,7 @@ def kind_of(name):
     return "record" if name == "record" else "unknown"
 
 
-def _has_report(st, x):
+def has_report(st, x):
     return ((st.d.graph.get("evidence") or {}).get(x) or {}).get("lr_plus") is not None
 
 
@@ -240,7 +240,7 @@ def _report_touches(_st, a):
 
 def _shift_report_target(st, a):
     it = list(a.items)
-    if len(it) == 1 and _has_report(st, it[0]):
+    if len(it) == 1 and has_report(st, it[0]):
         bi = band_index(a.to_band)
         return {} if bi is None else {("r", it[0]): bi}
     return {}

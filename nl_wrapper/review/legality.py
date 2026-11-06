@@ -2,7 +2,7 @@
 kind and size, the per-edit and cross-round limits (`check_action`,
 `check_proposal`)."""
 
-from .actions import _has_report, action_of, kind_of
+from .actions import action_of, has_report, kind_of
 from .bands import band_index, current_band, link_band, report_band
 from .catalogue import (
     BAND_NAMES,
@@ -177,7 +177,7 @@ def _across_rounds(st, a):
             return (f"{_key_label(k)} was already rewritten {h.rewrites[k]} times "
                     f"(at most {REWRITE_CAP})")
     for q in touch_keys(st, a)[1]:
-        if (q[0] == "w" and (q[1], q[2]) in st.d.emap) or (q[0] == "r" and _has_report(st, q[1])):
+        if (q[0] == "w" and (q[1], q[2]) in st.d.emap) or (q[0] == "r" and has_report(st, q[1])):
             h.bands0.setdefault(q, current_band(st, q))
     for q, to in _band_targets(st, a).items():
         b0 = h.bands0.get(q)
