@@ -701,7 +701,6 @@ call retries with backoff, and progress is checkpointed after every QC pass.
 | Tool | Use |
 |---|---|
 | `tools/generate_cg.py` | graphs from pf's generator (presets, seeds, the definition filter) |
-| `tools/probe_calibration.py` | do the band words decode back to their numbers? Synthetic, run, word and composed-text probes |
 | `tools/measure_ranking.py` | does a claim's strongest link read strongest? |
 | `tools/measure_calibration.py` | judged-versus-gold calibration of one run's QC calls |
 | `tools/plan_fidelity.py` | on a completed run: which claims left their stage-1 plan entry, when (annotation or a repair) and what called for it (plan notes, repair findings) |

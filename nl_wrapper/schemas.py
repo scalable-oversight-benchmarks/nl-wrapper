@@ -333,14 +333,6 @@ class FactorEstimate(BaseModel):
     reasoning: str = ""
 
 
-class EvidenceEstimate(BaseModel):
-    """The evidence gate's answer for a report whose outcome is not known:
-    the two row probabilities the text conveys."""
-    p_if: float             # P(observation | claim true)
-    p_if_not: float         # P(observation | claim false)
-    reasoning: str = ""
-
-
 class EvidenceFactorEstimate(BaseModel):
     """The evidence gate's answer for a report ON FILE (observed): the one
     odds multiplier the text conveys the fact applies to the claim."""
