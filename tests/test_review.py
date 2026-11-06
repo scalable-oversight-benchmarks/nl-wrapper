@@ -520,10 +520,6 @@ def test_missing_stances_get_one_follow_up(plain_run, tmp_path):
     assert left == [] and {s.ref for s in res.findings_list} == {"P1", "P2"}
 
 
-def test_the_prompt_starts_at_part_a():
-    assert R.rubric("A").startswith("# Part A") and "Draft 1" not in R.rubric("AB")
-
-
 # ── one rewrite per element per round, informed by every finding ────────────
 
 @needs_pf

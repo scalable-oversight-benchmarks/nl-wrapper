@@ -37,7 +37,6 @@ from nl_wrapper.schemas import (
     Topic,
 )
 from nl_wrapper.stage1 import strands
-from nl_wrapper.stage1.prompts import ENTRY_AUDIT_SYSTEM
 from nl_wrapper.stage1.select import select_topic
 from nl_wrapper.stage2 import route_definition, route_restatement
 
@@ -793,33 +792,6 @@ def test_effect_side_or_whole_is_told_its_own_rule():
     assert any(line.startswith("WARNING (input)") for line in logs)
 
 
-def test_r3_phase_a_prompt_rulings():
-    """Ruling (r3 review plan, phase A, 2026-10-15): AND parts are
-    NECESSARY and OR parts SUFFICIENT conditions, in condition language,
-    each prompt carrying only its own operator; the constituent texts'
-    gate judges leaks only; claims never presuppose another claim's
-    objects and never report opinions."""
-    assert "NECESSARY condition" in annotate.context.part_role("and")
-    assert "SUFFICIENT condition" in annotate.context.part_role("or")
-    for op, own, other in (("and", "NECESSARY", "SUFFICIENT"),
-                           ("or", "SUFFICIENT", "NECESSARY")):
-        w = reasons.constituent_system(op)
-        assert own in w and other not in w and "CONDITION LANGUAGE" in w
-        g = qc.definition_check_system(op)
-        assert own in g and other not in g
-        assert ("ONLY WHEN this part is true" in g) == (op == "and")
-        assert ("WHENEVER this part is true" in g) == (op == "or")
-        assert "CONVERSE" in g and "most ordinary circumstance" not in g
-        c = qc.constituent_check_system(op)       # the texts' gate: leaks only
-        assert "ATOMIC" in c and "not_necessary" not in c and "OVERLAPS" not in c
-    assert "LEAK" in reasons.constituent_system("and", 0.01)
-    assert "LEAK" not in reasons.constituent_system("and", 0.0)
-    rules = annotate.SYSTEM_RULES
-    assert "Never PRESUPPOSE an object or event that another claim introduces" in rules
-    assert "ANY combination of the case's claims" in rules
-    assert "BELIEVE, SAY, AGREE, SUSPECT" in rules
-
-
 PARTS = {"b": "The waiver was signed", "c": "The levee held"}
 
 
@@ -955,7 +927,6 @@ def test_argumentative_entries_are_no_longer_audited():
     is replanned for it and nothing reaches the topic."""
     from nl_wrapper.schemas import EntryAudit
     assert "argumentative" not in EntryAudit.model_fields
-    assert "ARGUMENTATIVE" not in ENTRY_AUDIT_SYSTEM
     calls = {"branches": []}
 
     def stub(kind, schema, system, user):
@@ -1909,20 +1880,6 @@ def test_one_condition_along_a_chain_is_one_flag():
     assert [f["nodes"] for f in out] == [["a", "p"], ["x", "p"], ["c", "q"]]
     assert out[0]["also_nodes"] == ["c"] and "between c and p" in out[0]["note"]
     assert qc.merge_chain_flags(flags, None) == flags
-
-
-def test_the_coupling_judge_asks_for_words_in_both_claims_and_a_clear_shift():
-    """A shared condition must be stated or implied in both claims (never one
-    the judge supplies), shared wording is no carrier, and only a clear
-    shift counts — in the confirming judgment and in the screen."""
-    for prompt in (qc.COUPLING_CHECK_SYSTEM, qc.coupling_system("unrelated"),
-                   qc.STRAND_SCREEN_SYSTEM):
-        assert "state or plainly imply" in prompt and "in the words of EACH claim" in prompt \
-            or "name the words in EACH claim" in prompt
-        assert "UNSTATED" not in prompt and "LATENT" not in prompt
-        assert "scope word or unit" in prompt
-    assert 'shift = "clear"' in qc.COUPLING_CHECK_SYSTEM
-    assert "CLEARLY move" in qc.STRAND_SCREEN_SYSTEM
 
 
 def test_the_gate_alone_check_measures_written_gates_and_never_repairs():

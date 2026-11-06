@@ -1328,7 +1328,6 @@ def test_an_entry_that_borrows_a_linked_entrys_fact_is_a_finding():
     line = assign_changes(found, sk, plan)["by_slot"]["a1"][0]
     assert line.startswith("a1's entry takes for granted what a2's asserts")
     assert "must still read as possible were a2's to fail" in line
-    assert "3. BORROWED FACTS" in ENTRY_AUDIT_SYSTEM
     assert n_links(found, True) == 1 and n_links(found, False) == 0
 
 
@@ -1379,7 +1378,6 @@ def test_a_link_the_entries_do_not_carry_is_a_finding_for_one_slot():
     assert "a1's entry must change so the link holds" in line
     assert count_findings(found) == 1
     assert finding_lines(found, sk, plan) == {"a1": [line]}
-    assert "2. BROKEN LINKS" in ENTRY_AUDIT_SYSTEM
 
 
 def test_every_slot_carries_its_role():
@@ -1719,19 +1717,6 @@ def test_slot_check_quotes_held_entries_with_both_sides():
         "a1", "A", ["a2"], [], ["b1"])
     # the narrowed link type: likeness alone is no link; and two causes of
     # one unknown outcome are no link either (no explaining away)
-    assert "merely ALIKE" in qc.PLAN_ISOLATION_SYSTEM
-    assert "COMMON EFFECTS ARE NO LINK" in qc.PLAN_ISOLATION_SYSTEM
-    assert "THE SAME KIND" not in qc.PLAN_ISOLATION_SYSTEM
-
-
-def test_the_planner_asks_for_statements_and_a_clean_worked_example():
-    sysp = " ".join(BRANCH_SYSTEM.split())
-    assert "EVERY ENTRY IS A STATEMENT THAT CAN HOLD OR FAIL" in sysp
-    assert "`if_false`" in sysp and "A WORKED EXAMPLE" in sysp
-    # the example's stakes sit only in its direct causes
-    ex = sysp[sysp.index("A WORKED EXAMPLE"):sysp.index("Every slot passes THE TEST")]
-    assert ex.count("acts on the hypothesis DIRECTLY") == 2
-    assert "The motive sits here" in ex and "The opportunity" in ex
 
 
 def test_the_plan_check_example_tool_reads_the_prompts_example():

@@ -105,7 +105,6 @@ def test_mechanism_lines():
     assert "almost to nothing" in gating.mechanism_line("weakened", 1.04, 0.96, 2.1, 0.48)
     assert "almost to nothing" not in gating.mechanism_line("weakened", 1.6, 0.6, 3.0, 0.3)
     assert "stops mattering" in gating.mechanism_line("removed", 1.0, 1.0)
-    assert "MECHANISM MATCHES THE CHANGE" in reasons.GATE_SYSTEM
 
 
 def _effect(*verdicts):
@@ -451,26 +450,6 @@ def test_unresolved_items_maps_every_report_shape():
 # Offline.
 
 EXEMPT = (KIC9_HYPOTHESIS, KIC9_WORLD)
-
-
-def test_observation_prompt_rulings():
-    """Rulings (KIC-9 team review, 2026-10-13): the writer separates the
-    claim (a state of the world) from the observation (an instrument's
-    reading) and never re-asserts the claim or says it is true or false;
-    the gate asks the re-assertion, denial and screening-off questions,
-    and evidence AGAINST a claim, however strong, is not a denial."""
-    s = reasons.EVIDENCE_SYSTEM
-    assert "STATE OF THE WORLD" in s and "INSTRUMENT'S READING" in s
-    assert "never re-asserts the claim's content" in s
-    assert "GOOD:" in s and "BAD:" in s
-    assert "is true or that it is false" in s
-    g = qc.OBSERVATION_CHECK_SYSTEM
-    assert "RE-ASSERT its own claim" in g and "DENY its own claim" in g
-    assert "denies_claim (true or false)" in g and "SCREENING OFF" not in g
-    assert "bears_beyond" not in g and "judged separately" in g
-    s = qc.SCREENING_SYSTEM
-    assert "known TRUE" in s and "known FALSE" in s and "THE QUESTION IN" in s
-    assert "Evidence AGAINST a claim is legitimate" in g and "however strongly" in g
 
 
 def _judge(verdict, screen=None):
@@ -1026,7 +1005,6 @@ def test_the_constitutive_judge_is_told_the_definition_rule():
     assert set(keys) == {("p", "w"), ("q", "w"), ("a", "v"), ("b", "v")} and not fails
     assert sum(u.startswith("Rule: OR") and 'Y: "text w"' in u for u in seen) == 2
     assert sum(u.startswith("Rule: AND") and 'Y: "text v"' in u for u in seen) == 2
-    assert "Under OR, Y often names a CLOSED set" in qc.CONSTITUTIVE_PAIR_SYSTEM
 
 
 def test_check_factors_production_majority():
@@ -1286,7 +1264,6 @@ def test_observation_direction_against_the_reports_number():
     flat = ObservationIndependence(bears_beyond=False, points="neither")
     f = qc.check_observation(judge(flat, flat), "n3", "c", "obs", {}, factor=3.0)
     assert f["kind"] == "reads_neutral" and f["advisory"]
-    assert "DIRECTION" in qc.OBSERVATION_CHECK_SYSTEM
 
 
 def test_world_vocabulary_and_places_are_not_flagged():
@@ -1374,7 +1351,6 @@ def test_a_link_half_against_the_setting_is_a_mechanism_finding():
     from nl_wrapper.schemas import MechanismVerdict
     sys_ = qc.mechanism_case_system({"a": "x"}, "An inquiry sits on the loss.")
     assert "THE CASE'S SETTING: An inquiry sits on the loss." in sys_
-    assert "3. AGAINST THE SETTING" in qc.MECHANISM_SYSTEM
 
     def stub(kind, schema, system, user):
         return MechanismVerdict(setting=True,

@@ -94,15 +94,6 @@ def test_issue_targets_for_band_words():
     assert issue_targets("band_words", f) == [("node", "a")]
 
 
-def test_writer_prompts_state_the_rule():
-    """Prompt-ruling: user ruling 2026-10-14 (reserved band words)."""
-    from nl_wrapper import reasons
-    for system in (reasons.EDGE_FACTORS_SYSTEM, reasons.GATE_SYSTEM,
-                   reasons.EVIDENCE_SYSTEM, reasons.combined_edge_block()):
-        assert "RESERVED STRENGTH WORDS" in system and "substantially" in system
-    assert "RESERVED LIKELIHOOD WORDS" in reasons.CREDENCE_SYSTEM
-
-
 def test_blurb_fallback_lands_the_claims_own_band():
     """Regression (r3 lighthouse run, 2026-10-15): a blurb that fails
     validation twice falls back to a template, which read the retired

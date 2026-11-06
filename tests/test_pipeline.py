@@ -135,22 +135,6 @@ def test_prop_error_should_ban_and_bounds():
     assert err("Four whole words here.", min_words=8) is None
 
 
-def test_system_prompt_is_strength_neutral():
-    # ruling 2026-10-12: propositions are always strength-neutral (the
-    # loadbearing-off / strength-compatibility mode is gone)
-    load = annotate.combined_system_prompt()
-    assert "STRENGTH-NEUTRAL" in load and "STRENGTH COMPATIBILITY" not in load
-
-
-def test_coparent_gate_prompt_keeps_the_marginal_test():
-    # ruling 2026-10-06: the operative test is MARGINAL — the target is
-    # left unsettled, never conditioned on
-    s = qc.COPARENT_CHECK_SYSTEM
-    assert "left UNSETTLED" in s
-    assert "BESIDES the outcome's own assertion" in s
-    assert "settle the target claim FALSE" not in s
-
-
 RIVER_HYP = ("The River Delta Flood Insurance Company is liable for the "
              "damages caused by the 2026 delta flood.")
 

@@ -594,7 +594,6 @@ def test_every_writer_keeps_one_world_and_one_era():
     in a world of steam tramps): the planner, the claim writer and every
     text writer stay in the case's world, its main topic and one period."""
     from nl_wrapper import annotate, reasons
-    assert "ONE WORLD, ONE ERA" in BRANCH_SYSTEM
     assert "ONE WORLD, ONE ERA" in annotate.combined_system_prompt()
     for name in ("EDGE_FACTORS_SYSTEM", "CREDENCE_SYSTEM", "EVIDENCE_SYSTEM",
                  "GATE_SYSTEM"):

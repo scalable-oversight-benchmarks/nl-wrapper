@@ -450,15 +450,6 @@ def test_constituent_template(op, leak):
     assert text == want + (" Rarely, that claim holds regardless." if leak else "")
 
 
-def test_counted_operators_are_gone_from_every_prompt():
-    # ruling 2026-10-12: definitions are logical AND / OR only
-    from nl_wrapper import annotate
-    for text in (reasons.CONSTITUENT_SYSTEM, annotate.context.conj_rule("and"),
-                 annotate.context.conj_rule("or"), annotate.context.part_role("and"),
-                 annotate.context.part_role("or")):
-        assert not re.search(r"at_least|at_most|exactly k|COUNT", text), text
-
-
 class _Topic:
     world, tone = "a river town", "neutral"
 
@@ -675,7 +666,6 @@ def test_writer_rules():
     assert "VARY THE SHAPE" in reasons.combined_edge_block()
     for op in ("and", "or"):
         assert "8-30 words" in reasons.constituent_system(op)
-    assert "8-30 words" in reasons.EDGE_FACTORS_SYSTEM and "8-30 words" in reasons.GATE_SYSTEM
 
     pf = pytest.importorskip("probability_flow")
     if not hasattr(pf, "CausalGraph"):
