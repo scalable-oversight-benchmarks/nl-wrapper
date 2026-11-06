@@ -20,6 +20,7 @@ from pathlib import Path
 
 from ..handover import Stage1Result
 from ..schemas import BranchPlan, PlanFlag, Topic
+from ..util import natural_key
 from ..util import trunc as _trunc
 from . import slots, topics
 from .check import audit_plan, check_plan
@@ -141,7 +142,7 @@ class _PlanRun:
         shape = [PlanFlag(**x) for x in sh["found"]]
         if sh["stage"] == "checked":
             fb, allowed, strands = shape_feedback(shape, self.plan, self.sk)
-            sh["shaped"]["strands"] = sorted(strands, key=slots.natural_key)
+            sh["shaped"]["strands"] = sorted(strands, key=natural_key)
             self.say(f"shape replan started: {len(strands)} strand(s) rethought — "
                      f"{len(allowed)} slot(s); every other entry kept")
             t0 = time.monotonic()
@@ -261,8 +262,8 @@ class _PlanRun:
             + (f"; {len(asg['exhausted'])} pair(s) out of tries, left as "
                f"plan notes" if asg["exhausted"] else "")
             + " — every other entry kept")
-        rounds[-1]["changed_slots"] = sorted(allowed, key=slots.natural_key)
-        rounds[-1]["edited_slots"] = sorted(asg.get("edit") or (), key=slots.natural_key)
+        rounds[-1]["changed_slots"] = sorted(allowed, key=natural_key)
+        rounds[-1]["edited_slots"] = sorted(asg.get("edit") or (), key=natural_key)
         rounds[-1]["exhausted"] = len(asg["exhausted"])
         t0 = time.monotonic()
         self.plan = self.ask(feedback=fb, previous=plan, allowed=allowed,
@@ -375,11 +376,11 @@ def _check_topic_fits(topic, graph):
     if have != want:
         raise ValueError(
             "the topic does not fit this graph: "
-            + (f"no planned entry for {', '.join(sorted(want - have, key=slots.natural_key))}"
+            + (f"no planned entry for {', '.join(sorted(want - have, key=natural_key))}"
                if want - have else "")
             + ("; " if want - have and have - want else "")
             + (f"entries for slots it does not have: "
-               f"{', '.join(sorted(have - want, key=slots.natural_key))}"
+               f"{', '.join(sorted(have - want, key=natural_key))}"
                if have - want else ""))
 
 

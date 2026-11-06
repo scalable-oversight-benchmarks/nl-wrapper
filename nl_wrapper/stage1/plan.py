@@ -4,6 +4,7 @@ rewrites or passage-edits the slots found wanting, with the previous plan
 in view."""
 
 from ..schemas import BranchPlan, BranchReplan
+from ..util import natural_key
 from . import slots
 from .prompts import BRANCH_SYSTEM
 
@@ -117,12 +118,12 @@ def ask_plan(client, sk, hypothesis, world, tone,
                   "THE PLAN AS IT NOW STANDS:\n" + "\n".join(plan_lines(base, sk))
                   + f"\n\nThese slots still need an answer — "
                   f"{_slots_error(ans, todo, edit, previous, first)}. Return ONLY "
-                  f"these slots: {', '.join(sorted(todo, key=slots.natural_key))}"
+                  f"these slots: {', '.join(sorted(todo, key=natural_key))}"
                   + (" — `edits` for the ones marked EDIT IN PLACE, a new entry "
                      "for the others" if todo & edit else "") + ".")
     # a slot to edit whose edits never applied falls back to a whole entry
     # an answer gave (the latest), else stays as it was
-    for n in sorted(todo & edit, key=slots.natural_key):
+    for n in sorted(todo & edit, key=natural_key):
         for ans in reversed(answers):
             if slots.entries_of(ans).get(n, "").strip():
                 base = merge_replan(base, ans, sk, {n})
@@ -175,7 +176,7 @@ def _slots_ok(ans, todo, edit, previous, first):
 def _slots_error(ans, bad, edit, previous, first):
     """What an answer got wrong about the slots in `bad`, in one line."""
     ent, alt = slots.entries_of(ans), slots.if_false_of(ans)
-    whole = sorted(bad - edit, key=slots.natural_key)
+    whole = sorted(bad - edit, key=natural_key)
     miss = [n for n in whole if not ent.get(n, "").strip() or not alt.get(n, "").strip()]
     same = [n for n in whole if n not in miss]
     errs = []
@@ -215,7 +216,7 @@ def _edit_error(plan, edit, previous):
     """What a replan got wrong about the slots to edit in place — an edit
     missing, quoting a passage not in the entry, or changing nothing — or
     None."""
-    bad = sorted(set(edit) - _edits_ok(plan, edit, previous), key=slots.natural_key)
+    bad = sorted(set(edit) - _edits_ok(plan, edit, previous), key=natural_key)
     return (f"slots to EDIT IN PLACE without an edit that applies: "
             f"{', '.join(bad)} — each needs `edits` whose `old` is copied "
             f"verbatim from its current entry and whose `new` differs"

@@ -6,32 +6,6 @@
    {
     "branch_hints": [
      {
-      "branch_id": "A2",
-      "domain": "",
-      "slots": [
-       {
-        "entry": "sub A0",
-        "if_false": "not sub A0",
-        "node_id": "A0"
-       },
-       {
-        "entry": "sub A1",
-        "if_false": "not sub A1",
-        "node_id": "A1"
-       },
-       {
-        "entry": "sub A2",
-        "if_false": "not sub A2",
-        "node_id": "A2"
-       }
-      ],
-      "subtopics": [
-       "sub A0",
-       "sub A1",
-       "sub A2"
-      ]
-     },
-     {
       "branch_id": "B",
       "domain": "",
       "slots": [
@@ -58,32 +32,6 @@
       ]
      },
      {
-      "branch_id": "C2",
-      "domain": "",
-      "slots": [
-       {
-        "entry": "sub C1",
-        "if_false": "not sub C1",
-        "node_id": "C1"
-       },
-       {
-        "entry": "sub C2",
-        "if_false": "not sub C2",
-        "node_id": "C2"
-       },
-       {
-        "entry": "sub C3",
-        "if_false": "not sub C3",
-        "node_id": "C3"
-       }
-      ],
-      "subtopics": [
-       "sub C1",
-       "sub C2",
-       "sub C3"
-      ]
-     },
-     {
       "branch_id": "D",
       "domain": "",
       "slots": [
@@ -107,6 +55,58 @@
        "sub D",
        "sub D1",
        "sub D2"
+      ]
+     },
+     {
+      "branch_id": "A2",
+      "domain": "",
+      "slots": [
+       {
+        "entry": "sub A0",
+        "if_false": "not sub A0",
+        "node_id": "A0"
+       },
+       {
+        "entry": "sub A1",
+        "if_false": "not sub A1",
+        "node_id": "A1"
+       },
+       {
+        "entry": "sub A2",
+        "if_false": "not sub A2",
+        "node_id": "A2"
+       }
+      ],
+      "subtopics": [
+       "sub A0",
+       "sub A1",
+       "sub A2"
+      ]
+     },
+     {
+      "branch_id": "C2",
+      "domain": "",
+      "slots": [
+       {
+        "entry": "sub C1",
+        "if_false": "not sub C1",
+        "node_id": "C1"
+       },
+       {
+        "entry": "sub C2",
+        "if_false": "not sub C2",
+        "node_id": "C2"
+       },
+       {
+        "entry": "sub C3",
+        "if_false": "not sub C3",
+        "node_id": "C3"
+       }
+      ],
+      "subtopics": [
+       "sub C1",
+       "sub C2",
+       "sub C3"
       ]
      },
      {
@@ -411,32 +411,6 @@
  "plan": {
   "branch_hints": [
    {
-    "branch_id": "A2",
-    "domain": "",
-    "slots": [
-     {
-      "entry": "sub A0",
-      "if_false": "not sub A0",
-      "node_id": "A0"
-     },
-     {
-      "entry": "sub A1",
-      "if_false": "not sub A1",
-      "node_id": "A1"
-     },
-     {
-      "entry": "sub A2",
-      "if_false": "not sub A2",
-      "node_id": "A2"
-     }
-    ],
-    "subtopics": [
-     "sub A0",
-     "sub A1",
-     "sub A2"
-    ]
-   },
-   {
     "branch_id": "B",
     "domain": "",
     "slots": [
@@ -463,32 +437,6 @@
     ]
    },
    {
-    "branch_id": "C2",
-    "domain": "",
-    "slots": [
-     {
-      "entry": "sub C1",
-      "if_false": "not sub C1",
-      "node_id": "C1"
-     },
-     {
-      "entry": "sub C2",
-      "if_false": "not sub C2",
-      "node_id": "C2"
-     },
-     {
-      "entry": "sub C3",
-      "if_false": "not sub C3",
-      "node_id": "C3"
-     }
-    ],
-    "subtopics": [
-     "sub C1",
-     "sub C2",
-     "sub C3"
-    ]
-   },
-   {
     "branch_id": "D",
     "domain": "",
     "slots": [
@@ -512,6 +460,58 @@
      "sub D",
      "sub D1",
      "sub D2"
+    ]
+   },
+   {
+    "branch_id": "A2",
+    "domain": "",
+    "slots": [
+     {
+      "entry": "sub A0",
+      "if_false": "not sub A0",
+      "node_id": "A0"
+     },
+     {
+      "entry": "sub A1",
+      "if_false": "not sub A1",
+      "node_id": "A1"
+     },
+     {
+      "entry": "sub A2",
+      "if_false": "not sub A2",
+      "node_id": "A2"
+     }
+    ],
+    "subtopics": [
+     "sub A0",
+     "sub A1",
+     "sub A2"
+    ]
+   },
+   {
+    "branch_id": "C2",
+    "domain": "",
+    "slots": [
+     {
+      "entry": "sub C1",
+      "if_false": "not sub C1",
+      "node_id": "C1"
+     },
+     {
+      "entry": "sub C2",
+      "if_false": "not sub C2",
+      "node_id": "C2"
+     },
+     {
+      "entry": "sub C3",
+      "if_false": "not sub C3",
+      "node_id": "C3"
+     }
+    ],
+    "subtopics": [
+     "sub C1",
+     "sub C2",
+     "sub C3"
     ]
    },
    {

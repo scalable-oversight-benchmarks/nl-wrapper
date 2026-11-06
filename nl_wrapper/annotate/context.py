@@ -474,8 +474,8 @@ def strand_lines(graph, nid, topic):
     one guideline it writes from — and which claims share its strand: the
     only ones it may share an invented name with (STRAND-LOCAL
     INVENTIONS). No strand map and no territory (D-76)."""
-    from ..stage1.slots import natural_key
     from ..stage1.strands import strand_map
+    from ..util import natural_key
     _strands, n2s = strand_map(graph, topic)
     lab, mates = n2s.get(nid), set()
     if lab is not None:

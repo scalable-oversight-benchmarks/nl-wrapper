@@ -1,5 +1,6 @@
 """Stage 1's working state, saved after every step (crash survival)."""
 
+from ..util import natural_key
 from . import slots
 
 
@@ -73,7 +74,7 @@ class PlanState:
         sk = slots.sketch(graph)
         return {"hypothesis": sk["hyp"],
                 "slots": sorted((n for s in sk["strands"] + sk["gates"]
-                                 for n in s["slots"]), key=slots.natural_key)}
+                                 for n in s["slots"]), key=natural_key)}
 
     def save(self):
         if not self.path:

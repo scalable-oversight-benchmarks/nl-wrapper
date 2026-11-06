@@ -128,3 +128,10 @@ def trunc(s, n=90):
     """One-line, whitespace-collapsed preview of `s`, at most `n` chars."""
     s = " ".join(str(s).split())
     return s if len(s) <= n else s[:n - 1] + "…"
+
+
+def natural_key(n):
+    """The one sort order for ids (ruling Q5): by the number the id's digits
+    make, then the id itself — the order the prompts list claims in."""
+    digits = "".join(ch for ch in str(n) if ch.isdigit())
+    return (int(digits) if digits else 0, str(n))

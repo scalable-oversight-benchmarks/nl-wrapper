@@ -795,8 +795,9 @@ def test_the_claim_order_covers_both_sides_once():
     # the strands: cause strands first, then the effect strands
     bs = S.top_level_branches(GRAPH)
     sides = [(b["branch_id"], b["side"]) for b in bs]
-    assert sides[:4] == [("node-1", "up"), ("node-14", "up"),
-                         ("node-6", "up"), ("node-9", "up")]
+    # in id order (ruling Q5: `util.natural_key`, the prompts' order)
+    assert sides[:4] == [("node-1", "up"), ("node-6", "up"),
+                         ("node-9", "up"), ("node-14", "up")]
     assert sides[4:] == [("node-20", "down"), ("node-24", "down")]
     d = {b["branch_id"]: b for b in bs}
     assert d["node-20"]["cone"] == {"node-20", "node-21", "node-22"}

@@ -6,15 +6,10 @@ Built on pf_core (the package's d-separation and cone helpers). Nothing
 here calls a model.
 """
 import heapq
-import re
 from collections import deque
 
 from .. import pf_core
-
-
-def _nat(nid):
-    m = re.match(r"([a-zA-Z]*)(\d+)$", nid)
-    return (m.group(1), int(m.group(2))) if m else (nid, 0)
+from ..util import natural_key
 
 
 def _traversal_edges(graph):
@@ -69,15 +64,15 @@ def cluster_strands(graph):
         main.setdefault(tag, set()).add(nid)
     out = []
     for tag, cone in main.items():
-        heads = sorted((cone & parents_h) | (cone & children_h), key=_nat)
+        heads = sorted((cone & parents_h) | (cone & children_h), key=natural_key)
         if not heads:
-            heads = sorted(cone, key=_nat)
+            heads = sorted(cone, key=natural_key)
         up, down = bool(cone & parents_h), bool(cone & children_h)
         side = "up" if up and not down else "down" if down and not up else "mixed"
-        out.append({"branch_id": min(heads, key=_nat), "heads": heads,
+        out.append({"branch_id": min(heads, key=natural_key), "heads": heads,
                     "cone": set(cone), "depth": len(cone), "side": side,
                     "cluster": tag})
-    return sorted(out, key=lambda b: (_SIDE_ORDER[b["side"]], _nat(b["branch_id"])))
+    return sorted(out, key=lambda b: (_SIDE_ORDER[b["side"]], natural_key(b["branch_id"])))
 
 
 def top_level_branches(graph):
@@ -103,8 +98,8 @@ def top_level_branches(graph):
         for h in g:
             cone |= pf_core.collect_branch_nids(h, edges, all_ids)
         cone.discard(hyp)
-        up.append({"branch_id": min(g, key=_nat),
-                   "heads": sorted(g, key=_nat),
+        up.append({"branch_id": min(g, key=natural_key),
+                   "heads": sorted(g, key=natural_key),
                    "cone": cone, "depth": len(cone), "side": "up"})
     # a side effect (an outcome hanging off a cause-side claim, no path into
     # the hypothesis) belongs to the strand of the claim it hangs off, with
@@ -119,11 +114,11 @@ def top_level_branches(graph):
         cone = set()
         for h in g:
             cone |= pf_core.downstream_cone(h, edges, all_ids, hyp)
-        down.append({"branch_id": min(g, key=_nat),
-                     "heads": sorted(g, key=_nat),
+        down.append({"branch_id": min(g, key=natural_key),
+                     "heads": sorted(g, key=natural_key),
                      "cone": cone, "depth": len(cone), "side": "down"})
-    return (sorted(up, key=lambda b: _nat(b["branch_id"]))
-            + sorted(down, key=lambda b: _nat(b["branch_id"])))
+    return (sorted(up, key=lambda b: natural_key(b["branch_id"]))
+            + sorted(down, key=lambda b: natural_key(b["branch_id"])))
 
 
 def narrators(graph):
@@ -181,7 +176,7 @@ def claim_strands(graph):
             pending.remove((uc, host))
             progress = True
         if not progress:                    # gates gating each other: by id
-            uc, host = min(pending, key=lambda p: _nat(p[0]))
+            uc, host = min(pending, key=lambda p: natural_key(p[0]))
             key = strand_of.get(host, (len(strand_of),)) + (len(placed) + 1,)
             for nid in clusters[uc]:
                 if nid != hyp:
@@ -272,7 +267,7 @@ def claim_order(graph):
     far = len(graph["nodes"]) + 1
 
     def key(n):
-        return (strand_of.get(n, (far,)), dist.get(n, far), _nat(n), n)
+        return (strand_of.get(n, (far,)), dist.get(n, far), natural_key(n), n)
 
     order = [hyp] if hyp is not None else []
     placed = set(order)

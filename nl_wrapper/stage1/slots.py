@@ -7,12 +7,8 @@ writes one entry per slot against it; the plan check judges the entries
 against the same contexts. Pure graph code: no model calls."""
 from .. import gating, pf_core
 from .. import qc as qc_checks
+from ..util import natural_key
 from . import structure
-
-
-def natural_key(n):
-    digits = "".join(ch for ch in str(n) if ch.isdigit())
-    return (int(digits) if digits else 0, str(n))
 
 
 def gate_strand_label(edge_key):

@@ -4,7 +4,7 @@ import json
 
 from .. import causal_graph, review_issues
 from .. import layout as L
-from ..stage1 import slots
+from ..util import natural_key
 from .catalogue import RECORD_ONLY_CATEGORIES
 from .hybrid import confirmation_note
 from .ledger import counts_text, item_label, severity_counts, split_md
@@ -249,7 +249,7 @@ def render_summary_md(s, title="Review summary: the findings still standing"):
                   *rounds_table_md(s["rounds"]), ""]
         if s.get("plan_entries"):
             lines += [f"Plan entries replaced by the review: "
-                      f"{', '.join(sorted(s['plan_entries'], key=slots.natural_key))}", ""]
+                      f"{', '.join(sorted(s['plan_entries'], key=natural_key))}", ""]
     lines += ["## The last cold review of the reviewed graph (rubric Part A, no pipeline "
               f"findings): {counts_text(s['cold_review'])}", ""]
     conf = s.get("cold_confirmation") or {}

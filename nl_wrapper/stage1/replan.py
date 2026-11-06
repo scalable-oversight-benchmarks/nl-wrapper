@@ -2,6 +2,7 @@
 (`assign_changes`), the per-slot history and the lessons of rejected
 replans, and the feedback the replan call reads."""
 
+from ..util import natural_key
 from . import slots
 from .findings import (
     argument_slot,
@@ -147,7 +148,7 @@ def _cover(split, chosen, own, below):
                 count[n] = count.get(n, 0) + 1
         busy = set(chosen.values())
         pick = min(count, key=lambda n: (n not in busy, -count[n], n not in own,
-                                         below(n), -slots.natural_key(n)[0]))
+                                         below(n), -natural_key(n)[0]))
         for key in [k for k in split if pick in k[1:]]:
             chosen[key] = pick
             split.remove(key)
@@ -224,7 +225,7 @@ def _links_line(sk, plan, n, rewritten, clean=frozenset()):
 
     def show(xs, below=False):
         out = []
-        for x in sorted(xs, key=slots.natural_key):
+        for x in sorted(xs, key=natural_key):
             tag = (f"; {CLEAN_TAG}" if below and x in clean
                    and x not in rewritten else "")
             if x == hyp:
@@ -321,7 +322,7 @@ def rejected_lessons(found, plan, inc_found, inc_plan, sk, rnd):
         elif not touched:
             d = f.get("node")
             x = b if d == a else a
-            for p in sorted(set(sk["ancestors"].get(d, ())) & rewritten, key=slots.natural_key):
+            for p in sorted(set(sk["ancestors"].get(d, ())) & rewritten, key=natural_key):
                 out.setdefault(p, []).append(
                     f"with it, {name(d)} became linked to {name(x)}: {why}")
     return {n: [{"round": rnd, "key": ("rejected", n, rnd, i), "line": w, "why": w,
@@ -354,7 +355,7 @@ def shape_feedback(one_obj, plan, sk):
           "not how the same fact shows up in another register. Every other "
           "strand, gate strand and entry is kept exactly as written, whatever "
           "you return."]
-    for label in sorted(notes, key=slots.natural_key):
+    for label in sorted(notes, key=natural_key):
         fb += ["", f"[{label}]",
                *[f"    - {ln}" for ln in notes[label]], "    its slots:",
                *[f"  {slots.slot_line(sk, n)}" for n in strand_slots(sk, label)]]
@@ -402,7 +403,7 @@ def plan_feedback(findings, plan, sk, tried=None, history=None, rnd=0):
 
     def first(ln):
         return not (ln.startswith("the hypothesis / ") or " / the hypothesis:" in ln)
-    for n in sorted(by_slot, key=lambda x: (x not in with_hyp, slots.natural_key(x))):
+    for n in sorted(by_slot, key=lambda x: (x not in with_hyp, natural_key(x))):
         links = _links_line(sk, plan, n, set(by_slot), clean)
         fb += ["", f"  {n} — ROLE: {slots.role(sk, n)}",
                f"    current entry: {ent.get(n, '')!r}",
