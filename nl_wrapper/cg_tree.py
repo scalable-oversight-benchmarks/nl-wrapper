@@ -28,8 +28,8 @@ DPI = 200
 def _graph_with_ids(document):
     """The document as a pf graph whose claim variables are NAMED by their
     ids. `document` is the JSON text or dict."""
-    from .causal_graph import _pf
-    pf = _pf()
+    from .causal_graph import pf_api
+    pf = pf_api()
     from probability_flow.evidence import Evidence
     text = document if isinstance(document, str) else json.dumps(document)
     first = pf.CausalGraph.from_json(text)

@@ -92,8 +92,8 @@ def _beliefs(document):
     if not document:
         return {}, {}, {}
     try:
-        from ..causal_graph import _pf
-        pf = _pf()
+        from ..causal_graph import pf_api
+        pf = pf_api()
         from probability_flow.evidence import Evidence
         g = pf.CausalGraph.from_json(document) if isinstance(document, str) \
             else document

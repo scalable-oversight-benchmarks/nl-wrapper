@@ -595,15 +595,15 @@ def test_structure_adapters_keep_every_starting_credence():
     def fresh():
         return cg.graph_from_document(SHOWCASE.read_text())
     g = fresh()
-    c0 = cg._credences(g)
+    c0 = cg.edits._credences(g)
     cg.add_link(g, "A0", "A2", 1.5)
     cg.check_document(g)
     assert cg.edge_weight(g, "A0", "A2") == pytest.approx(1.5)
-    assert cg._credences(g) == pytest.approx(c0)
+    assert cg.edits._credences(g) == pytest.approx(c0)
     g = fresh()
     cg.remove_claim(g, "K")
     cg.check_document(g)
-    assert cg._credences(g) == pytest.approx({n: c for n, c in c0.items() if n != "K"})
+    assert cg.edits._credences(g) == pytest.approx({n: c for n, c in c0.items() if n != "K"})
 
 
 def _legal(st, t, cands):
@@ -647,7 +647,7 @@ def test_a_legal_add_edge_is_carried_out(plain_run, tmp_path):
     st = _state(plain_run, tmp_path)
     nodes = [n["id"] for n in st.d.graph["nodes"]]
     a = _legal(st, "add_edge", [(x, y) for x in nodes for y in nodes if x != y])
-    c0 = cg._credences(cg.graph_from_document(st.doc))
+    c0 = cg.edits._credences(cg.graph_from_document(st.doc))
     _mock_new_links(st)
     units, planned = _run(st, _finding(1, "major", a))
     assert planned[0].status == "pending" and len(units) == 1
@@ -656,7 +656,7 @@ def test_a_legal_add_edge_is_carried_out(plain_run, tmp_path):
     assert k in st.d.emap and st.d.relations.get(k)
     doc = R.document_text(st)
     g = cg.graph_from_document(doc)
-    assert cg._credences(g) == pytest.approx(c0)
+    assert cg.edits._credences(g) == pytest.approx(c0)
     assert k[0] in {p.id for p in g[k[1]].parents}
     rec = st.edits[-1]
     assert rec["structure"][0]["action"] == "add_edge"
@@ -691,7 +691,7 @@ def test_add_edge_is_preferred_over_a_claim_rewrite_and_falls_back(plain_run, tm
 def test_delete_node_is_carried_out_and_delete_edge_is_a_proposal(plain_run, tmp_path):
     from nl_wrapper import causal_graph as cg
     st = _state(plain_run, tmp_path)
-    c0 = cg._credences(cg.graph_from_document(st.doc))
+    c0 = cg.edits._credences(cg.graph_from_document(st.doc))
     a = _legal(st, "delete_edge", list(st.d.emap))
     _units, planned = _run(st, _finding(1, "major", a))
     assert planned[0].status == "proposal"
@@ -703,7 +703,7 @@ def test_delete_node_is_carried_out_and_delete_edge_is_a_proposal(plain_run, tmp
     assert x not in st.d.glossary and x not in st.d.claims
     assert not any(x in kk for kk in st.d.relations) and x not in st.d.evidence_texts
     g = cg.graph_from_document(R.document_text(st))
-    c1 = cg._credences(g)
+    c1 = cg.edits._credences(g)
     assert c1 == pytest.approx({n: c for n, c in c0.items() if n != x})
 
 
