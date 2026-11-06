@@ -1191,6 +1191,24 @@ def test_resume_rejudges_only_what_is_not_signed_off(tmp_path):
     assert res["qc"]["resumed"]["stage"] == "judged:restatement"
 
 
+@needs_pf
+def test_a_resumed_run_resumed_again_lists_its_resumes_flat(tmp_path):
+    """Cleanup F4 (and E6): resuming a run that was itself resumed keeps
+    every earlier resume in one flat list, never a report nested inside the
+    previous report, and judges nothing that is signed off."""
+    doc = build().to_json()
+    ck = tmp_path / "decoration_checkpoint.json"
+    _run_rj(doc, ck, resume=False)
+    first, _ = _run_rj(doc, ck, resume=True)
+    second, seen = _run_rj(doc, ck, resume=True)
+    r1, r2 = first["qc"]["resumed"], second["qc"]["resumed"]
+    assert "earlier" not in r1 and "resumed" not in r1["previous_report"]
+    assert r2["earlier"] == [{"stage": r1["stage"], "judged_items": r1["judged_items"]}]
+    assert "resumed" not in r2["previous_report"]
+    assert not any(n for k, n in seen.items() if k.startswith("qc_")), dict(seen)
+    assert second["qc"]["final"]["issues"] == first["qc"]["final"]["issues"]
+
+
 # ── from test_constitutive_restatement.py ──────────────────────────────────────────
 # Regression (showcase run 2026-10-06): the restatement gate judges a 1.x
 # constitutive (part, whole) pair under the strict-pair rubric, but the

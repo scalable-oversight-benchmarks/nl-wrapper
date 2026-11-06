@@ -2189,3 +2189,54 @@ def test_overrides_built_in_code_survive_quotes_and_backslashes(tmp_path):
     assert S.parse_value(S.toml_value([1, "x", True])) == [1, "x", True]
     assert S.parse_value(S.toml_value({"a": 1.5})) == {"a": 1.5}
     assert S.override("run.graph", weird) == f"run.graph={S.toml_value(weird)}"
+
+
+# ── B9's kept functions and the movement budget (cleanup F4) ───────────────
+@needs_pf
+def test_a_flipped_links_gate_text_trades_its_clauses(plain_run, tmp_path):
+    """`fix_gate_direction`: the link a gate controls was reversed, so the
+    gate's text keeps its account and swaps which way the odds move."""
+    st = _state(plain_run, tmp_path)
+    key = next(k for k in sorted(st.d.gate_texts) if k in st.d.gate_keys)
+    old = dict(st.d.gate_texts[key])
+    new = R.fix_gate_direction(st, key, note="keep the sluice")
+    assert new is st.d.gate_texts[key]
+    # the oracle's edit: the clauses trade places (`mock.mock_review_edit`)
+    assert new["if_true"] == old["if_false"].replace("absent", "holding")
+    assert new["if_false"] == old["if_true"].replace("holding", "absent")
+    assert ("edge", (key[0], key[2])) in st.edited
+    assert R.fix_gate_direction(st, ("no", "such", "gate")) is None
+
+
+@needs_pf
+@pytest.mark.parametrize("seed", range(4))
+def test_no_sequence_of_model_edits_spends_more_than_the_budget(plain_run, tmp_path, seed):
+    """A property of the 1.5-bit budget (D-54): whatever model edits a round
+    makes, in whatever order, no committed one leaves the hypothesis's
+    full-reveal credence further than MODEL_MAX_TOTAL_BITS from where the
+    review started; a unit that would is undone whole."""
+    st = _state(plain_run, tmp_path)
+    rng = random.Random(seed)
+    links = [k for k in sorted(st.d.emap) if R.link_band(st.d.emap[k]) is not None]
+    committed = 0
+    for i in range(6):
+        s, t = rng.choice(links)
+        cur = R.link_band(st.d.emap[(s, t)])
+        if rng.random() < 0.3:
+            a = ReviewAction(type="flip_sign", items=[s, t])
+        else:
+            step = rng.choice([-2, -1, 1, 2])
+            to = min(len(R.BAND_NAMES) - 1, max(0, cur + step))
+            if to == cur:
+                continue
+            a = ReviewAction(type="shift_weight", items=[s, t], to_band=R.BAND_NAMES[to])
+        units, planned = _run(st, _finding(i, "critical", a))
+        if not units:
+            continue
+        doc0, n0 = st.doc, len(st.edits)
+        if R.execute_unit(st, units[0]):
+            committed += 1
+            assert st.edits[-1]["impact"]["round_shift_bits"] <= R.MODEL_MAX_TOTAL_BITS + 1e-9
+        else:
+            assert st.doc == doc0 and len(st.edits) == n0     # nothing half-done
+    assert committed                     # the property was put to the test

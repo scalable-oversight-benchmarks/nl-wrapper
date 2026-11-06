@@ -8,8 +8,9 @@ import json
 import pytest
 from _support import needs_pf
 
-from nl_wrapper import issues, pipeline, viewer
+from nl_wrapper import catalogue, issues, pipeline, viewer
 from nl_wrapper.client import LLMClient
+from nl_wrapper.document import issue_targets
 from nl_wrapper.mock import MOCK_TOPIC, oracle_mock
 
 
@@ -173,3 +174,54 @@ def test_the_catalogue_names_every_check_stage2_runs():
     assert all(x.kind in catalogue.KINDS for x in catalogue.CHECKS.values() if x.kind)
     assert {issues.kind_of("observation_gate", {"kind": k}) for k in ("bears_beyond", "restates")} \
         <= set(catalogue.KINDS)
+
+
+# ── the items each check's finding concerns (cleanup F4) ───────────────────
+
+TARGET_CASES = [
+    ("gate_text_gate", {"gate": "g", "source": "s", "target": "t"}, [("edge", ("g", "t"))]),
+    ("band_words", {"item": "gate_text", "gate": "g", "target": "t"}, [("edge", ("g", "t"))]),
+    ("band_words", {"item": "evidence", "node": "a"}, [("evidence", "a")]),
+    ("band_words", {"item": "relation", "source": "a", "target": "b"},
+     [("edge", ("a", "b"))]),
+    ("necessity_words", {"item": "evidence", "node": "a"}, [("evidence", "a")]),
+    ("entity_sources", {"nodes": ["a", "b"]}, [("evidence", "a"), ("evidence", "b")]),
+    ("constituent_gate", {"whole": "w", "parts": [{"part": "p"}]}, [("edge", ("p", "w"))]),
+    ("definition_gate", {"whole": "w", "misfits": [{"part": "p"}, {"part": "*"}]},
+     [("edge", ("p", "w")), ("node", "w")]),
+    ("definition_gate", {"whole": "w", "overlaps": [{"parts": ["p", "q"]}]},
+     [("node", "p"), ("node", "q")]),
+    ("duplicate", {"node": "a", "same_as": "b"}, [("node", "a")]),
+    ("gate_alone_gate", {"gate": "g", "target": "t"}, [("node", "g"), ("node", "t")]),
+    ("isolation_gate", {"node": "a", "links": [{"other": "b"}]}, [("node", "a"), ("node", "b")]),
+    ("link_consistency_gate", {"target": "t", "conflicts": [{"pair": ["a", "b"]}]},
+     [("edge", ("a", "t")), ("edge", ("b", "t"))]),
+    ("blurb_echo", {"node": "a"}, [("node", "a")]),
+    ("constituent_screen", {"part": "p", "whole": "w"}, [("edge", ("p", "w"))]),
+    # the common way (`_any_targets`)
+    ("evidence_gate", {"node": "a"}, [("evidence", "a")]),
+    ("edge_gate", {"source": "a", "target": "b"}, [("edge", ("a", "b"))]),
+    ("credence_gate", {"node": "a"}, [("node", "a")]),
+    ("cluster_gate", {"nodes": ["a", "b/evidence"]}, [("node", "a"), ("evidence", "b")]),
+    ("coparent_gate", {"target": "t", "offending": ["a", "b"]}, [("node", "a"), ("node", "b")]),
+    ("unreasoned_edges", "a->b", [("edge", ("a", "b"))]),
+    ("stale_blurb_frames", "a", [("node", "a")]),
+]
+
+
+@pytest.mark.parametrize("check, finding, want", TARGET_CASES,
+                         ids=[f"{c}-{i}" for i, (c, _f, _w) in enumerate(TARGET_CASES)])
+def test_each_checks_finding_names_its_items(check, finding, want):
+    assert issue_targets(check, finding) == want
+
+
+def test_every_check_of_the_catalogue_names_an_item_for_a_plain_finding():
+    """Whatever the check, a finding on a claim (or a link) is placed on it:
+    no check's findings vanish from the document's notes."""
+    for check in catalogue.ORDER:
+        got = issue_targets(check, {"node": "a", "source": "a", "target": "b", "gate": "a",
+                                    "whole": "b", "item": "relation",
+                                    "parts": [{"part": "a"}], "misfits": [{"part": "a"}],
+                                    "links": [], "conflicts": [{"pair": ["a"]}],
+                                    "nodes": ["a"], "part": "a"})
+        assert got, check

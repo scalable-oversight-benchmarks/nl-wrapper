@@ -351,3 +351,86 @@ def test_each_end_of_run_check_names_what_broke_it():
     ghost = {**issues, "issues": [{**issues["issues"][0], "items": [
         {"type": "claim", "id": "no-such-claim"}]}]}
     assert RC.issue_items_exist(doc, ghost)["missing"] == ["I1: claim no-such-claim"]
+
+
+# ── the topic recipes (cleanup F4; §H6: the file branch had no test) ──────
+def test_the_benchmark_recipe_picks_the_topic_and_framing_by_index(tmp_path):
+    from nl_wrapper.stage1 import topics
+    graph = tmp_path / "graph_07.json"
+    graph.write_text(FIXTURE.read_text())
+    cfg = S.load(_config(tmp_path, run={"graph": str(graph)},
+                         topic={"source": "benchmark", "framing": "benchmark"}))
+    assert runner.graph_index(cfg) == 7
+    seed, given, negate = runner.resolve_topic(cfg)
+    assert seed == topics.TOPICS[7 % len(topics.TOPICS)] and given is None
+    assert negate is True                          # an odd index: negated
+    cfg.topic.index = 52                           # topic.index beats the name
+    seed, _g, negate = runner.resolve_topic(cfg)
+    assert seed == topics.TOPICS[2] and negate is False
+    cfg.topic.framing = "affirmative"              # an explicit framing wins
+    assert runner.resolve_topic(cfg)[2] is False
+
+
+def test_a_benchmark_graph_without_an_index_is_a_config_error(tmp_path):
+    graph = tmp_path / "unnumbered.json"
+    graph.write_text(FIXTURE.read_text())
+    cfg = S.load(_config(tmp_path, run={"graph": str(graph)}, topic={"source": "benchmark"}))
+    assert runner.graph_index(cfg) is None
+    with pytest.raises(S.ConfigError, match="needs an index"):
+        runner.resolve_topic(cfg)
+
+
+def test_a_saved_topic_file_is_the_given_topic(tmp_path):
+    """topic.source = "file": a topic.json, or a checkpoint holding one."""
+    from nl_wrapper.schemas import BranchHint, SlotEntry, Topic
+    topic = Topic(hypothesis="the toll was cut", world="a river town", tone="plain",
+                  branch_hints=[BranchHint(branch_id="a", slots=[
+                      SlotEntry(node_id="a", entry="the weir stood open")])])
+    tj = tmp_path / "topic.json"
+    tj.write_text(topic.model_dump_json())
+    cfg = S.load(_config(tmp_path, topic={"source": "file", "file": str(tj),
+                                          "framing": "negated"}))
+    seed, given, negate = runner.resolve_topic(cfg)
+    assert seed is None and given == topic and negate is True
+    ck = tmp_path / "ck.json"
+    ck.write_text(json.dumps({"version": 2, "topic": topic.model_dump()}))
+    cfg.topic.file = str(ck)
+    assert runner.resolve_topic(cfg)[1] == topic
+
+
+def test_the_api_backend_builds_its_client_without_calling(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "offline-test-placeholder")   # never sent
+    cfg = S.load(_config(tmp_path, run={"backend": "api", "model": "claude-test-model",
+                                        "effort": "high"},
+                         topic={"id": "lake-veir-dieoff"}))
+    client = runner.BACKENDS["api"](cfg, str(tmp_path / "log.csv"), FIXTURE.read_text())
+    assert client.model == "claude-test-model" and client.effort == "high"
+    assert client.log_path == str(tmp_path / "log.csv")
+
+
+def test_no_test_reaches_a_private_nl_wrapper_name():
+    """Cleanup F2: tests use public names (or behaviour), so a module's
+    privates can change without touching a test."""
+    import ast
+    bad = []
+    for f in sorted(Path(__file__).parent.glob("*.py")):
+        tree = ast.parse(f.read_text())
+        mods = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("nl_wrapper"):
+                for a in node.names:
+                    if a.name.startswith("_") and not a.name.startswith("__"):
+                        bad.append(f"{f.name}:{node.lineno} {node.module}.{a.name}")
+                    mods.add(a.asname or a.name)
+            elif isinstance(node, ast.Import):
+                mods |= {(a.asname or a.name).split(".")[0] for a in node.names
+                         if a.name.startswith("nl_wrapper")}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr.startswith("_") \
+                    and not node.attr.startswith("__"):
+                base = node.value
+                while isinstance(base, ast.Attribute):
+                    base = base.value
+                if isinstance(base, ast.Name) and base.id in mods:
+                    bad.append(f"{f.name}:{node.lineno} {ast.unparse(node)}")
+    assert not bad, bad
