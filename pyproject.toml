@@ -25,7 +25,7 @@ nl-wrapper = "nl_wrapper.runner:main"
 packages = ["nl_wrapper"]
 
 [tool.setuptools.package-data]
-nl_wrapper = ["graph-review-rubric.md", "wordlists/*.txt"]
+nl_wrapper = ["graph-review-rubric.md", "wordlists/*.txt", "stage1/topics.json"]
 
 # same lint contract as probability-flow
 [tool.ruff]
