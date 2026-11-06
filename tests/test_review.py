@@ -1035,6 +1035,37 @@ def test_a_shifted_reports_strength_sentence_is_rewritten(plain_run, tmp_path, m
     assert seen[0][2] == {"bare": True}
 
 
+def test_a_minimal_edit_in_another_bands_words_is_asked_again():
+    """G2 run (2026-11-06): a report shifted to a dramatic number was
+    committed saying its odds "fall slightly"."""
+    weak, dramatic = C.FACTOR_BINS[1][4], 1 / C.FACTOR_BINS[5][4]
+    again = R.off_band_words([("effect", "the claim's odds fall slightly", dramatic)])
+    assert again and "'slightly'" in again and '"dramatic"' in again
+    assert R.off_band_words([("effect", "the claim's odds rise slightly", weak)])
+    assert R.off_band_words([("if_true", "the odds rise mildly", weak),
+                             ("if_false", "they fall", 1 / weak)]) is None
+
+
+@needs_pf
+def test_a_shifted_reports_rewrite_in_the_wrong_band_is_retried(plain_run, tmp_path):
+    st = _state(plain_run, tmp_path)
+    x = next(iter(st.d.evidence_texts))
+    fac = causal_graph_lr(st, x)
+    wrong = "faintly" if C.factor_band(fac) != 0 else "overwhelmingly"
+    real, users = st.client.structured, []
+
+    def structured(*, kind, schema, system, user):
+        users.append(user)
+        out = real(kind=kind, schema=schema, system=system, user=user)
+        if len(users) == 1:
+            out.effect = f"the claim's odds move {wrong}"
+        return out
+    st.client.structured = structured
+    R.rewrite_effect(st, x, R.BARE_STRENGTH, bare=True)
+    assert len(users) == 2 and "wrong strength words" in users[1]
+    assert not R.off_band_words([("effect", st.d.evidence_texts[x]["effect"], fac)])
+
+
 def causal_graph_lr(st, x):
     from nl_wrapper import causal_graph as cg
     p1, p0 = cg.report_rows(cg.graph_from_document(st.doc), x)

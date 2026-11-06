@@ -132,7 +132,11 @@ def test_blurb_fallback_lands_the_claims_own_band():
                                         "it lifts them", "it eases them", gate_q="“G”"),
      "While “G” holds, should “C” hold, it lifts them. Should it not, it eases them."),
     (lambda R: R.evidence_effect_sentence("given that the log is kept, odds rise"),
-     "Given this, given that the log is kept, odds rise."),      # not a frame
+     "Given this, and given that the log is kept, odds rise."),  # not a frame: joined
+    (lambda R: R.evidence_effect_sentence("Given a book that marks lots, odds rise"),
+     "Given this, and given a book that marks lots, odds rise."),
+    (lambda R: R.evidence_effect_sentence(R.effect_clause("given that it is kept, odds rise")),
+     "Given this, and given that it is kept, odds rise."),       # repairing twice is once
 ])
 def test_a_frame_the_writer_repeats_is_not_doubled(assembled, want):
     """Regression (r3 lighthouse run, 2026-10-15): six evidence texts read

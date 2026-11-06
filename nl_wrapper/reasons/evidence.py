@@ -39,7 +39,7 @@ def evidence_effect_sentence(effect, effect_if_absent=None):
     """'Given this, {effect}.' (plus 'Had it not been so, …' when given):
     how the report bears on its claim, without repeating the observation.
     In the decorated document it is the claim -> evidence edge's fuzzy."""
-    text = f"{EVIDENCE_FRAME_EFFECT}{unframed(effect)}."
+    text = f"{EVIDENCE_FRAME_EFFECT}{effect_clause(effect)}."
     if effect_if_absent:
         text += f" {EVIDENCE_FRAME_ABSENT}{unframed(effect_if_absent)}."
     return text
@@ -139,16 +139,26 @@ _SUBJECTLESS_OPENERS = frozenset(
     "favors undercuts supports dents nudges trims sinks swings".split())
 
 
+def effect_clause(clause):
+    """The effect clause as it is stored and assembled: any repeated frame
+    stripped ("given this, …"), and a clause that still opens with
+    "given" ("given that the log is kept, …", "given a book that …") joined
+    to the frame with "and" — "Given this, and given that …" — instead of
+    being refused (G2 run, 2026-11-06: two review report rewrites failed on
+    it after both tries)."""
+    s = unframed(clause)
+    if s.split(" ", 1)[0].lower().strip(",;:'\"") == "given":
+        s = "and " + s[0].lower() + s[1:]
+    return s
+
+
 def effect_clause_problem(clause):
-    """A malformed evidence effect clause, or None: one that opens with
-    "given" (the frame "Given this, …" is added for you), or that has no
-    subject — it opens with a verb, or an adverb and a verb."""
+    """A malformed evidence effect clause, or None: one that has no
+    subject — it opens with a verb, or an adverb and a verb. (One that
+    opens with "given" is repaired by `effect_clause`, not refused.)"""
     words = [w.strip(",;:'\"").lower() for w in unframed(clause).split()]
     if not words:
         return None
-    if words[0] == "given":
-        return ('starts with "given" — the frame "Given this, …" is added for '
-                'you; open with the subject')
     if words[0] in _SUBJECTLESS_OPENERS or (
             len(words) > 1 and words[0].endswith("ly")
             and words[1] in _SUBJECTLESS_OPENERS):
@@ -276,7 +286,7 @@ def claim_evidence(client, graph, nid, glossary, topic, *, used=None,
             else:
                 result[nid] = {"source": normalize_clause(x.source),
                                "observation": normalize_clause(x.observation),
-                               "effect": unframed(x.effect),
+                               "effect": effect_clause(x.effect),
                                "text": assemble_evidence(x.observation, x.effect)}
         pending = [nid for nid in pending if nid not in result]
         if not pending:

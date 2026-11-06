@@ -213,6 +213,7 @@ from .writers import (  # noqa: F401  (the package's API)
     fix_gate_direction,
     fix_relation_direction,
     fix_relation_strength,
+    off_band_words,
     regen_credence,
     regen_gate,
     regen_observation,

@@ -68,6 +68,7 @@ from .evidence import (  # noqa: F401  (the package's API)
     EVIDENCE_SYSTEM,
     assemble_evidence,
     claim_evidence,
+    effect_clause,
     effect_clause_problem,
     evidence_effect_sentence,
     evidence_factor_line,

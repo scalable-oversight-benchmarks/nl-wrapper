@@ -717,7 +717,7 @@ def test_every_limit_is_enforced_at_4_40():
 @pytest.mark.parametrize("clause, problem", [
     ("powerfully raises the claim's odds, ordinary neighbourliness aside", "no subject"),
     ("raises the claim's odds", "no subject"),
-    ("given that shop takes in all such work, the claim's odds fall", '"given"'),
+    ("given that shop takes in all such work, the claim's odds fall", None),  # repaired
     ("the record raises the claim's odds", None),
     ("such a gathering weakly raises the odds", None),
 ])

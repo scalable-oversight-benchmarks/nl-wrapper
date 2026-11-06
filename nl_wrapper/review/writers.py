@@ -25,6 +25,27 @@ def _band_words(factor):
     return f"{'RAISES' if dr == 'up' else 'LOWERS' if dr == 'down' else 'leaves'} the odds ({word})"
 
 
+def off_band_words(clauses):
+    """The band-word screen (qc band_words) on a minimal edit before it is
+    taken: a retry line naming each clause that uses another band's
+    reserved words, or None. `clauses`: [(name, text, odds factor)]. G2
+    run, 2026-11-06: two shifted reports were committed saying "slightly"
+    under a dramatic and a weak number, and the screen only flagged them
+    after the last round."""
+    bad = []
+    for name, text, factor in clauses:
+        own = C.factor_band(factor)
+        words = list(dict.fromkeys(ph for ph, i in C.band_words(text) if i != own))
+        if words:
+            bad.append(f"{name} says {', '.join(repr(w) for w in words)}, a word of "
+                       f"another strength; its strength is "
+                       f"\"{C.factor_to_phrase(factor)[1]}\"")
+    if not bad:
+        return None
+    return ("\n\nYour previous answer used the wrong strength words: " + "; ".join(bad)
+            + ". Use the stated strength's own scale word.")
+
+
 def _edit_with_retries(st, kind, user, accept, failure, tries=2):
     """The minimal-edit writers' one loop: ask for the edit, take it if
     `accept(out)` returns (result, None), else ask again with the line it
@@ -60,6 +81,10 @@ def _fix_relation(st, s, t, change, instruction, note, what):
         text = reasons.assemble_factor_relation(out.if_true, out.if_false)
         if reasons.is_framed_relation(text) and all(
                 4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
+            again = off_band_words([("if_true", out.if_true, e["up"]),
+                                    ("if_false", out.if_false, e["down"])])
+            if again:
+                return None, again
             d.set_text(("reason", (s, t)), text)
             st.edited.add(("edge", (s, t)))
             return text, None
@@ -115,6 +140,10 @@ def fix_gate_direction(st, key, note=None):
     def accept(out):
         if not all(4 <= len(c.split()) <= 40 for c in (out.if_true, out.if_false)):
             return None, ""
+        again = off_band_words([("if_true", out.if_true, g["up"]),
+                                ("if_false", out.if_false, g["down"])])
+        if again:
+            return None, again
         d.set_text(("gate_text", key), {
             "if_true": reasons.unframed(out.if_true),
             "if_false": reasons.unframed(out.if_false),
@@ -171,7 +200,10 @@ def rewrite_effect(st, x, instruction, *, bare=False):
             return None, ("\n\nYour previous answer gave a reason or an argument: return "
                           "only how far the claim's odds move, with the scale word.")
         if 4 <= n <= 40 and not reasons.effect_clause_problem(out.effect):
-            new = dict(ev, effect=reasons.unframed(out.effect))
+            again = off_band_words([("effect", out.effect, fac)])
+            if again:
+                return None, again
+            new = dict(ev, effect=reasons.effect_clause(out.effect))
             new["text"] = reasons.assemble_evidence(new["observation"], new["effect"])
             d.set_text(("evidence", x), new)
             st.edited.add(("evidence", x))
@@ -291,8 +323,11 @@ def fit_report_to_claim(st, x, instruction):
         n = len(out.effect.split())
         if (out.observation.strip() and 4 <= n <= 40
                 and not reasons.effect_clause_problem(out.effect)):
+            again = off_band_words([("effect", out.effect, fac)])
+            if again:
+                return None, again
             new = dict(ev, observation=out.observation.strip(),
-                       effect=reasons.unframed(out.effect))
+                       effect=reasons.effect_clause(out.effect))
             new["text"] = reasons.assemble_evidence(new["observation"], new["effect"])
             d.set_text(("evidence", x), new)
             st.edited.add(("evidence", x))
